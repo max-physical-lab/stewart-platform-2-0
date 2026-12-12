@@ -65,6 +65,7 @@ DELIBERATE = {
             ("ladder", "status"),
             ("esp", "lines"),  # the ESP's lines a G474 already passed up: a read (host/machine/realesp.py)
             ("fan", "get"),  # the fan's state as the G474 answers it: a read (host/machine/fan.py)
+            ("light", "get"),  # the lamp's level as the G474 answers it: a read (host/machine/light.py)
             VISION,
             VISION_LIVE,
             VISION_MEASURE,
@@ -81,7 +82,7 @@ DELIBERATE = {
         {"record"},
     ),  # stream is every kind's; {type: record} is gone (script's record); calrun: writes drive; target: moves Balance's rest point (12-07); park (12-12)
     ("with_action", "real"): (
-        {"claim", "readiness", "script", "calrun", "fw", "esp", "fan", "cal", "ladder", "rec", "runs", "routines"},
+        {"claim", "readiness", "script", "calrun", "fw", "esp", "fan", "light", "cal", "ladder", "rec", "runs", "routines"},
         {"sim"},
     ),  # legs.* is gone: script.pause/resume, calrun: the crank-level rows; fw: the console; esp: the ESP32-C3; ladder
 }
@@ -132,6 +133,7 @@ def test_derived_policy_equals_previous_except_listed():
         "routines",
         "esp",
         "fan",
+        "light",
         "target",
         "park",
     }  # (no legs type; no rally or return type; target: Balance's rest point, 12-07)

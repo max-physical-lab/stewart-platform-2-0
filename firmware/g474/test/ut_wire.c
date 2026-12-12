@@ -161,6 +161,19 @@ static void the_longest_status_fits_the_output_buffer(void) {
     CHECK(n <= FW_WIRE_OUT && out[n - 1] == 0);
 }
 
+/* the lamp's frames (LIGHT down, LIGHTST up): what the PC sends is read to the same fields, the answer is those bytes */
+static void lamp_frames(void) {
+    fw_deframer d;
+    fw_down m;
+    fw_deframer_init(&d);
+    CHECK(feed(&d, V_LIGHT, sizeof V_LIGHT, &m) == WT_LIGHT && m.seq == 24 && m.light_level == 500);
+    CHECK(feed(&d, V_LIGHT_QUERY, sizeof V_LIGHT_QUERY, &m) == WT_LIGHT && m.seq == 25 && m.light_level == FW_LIGHT_QUERY);
+    CHECK(d.frames == 2 && d.bad == 0);
+    uint8_t out[FW_WIRE_OUT];
+    size_t n = fw_wire_lightst(out, 24, 500);
+    CHECK(n == sizeof V_LIGHTSTATE && memcmp(out, V_LIGHTSTATE, n) == 0);
+}
+
 /* the motor supply's frames (fw_mpwr.c's levels, fw_wire.c's MPWR down and MPWRST up): what the PC sends is read to the same fields, the answer is those bytes */
 static void motor_supply_frames(void) {
     fw_deframer d;
@@ -211,6 +224,7 @@ static void downlink_drops_are_counted_by_their_cause(void) {
 
 void ut_wire(void) {
     motor_supply_frames();
+    lamp_frames();
     status_full();
     status_booting_nothing_read();
     health_golden();

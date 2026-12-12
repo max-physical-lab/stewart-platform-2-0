@@ -281,7 +281,7 @@ export function build(app, link, first) {
     recorded: (r) => { now.alert(`recorded ${r.name} (${r.samples} samples, ${r.ended})`); recorder.recorded(); }, // every page: the file is written
     runs: (m) => { recorder.runs(m); script.routines(m.routines); }, // the recorded runs' catalogue, and the saved routines the Script card picks from
     refused: (r) => refusals.refused(r), // one of this page's commands, by its type (refusals.js)
-    fan: (m) => fan.reply(m), // the cooling fan's state as the G474 answered this page (panels/fan.js)
+    fan: (m) => fan.reply(m), // the fan's or lamp's state as the G474 answered this page (panels/fan.js)
     event: (m) => events(m), // a host event with no command behind it (the registry routes it: job_stopped)
     error(e) { // the session's or the world's: every page
       now.alert(e.fatal ? `${e.message} — a new session on reconnect` : e.message, !!e.fatal);

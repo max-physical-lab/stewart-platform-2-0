@@ -58,6 +58,8 @@ _PLAIN = {  # the types whose fields are their constructor's arguments, near eno
     "auxline": lambda f: wire.AuxLine(f["seq"], f["text"]),
     "fan": lambda f: wire.FanCmd(f["seq"], f["level"]),
     "fanstate": lambda f: wire.FanState(f["level"], f["pm"], f["duty"], f["kick"], f["seq"]),
+    "light": lambda f: wire.LightCmd(f["seq"], f["level"]),
+    "lightstate": lambda f: wire.LightState(f["level"], f["seq"]),
     "mpwr": lambda f: wire.MpwrCmd(f["seq"], f["level"]),
     "mpwrstate": lambda f: wire.MpwrState(f["on"], f["ms"], f["dwell_ms"], f["seq"]),
 }
@@ -137,6 +139,8 @@ def test_each_message_type_encodes_to_its_golden_frame_and_decodes_back(case):
         "auxline",
         "fan",
         "fanstate",
+        "light",
+        "lightstate",
         "mpwr",
         "mpwrstate",
     }

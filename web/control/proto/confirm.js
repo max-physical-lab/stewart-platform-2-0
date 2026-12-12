@@ -54,9 +54,11 @@ export const CONFIRM = Object.freeze({
   'routines.get': { by: 'reply', timeout: 'ask' },
   'routines.save': { by: 'reply', timeout: 'ask' },
   'routines.delete': { by: 'reply', timeout: 'ask' },
-  // the fan (host/machine/fan.py): the G474's answer, to this page ({type: fan, action}); each slider release is a request, the newer replaces the older
+  // the fan and the lamp (host/machine/fan.py, light.py): the G474's answer, to this page ({type: fan|light, action}); each slider release is a request, the newer replaces the older
   'fan.set': { by: 'reply', timeout: 'ask', rearm: true },
   'fan.get': { by: 'reply', timeout: 'ask', rearm: true },
+  'light.set': { by: 'reply', timeout: 'ask', rearm: true },
+  'light.get': { by: 'reply', timeout: 'ask', rearm: true },
   move: { by: 'reply', timeout: 'planning' }, // the host's planned reply (move.js), or its refusal
   park: { by: 'frame', timeout: 'planning', shown: (f) => f.host?.mode === 'move' || stateOf(f) === OFF }, // its move begun, or already released
   claim: { by: 'none', timeout: 'ask', rearm: true }, // the lease renewal: the lease frame is the lease's own view (lease.js)

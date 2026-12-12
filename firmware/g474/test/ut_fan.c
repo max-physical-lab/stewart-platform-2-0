@@ -35,7 +35,7 @@ static void start(bool with_fan_port) {
     memset(&r, 0, sizeof r);
     fw_cfg_t cfg;
     fw_cfg_default(&cfg);
-    fw_app_port io = {&r, can_tx, usb_write, NULL, can_ec, NULL, with_fan_port ? fan_pwm : NULL, NULL};
+    fw_app_port io = {&r, can_tx, usb_write, NULL, can_ec, NULL, with_fan_port ? fan_pwm : NULL, NULL, NULL};
     fw_app_init(&r.a, &cfg, &io, FW_RESET_POWER, 10.0);
 }
 

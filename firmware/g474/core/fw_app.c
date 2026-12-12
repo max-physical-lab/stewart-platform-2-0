@@ -130,6 +130,22 @@ static void fan_cmd(fw_app *a, double now, const fw_down *m) {
     a->io.usb_write(a->io.ctx, out, n, false);
 }
 
+/* LIGHT: the lamp's duty per mille is set (FW_LIGHT_QUERY only asks) and answered; a level out of range is refused, nothing changed */
+static void light_cmd(fw_app *a, const fw_down *m) {
+    a->ack = m->seq;
+    if (m->light_level != FW_LIGHT_QUERY) {
+        if (m->light_level > FW_LIGHT_LEVEL_MAX) {
+            reply(a, m->seq, false, "light: a level is 0-" FW_STR(FW_LIGHT_LEVEL_MAX) " per mille");
+            return;
+        }
+        a->light = m->light_level;
+        if (a->io.light_pwm) a->io.light_pwm(a->io.ctx, a->light);
+    }
+    uint8_t out[FW_WIRE_OUT];
+    size_t n = fw_wire_lightst(out, m->seq, a->light);
+    a->io.usb_write(a->io.ctx, out, n, false);
+}
+
 /* MPWR: the motor supply's level (fw_mpwr.c decides it); the state is answered (MPWRST), a refusal is a REPLY ok=0 with its words. A level that changes
  * the switch is told to the core at once (fw_run.c fw_supply): off, every drive is unpowered and nothing is asked of one; on, the core boots them again
  * by itself, each leg waiting for its own drive's power-up. The host sends the MPWR and watches the state: nothing else is its part */
@@ -167,6 +183,13 @@ static void mpwr_cmd(fw_app *a, double now, const fw_down *m) {
     a->io.usb_write(a->io.ctx, out, n, false);
 }
 
+/* the board's own outputs: the fan, the lamp, the motor supply's switch */
+static void output_cmd(fw_app *a, double now, const fw_down *m) {
+    if (m->type == WT_FAN) fan_cmd(a, now, m);
+    else if (m->type == WT_LIGHT) light_cmd(a, m);
+    else if (m->type == WT_MPWR) mpwr_cmd(a, now, m);
+}
+
 static void handle(fw_app *a, double now, const fw_down *m) {
     if (m->type == WT_TARGET) {
         double q[FW_N];
@@ -194,10 +217,8 @@ static void handle(fw_app *a, double now, const fw_down *m) {
         const char *why = aux_send(a, m->aux);
         a->ack = m->seq;
         reply(a, m->seq, !*why, why);
-    } else if (m->type == WT_FAN) {
-        fan_cmd(a, now, m);
-    } else if (m->type == WT_MPWR) {
-        mpwr_cmd(a, now, m);
+    } else {
+        output_cmd(a, now, m);
     }
 }
 

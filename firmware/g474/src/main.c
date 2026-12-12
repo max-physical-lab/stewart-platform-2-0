@@ -38,11 +38,12 @@ int main(void) {
     led_init();
     hal_time_init();
     hal_fan_init(); /* the gate low and the PWM owning it, before anything else runs */
+    hal_light_init();
     fw_cfg_t cfg;
     fw_cfg_default(&cfg);
     cfg.fw_id = FW_ID;
     cfg.drives_switched = BOARD_DRIVES_SWITCHED != 0;
-    fw_app_port io = {NULL, hal_can_tx, hal_usb_write, hal_console, hal_can_ec, hal_aux_write, hal_fan_pwm, hal_mpwr_set};
+    fw_app_port io = {NULL, hal_can_tx, hal_usb_write, hal_console, hal_can_ec, hal_aux_write, hal_fan_pwm, hal_mpwr_set, hal_light_pwm};
     hal_uart_init(); /* before the core: its first line (why the chip reset) goes to a console that is up */
     fw_app_init(&g_app, &cfg, &io, reset, hal_now());
     hal_trace_boot(TAMP->BKP14R == STALL_MARK || TAMP->BKP1R == CRASH_MARK);

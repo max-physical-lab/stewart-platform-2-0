@@ -241,7 +241,7 @@ def _route(url: str, r: Route, ns: argparse.Namespace, timeout: float) -> None:
 
 
 CLAIM_NOTE = "held while this command runs: every command claims by itself, so a claim alone leaves no holder"
-ANSWERED = ("cal", "calrun", "fw", "esp", "fan", "routines", "runs")  # (they answer: the reply's data is the command's output; fw log: the console text)
+ANSWERED = ("cal", "calrun", "fw", "esp", "fan", "light", "routines", "runs")  # (answered: the reply's data is the command's output; fw log: its text)
 
 
 class Ctx:

@@ -1,6 +1,6 @@
 /* The cooling fan's logic (docs/hardware/controller-g474.md §7), plain C: a level 0-FW_FAN_LEVEL_MAX of its measured run window (fw_cfg.h FW_FAN_*) is a duty
  * per mille of the 25 kHz PWM period, and a start from off to a duty the fan cannot start at runs a one-second kick first. The port owns the pin and the timer
- * (fw_app_port.fan_pwm, firmware/g474/src/hal_fan.c); this is the one place the window and the kick are written, so the emulator (which runs this core) has them too. */
+ * (fw_app_port.fan_pwm, firmware/g474/src/hal_pwm.c); this is the one place the window and the kick are written, so the emulator (which runs this core) has them too. */
 #ifndef FW_FAN_H
 #define FW_FAN_H
 #include <stdbool.h>

@@ -49,6 +49,8 @@ const CASE = {
   'routines.delete': { values: { name: 'wobble' } },
   'fan.set': { values: { level: 0.5 } }, // by: 'reply' (the G474's answer, a `fan` message: web/control/panels/fan.js reply)
   'fan.get': { values: {} },
+  'light.set': { values: { level: 0.5 } }, // by: 'reply' (a `light` message: the same card)
+  'light.get': { values: {} },
 };
 
 test('every command the confirm table names has a case here, and the table names only real outcomes', () => {

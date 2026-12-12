@@ -41,6 +41,9 @@ FAN_LEVEL_MAX = int(
     const("FAN_LEVEL_MAX")
 )  # a FAN's level is 0-FAN_LEVEL_MAX per mille of the fan's run window (the window itself is the firmware's: fw_cfg.h FW_FAN_*)
 FAN_QUERY = 0xFFFF  # a FAN with this level only asks (fw_fan.h FW_FAN_QUERY)
+T_LIGHT, T_LIGHTST = _WT["light"], _WT["lightst"]  # the lamp: a duty down, the board's duty up
+LIGHT_LEVEL_MAX = int(const("LIGHT_LEVEL_MAX"))  # a LIGHT's level is its duty per mille
+LIGHT_QUERY = 0xFFFF  # a LIGHT with this level only asks (fw_wire.h FW_LIGHT_QUERY)
 T_MPWR, T_MPWRST = _WT["mpwr"], _WT["mpwrst"]  # the motor supply's switch (the 24 V to the drives, PE4): a level down, the board's state up
 MPWR_OFF, MPWR_ON, MPWR_QUERY = 0, 1, 0xFF  # an MPWR's level (fw_mpwr.h FW_MPWR_*; tests/test_fw_pins.py pins them to the header)
 NO_TURN = -(2**15)  # ORIGIN: this leg's turn is left as it is
@@ -132,6 +135,22 @@ class FanState:
     pm: int
     duty: int
     kick: bool
+    seq: int = 0
+
+
+@dataclass(frozen=True)
+class LightCmd:
+    """The lamp (host/link/wire.py LIGHT): set its duty per mille (0 off), or ask (`level` LIGHT_QUERY); answered by a LightState."""
+
+    seq: int
+    level: int = LIGHT_QUERY
+
+
+@dataclass(frozen=True)
+class LightState:
+    """The lamp as the board has it (LIGHTST): its duty per mille. `seq` is the LightCmd's it answers."""
+
+    level: int
     seq: int = 0
 
 

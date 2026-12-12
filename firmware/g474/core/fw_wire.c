@@ -219,6 +219,14 @@ size_t fw_wire_fanst(uint8_t *out, uint16_t seq, const fw_fan_state *f) {
     return frame(body, (size_t)(p - body), out);
 }
 
+size_t fw_wire_lightst(uint8_t *out, uint16_t seq, uint16_t level) {
+    uint8_t body[FW_MAX_FRAME], *p = body;
+    p = u8(p, WT_LIGHTST);
+    p = u16(p, seq);
+    p = u16(p, level);
+    return frame(body, (size_t)(p - body), out);
+}
+
 size_t fw_wire_mpwrst(uint8_t *out, uint16_t seq, const fw_mpwr_state *m) {
     uint8_t body[FW_MAX_FRAME], *p = body;
     p = u8(p, WT_MPWRST);
@@ -270,6 +278,9 @@ static int parse(const uint8_t *b, size_t n, fw_down *m) { /* b: type + payload 
     } else if (b[0] == WT_MPWR && len == 3) { /* seq, level */
         memcpy(&m->seq, p, 2);
         m->mpwr_level = p[2];
+    } else if (b[0] == WT_LIGHT && len == 4) { /* seq, level */
+        memcpy(&m->seq, p, 2);
+        memcpy(&m->light_level, p + 2, 2);
     } else {
         return WT_NONE;
     }

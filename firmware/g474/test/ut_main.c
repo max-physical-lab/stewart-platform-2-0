@@ -28,7 +28,7 @@ int main(void) {
     ut_ctl();
     ut_ping();
     ut_fan();
-    ut_fan_hal();
+    ut_pwm_hal();
     ut_dblops();
     ut_mpwr();
     ut_powerup();

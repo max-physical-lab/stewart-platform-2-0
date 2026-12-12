@@ -17,7 +17,7 @@ if TYPE_CHECKING:
 
 def on_other(core: LinkCore, m, now: float) -> None:
     """A frame that is not a STATUS: a REPLY, a HEALTH, an ESP line (anything else the G474 does not send: dropped)."""
-    if isinstance(m, wire.Reply | wire.FanState | wire.MpwrState):
+    if isinstance(m, wire.Reply | wire.FanState | wire.LightState | wire.MpwrState):
         on_reply(core, m)
     elif isinstance(m, wire.AuxLine):
         on_aux(core, m, now)
@@ -40,13 +40,15 @@ def on_aux(core: LinkCore, m: wire.AuxLine, now: float) -> None:
         hear(now, m, lost)
 
 
-def on_reply(core: LinkCore, m: wire.Reply | wire.FanState | wire.MpwrState) -> None:
+def on_reply(core: LinkCore, m: wire.Reply | wire.FanState | wire.LightState | wire.MpwrState) -> None:
     with core.cond:
         if m.seq in core.waiting:
             core.replies[m.seq] = m
             core.cond.notify_all()
             return
-    if isinstance(m, wire.FanState):  # (the answer to a FAN whose asker gave up)
+    if isinstance(m, wire.LightState):  # (the answer to a LIGHT whose asker gave up)
+        core.log.add("light_unclaimed", seq=m.seq, level=m.level)
+    elif isinstance(m, wire.FanState):  # (the answer to a FAN whose asker gave up)
         core.log.add("fan_unclaimed", seq=m.seq, level=m.level, duty=m.duty)
     elif isinstance(m, wire.MpwrState):  # (the answer to an MPWR whose asker gave up: the switch is still what it says)
         core.log.add("mpwr_unclaimed", seq=m.seq, on=m.on, ms=m.ms)

@@ -38,7 +38,7 @@ static void start(void) {
     memset(&r, 0, sizeof r);
     fw_cfg_t cfg;
     fw_cfg_default(&cfg);
-    fw_app_port io = {&r, can_tx, usb_write, NULL, can_ec, NULL, NULL, mpwr_set};
+    fw_app_port io = {&r, can_tx, usb_write, NULL, can_ec, NULL, NULL, mpwr_set, NULL};
     fw_app_init(&r.a, &cfg, &io, FW_RESET_POWER, 10.0);
 }
 
@@ -236,7 +236,7 @@ static void a_switched_supply_starts_the_core_dark_and_says_so(void) {
     fw_cfg_t cfg;
     fw_cfg_default(&cfg);
     cfg.drives_switched = true;
-    fw_app_port io = {&r, can_tx, usb_write, NULL, can_ec, NULL, NULL, mpwr_set};
+    fw_app_port io = {&r, can_tx, usb_write, NULL, can_ec, NULL, NULL, mpwr_set, NULL};
     fw_app_init(&r.a, &cfg, &io, FW_RESET_POWER, 10.0);
     fw_t *f = &r.a.core;
     CHECK(f->unpowered && f->state == FW_FAULT && strstr(f->fault, "motor power off") != NULL);

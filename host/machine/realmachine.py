@@ -27,7 +27,7 @@ import numpy as np
 
 from host.base.threadguard import guarded
 from host.link import wire
-from host.machine import espflash, fan, mpwr, realdiag, realesp
+from host.machine import espflash, fan, light, mpwr, realdiag, realesp
 from host.machine.machine import check_enable, enable_refusal
 from host.link.calmodel import Calib
 from host.link.wiremsg import MAX_TURNS
@@ -433,10 +433,12 @@ class RealMachine:
         the line on without reading it, and nothing on the motor side changes."""
         return realesp.send(self.link, text, wait)
 
-    # ---- the cooling fan on the G474's PC7 (fan.set, fan.get: host/machine/fan.py) ----
+    # ---- the fan (PC7) and the lamp (PE3) on the G474, a per-mille level or a query (host/machine/fan.py, light.py): any machine state ----
     def fan(self, level: int) -> wire.FanState:
-        """The fan to `level` per mille of its window (wire.FAN_QUERY: only ask), and the state the G474 answers. Any machine state: the fan is no safety device."""
         return fan.ask(self.link, level)
+
+    def light(self, level: int) -> wire.LightState:
+        return light.ask(self.link, level)
 
     # ---- the motor supply on the G474's PE4 (power motor on|off|ask: host/machine/mpwr.py) ----
     def motor_power(self, level: int) -> wire.MpwrState:

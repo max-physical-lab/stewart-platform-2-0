@@ -297,6 +297,17 @@ _ROWS: tuple[Verb, ...] = (
         cli="fan get",
         summary="the cooling fan's state as the G474 reports it (target and pin duty, per mille; kick while the start-up runs)",
     ),
+    # ---- the lamp on the G474's PE3 (host/machine/light.py): beside the camera, looking up at the plate ----
+    Verb(
+        "light",
+        "set",
+        rigs=BOTH,
+        args=args("level:num[0,1]@"),
+        widget="light.set",
+        cli="light set LEVEL",
+        summary="the lamp to level 0-1 (its PWM duty; 0 off), and the level the G474 answers; it moves nothing: any state, the lease like esp send",
+    ),
+    Verb("light", "get", rigs=BOTH, lease="free", widget="light.get", cli="light get", summary="the lamp's level as the G474 reports it"),
     *CAL_ROWS,
 )
 

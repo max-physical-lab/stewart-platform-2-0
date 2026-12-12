@@ -498,6 +498,22 @@
   "args": {}
  },
  {
+  "verb": "light.set",
+  "widget": "light.set",
+  "args": {
+   "level": {
+    "type": "num",
+    "lo": 0.0,
+    "hi": 1.0
+   }
+  }
+ },
+ {
+  "verb": "light.get",
+  "widget": "light.get",
+  "args": {}
+ },
+ {
   "verb": "cal.status",
   "widget": "cal-header",
   "args": {}

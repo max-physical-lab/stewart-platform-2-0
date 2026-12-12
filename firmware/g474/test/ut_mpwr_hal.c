@@ -1,6 +1,6 @@
 /* firmware/g474/src/hal_mpwr.c, the motor supply's gate, run on the host against mock registers (firmware/g474/test/mock_stm32.h): the clock is on, the latch is written OFF before
  * the pin becomes an output, the pull toward OFF is set with it (HAL_GPIO_Init writes PUPDR before MODER), and after that PE4 is high only while the core
- * says ON: no other pin of the port and no other register is touched. HAL_GPIO_Init and HAL_GPIO_WritePin are renamed for this file (hal_fan.c's test defines
+ * says ON: no other pin of the port and no other register is touched. HAL_GPIO_Init and HAL_GPIO_WritePin are renamed for this file (hal_pwm.c's test defines
  * its own of the same names, and both files link into one binary). */
 #include <string.h>
 

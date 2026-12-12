@@ -56,7 +56,7 @@
 #define BOARD_LED_PIN GPIO_PIN_0
 #define BOARD_LED_CLK_ENABLE() __HAL_RCC_GPIOC_CLK_ENABLE()
 
-/* ---- the cooling fan (firmware/g474/core/fw_fan.c, firmware/g474/src/hal_fan.c): PC7 -> the LR7843 low-side MOSFET gate (gate high = fan on), 25 kHz PWM from TIM8 CH2 ----
+/* ---- the cooling fan (firmware/g474/core/fw_fan.c, firmware/g474/src/hal_pwm.c): PC7 -> the LR7843 low-side MOSFET gate (gate high = fan on), 25 kHz PWM from TIM8 CH2 ----
  * PC7 is TIM8_CH2 on AF4 (DS12288 Rev 6, Table 13, row PC7: AF2 TIM3_CH2, AF3 HRTIM1_FLT5, AF4 TIM8_CH2). TIM3 is the FDCAN timestamp counter and TIM2 the clock (hal_time.c): neither is the fan's */
 #define BOARD_FAN_PORT GPIOC
 #define BOARD_FAN_PIN GPIO_PIN_7
@@ -64,6 +64,16 @@
 #define BOARD_FAN_TIM TIM8
 #define BOARD_FAN_PWM_HZ 25000UL
 #define BOARD_FAN_CLK_ENABLE() __HAL_RCC_GPIOC_CLK_ENABLE()
+
+/* ---- the lamp beside the camera, looking up at the plate (firmware/g474/src/hal_pwm.c; wired by the user 2026-12-13): PE3 -> a MOSFET gate (gate high = lit) ----
+ * PE3 is TIM20_CH2 on AF6 (ST STM32_open_pin_data, the STM32G474V pinout and the G47x GPIO modes). The frequency is a first choice: a module of the
+ * fan's kind switches slowly, and a camera exposure of some ms should span whole periods; the camera's brightness against the duty decides */
+#define BOARD_LIGHT_PORT GPIOE
+#define BOARD_LIGHT_PIN GPIO_PIN_3
+#define BOARD_LIGHT_AF GPIO_AF6_TIM20
+#define BOARD_LIGHT_TIM TIM20
+#define BOARD_LIGHT_PWM_HZ 2000UL
+#define BOARD_LIGHT_CLK_ENABLE() __HAL_RCC_GPIOE_CLK_ENABLE()
 
 /* ---- the motor supply's switch (firmware/g474/core/fw_mpwr.c, firmware/g474/src/hal_mpwr.c): PE4 -> the MOSFET gate that switches the 24 V to the drives (user, 2026-12-11).
  * The board has an external 10 kOhm gate-source pull-down and a series gate resistor: the gate is low from reset whatever the firmware does, so the supply is

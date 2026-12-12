@@ -49,6 +49,9 @@ Down (PC -> G474), one TARGET every host tick (800 Hz):
   0x07 MPWR    seq u16, level u8 (0 off, 1 on, 0xFF = only ask)                                                                  -> MPWRST
                The 24 V to the drives: the MOSFET gate on PE4 (firmware/g474/core/fw_mpwr.c). OFF is accepted in every state and is the no-reply fault at once
                (the drives are unpowered); ON when off and the off-dwell has passed (FW_MPWR_DWELL_S); a refusal is a REPLY ok=0. The boot is OFF.
+  0x08 LIGHT   seq u16, level u16 (the duty per mille, 0 off, 0xFFFF = only ask)                                               -> LIGHTST
+               The lamp beside the camera on PE3 (a MOSFET gate, 2 kHz PWM, TIM20 CH2; firmware/g474/src/hal_pwm.c). A level above 1000 (and not 0xFFFF)
+               is answered by a REPLY ok=0 and changes nothing. Any machine state takes it; a reset leaves it off.
 Up (G474 -> PC), one STATUS every F5 timer tick (800 Hz) whether or not the PC talks:
   0x81 STATUS  seq u16 (counts, wraps: a gap is a lost frame), state u8 (STATES), flags u8 (bit 0 clearable; bit 1 the G474 runs the drive
                heartbeat, and then bit 2 + i = leg i's drive is back; see below),
@@ -70,6 +73,7 @@ Up (G474 -> PC), one STATUS every F5 timer tick (800 Hz) whether or not the PC t
   0x82 REPLY   seq u16 (of the POWER, CONFIG, ORIGIN, AUX or a refused FAN), ok u8, text u8 length + UTF-8 (a refusal's reason)
   0x84 AUXLINE seq u16, body u8 length + ASCII: a good line from the ESP32-C3 that is not its `ESP,` heartbeat (checksum checked,
                `$` and `*HH` cut). seq counts these lines on the G474: a gap is one the USB could not take.
+  0x87 LIGHTST seq u16 (of the LIGHT), level u16 (the lamp's duty per mille now)
   0x85 FANST   seq u16 (of the FAN), level u16, pm u16 (the duty that level is, per mille of the period), duty u16 (the duty on the pin now: the
                kick's while it runs), kick u8. HEALTH carries the same fields as its last tail (level, pm, duty, kick; no seq): a firmware that has
                the fan sends it and an older one does not (HealthMsg.fan: None), which is how the host knows the capability. HEALTH is read by length
@@ -91,7 +95,7 @@ import struct
 
 import numpy as np
 
-from . import wirefan, wirehealth, wirempwr
+from . import wirefan, wirehealth, wirelight, wirempwr
 from .wireframe import MAX_FRAME, WireError, cobs_decode, cobs_encode, crc16, frame  # noqa: F401 — the codec's framing, re-exported
 from .wiremsg import (  # noqa: F401 — the vocabulary (host/link/wiremsg.py), re-exported: `wire.Target`, `wire.STATES`, ... is what the users call
     ACTIONS,
@@ -119,6 +123,8 @@ from .wiremsg import (  # noqa: F401 — the vocabulary (host/link/wiremsg.py), 
     T_AUXLINE,
     T_FAN,
     T_FANST,
+    T_LIGHT,
+    T_LIGHTST,
     T_MPWR,
     T_MPWRST,
     T_POWER,
@@ -131,8 +137,12 @@ from .wiremsg import (  # noqa: F401 — the vocabulary (host/link/wiremsg.py), 
     ConfigCmd,
     FAN_LEVEL_MAX,
     FAN_QUERY,
+    LIGHT_LEVEL_MAX,
+    LIGHT_QUERY,
     FanCmd,
     FanState,
+    LightCmd,
+    LightState,
     MPWR_OFF,
     MPWR_ON,
     MPWR_QUERY,
@@ -211,6 +221,8 @@ def _encode(msg) -> bytes:
         return _encode_aux(msg)
     if isinstance(msg, FanCmd | FanState):
         return wirefan.encode(msg)
+    if isinstance(msg, LightCmd | LightState):
+        return wirelight.encode(msg)
     if isinstance(msg, MpwrCmd | MpwrState):
         return wirempwr.encode(msg)
     raise WireError(f"cannot encode {type(msg).__name__}")
@@ -394,6 +406,8 @@ _DECODERS = {
     T_AUXLINE: lambda p: _decode_aux(p, AuxLine),
     T_FAN: wirefan.decode_cmd,
     T_FANST: wirefan.decode_state,
+    T_LIGHT: wirelight.decode_cmd,
+    T_LIGHTST: wirelight.decode_state,
     T_MPWR: wirempwr.decode_cmd,
     T_MPWRST: wirempwr.decode_state,
 }

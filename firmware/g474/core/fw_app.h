@@ -27,6 +27,8 @@ typedef struct {
     void (*fan_pwm)(void *ctx, int pm);
     /* the motor supply's switch (fw_mpwr.h): the pin's level, called when the state changes (an MPWR); may be NULL (no switch on this machine: an MPWR is still answered) */
     void (*mpwr_set)(void *ctx, bool on);
+    /* the lamp's PWM duty, per mille of the period (0 = the gate low): called when a LIGHT sets it; may be NULL (no lamp on this machine: a LIGHT is still answered) */
+    void (*light_pwm)(void *ctx, int pm);
 } fw_app_port;
 
 typedef struct {
@@ -47,6 +49,7 @@ typedef struct {
     uint32_t aux_div;                     /* STATUS ticks since the last `$G474` line */
     fw_fan fan;                           /* the cooling fan's level and start-up kick (fw_fan.h) */
     int fan_pin;                          /* the duty per mille last given to the port (the pin starts low: 0) */
+    uint16_t light;                       /* the lamp's duty per mille (off at the boot) */
     fw_mpwr mpwr;                         /* the motor supply's switch (fw_mpwr.h): OFF at the boot */
     bool mpwr_pin;                        /* the state last given to the port (the pin starts low: off) */
 } fw_app;

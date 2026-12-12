@@ -105,7 +105,7 @@ def test_the_gear_ratio_is_the_rigs_and_the_firmwares_and_the_hosts():
     assert tap.RATIO is wiremsg.RATIO and tap.LSB == 2 * np.pi / 16384 / wiremsg.RATIO  # the tap's count scale reads the host's ratio
 
 
-# ---- the cooling fan on PC7 (firmware/g474/core/fw_fan.c, firmware/g474/src/hal_fan.c): the pin and the timer are its alone; TIM2 (the clock) and TIM3 (the FDCAN timestamp counter) are untouched ----
+# ---- the cooling fan on PC7 (firmware/g474/core/fw_fan.c, firmware/g474/src/hal_pwm.c): the pin and the timer are its alone; TIM2 (the clock) and TIM3 (the FDCAN timestamp counter) are untouched ----
 SRC = CORE.parent / "src"
 BOARD = CORE.parent / "include" / "board.h"
 
@@ -129,15 +129,30 @@ def test_the_fan_is_pc7_on_tim8_ch2_at_25_khz_and_no_other_part_has_that_pin_or_
     assert hz == 25000 and sysclk % hz == 0 and sysclk // hz - 1 <= 0xFFFF  # an exact period, which TIM8's 16-bit ARR holds
     for f in sorted(SRC.glob("*.[ch]")) + [BOARD]:  # nobody else names the pin or the timer
         code = strip_c(f.read_text())
-        if f.name != "hal_fan.c" and f != BOARD:
+        if f.name != "hal_pwm.c" and f != BOARD:
             assert not re.search(r"\bTIM8\b|GPIO_PIN_7\b|BOARD_FAN", code), f"{f.name} touches the fan's pin or timer"
     assert len(re.findall(r"GPIO_PIN_7\b", board)) == 1 and not re.search(r"\bTIM8\b", board.replace("BOARD_FAN_TIM TIM8", ""))
 
 
+def test_the_lamp_is_pe3_on_tim20_ch2_and_no_other_part_has_that_pin_or_timer():
+    """ST STM32_open_pin_data, STM32G474V(B-C-E)Tx: PE3 is TIM20_CH2 (AF6). PE4 (the motor supply's gate) shares the port, not the pin."""
+    board = strip_c(BOARD.read_text())
+    defs = dict(re.findall(r"#define (BOARD_LIGHT_\w+)\s+(.+)", board))
+    assert (defs["BOARD_LIGHT_PORT"], defs["BOARD_LIGHT_PIN"], defs["BOARD_LIGHT_AF"], defs["BOARD_LIGHT_TIM"]) == (
+        "GPIOE",
+        "GPIO_PIN_3",
+        "GPIO_AF6_TIM20",
+        "TIM20",
+    )
+    for f in sorted(SRC.glob("*.[ch]")) + [BOARD]:
+        if f.name != "hal_pwm.c" and f != BOARD:
+            assert not re.search(r"\bTIM20\b|GPIOE\W+GPIO_PIN_3\b|BOARD_LIGHT", strip_c(f.read_text())), f"{f.name} touches the lamp's pin or timer"
+
+
 def test_the_fan_driver_never_names_tim2_or_tim3_and_the_timestamp_counter_is_as_it_was():
     """TIM2 is the core's clock and TIM3 counts the same ticks as a free-running 16-bit counter that the FDCAN stamps frames with (hal_ts_to_s reads it): the fan driver has no
-    reference to either, and the lines that set TIM3 up are the ones that were (firmware/g474/test/ut_fan_hal.c runs the driver against mock registers and checks both blocks byte for byte)."""
-    fan = _src("hal_fan.c")
+    reference to either, and the lines that set TIM3 up are the ones that were (firmware/g474/test/ut_pwm_hal.c runs the driver against mock registers and checks both blocks byte for byte)."""
+    fan = _src("hal_pwm.c")
     assert not re.search(r"\bTIM[23]\b", fan)  # (comments are stripped: they say why)
     time = _src("hal_time.c")
     for line in ("TIM3->PSC = psc;", "TIM3->ARR = 0xFFFFU;", "TIM3->EGR = TIM_EGR_UG;", "TIM3->CR1 |= TIM_CR1_CEN;", "__HAL_RCC_TIM3_CLK_ENABLE();"):
@@ -193,7 +208,7 @@ def test_the_usb_dfu_path_is_exactly_as_it_was_and_the_fan_comes_after_it():
     assert (
         "printf 'DFU!\\n' > \"$port\"" in flash and "0483:df11" in flash and "-a 0 -s 0x08000000:leave" in flash
     )  # the host's side: the word, and the ROM's DFU id
-    for name in ("hal_fan.c", "fw_fan.c"):  # the fan's files have no part in the reset or the jump
+    for name in ("hal_pwm.c", "fw_fan.c"):  # the PWM outputs' files have no part in the reset or the jump
         code = strip_c(((SRC if name.startswith("hal") else CORE) / name).read_text())
         assert not re.search(r"BKP0R|TAMP|DFU|NVIC_SystemReset|SYSCFG|0x1FFF0000", code), f"{name} touches the DFU path"
 

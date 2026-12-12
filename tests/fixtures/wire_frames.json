@@ -766,6 +766,33 @@
     "dwell_ms": 2500
    },
    "hex": "0386160109ffffffffc409adbe00"
+  },
+  {
+   "name": "light",
+   "fields": {
+    "type": "light",
+    "seq": 24,
+    "level": 500
+   },
+   "hex": "03081805f401614200"
+  },
+  {
+   "name": "light_query",
+   "fields": {
+    "type": "light",
+    "seq": 25,
+    "level": 65535
+   },
+   "hex": "03081905fffffee600"
+  },
+  {
+   "name": "lightstate",
+   "fields": {
+    "type": "lightstate",
+    "seq": 24,
+    "level": 500
+   },
+   "hex": "03871805f401480500"
   }
  ]
 }

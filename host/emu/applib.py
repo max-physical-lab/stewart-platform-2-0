@@ -36,6 +36,7 @@ class Msg(C.Structure):
         ("q_ref", C.c_float * N),
         ("aux", C.c_char * (wire.AUX_TEXT + 1)),
         ("fan_level", C.c_uint16),
+        ("light_level", C.c_uint16),
         ("mpwr_level", C.c_uint8),
     ]
 
@@ -76,6 +77,7 @@ _SIG = {
     "sw_reply": (C.c_size_t, [u8p, C.c_int, C.c_int, u8p]),
     "sw_auxline": (C.c_size_t, [u8p, C.c_int, u8p]),
     "sw_fanst": (C.c_size_t, [u8p, C.c_int, C.POINTER(C.c_uint32)]),
+    "sw_lightst": (C.c_size_t, [u8p, C.c_int, C.c_int]),
     "sw_mpwrst": (C.c_size_t, [u8p, C.c_int, C.POINTER(C.c_uint32)]),
     "sw_health": (
         C.c_size_t,
@@ -237,6 +239,13 @@ def fanst_bytes(f) -> bytes:
     """FANST's frame as the firmware encodes it (fw_wire_fanst) from host/link/wiremsg.py FanState `f` (its `seq` the FAN it answers)."""
     out = C.create_string_buffer(wire.MAX_FRAME)
     n = L.sw_fanst(out, f.seq, (C.c_uint32 * 4)(*_fan_fields(f)))
+    return out.raw[:n]
+
+
+def lightst_bytes(s) -> bytes:
+    """LIGHTST's frame as the firmware encodes it (fw_wire_lightst) from host/link/wiremsg.py LightState `s`."""
+    out = C.create_string_buffer(wire.MAX_FRAME)
+    n = L.sw_lightst(out, s.seq, s.level)
     return out.raw[:n]
 
 

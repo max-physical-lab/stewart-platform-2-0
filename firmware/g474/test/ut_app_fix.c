@@ -51,7 +51,7 @@ void ua_start_link(fw_reset reset, bool with_console, bool with_esp) {
     fw_cfg_t cfg;
     fw_cfg_default(&cfg);
     cfg.fw_id = TEST_FW_ID;
-    fw_app_port io = {&r, can_tx, usb_write, with_console ? console : NULL, can_ec, with_esp ? aux_write : NULL, NULL, NULL};
+    fw_app_port io = {&r, can_tx, usb_write, with_console ? console : NULL, can_ec, with_esp ? aux_write : NULL, NULL, NULL, NULL};
     fw_app_init(&r.a, &cfg, &io, reset, 10.0); /* booted at t = 10 s */
 }
 

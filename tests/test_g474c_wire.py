@@ -215,6 +215,15 @@ def _fanstate_c(f: dict, raw: bytes) -> None:  # the G474 only writes FANST: its
     assert A.fanst_bytes(wire.FanState(f["level"], f["pm"], f["duty"], f["kick"], f["seq"])) == raw
 
 
+def _light_c(f: dict, raw: bytes) -> None:  # the G474 only reads LIGHT: its deframer takes the golden bytes to the same fields
+    (m,) = A.decode(raw).msgs
+    assert (m.type, m.seq, m.light_level) == (wire.T_LIGHT, f["seq"], f["level"])
+
+
+def _lightstate_c(f: dict, raw: bytes) -> None:  # the G474 only writes LIGHTST: its encoder makes the golden bytes
+    assert A.lightst_bytes(wire.LightState(f["level"], f["seq"])) == raw
+
+
 def _health_prefan_c(
     f: dict, raw: bytes
 ) -> None:  # the layout of a board before the fan: the C encoder always writes the fan tail, so only Python writes this one
@@ -243,6 +252,8 @@ _ONE_WAY = {
     "auxline": _auxline_c,
     "fan": _fan_c,
     "fanstate": _fanstate_c,
+    "light": _light_c,
+    "lightstate": _lightstate_c,
     "health_prefan": _health_prefan_c,
     "health_nomotor": _health_nomotor_c,
     "mpwr": _mpwr_c,

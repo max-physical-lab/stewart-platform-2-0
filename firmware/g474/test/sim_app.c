@@ -29,6 +29,9 @@ size_t sw_fanst(uint8_t *out, int seq, const uint32_t *fan) {
     return fw_wire_fanst(out, (uint16_t)seq, &f);
 }
 
+/* LIGHTST: the firmware's own encoder */
+size_t sw_lightst(uint8_t *out, int seq, int level) { return fw_wire_lightst(out, (uint16_t)seq, (uint16_t)level); }
+
 /* MPWRST: the firmware's own encoder; st = on, ms, dwell_ms */
 size_t sw_mpwrst(uint8_t *out, int seq, const uint32_t *st) {
     fw_mpwr_state m = {(uint8_t)st[0], st[1], (uint16_t)st[2]};
@@ -83,7 +86,7 @@ size_t sw_origin(uint8_t *out, int seq, const int16_t *turns) {
     return k;
 }
 
-typedef struct { int32_t type, seq, action, leg; int64_t tag_us; float q[FW_N]; uint8_t addr[FW_N]; int8_t sign[FW_N]; int16_t turns[FW_N]; uint16_t current[FW_N]; uint8_t ref_mask; float q_ref[FW_N]; char aux[FW_AUX_TEXT + 1]; uint16_t fan_level; uint8_t mpwr_level; } sw_msg;
+typedef struct { int32_t type, seq, action, leg; int64_t tag_us; float q[FW_N]; uint8_t addr[FW_N]; int8_t sign[FW_N]; int16_t turns[FW_N]; uint16_t current[FW_N]; uint8_t ref_mask; float q_ref[FW_N]; char aux[FW_AUX_TEXT + 1]; uint16_t fan_level, light_level; uint8_t mpwr_level; } sw_msg;
 
 /* a fresh deframer over `in`: the messages (up to `max`), then its counters */
 int sw_decode(const uint8_t *in, size_t n, sw_msg *out, int max, uint32_t *frames, uint32_t *bad) {
@@ -96,7 +99,7 @@ int sw_decode(const uint8_t *in, size_t n, sw_msg *out, int max, uint32_t *frame
             o->type = m.type; o->seq = m.seq; o->action = m.action; o->leg = m.leg; o->tag_us = m.tag_us;
             memcpy(o->q, m.q, sizeof o->q); memcpy(o->addr, m.addr, sizeof o->addr);
             memcpy(o->sign, m.sign, sizeof o->sign); memcpy(o->turns, m.turns, sizeof o->turns); memcpy(o->current, m.current, sizeof o->current);
-            o->ref_mask = m.ref_mask; memcpy(o->q_ref, m.q_ref, sizeof o->q_ref); memcpy(o->aux, m.aux, sizeof o->aux); o->fan_level = m.fan_level; o->mpwr_level = m.mpwr_level;
+            o->ref_mask = m.ref_mask; memcpy(o->q_ref, m.q_ref, sizeof o->q_ref); memcpy(o->aux, m.aux, sizeof o->aux); o->fan_level = m.fan_level; o->light_level = m.light_level; o->mpwr_level = m.mpwr_level;
         }
     *frames = d->frames; *bad = d->bad;
     free(d);
@@ -203,7 +206,7 @@ sa *sa_new(const double *c, double now, int reset) {
     cfg.tim_period = c[5]; cfg.tim_phase = c[6]; cfg.isr_margin = c[7]; cfg.hardened = c[8] != 0; cfg.fw_id = (uint32_t)c[9];
     s->depth = (int)c[10];
     cfg.drives_switched = c[11] != 0; /* the emulator's start: dark until the motor supply is on (#512), or fed past its switch (--powered) */
-    fw_app_port io = {s, can_tx, usb_write, console, can_ec, NULL, fan_pwm, mpwr_set};
+    fw_app_port io = {s, can_tx, usb_write, console, can_ec, NULL, fan_pwm, mpwr_set, NULL};
     fw_app_init(&s->app, &cfg, &io, (fw_reset)reset, now);
     return s;
 }

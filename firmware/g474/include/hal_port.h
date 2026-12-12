@@ -49,9 +49,11 @@ void hal_aux_init(void);
 void hal_aux_drain(double now); /* core level: the bytes and errors since the last drain into fw_app_aux_rx */
 bool hal_aux_write(void *ctx, const char *p, size_t n); /* fw_app_port.aux_write: into a 512-byte transmit ring, false when it has no room */
 
-/* the cooling fan (hal_fan.c): the gate low first, then TIM8 CH2 PWM; the core gives it the duty per mille (fw_app_port.fan_pwm) */
+/* the cooling fan and the lamp (hal_pwm.c): each gate low first, then PWM (TIM8 CH2, TIM20 CH2); the core gives each its duty per mille (fw_app_port.fan_pwm, .light_pwm) */
 void hal_fan_init(void);
 void hal_fan_pwm(void *ctx, int pm);
+void hal_light_init(void);
+void hal_light_pwm(void *ctx, int pm);
 
 /* the motor supply's switch (hal_mpwr.c): hal_mpwr_init is the first thing main() does (the gate low before anything else runs); the core gives the state through hal_mpwr_set */
 void hal_mpwr_init(void);

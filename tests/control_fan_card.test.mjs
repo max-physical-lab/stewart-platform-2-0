@@ -73,7 +73,7 @@ test('Read asks fan.get; a hello asks it once, and not while the gate says the f
   assert.deepEqual(t.sent.splice(0).map(({ type, action }) => ({ type, action })), [{ type: 'fan', action: 'get' }]);
   t.panel.reply(answer('get', board(0)));
   t.panel.hello();
-  assert.deepEqual(t.sent.splice(0).map((m) => m.action), ['get']);
+  assert.deepEqual(t.sent.splice(0).map(({ type, action }) => `${type}.${action}`), ['fan.get', 'light.get']);
   t.panel.reply(answer('get', board(0)));
   const paused = build({ paused: true });
   paused.panel.hello();
@@ -91,6 +91,20 @@ test('a refusal (the G474 did not answer, an old firmware) is said on the card a
   assert.match(t.text(), /did not answer/);
   t.panel.forget();
   assert.doesNotMatch(t.text(), /did not answer/);
+});
+
+test('the lamp row: its switch and brightness ask light.set, and it shows the board\'s duty', () => {
+  const t = build();
+  const lit = (level) => ({ type: 'light', action: 'set', ok: true, data: { level } });
+  const range = t.root.querySelectorAll('input[type=range]')[1];
+  t.press('Lamp');
+  assert.deepEqual(t.sent.splice(0).map(({ type, action, level }) => ({ type, action, level })), [{ type: 'light', action: 'set', level: 0.5 }]);
+  t.panel.reply(lit(0.5));
+  assert.equal(t.button('Lamp').getAttribute('aria-pressed'), 'true');
+  assert.equal(t.button('Fan').getAttribute('aria-pressed'), 'false');
+  assert.match(t.text(), /duty 50\.0 %/);
+  range.value = '0.2'; range.dispatchEvent(new Event('input')); range.dispatchEvent(new Event('change'));
+  assert.deepEqual(t.sent.splice(0).map(({ type, level }) => ({ type, level })), [{ type: 'light', level: 0.2 }]);
 });
 
 test('the words: off, a level on the window, a duty off it, the start-up', () => {

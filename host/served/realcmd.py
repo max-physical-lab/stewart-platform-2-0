@@ -19,7 +19,7 @@ from host.emu import emureset, emutime, emuworld
 from host.session import leasing, powerverb, rangeverb, scriptverb, streamverb
 from host.contract import verbs
 from . import emuadmit
-from host.machine import fan as fanmod, realmachine
+from host.machine import fan as fanmod, light as lightmod, realmachine
 from host.machine.absent import AbsentMachine
 from host.served import realmodes, realmove, realpark, realrecord, realroutines, realruns, realscripts, realsessionrec, realtarget, routinerun
 from host.session import modegate
@@ -110,6 +110,13 @@ def fan(live, page, msg: dict) -> None:
     m = live.session.machine
     got = fanmod.set_level(m, float(msg["level"])) if msg.get("action") == "set" else fanmod.get(m)
     live._out({"type": "fan", "action": msg.get("action"), "to": page, "id": msg.get("id"), "ok": True, "data": got})
+
+
+def light(live, page, msg: dict) -> None:
+    """light.set / light.get: the lamp on the G474 (host/machine/light.py), answered to the asking page with the board's level."""
+    m = live.session.machine
+    got = lightmod.set_level(m, float(msg["level"])) if msg.get("action") == "set" else lightmod.get(m)
+    live._out({"type": "light", "action": msg.get("action"), "to": page, "id": msg.get("id"), "ok": True, "data": got})
 
 
 def ladder(live, page, msg: dict) -> None:
@@ -206,6 +213,7 @@ REAL_HANDLERS = {
     "fw": fw_log,
     "esp": esp,
     "fan": fan,
+    "light": light,
     "sim.timescale": emutime.timescale,  # (the emulated machine's: its row is on sim and emu; sim.pause is acted on at admission)
     "sim.preview": emuworld.preview,
     "sim.reset": emureset.reopen,  # a new emulator: power-cycled, or a new ball (host/emu/emureset.py)

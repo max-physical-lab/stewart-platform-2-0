@@ -104,6 +104,7 @@ static const double fw_ft_t[9] = {FW_FT(0), FW_FT(1), FW_FT(2), FW_FT(3), FW_FT(
  * first spun above. So the wire's level (0-FW_FAN_LEVEL_MAX, per mille of the window) is 0 = off and anything above it FW_FAN_PM_LO..FW_FAN_PM_HI per mille of
  * the period, and a start from off to a duty under FW_FAN_KICK_PM runs FW_FAN_KICK_PM for FW_FAN_KICK_S first. The fan is no safety device: nothing here looks at the machine's state */
 #define FW_FAN_LEVEL_MAX 1000 /* the wire's level: 1000 = the top of the window */
+#define FW_LIGHT_LEVEL_MAX 1000 /* the lamp's level: its duty per mille of the period (fw_wire.h LIGHT) */
 #define FW_FAN_PM_LO 110      /* duty per mille at the smallest level above 0 */
 #define FW_FAN_PM_HI 180      /* duty per mille at level FW_FAN_LEVEL_MAX */
 #define FW_FAN_KICK_PM 160
