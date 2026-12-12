@@ -151,10 +151,12 @@ def next_steps(v: View, c: Ctx) -> list[str]:
     `once off`. With the motor supply switched off and no drive on, the one step is `power motor on`: the host's own retry cannot bring the drives
     back. (Switch off with a drive on: a G474 that rebooted says `off` while something else still feeds the held drives, and it refuses the switch
     until they are released.) A state that is `on` or that has nothing to do (no drive reads with the supply on: the host asks them again by itself)
-    has none."""
+    has none. A platform still moving (the brake's settle after a Stop) comes to rest by itself, so it has the steps it will have at rest, those
+    refused until then marked `once at rest` (#714: read as none, an agent had no way back)."""
     if v.motor == "off" and "on" not in v.drives:
         return ["power motor on"]
-    can = can_all(v, c)
+    at_rest = replace(v, crank_speed=None)
+    can = can_all(at_rest, c)
     steps: list[str] = []
     if can["clear"]["ok"]:
         steps.append("power clear")
@@ -165,9 +167,16 @@ def next_steps(v: View, c: Ctx) -> list[str]:
         steps.append("power release")
     if can["enable"]["ok"]:
         steps.append("power enable")
-    elif v.state == "fault" and verdict("enable", replace(v, state="off", drives=("off",) * len(v.drives), crank_speed=None), Ctx(c.kind, c.rig)).ok:
+    elif v.state == "fault" and verdict("enable", replace(at_rest, state="off", drives=("off",) * len(v.drives)), Ctx(c.kind, c.rig)).ok:
         steps.append("power enable (once off)")
-    return steps
+    return [_when(x, v, c) for x in steps]
+
+
+def _when(step: str, v: View, c: Ctx) -> str:
+    """`step` as `next` says it: marked `once at rest` while the platform's motion is what refuses it."""
+    if step in ("power release", "power enable") and verdict(step.split()[1], v, c).code == "moving":
+        return f"{step} (once at rest)"
+    return step
 
 
 def check(action: str, v: View, c: Ctx) -> None:

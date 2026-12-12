@@ -89,7 +89,7 @@ async def follow_next(port: int, clock, s: dict) -> tuple[dict, list[str]]:
             if not s["next"]:
                 break
             continue
-        command = s["next"][0].removesuffix(" (once off)")
+        command = s["next"][0].removesuffix(" (once off)").removesuffix(" (once at rest)")
         doc = await client(port, command)
         ran.append(command if doc["ok"] else f"{command} -> {doc['error']['code']}: {doc['error']['message']}")
         sent = clock.now()

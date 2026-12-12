@@ -184,6 +184,14 @@ def test_next_steps_name_the_way_back_in_order():
         assert R.next_steps(view, Ctx("real", R.PLATFORM)) == steps, name
 
 
+def test_a_platform_still_settling_keeps_its_way_back():
+    """#714: the brake's settle after a Stop refused Enable and Release as `moving`, and `next` read [] in the middle of it."""
+    for state in ("stopped", "off"):
+        assert R.next_steps(v(state=state, crank_speed=2 * R.REST), Ctx("emu", R.PLATFORM)) == ["power enable (once at rest)"], state
+    stuck = v(state="stopped", qok=0b111101, crank_speed=2 * R.REST)  # (Enable refused at rest too: the release is the way, once it is let go)
+    assert R.next_steps(stuck, Ctx("emu", R.PLATFORM)) == ["power release (once at rest)"]
+
+
 def test_next_steps_agree_with_the_verdicts():
     """Every verb `next_steps` lists (but the marked enable) is one `verdict` lets go now."""
     for state, qok, drives in itertools.product(STATES, (QOK_ALL, 0b111101), (("on",) * 6, ("off",) * 6, ("tripped",) + ("on",) * 5)):

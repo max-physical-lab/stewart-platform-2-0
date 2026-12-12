@@ -443,28 +443,28 @@ def test_an_empty_routine_list_says_how_to_make_one(fake, capsys):
     assert "routines compile" in doc["result"]["note"] and "run --routine" in doc["result"]["note"]
 
 
-def test_a_stop_waits_for_the_frame_that_names_the_way_on():
-    """#714: the first stopped frame has `next: []`; the state a `power stop` prints must not."""
+def test_enable_waits_for_a_platform_still_settling():
+    """#714: right after a stop the frames refuse Enable as `moving` and `next` says `once at rest`: the command waits for the rest, then goes."""
     from host.client.api import Client
 
-    frames = [{"host": {"power": {"state": "stopped", "next": []}}}, {"host": {"power": {"state": "stopped", "next": ["power enable"]}}}]
+    moving, rest = {"power_can": {"enable": "moving"}}, {"power_can": {"enable": None}}
 
     class Waiting:
         def __init__(self):
-            self._frame, self.sent, self.waited = frames[0], [], False
+            self._frame, self.sent = moving, []
 
         def command(self, msg, until=None, timeout=5.0):
+            assert self._frame is rest  # (nothing was sent while it moved)
             self.sent.append(msg)
-            assert until is not None and until()  # (it is stopped already)
 
         def wait_for(self, pred, timeout=20.0):
-            self._frame = frames[1]
-            self.waited = pred(frames[1]) and not pred(frames[0])
-            return self.waited
+            assert not pred(self._frame)
+            self._frame = rest
+            return pred(rest)
 
     w = Waiting()
-    Client.power(cast(Client, w), "stop")
-    assert w.sent == [{"type": "power", "action": "stop"}] and w.waited
+    Client.power(cast(Client, w), "enable")
+    assert w.sent == [{"type": "power", "action": "enable"}]
 
 
 def test_watch_prints_digests_that_name_the_home_the_hub_told(fake, capsys, monkeypatch):
