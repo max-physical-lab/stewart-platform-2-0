@@ -230,13 +230,14 @@ def _step(ts: np.ndarray, p: np.ndarray, goal: np.ndarray, tol_mm: float) -> dic
     }
 
 
-def _totals(each: list[dict[str, Any]]) -> dict[str, Any]:
-    """The steps as one set: how many settled, the settle time's median, p90 and worst, the overshoot's and the final error's median and worst."""
+def step_totals(each: list[dict[str, Any]]) -> dict[str, Any]:
+    """The steps (step_score's `each`, one run's or several's) as one set: how many settled, the settle time's median, p90 and worst, the
+    overshoot's and the final error's median and worst (null with no step), the exits."""
     done = [e["settle_s"] for e in each if e["settle_s"] is not None]
 
-    def worst(key: str) -> dict[str, float]:
+    def worst(key: str) -> dict[str, float] | None:
         v = [e[key] for e in each]
-        return {"median": round(float(np.median(v)), 3), "max": float(max(v))}
+        return {"median": round(float(np.median(v)), 3), "max": float(max(v))} if v else None
 
     return {
         "settled": len(done),
@@ -260,7 +261,7 @@ def step_score(t: ArrayLike, xy: ArrayLike, targets: list[tuple[float, float, fl
         a, b = int(np.searchsorted(t, when)), int(np.searchsorted(t, marks[k + 1][0] if k + 1 < len(marks) else math.inf))
         if b - a >= 2 and (one := _step(t[a:b] - when, p[np.r_[max(a - 1, 0), a:b]], np.array([x, y], float), tol_mm)) is not None:
             each.append({"t_s": round(float(when - t[0]), 2), **one})
-    return {"tol_mm": tol_mm, "n": len(each), "each": each, **(_totals(each) if each else {})}
+    return {"tol_mm": tol_mm, "n": len(each), "each": each, **step_totals(each)}
 
 
 BALL_HELP = (

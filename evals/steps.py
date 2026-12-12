@@ -10,10 +10,8 @@ import argparse
 import json
 from dataclasses import replace
 
-import numpy as np
-
 from control.balancer import ControlSpec, overrides
-from host.base.tracking import step_score
+from host.base.tracking import step_score, step_totals
 from host.client.trials import disturbance
 from hw.ball import BALLS
 
@@ -30,17 +28,11 @@ def steps(control: ControlSpec, ball: str, n: int, every: float, seed: int) -> d
 
 
 def pooled(docs: list[dict]) -> dict:
-    """The seeds' steps as one set: how many settled, the median and p90 settle time, the worst overshoot and final error."""
+    """The seeds' steps as one set (host/base/tracking.py step_totals), with the worst of the seeds' plant numbers."""
     each = [e for d in docs for e in d["each"]]
-    done = [e["settle_s"] for e in each if e["settle_s"] is not None]
-    col = lambda k: np.array([e[k] for e in each])
     return {
         "n": len(each),
-        "settled": len(done),
-        "settle_s": {"median": round(float(np.median(done)), 3), "p90": round(float(np.percentile(done, 90)), 3), "max": max(done)} if done else None,
-        "overshoot_mm": {"median": round(float(np.median(col("overshoot_mm"))), 1), "max": float(col("overshoot_mm").max())},
-        "final_mm": {"median": round(float(np.median(col("final_mm"))), 2), "max": float(col("final_mm").max())},
-        "exits": int(col("exits").sum()),
+        **step_totals(each),
         "crank_a_peak": round(max(d["crank_a_peak"] for d in docs), 1),
         "peak_tilt": round(max(d["peak_tilt"] for d in docs), 2),
         "lost": sum(d["lost"] for d in docs),

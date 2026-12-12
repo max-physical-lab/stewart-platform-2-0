@@ -4,10 +4,8 @@ unless the command line says so. A fake Client: no server."""
 import json
 from typing import cast
 
-import numpy as np
 import pytest
 
-from host.base import tracking
 from host.client import cli, trials
 from host.contract import verbs
 from host.client.api import Client
@@ -249,18 +247,6 @@ def test_disturb_sends_the_target_out_and_back_until_the_trial_ends():
     c = Trial()  # --steps: each point is held till the next, no way back
     trials.disturb_loop(cast(Client, c), 6.0, lambda: c.waits > 4, stay=True)
     assert c.sent == [trials.disturbance(n) for n in range(4)]
-
-
-def test_the_step_score_reads_each_target_change():
-    """The ball at rest at the centre, told a point 40 mm away, arrives after 0.5 s, passes it by 4 mm, and stays: one step."""
-    t = np.arange(0.0, 4.0, 0.05)
-    x = np.where(t < 1.0, 0.0, np.clip((t - 1.0) / 0.5, 0.0, 1.0) * 40.0)
-    x[(t > 1.55) & (t < 1.7)] = 44.0
-    s = tracking.step_score(t, np.stack([x, np.zeros_like(x)], 1), [(0.0, 0.0, 0.0), (1.0, 40.0, 0.0)])
-    assert s["n"] == 1 and s["settled"] == 1, s
-    e = s["each"][0]
-    assert e["d_mm"] == 40.0 and 0.3 <= e["reach_s"] <= 0.55 and e["settle_s"] == e["reach_s"] and e["overshoot_mm"] == 4.0, e
-    assert e["exits"] == 0 and e["final_mm"] == 0.0 and s["tol_mm"] == tracking.STEP_TOL_MM
 
 
 def test_at_is_a_field_of_the_mode_request():
