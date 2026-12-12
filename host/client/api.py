@@ -223,7 +223,7 @@ class Client:
     def wait(self, state: str | tuple, timeout: float = 20.0) -> bool:
         """Until the machine's power state is `state` (a name or a tuple of them; `ball_at_rest`: until the ball is); False after `timeout` s."""
         if state == "ball_at_rest":
-            ok = self.wait_for(lambda f: ball_at_rest(f) or ball_left(f), timeout)
+            ok = self.wait_for(lambda f: ball_at_rest(f) or ball_left(f) is not None, timeout)
             if ok and (gone := ball_left(self.frame())):
                 raise Refused(
                     f"there is no ball to rest: it left the world {gone['ago_s']:g} s before the last frame ({gone['why']}); `sim place` puts one back",
