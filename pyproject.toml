@@ -217,6 +217,7 @@ strict = [
     "tests/test_waiting_awake.py",
     "tests/test_wall_replies.py",
     "tests/test_web_draw_bound.py",
+    "tests/test_zero_placement.py",
     "tests/waiting.py",
     "tools/baseline_guard.py",
     "tools/ci_products.py",

@@ -28,8 +28,9 @@ def zero_placement_of(rig: dict[str, Any]) -> dict[str, Any]:
     The key is `platform.zero_placement`. A rig JSON built before the rename (#795) still carries it as `platform.home`: read that
     during the transition, so a checkout whose assets are not rebuilt yet still runs. Neither key: RuntimeError naming the rebuild;
     the build's version term (twin/buildterms.py VERSION) makes such assets stale for the judge, so a deploy refuses them the same way."""
-    platform = rig.get("platform") or {}
+    platform: dict[str, Any] = rig.get("platform") or {}
     for key in ("zero_placement", "home"):
         if key in platform:
-            return platform[key]
+            place: dict[str, Any] = platform[key]
+            return place
     raise RuntimeError("rig JSON has no platform.zero_placement (built before #696): run `npm run assets` to rebuild web/assets/rig.json")

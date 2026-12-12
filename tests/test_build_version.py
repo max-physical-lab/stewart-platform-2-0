@@ -29,7 +29,7 @@ from twin.buildterms import VERSION, build_terms
 # 12-13: core/paths.py imu_dir (the IMU campaigns' folder, f9271fafe), which no build code calls: VERSION kept.
 # 12-13: VERSION 4, the rig JSON's platform key is zero_placement (was home, #696; the rename shipped without this bump and the judge read
 # the old assets as fresh: #795). build_rig (twin/rig.py) writes both keys; the closure also grew by core/rig.py's zero_placement_of.
-PIN = (4, "7ba8d07f758ed172")
+PIN = (4, "34fe3a21f641e2f1")  # (re-pinned for zero_placement_of's strict typing: the built model is unchanged, VERSION kept)
 
 
 def test_the_build_is_versioned_with_the_code_it_runs():
