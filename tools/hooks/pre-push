@@ -1,0 +1,21 @@
+#!/bin/sh
+# Installed by `npm ci` (package.json "prepare": core.hooksPath = tools/hooks). A push to origin's main goes only if `jobdesk lint` passed on
+# exactly the tree being pushed (#712: two red pushes in one night, an exit code hidden by `| tail` and one never read).
+# Bypass, written to <git common dir>/push-unlinted.log:  SP2_PUSH_UNLINTED="<why>" git push ...
+[ "$1" = origin ] || exit 0  # (tools/felix-run.sh pushes its snapshots to host:path, not to a named remote)
+zero=0000000000000000000000000000000000000000
+while read -r _ sha ref _; do
+  [ "$ref" = refs/heads/main ] && [ "$sha" != "$zero" ] || continue
+  if [ -n "${SP2_PUSH_UNLINTED:-}" ]; then
+    echo "$(date -u +%Y-%m-%dT%H:%M:%SZ) $sha $SP2_PUSH_UNLINTED" >>"$(git rev-parse --git-common-dir)/push-unlinted.log"
+    echo "pre-push: lint not checked (SP2_PUSH_UNLINTED, logged)" >&2
+    continue
+  fi
+  if ! said=$(jobdesk passed lint "$sha" 2>&1); then
+    echo "pre-push: refused: $said" >&2
+    echo "pre-push: commit, run \`jobdesk lint\`, then push. Lint judges the files of the checkout: with other uncommitted files in it the trees never" >&2
+    echo "pre-push: match, so push from a worktree that holds only your commit. Bypass (logged): SP2_PUSH_UNLINTED=\"<why>\" git push" >&2
+    exit 1
+  fi
+done
+exit 0
