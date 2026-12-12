@@ -60,6 +60,38 @@ def due(live, st) -> str | None:
     return None
 
 
+def gravity_window(s, st) -> tuple | str:
+    """One gravity window at rest at `st`'s reads (`s`: the session): (imu calibration, the calibrated reads after it, gravity), or why none was to be
+    had ("stream": the ESP's stream is someone else's; "no ESP"; "moved": a crank moved in the window)."""
+    cal = imucal.of(store(s).read())
+    q0 = np.asarray(st.q, float) + s.calib.zero_error
+    gate = realesp.stream_gate(s.machine)  # (a recording that begins inside this read waits for it: host/served/recimu.py, #541)
+    if gate is not None and not gate.acquire(blocking=False):
+        return "stream"  # (a recording is turning the stream on right now)
+    try:
+        if (on := realesp.streaming(s.machine)) is not False:  # (asked again under the gate: one may have begun since)
+            return "no ESP" if on is None else "stream"
+        qs = [q0]
+        f = imuturn.gravity(s.machine, cal, lambda: qs.append(np.asarray(s.machine.status().q, float) + s.calib.zero_error))
+    finally:
+        if gate is not None:
+            gate.release()
+    q1 = np.asarray(s.machine.status().q, float) + s.calib.zero_error
+    qs.append(q1)
+    if np.degrees(np.abs(np.array(qs) - q0)).max() > STILL_DEG:  # (every look in the window, not only its ends: a move and back is seen)
+        return "moved"
+    return cal, q1, f
+
+
+def rest_tilt(s) -> float | None:
+    """deg between the plate IMU's vertical and the FK of the calibrated reads, one window at rest (inf: the reads close no pose); None: no window."""
+    held = gravity_window(s, s.machine.status())
+    if isinstance(held, str):
+        return None
+    cal, q1, f = held
+    return slipsolve.tilt_rms(s.host.ik, cal, [slipsolve.Obs.of(cal, q1, f)])
+
+
 class SlipWatch:
     def __init__(self, live, log_dir: Path | None = None):
         self.live = live
@@ -113,28 +145,12 @@ class SlipWatch:
         if (why := due(self.live, st)) is not None:
             self.last = {"at": time.time(), "skipped": why}
             return None
-        cal = imucal.of(store(s).read())
-        q0 = np.asarray(st.q, float) + s.calib.zero_error
-        gate = realesp.stream_gate(s.machine)  # (a recording that begins inside this read waits for it: host/served/recimu.py, #541)
-        if gate is not None and not gate.acquire(blocking=False):
-            self.last = {"at": time.time(), "skipped": "stream"}  # (a recording is turning the stream on right now)
+        held = gravity_window(s, st)
+        if isinstance(held, str):
+            self.last = {"at": time.time(), "skipped": held}
             return None
-        try:
-            if realesp.streaming(s.machine) is not False:  # (asked again under the gate: one began since `due`)
-                self.last = {"at": time.time(), "skipped": "stream"}
-                return None
-            qs = [q0]
-            f = imuturn.gravity(s.machine, cal, lambda: qs.append(np.asarray(s.machine.status().q, float) + s.calib.zero_error))
-        finally:
-            if gate is not None:
-                gate.release()
-        q1 = np.asarray(s.machine.status().q, float) + s.calib.zero_error
-        qs.append(q1)
-        if np.degrees(np.abs(np.array(qs) - q0)).max() > STILL_DEG:  # (every look in the window, not only its ends: a move and back is seen)
-            self.last = {"at": time.time(), "skipped": "moved"}
-            return None
-        self._window = (time.monotonic(), (st, cal, q1, f))
-        return st, cal, q1, f
+        self._window = (time.monotonic(), (st, *held))
+        return (st, *held)
 
     def _recent(self):
         """The last hold, while it still speaks for the plate: no older than REUSE_S, idle and without a fault, and the reads where they were."""

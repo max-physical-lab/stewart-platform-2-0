@@ -386,3 +386,23 @@ def test_no_seed_without_a_clean_verified_recovery(make):
     t = Turns()
     make(t)
     assert realturn.seed_recovered(s, t) is False
+
+
+@pytest.mark.parametrize(
+    ("moved", "tilt", "confirmed"),
+    [(0.0, 0.4, True), (0.0, 7.7, False), (TURN / 2, 0.4, False), (0.0, None, False)],
+    ids=["both-vouch", "imu-off", "reads-left-the-last-pose", "no-imu-window"],
+)
+def test_the_last_pose_and_the_imu_together_confirm_a_leg_with_no_camera(monkeypatch, moved, tilt, confirmed):
+    """A plate with no calibration board never gets a camera pose: the reads continuing the keeper's last pose and fitting the plate IMU confirm
+    them with no person; either witness missing leaves them unconfirmed."""
+    from host.calrun import slipwatch
+
+    keeper = SimpleNamespace(path="/x", frame=lambda: None)
+    monkeypatch.setattr(c, "read_last_pose", lambda path, frame=None: SimpleNamespace(q=np.zeros(6)))
+    monkeypatch.setattr(slipwatch, "rest_tilt", lambda s: tilt)
+    s, _ = _session(fresh=False, keeper=keeper)
+    t = Turns()
+    t.gone = set(range(6))
+    realturn.settle(s, t, _st(q=(0, moved, 0, 0, 0, 0)))
+    assert (not t.unconfirmed and t.verified == set(range(6))) is confirmed, (t.unconfirmed, t.verified)

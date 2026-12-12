@@ -84,14 +84,20 @@ def owed(z: dict | None, legs) -> list[int]:
     return sorted(out)
 
 
+def same_zeros(a, b) -> bool:
+    """The two files read every crank alike. The verdict on the zeros is the `zero`'s alone: `turns` is a cold boot's window, which the reads never
+    add (calibrated = read + zero), and a boot's labelling is judged by the wait's witnesses (host/served/realturn.py)."""
+    return a is not None and b is not None and bool(np.allclose(a, b, rtol=0.0, atol=1e-9))
+
+
 def after_restore(before: dict, doc: dict) -> None:
-    """The store's `adjust` of a restore: the restored file's whole turns or zeros that differ from the file it replaces were never read against
-    the machine as it is (the marker restored with them was another file's verdict, and a later re-zero of a few legs would owe only those), so
-    the zeros are unsafe and unchecked with every leg owed (no `legs`; the camera or the IMU proves them before Enable, #628). The same turns and
-    zeros keep the marker the restored file holds."""
-    if doc.get("turns") == before.get("turns") and doc.get("zero") == before.get("zero"):
+    """The store's `adjust` of a restore: restored zeros that differ from the file they replace were never read against the machine as it is (the
+    marker restored with them was another file's verdict, and a later re-zero of a few legs would owe only those), so the zeros are unsafe and
+    unchecked with every leg owed (no `legs`; the camera or the IMU proves them before Enable, #628). The same zeros keep the marker the restored
+    file holds."""
+    if same_zeros(doc.get("zero"), before.get("zero")):
         return
-    doc["zeros"] = {"rev": int(doc.get("rev", 0)) + 1, "safe": False, "checked": False, "why": "restored turns or zeros: not read against the machine"}
+    doc["zeros"] = {"rev": int(doc.get("rev", 0)) + 1, "safe": False, "checked": False, "why": "restored zeros: not read against the machine"}
 
 
 def flags(z: dict | None) -> tuple[str | None, str | None]:

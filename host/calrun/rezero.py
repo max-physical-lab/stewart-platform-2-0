@@ -119,15 +119,18 @@ def _landed(store: CalStore, op_id: str) -> tuple[str, dict | None]:
 
 
 def _set_legs(legs, new: Calib, raw):
-    """The store's apply: the named legs' whole turn and zero from `new`; the other legs of the file are not touched. The zeros it makes
-    are unverified until a still checks them (`zeros`: the rev this write will be, `legs`: whose safety that check has to prove (zerocheck.owed),
+    """The store's apply: the named legs' whole turn and zero from `new`; the other legs of the file are not touched. Zeros it leaves as they were
+    keep their verdict (zerocheck.same_zeros: only the cold boot's window moved). Zeros it changes are unverified until a still checks them (`zeros`: the rev this write will be, `legs`: whose safety that check has to prove (zerocheck.owed),
     and `raw`: the crank read every leg showed right after ORIGIN, the pose the re-zero's own still is at, host/calrun/zerocheck.py)."""
 
     def apply(doc: dict) -> None:
         turns, zero = list(doc["turns"]), list(doc["zero"])
         for i in legs:
             turns[i], zero[i] = int(new.turns[i]), float(new.zero[i])
+        kept = zerocheck.same_zeros(doc["zero"], zero)
         doc["turns"], doc["zero"] = turns, zero
+        if kept:
+            return
         doc["zeros"] = {
             "rev": int(doc.get("rev", 0)) + 1,
             "checked": False,
@@ -418,7 +421,7 @@ def _publish(session, new: Calib, doc: dict, base: Calib) -> None:
     m, host = session.machine, session.host
     running = new.zero_error if host.cal is None else new.zero_error + (np.asarray(host.cal, float) - base.zero_error)
     session.calib = m.calib = replace(new, rev=doc["rev"])
-    m.zeros_unverified, m.zeros_accuracy = zerocheck.flags(doc["zeros"])  # (the checks are the hub's: see host/calrun/zerocheck.py)
+    m.zeros_unverified, m.zeros_accuracy = zerocheck.flags(doc.get("zeros"))  # (the checks are the hub's: see host/calrun/zerocheck.py)
     host.cal = running if np.abs(running).max() > 0 else None
 
 

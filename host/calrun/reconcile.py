@@ -75,7 +75,7 @@ def reconcile(machine, store: CalStore, calib: Calib, log=None, wait: float = 1.
                 doc = store.commit(oid, RECONCILE, _set_legs(legs, new, read - new.zero_error), "reconcile rezero", origin=ro)
                 out = replace(new, rev=doc["rev"])
                 machine.calib = out
-                machine.zeros_unverified, machine.zeros_accuracy = zerocheck.flags(doc["zeros"])
+                machine.zeros_unverified, machine.zeros_accuracy = zerocheck.flags(doc.get("zeros"))
                 _note(log, op=pend.get("op"), id=oid, branch="committed", rev=doc["rev"])
                 return out
             try:  # the legs do not read what the operation wanted: put the G474 back to the whole turns it read before (the journal's floor0)

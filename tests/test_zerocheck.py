@@ -262,9 +262,9 @@ def _live(s):
     return SimpleNamespace(session=s, stops=SimpleNamespace(commit=lambda _epoch, _lock, fn: fn()), admitted_epoch=lambda: 0)
 
 
-def test_a_restore_that_changes_the_turns_or_zeros_owes_every_leg_whatever_marker_it_brings_back(tmp_path, monkeypatch):
-    """#628: `cal restore` wrote an old file's `safe` marker back with its turns, so a later re-zero of two legs owed only those two and the other
-    four (a whole turn off) passed Enable. A restore whose turns or zeros differ from the file it replaces owes all six legs, unsafe."""
+def test_a_restore_that_changes_the_zeros_owes_every_leg_whatever_marker_it_brings_back(tmp_path, monkeypatch):
+    """#628: `cal restore` wrote an old file's `safe` marker back with it, so a later re-zero of two legs owed only those two and the other
+    four (a whole turn off) passed Enable. A restore whose zeros differ from the file it replaces owes all six legs, unsafe."""
     s, path = rezero_once(tmp_path, monkeypatch)
     try:
         store = CalStore(path)
@@ -276,7 +276,7 @@ def test_a_restore_that_changes_the_turns_or_zeros_owes_every_leg_whatever_marke
         assert zerocheck.owed(z, [1, 4]) == [0, 1, 2, 3, 4, 5]  # (a later re-zero of two legs still owes all)
         assert s.machine.zeros_unverified and s.machine.zeros_accuracy
         wait_booted(s)  # (a new CONFIG reboots the emulated G474)
-        calwrites.restore(live, {"rev": marker_rev, "expect_rev": store.rev()})  # the re-zero's own file again: its turns differ from the seed's
+        calwrites.restore(live, {"rev": marker_rev, "expect_rev": store.rev()})  # the re-zero's own file again: its zeros differ from the seed's
         assert (s.machine.zeros_unverified, s.machine.zeros_accuracy) == zerocheck.flags(store.read()["zeros"])
         assert s.machine.zeros_unverified and store.read()["zeros"]["safe"] is False
     finally:
@@ -284,7 +284,7 @@ def test_a_restore_that_changes_the_turns_or_zeros_owes_every_leg_whatever_marke
 
 
 def test_a_restore_that_changes_nothing_takes_the_flags_from_the_restored_file(tmp_path, monkeypatch):
-    """#586: the hub kept the flags of the marker it replaced, so Enable stayed refused on a verified rev. Same turns and zeros: the file's marker
+    """#586: the hub kept the flags of the marker it replaced, so Enable stayed refused on a verified rev. Same zeros: the file's marker
     stands, and the machine's flags follow it."""
     s, path = rezero_once(tmp_path, monkeypatch)
     try:
@@ -332,5 +332,22 @@ def test_a_slip_trip_whose_marker_never_reached_the_file_is_not_cleared_by_the_f
         _dark(monkeypatch)
         out = zerocheck.run(vc)
         assert out["ok"] is False and "safe" not in out and s.machine.zeros_unverified == "legs [2] slipped"
+    finally:
+        s.close()
+
+
+def test_a_write_that_leaves_the_zeros_keeps_their_verdict(tmp_path, monkeypatch):
+    """#699: the reads are read + zero; `turns` is a cold boot's window, never added to them once the host names a reference. A restore that
+    changes `turns` alone, and a re-zero to the angles the legs already read, leave the verdict: it was read against these zeros."""
+    verdict = {"rev": 3, "safe": True, "checked": True}
+    doc = {"rev": 5, "turns": [-1] * 6, "zero": [0.1] * 6, "zeros": dict(verdict)}
+    zerocheck.after_restore({"turns": [1] * 6, "zero": [0.1] * 6}, doc)
+    assert doc["zeros"] == verdict
+    s, path = rezero_once(tmp_path, monkeypatch)
+    try:
+        assert _run(monkeypatch, s, _still(s, OFF_HOME_CORRECT, OFF_HOME, later_deg=5.0))["ok"]
+        before = CalStore(path).read()["zeros"]
+        rezero.rezero(s, s.machine.status().q + s.calib.zero_error, [0, 4])
+        assert CalStore(path).read()["zeros"] == before and before["safe"] is True
     finally:
         s.close()
