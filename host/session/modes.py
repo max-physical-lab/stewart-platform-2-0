@@ -58,13 +58,13 @@ class Balance:
             plan, t0 = self.approach
             if t - t0 < plan.T:
                 self.expected, self.last = host.setpoint.copy(), t
-                self.est.predict(t, ball_accel(self.expected, self.k))
+                self._advance(t)
                 return plan(t - t0)
             self.approach = None
         dt = 0.0 if self.last is None else t - self.last
         if self.lag <= 0:
             self.expected = host.setpoint.copy()  # what the host sent last tick
-        self.est.predict(t, ball_accel(self.expected, self.k))
+        self._advance(t)
         if self.lag > 0 and dt > 0:
             self.expected += (host.setpoint - self.expected) * (1 - np.exp(-dt / self.lag))
         self.last = t
@@ -74,6 +74,11 @@ class Balance:
         if see is not None:
             see(host.reads(t, self.base))
         return self.base + np.asarray(self.policy(t, self.est.state()), float)  # a translation: tilts add as they are
+
+    def _advance(self, t: float) -> None:
+        """The filter to the tick's time t. A frame polled inside a tick can have been exposed after the tick took
+        its time (the camera reads on its own thread): the filter is then past t already and stays there."""
+        self.est.predict(max(t, self.est.t), ball_accel(self.expected, self.k))
 
     def sighting(self, t: float) -> tuple[bool, np.ndarray | None, np.ndarray | None]:
         """What a trial's meter samples (host/safety/trialmeter.py): (the ball seen now, its estimated position [x, y] mm on the plate

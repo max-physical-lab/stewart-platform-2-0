@@ -1,4 +1,5 @@
-"""host/session/host.py Host.frame: a frame stamped later than it arrived (a clock offset) is clamped to its arrival, so no mode's filter runs ahead of the host."""
+"""The stamps of camera frames against the host's ticks: a frame stamped later than it arrived (a clock offset) is clamped to
+its arrival (host/session/host.py Host.frame); one exposed after its tick took the time leaves Balance's filter ahead, not broken."""
 
 from types import SimpleNamespace
 
@@ -28,3 +29,19 @@ def test_a_stamp_ahead_of_the_frames_arrival_is_clamped_to_it(rig_json):
     bal.frame(seen[0], SimpleNamespace(setpoint=host.setpoint, belief=lambda t: (R, x)))
     bal.pose(0.04, host)  # the host's next tick: the filter is not ahead of it
     assert bal.est.t == 0.04
+
+
+def test_a_frame_exposed_after_the_ticks_time_leaves_the_filter_ahead_of_it(rig_json):
+    rig = rig_json
+    cam, r = Camera(rig), BALLS["golf"].radius_mm
+    R, x = np.eye(3), cam.center + np.array([0.0, 0, 30])
+    p = x + np.array([40.0, 10.0, cam.plate_top + r])
+    home = np.array([0.0, 0, 30, 0, 0, 0])
+    bal = Balance(lambda t, est: np.zeros(6), BALLS["golf"].k, r, cam, base=home)
+    host = SimpleNamespace(setpoint=home.copy(), belief=lambda t: (R, x), reads=lambda t, base: None)
+    bal.pose(0.000, host)
+    bal.frame(Frame(0.012, 0.012, cam.project(p, R), np.zeros(2), d_px=cam.diameter(p, R, r)), host)  # polled by the tick that took 0.01
+    q = bal.pose(0.010, host)
+    assert bal.est.t == 0.012 and np.all(np.isfinite(q))
+    seen, at, _ = bal.sighting(0.010)
+    assert seen and at is not None
