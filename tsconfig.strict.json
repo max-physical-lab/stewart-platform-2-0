@@ -13,6 +13,7 @@
     "web/control/plan.js",
     "web/control/routinefacts.js",
     "web/control/window/card.js",
+    "web/shared/kin/placement.js",
     "web/shared/theme-key.js",
     "web/shared/units.js"
   ]
