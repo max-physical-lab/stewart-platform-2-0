@@ -36,3 +36,5 @@ from = "~/project/max-physical-lab/hw-console"
 # jobdesk 自動開的雲端節點要先通過這些才收任務：CAD 核心匯入得了（缺 libGL 會假紅）、模擬器韌體編得過（要 make、gcc）
 [run]
 ready = ["uv run python -c 'import build123d; from host.emu import lib; lib._load()'"]
+# built products older than their sources cannot go to another machine (tools/felix-run.sh refuses them): no machine is rented for such a checkout
+shippable = "uv run python -m host.tools.assetspair"
