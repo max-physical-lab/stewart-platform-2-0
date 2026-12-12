@@ -10,7 +10,10 @@ and it can be given the faults the real drives have shown. A fault is an attribu
     trip()    the stall guard fired: disabled, shaft free, 0x39 frozen, latched until 0x3D
     lose_enable()  the enable dropped without a word (what the firmware then sees: F5s that bring no motion)
     restart()  the drive restarted where its shaft stands: its 0x31 reads 0 there, the shaft does not move (a supply cut); its next 0x92 is the count's zero again
-    turn(k)    its count is k whole turns off, the shaft does not move (the CONFIG window's whole-turn error, put on the counter)
+    turn(k)    its count is k whole turns off, the shaft does not move. Its reads and its F5 targets are in that count alike, as on the drive (one
+               coordinate: an F5 to where it reads does not move it, #680). Put on a drive that is off it stays past a 0x92: it stands for the G474
+               taking the wrong turn at boot (the CONFIG window's error). Put on an enabled drive it is a relabel of the live count, gone at its next
+               0x92 as on a real drive (else the G474, which takes its count for 0 then, drives the leg a whole turn into the linkage)
 
 Everything else is forwarded to the drive, so code written for the drive can use a link in its place."""
 
@@ -34,7 +37,8 @@ class DriveLink:
         self.leg, self.log, self.mute, self.frozen_f5 = leg, log, False, False
         self.supplied = True  # False: no supply reaches it (world.motor, the dark start): the frames it is sent are noted and change nothing (#522)
         self.powering = False  # between its supply coming on and its power-up's end (power_up, powered)
-        self.count_off = 0.0  # rad: the 0x31 read's offset from the shaft that a 0x92 does not take away (turn: the firmware's whole-turn error)
+        self.count_off = 0.0  # rad: the 0x31 read's offset from the shaft that a 0x92 does not take away (turn on a drive that is off)
+        self.live_off = 0.0  # rad: the same, put on an enabled drive: a 0x92 (or a restart) takes it away
 
     def __getattr__(self, name):  # (only what this class does not have)
         if name == "_d":  # (unpickling: asked before the state is back)
@@ -45,7 +49,7 @@ class DriveLink:
         self.__dict__.update(d)
 
     def __setattr__(self, name, value) -> None:
-        if name in ("leg", "log", "mute", "frozen_f5", "supplied", "count_off", "powering") or name.startswith("_"):
+        if name in ("leg", "log", "mute", "frozen_f5", "supplied", "count_off", "live_off", "powering") or name.startswith("_"):
             object.__setattr__(self, name, value)
         else:
             setattr(self._d, name, value)
@@ -53,7 +57,7 @@ class DriveLink:
     def read_pos(self) -> float:
         if self.powering:  # (its raw single-turn angle, whatever 0x92 it was sent: bench 12-11)
             return qz(self._d.read_abs())
-        return qz(self._d.read_pos() + self.count_off)
+        return qz(self._d.read_pos() + self.count_off + self.live_off)
 
     def read_abs(self) -> float:
         return (math.floor(self._d.read_abs() * Q + 0.5) % 16384) / Q
@@ -61,7 +65,7 @@ class DriveLink:
     def f5(self, t, target, speed_rpm, acc):
         self.log.append((t, self.leg, "f5", target, speed_rpm, acc))
         if self.supplied and not self.frozen_f5:
-            self._d.f5(t, target, speed_rpm, acc)
+            self._d.f5(t, target - self.count_off - self.live_off, speed_rpm, acc)  # (the target is in the count the reads are: turn)
 
     def f3(self, t, on):
         self.log.append((t, self.leg, "f3", on))
@@ -76,6 +80,7 @@ class DriveLink:
     def zero(self, t):
         self.log.append((t, self.leg, "zero"))
         if self.supplied:
+            self.live_off = 0.0
             self._d.zero(t)
 
     def clear(self, t):
@@ -121,8 +126,12 @@ class DriveLink:
 
     def restart(self) -> None:
         """The drive restarted where its shaft stands: its 0x31 reads 0 there (bench 2026-11-28: a supply cut). The shaft does not move."""
+        self.live_off = 0.0
         self._d.zero_at, self._d.delta = self._d.theta, 0.0  # (the drive model's own zero, hw/drive.py read_pos: its next 0x92 moves it as any other)
 
     def turn(self, k: int) -> None:
         """The count is k whole turns off: one turn of the count is 2 pi motor rad, the crank's TURN (gear 16). The shaft does not move."""
-        self.count_off += k * 2 * math.pi
+        if self._d.enabled:
+            self.live_off += k * 2 * math.pi
+        else:
+            self.count_off += k * 2 * math.pi

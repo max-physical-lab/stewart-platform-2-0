@@ -147,15 +147,13 @@ async def cell(name: str) -> dict:
         }
 
 
-# cells that do not get back yet, by the issue that says why (strict: the day one does, the run says to take it off)
-OPEN = {"turn_flip": "#680: the emulated drive chases a relabelled count, and every release is refused"}
-
-
-@pytest.mark.parametrize("name", [pytest.param(n, marks=[pytest.mark.xfail(reason=OPEN[n], strict=True)] if n in OPEN else []) for n in CELLS])
+@pytest.mark.parametrize("name", CELLS)
 def test_an_agent_that_follows_next_gets_the_machine_back(name):
     row = run(cell(name), timeout=600)
     print("MATRIX " + json.dumps(row, ensure_ascii=False))
     assert row["back"], f"{name}: not back by `next`: ran {row['ran']}, ends {row['end']}"
+    refused = [c for c in row["ran"] if " -> " in c]
+    assert not refused, f"{name}: `next` named a command that was refused (#678, #680): {refused}"
     for s in (row["during"], row["after_removal"]):
         if s["power"] != "on" or s.get("fault"):
             assert s.get("fault") or s.get("lost") or s.get("waiting") or s["power"] in ("off", "stopped"), f"{name}: no cause said: {s}"
