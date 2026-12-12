@@ -71,6 +71,7 @@ class Sandbox:
         self.repo.parent.mkdir(parents=True)
         self.bin.mkdir()
         (tmp / "tmp").mkdir()
+        self.run_marker = str(tmp / "tmp" / "sp2-run-")
         tmpl = str(_template_repo())
         for dest in (self.repo, self.client):
             # --no-hardlinks: the template and tmp_path may sit on different filesystems (a CI container's bind mount); --local would hardlink
@@ -84,6 +85,7 @@ class Sandbox:
             SP2_FELIX_HEARTBEAT_S="100000",
             SP2_ATTACH_GIVEUP_S="20",
             TMPDIR=str(tmp / "tmp"),
+            SP2_RUN_MARKER=str(tmp / "tmp" / "sp2-run-"),  # (its own run worktrees: a parallel sandbox's sweep never reaches them, #602)
             HOME=str(self.home),
             PATH=f"{self.bin}:{os.environ['PATH']}",
             FAKE_VENV=str(tmp / "venv"),

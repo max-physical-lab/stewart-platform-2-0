@@ -28,7 +28,7 @@ def test_a_finished_job_with_uncollected_outputs_keeps_its_worktree_through_the_
     rec.mkdir(parents=True)
     (rec / "rc").write_text("0\n")  # ended, outputs not collected, not cancelled
     (rec / "meta.json").write_text("{}\n")
-    wt = Path("/tmp") / f"sp2-run-{jid}"  # the run marker is the real /tmp (tools/lane-lib.sh)
+    wt = Path(f"{s.run_marker}{jid}")  # the sandbox's own run marker (tools/lane-lib.sh SP2_RUN_MARKER), not the real /tmp (#602)
     wt.mkdir()
     (wt / "result.txt").write_text("the output\n")
     old = time.time() - 7200
