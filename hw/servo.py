@@ -26,6 +26,7 @@ from pathlib import Path
 
 import numpy as np
 
+from core import paths
 from hw.motor_dq import datasheet, kt_bench, torque
 
 RPM = 2 * math.pi / 60
@@ -37,7 +38,7 @@ MACHINE_VDC = 24.0  # V: the machine's SERVO42D supply (user, 2026-10-19); the b
 # the supply, less 5 %; tests/test_rpm_cap.py keeps it equal): the live session's F5 speed field,
 # Dynamics.rpm_max's default (host/machine/machine.py, host/rules/plan.py), mech JSON's and the design studies' speed limit
 RPM_MAX = 2500.0
-SERVO_JSON = Path(__file__).resolve().parent.parent / "web" / "assets" / "servo.json"
+SERVO_JSON = paths.ASSETS / "servo.json"
 
 
 def load(path: Path = SERVO_JSON) -> tuple[dict, dict]:

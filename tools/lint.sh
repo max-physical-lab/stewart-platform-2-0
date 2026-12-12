@@ -24,7 +24,7 @@
 #                           handler_registry, private_reach, session_stub, import_cycles, entrypoints; guards: lazy_imports, skip_rules,
 #                           wallclock_rules, one_implementation, legs_retired, jitcache_guard, plan_ids, vendor_three, emu_child_imports;
 #                           hub-imports and real-imports: a fresh process imports the hub / the real modules and names what got loaded
-#                           (17 s each, so one stage each). Left out: test_write_path_guard (85 s), the tests that need built web/assets
+#                           (17 s each, so one stage each). They see no built products (SP2_ASSETS_DIR). Left out: test_write_path_guard (85 s), the tests that need built web/assets
 #                           (test_imports, test_calib, test_geometry_docs, test_assets_fresh) and every other file, which takes the sim stack.
 #   allowances              tools/allowance_gate.py: the "may only shrink" files (complexity baseline, eslint suppressions, lizard
 #                           whitelist, the ratchets' ALLOWED) against BASE: no new key, no raised count (audit-5)
@@ -60,6 +60,9 @@ done
 # its status line are printed in the order the stages were named, after all of them finished.
 res=$(mktemp -d) || { echo "lint: no temp dir" >&2; exit 2; }
 trap 'rm -rf "$res"' EXIT
+# The verdict is the commit's: built products (web/assets, gitignored) are not in it, so the tests here see none, as a fresh clone
+# does (a stale set in this checkout failed them until it was rebuilt: stewart #797).
+export SP2_ASSETS_DIR="$res/no-assets"
 names=
 step() { # step <name> <command …>
   name=$1; shift

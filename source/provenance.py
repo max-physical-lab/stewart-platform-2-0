@@ -47,11 +47,11 @@ from typing import Any
 
 from . import closure
 from . import float_env
-from core import durable
+from core import durable, paths
 from hwc.ops.describe import parse_describe  # noqa: F401  the one parse of `git describe` (hwc's, stdlib only): /api/deploy and camd's /status read the same
 
 ROOT = closure.ROOT
-PATH = ROOT / "web" / "assets" / "provenance.json"
+PATH = paths.ASSETS / "provenance.json"
 
 
 @cache

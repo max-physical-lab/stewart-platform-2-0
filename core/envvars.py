@@ -8,6 +8,7 @@ REGISTRY: dict[str, str] = {
     "SP2_ALLOW": "comma-separated tailnet addresses allowed to reach a hub (deploy/sp2-host.sh, from ops.json `allow`)",
     "SP2_ALLOW_DUP": "1 runs a job again although the same job is already running at the same commit (tools/stages.py)",
     "SP2_ARRAY_CACHE": "cache directory of read-only build products mapped by every process (default ~/.cache/sp2-arrays) (source/arrays.py)",
+    "SP2_ASSETS_DIR": "where the built assets are instead of web/assets: tools/lint.sh names an empty place, so its verdict is the commit's (core/paths.py)",
     "SP2_ASSETS_JUDGE": "test override: the command that judges a built-assets directory in place of source.assetsfresh / host.tools.assetspair (tools/assets-pull.sh)",
     "SP2_ASSETS_PULL_LOCKED": "set by tools/assets-pull.sh while it runs under its checkout's lock, so the run it starts does not lock again",
     "SP2_ASSETS_PULL_WAIT_S": "seconds a second pull waits for its checkout's lock before it gives up with exit 74 (default 600) (tools/assets-pull.sh)",

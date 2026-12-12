@@ -21,6 +21,11 @@ from pathlib import Path
 import numpy as np
 import pytest
 
+from core import paths
+
+if os.environ.get("SP2_ASSETS_DIR"):  # tools/lint.sh: before any module below derives a path from the assets directory
+    paths.ASSETS = Path(os.environ["SP2_ASSETS_DIR"])
+
 from tests.built import _built, missing_note, model_path
 from tools import estimate  # the time estimates (tools/estimate.py): a line per pytest run, the run recorded
 

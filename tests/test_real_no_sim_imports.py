@@ -8,6 +8,8 @@ import sys
 import tomllib
 from pathlib import Path
 
+from core import paths
+
 ROOT = Path(__file__).resolve().parent.parent
 SELECTED_BY = ("*.py", "pyproject.toml")  # any Python change can add a simulator import; the module list is read from pyproject.toml
 CONTRACT = "the real machine's modules do not import the simulator"
@@ -27,8 +29,14 @@ SIMULATOR = (
 MODULES = next(c["source_modules"] for c in tomllib.loads((ROOT / "pyproject.toml").read_text())["tool"]["importlinter"]["contracts"] if c["name"] == CONTRACT)
 
 
+# a fresh process sees what this one does: under the lint no built products (tests/conftest.py SP2_ASSETS_DIR)
+ASSETS_AS_HERE = "import pathlib\nfrom core import paths\npaths.ASSETS = pathlib.Path(%r)\n" % str(paths.ASSETS)
+
+
 def test_the_real_machines_modules_load_no_simulator():
-    code = f"import importlib, sys\nfor m in {MODULES!r}: importlib.import_module(m)\nprint(sorted(m for m in {SIMULATOR!r} if m in sys.modules))"
+    code = (
+        ASSETS_AS_HERE + f"import importlib, sys\nfor m in {MODULES!r}: importlib.import_module(m)\nprint(sorted(m for m in {SIMULATOR!r} if m in sys.modules))"
+    )
     r = subprocess.run([sys.executable, "-I", "-c", "import sys; sys.path.insert(0, %r)\n%s" % (str(ROOT), code)], capture_output=True, text=True, cwd=ROOT)
     assert r.returncode == 0, r.stderr[-800:]
     assert r.stdout.strip() == "[]", f"a simulator was loaded by the real path's modules: {r.stdout.strip()}"
@@ -39,7 +47,7 @@ def test_the_real_hubs_freshness_judge_loads_no_simulator():
     terms run without MuJoCo or coal (source/assetsfresh.py is the one judge; its terms come from host/machine/timing.py and space/terms.py)."""
     # terms_now is called here too: the judge's terms are asked for even when web/assets lacks the files (the check would pass
     # vacuously then), so the timing module's import is what proves the terms ran.
-    code = (
+    code = ASSETS_AS_HERE + (
         "import sys\nfrom source import provenance\nfrom host.tools import deployinfo\n"
         "terms = provenance.terms_now('delivery.json') is not None\ndeployinfo.assets()\n"
         f"print(terms, 'host.machine.timing' in sys.modules, sorted(m for m in {SIMULATOR!r} if m in sys.modules))"
