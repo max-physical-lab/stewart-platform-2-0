@@ -95,7 +95,13 @@ def test_only_origins_main_is_gated(tmp_path):
 
 @pytest.mark.parametrize(
     "url, gated",
-    [("https://github.com/Org/repo.git", True), ("ssh://git@github.com/org/repo/", True), ("u@felix:project/org/repo", False), ("/tmp/org/repo", False)],
+    [
+        ("https://github.com/Org/repo.git", True),
+        ("ssh://git@github.com/org/repo/", True),
+        ("ssh://git@github.com:22/org/repo.git", True),
+        ("u@felix:project/org/repo", False),
+        ("/tmp/org/repo", False),
+    ],
 )
 def test_a_push_that_names_origins_url_is_gated_whatever_the_transport(tmp_path, url, gated):
     r, asked = push(tmp_path, remote=url, url=url, origin="git@github.com:org/repo.git", lint_rc=1)

@@ -5,7 +5,7 @@
 # Bypass, written to <git common dir>/push-unlinted.log:  SP2_PUSH_UNLINTED="<why>" git push ...
 # The repository a URL names, whatever the transport (host/owner/name): the gate is on where the push goes, not on what the remote is called
 # ($1 is the URL itself when a push names one: #750). tools/felix-run.sh's snapshots go to a Mac's checkout, another repository.
-repo_of() { printf '%s' "$1" | sed -E 's#^[a-z+]+://##; s#^[^@/]*@##; s#:#/#; s#/$##; s#\.git$##' | tr '[:upper:]' '[:lower:]'; }
+repo_of() { printf '%s' "$1" | sed -E 's#^([a-z+]+://[^/]*):[0-9]+/#\1/#; s#^[a-z+]+://##; s#^[^@/]*@##; s#:#/#; s#/$##; s#\.git$##' | tr '[:upper:]' '[:lower:]'; }
 [ "$1" = origin ] || [ "$(repo_of "$2")" = "$(repo_of "$(git config --get remote.origin.url)")" ] || exit 0
 zero=0000000000000000000000000000000000000000
 
