@@ -126,7 +126,7 @@ def crank_power(eng: Engine, action: str, leg: int | None = None, epoch: int | N
     `epoch`: the Stop count the command was admitted under: an Enable admitted before a Stop that came since is refused under the lock, so it
     never reaches the G474 (#229). A stop returns its I/O (Engine.stop_state, #267): the caller runs it after the lock is released."""
     kind = "emu" if eng.machine.startswith("emu") else "real"
-    powerrules.check(action, powerview.crank(eng, eng.clock.now()), powerrules.Ctx(kind, powerrules.CRANK, leg=leg))
+    powerrules.check(action, powerview.crank(eng, eng.clock.now()), powerrules.Ctx(kind, CRANK, leg=leg))
     if action == "enable":
         eng.begin_enable(epoch)
     elif action == "release":

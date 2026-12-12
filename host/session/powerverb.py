@@ -15,7 +15,7 @@ from host import jsonlog
 from host.link import wire
 from host.machine import mpwr
 from host.cal import zerogate
-from host.safety import powerrules
+from host.base.rigdata import CRANK
 from host.session.backends import rig_kind_of
 
 
@@ -130,7 +130,7 @@ def power(live, msg: dict) -> None:
         return motor(live, msg)
     rig = rig_kind_of(live)
     if action == "recover":
-        if rig != powerrules.CRANK:
+        if rig != CRANK:
             raise ValueError("power recover: this machine is not a crank-level rig")
         epoch = live.admitted_epoch()  # (a Stop admitted after this command voids the recovery, even when it waited on the lock: check_stop)
         with live.crank.lock:
@@ -142,7 +142,7 @@ def power(live, msg: dict) -> None:
         raise ValueError(f"enable: {why}")
     if action not in wire.ACTIONS:
         raise ValueError(f"power: {action!r}: one of {wire.ACTIONS}")
-    if rig == powerrules.CRANK:  # the crank-level rig: its engine's own enable, release, stop (host/cranklevel/rigverbs.py power)
+    if rig == CRANK:  # the crank-level rig: its engine's own enable, release, stop (host/cranklevel/rigverbs.py power)
         if action == "stop":  # (the Stop is pending from its admission: RealLive.command's token, given back when its state is applied)
             live.crank.request_stop("operator (page)")  # the G474 is told before any wait on the engine's lock (request_stop)
             if not live.crank.lock.acquire(timeout=STOP_WAIT_S):  # a zero holds the lock: its end applies the engine's state (the thread below)

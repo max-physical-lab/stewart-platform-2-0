@@ -4,12 +4,13 @@ import itertools
 
 import pytest
 
+from host.base.rigdata import CRANK, PLATFORM
 from host.safety import powerrules as R
 from host.emu import lib as c
 from host.safety.powerrules import Ctx, View
 from host.link.wiremsg import ACTIONS, QOK_ALL, STATES
 
-KINDS, RIGS = ("emu", "real"), (R.PLATFORM, R.CRANK)
+KINDS, RIGS = ("emu", "real"), (PLATFORM, CRANK)
 GOOD = View("on", ("on",) * 6, False, QOK_ALL)
 
 
@@ -64,9 +65,9 @@ def test_release_is_not_guarded_on_the_pose():
 
 def test_legs_rig_skips_pose_only():
     for kind in ("emu", "real"):
-        assert code("enable", v(state="off", pose_lost="no pose"), kind, R.CRANK) == "ok"
-        assert code("enable", v(state="off", qok=0x3E), kind, R.CRANK) == "qok_bad"
-        assert code("enable", v(state="off", host_dead="x"), kind, R.CRANK) == "host_dead"
+        assert code("enable", v(state="off", pose_lost="no pose"), kind, CRANK) == "ok"
+        assert code("enable", v(state="off", qok=0x3E), kind, CRANK) == "qok_bad"
+        assert code("enable", v(state="off", host_dead="x"), kind, CRANK) == "host_dead"
 
 
 def test_messages_keep_the_substrings_the_old_tests_match():
