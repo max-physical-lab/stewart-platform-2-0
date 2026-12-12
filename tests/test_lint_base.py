@@ -49,6 +49,16 @@ def test_a_clean_checkout_already_in_origin_main_is_refused_and_one_with_a_chang
     assert r.returncode == 0, (r.returncode, r.stdout, r.stderr)
 
 
+def test_an_untracked_python_file_reaches_the_type_check(tmp_path):
+    calls = tmp_path.parent / f"{tmp_path.name}-calls"
+    # uv: every argv kept; the scope script answers the files it was given (lint.sh hands its answer to basedpyright)
+    env = stubbed(tmp_path, checkout(tmp_path), uv=f'echo "$*" >>"{calls}"\ncase "$*" in *pyright_scope.py*) shift 4; echo "$@" ;; esac')
+    subprocess.run(["git", "-C", str(tmp_path), "update-ref", "refs/remotes/origin/main", "HEAD"], env=env, check=True)
+    (tmp_path / "new.py").write_text("x = 1\n")
+    r = lint(tmp_path, env)
+    assert r.returncode == 0 and "run basedpyright new.py" in calls.read_text().splitlines(), (r.returncode, r.stderr, calls.read_text())
+
+
 def test_a_stage_that_dies_without_a_verdict_fails_the_lint(tmp_path):
     env = stubbed(tmp_path, checkout(tmp_path), uvx="kill -9 $PPID")  # (lizard's stage: its shell dies before it writes a status)
     subprocess.run(["git", "-C", str(tmp_path), "update-ref", "refs/remotes/origin/main", "HEAD"], env=env, check=True)
