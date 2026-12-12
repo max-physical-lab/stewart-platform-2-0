@@ -50,6 +50,11 @@ all=
 for a in "$@"; do
   case $a in --all) all=1 ;; *) echo "usage: sh tools/lint.sh [--all]" >&2; exit 2 ;; esac
 done
+# nothing differs from BASE (HEAD already in origin/main, a clean tree): every changed-file gate would judge an empty list and say ok (#722)
+[ -n "$all" ] || ! git diff --quiet "$base" || [ -n "$(git ls-files --others --exclude-standard)" ] || {
+  echo "lint: nothing differs from BASE $(echo "$base" | cut -c1-8), so the changed-file checks would judge nothing. Set BASE=<commit>, or --all." >&2
+  exit 2
+}
 
 # The stages are independent, so each runs as a background job (the lint takes the longest stage, not the sum). A stage's output and
 # its status line are printed in the order the stages were named, after all of them finished.
@@ -150,6 +155,6 @@ failed=
 for name in $names; do
   cat "$res/$name.out"
   cat "$res/$name.status" >&2
-  case $(cat "$res/$name.status") in *FAILED*) failed="$failed $name" ;; esac
+  case $(cat "$res/$name.status") in *" $name ok "*) ;; *) failed="$failed $name" ;; esac  # (a stage that died before its status has not passed: #722)
 done
 [ -z "$failed" ] || { echo "lint: failed:$failed" >&2; exit 1; }
