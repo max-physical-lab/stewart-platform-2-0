@@ -36,7 +36,9 @@ match = '''(?x)
 | stages\.py\ (run|exec)\ (assets|space|build|delivery|servo|lag|limits|clearance|fw-build)(?![\w-])
 | -m\ (twin\.(build|display|restamp)|mech\.servo_fit|host\.session\.(delivery|balllag)|source\.publish|space\.constrain|control\.envelope
       |space\ (limits|clearance|space))(?![\w.])
-| --force-regen'''
+| --force-regen
+| (?<![\w-])(pio|platformio)(\.sh)?\ +(-\S+\ +)*run(?![\w-])   # a firmware build: .pio/build is what a flash reads here
+| tools/fw-build\.sh'''
 needs = []
 here = true
 

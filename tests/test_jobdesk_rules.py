@@ -38,7 +38,13 @@ def writers():
     return sorted(found)
 
 
-@pytest.mark.parametrize("cmd", writers())
+# The firmware builds as typed by hand: a flash reads .pio/build of the checkout it is run from (an old image was flashed once
+# after `pio run` went to a node).
+FIRMWARE = ["pio run -d firmware/g474 -e drg_st10", "platformio run -d firmware/esp32c3-link", "sh tools/pio.sh run -d firmware/g474"]
+FIRMWARE += ["sh tools/fw-build.sh", "cd firmware/g474 && ~/.platformio/penv/bin/pio run"]
+
+
+@pytest.mark.parametrize("cmd", writers() + FIRMWARE)
 def test_a_command_that_writes_products_stays_on_the_machine_that_sends_it(cmd):
     assert stays(cmd), f"{cmd!r} writes into its checkout: add it to the here-rule in .jobdesk.toml"
 
@@ -46,7 +52,7 @@ def test_a_command_that_writes_products_stays_on_the_machine_that_sends_it(cmd):
 @pytest.mark.parametrize(
     "cmd",
     ["npm run lint", "npm run serve", "npm run test", "uv run python -m space reach", "uv run python -m space.cores", "uv run python -m host.server"]
-    + ["sh tools/test-one.sh tests/test_delivery.py", "sh tools/lint.sh"],
+    + ["sh tools/test-one.sh tests/test_delivery.py", "sh tools/lint.sh", "make -C firmware/g474 test", "sh tools/pio.sh --version"],
 )
 def test_a_command_that_only_reads_is_placed_freely(cmd):
     assert not stays(cmd)
