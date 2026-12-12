@@ -179,12 +179,24 @@ def test_paths_imports_stdlib_only():
 
 
 def test_server_runs_dir_follows_state_dir(monkeypatch, tmp_path):
-    """/runs/ is the state dir's runs/, read when the app is made (not frozen at import)."""
+    """/runs/ is the state dir's runs/, read when the app is made (not frozen at import): a file put there is served."""
+    import asyncio
+
+    from aiohttp.test_utils import TestClient, TestServer
+
     from host.server import make_app
 
     monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path))
-    dirs = [dict(r.get_info()).get("directory") for r in make_app().router.resources() if dict(r.get_info()).get("prefix") == "/runs"]
-    assert dirs == [tmp_path / "runs"] and (tmp_path / "runs").is_dir()
+    app = make_app()
+    assert (tmp_path / "runs").is_dir()
+    (tmp_path / "runs" / "x.json").write_text('{"run": 1}')
+
+    async def get() -> tuple[int, str]:
+        async with TestClient(TestServer(app)) as c:
+            r = await c.get("/runs/x.json")
+            return r.status, await r.text()
+
+    assert asyncio.run(get()) == (200, '{"run": 1}')
 
 
 def test_no_felix_literal_in_code():

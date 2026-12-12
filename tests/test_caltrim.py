@@ -112,6 +112,7 @@ def _move(trim_at: float | None) -> np.ndarray:
     host = Host(m.plant.rig, 800.0)
     m.calibrate_host(host)
     run = Runner(host, m)
+    run.advance(m.plant.t + 4.0)  # (the fixture's supply is on at the boot; its drives take 3.1-3.3 s to power up, #576)
     s = SimpleNamespace(host=host, runner=SimpleNamespace(lock=threading.Lock()), calib=calmodel.Calib((1, 2, 3, 4, 5, 6), (1,) * 6, (0,) * 6, (0.0,) * 6))
     host.mode = Follow(lambda t: [0, 0, 0, 0, 0, 10 * np.sin(np.pi * min(t, 1.0))], 1.0)
     t0 = m.plant.t

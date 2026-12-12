@@ -58,7 +58,7 @@ def _doc(p: Path, out: Path) -> dict:
 def test_a_real_and_a_sim_tape_export_the_same_streams_imu_shape(tmp_path, monkeypatch, machine):
     doc = _doc(_tape(tmp_path / "a.tape.jsonl.gz", machine, 2.0, True, monkeypatch), tmp_path / "runs")
     imu = doc["meta"]["streams"]["imu"]
-    assert set(imu) == {"t", "f", "w"}
+    assert set(imu) - {"range_assumed"} == {"t", "f", "w"}  # (a tape with no range answer says so, #490: the shape is the same)
     assert len(imu["t"]) == len(imu["f"]) == len(imu["w"]) == int(2.0 * HZ)
     assert all(len(r) == 3 for r in imu["f"]) and all(len(r) == 3 for r in imu["w"])
     assert np.all(np.diff(imu["t"]) > 0)

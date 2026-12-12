@@ -162,7 +162,7 @@ def test_a_stop_admitted_while_a_drive_installs_keeps_the_freeze():
     holder: dict[str, Any] = {}
 
     class _Rec:
-        def attach(self, host, machine, runner):  # a step before the thaw: a Stop is admitted here
+        def attach(self, host, machine, runner, camera=None):  # a step before the thaw: a Stop is admitted here
             holder["live"].stops.epoch += 1
             host.trim_frozen = True
 

@@ -21,8 +21,8 @@ def _check(kind: str, app) -> None:
     have = _registered(app)
     table = [r for r in routetable.ROUTES if kind in r.kinds]
     for r in table:
-        if r.path.startswith("/runs/"):  # served by the runs folder's static mount
-            assert "/runs" in have, f"{kind}: {r.path} (table) but no /runs mount"  # aiohttp canonicalises a static prefix without its slash
+        if r.path.startswith("/runs/"):  # served by the runs folder's gzipped handler (host/server.py STATIC_MOUNTS)
+            assert "/runs/{name}" in have, f"{kind}: {r.path} (table) but no /runs mount"
         else:
             assert r.path in have, f"{kind}: {r.path} is in the table but not mounted (mount {r.mount!r})"
     served = {p for p in have if p.startswith("/api/")}

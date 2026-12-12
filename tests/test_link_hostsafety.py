@@ -195,7 +195,9 @@ def test_config_not_sent_to_booting_g474_with_drive_on():
         m.close()
         g.close()
     m, pipe = primed("booting", drives=("on", *("off",) * 5))
-    m.link.msg = wire.StatusMsg(2, Status(np.zeros(6), np.zeros(6), "booting", ("on", *("off",) * 5), None, False, 0.0, 0.0), 0xF00D, 0)
+    m.link.msg = wire.StatusMsg(
+        2, Status(np.zeros(6), np.zeros(6), "booting", ("on", *("off",) * 5), None, False, 0.0, 0.0), 0xF00D, 0xBEEF
+    )  # (a config that is not ours; 0 is no config at all, the dark start)
     m.link.cfg_sent = -1e9
     m.link.supervise_status(m.link.msg, m.clock.now())
     assert not m.log.events("config") and m.link.cfg_note.startswith("powered:")

@@ -51,7 +51,7 @@ def test_the_trial_signature_and_kind_are_read_under_the_lock(monkeypatch):
     """Nit (a): hold() reads the trial's signature and the machine's kind under the runner's lock. The runner's own read (outside the lock,
     before the thread is made) replaces them, as a quick new trial would; the finish must still get the trial's own."""
     seen: list = []
-    monkeypatch.setattr(realmodes, "finish", lambda tr, mt, ended, sig, kind, store, overrun: seen.append((sig, kind)) or SimpleNamespace(ok=True))
+    monkeypatch.setattr(realmodes, "finish", lambda tr, mt, ended, sig, kind, store, overrun: seen.append((sig, kind)) or SimpleNamespace(ok=True, checks=[]))
     monkeypatch.setattr(realmodes, "store_path", lambda kind: "x")
     emitted: list[dict] = []
     holder: dict = {}
@@ -71,7 +71,7 @@ def test_the_trial_signature_and_kind_are_read_under_the_lock(monkeypatch):
 
 def test_a_trial_done_writes_its_level_hold_file(monkeypatch, tmp_path):
     """M12: the level hold's file is saved when the trial is done (its release time, the trim)."""
-    monkeypatch.setattr(realmodes, "finish", lambda *a, **k: SimpleNamespace(ok=True))
+    monkeypatch.setattr(realmodes, "finish", lambda *a, **k: SimpleNamespace(ok=True, checks=[]))
     monkeypatch.setattr(realmodes.calrecord, "runs_dir", lambda: tmp_path)
     saved: list = []
     ht = SimpleNamespace(release_time=lambda: None, save=lambda path, t, trim: saved.append((path, t, trim)))
@@ -92,4 +92,4 @@ def test_a_finish_still_running_at_the_shutdown_is_joined_within_the_bound(monke
 @pytest.fixture(autouse=True)
 def _no_real_store(monkeypatch):
     monkeypatch.setattr(realmodes, "store_path", lambda kind: "x")
-    monkeypatch.setattr(realmodes, "finish", lambda *a, **k: SimpleNamespace(ok=True))
+    monkeypatch.setattr(realmodes, "finish", lambda *a, **k: SimpleNamespace(ok=True, checks=[]))

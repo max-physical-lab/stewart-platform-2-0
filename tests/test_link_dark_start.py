@@ -41,7 +41,7 @@ def test_the_handshake_takes_a_dark_unconfigured_core_and_refuses_any_other(stat
 
 def test_a_switch_on_core_with_no_config_that_reports_its_drives_off_is_refused():
     """The MPWR query is the only evidence of power when every drive reports off: a core with cfg 0, fault and the switch ON is not a dark start
-    (M1: with the query dropped, the drives' report alone accepts it)."""
+    (with the query dropped, the drives' report alone accepts it)."""
     fake = FakeG474(state="fault", cfg=0, supply_on=True, drives_off=True)
     m = machine(fake, calib=IDENTITY)
     try:

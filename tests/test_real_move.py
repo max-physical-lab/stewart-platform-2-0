@@ -110,10 +110,10 @@ def test_a_stop_during_park_does_not_release():
 
 def test_a_stop_admitted_while_the_parks_release_reads_voids_the_release():
     """#593: the release's reads (power_rules) come after the mode check; a Stop admitted in that window must stop the release before its write."""
-    import threading
     from types import SimpleNamespace
 
     from host.base.rigdata import PARK_POSE
+    from tests.livestub import session_stub
 
     class Stops:
         epoch = 0
@@ -131,12 +131,10 @@ def test_a_stop_admitted_while_the_parks_release_reads_voids_the_release():
     stops, wrote, held = Stops(), [], []
     go: Any = SimpleNamespace(t0=0.0, plan=SimpleNamespace(T=1.0))
     host = SimpleNamespace(mode=go, measured=lambda: PARK_POSE, t=1.5)
-    session = SimpleNamespace(
-        runner=SimpleNamespace(lock=threading.RLock()),
+    session = session_stub(
         host=host,
         power_rules=lambda action: setattr(stops, "epoch", stops.epoch + 1),  # the Stop is admitted during the reads
         send_power=lambda action: wrote.append(action),
-        log=SimpleNamespace(add=lambda *a, **k: None),
     )
     live = SimpleNamespace(stops=stops, hold=lambda *a: held.append(a))
     realpark.settle(live, session, go)
