@@ -253,7 +253,7 @@ def fit_argv(step: str, dirs: list[str]) -> list[str]:
     """The command of a fit: lane.sh (one slot, FIT_GB), the module's entry point, the step, then the recording directories."""
     if step not in FIT_STEPS:
         raise ValueError(f"calrun.fit: step {step!r}: one of {', '.join(FIT_STEPS)}")
-    return ["sh", "tools/lane.sh", "1", "-m", f"{FIT_GB:g}", sys.executable, "-m", FIT_MODULE[step], step, *dirs]
+    return ["sh", "tools/lane.sh", "-m", f"{FIT_GB:g}", "1", sys.executable, "-m", FIT_MODULE[step], step, *dirs]
 
 
 def fit(step: str, recs: str) -> dict:
@@ -282,9 +282,9 @@ def step_argv(step: str, dossier: str) -> list[str]:
     return [
         "sh",
         "tools/lane.sh",
-        "1",
         "-m",
         f"{STEP_GB:g}",
+        "1",
         sys.executable,
         "-m",
         "ident.validate",
