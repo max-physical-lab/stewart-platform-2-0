@@ -172,6 +172,8 @@ def test_next_steps_name_the_way_back_in_order():
         "fault, a drive lost its enable": (v(state="fault", drives=("on", "on", "off", "on", "on", "on")), ["power release", "power enable (once off)"]),
         "off, legs without angles": (v(state="off", drives=("off",) * 6, qok=QOK_ALL & ~0b10), ["power reboot 1"]),
         "off, all read": (v(state="off", drives=("off",) * 6), ["power enable"]),
+        "stopped, all read": (v(state="stopped"), ["power enable"]),
+        "stopped, a leg unread": (v(state="stopped", qok=QOK_ALL & ~0b10, unread=(1,)), ["power release"]),
         "fault, no drive reads": (
             v(state="fault", drives=("off",) * 6, unread=tuple(range(6)), qok=0),
             [*(f"power reboot {i}" for i in range(6)), "power release"],
@@ -189,3 +191,24 @@ def test_next_steps_agree_with_the_verdicts():
             verb = step.split()[1]
             if "once off" not in step:
                 assert R.verdict(verb, view, Ctx("real", R.PLATFORM, leg=int(step.split()[2]) if verb == "reboot" else None)).ok, (state, qok, drives, step)
+
+
+def test_a_switched_off_motor_supply_is_the_one_thing_named():
+    """#681, fault matrix 12-13: with the switch off `next` offered six reboots and a release, every one refused, and never the switch."""
+    unread = tuple(range(6))
+    for state in ("fault", "off"):
+        off = v(state=state, drives=("off",) * 6, unread=unread, qok=0, motor="off")
+        assert R.next_steps(off, Ctx("real", R.PLATFORM)) == ["power motor on"], state
+    assert R.next_steps(v(state="off", drives=("off",) * 6, motor="on"), Ctx("real", R.PLATFORM)) == ["power enable"]
+    # a G474 that rebooted: the switch reads off, the drives are still fed and held, and the switch is refused until they are released
+    held = v(state="fault", drives=("on",) * 6, unread=unread, qok=0, motor="off")
+    assert R.next_steps(held, Ctx("real", R.PLATFORM)) == ["power release"]
+
+
+def test_a_wait_keeps_the_switch_in_next():
+    """A hub that starts with the motor supply off waits for it (the bench's dark start): the switch is the one way out the wait does not refuse."""
+    from host.served.realturn import next_commands
+
+    waiting = {"next": []}
+    assert next_commands(["power motor on"], waiting, ()) == ["power motor on"]
+    assert next_commands(["power release", "power reboot 1", "power reboot 2"], waiting, (2,)) == ["power reboot 2"]

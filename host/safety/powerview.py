@@ -81,6 +81,7 @@ def view(host: HostLike, machine: MachineView, *, failed: str | None = None, loc
         crank_speed=speed,
         unread=unread,
         held=machine.hold_enable,
+        motor=machine.motor_supply(),
     )
 
 
@@ -91,4 +92,4 @@ def crank(eng: CrankEngine, now: float) -> View:
         st = eng.m.status()
     except RuntimeError:  # (LinkError: no STATUS yet)
         return View("unknown", host_dead=failed)
-    return View(st.state, tuple(st.drives), bool(st.clearable), int(eng.m.qok), host_dead=failed, held=eng.m.hold_enable)
+    return View(st.state, tuple(st.drives), bool(st.clearable), int(eng.m.qok), host_dead=failed, held=eng.m.hold_enable, motor=eng.m.motor_supply())

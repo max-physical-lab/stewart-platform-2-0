@@ -138,11 +138,12 @@ def waiting_view(s) -> dict | None:
 
 
 def next_commands(steps: list[str], waiting: dict | None, back: tuple | None) -> list[str]:
-    """The `next` of a frame or a report: the power steps, or, while a session waits (`waiting`: waiting_view), only the step the wait lets through
-    (a reboot of a leg whose drive is back, host/served/realreprobe.py refuse_while_waiting) and the wait's own ways out."""
+    """The `next` of a frame or a report: the power steps, or, while a session waits (`waiting`: waiting_view), only the steps the wait lets through
+    (the motor supply's switch, which no wait refuses, and a reboot of a leg whose drive is back: host/served/realreprobe.py refuse_while_waiting)
+    and the wait's own ways out."""
     if waiting is None:
         return steps
-    return [x for x in steps if x.startswith("power reboot ") and int(x.split()[-1]) in (back or ())] + waiting["next"]
+    return [x for x in steps if x == "power motor on" or (x.startswith("power reboot ") and int(x.split()[-1]) in (back or ()))] + waiting["next"]
 
 
 def camera_crank(s) -> np.ndarray | None:

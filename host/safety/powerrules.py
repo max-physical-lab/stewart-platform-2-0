@@ -43,6 +43,7 @@ class View:
     crank_speed: float | None = None  # rad/s, the fastest crank of the reads (Host.enc.qd); None: no reads
     unread: tuple[int, ...] = ()  # the legs with no valid encoder read (all of them: the drives' supply is off, host/safety/boardstate.py no_motor_power)
     held: str | None = None  # the machine's Enable hold (RealMachine.hold_enable): `turn_doubt: …` (host/safety/lastpose.py) or `cal_pending: …` (the journal)
+    motor: str | None = None  # the motor supply switch as the G474's last HEALTH says (host/machine/mpwr.py): 'on' / 'off'; None: no switch to tell
 
 
 @dataclass(frozen=True)
@@ -146,15 +147,21 @@ def verdict(action: str, v: View, c: Ctx) -> Verdict:
 
 def next_steps(v: View, c: Ctx) -> list[str]:
     """The power verbs that take this instant, in the order that leads back to `on` (#626): clear (stall trips), reboot (each leg with no angle),
-    release (a fault: Enable is refused while it stands), then enable. An Enable that only the release in front of it opens is listed too, marked
-    `once off`. A state that is `on` or that has nothing to do (no drive reads: the host asks them again by itself) has none."""
+    release (a fault, or stopped with Enable refused), then enable. An Enable that only the release in front of it opens is listed too, marked
+    `once off`. With the motor supply switched off and no drive on, the one step is `power motor on`: the host's own retry cannot bring the drives
+    back. (Switch off with a drive on: a G474 that rebooted says `off` while something else still feeds the held drives, and it refuses the switch
+    until they are released.) A state that is `on` or that has nothing to do (no drive reads with the supply on: the host asks them again by itself)
+    has none."""
+    if v.motor == "off" and "on" not in v.drives:
+        return ["power motor on"]
     can = can_all(v, c)
     steps: list[str] = []
     if can["clear"]["ok"]:
         steps.append("power clear")
     if can["reboot"]["ok"]:
         steps.extend(f"power reboot {leg}" for leg in reboot_legs(v))
-    if v.state == "fault" and can["release"]["ok"]:
+    # (a release ends a fault, and it is the one way on from stopped when Enable is refused: a leg with no angle is rebooted only from off or fault)
+    if can["release"]["ok"] and (v.state == "fault" or (v.state == "stopped" and not can["enable"]["ok"])):
         steps.append("power release")
     if can["enable"]["ok"]:
         steps.append("power enable")

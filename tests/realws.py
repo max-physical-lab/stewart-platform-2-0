@@ -145,14 +145,15 @@ async def landed(live, timeout: float = 240.0) -> None:
 
 
 @contextlib.asynccontextmanager
-async def emu_server(booted: bool = False, camera: str | None = None, addr: list[int] | None = None):
+async def emu_server(booted: bool = False, camera: str | None = None, addr: list[int] | None = None, scale: float = SCALE, dark: bool = False):
     """(client, hub, the RealLive once built) of the server on `--machine emu`, through its own app. `booted`: the emulated machine starts
     on at home (host/emu/emulator.py --booted): a cold one rests on its blocks, outside the motion space, where a script has no way home.
-    `addr`: the drive ID of each leg (the emulator's --addr: a wiring the firmware's CONFIG does not know)."""
-    app = make_app(prewarm=True, machine=machsel.parse("emu"), opening=Opening(SCALE))
+    `addr`: the drive ID of each leg (the emulator's --addr: a wiring the firmware's CONFIG does not know). `dark`: the motor supply is off at
+    the start, as the bench's is (#511)."""
+    app = make_app(prewarm=True, machine=machsel.parse("emu"), opening=Opening(scale))
     real = Session.open.__func__
     extra: dict = {
-        "emu": {"booted": True, "seed": 3} if booted else powered({})
+        "emu": {"booted": True, "seed": 3} if booted else {} if dark else powered({})
     }  # (a cold machine is fed: the bench's dark start, #511, is for the tests of the power-up)
     if addr:
         extra["emu"]["addr"] = addr
@@ -160,7 +161,7 @@ async def emu_server(booted: bool = False, camera: str | None = None, addr: list
         extra["camera"] = camera
     Session.open = classmethod(lambda cls, *a, **k: real(cls, *a, **{**k, **extra}))  # pyright: ignore[reportAttributeAccessIssue] -- a test patch of the classmethod
     try:
-        async with _served(app) as got:
+        async with _served(app, dark) as got:
             yield got
     finally:
         Session.open = classmethod(real)  # pyright: ignore[reportAttributeAccessIssue] -- the patch undone
@@ -207,7 +208,7 @@ def pumping(c: TestClient) -> TestClient:
 
 
 @contextlib.asynccontextmanager
-async def _served(app):
+async def _served(app, dark: bool = False):
     async with TestClient(TestServer(app)) as c:
         pumping(c)
         hub = app[HUB]
@@ -216,7 +217,8 @@ async def _served(app):
         await ws.close()
         assert isinstance(hub.live, reallive.RealLive)
         h = hub.live.session.host  # the emulated machine boots (walks to its first reads) while the page is up: a command before that is refused
-        await until(lambda: h.enc is not None and np.isfinite(h.enc.q).all(), 60)
+        if not dark:  # (a dark machine has no reads until `power motor on`)
+            await until(lambda: h.enc is not None and np.isfinite(h.enc.q).all(), 60)
         yield c, hub, hub.live
 
 

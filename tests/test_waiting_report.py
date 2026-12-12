@@ -92,11 +92,12 @@ def test_an_emulated_session_with_no_motor_power_says_it_waits_in_its_report_and
         f = realframe.frame(live)
         assert f["host"]["power"]["waiting"]["legs"] == [0, 1, 2, 3, 4, 5]
         assert digest.digest(f)["waiting"]["why"] == f["host"]["power"]["waiting"]["why"]
-        assert s.report()["next"] == f["host"]["power"]["next"] == []  # (every power verb but Stop is refused while waiting: none is listed)
+        # (every power verb but Stop is refused while waiting; the supply's switch is not one of them, and here it is off: the dark start)
+        assert s.report()["next"] == f["host"]["power"]["next"] == ["power motor on"]
         # the commands out of the wait are listed in both (no leg of a dark emulator needs the camera, so the view is given one)
         real_view = realturn.waiting_view
         monkeypatch.setattr(realturn, "waiting_view", lambda sess: {**cast(dict, real_view(sess)), "next": [CAM]})
-        assert s.report()["next"] == realframe.frame(live)["host"]["power"]["next"] == [CAM]
+        assert s.report()["next"] == realframe.frame(live)["host"]["power"]["next"] == ["power motor on", CAM]
     finally:
         s.close()
         twin.close()
