@@ -73,7 +73,7 @@ class _Moved:
             "t": 5.0,
             "host": {"move": None, "pose": pose, "lost": None, "cancelled": None, "power": {"state": "fault" if fault else "on", "fault": fault}},
         }
-        self.trace = [(4.5 + 0.1 * i, pose, pose) for i in range(6)]  # (the frames that came: the plate stood where it ends)
+        self.trace = [(4.5 + 0.1 * i, pose, pose, 12.0) for i in range(6)]  # (the frames that came: the plate stood where it ends)
         self._cv = threading.Condition()
 
     def frame(self, fresh=False, timeout=5.0):
@@ -89,6 +89,11 @@ class _Moved:
 def test_a_move_that_stops_short_says_so_and_why():
     done = _Moved([0, 0, 10.0, 0, 0, 0]).finish_move({"T": 1.0}, [0, 0, 10, 0, 0, 0], t_cmd=4.5)
     assert done["outcome"] == "done" and done["score"]["final_mm"] == 0.0 and done["score"]["samples"] == 6
+    assert done["score"]["read"] == {
+        "limit_ms": 100.0,
+        "age_ms": {"max": 12.0, "p95": 12.0},
+        "stale_share": 0.0,
+    }  # (the frames' readAge: no cranks in a live frame)
     short = _Moved([0, 0, 7.0, 0, 0, 0], fault="stall trip (0x9D)").finish_move({"T": 1.0}, [0, 0, 10, 0, 0, 0], t_cmd=4.5)
     assert short["outcome"] == "short" and short["score"]["final_mm"] == 3.0 and short["why"] == "stall trip (0x9D)"
     assert short["score"]["settle_s"] is None and short["score"]["late_s"] is None  # (never settled at the target: said so, not estimated)

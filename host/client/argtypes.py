@@ -24,14 +24,14 @@ def legs_arg(text: str):
     return "all" if text == "all" else [int(x) for x in text.split(",")]
 
 
-def _ma6(text: str) -> list:
+def ma6(text: str) -> list:
     v = [int(x) for x in text.split(",")]
     if len(v) not in (1, 6):
         raise argparse.ArgumentTypeError(f"{text!r}: 6 comma-separated integers, or one (every leg's)")
     return v * 6 if len(v) == 1 else v  # one value: the six legs' (a type rule, not a CLI special case)
 
 
-def _target(text: str) -> float | list[float] | str:
+def rig_target(text: str) -> float | list[float] | str:
     """A rig-typed target ("pose|deg6|num"): one number (the theta of every leg in --legs), or six comma-separated numbers (a pose on the
     platform, six thetas on the crank-level rig: the rig says which), or `home` (the hub's own home pose, which the client fills in)."""
     if text == "home":
@@ -52,10 +52,10 @@ TYPES: dict[str, Any] = {
     "slug": str,
     "pose": floats(6),
     "deg6": floats(6),
-    "ma6": _ma6,
+    "ma6": ma6,
     "xy": floats(2),
     "legs": legs_arg,
-    "pose|deg6|num": _target,
+    "pose|deg6|num": rig_target,
 }
 
 

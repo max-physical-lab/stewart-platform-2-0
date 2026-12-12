@@ -201,6 +201,24 @@ class RunLog:
         keep = rd.fresh(self.stamp[:, leg], self.tol)
         return self.read_t[keep, leg], self.read_q[keep, leg]
 
+    def read_ages(self, ticks: np.ndarray | None = None) -> np.ndarray:
+        """(n, 6) s: at each tick (all, or those `ticks` indexes) how old each drive's newest read was (`rd.ages`); NaN before its first read."""
+        t = self.tick_t if ticks is None else self.tick_t[ticks]
+        return np.column_stack([rd.ages(self.reads(leg)[0], t) for leg in range(self.stamp.shape[1])])
+
+    def read_cranks(self, ticks: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+        """(lag, follow), each (n, 6) crank deg, at the ticks `ticks` indexes: `lag`, how far the angle sent moved while the drive's newest read
+        aged (|sent now − sent when it was read|); `follow`, how far that read stood from the angle sent when it was taken (the read's age taken out:
+        the drive's own following error, the servo's delay included). NaN before a drive's first read."""
+        age = self.read_ages(ticks)
+        taken = np.searchsorted(self.tick_t, self.tick_t[ticks][:, None] - age, side="right") - 1  # the tick each newest read was taken at
+        taken = np.clip(taken, 0, None)
+        legs = np.arange(self.sent.shape[1])
+        then = self.sent[taken, legs]
+        lag = np.degrees(np.abs(self.sent[ticks] - then))
+        follow = np.degrees(np.abs(self.read_q[ticks] - then))
+        return np.where(np.isfinite(age), lag, np.nan), np.where(np.isfinite(age), follow, np.nan)
+
     def intervals_ms(self, leg: int, skip: float = 1.0) -> np.ndarray:
         """Spacing (ms) of leg's reads, G474 time; the first `skip` s of the run left out (the stream is starting)."""
         return rd.intervals_ms(self.stamp[:, leg], self.tol, self.tick_t > self.tick_t[0] + skip)

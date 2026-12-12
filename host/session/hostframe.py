@@ -84,6 +84,7 @@ def block(h, st, held: str | None = None, doubted: tuple[int, ...] = ()) -> dict
         "pose": h.measured().tolist(),
         "setpoint": h.setpoint.tolist(),
         "qTarget": known(h.q),
+        "readAge": h.read_age_ms(),
         "q": None if enc is None else known(enc.q),
         "qd": None if enc is None else known(enc.qd),
         "unreachable": h.unreachable,

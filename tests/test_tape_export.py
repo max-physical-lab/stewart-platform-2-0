@@ -213,9 +213,11 @@ def test_a_tape_without_meta_exports_the_meta_the_pre_meta_exporter_gave(tmp_pat
     from host.base.tracking import score
 
     # the tracking is the summary of the document's own samples (a reader of the file gets the same number: #633), and the export says it too
-    assert (
-        m.pop("tracking") == res["tracking"] == score(doc["t"], [b["pose"] for b in doc["base"]], doc["extra"]["setpoint"])
-    )  # (no script_T in this old header: the whole run)
+    tracked = m.pop("tracking")
+    read = tracked.pop("read")  # (the reads' age: from the tape's stamps; its numbers are pinned in tests/test_runlog_reads.py)
+    assert tracked == score(doc["t"], [b["pose"] for b in doc["base"]], doc["extra"]["setpoint"])  # (no script_T in this old header: the whole run)
+    assert {"limit_ms", "age_ms", "stale_share", "lag_deg", "follow_deg"} <= read.keys()
+    assert np.asarray(doc["extra"]["read_age"]).shape == (len(doc["t"]), 6)
     assert m == {
         "calibration_sha": "cafe",
         "cfg": 2,

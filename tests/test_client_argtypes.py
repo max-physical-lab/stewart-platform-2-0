@@ -16,18 +16,18 @@ def test_a_six_value_type_takes_exactly_six_numbers():
 
 
 def test_one_integer_is_every_legs_and_six_are_each_legs_and_other_counts_are_refused():
-    assert argtypes._ma6("5") == [5] * 6
-    assert argtypes._ma6("1,2,3,4,5,6") == [1, 2, 3, 4, 5, 6]
+    assert argtypes.ma6("5") == [5] * 6
+    assert argtypes.ma6("1,2,3,4,5,6") == [1, 2, 3, 4, 5, 6]
     with pytest.raises(argparse.ArgumentTypeError, match="6 comma-separated integers"):
-        argtypes._ma6("1,2,3")
+        argtypes.ma6("1,2,3")
 
 
 def test_a_target_is_home_or_one_number_or_six():
-    assert argtypes._target("home") == "home"
-    assert argtypes._target("7") == 7.0
-    assert argtypes._target("1,2,3,4,5,6") == [1.0, 2.0, 3.0, 4.0, 5.0, 6.0]
+    assert argtypes.rig_target("home") == "home"
+    assert argtypes.rig_target("7") == 7.0
+    assert argtypes.rig_target("1,2,3,4,5,6") == [1.0, 2.0, 3.0, 4.0, 5.0, 6.0]
     with pytest.raises(argparse.ArgumentTypeError, match="one number, or six"):
-        argtypes._target("1,2")
+        argtypes.rig_target("1,2")
 
 
 def test_a_bound_is_inclusive_at_both_ends_and_checks_every_value_of_a_list():

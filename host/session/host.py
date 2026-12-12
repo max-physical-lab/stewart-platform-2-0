@@ -472,6 +472,14 @@ class Host:
         """The camera's structured lost-pose report from the last lost solve, or None."""
         return self._seen
 
+    def read_age_ms(self) -> float | None:
+        """How old the oldest drive's newest read was at the last tick (ms: the G474's clock at that tick less the read's stamp); None until every
+        drive has been read once. The measured pose is these reads' FK, carried on at their rates (`measured`)."""
+        if self.enc is None:
+            return None
+        age = self.sync.local(self.t) - self.enc.t
+        return round(float(age.max()) * 1000, 1) if np.isfinite(age).all() else None
+
     def measured(self) -> np.ndarray:
         """The pose the encoders say now (at the last tick)."""
         return self.fk(None if self.enc is None else self.enc.at(self.sync.local(self.t)))

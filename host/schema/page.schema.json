@@ -636,6 +636,13 @@
             "null"
           ]
         },
+        "readAge": {
+          "description": "how old the oldest drive's newest encoder read was at the host's last tick, ms (host/session/host.py read_age_ms); null until every drive has been read. The measured pose is these reads' FK: a score of it against the setpoint is read with this age (host/base/tracking.py read). Absent on a playback.",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
         "cancelled": {
           "description": "the running motion the machine stopped being driven under (a status gap, a loss or a fault) dropped (host/session/host.py cancelled): what it was and why; null when none is cut.",
           "type": [

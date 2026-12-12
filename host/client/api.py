@@ -30,6 +30,7 @@ import aiohttp
 from core import paths
 from host.session.policy import CERTIFY_S
 from host.base import tracking  # the one score of a motion (host/base/tracking.py)
+from host.link import reads  # the firmware's age past which a read is not where the leg is
 from host.base.refused import Refused  # the one refusal (host/base/refused.py)
 
 RENEW = 1.0  # s between claims that keep the lease, when the hello does not say (hello.leaseRenewS)
@@ -42,6 +43,21 @@ START = (
 )  # s a script's start may go without a word from the server (its certifications' progress stirs the wait: the server refuses a start whose worker is silent CERTIFY_S)
 SETTLE = 0.7  # s a command waits for a refusal when nothing else says it went (a power action's REPLY_TIMEOUT is 0.5)
 EXPECT = {"enable": "on", "stop": "stopped"}  # the machine state a power action ends in (host/link/wire.py STATES)
+
+
+def scored(rows: list, target, t_cmd: float, planned_s: float | None) -> dict:
+    """The score (host/base/tracking.py) of the trace's `rows` (t, pose, setpoint, readAge ms) from `t_cmd`, with the reads' age when the frames said it."""
+    ages = np.array([np.nan if r[3] is None else r[3] / 1000 for r in rows], float)  # (s; NaN: no frame said)
+    return tracking.score(
+        [r[0] for r in rows],
+        [r[1] for r in rows],
+        [r[2] for r in rows],
+        target,
+        t_cmd,
+        planned_s,
+        age=ages if np.isfinite(ages).any() else None,
+        fresh_s=reads.READ_FRESH,
+    )
 
 
 class Client:
@@ -67,7 +83,7 @@ class Client:
         self.fatal: str | None = None
         self.lost: str | None = None  # why the lease is gone (renewal refused), once it is
         self._frame: dict | None = None
-        self.trace: deque = deque(maxlen=TRACE)  # (t, pose, setpoint) of the frames that came: what a motion is scored on
+        self.trace: deque = deque(maxlen=TRACE)  # (t, pose, setpoint, readAge ms) of the frames that came: what a motion is scored on
         self._session: Any = None  # the aiohttp session, opened by connect
         self._ws: Any = None  # the websocket, opened by connect
         self._seq = 0
@@ -126,7 +142,7 @@ class Client:
     def _kept(self, m: dict) -> None:
         """A frame of the platform's pose and setpoint joins the trace a motion is scored on (host/base/tracking.py)."""
         if (h := m.get("host")) and h.get("pose") is not None and h.get("setpoint") is not None:
-            self.trace.append((m["t"], h["pose"], h["setpoint"]))
+            self.trace.append((m["t"], h["pose"], h["setpoint"], h.get("readAge")))
 
     def hear(self, m: dict) -> None:
         with self._cv:
@@ -332,11 +348,10 @@ class Client:
         mm, deg = tracking.residual(pose, target)
         with self._cv:
             rows = list(self.trace)
-        score = tracking.score([r[0] for r in rows], [r[1] for r in rows], [r[2] for r in rows], target, t_cmd, planned_s)
         out: dict = {
             "outcome": "done" if tracking.arrived(mm, deg) else "short",
             "pose": [round(float(x), 3) for x in pose],
-            "score": score,
+            "score": scored(rows, target, t_cmd, planned_s),
         }
         if out["outcome"] == "short":
             h = f["host"]

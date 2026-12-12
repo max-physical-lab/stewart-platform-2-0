@@ -23,6 +23,7 @@ import numpy as np
 
 from host.served import tape_export
 from host.tapes import tape
+from host.tapes.runlog import RunLog
 
 
 def kind_of(header: dict) -> str:
@@ -59,6 +60,45 @@ def dynamics(doc: dict) -> dict:
     }
 
 
+SPIKE_MM = 5.0  # mm: a sample this far from its setpoint is a spike (the table counts them)
+
+
+def spikes(doc: dict, run: RunLog, n: int = 5, apart_s: float = 1.0) -> list[dict]:
+    """The `n` largest FK-vs-setpoint distances of a script's stretch, at least `apart_s` s apart, and what each says about its worst leg (the one
+    whose read stands farthest from the angle sent): `apparent_deg` that distance; `age_ms` how old its newest read was; `lag_deg` how far the command moved
+    while the read aged; `follow_deg` how far the read stood from the command when it was taken. apparent <= lag + follow, so the larger of the two says
+    what the error is: lag >= follow, a read that came late (`cause` "late read"); else the drive did not follow ("not followed")."""
+    t = np.asarray(doc["t"], float)
+    err = np.linalg.norm(np.array([b["pose"] for b in doc["base"]], float)[:, :3] - np.asarray(doc["extra"]["setpoint"], float)[:, :3], axis=1)
+    lo, T = doc["meta"].get("script_t"), doc["meta"].get("script_T")
+    inside = np.ones(len(t), bool) if lo is None or T is None else (t >= lo) & (t <= lo + T)
+    picked: list[int] = []
+    for i in np.argsort(-np.where(inside, err, -1.0)):
+        if inside[i] and all(abs(t[i] - t[j]) > apart_s for j in picked):
+            picked.append(int(i))
+        if len(picked) == n:
+            break
+    out = []
+    for i in picked:
+        k = np.array([int(np.argmin(np.abs(run.tick_t - run.tick_t[0] - t[i])))])
+        apparent = np.degrees(np.abs(run.read_q[k] - run.sent[k]))[0]
+        leg = int(apparent.argmax())
+        lag, follow = (x[0, leg] for x in run.read_cranks(k))
+        out.append(
+            {
+                "t": round(float(t[i]), 2),
+                "mm": round(float(err[i]), 1),
+                "leg": leg + 1,
+                "apparent_deg": round(float(apparent[leg]), 1),
+                "age_ms": round(float(run.read_ages(k)[0, leg]) * 1000, 1),
+                "lag_deg": round(float(lag), 1),
+                "follow_deg": round(float(follow), 1),
+                "cause": "late read" if lag >= follow else "not followed",
+            }
+        )
+    return out
+
+
 def score_tape(path: Path, out: Path) -> dict:
     """One tape's row: its name, motion type, how it ended, and the score its export computed (or why there is none)."""
     header = tape.header_of(str(path))
@@ -68,7 +108,15 @@ def score_tape(path: Path, out: Path) -> dict:
     except Exception as e:  # noqa: BLE001 one unreadable tape is a row that says so, not the end of the run
         return {**row, "error": f"{type(e).__name__}: {e}"}
     doc = json.loads(Path(res["path"]).read_text())
-    return {**row, "ended": (doc.get("meta") or {}).get("ended"), "samples": res["samples"], "score": res["tracking"], "dynamics": dynamics(doc)}
+    run, _ = RunLog.read_tape(path, frames=False)
+    return {
+        **row,
+        "ended": (doc.get("meta") or {}).get("ended"),
+        "samples": res["samples"],
+        "score": res["tracking"],
+        "dynamics": dynamics(doc),
+        "spikes": spikes(doc, run),
+    }
 
 
 def table(rows: list[dict]) -> str:
@@ -90,6 +138,16 @@ def table(rows: list[dict]) -> str:
     return "\n".join(lines)
 
 
+def spike_table(rows: list[dict]) -> str:
+    """The spikes of at least SPIKE_MM across the rows: how many, which legs they are on, and how many are a late read against not followed."""
+    ss = [s for r in rows for s in r.get("spikes", []) if s["mm"] >= SPIKE_MM]
+    if not ss:
+        return f"no spike of {SPIKE_MM:g} mm or more"
+    legs = ", ".join(f"leg {k}: {sum(s['leg'] == k for s in ss)}" for k in range(1, 7))
+    causes = ", ".join(f"{c}: {sum(s['cause'] == c for s in ss)}" for c in ("late read", "not followed"))
+    return f"{len(ss)} spikes >= {SPIKE_MM:g} mm (the top five of each tape): {legs}; {causes}"
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0])
     ap.add_argument("dir", type=Path, help="a folder of *.tape.jsonl.gz")
@@ -107,6 +165,7 @@ def main(argv: list[str] | None = None) -> int:
     else:
         print(text)
     print(table(rows), file=sys.stderr)
+    print(spike_table(rows), file=sys.stderr)
     return 0
 
 

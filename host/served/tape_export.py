@@ -28,6 +28,7 @@ from hwc import run as hwcrun
 from core import paths
 from core.rig import rig_of
 from host.base import tracking
+from host.link import reads as rd
 from host.rules import robotjson
 from host.served import runbundle
 from host.rules.rigmap import to_target
@@ -225,6 +226,20 @@ def _put_reads(doc: dict, run, idx, trim) -> None:
         doc["extra"]["read"] = reads
 
 
+def _tracking(doc: dict, run, idx: np.ndarray, pose: list, sp: np.ndarray, start: float | None, end: float | None) -> dict:
+    """The script's score (host/base/tracking.py) over its stretch, with the reads' age and the cranks' lag and following (`RunLog.read_cranks`); the
+    document keeps the reads' age per sample and leg (`extra.read_age`, ms; null: not read yet)."""
+    age = run.read_ages(idx)
+    doc["extra"]["read_age"] = [[None if not np.isfinite(a) else round(float(a) * 1000, 1) for a in row] for row in age]
+    lag, follow = run.read_cranks(idx)
+    return tracking.score(doc["t"], pose, sp, start=start, end=end, age=_worst(age), fresh_s=rd.READ_FRESH, lag_deg=_worst(lag), follow_deg=_worst(follow))
+
+
+def _worst(a: np.ndarray) -> np.ndarray:
+    """(n,) the largest of each sample's six legs; NaN where any leg has no value (a drive not read yet: the sample is not judged)."""
+    return np.where(np.isnan(a).any(axis=1), np.nan, a.max(axis=1))
+
+
 def script_document(rig: dict, run, trim, name: str, label: str, meta: dict, sent: SentLog | None = None) -> dict:
     """The hwc.run/1 document of a served script's `run` (host/tapes/runlog.py RunLog). Its samples: `t` from the first tick, a sample every
     tick/`step` (about FPS a second); `q` the machine's joints at the pose the encoders say (their reads, trim applied, through the host's
@@ -272,7 +287,7 @@ def script_document(rig: dict, run, trim, name: str, label: str, meta: dict, sen
     _put_reads(doc, run, idx, trim)
     window = (doc["meta"].get("script_t"), doc["meta"].get("script_T"))  # (the script's own stretch of the run, not the way home before it)
     start, end = (None, None) if None in window else (window[0], window[0] + window[1])
-    doc["meta"]["tracking"] = tracking.score(doc["t"], pose, sp, start=start, end=end)
+    doc["meta"]["tracking"] = _tracking(doc, run, idx, pose, sp, start, end)
     if sent is not None:
         st, sq = sent.arrays()
         if len(st) == len(run.tick_t) and np.array_equal(st, run.tick_t):
