@@ -25,8 +25,13 @@ n=$(printf '%s\n' $files | grep -c .)
 # inside a task, so the command is handed back. 8: under that a serial run is about 3 min (19 s a file, that run's mean).
 if [ -n "${JOBDESK_TASK:-}" ] && [ "${SP2_WORKERS:-1}" -lt 2 ] && [ "$n" -gt 8 ]; then
   echo "test:changed: $n pytest files would run one after another on this task's one core. Submit one task per file, from your checkout:" >&2
-  echo "  jobdesk test \$(uv run python -m source.affected $*) tests/*.test.mjs" >&2
-  ! uv run python -m source.affected --c-units "$@" || echo "  and, for the firmware/g474 change: make -C firmware/g474 test" >&2
+  # What this script does beside the files goes in the same chain (.jobdesk.toml): the C unit tests when the change selects them
+  # (or the selection cannot be read), the asset judge, and the tested stamp last, so it is written only when all passed.
+  sel=0
+  uv run python -m source.affected --c-units "$@" || sel=$?
+  cu=
+  [ "$sel" -eq 1 ] || cu=" && jobdesk fw-test"
+  echo "  jobdesk test \$(uv run python -m source.affected $*) tests/*.test.mjs$cu && jobdesk assets-fresh && jobdesk tested" >&2
   exit 64
 fi
 # Stale assets (a CAD input newer than the build, a firmware change since delivery JSON) fail the gate, with the one fix, when a

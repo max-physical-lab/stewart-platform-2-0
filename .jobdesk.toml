@@ -12,6 +12,21 @@ prio = 5   # the push gate: pushes and deploys wait on it, so it starts before t
 cpu = 5
 gb = 2.1
 
+# What `npm run test:changed` does beside the test files, for the split `jobdesk test` form (#778).
+[task.fw-test]          # the G474 core's C unit tests: a change under firmware/g474 needs them, no pytest file runs them
+cmd = "make -s -C firmware/g474 test"
+
+[task.assets-fresh]     # are this checkout's built products stale for its sources
+cmd = "uv run python -m source.assetsfresh"
+
+[task.tested]           # only after everything passed: record this checkout's build products as tested
+cmd = "uv run python -m source.affected --stamp"
+
+[[rule]]
+match = 'source\.assetsfresh|source\.affected --stamp'   # they judge and record this checkout's products
+needs = []
+here = true
+
 [task.deploy-prepare]   # jobdesk deploy-prepare <sha>: the slow half of a deploy (worktree, uv sync, assets), felix's own state
 cmd = "sh deploy/deploy-felix.sh --prepare-only"
 needs = ["felix"]

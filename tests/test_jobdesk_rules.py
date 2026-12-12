@@ -49,6 +49,14 @@ def test_a_command_that_writes_products_stays_on_the_machine_that_sends_it(cmd):
     assert stays(cmd), f"{cmd!r} writes into its checkout: add it to the here-rule in .jobdesk.toml"
 
 
+TASKS = tomllib.loads((paths.ROOT / ".jobdesk.toml").read_text())["task"]
+
+
+@pytest.mark.parametrize("name", ["assets-fresh", "tested"])
+def test_the_tasks_that_judge_this_checkouts_products_run_here(name):
+    assert stays(TASKS[name]["cmd"])
+
+
 @pytest.mark.parametrize(
     "cmd",
     ["npm run lint", "npm run serve", "npm run test", "uv run python -m space reach", "uv run python -m space.cores", "uv run python -m host.server"]

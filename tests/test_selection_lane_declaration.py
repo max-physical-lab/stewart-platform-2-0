@@ -31,4 +31,8 @@ def test_a_selection_queued_whole_on_one_core_is_handed_back_to_be_split(tmp_pat
     env = os.environ | {"PATH": f"{tmp_path}:{os.environ['PATH']}", "JOBDESK_TASK": "t", "SP2_WORKERS": "1"}
     r = subprocess.run(["sh", str(GATE), "HEAD^"], env=env, capture_output=True, text=True, timeout=30)
     assert r.returncode == 64, r.stderr
-    assert "jobdesk test $(uv run python -m source.affected HEAD^) tests/*.test.mjs" in r.stderr and "g474" not in r.stderr
+    split = "jobdesk test $(uv run python -m source.affected HEAD^) tests/*.test.mjs"
+    assert f"{split} && jobdesk assets-fresh && jobdesk tested" in r.stderr
+    uv.write_text(uv.read_text().replace("exit 1 ;;", "exit 0 ;;"))  # the change is under firmware/g474: its C units join the chain
+    r = subprocess.run(["sh", str(GATE), "HEAD^"], env=env, capture_output=True, text=True, timeout=30)
+    assert f"{split} && jobdesk fw-test && jobdesk assets-fresh && jobdesk tested" in r.stderr
