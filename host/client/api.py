@@ -303,6 +303,8 @@ class Client:
     def power(self, action: str, timeout: float = 5.0, **fields) -> None:
         if action in ("enable", "release"):  # (a platform still settling refuses both, and `next` says so: "once at rest". The command waits, #714)
             self.wait_for(lambda f: f.get("power_can", {}).get(action) != "moving", timeout)
+        if action == "stop" and self.who:  # (a Stop claims nothing: it says who presses it itself, #777)
+            fields = {**fields, "who": self.who}
         state = EXPECT.get(action)
         until = None if state is None else (lambda: self._frame is not None and self._frame["host"]["power"]["state"] == state)
         self.command({"type": "power", "action": action, **fields}, until, timeout)

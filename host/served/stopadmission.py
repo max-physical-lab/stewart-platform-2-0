@@ -9,6 +9,7 @@ from __future__ import annotations
 import threading
 from typing import Any, Callable, Protocol
 
+from host.link import stopnote
 from host.served.realstops import StopQueue
 from host.session.host import FreezeCell
 
@@ -89,7 +90,8 @@ class StopAdmission:
         driving command is admitted at once, and the calibration jobs under way are cancelled on a thread of their own (`cancel`): a camd that
         does not answer for seconds (the lens record's stop) delays nothing but that thread (round 18 #211)."""
         try:
-            return self._run(msg)
+            with stopnote.author(msg.get(stopnote.BY)):  # (the record of what stopped the machine names who pressed it, #777)
+                return self._run(msg)
         finally:
             self.give_token()
             if self._cancel is not None:

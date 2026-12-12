@@ -18,6 +18,7 @@ from control.balancer import ControlSpec
 from host.calrun import zerocheck
 from host.safety import boardstate
 from host.emu import emutime, emuworld
+from host.link import stopnote
 from host.session import leasing
 from host.contract import modereg
 from host.rules import robotjson
@@ -116,7 +117,7 @@ def frame(live) -> dict:
         lost = s.machine.lost  # (host/machine/realmachine.py: why the link is down, None while it is up)
         states = mode_states(h)
         tripped = run.tripped
-        board = boardstate.classify(facts(s.machine, is_absent, st, lost, failed, mode, h.lost, tripped, motor))
+        board = stopnote.noted(boardstate.classify(facts(s.machine, is_absent, st, lost, failed, mode, h.lost, tripped, motor)), s.machine)
     waiting = realturn.waiting_view(s)  # (off the tick's lock as the joints are: it solves the camera's pose; Session.report reads it the same way)
     blk["power"]["next"] = realturn.next_commands(blk["power"]["next"], waiting, st.back)
     blk["power"]["waiting"] = waiting

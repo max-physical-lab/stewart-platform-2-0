@@ -39,7 +39,7 @@ def _facts(h: dict) -> dict[str, Any]:
 
 
 STOPPED = (
-    "braked and holding where the plate stands: a `power stop` or a Stop press did it (the hub does not record which; a guard trip says `tripped` and why). "
+    "braked and holding where the plate stands: this hub recorded no stop (an earlier hub's, or one before it opened; a guard trip says `tripped` and why). "
     "`power enable` takes it again, `power release` lets the plate down"
 )
 

@@ -15,7 +15,7 @@ import time
 from collections import deque
 from typing import Callable
 
-from . import linkrx, wire
+from . import linkrx, stopnote, wire
 from .calmodel import Calib
 from .linkio import REAL_LOCK_WAIT, WRITE_STALL_S, Clock, EventLog, LinkBusy, LinkClosed, LinkError, Transport
 from .linkwatch import LinkWatch
@@ -84,6 +84,7 @@ class LinkCore:
         self.up_least, self.up_g = math.nan, math.nan  # s: the least STATUS arrival − its G474 time (all connections), and the last G474 time
         self.trouble: str | None = None  # a reason the reader must declare the link lost (a deaf G474, a foreign firmware)
         self.enable_seq: int | None = None  # the last `enable` written and not yet seen processed (STATUS.ack): the state it left is unknown
+        self.stopped: stopnote.Stop | None = None  # who stopped the machine and when, since it was last driven (#777)
         self.seq = 0  # the next command's
         self.waiting: set[int] = set()  # seqs whose REPLY somebody waits for; any other REPLY is logged and dropped
         self.replies: dict[
@@ -266,6 +267,8 @@ class LinkCore:
         # X47b: both sources record a write BEFORE it is written. A G474 that applies it can answer in a STATUS the reader handles before
         # this thread returns: recorded after, that STATUS counts a TARGET the meter has not seen (a false reset, measured on the logs).
         t_rtt = self.clock.now()
+        if isinstance(msg, wire.PowerCmd):
+            self.stopped = stopnote.written(self.stopped, msg.action, t_rtt)
         if rtt_seq is not None:
             self.rtt.ack.sent(rtt_seq, t_rtt)
         t0 = time.monotonic()

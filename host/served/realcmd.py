@@ -18,6 +18,7 @@ from host.calrun import calhandlers, calrecord
 from host.emu import emureset, emutime, emuworld
 from host.session import leasing, powerverb, rangeverb, scriptverb, streamverb
 from host.contract import verbs
+from host.link import stopnote
 from . import emuadmit
 from host.machine import fan as fanmod, light as lightmod, realmachine
 from host.machine.absent import AbsentMachine
@@ -33,6 +34,8 @@ def admit(live, msg, page) -> bool | str:
     """True: queue it; False: refused here (said to its page); "claimed" / "acted": acted on at once (a claim; an emulator's pause)."""
     _, spec = live.snapshot() if hasattr(live, "snapshot") else (live.session, live.spec)
     verdict = admit_common(live, msg, page, spec.kind, live.rig_kind, live.policy, device=_device)
+    if msg.get("type") == "power" and msg.get("action") == "stop":  # who presses it, for the record of what stopped the machine (#777)
+        msg[stopnote.BY] = stopnote.client(leasing.role(live, page), msg.get("who") or leasing.who(live, page))
     if verdict is not None or spec.kind != verbs.EMU:
         return True if verdict is None else verdict
     try:
