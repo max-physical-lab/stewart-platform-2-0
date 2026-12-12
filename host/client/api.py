@@ -334,7 +334,7 @@ class Client:
             rows = list(self.trace)
         score = tracking.score([r[0] for r in rows], [r[1] for r in rows], [r[2] for r in rows], target, t_cmd, planned_s)
         out: dict = {
-            "outcome": "done" if mm <= tracking.MOVE_TOL_MM and deg <= tracking.MOVE_TOL_DEG else "short",
+            "outcome": "done" if tracking.arrived(mm, deg) else "short",
             "pose": [round(float(x), 3) for x in pose],
             "score": score,
         }

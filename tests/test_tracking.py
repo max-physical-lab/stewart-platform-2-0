@@ -1,5 +1,7 @@
 """host/base/tracking.py: the one score of a motion (what it was told against what it did), by hand-made series."""
 
+import numpy as np
+
 from host.base import tracking
 
 HOME = [0.0] * 6
@@ -66,3 +68,10 @@ def test_lateness_is_measured_from_the_settle_not_from_the_first_reach():
     pose = _z(0, 2, 4, 6, 8, 10, 12, 11.5, 10.5, 10, 10)  # reaches at 0.5 s, settles at 0.8 s
     s = tracking.score(t, pose, pose, target=[0, 0, 10, 0, 0, 0], t_cmd=0.0, planned_s=0.5)
     assert s["reach_s"] == 0.5 and s["settle_s"] == 0.8 and s["late_s"] == 0.3
+
+
+def test_the_one_arrival_rule_is_inclusive_in_both_axes_and_takes_arrays():
+    assert tracking.arrived(tracking.MOVE_TOL_MM, tracking.MOVE_TOL_DEG)
+    assert not tracking.arrived(tracking.MOVE_TOL_MM + 0.01, 0.0) and not tracking.arrived(0.0, tracking.MOVE_TOL_DEG + 0.01)
+    assert tracking.arrived(np.array([0.0, 2.0]), np.array([0.0, 0.0])).tolist() == [True, False]
+    assert tracking.residual([0, 0, 3, 0, 4, 0], [0, 0, 0, 0, 0, 0]) == (3.0, 4.0)

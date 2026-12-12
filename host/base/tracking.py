@@ -30,7 +30,12 @@ BALL_GAP_S = 0.1  # s: a ball no camera frame has had for longer than this is un
 def residual(pose, goal) -> tuple[float, float]:
     """(mm, deg) between two poses: the translation's norm, the rotation's largest axis."""
     d = np.asarray(pose, float) - np.asarray(goal, float)
-    return float(np.linalg.norm(d[..., :3], axis=-1).max() if d.ndim > 1 else np.linalg.norm(d[:3])), float(np.abs(d[..., 3:]).max())
+    return float(np.linalg.norm(d[:3])), float(np.abs(d[3:]).max())
+
+
+def arrived(mm, deg):
+    """Whether a distance (mm, deg: a number or an array of them) is inside the tolerance: the one rule that says `done`, `reach_s` and `settle_s`."""
+    return (mm <= MOVE_TOL_MM) & (deg <= MOVE_TOL_DEG)
 
 
 def _stat(x: np.ndarray) -> dict:
@@ -41,7 +46,7 @@ def _arrival(ts: np.ndarray, p: np.ndarray, target, lo: float, planned_s: float 
     """The score's fields about the target: where the last sample stands, when the plate first came within the tolerance, when it did and stayed."""
     g = np.asarray(target, float)
     mm, deg = np.linalg.norm(p[:, :3] - g[:3], axis=1), np.abs(p[:, 3:] - g[3:]).max(axis=1)
-    inside = (mm <= MOVE_TOL_MM) & (deg <= MOVE_TOL_DEG)
+    inside = arrived(mm, deg)
     outside = np.flatnonzero(~inside)
     first = int(inside.argmax()) if inside.any() else None
     settled = int(outside[-1]) + 1 if len(outside) and inside[-1] else (0 if inside[-1] else None)  # (None: the last sample is out of it)
