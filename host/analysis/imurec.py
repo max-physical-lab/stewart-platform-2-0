@@ -28,12 +28,14 @@ import os
 import sys
 import threading
 import time
+from dataclasses import astuple
 from pathlib import Path
 
 import numpy as np
 
 from core import paths
 from host.calrun.calreads import store
+from host.sense import imumount as IM
 from space.scene import home_pose
 
 from .geomrec import _go, _power, _space_refusal, _state, release, still
@@ -43,7 +45,6 @@ WIDE_SPAN = np.array([25, 25, 15, 14, 14, 20.0])  # mm, deg: --wide's holds, the
 HOME_EVERY = 6
 SETTLE, FRAMES = 1.0, 24  # s held before a still; frames a still is made of (~1.6 s at 15 fps)
 HOLD_READ = 2.0  # s of the encoders read at a hold without the camera (--no-camera: the board off the plate)
-RANGE = (1, 1, 3)  # imu cfg: ±4 g (gravity + the rim's 0.6 g at 4 Hz, ±5°, with room), ±500 dps, gyro DLPF 41 Hz (under STREAM_HZ's Nyquist)
 STREAM_HZ = 200  # Hz: 1 kHz lines load the G474 (2026-12-04 A/B, held on: tx_refused 17-33/s -> 152-168/s, f5_deferred x1.8; 200 Hz as off)
 SEQ_MOD = 1 << 16  # the hub's line seq: 16 bits (it wraps every 65536 lines: 65 s at 1 kHz)
 POLL = 0.25  # s between `esp lines` reads: 50 lines a read at STREAM_HZ (250 at 1 kHz), under its 1024 and the hub's AUX_KEEP 16384
@@ -363,14 +364,14 @@ def main() -> None:
     c.claim()
     d.mkdir(parents=True)
     ok = esp(c, "imu id")
-    cfg = esp(c, "imu cfg {} {} {}".format(*RANGE))
+    cfg = esp(c, IM.RANGE.command)
     header = {
         "store": store().read(),
         "holds": rows,
         "motions": todo,
         "wide": a.wide,
         **({} if a.no_camera or a.hops else {"target": GS.target_json(GS.tracked())}),  # (the board the stills see: the store may not name it, #501)
-        "range": RANGE,
+        "range": astuple(IM.RANGE),
         "rate": STREAM_HZ,
         "id": ok,
         "cfg": cfg,

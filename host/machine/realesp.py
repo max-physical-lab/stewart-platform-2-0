@@ -169,6 +169,7 @@ class Heard:
             self.cfg = m.text
         f = m.text.split() or [""]
         if f[0] in ("boot", "rebooting"):
+            self.cfg = None  # (its ranges are the reset ones again: what it was told before is gone)
             self.meter.reset("esp", self.REBASE)
             return
         if f[0] == "imu" and len(f) == 9:

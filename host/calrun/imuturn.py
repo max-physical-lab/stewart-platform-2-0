@@ -59,7 +59,6 @@ D_OK_DEG, D_APART_DEG = 0.17, 0.20  # the probes' combined misfit: the best's at
 # ≥ 0.20° (home), ≥ 0.355° (12-05). REAL 12-07 (six doubted legs, the rest pose, CAD legs, the stored IMU calibration, 3 runs): the truth 0.134,
 # 0.129, 0.113°, the next (±1 alternating) 0.247, 0.253, 0.273°; the truth's misfit is the CAD legs' (refitting the mount and level leaves
 # 0.104°), 0.01-0.09° a probe of a 3.5° change. D_OK = the largest measured + 3.5× the runs' spread (0.01°). One pose measured (#434)
-CFG = "imu cfg 1 1 3"  # ±4 g, ±500 dps, gyro filter 41 Hz (host/analysis/imurec.py RANGE)
 STREAM_HZ, SECS, MIN_SAMPLES = 100, 1.0, 50  # Hz, s of gravity read at rest, samples it needs
 WINDOWS = 3  # reads of SECS at most until MIN_SAMPLES (REAL 12-07, the drives on in the probe: one read gave 45; off and stopped: 100/s)
 EZ = np.array([0.0, 0.0, 1.0])
@@ -82,14 +81,14 @@ def rest(machine, cal: imucal.Cal | None = None, between: Callable[[], None] | N
     after), gravity's bias and gain removed by `cal`. A read can come back short: the listen ends at 50 ms of quiet (host/machine/realesp.py
     QUIET), and lines can be lost on the link (`lost`); which one cut REAL's probe read to 45 is in the refusal. `between`: called after each read
     (the slip sentinel looks at the reads there: a move and back inside the window is seen, #541)."""
-    machine.esp(CFG)
+    machine.esp(IM.RANGE.command)
     texts: list[str] = []
     reads: list[tuple[int, int]] = []  # (IMU samples, lines the link lost) per read
     try:
         for _ in range(WINDOWS):
             got = machine.esp(f"imu {STREAM_HZ}", wait=SECS)
             texts += [ln["text"] for ln in got["lines"]]
-            reads.append((sum(IM.parse(ln["text"], IM.Range(1, 1, 3)) is not None for ln in got["lines"]), int(got.get("lost", 0))))
+            reads.append((sum(IM.parse(ln["text"], IM.RANGE) is not None for ln in got["lines"]), int(got.get("lost", 0))))
             if between is not None:
                 between()
             if sum(n for n, _ in reads) >= MIN_SAMPLES:
@@ -106,7 +105,7 @@ def gravity(machine, cal: imucal.Cal | None = None, between: Callable[[], None] 
 
 def mean_rest(texts: list[str], cal: imucal.Cal | None = None, reads: list[tuple[int, int]] | None = None) -> Rest:
     """The unit mean of the IMU samples among `texts` (lines of the ESP), its bias and gain removed by `cal`, and their mean rate; Refused under MIN_SAMPLES."""
-    ss = [s for s in (IM.parse(t, IM.Range(1, 1, 3)) for t in texts) if s is not None]
+    ss = [s for s in (IM.parse(t, IM.RANGE) for t in texts) if s is not None]
     if len(ss) < MIN_SAMPLES:
         how = "" if reads is None else f" in {len(reads)} reads of {SECS} s (samples, lines lost: {reads})"
         raise Refused(f"zero.apply imu: {len(ss)} IMU samples{how} (≥ {MIN_SAMPLES} wanted): is the ESP's IMU there?")
@@ -137,7 +136,7 @@ def spin(texts: list[str], before: Rest, after: Rest, cal: imucal.Cal) -> np.nda
     leave too few samples or a hole longer than MAX_SPIN_GAP_S inside the hop (gravity alone then)."""
     from scipy.spatial.transform import Rotation  # lazy: scipy
 
-    ss = [s for s in (IM.parse(t, IM.Range(1, 1, 3)) for t in texts) if s is not None]
+    ss = [s for s in (IM.parse(t, IM.RANGE) for t in texts) if s is not None]
     ss = [s for s in ss if _after(s[3], before.last) > 0 and _after(s[3], after.first) < 0]
     if len(ss) < MIN_SPIN_SAMPLES:
         return None

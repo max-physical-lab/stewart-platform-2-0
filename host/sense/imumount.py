@@ -94,6 +94,11 @@ class Range:
     dlpf: int = 0
 
     @property
+    def command(self) -> str:
+        """The ESP line that sets these ranges (answered `ok imu accel=…`, parse_cfg)."""
+        return f"imu cfg {self.accel} {self.gyro} {self.dlpf}"
+
+    @property
     def g_per_count(self) -> float:
         return (2 << self.accel) / 32768.0
 
@@ -110,6 +115,9 @@ class Range:
 
 
 RESET = Range()  # the sensor's own full scales at power-up
+# The ranges every recording and campaign runs the sensor at (#490): ±4 g (gravity and the rim's 0.6 g at 4 Hz, ±5°, with room), ±500 dps, gyro
+# filter 41 Hz (under the 200 Hz stream's Nyquist)
+RANGE = Range(1, 1, 3)
 
 
 def parse(text: str, cfg: Range = RESET) -> tuple[np.ndarray, np.ndarray, float, float] | None:

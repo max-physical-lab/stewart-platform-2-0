@@ -63,11 +63,7 @@ class Sess:
         return Sess(self.name, self.t[idx], self.q[idx], self.poses[idx], mot, self.ti, self.w, self.f)
 
 
-SWEEP_RANGE = IM.Range(accel=1, gyro=1, dlpf=3)  # 4 g, 500 dps, DLPF 3: the sweep tapes carry no range answer (it preceded the recording), so
-# host/tapes/imutape.py decodes them at the reset ranges (2 g, 250 dps), half the true scale: the gains fit 0.5 there and 1.0 here (report Deviations)
-
-
-def tape_imu(path: Path, cfg: IM.Range):
+def tape_imu(path: Path, cfg: IM.Range | None = None):
     """(host times, rate rad/s, specific force g) of a tape's `imu` lines: host/tapes/imutape.py `read`, started at `cfg` when the tape holds no
     range answer (its own answer wins)."""
     im = imutape.read(path, cfg)
@@ -81,7 +77,7 @@ def load(name: str, path: Path, ik, c: S.Cal, record: Path | None = None, cfg: I
     run = RunLog.from_tape(str(path))
     reads = [run.host_reads(i) for i in range(6)]
     if record is None:
-        ti, w, f = tape_imu(path, cfg or IM.RESET)
+        ti, w, f = tape_imu(path, cfg)
     else:
         hdr = json.loads((record / "header.json").read_text())
         cfg = next((x for x in map(IM.parse_cfg, hdr.get("cfg", [])) if x is not None), IM.Range(*hdr["range"]))
@@ -444,8 +440,8 @@ def main() -> None:
     c = S.cal_of(cal_doc)
     ik = GS.ik({}, rig_of())  # the host's kinematics on the CAD geometry (the store has no identified legs)
     sess = [
-        load("sweep1211", d / "tapes" / "sweep6-1211-real.tape.jsonl.gz", ik, c, cfg=SWEEP_RANGE),
-        load("sweep2hz", d / "tapes" / "sweep6-2hz-1207134018.tape.jsonl.gz", ik, c, cfg=SWEEP_RANGE),
+        load("sweep1211", d / "tapes" / "sweep6-1211-real.tape.jsonl.gz", ik, c, cfg=IM.RANGE),
+        load("sweep2hz", d / "tapes" / "sweep6-2hz-1207134018.tape.jsonl.gz", ik, c, cfg=IM.RANGE),
         load("follow1205c", d / "tapes" / "imu-follow-1205c-0.tape.jsonl.gz", ik, c, record=d / "follow" / "follow-1205c"),
     ]
     out: dict = {"stored_cal": {"tau_s": c.tau, "source": cal_doc["imu"]["source"], "rev": cal_doc["rev"]}}

@@ -19,6 +19,7 @@ from host.tapes.runlog import Health, RunLog
 from host.tapes.tapeout import SCRIPT_CHANNELS, write_run
 
 REPLY_S = 0.3  # the G474's REPLY for a line the link queued (the send waits this long)
+CFG, CFG_OK = "imu cfg 1 1 3", "ok imu accel=4g gyro=500dps dlpf=3"  # the ranges a recording sets (#490) and the ESP's answer
 
 
 class _Meter:
@@ -128,25 +129,26 @@ def test_a_recording_starts_the_stream_off_the_tick_and_its_tape_holds_the_sampl
         rec.attach(_host(), cast(Any, esp.machine))
     assert time.monotonic() - t0 < REPLY_S / 2, "attach waited on the ESP's answer under the tick's lock"
     cast(Any, rec.imu).starter.join()  # (the start's answer, for the sample loop below: a test's wait, not the tick's)
-    assert rec.meta["imu_stream"] == {"was": "off", "started": True, "answer": "ok imu rate=200"}
+    assert rec.meta["imu_stream"] == {"was": "off", "started": True, "cfg": CFG_OK, "answer": "ok imu rate=200"}
     n = _stream(esp, 10.0, 1.0)
     t1 = time.monotonic()
     rec.detach()
     assert time.monotonic() - t1 < REPLY_S / 2, "detach waited on the ESP's answer"
     cast(Any, rec.imu).settle()
-    assert sent == ["imu 200", "imu 0"] and esp.wire.rate == 0  # the stream is off again after the recording
+    assert sent == [CFG, "imu 200", "imu 0"] and esp.wire.rate == 0  # the stream is off again after the recording
     assert rec.meta["imu_stream"]["stopped"] is True
     path = _tape(tmp_path / "tapes" / "imu-start.tape.jsonl.gz", rec, "real:/dev/x")
     back = imutape.read(path)
     assert len(back) == n > 0 and not back.simulated
-    assert np.abs(back.f[:, 2] - 1.0).max() < 0.01  # gravity on z at rest: the samples the ESP sent, read at its ranges
+    assert np.abs(back.f[:, 2] - 1.0).max() < 0.01 and not back.assumed  # gravity on z: read at the ranges the recording set and holds
 
 
 def test_a_stream_that_is_on_is_left_on(monkeypatch, tmp_path):
-    """A campaign's stream (imurec) is running: the recording starts nothing, and its end turns nothing off."""
+    """A campaign's stream (imurec: it sets its ranges first) is running: the recording sends nothing, and its end turns nothing off."""
     _setup(monkeypatch, tmp_path)
     esp, sent = _esp(), []
     monkeypatch.setattr(realesp, "send", _send(esp, sent))
+    esp.heard(9.0, SimpleNamespace(seq=1, text=esp.wire.answer(CFG)), 0)
     esp.wire.answer("imu 200")  # (the campaign's own stream)
     _stream(esp, 9.0, 0.2)  # samples heard just now
     esp.clock.t = 9.2
@@ -156,6 +158,26 @@ def test_a_stream_that_is_on_is_left_on(monkeypatch, tmp_path):
     cast(Any, rec.imu).settle()
     assert rec.meta["imu_stream"] == {"was": "on", "started": False}
     assert sent == [] and esp.wire.rate == 200
+
+
+def test_a_stream_on_whose_ranges_were_never_heard_is_told_them_and_left_on(monkeypatch, tmp_path):
+    """The stream outlived the hub that started it: no answer was heard, so the recording says the ranges (the tape then holds them) and leaves
+    the stream as it was. A reboot of the ESP forgets what was heard: it is at its reset ranges again (#490)."""
+    _setup(monkeypatch, tmp_path)
+    esp, sent = _esp(), []
+    monkeypatch.setattr(realesp, "send", _send(esp, sent))
+    esp.wire.answer("imu 200")
+    _stream(esp, 9.0, 0.2)
+    esp.clock.t = 9.2
+    rec = realrecord.ServedRecording("imu-unheard", "imu", {"kind": "script", "machine": "real:/dev/x"})
+    rec.attach(_host(), cast(Any, esp.machine))
+    cast(Any, rec.imu).starter.join()
+    rec.detach()
+    cast(Any, rec.imu).settle()
+    assert sent == [CFG] and esp.wire.rate == 200 and rec.meta["imu_stream"] == {"was": "on", "started": False, "cfg": CFG_OK}
+    assert [x for _, _, x in rec.aux] == [CFG_OK] and esp.heard.cfg == CFG_OK
+    esp.heard(9.5, SimpleNamespace(seq=9, text="boot"), 0)
+    assert esp.heard.cfg is None
 
 
 def test_a_refused_start_records_with_no_samples_and_says_why(monkeypatch, tmp_path):
@@ -168,9 +190,9 @@ def test_a_refused_start_records_with_no_samples_and_says_why(monkeypatch, tmp_p
     cast(Any, rec.imu).settle()
     rec.detach()
     cast(Any, rec.imu).settle()
-    assert rec.meta["imu_stream"]["refused"].startswith("esp: transmit buffer is full")
+    assert rec.meta["imu_stream"]["refused"].startswith("esp: transmit buffer is full") and "cfg_refused" in rec.meta["imu_stream"]
     assert "started" in rec.meta["imu_stream"] and not rec.meta["imu_stream"]["started"]
-    assert sent == ["imu 200"]  # (no `imu 0`: nothing was started)
+    assert sent == [CFG, "imu 200"]  # (no `imu 0`: nothing was started)
 
 
 def test_a_machine_with_no_esp_link_starts_nothing(monkeypatch, tmp_path):
@@ -201,7 +223,7 @@ def test_a_recording_that_begins_inside_a_sentinel_read_starts_the_stream_after_
     assert sent == [], "the start went in while the sentinel held the stream"
     gate.release()  # (the sentinel's read ends: its `imu 0` is already sent)
     cast(Any, rec.imu).starter.join(2.0)
-    assert sent == ["imu 200"] and rec.meta["imu_stream"]["started"] is True
+    assert sent == [CFG, "imu 200"] and rec.meta["imu_stream"]["started"] is True
     assert gate.acquire(blocking=False), "the gate was not given back after the start"
     gate.release()
     rec.detach()

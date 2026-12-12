@@ -146,13 +146,19 @@ def test_a_real_tape_from_an_existing_tape_plus_synthetic_imu_round_trips(monkey
 
 
 def test_a_real_tape_with_no_range_answer_is_marked_assumed_and_takes_the_given_range(monkeypatch, tmp_path):
-    """#490: the 12-07 and 12-11 sweep tapes hold no range answer (it preceded the recording; `ok imu rate=200` is not one). Decoded at the reset
-    ranges the scale is a guess (half, at 4 g / 500 dps): said (`assumed`), correctable by the range the recording began in (`cfg`), the tape's
-    own answer winning, and the emulated ESP's default (the reset ranges) its truth."""
+    """#490: tapes with no range answer (the 12-07/12-11 sweeps, the 12-12 ball runs; `ok imu rate=200` is not one). Their ranges are inferred
+    from gravity and said (`assumed`); a given `cfg` or the tape's own answer wins, and the emulated ESP's default is its truth. The lines are the
+    12-12 ball run s2-1212-h's own: at the reset ranges they read 0.5 g."""
     monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path))
-    lines = [_aux(10.0 + 0.005 * k, 100 + k, "imu 1000 0 -2000 400 0 0 2345 0000000") for k in range(60)]
+    real = ("8482 16 1312 298 87 -56", "8160 1768 1806 163 -500 -883", "8358 287 1124 373 -19 5", "7526 -1060 1288 329 665 -1509")
 
-    def read(machine: str, meta: dict, cfg=None, n=[0]):  # noqa: B006 (a counter for the file names)
+    def lines(counts) -> list[dict]:
+        return [_aux(10.0 + 0.005 * k, 100 + k, f"imu {counts[k % len(counts)]} 3387 2802793") for k in range(60)]
+
+    wide_tape = lines(real)  # a sensor at 4 g: 8192 counts are 1 g
+    reset_tape = lines(("16384 0 0 400 0 0",))  # a sensor at its reset ranges: 16384 counts are 1 g
+
+    def read(machine: str, meta: dict, cfg=None, lines=wide_tape, n=[0]):  # noqa: B006 (a counter for the file names)
         n[0] += 1
         path = tmp_path / f"{machine.split(':')[0]}-{n[0]}.tape.jsonl.gz"
         _write(path, machine, {"kind": "script", "machine": machine, **meta}, lines, secs=1.0)
@@ -163,6 +169,14 @@ def test_a_real_tape_with_no_range_answer_is_marked_assumed_and_takes_the_given_
     given = read("real:/dev/x", {"imu_cfg": "ok imu rate=200"}, wide)
     own = read("real:/dev/x", {"imu_cfg": "ok imu accel=4g gyro=500dps dlpf=3"}, IM.RESET)
     emu = read("emu:esp", {})
-    assert guess.assumed and not given.assumed and not own.assumed and not emu.assumed
-    assert np.allclose(given.f, 2 * guess.f) and np.allclose(given.w, 2 * guess.w)  # (4 g and 500 dps are twice the reset scale)
-    assert np.allclose(own.f, given.f) and np.allclose(emu.f, guess.f)
+    forced = read("real:/dev/x", {}, IM.RESET)
+    assert guess.assumed and not given.assumed and not own.assumed and not emu.assumed and not forced.assumed
+    assert np.allclose(guess.f, given.f) and np.allclose(guess.w, given.w) and np.allclose(own.f, given.f)
+    assert 0.95 < np.median(np.linalg.norm(guess.f, axis=1)) < 1.1
+    assert np.allclose(given.f, 2 * forced.f) and np.allclose(emu.f, forced.f)  # (the emulated ESP starts at the reset ranges)
+    still = read("real:/dev/x", {}, lines=reset_tape)
+    assert still.assumed and np.allclose(np.linalg.norm(still.f, axis=1), 1.0)
+    # samples ahead of the first answer are inferred, those after it read at it
+    later = [*reset_tape[:5], _aux(10.03, 200, "ok imu accel=4g gyro=500dps dlpf=3"), *wide_tape[6:]]
+    both = read("real:/dev/x", {}, lines=later)
+    assert both.assumed and np.allclose(np.linalg.norm(both.f[:5], axis=1), 1.0) and 0.9 < np.linalg.norm(both.f[-1]) < 1.15
