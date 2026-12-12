@@ -161,13 +161,29 @@ peer_verdict() {
   if [ "$_j" -eq 0 ] || [ "$_j" -eq 1 ]; then return "$_j"; fi
   unjudged "$peer's copy was not judged (the $2 judge gave no verdict, status $_j; its message is above)"
 }
+cache=$(cd "$top" && cd "$(git rev-parse --git-common-dir)" && pwd -P)/sp2-assets-leaf  # one for every worktree of this clone
+keep_leaf() {  # the staged leaf files to $kept, whole or not at all; the eight newest stay. A failure here costs only the next download
+  _in=$(mkdir -p "$cache" && mktemp -d "$cache/.in.XXXXXX") || return 0
+  if cp -R "$stage/web" "$_in/web" && [ ! -e "$kept" ]; then mv "$_in" "$kept"; else rm -rf "$_in"; fi
+  ls -dt "$cache"/* 2>/dev/null | tail -n +9 | while IFS= read -r _old; do rm -rf "$_old"; done
+}
 # take <src>: <src>'s copy staged in $stage and judged. Status 0: fresh; 1: it is not (why: the verdict's text for the source tried last)
 take() {
   rm -rf "$stage/web" "$stage/cad" "$stage/pull.tar"
+  # The leaf files of a source are downloaded once per Mac and kept by what the source holds (#588: some 70 MB, a minute or more, was fetched
+  # again by every job while no copy was fresh). The judge still runs every time, on this checkout's code. A source that cannot be listed
+  # is fetched as before and not kept.
+  held=$(ssh_ "$target" "cd $1 && { ls -ln web/assets; cksum web/assets/*.json; } 2>/dev/null" </dev/null 2>/dev/null)
+  kept=
+  [ -z "$held" ] || kept=$cache/$(printf '%s\n' "$peer $1" "$held" | git hash-object --stdin)
   # step 1: the files the leaf judge reads from the copy (its motion space, the provenance and delivery terms (servo, stewart, rig) and the
   # motion space's signature inputs (rig, catalog, joint limits, the collision key), the collision stamp (collision.npz and the model glb it is the stamp of, #467), and the ball lag the delivery judge reads (#293)); a missing one is left out: the judge then refuses the copy
+  if [ -n "$kept" ] && [ -d "$kept/web" ]; then cp -R "$kept/web" "$stage/web" || unjudged "the kept copy of $peer's files did not copy: it was not judged"
+  else
   fetch "$1" '$(for f in stewart.xml motion_space.json provenance.json delivery.json ball_lag.json rig.json catalog.json joint_limits.json servo.json collision.npz model.glb model_display.glb; do [ -e "web/assets/$f" ] && echo "web/assets/$f"; done)' ||
     { why="$peer has no built assets to copy"; return 1; }
+    [ -z "$kept" ] || keep_leaf
+  fi
   peer_verdict "$stage/web/assets" leaf || { why="$peer's copy is not fresh for this checkout (refusals above)"; return 1; }
   # step 2: the whole copy (web/assets, and cad/out when the source has one), then the pair check
   fetch "$1" 'web/assets $( [ -d cad/out ] && echo cad/out )' || { why="$peer has no built assets to copy"; return 1; }

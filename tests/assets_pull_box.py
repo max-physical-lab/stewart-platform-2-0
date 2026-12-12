@@ -25,7 +25,7 @@ def peer_checkout(b: Box) -> Path:
     home = b.t / "peer-home"
     Box.write(
         b.t / "bin" / "ssh",
-        f'echo "$*" >> {b.t}/ssh-calls\ncat > /dev/null\nfor last; do :; done\ncase "$*" in *"tar -cf"*|*"ls -dt"*) env HOME={home} sh -c "$last" ;; *) exit 0 ;; esac\n',
+        f'echo "$*" >> {b.t}/ssh-calls\ncat > /dev/null\nfor last; do :; done\ncase "$*" in *"tar -cf"*|*"ls -dt"*|*cksum*) env HOME={home} sh -c "$last" ;; *) exit 0 ;; esac\n',
     )
     peer = home / "project" / "max-physical-lab" / "stewart-platform-2-0"
     peer.mkdir(parents=True)

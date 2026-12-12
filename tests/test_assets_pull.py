@@ -443,3 +443,24 @@ def test_a_main_checkout_one_deploy_behind_is_passed_over_for_a_deployed_build_t
     mark_stale(b)
     r = pull(b)
     assert r.returncode == 1 and "not fresh for this checkout" in r.stdout and is_stale(b) and staged(b) == [], (r.stdout, r.stderr)
+
+
+def test_a_sources_leaf_files_are_downloaded_once_and_judged_every_time(tmp_path):
+    """#588: a stale source is not downloaded again; a changed one is."""
+    b = Box(tmp_path)
+    mark_stale(b)
+    peer = peer_checkout(b)
+    (peer / "web" / "assets").mkdir(parents=True)
+    Box.write(peer / "web" / "assets" / "motion_space.json", "STALE\n")
+
+    def downloads() -> int:
+        return sum("tar -cf" in c for c in b.ssh_calls())
+
+    first = pull(b)
+    fetched = downloads()
+    again = pull(b)
+    assert (first.returncode, again.returncode) == (1, 1) and fetched > 0, (first.stderr, again.stderr)
+    assert downloads() == fetched and "is stale" in again.stderr, (again.stdout, again.stderr)
+    Box.write(peer / "web" / "assets" / "motion_space.json", "fresh now\n")
+    third = pull(b)
+    assert third.returncode == 0 and not is_stale(b), (third.stdout, third.stderr)
