@@ -21,6 +21,7 @@ from ..safety.ladder import TOP, Evidence, Ladder, scale_ok, status
 from host.contract.modereg import MODES, TRIAL_MODES
 from ..safety.trialmeter import TRIAL_MAX_S, Meter, Trial, judge
 from host.session import automodes, modectx
+from host.session.modes import Balance
 from host.calrun import calrecord
 from . import realrecord
 from ..safety import certify
@@ -217,7 +218,9 @@ def finish_trial(live, tr, mt, ended: str, sig: str, kind: str, overrun: float, 
         ev = None
         live._out({"type": "error", "message": f"trial {tr.record or tr.mode}: its evidence was not saved ({type(e).__name__}: {e})"})
     checks = [] if ev is None else ev.checks
-    live._out({"type": "trial", "stage": tr.stage, "mode": tr.mode, "ended": ended, "ok": bool(ev and ev.ok), "run": tr.record, "checks": checks})
+    score = None if mt is None else mt.ball()["score"]
+    out = {"type": "trial", "stage": tr.stage, "mode": tr.mode, "ended": ended, "ok": bool(ev and ev.ok), "run": tr.record, "checks": checks}
+    live._out({**out, "score": score})
     if ht is not None and trial_done:  # the level hold's file, as ident/step_level.py reads it (calrecord.runs_dir)
         try:
             t_release = ht.release_time()  # the proposed release (host/session/holdtap.py); the trial's start when none is seen
@@ -250,6 +253,8 @@ def install_trial(live, page, p, rec, sig: str, epoch: int | None = None) -> Non
         tr = Trial(req.mode, p.stage, p.tier, p.scale, h.t, req.secs, req.record)
         plant = s.ready()[0]
         meter = Meter(tr, plant.home)
+        if isinstance(h.mode, Balance):
+            h.mode.on_sight = meter.see
         if rec is not None:
             rec.attach(h, s.machine, s.runner, log=s.log, camera=realrecord.camera_of(live))
         try:  # (until live.recording holds it, nothing else would detach it: a step that fails here undoes the attach)

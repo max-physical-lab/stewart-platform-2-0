@@ -26,6 +26,7 @@ from typing import Callable
 import numpy as np
 
 from hw.camera import Camera
+from host.base import tracking
 from host.base.policyhooks import Goals, Sees
 from control.ballgate import BallGate, BallSize
 from control.estimator import BallKF, KFSpec, ball_accel
@@ -35,7 +36,7 @@ Policy = Callable[[float, dict], np.ndarray]  # (t, estimate) -> pose [mm, deg]
 
 
 LOST = 0.5  # s without a sighting
-SEEN = 0.1  # s: the ball is "seen now" when a frame this recent had it (a trial's samples, `sighting`)
+SEEN = tracking.BALL_GAP_S  # s: the ball is "seen now" when a frame this recent had it (a trial's samples, `sighting`)
 
 
 class Balance:
@@ -55,6 +56,7 @@ class Balance:
         self.frames = []  # every frame that reached the host, with its reading (if log)
         self.ball: tuple[float, np.ndarray] | None = None  # the last sighting the gate took: (exposure s, [x, y] mm on the plate)
         self.seen = None  # the last of them
+        self.on_sight: Callable[[float, np.ndarray], None] | None = None  # a trial's meter: each sighting the gate took, as (exposure s, offset)
 
     def pose(self, t: float, host) -> np.ndarray:
         if self.approach is not None:  # going to base first: the filter runs (the camera reads), nothing is balanced
@@ -89,6 +91,10 @@ class Balance:
         plate while a hand hides the ball (#603). None: no such frame."""
         if self.ball is None or t - self.ball[0] > SEEN:
             return None
+        return self._off(t)
+
+    def _off(self, t: float) -> np.ndarray:
+        assert self.ball is not None
         pol = self.policy
         return self.ball[1] - (pol.goal(t) if isinstance(pol, Goals) else 0.0)
 
@@ -110,6 +116,8 @@ class Balance:
                 self.est.restart()
             if seen in ("track", "new"):
                 self.ball = (f.t, np.asarray(xy, float))
+                if self.on_sight is not None:
+                    self.on_sight(f.t, self._off(f.t))
                 f = replace(f, xy=xy)
                 self.est.correct(f.t, f.xy)
         self.seen = f

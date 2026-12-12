@@ -2,7 +2,9 @@
 checks (host/safety/ladder.py STAGES). The meter reads only what the caller hands it: a watchdog samples it at 20 Hz under the runner's
 lock, and nothing here plans. Pure: no I/O, no clock of its own.
 
-Samples are kept as summaries, not as a series: a trial is at most TRIAL_MAX_S long and the checks need a few numbers.
+The pose samples are kept as summaries. The ball's sightings are kept as a series (every camera frame's, `see`; a trial is at most
+TRIAL_MAX_S long): the trial's ball score is computed from it (host/base/tracking.py `ball_score`) and the recording keeps it (`meta.ball`),
+so the score can be computed again from the file.
 """
 
 from __future__ import annotations
@@ -14,6 +16,7 @@ from datetime import datetime, timezone
 import numpy as np
 from numpy.typing import ArrayLike
 
+from host.base import tracking
 from host.cal.calfile import Check
 
 from .ladder import S2_BALL_MM, STAGES, CheckEntry, Evidence, Summary
@@ -57,8 +60,25 @@ class Meter:
         self.seen = 0  # samples with the ball seen, after the first sighting
         self.after = 0  # samples after the first sighting
         self.lost_resets = 0
-        self.held = 0.0  # s: the longest stretch of the second half with the ball seen within S2_BALL_MM of where it should rest
-        self._since: float | None = None  # link s that stretch began (None: the last sample was not in one)
+        self.off: list[tuple[float, float, float]] = []  # (s from t0, dx, dy mm from where the ball should rest) of every frame that had it
+        self.end = trial.t0 + trial.secs  # link s the trial ended at (`close`: earlier when it was stopped)
+        self._ball: dict | None = None
+
+    def see(self, t: float, off: ArrayLike) -> None:
+        """A camera frame exposed at link time t had the ball `off` (mm, [x, y] on the plate) from where it should rest."""
+        o = np.asarray(off, float)
+        self.off.append((round(t - self.trial.t0, 4), round(float(o[0]), 2), round(float(o[1]), 2)))
+
+    def close(self, t: float) -> None:
+        """The trial ended at link time t."""
+        self.end = min(t, self.trial.t0 + self.trial.secs)
+
+    def ball(self) -> dict:
+        """What the recording keeps of the ball (`meta.ball`): {secs, off, score}; score is tracking.ball_score(off, secs, S2_BALL_MM)."""
+        if self._ball is None:
+            secs = round(self.end - self.trial.t0, 4)
+            self._ball = {"secs": secs, "off": self.off, "score": tracking.ball_score(self.off, secs, S2_BALL_MM)}
+        return self._ball
 
     def sample(self, t: float, pose: ArrayLike, *, lost: bool = False, off: ArrayLike | None = None) -> None:
         """One watchdog sample at link time t: `pose` (x, y, z mm; roll, pitch, yaw deg). `off`: the seen ball's offset (mm, [x, y]
@@ -81,16 +101,12 @@ class Meter:
         if self.first_seen is not None:
             self.after += 1
             self.seen += off is not None
-        if second and off is not None and float(np.hypot(*np.asarray(off, float)[:2])) <= S2_BALL_MM:
-            self._since = t if self._since is None else self._since
-            self.held = max(self.held, t - self._since)
-        else:
-            self._since = None
 
     def summary(self, ended: str, overrun: float) -> Summary:
         """What the stage's checks read. `ended`: "done" | "stop" | "lost" | ...; `overrun`: the tick's late fraction (0..1)."""
         seen_frac = self.seen / self.after if self.after else 0.0
         worst = math.inf if self.bad else self.dev
+        half = tracking.ball_score(self.off, self.trial.secs, S2_BALL_MM, start=self.trial.secs / 2)  # (the ladder judges the second half)
         return {
             "ended": ended,
             "tier": self.trial.tier,
@@ -102,7 +118,7 @@ class Meter:
             "lost": self.lost,
             "seen_frac": seen_frac,
             "lost_resets": self.lost_resets,
-            "held_s": round(self.held, 3),
+            "held_s": half.get("held_s", 0.0),
         }
 
 

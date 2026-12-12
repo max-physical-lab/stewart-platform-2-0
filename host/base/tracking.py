@@ -12,13 +12,16 @@ Fields, one name and one unit each, present only when measured (a motion with fe
   settle_s    s from the command until it was within it and stayed (null: it had not settled by the last sample)
   planned_s   a move's own planned time T, s (what late_s is against; only a move has one)
   tol         {mm, deg}: the tolerance reach_s and settle_s are judged by (MOVE_TOL_MM, MOVE_TOL_DEG)
-  late_s      settle_s less `planned_s` (a move's own T): how much slower than planned (null without a plan or a settle)"""
+  late_s      settle_s less `planned_s` (a move's own T): how much slower than planned (null without a plan or a settle)
+
+A Balance trial's score is the ball's, not the plate's (`ball_score`, from the camera's sightings; fields: `BALL_HELP`)."""
 
 from __future__ import annotations
 
 import numpy as np
 
 MOVE_TOL_MM, MOVE_TOL_DEG = 1.0, 0.5  # a motion that ends farther than this from its target is `short`; the machine's tracking is far inside it
+BALL_GAP_S = 0.1  # s: a ball no camera frame has had for longer than this is unseen there
 
 
 def residual(pose, goal) -> tuple[float, float]:
@@ -84,4 +87,47 @@ HELP = (
     "from the setpoint it was told each tick; final_mm/final_deg = from the target at the end; reach_s = s until first within tol; settle_s = s until within "
     "tol for good; planned_s = a move's planned T; late_s = settle_s - planned_s (null: never settled or no plan). A score with too few samples is "
     '{"measured": false, "why"}.'
+)
+
+
+def ball_score(off, secs: float, tol_mm: float, start: float = 0.0) -> dict:
+    """The score of a Balance trial's ball over [start, secs] s of the trial: `off` = [(t, dx, dy)], each camera frame that had the ball, its
+    time from the trial's start and the ball's offset (mm) from where it was to rest. Only what the camera saw, never the estimate: a
+    stretch with no sighting longer than BALL_GAP_S is unseen (`unseen_s`), breaks a hold and is not filled in. Fields: `BALL_HELP`."""
+    a = np.asarray(off, float).reshape(-1, 3)
+    a = a[(a[:, 0] >= start) & (a[:, 0] <= secs)]
+    if len(a) < 2:
+        return {"measured": False, "why": "the camera had the ball on fewer than two frames of the window"}
+    t, r = a[:, 0], np.hypot(a[:, 1], a[:, 2])
+    gaps = np.diff(np.concatenate([[start], t, [secs]]))  # (gaps[i]: before sample i; the last one: after the last sample)
+    cut = gaps > BALL_GAP_S + 1e-9
+    inside = r <= tol_mm
+    held, since = 0.0, None  # since: where the unbroken stretch within tol that ends at sample i began
+    for i in range(len(t)):
+        if not inside[i]:
+            since = None
+            continue
+        if since is None or cut[i]:
+            since = float(t[i])
+        held = max(held, float(t[i]) - since)
+    at_end = not cut[-1]  # (seen when the window ended)
+    first = int(inside.argmax()) if inside.any() else None
+    return {
+        "secs": round(float(secs - start), 3),
+        "samples": len(t),
+        "track_mm": _stat(r),
+        "tol": {"mm": tol_mm},
+        "final_mm": round(float(r[-1]), 3) if at_end else None,
+        "reach_s": None if first is None else round(float(t[first]) - start, 3),
+        "settle_s": round(since - start, 3) if since is not None and at_end else None,
+        "held_s": round(held, 3),
+        "unseen_s": round(float(gaps[cut].sum()), 3),
+    }
+
+
+BALL_HELP = (
+    "result.score of `mode balance --secs` (host/base/tracking.py ball_score): the ball as the camera saw it, its distance from where it was to "
+    "rest: track_mm = {max, rms}; reach_s = s until first within tol.mm; settle_s = s until within it to the end; held_s = longest unbroken stretch "
+    "seen within it; unseen_s = time with no sighting (not filled in); final_mm = where it ended (null, as settle_s: unseen then). Without "
+    'sightings: {"measured": false, "why"}. The recording keeps the sightings (meta.ball.off), so the score can be computed again from it.'
 )

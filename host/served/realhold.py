@@ -24,6 +24,8 @@ def locked(live, why: str | None, stopped: bool, session=None, keep_label: bool 
     tr, mt, mark = live.trial, live.meter, live.trial_mark
     sig, kind = live.trial_sig, (sp.kind if tr is not None else "")  # (read here: a quick new trial may replace them later)
     live.trial = live.meter = None
+    if mt is not None:
+        mt.close(s.host.t)
     trial_done = tr is not None and tr.over(s.host.t) and why is None
     ht, live.hold_tap = live.hold_tap, None
     trim = None if s.host.trim is None else s.host.trim.copy()
@@ -47,6 +49,8 @@ def after(live, end, why: str | None, keep_label: bool, session=None) -> None:
         ended = "done" if trial_done else why or "stopped"
         loop = s.runner.since(mark)
         overrun = loop["overruns"] / max(1, loop["ticks"])
+        if rec is not None and mt is not None:
+            rec.meta["ball"] = mt.ball()  # (before save_soon below: in the tape's header and the document's meta)
         # The finish (judge, the Ladder's F_FULLFSYNC: up to ~260 ms measured, the level hold's file) runs on its own thread, so a Stop that
         # called hold (on the StopQueue thread) is not delayed by it. Its evidence message follows when it is written.
         realmodes.start_finisher(

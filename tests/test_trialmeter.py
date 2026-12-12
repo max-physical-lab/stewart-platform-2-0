@@ -62,11 +62,15 @@ def test_overrun_and_too_short_fail_s1():
 
 
 def s2_run(off, tilt: float = 0.0) -> list[str]:
-    """A 12 s S2 trial sampled every 0.1 s, the plate tilted `tilt` deg, the ball at `off(t)` (mm from its target; None: unseen).
-    -> the failed checks' names."""
+    """A 12 s S2 trial sampled every 0.1 s (a camera frame each time too), the plate tilted `tilt` deg, the ball at `off(t)` (mm from its
+    target; None: unseen). -> the failed checks' names."""
     m = Meter(trial("S2", secs=12.0), np.zeros(6))
     for i in range(120):
-        m.sample(i * 0.1, (0, 0, 0, tilt, 0, 0), off=off(i * 0.1))
+        t = i * 0.1
+        seen = off(t)
+        m.sample(t, (0, 0, 0, tilt, 0, 0), off=seen)
+        if seen is not None:
+            m.see(t, seen)
     return [c.name for c in verdict("S2", m.summary("done", 0.0))[1] if not c.ok]
 
 
@@ -130,5 +134,7 @@ def test_the_watchdogs_samples_carry_the_balances_ball():
     live = SimpleNamespace(started_by=None, recording=None, trial=tr, meter=Meter(tr, np.zeros(6)))
     for t in (1.05, 1.09):  # (the frame of 1.0 still counts as now)
         realhold.mode_state(live, SimpleNamespace(mode=b, t=t, lost=None, measured=lambda: np.zeros(6)))
+    for t in (1.0, 1.04):  # (held_s is from the camera's frames, not the watchdog's samples)
+        live.meter.see(t, (12.0, -5.0))
     s = live.meter.summary("done", 0.0)
     assert s["seen_frac"] == 1.0 and s["held_s"] == 0.04
