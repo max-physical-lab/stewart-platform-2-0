@@ -12,6 +12,7 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass
 from datetime import datetime, timezone
+from typing import Any
 
 import numpy as np
 from numpy.typing import ArrayLike
@@ -62,7 +63,7 @@ class Meter:
         self.lost_resets = 0
         self.off: list[tuple[float, float, float]] = []  # (s from t0, dx, dy mm from where the ball should rest) of every frame that had it
         self.end = trial.t0 + trial.secs  # link s the trial ended at (`close`: earlier when it was stopped)
-        self._ball: dict | None = None
+        self._ball: dict[str, Any] | None = None
 
     def see(self, t: float, off: ArrayLike) -> None:
         """A camera frame exposed at link time t had the ball `off` (mm, [x, y] on the plate) from where it should rest."""
@@ -73,7 +74,7 @@ class Meter:
         """The trial ended at link time t."""
         self.end = min(t, self.trial.t0 + self.trial.secs)
 
-    def ball(self) -> dict:
+    def ball(self) -> dict[str, Any]:
         """What the recording keeps of the ball (`meta.ball`): {secs, off, score}; score is tracking.ball_score(off, secs, S2_BALL_MM)."""
         if self._ball is None:
             secs = round(self.end - self.trial.t0, 4)

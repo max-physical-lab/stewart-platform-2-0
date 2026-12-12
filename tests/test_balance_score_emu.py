@@ -4,6 +4,7 @@ ball, and the trial's recording keeps the sightings it was computed from: the sa
 from __future__ import annotations
 
 import json
+from typing import Any, cast
 
 from host import client as hc
 from host.base import tracking
@@ -30,9 +31,9 @@ def test_mode_balance_secs_returns_the_balls_score_and_its_recording_gives_it_ag
                 await until(lambda: live.session.report()["camera"]["state"] == "live", 60)
                 await off_loop(cl.command, {"type": "sim", "action": "drop", "xy": [0, 0], "height": 0, "v": [0, 0]})  # (a ball, set down)
                 try:
-                    out = await off_loop(run_trial, cl, {"type": "mode", "mode": "balance", "secs": 10, "record": "score1"}, 60.0)
+                    out: dict[str, Any] = await off_loop(run_trial, cl, {"type": "mode", "mode": "balance", "secs": 10, "record": "score1"}, 60.0)
                 except Fail as e:  # (a check may fail on a loaded computer's overrun: the score is measured all the same)
-                    out = e.result
+                    out = cast(dict[str, Any], e.result)
             finally:
                 await off_loop(cl.close)
         score = out["score"]

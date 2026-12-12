@@ -18,7 +18,10 @@ A Balance trial's score is the ball's, not the plate's (`ball_score`, from the c
 
 from __future__ import annotations
 
+from typing import Any
+
 import numpy as np
+from numpy.typing import ArrayLike
 
 MOVE_TOL_MM, MOVE_TOL_DEG = 1.0, 0.5  # a motion that ends farther than this from its target is `short`; the machine's tracking is far inside it
 BALL_GAP_S = 0.1  # s: a ball no camera frame has had for longer than this is unseen there
@@ -90,7 +93,7 @@ HELP = (
 )
 
 
-def ball_score(off, secs: float, tol_mm: float, start: float = 0.0) -> dict:
+def ball_score(off: ArrayLike, secs: float, tol_mm: float, start: float = 0.0) -> dict[str, Any]:
     """The score of a Balance trial's ball over [start, secs] s of the trial: `off` = [(t, dx, dy)], each camera frame that had the ball, its
     time from the trial's start and the ball's offset (mm) from where it was to rest. Only what the camera saw, never the estimate: a
     stretch with no sighting longer than BALL_GAP_S is unseen (`unseen_s`), breaks a hold and is not filled in. Fields: `BALL_HELP`."""
