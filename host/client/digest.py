@@ -44,6 +44,15 @@ def _around(frame: dict) -> dict[str, Any]:
     return out
 
 
+def _slip(frame: dict) -> dict | None:
+    """The slip sentinel's finding while it is not ok: the plate IMU's gravity against the encoders' reads (host/calrun/slipwatch.py)."""
+    w = (frame.get("cal") or {}).get("slip") or {}
+    if w.get("status", "ok") == "ok":
+        return None
+    said = (("status", w["status"]), ("tilt_deg", (w.get("last") or {}).get("tilt_deg")), ("next", w.get("next")))
+    return {k: v for k, v in said if v is not None}
+
+
 def digest(frame: dict) -> dict:
     """The agent's view of `frame`: t, power (state, drives only when they are not all alike, fault, next), mode, pose, driver; and what is under way."""
     h, p = frame["host"], frame["host"]["power"]
@@ -65,5 +74,7 @@ def digest(frame: dict) -> dict:
     if p.get("held"):
         out["held"] = p["held"]
     out.update(_facts(h))
+    if slip := _slip(frame):
+        out["slip"] = slip
     out.update(_around(frame))
     return out

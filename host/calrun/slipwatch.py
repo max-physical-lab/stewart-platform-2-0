@@ -7,9 +7,10 @@ of one leg is 2.2° with the plate level (≥1.7°) and falls as the plate tilts
 (the task space is ±15°); a whole crank turn (22.5°) shows at every tilt it reaches. A hold counts when it is over CLEAN_DEG; K holds in a row are a `slip` (a blip, one gravity window disturbed, is only
 `suspect`). Tilt-blind slips (the plate's yaw and height) are not seen here: the solver's `unexplained` and the camera's checks are theirs.
 
-Each period (POLL_S) the thread reads one gravity window when nothing else owns the plate or the ESP's stream: a mode (run, script, follow), a
+Each period (POLL_S; CONFIRM_S while a hold is over the floor and not yet K of them) the thread reads one gravity window when nothing else owns the plate or the ESP's stream: a mode (run, script, follow), a
 fault, a recording's stream, or crank movement over STILL_DEG across the window. Every sample is logged whole (`slipwatch.jsonl`: reads,
-gravity, tilt, status). Arming is not persisted: a restart is off. Naming the legs and the correction are host/calrun/slipsolve.py's."""
+gravity, tilt, status). Armed from the hub's start (`cal slip-watch --no-on` disarms until the next start); detect only, it never gates or drives.
+A `slip` is told in `status` and on the control page with the correction (CORRECT). Naming the legs and the correction are host/calrun/slipsolve.py's."""
 
 from __future__ import annotations
 
@@ -29,12 +30,14 @@ from host.calrun.calreads import store
 from host.machine import realesp
 
 POLL_S = 30.0  # s between samples (1 s of the IMU stream each: 3 % of the ESP's time; the REAL smoke measures what it costs the CAN)
+CONFIRM_S = 10.0  # s to the next sample while `suspect`: a slip is confirmed in about 3 periods of this, not of POLL_S
 STILL_DEG = 0.1  # crank deg: the reads may not move more than this across the gravity window
 K = 3  # holds over CLEAN_DEG in a row make a slip (slipguard's K)
 # s: one gravity window also answers claims made just after it at the same reads. Its own stream still reads as running for STREAM_LIVE_S (no
 # second hold can be taken then), and a board lifted off the plate claims again, by other legs, inside that (REAL 12-13: tripped on it).
 REUSE_S = 2 * realesp.STREAM_LIVE_S
 LOG = "slipwatch.jsonl"
+CORRECT = "cal zero --source slip --legs all"  # the IMU names the leg and re-zeros it (host/calrun/slipflow.py); several legs: cal vision-apply
 
 
 def judge(tilt: float, streak: int) -> tuple[str, int]:
@@ -61,7 +64,7 @@ class SlipWatch:
     def __init__(self, live, log_dir: Path | None = None):
         self.live = live
         self.log = (log_dir or paths.board_dir()) / LOG
-        self.on = False
+        self.on = True
         self.status, self.streak = "ok", 0
         self.last: dict | None = None
         self.error: str | None = None
@@ -86,10 +89,15 @@ class SlipWatch:
             self.status, self.streak = "ok", 0
 
     def snapshot(self) -> dict:
-        return {"on": self.on, "status": self.status, "streak": self.streak, "error": self.error, "last": self.last}
+        out = {"on": self.on, "status": self.status, "streak": self.streak, "error": self.error, "last": self.last}
+        return {**out, "next": CORRECT} if self.status == "slip" else out
+
+    def period(self) -> float:
+        """s to the next sample."""
+        return CONFIRM_S if self.status == "suspect" else POLL_S
 
     def _run(self) -> None:
-        while not self._stop.wait(POLL_S):
+        while not self._stop.wait(self.period()):
             if not self.on:
                 continue
             try:

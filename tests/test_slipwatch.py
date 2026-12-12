@@ -9,6 +9,7 @@ from kin.crank import CrankIK
 
 from host.cal import imucal
 from host.calrun import slipsolve, slipwatch
+from host.client.digest import digest
 from tests.built import fresh_rig
 
 
@@ -66,6 +67,24 @@ def test_reads_a_leg_off_are_a_slip_after_k_holds(monkeypatch, tmp_path, rig):
     w = watcher(monkeypatch, tmp_path, rig, reads, sensor_g(rig, truth))
     got = [(w.sample() or {})["status"] for _ in range(slipwatch.K)]
     assert got == ["suspect"] * (slipwatch.K - 1) + ["slip"] and w.snapshot()["status"] == "slip"
+    assert w.snapshot()["next"] == slipwatch.CORRECT
+    said = digest(
+        {
+            "t": 0,
+            "mode": "idle",
+            "driver": None,
+            "cal": {"slip": w.snapshot()},
+            "host": {"mode": "idle", "pose": [0.0] * 6, "power": {"state": "off", "drives": ["off"] * 6, "fault": None}},
+        }
+    )
+    assert said["slip"]["status"] == "slip" and said["slip"]["next"] == slipwatch.CORRECT and said["slip"]["tilt_deg"] > slipsolve.CLEAN_DEG
+
+
+def test_armed_from_the_start_and_a_suspect_is_looked_at_again_soon(tmp_path):
+    w = slipwatch.SlipWatch(SimpleNamespace(), tmp_path)
+    assert w.on and w.period() == slipwatch.POLL_S and "next" not in w.snapshot()
+    w.status = "suspect"
+    assert w.period() == slipwatch.CONFIRM_S < slipwatch.POLL_S
 
 
 @pytest.mark.parametrize(
