@@ -4,6 +4,7 @@ ladder (ladder.emu JSON, never the real one). The emulator loads the simulator (
 
 import json
 import threading
+from typing import Any, cast
 
 from host.served import realmodes
 from host.safety.ladder import Ladder
@@ -89,7 +90,7 @@ def test_a_camera_hub_with_no_evidence_starts_balance(tmp_path, monkeypatch):
             live.stage_max = "S2"
             a = await _enabled(c, hub, live)
             await until(lambda: live.session.report()["camera"]["state"] == "live", 60)
-            refused = modegate.missing(modegate.snapshot(live), "balance")
+            refused = modegate.missing(modegate.snapshot(cast(Any, live)), "balance")  # (RealLive is the hub's live session, as readiness reads it)
             assert not refused, refused
             await a.send_str(json.dumps({"type": "mode", "mode": "balance", "secs": 10}))
             t = await next_msg(a, "trial", timeout=120)
