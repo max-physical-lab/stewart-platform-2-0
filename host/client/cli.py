@@ -103,7 +103,8 @@ class AgentParser(argparse.ArgumentParser):
 
 SCORED = {  # the verbs whose result carries a score, and its fields (host/base/tracking.py): a motion's, or a Balance trial's ball
     **dict.fromkeys(("move", "stream", "script"), tracking.HELP),
-    "mode": tracking.BALL_HELP,
+    "mode": tracking.BALL_HELP
+    + " `recorded.tracking` beside it is the plate's own score (the same name, track_mm, of the plate's distance from its setpoint), not the ball's.",
 }
 
 
