@@ -174,9 +174,10 @@ def can(host, machine, kind: str, rig: str = "platform", failed=None) -> dict:
     return power_can(powerrules.can_all(powerview.view(host, machine, failed=failed), powerrules.Ctx(kind, rig)))
 
 
-def next_steps(host, machine, kind: str, rig: str = "platform", failed=None) -> list[str]:
-    """frame.host.power.next now: the power verbs that take, in the order back to `on` (host/safety/powerrules.py next_steps), for an agent. Same lock as `can`."""
-    return powerrules.next_steps(powerview.view(host, machine, failed=failed), powerrules.Ctx(kind, rig))
+def next_steps(host, machine, kind: str, rig: str = "platform", failed=None, lock=None) -> list[str]:
+    """frame.host.power.next now: the power verbs that take, in the order back to `on` (host/safety/powerrules.py next_steps), for an agent: the one
+    builder of the frame's and of Session.report's (`lock`: the caller does not hold the tick's, the view takes it for its reads)."""
+    return powerrules.next_steps(powerview.view(host, machine, failed=failed, lock=lock), powerrules.Ctx(kind, rig))
 
 
 def power_can(can: dict) -> dict:

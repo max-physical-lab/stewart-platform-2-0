@@ -26,6 +26,11 @@ def toward(theta: float, push: float) -> tuple[float, float]:
     return math.degrees(math.asin(-n[1] / math.cos(pitch))), math.degrees(pitch)
 
 
+def lean(pose) -> float:
+    """θ deg: the plate normal's tilt from vertical at a yaw-free pose (`toward`'s inverse: the one owner of the tilt a pose has)."""
+    return math.degrees(math.acos(min(1.0, math.cos(math.radians(pose[3])) * math.cos(math.radians(pose[4])))))
+
+
 def about(c, roll: float, pitch: float) -> np.ndarray:
     """The pose offset (mm, deg) that tilts the plate by (roll, pitch) about c, c staying where it is."""
     c = np.asarray(c, float)

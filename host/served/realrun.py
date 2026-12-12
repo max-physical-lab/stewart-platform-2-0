@@ -17,7 +17,6 @@ A machine that cannot be read (LinkError) skips the tick, counted.
 from __future__ import annotations
 
 import logging
-import math
 import sys
 import threading
 import time
@@ -35,6 +34,7 @@ from host.session.switch import SourceSwitch
 from ..link.fwcfg import const
 from ..link.linkio import Clock, LinkError
 from host.base.rate import HOST_HZ
+from kin.tilt import lean
 from host.session.brake import stop_mode
 
 if TYPE_CHECKING:
@@ -340,7 +340,7 @@ class RealRunner:
         for f in sensor.poll():
             self.host.frame(f)
         if (at := self.host.setpoint) is not None:  # (the crank rig's Engine has no pose)
-            sensor.tilt(math.degrees(math.acos(math.cos(math.radians(at[3])) * math.cos(math.radians(at[4])))))
+            sensor.tilt(lean(at))
         if sensor.fault is not None and self.sensor_fault is None:
             self.sensor_fault = sensor.fault
             if self.host.mode is not None and self.host.mode.frame is not None:  # (the crank rig's Engine has no mode: it takes no frames)

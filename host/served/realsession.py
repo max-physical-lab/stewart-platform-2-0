@@ -27,7 +27,7 @@ import numpy as np
 from host.link import calgeom, wire
 from host.emu import geomsim
 from host.calrun import reconcile, zerocheck
-from host.session import machsel
+from host.session import hostframe, machsel
 from core import paths
 from ..safety import powerrules, powerview
 from host.rules.opening import Opening
@@ -388,7 +388,7 @@ class Session:
         st = self.machine.status()
         with self.runner.lock:
             pose = self.host.measured()
-        steps = powerrules.next_steps(powerview.view(self.host, self.machine, failed=self.runner.failed, lock=self.runner.lock), powerrules.Ctx("real"))
+        steps = hostframe.next_steps(self.host, self.machine, "real", failed=self.runner.failed, lock=self.runner.lock)
         return {
             "t": round(self.clock.now(), 3),
             "state": st.state,

@@ -62,7 +62,7 @@ from space.runtime import Space, current_signature
 
 from hw.ball import BALLS
 from plant.ballbody import pivot
-from kin.tilt import tilt_pose, toward
+from kin.tilt import lean, tilt_pose, toward
 from plant.plant import Plant
 from core import durable
 
@@ -71,11 +71,6 @@ DIRECTIONS = 72  # 5° apart
 REFINE = 1.0  # deg between azimuths around the narrowest
 STEP = 0.25  # deg of θ per chord
 REACH = 40.0  # deg: past every tilt the machine allows here (checked)
-
-
-def lean(pose) -> float:
-    """θ deg: the plate normal's tilt from vertical at a yaw-free pose."""
-    return math.degrees(math.acos(min(1.0, math.cos(math.radians(pose[3])) * math.cos(math.radians(pose[4])))))
 
 
 def reach(space: Space, home, c, push: float, to: float = REACH) -> tuple[float, dict | None]:

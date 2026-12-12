@@ -86,7 +86,7 @@ def one(doc: dict, i: int, window, kind: str, hz: int) -> dict:
     host = {
         "t": t,
         "mode": mode,
-        "power": {"state": "on", "drives": [], "fault": None, "clearable": False, "held": None},
+        "power": {"state": "on", "drives": [], "fault": None, "clearable": False, "held": None, "next": []},
         "pose": pose,
         "setpoint": sp,
         "qTarget": None,
