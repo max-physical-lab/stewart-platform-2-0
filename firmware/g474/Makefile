@@ -11,15 +11,24 @@ UT := $(wildcard test/ut_*.c)
 SIM := $(wildcard test/sim_*.c)
 SHLIB := $(if $(filter Darwin,$(shell uname -s)),dylib,so)
 
+# make compares modification times, so a source put back with its old time (cp -p, rsync -a, a backup copied over a mutation) looked up to date and
+# the stale binary ran: a mutation run kept its mutated build and printed its old result (2026-12-12). The stamp is named by the sources' content: any
+# change of content is a new stamp, newer than the objects, and everything rebuilds.
+HASH := $(shell cat $(wildcard core/*.c core/*.h test/*.c test/*.h src/*.c src/*.h include/*.h ../common/*.h) Makefile | cksum | cut -d' ' -f1)
+STAMP := $(B)/stamp-$(HASH)
+$(STAMP): | $(B)
+	rm -f $(B)/stamp-*
+	touch $@
+
 all: $(B)/fwtest $(B)/libg474sim.$(SHLIB)
 
-$(B)/%.o: core/%.c $(wildcard core/*.h) $(wildcard ../common/*.h) | $(B)
+$(B)/%.o: core/%.c $(wildcard core/*.h) $(wildcard ../common/*.h) $(STAMP) | $(B)
 	$(CC) $(CFLAGS) -c $< -o $@
 
-$(B)/fwtest: $(UT) test/ut.h $(wildcard test/*.h) src/hal_fan.c src/hal_mpwr.c include/board.h $(OBJ) | $(B)
+$(B)/fwtest: $(UT) test/ut.h $(wildcard test/*.h) src/hal_fan.c src/hal_mpwr.c include/board.h $(OBJ) $(STAMP) | $(B)
 	$(CC) $(CFLAGS) $(UT) $(OBJ) -lm -o $@
 
-$(B)/libg474sim.$(SHLIB): $(SIM) $(OBJ) $(wildcard test/*.h) | $(B)
+$(B)/libg474sim.$(SHLIB): $(SIM) $(OBJ) $(wildcard test/*.h) $(STAMP) | $(B)
 	$(CC) $(CFLAGS) -shared $(SIM) $(OBJ) -lm -o $@
 
 $(B):
