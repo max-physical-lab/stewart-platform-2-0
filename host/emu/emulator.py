@@ -179,18 +179,13 @@ class Emulator:
             self.stats["behind_max"] = max(self.stats["behind_max"], behind)
             self.publish()
             out = self.board.app.up_bytes()
-            if out and not self.mute:  # as usb_cdc.c: no host yet (the stand-in feeds it), nothing is held; then the ring (set_room above)
-                if (
-                    self.board.ghost is not None or not self.stats["down"]
-                ):  # (a stand-in host holds it; or no host has written yet: usb_cdc.c keeps nothing for one)
-                    try:
-                        n = 0 if self.pending else tp.write_some(out[: self.room()])
-                    except LinkClosed:
-                        n = 0
-                    self.stats["up"] += n
-                    self.stats["dropped_up"] += len(out) - n  # (nobody reads: a real G474 does not wait for the PC either)
-                else:
-                    self.pending += out
+            if out and not self.mute:
+                # as usb_cdc.c: before a host has written (a stand-in holds the legs, or nobody yet) nothing waits for one
+                if self.board.ghost is not None or not self.stats["down"]:
+                    fit = b"" if self.pending else whole_frames(out, self.room())
+                    self.stats["dropped_up"] += len(out) - len(fit)  # (nobody reads: a real G474 does not wait for the PC either)
+                    out = fit
+                self.pending += out
             if self.pending and (room := self.room()) > 0:  # (a pty takes ~1 KB at a time: LOG!'s 2.8 KB was cut at 1022 bytes when the rest was dropped)
                 try:
                     n = tp.write_some(self.pending[:room])
@@ -294,6 +289,13 @@ class Emulator:
             if isinstance(x, LinkClosed):
                 raise x
         return got
+
+
+def whole_frames(out: bytes, room: int) -> bytes:
+    """The frames of `out` that fit in `room` bytes, each whole (up to the last delimiter there; none: nothing). A frame cut at the room's edge
+    stayed half in the host's decoder and the next bytes, the REPLY to its CONFIG, were read as its end: a bad CRC, the REPLY lost (#716: 9 of 40
+    opens on a Linux node, 12-13)."""
+    return out[: out.rfind(0, 0, room) + 1]
 
 
 def pty_room(slave: int):

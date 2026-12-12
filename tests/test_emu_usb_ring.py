@@ -5,6 +5,7 @@ and let STATUS queue: on a hub at scale 1 a third of the power commands "got no 
 
 from host.link import wire
 from host.emu.applib import AppC
+from host.emu.emulator import whole_frames
 from host.link.wiremsg import PowerCmd
 
 UP_LOST = 8  # sim_app.c sa_get: the non-droppable writes refused
@@ -42,3 +43,12 @@ def test_a_reply_the_ring_cannot_hold_is_the_firmwares_counted_loss():
     app.rx(0.051, wire.encode(PowerCmd(8, "stop")))
     app.run(0.1)
     assert _kinds(app) == [] and app.count(UP_LOST) == 1
+
+
+def test_before_a_host_has_written_the_pty_gets_whole_frames_or_none():
+    """A frame cut at the room's edge stayed half in the host's decoder and swallowed the REPLY to its CONFIG, the next bytes (#716)."""
+    two = wire.encode(PowerCmd(1, "stop")) + wire.encode(PowerCmd(2, "stop"))
+    first = two.index(0) + 1
+    assert whole_frames(two, len(two)) == two
+    assert whole_frames(two, len(two) - 1) == two[:first]  # (the second lacks one byte of room)
+    assert whole_frames(two, first - 1) == b"" and whole_frames(two, 0) == b""
