@@ -2,8 +2,8 @@
 
 The tables (web/assets/clearance.npz) are signed with their inputs and VERSION, not with a hash of the code that makes them: a code hash
 threw the ~10-minute tables away on any edit in their import closure, a comment or a constructor that computes nothing new (#352, the
-#336 pattern). tests/test_clearstamp.py pins (VERSION, the fingerprint of space/cleartables.py's import closure), so an edit there fails
-until its author bumps VERSION (the tables change: `npm run clearance`) or re-pins it (they do not). The freshness judge
+#336 pattern). tests/test_clearstamp.py pins (VERSION, what the build computes on a small scene), so an edit that changes the results
+fails until its author bumps VERSION (the tables change: `npm run clearance`) and re-pins; any other edit passes (#752). The freshness judge
 (source/assetsfresh.py through source/provenance.py TERMS) reads the terms here without importing the tables' code (no coal, no numba).
 """
 

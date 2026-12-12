@@ -1,40 +1,121 @@
 """The clearance tables' version (space/clearstamp.py VERSION, #352): the tables are signed with their inputs and VERSION, not with a
-hash of their code (that threw the ~10-minute tables away on any edit in their import closure). This pins VERSION with a fingerprint of
-that code: every repo module space/cleartables.py imports, transitively (source/closure.py), comments, docstrings and annotations out.
-An edit there fails this until one of:
+hash of their code (that threw the ~10-minute tables away on any edit in their import closure). This pins VERSION with what the build
+computes on a small scene made here (pairs, placements, reach box, quadtrees, the file's arrays; 0.1 s, no assets), so an edit that
+leaves the results alone needs nothing (#752: a fingerprint of the closure's text went red on every refactor in it). When they move:
   - the tables change (a rule, a tolerance, the pair walk): bump VERSION, run `npm run clearance` (~10 min on felix), then pin the new pair;
-  - they do not (a refactor, a constructor, a rename): pin the new fingerprint with VERSION unchanged, and say why in the commit.
+  - only the scene's result does (the file gains an array the query does not read): pin the new digest with VERSION unchanged, and say why.
 The judge (#216) reads the version as a provenance term without importing the tables' code."""
 
 from __future__ import annotations
 
+import contextlib
+import hashlib
 import subprocess
 import sys
 from pathlib import Path
+from types import SimpleNamespace
 
+import numpy as np
+from scipy.spatial import ConvexHull
+
+from core.rot import rot
 from source import provenance
-from source.closure import code_fingerprint, imports
-from space import clearstamp
+from space import clearstamp, cleartables, collide, tracked_platform
+from space.pairs import Member
 from space.terms import CLEAR
-
-SELECTED_BY = ("core/*.py", "source/*.py", "space/*.py")  # space/cleartables.py's import closure (43 files on 12-05)
 
 ROOT = Path(__file__).resolve().parent.parent
 
-# (VERSION, the closure's code fingerprint) when VERSION was last decided. 12-05: VERSION 1 is the version the tables were signed with
-# beside the code hash (#352 drops the hash; the tables are the same: one rebuild for the signature's new formula); 12-05: space/tracked_platform.py Platform keeps its rig (#337, an attribute no computation reads) and ruff-format reflows: VERSION kept; 12-06: core/paths.py routines_dir (the routines store), read by no clearance code: VERSION kept; 12-07: twin/tessellation.py collision_stamp streams the GLB's hash (#410; the clearance tables never read the stamp) and the tree had drifted since the last pin (6444a262bd458849 at 2cd7248bf): VERSION kept.
-# 12-07: space/clearance.py loads coal only inside build() (the tables are still made on coal's OBBRSS distances; the runtime holds none) and space/cleartables.py gains Tables.lane: the same tables, VERSION kept
-# 12-07: ops split, phases 1-3 (hwc.ops delegates: core/{durable,proc,owner,paths}.py, host/jsonlog.py; the ops.json table in core/paths.py; source/provenance.py's parse of `git describe` is hwc's (#465); twin/tessellation.py stamp_problem and space/scene.py's refusal text (#467)): no computation changed: VERSION kept.
-# 12-12: kin/crank.py gains CrankIK.newton_args (an accessor for a caller's own compiled loop) and core/paths.py imports its CLI inside main() (#482): no computation of the tables changed: VERSION kept.
-PIN = (1, "babca62f5dc71c75")
+# (VERSION, the digest of the tables built from the scene below)
+PIN = (1, "d96f0d02cac1fcea")
 
 
-def test_the_tables_are_versioned_with_the_code_that_makes_them():
-    files = sorted(imports([clearstamp.ROOT]))
-    got = (clearstamp.VERSION, code_fingerprint(files))
-    assert got == PIN, (
-        f"the clearance tables' code changed (closure of {clearstamp.ROOT}, {len(files)} files): {PIN} -> {got}. If the tables change, "
-        "bump VERSION (space/clearstamp.py) and run `npm run clearance`; either way, pin (VERSION, fingerprint) in tests/test_clearstamp.py PIN"
+def _scene():
+    """A collider of six random boxes on a random rig: both anchors of a pair's chain (frame and plate) and both joint signs occur."""
+    rng = np.random.default_rng(752)
+
+    def unit():
+        w = rng.standard_normal(3)
+        return w / np.linalg.norm(w)
+
+    def frame():
+        return {"R": rot(unit(), rng.uniform(0.3, 2.5)).ravel().tolist(), "t": rng.uniform(-9, 9, 3).tolist()}
+
+    def joint():
+        return {"point": rng.uniform(-6, 6, 3).tolist(), "dir": unit().tolist()}
+
+    def part(leg, body, group):
+        V = rng.uniform(-1, 1, (8, 3)) * [7, 3, 2] + rng.uniform(-4, 4, 3)
+        slot = 0 if body == 0 else 1 if body < 0 else 2 + 6 * leg + body - 1
+        return {"slot": slot, "m": Member(leg, body, group), "V": V, "F": np.asarray(ConvexHull(V).simplices, np.int64)}
+
+    rig = {
+        "legs": [{"mount": frame(), "joints": [joint() for _ in range(6)]} for _ in range(6)],
+        "bodies": ["crank", "crank_yoke", "rod", "rod_yoke", "fork", "mount"],
+        "platform": {"zero_placement": frame()},
+    }
+    parts = [part(-1, 0, "static"), part(-1, -1, "platform"), part(0, 1, "L0B1"), part(0, 2, "L0B2"), part(0, 3, "L0B3")]
+    parts += [part(0, 4, "L0B4"), part(0, 5, "L0B5"), part(0, 6, "platform"), part(1, 1, "L1B1"), part(1, 4, "L1B4")]
+    parts += [part(1, 5, "L1B5"), part(2, 1, "L2B1"), part(2, 5, "L2B5"), part(3, 6, "platform")]
+    pairs = [(i, k, "pair", -1, False) for i in range(len(parts)) for k in range(i + 1, len(parts))]
+
+    class Collider:  # space/collide.py Collider as the build reads it (a class: clearance.py keys its BVH cache by a weak reference)
+        pass
+
+    C = Collider()
+    C.__dict__.update(rig=rig, catalog={}, placement=None, parts=parts, pairs=pairs)
+    C.__dict__.update(names=[f"part{n}" for n in range(len(parts))], bases=lambda margin: np.full(len(pairs), margin))
+    return C
+
+
+class _Reach:
+    """space/tracked_platform.py Platform as reach_box asks it: joint angles linear in the sampled pose (the box's rule, not the IK)."""
+
+    def __init__(self, rig):
+        self.q = np.zeros((6, 6))
+
+    def save(self):
+        return None
+
+    def restore(self, state):
+        pass
+
+    def last_q(self):
+        return np.zeros((6, 6))
+
+    def solve(self, pose):
+        return SimpleNamespace(ok=True, q=np.outer(np.linspace(0.6, 1.1, 6), pose * [0.004, 0.003, 0.005, 0.01, 0.012, 0.008]))
+
+
+@contextlib.contextmanager
+def _here(workers, initializer, initargs):
+    """core/procpool.py pool, in this process (where the scene is)."""
+    initializer(*initargs)
+    yield SimpleNamespace(map=lambda f, items, **_: map(f, items))
+
+
+def _tables(tmp_path, monkeypatch, margin=0.3) -> dict:
+    C = _scene()
+    monkeypatch.setattr(tracked_platform, "Platform", _Reach)
+    monkeypatch.setattr(collide, "Collider", lambda scene: C)
+    monkeypatch.setattr(cleartables, "load_scene", lambda: C)
+    monkeypatch.setattr(cleartables, "mesh_key", lambda: "scene")
+    monkeypatch.setattr(cleartables.procpool, "pool", _here)
+    cleartables.build(1, margin, out=tmp_path / "tables.npz", log=lambda *_: None)
+    with np.load(tmp_path / "tables.npz") as f:
+        return {k: f[k] for k in f.files}
+
+
+def test_the_tables_are_versioned_with_what_they_compute(tmp_path, monkeypatch):
+    got = _tables(tmp_path, monkeypatch)
+    h = hashlib.sha256()
+    for key in sorted(set(got) - {"signature", "margin"}):  # the signature is VERSION and the inputs, not a result
+        a = got[key]
+        h.update(key.encode() + repr(a.shape).encode() + (np.round(a, 9) + 0.0 if a.dtype.kind == "f" else a).tobytes())
+    assert len(got["names"]) >= 8 and (got["child"] == -1).any() and (got["child"] == -2).any(), "the scene exercises too little"
+    assert (clearstamp.VERSION, h.hexdigest()[:16]) == PIN, (
+        f"the clearance tables' results changed: {PIN} -> ({clearstamp.VERSION}, {h.hexdigest()[:16]!r}). If the real tables change, "
+        "bump VERSION (space/clearstamp.py) and run `npm run clearance`; either way, pin the pair in tests/test_clearstamp.py PIN"
     )
 
 

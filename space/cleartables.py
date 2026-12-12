@@ -40,7 +40,7 @@ def signature(rig, catalog, margin) -> str:
     """What the tables are made of, so that equal signatures mean equal tables: the rig and the catalog as read (the
     geometry of every part and joint, the placement, the names the pairs are keyed by), the collision meshes (mesh_key:
     their vertices, faces, slack and certificates), the margin, the tables' rules (space/clearstamp.py VERSION,
-    space/clearance.py DEPTH and OUTER; tests/test_clearstamp.py pins VERSION to this code, #352) and the versions of the libraries that compute the
+    space/clearance.py DEPTH and OUTER; tests/test_clearstamp.py pins VERSION to what the build computes, #352, #752) and the versions of the libraries that compute the
     distances (coal) and the frames (numpy)."""
     return fnv(stringify([rig, catalog, mesh_key(), margin, VERSION, cl.DEPTH, cl.OUTER, version("coal"), version("numpy")]))
 
