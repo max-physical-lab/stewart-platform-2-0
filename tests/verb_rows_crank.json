@@ -90,7 +90,7 @@
     "stop": false,
     "power": "any",
     "args": {},
-    "summary": "the drives off: the platform is let go (any pose: 2.0's gearbox holds it by its friction)"
+    "summary": "the drives off: the platform is let go (any pose: 2.0's gearbox holds it by its friction); with the drives already off (after `park`, say) it is refused `not while off`: the machine is as released as it gets"
   },
   {
     "type": "power",

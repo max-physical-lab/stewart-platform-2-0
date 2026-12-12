@@ -32,6 +32,7 @@ from host.session.policy import CERTIFY_S
 from host.base import tracking  # the one score of a motion (host/base/tracking.py)
 from host.link import reads  # the firmware's age past which a read is not where the leg is
 from host.base.refused import Refused  # the one refusal (host/base/refused.py)
+from .digest import ball_at_rest
 from .reasons import short_why, stale_reads
 
 RENEW = 1.0  # s between claims that keep the lease, when the hello does not say (hello.leaseRenewS)
@@ -220,7 +221,9 @@ class Client:
         return self.wait_until(lambda: self._frame is not None and pred(self._frame), timeout, "a frame")
 
     def wait(self, state: str | tuple, timeout: float = 20.0) -> bool:
-        """Until the machine's power state is `state` (a name or a tuple of them); False after `timeout` s."""
+        """Until the machine's power state is `state` (a name or a tuple of them; `ball_at_rest`: until the ball is); False after `timeout` s."""
+        if state == "ball_at_rest":
+            return self.wait_for(ball_at_rest, timeout)
         want = (state,) if isinstance(state, str) else state
         return self.wait_for(lambda f: f["host"]["power"]["state"] in want, timeout)
 

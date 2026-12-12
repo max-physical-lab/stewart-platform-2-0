@@ -44,6 +44,12 @@ STOPPED = (
 )
 
 
+def ball_at_rest(frame: dict) -> bool:
+    """A ball is on the machine and moves under BALL_REST_MM_S (False: none, or still rolling)."""
+    ball = (frame.get("sim") or {}).get("ball") or {}
+    return ball.get("vel") is not None and math.hypot(*map(float, ball["vel"])) < BALL_REST_MM_S
+
+
 def _around(frame: dict) -> dict[str, Any]:
     """What is around the machine: where the emulated world's ball is (`sim place`/`drop`/`flick` say where, not a 5 KB frame), who holds the lease."""
     out: dict[str, Any] = {}
@@ -51,9 +57,8 @@ def _around(frame: dict) -> dict[str, Any]:
     if pos := (sim.get("ball") or {}).get("pos"):
         out["ball"] = [round(float(x), 1) for x in pos]  # world mm: x, y are the plate's mm while it is level, z is the ball's centre height
         if (vel := sim["ball"].get("vel")) is not None:
-            speed = math.hypot(*map(float, vel))
-            out["ball_mm_s"] = round(speed, 1)
-            out["ball_at_rest"] = speed < BALL_REST_MM_S
+            out["ball_mm_s"] = round(math.hypot(*map(float, vel)), 1)
+            out["ball_at_rest"] = ball_at_rest(frame)
     elif sim.get("gone"):
         out["ball_gone"] = sim["gone"]  # {ago_s, at, why}: the ball is not in the world, and how long ago, where and why it left
     if holder := (frame.get("lease") or {}).get("who"):

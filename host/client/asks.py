@@ -6,6 +6,8 @@ import argparse
 import json
 from typing import Any
 
+from host.tools.routetable import ROUTES
+
 from .api import Client
 from .reasons import stale_reads
 
@@ -17,7 +19,22 @@ QUICK = frozenset(
     {("runs", "list"), ("runs", "delete"), ("routines", "list"), ("routines", "get"), ("routines", "save"), ("routines", "delete")}
 )  # answered at once: no estimate line (its "N runs on oscar" is the run history's, not the catalogue's)
 
-BUILTIN_USAGE = ("status", "watch [SECS]", "wait STATE", "frame", "hello", "verbs [--full]")  # (the commands that are not hub verbs: cli.py parser)
+WAIT_STATES = ("on", "off", "stopped", "fault", "ball_at_rest")  # what `wait` takes: the power states, and the ball's rest (Client.wait)
+
+
+def route_usage() -> list[str]:
+    """The usage lines of the commands that are HTTP routes, not hub verbs (`runs get NAME`, `runs frames ...`: host/tools/routetable.py)."""
+    return [r.cli for r in ROUTES if r.cli]
+
+
+BUILTIN_USAGE = (
+    "status",
+    "watch [SECS]",
+    "wait on|off|stopped|fault|ball_at_rest",
+    "frame",
+    "hello",
+    "verbs [--full]",
+)  # (the commands that are not hub verbs: cli.py parser)
 
 
 def tripped(got: dict) -> dict:

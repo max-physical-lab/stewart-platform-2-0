@@ -71,7 +71,12 @@ _ROWS: tuple[Verb, ...] = (
     ),
     # ---- power ----
     _power("enable", summary="the drives on, holding where they stand"),
-    _power("release", urgent=True, paused_ok=True, summary="the drives off: the platform is let go (any pose: 2.0's gearbox holds it by its friction)"),
+    _power(
+        "release",
+        urgent=True,
+        paused_ok=True,
+        summary="the drives off: the platform is let go (any pose: 2.0's gearbox holds it by its friction); with the drives already off (after `park`, say) it is refused `not while off`: the machine is as released as it gets",
+    ),
     _power("stop", lease="free", urgent=True, stop_now=True, stop=True, paused_ok=True, summary="brake and hold (every page's, never refused here)"),
     _power("clear", summary="clear stall trips"),
     Verb(
@@ -168,7 +173,7 @@ _ROWS: tuple[Verb, ...] = (
         args=args("speed?:num[0,1] dry?:bool"),
         widget="power.park",
         cli="park [--speed S] [--dry]",
-        summary="Park: a certified move to the park pose (host/base/rigdata.py PARK_POSE), then the drives released; dry: planned only",
+        summary="Park: a certified move to the park pose (host/base/rigdata.py PARK_POSE: not home), then the drives released: the machine ends off, there is nothing more to release (`power release` answers `not while off`); to use it again `power enable`, then `move --target home`; dry: planned only",
     ),
     Verb(
         "script",

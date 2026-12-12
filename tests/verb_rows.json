@@ -90,7 +90,7 @@
     "stop": false,
     "power": "any",
     "args": {},
-    "summary": "the drives off: the platform is let go (any pose: 2.0's gearbox holds it by its friction)"
+    "summary": "the drives off: the platform is let go (any pose: 2.0's gearbox holds it by its friction); with the drives already off (after `park`, say) it is refused `not while off`: the machine is as released as it gets"
   },
   {
     "type": "power",
@@ -1038,7 +1038,7 @@
       "speed?": "num",
       "dry?": "bool"
     },
-    "summary": "Park: a certified move to the park pose (host/base/rigdata.py PARK_POSE), then the drives released; dry: planned only",
+    "summary": "Park: a certified move to the park pose (host/base/rigdata.py PARK_POSE: not home), then the drives released: the machine ends off, there is nothing more to release (`power release` answers `not while off`); to use it again `power enable`, then `move --target home`; dry: planned only",
     "bounds": {
       "speed": [
         0.0,
@@ -1328,7 +1328,7 @@
     "args": {
       "params?": "params"
     },
-    "summary": "kick the ball on the plate 400 mm/s sideways in a random direction. No keys; refused with no ball. Under balance the plate then tilts to bring the ball back: its pose moves on its own, that is the controller answering",
+    "summary": "kick the ball on the plate 400 mm/s sideways in a random direction (the first read after it shows about 5/7 of that, 284 mm/s: the ball starts without spin and grips into a roll). No keys; refused with no ball. Under balance the plate then tilts to bring the ball back: its pose moves on its own, that is the controller answering",
     "open": true
   },
   {

@@ -360,3 +360,15 @@ def test_runs_list_says_outright_whether_a_run_was_tripped():
 
     got = tripped({"runs": [{"name": "a", "ended": "done"}, {"name": "b", "ended": "guard: leg 3 past its limit"}], "routines": []})
     assert [r["trip"] for r in got["runs"]] == [None, "guard: leg 3 past its limit"]
+
+
+def test_a_ball_is_at_rest_under_one_mm_per_second_and_wait_takes_only_known_states():
+    from host.client.digest import ball_at_rest
+
+    assert ball_at_rest({"sim": {"ball": {"pos": [0, 0, 243.4], "vel": [0.3, 0.4, 0.0]}}}) is True
+    assert ball_at_rest({"sim": {"ball": {"pos": [0, 0, 243.4], "vel": [3.0, 4.0, 0.0]}}}) is False
+    assert ball_at_rest({"sim": {"ball": None}}) is False and ball_at_rest({}) is False
+    ap = cli.parser()
+    assert ap.parse_args(["wait", "ball_at_rest"]).state == "ball_at_rest"
+    with pytest.raises(SystemExit):  # (an unknown state is a usage error that lists the valid ones, not a wait that never ends)
+        ap.parse_args(["wait", "nonsense"])
