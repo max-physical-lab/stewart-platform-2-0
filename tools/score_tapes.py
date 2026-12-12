@@ -143,7 +143,7 @@ def table(rows: list[dict]) -> str:
 
 def ball_table(rows: list[dict]) -> str:
     """One line per `mode balance` tape: the ball's own score as its recording kept it (`meta.ball.score`, not computed again: a tape without it says so)."""
-    lines = [f"{'balance trial':<28}{'track max':>10}{'rms':>8}{'settle s':>10}{'held s':>8}{'unseen s':>10}"]
+    lines = [f"{'balance trial':<28}{'track max':>10}{'rms':>8}{'settle s':>10}{'held s':>8}{'unseen s':>10}{'untracked s':>13}"]
     for r in rows:
         if r["kind"] != "mode balance":
             continue
@@ -152,7 +152,8 @@ def ball_table(rows: list[dict]) -> str:
             lines.append(f"{r['name'][:27]:<28}  {'no ball score' if not b else b['why']}")
             continue
         settle = "-" if b["settle_s"] is None else f"{b['settle_s']:.2f}"
-        lines.append(f"{r['name'][:27]:<28}{b['track_mm']['max']:>10.1f}{b['track_mm']['rms']:>8.1f}{settle:>10}{b['held_s']:>8.2f}{b['unseen_s']:>10.2f}")
+        refused = f"{b['untracked_s']:.2f}" if "untracked_s" in b else "-"  # (a score kept before #667 did not split it off `unseen_s`)
+        lines.append(f"{r['name'][:27]:<28}{b['track_mm']['max']:>10.1f}{b['track_mm']['rms']:>8.1f}{settle:>10}{b['held_s']:>8.2f}{b['unseen_s']:>10.2f}{refused:>13}")
     return "\n".join(lines)
 
 

@@ -61,14 +61,16 @@ def test_the_ball_table_lists_each_balance_trial_s_own_score_and_says_when_a_tap
     ball = {"track_mm": {"max": 12.3, "rms": 4.5}, "settle_s": None, "held_s": 7.25, "unseen_s": 0.5}
     rows = [
         {"name": "s2-a", "kind": "mode balance", "ball": ball},
+        {"name": "s2-b", "kind": "mode balance", "ball": {**ball, "untracked_s": 3.0}},  # (#772: a refused ball is not a clean tape)
         {"name": "old-b", "kind": "mode balance", "ball": None},
         {"name": "x", "kind": "mode balance", "ball": {"measured": False, "why": "the camera had the ball on fewer than two frames of the window"}},
         {"name": "w", "kind": "routine", "ball": None},
     ]
     lines = score_tapes.ball_table(rows).splitlines()[1:]
-    assert len(lines) == 3  # (a routine is not a balance trial)
-    assert lines[0].split() == ["s2-a", "12.3", "4.5", "-", "7.25", "0.50"]
-    assert "no ball score" in lines[1] and "fewer than two frames" in lines[2]
+    assert len(lines) == 4  # (a routine is not a balance trial)
+    assert lines[0].split() == ["s2-a", "12.3", "4.5", "-", "7.25", "0.50", "-"]  # (kept before #667: no untracked_s)
+    assert lines[1].split() == ["s2-b", "12.3", "4.5", "-", "7.25", "0.50", "3.00"]
+    assert "no ball score" in lines[2] and "fewer than two frames" in lines[3]
 
 
 def test_scoring_a_tape_writes_nothing_beside_it(tmp_path):

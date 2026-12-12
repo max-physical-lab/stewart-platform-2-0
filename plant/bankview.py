@@ -83,9 +83,8 @@ class DriveView(Drive):
 
     def __init__(self, b: "DriveBank", i: int, clock):
         self.b, self.i, self.clock, self.servo = b, i, clock, _ServoView(b, i)
-        self.td = float(b.F[i, TD])
 
-    abs0, zero_at, delta, theta, omega, frozen, heard, served, busy = (_field(c) for c in (ABS0, ZERO_AT, DELTA, THETA, OMEGA, FROZEN, HEARD, SERVED, BUSY))
+    abs0, zero_at, delta, theta, omega, frozen, heard, served, busy, td = (_field(c) for c in (ABS0, ZERO_AT, DELTA, THETA, OMEGA, FROZEN, HEARD, SERVED, BUSY, TD))
     stall_err, stall_time, silence = (_field(c) for c in (STALL_ERR, STALL_TIME, SILENCE))
     enabled, tripped, stopped, braking = (_field(c, bool, "I") for c in (ENABLED, TRIPPED, STOPPED, BRAKING))
     dropped, refused, n = (_field(c, int, "I") for c in (DROPPED, REFUSED, N))
