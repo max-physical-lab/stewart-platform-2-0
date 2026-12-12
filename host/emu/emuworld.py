@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from control.balancer import ControlSpec
 from hw.drop import judge_table
+from host.base.policyhooks import Policed, Targets
 from host.emu import emutime
 from host.link.linkio import MAX_K
 from hw.ball import BALLS
@@ -46,8 +47,9 @@ def disturb(live, page, msg: dict) -> None:
     if emu is None:
         raise ValueError("no emulator in this session")
     # the running Balance's target (host/served/realtarget.py; set_target swaps the array whole, so no lock)
-    policy = getattr(getattr(live.session.host, "mode", None), "policy", None)
-    r = getattr(policy, "r", ControlSpec().target)
+    mode = live.session.host.mode
+    policy = mode.policy if isinstance(mode, Policed) else None
+    r = policy.r if isinstance(policy, Targets) else ControlSpec().target
     band = [[float(r[0]), float(r[1])], judge_table()["settle"]] if msg["action"] == "disturb" and live.session.mode == "balance" else None
     emu.disturb({**msg, **({"band": band} if band is not None else {})})  # (the page's message as the Disturber takes it)
 

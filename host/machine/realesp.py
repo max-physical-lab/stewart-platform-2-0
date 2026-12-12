@@ -118,20 +118,20 @@ def _listen(link: LinkCore, t0: float, wait: float) -> list:
 
 def streaming(machine) -> bool | None:
     """Whether the ESP's IMU stream is running on `machine` (a sample heard within STREAM_LIVE_S); None: no ESP link (the in-process simulator)."""
-    link = getattr(machine, "link", None)
-    heard = None if link is None else getattr(link, "on_aux", None)
-    clock = getattr(link, "clock", None)  # (a link without a clock cannot be asked anything: a LinkCore has one)
-    if heard is None or clock is None or not hasattr(heard, "imu_at"):
+    link = machine.link
+    heard = None if link is None else link.on_aux
+    if not isinstance(heard, Heard):
         return None
-    return clock.now() - heard.imu_at < STREAM_LIVE_S
+    return link.clock.now() - heard.imu_at < STREAM_LIVE_S
 
 
 def stream_gate(machine) -> threading.Lock | None:
     """The lock that makes the ESP's IMU stream one owner's at its changeovers (#541): the slip sentinel's 1 s gravity read (stream on, then off)
     and a recording's start of the stream both hold it, so a recording that begins inside a sentinel read neither mistakes the sentinel's stream
     for one that was on nor has it turned off under it. None: no ESP link (the in-process simulator)."""
-    heard = getattr(getattr(machine, "link", None), "on_aux", None)
-    return getattr(heard, "gate", None)
+    link = machine.link
+    heard = None if link is None else link.on_aux
+    return heard.gate if isinstance(heard, Heard) else None
 
 
 def recent(link: LinkCore, n: int) -> list[dict]:

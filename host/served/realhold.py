@@ -97,7 +97,7 @@ def watch(live) -> None:
             if live._finishing != by:  # (30,394 deg/s² on 11-30, the acceleration guard stopped the machine): it runs on to its end, held there
                 live._finishing = by
                 s.log.add("leader_left", why=f"page #{by} no longer leads: the certified {type(m).__name__} runs to its end")
-        elif over and getattr(m, "park", False):  # before `lost`: a page that asked to park and left still gets it parked
+        elif over and isinstance(m, realmove.Go) and m.park:  # before `lost`: a page that asked to park and left still gets it parked
             live._finishing = None
             realpark.settle(live, s, m)
         elif lost:

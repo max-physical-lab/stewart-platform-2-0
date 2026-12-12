@@ -206,7 +206,7 @@ def _gated(s) -> bool:
     """Whether a read-again leg with no camera angle waits (unconfirmed). True on the bench (`s.emulator` None). An emulator does not wait: it has no
     bench plate to check a whole turn against (its camera is no evidence), so its keeper judges the leg as before. Its camera still judges a leg
     when it has a fresh pose (settle)."""
-    return getattr(s, "emulator", None) is None
+    return s.emulator is None
 
 
 def _unconfirmed_why(s, leg: int, cam: np.ndarray | None) -> str:

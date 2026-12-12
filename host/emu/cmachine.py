@@ -61,6 +61,7 @@ class CMachine:
         None  # the CONFIG reference the Keeper names (the simulated G474 sends no CONFIG: unused here)
     )
     gate: BootReference | None = None  # that same Keeper, for the boot's seed (attach_gate; None: no gate, as before #343)
+    link = None  # (ServedMachine.link: the USB link to a device; the in-process simulator has none)
 
     def __init__(
         self,

@@ -35,7 +35,7 @@ def claim_info(live) -> dict | None:
     """/api/deploy `claim`: who last drove the machine and how long ago {who, idle_s, ttl_s} (hwc's gate refuses a restart while idle_s < ttl_s,
     drives on or off); None before any command was taken. The lease is let go when its page leaves, but its `last` stays, so a bench flow that
     opens one connection per step still shows between its steps."""
-    lease = getattr(live, "lease", None)
+    lease = live.lease
     if lease is None or not lease.last:
         return None
     return {"who": _LAST_WHO.get(lease), "idle_s": round(lease.clock() - lease.last, 1), "ttl_s": CLAIM_HOLD_S}

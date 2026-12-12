@@ -99,7 +99,7 @@ class SlipGuard:
         camera's word stands. True: the claim is denied (kept in `denied` for the page), nothing trips."""
         from host.calrun import slipsolve  # lazy: scipy, numba (the vision thread's module load stays light)
 
-        watch = getattr(self.live, "slip", None)  # the sentinel (host/calrun/slipwatch.py); the vision thread's `slip` is this guard
+        watch = self.live.slip  # the sentinel (host/calrun/slipwatch.py); the vision thread's `slip` is this guard
         if watch is None:
             return False
         now = time.monotonic()

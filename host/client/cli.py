@@ -188,8 +188,10 @@ def message(ns: argparse.Namespace) -> dict:
     for a in v.args:
         if a.type == "params":
             msg.update(params(ns.params))
-        elif getattr(ns, a.name, None) is not None:  # (c) argparse's dests are the args' names: computed, and an unset one is None
-            msg[a.name] = getattr(ns, a.name)
+        elif (
+            vars(ns).get(a.name) is not None
+        ):  # argparse's dests are the args' names (computed), an unset one is None; vars: a namespace is a dict of its dests
+            msg[a.name] = vars(ns)[a.name]
     return verbs.with_value_defaults(v, msg)  # the page fills the same defaults (one source: the verb row)
 
 
@@ -215,7 +217,7 @@ def banner(hello: dict) -> str:
 
 
 def _route(url: str, r: Route, ns: argparse.Namespace, timeout: float) -> None:
-    a = {x.name: getattr(ns, x.name, None) for x in r.args}  # (c) argparse's dests are computed names: unset ones are None
+    a = {x.name: vars(ns).get(x.name) for x in r.args}  # argparse's dests are computed names: unset ones are None
     body = r.body(a)
     req = urllib.request.Request(
         url.rstrip("/") + r.url(a),
@@ -405,7 +407,7 @@ def joined(argv: list[str]) -> list[str]:
 
 def _disturb_period(ns: argparse.Namespace, msg: dict) -> float | None:
     """`--disturb S` (None: not given), refused unless it goes with a timed balance trial and leaves a way back to measure."""
-    every = getattr(ns, "disturb", None)
+    every = vars(ns).get("disturb")  # `--disturb` exists on some subcommands only
     if every is not None and not (_timed_trial(msg) and every >= DISTURB_MIN):
         sys.exit(f"Refused: --disturb S goes with `mode balance --secs`, S >= {DISTURB_MIN:g}")
     return every
@@ -415,7 +417,7 @@ def main(argv=None) -> None:
     argv = joined(sys.argv[1:] if argv is None else list(argv))
     ap = parser()
     ns = ap.parse_args(argv)
-    url, row = hub_url(ns.hub), getattr(ns, "row", None)  # (c) watch and wait are subcommands without a verb row
+    url, row = hub_url(ns.hub), vars(ns).get("row")  # watch and wait are subcommands without a verb row
     try:
         msg = message(ns) if isinstance(row, verbs.Verb) else None
     except (argparse.ArgumentTypeError, ValueError) as e:

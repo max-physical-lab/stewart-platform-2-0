@@ -39,11 +39,17 @@ def streams_free() -> int:
     return _streams._value  # (the stdlib semaphore keeps its count private)
 
 
-_conn = threading.local()  # (CAMD, connection) of this thread: one keep-alive connection a thread (#491: a TCP connection per poll was ~90 a s)
+class _Conn(threading.local):
+    held: tuple[str, http.client.HTTPConnection] | None = (
+        None  # (CAMD, connection) of this thread, None until its first one (a threading.local's default is per thread)
+    )
+
+
+_conn = _Conn()  # one keep-alive connection a thread (#491: a TCP connection per poll was ~90 a s)
 
 
 def _drop() -> None:
-    held = getattr(_conn, "held", None)
+    held = _conn.held
     _conn.held = None
     if held is not None:
         held[1].close()
@@ -51,7 +57,7 @@ def _drop() -> None:
 
 def _connection(timeout: float) -> tuple[http.client.HTTPConnection, bool]:
     """This thread's connection to camd (CAMD as it is now: a test or a rebuilt table moves it), and whether it was opened before."""
-    held = getattr(_conn, "held", None)
+    held = _conn.held
     if held is not None and held[0] == CAMD:
         held[1].timeout = timeout
         if held[1].sock is not None:

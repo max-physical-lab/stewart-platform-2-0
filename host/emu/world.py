@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import math
 from collections.abc import Callable
+from typing import Protocol, runtime_checkable
 
 import numpy as np
 
@@ -35,6 +36,13 @@ UP_ENABLE = (1.015, 1.035)
 UP_GAP = (1.44, 1.46)  # s from "says enabled" to the power-up's end, drawn from the time it says enabled (bench 12-11: 1.46 s at most; #522)
 UP_READY = (UP_ENABLE[0] + UP_GAP[0], UP_ENABLE[1] + UP_GAP[1])  # s from the supply: the span in which a power-up ends (what a test waits past)
 UP_SEED = 0x5057  # (their draws are their own stream: the reply lateness's draws do not move)
+
+
+@runtime_checkable
+class SupplyPin(Protocol):
+    """A firmware with the motor supply's pin: the whole app (host/emu/applib.py); the bare core (c.FwC) has none."""
+
+    def motor_on(self) -> bool: ...
 
 
 class World:
@@ -91,8 +99,7 @@ class World:
             self.motor(bool(pin))
 
     def _pin_now(self) -> bool | None:
-        pin = getattr(self.fw, "motor_on", None)
-        return None if pin is None else pin()
+        return self.fw.motor_on() if isinstance(self.fw, SupplyPin) else None
 
     def _on_wire(self, bus: int, arrive: Callable[[float], None]) -> Callable[[float], None]:
         def done(ta: float) -> None:

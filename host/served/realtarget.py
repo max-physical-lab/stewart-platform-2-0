@@ -10,6 +10,8 @@ from __future__ import annotations
 import math
 
 from host.safety.ladder import EST_MARGIN_MM
+from host.base.policyhooks import Targets
+from host.session.modes import Balance
 
 from .realmodes import plate_radius_mm
 
@@ -38,8 +40,8 @@ def target(live, page, msg: dict) -> None:
             f"(plate {plate_radius_mm(plant):g} − S2 margin {EST_MARGIN_MM:g} − approach overshoot {APPROACH_MM:g})"
         )
     with s.runner.lock:
-        set_target = getattr(getattr(getattr(s.host, "mode", None), "policy", None), "set_target", None)
-        if s.mode != "balance" or set_target is None:
+        mode = s.host.mode
+        if s.mode != "balance" or not isinstance(mode, Balance) or not isinstance(mode.policy, Targets):
             raise ValueError("target: Balance is not running")
-        set_target((x, y))
+        mode.policy.set_target((x, y))
     s.log.add("target", x=x, y=y)  # (in the trial's tape: bench/ballrun.py reads the returns from these)

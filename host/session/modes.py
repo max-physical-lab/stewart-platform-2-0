@@ -26,10 +26,13 @@ from typing import Callable
 import numpy as np
 
 from hw.camera import Camera
+from host.base.policyhooks import Goals, Sees
 from control.estimator import BallKF, KFSpec, ball_accel
 from host.session.modectx import KF
 
 Policy = Callable[[float, dict], np.ndarray]  # (t, estimate) -> pose [mm, deg]
+
+
 LOST = 0.5  # s without a sighting
 SEEN = 0.1  # s: the ball is "seen now" when a frame this recent had it (a trial's samples, `sighting`)
 AIR_MM = 10.0  # a sighting this far above the plate (its apparent diameter's distance; σ 1.5–1.9 mm per px of
@@ -70,9 +73,9 @@ class Balance:
         self.last = t
         if self.est.x is not None and t - self.est.seen > LOST:
             self.est = BallKF(self.k, self.kf)  # forgotten
-        see = getattr(self.policy, "see", None)  # (c) a policy from outside may read the encoders; most have none
-        if see is not None:
-            see(host.reads(t, self.base))
+        pol = self.policy
+        if isinstance(pol, Sees):
+            pol.see(host.reads(t, self.base))
         return self.base + np.asarray(self.policy(t, self.est.state()), float)  # a translation: tilts add as they are
 
     def _advance(self, t: float) -> None:
@@ -86,8 +89,9 @@ class Balance:
         x = self.est.x
         if x is None:
             return False, None, None
-        goal = getattr(self.policy, "goal", None)
-        return t - self.est.seen <= SEEN, x[:, 0].copy(), x[:, 0] - (0.0 if goal is None else goal(t))
+        pol = self.policy
+        goal = pol.goal(t) if isinstance(pol, Goals) else 0.0
+        return t - self.est.seen <= SEEN, x[:, 0].copy(), x[:, 0] - goal
 
     def frame(self, f, host) -> None:
         """A frame (plant/sensor.py Frame): read, filtered, kept with its reading.

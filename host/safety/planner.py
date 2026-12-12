@@ -32,7 +32,7 @@ from collections.abc import Callable
 from typing import Any
 
 from host.base import lowthread
-from host.base.worker import NOT_STARTED, CallFuture
+from host.base.worker import NOT_STARTED, CallFuture, KeepsCalls
 
 JOIN_S = 5.0  # s a close waits for the thread (a call in its middle ends at its next sample: close cancels every call)
 
@@ -157,7 +157,7 @@ class Planner:
             if job is not None:
                 job.future.set_exception(RuntimeError(f"the worker did not start: {why}"))
             return
-        keep: frozenset[str] = getattr(state, "uncancellable", frozenset())
+        keep: frozenset[str] = state.uncancellable if isinstance(state, KeepsCalls) else frozenset()
         with self.cond:
             if gen == self.gen:
                 self.ready = True

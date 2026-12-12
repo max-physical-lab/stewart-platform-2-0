@@ -204,7 +204,7 @@ def _spawn_children_skip_this_main() -> None:
     work is ~118 MB (12-10). The entry point is `main()`, nothing a child needs: clear what names __main__ to the spawn, so it imports its
     target alone (tests/test_spawn_main.py)."""
     m = sys.modules.get("__main__")
-    if m is not None and getattr(m, "__spec__", None) is not None:
+    if m is not None and m.__spec__ is not None:
         m.__spec__ = None
         if hasattr(m, "__file__"):
             del m.__file__
