@@ -15,6 +15,7 @@ the caller's to choose: host/safety/certify.py measured it.
     f.result()       # concurrent.futures.Future: the method's return, or its
                      # ValueError (a refusal), or RuntimeError (anything else)
     w.cancel(f)      # the call's `cancelled()` turns true (checked between samples)
+    w.retire()       # a lazy worker's child ended now, if nothing is pending
     w.close()
 
 `Worker(factory, *args, idle=s)` is a lazy worker, the one lifecycle of every worker that must not cost memory while nobody asks (the inspect
@@ -314,6 +315,15 @@ class Worker:
         if proc.is_alive():
             proc.terminate()
             proc.join(5)
+
+    def retire(self) -> None:
+        """A lazy worker's child ended now unless a call is pending: its memory is back when this returns (#621). The next call starts another."""
+        with self.cv:
+            if self.proc is None or self.closed or self.calls:
+                return
+            self.retired = True
+            proc, conn = self.proc, self.conn
+        self._end(proc, conn)
 
     def close(self) -> None:
         with self.cv:

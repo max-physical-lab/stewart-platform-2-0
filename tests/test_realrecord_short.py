@@ -12,7 +12,8 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 
-from host.cal.calhist import flock
+from core import paths
+from host.cal.calhist import LockBusy, flock
 from host.served import realrecord
 
 
@@ -38,6 +39,13 @@ class _Worker:
         f: concurrent.futures.Future = concurrent.futures.Future()
         f.set_result({"name": args[2], "path": "made.json", "samples": 2})
         return f
+
+    def retire(self) -> None:
+        try:
+            with flock(paths.state_dir() / "export.lock", 0.05, "a probe"):
+                self.calls.append("retire, lock free")
+        except LockBusy:
+            self.calls.append("retire, lock held")
 
 
 def _recording(ticks: list[float]) -> realrecord.ServedRecording:
@@ -79,7 +87,7 @@ def test_a_recording_with_two_ticks_at_distinct_times_is_saved(tmp_path, monkeyp
     live = _Live()
     realrecord.save_soon(live, _recording([0.5, 0.505]), "stopped")
     _wait_for_output(live)
-    assert worker.calls == ["make"]
+    assert worker.calls == ["make", "retire, lock held"]  # the child is gone before the next export may start
     assert live.out == [{"type": "recorded", "name": "short554", "path": "made.json", "samples": 2, "ended": "stopped"}], live.out
     assert not live.saving
 
@@ -96,7 +104,7 @@ def test_a_save_waits_for_the_export_in_progress(tmp_path, monkeypatch):
         time.sleep(0.2)
         assert worker.calls == [] and live.saving == {"short554"}
     _wait_for_output(live)
-    assert worker.calls == ["make"] and [m["type"] for m in live.out] == ["recorded"], live.out
+    assert worker.calls == ["make", "retire, lock held"] and [m["type"] for m in live.out] == ["recorded"], live.out
 
 
 def test_a_lock_held_too_long_does_not_lose_the_recording(tmp_path, monkeypatch):
@@ -109,4 +117,4 @@ def test_a_lock_held_too_long_does_not_lose_the_recording(tmp_path, monkeypatch)
     with flock(tmp_path / "export.lock", 1.0, "a stuck export"):
         realrecord.save_soon(live, _recording([0.5, 0.505]), "stopped")
         _wait_for_output(live)
-        assert worker.calls == ["make"] and [m["type"] for m in live.out] == ["recorded"], live.out
+        assert worker.calls == ["make", "retire, lock held"] and [m["type"] for m in live.out] == ["recorded"], live.out  # (held by the stuck one)

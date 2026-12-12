@@ -330,8 +330,8 @@ def make(
 
 
 # The run-files child (#486): a save and a replay-list remake run in a child process of their own, not on the hub's heap. Lazy: no child until a save.
-IDLE_S = 1.0  # s a child is kept after its last word: nobody waits on a save, and a finished one holds ~290 MB (#621), which the other hub's export
-# must not stack on (below the worker's MIN_IDLE_S, which is for a child whose build an operator waits for)
+IDLE_S = 1.0  # s a child is kept after its last word: nobody waits on one (below the worker's MIN_IDLE_S, which is for a child whose build an operator
+# waits for). A save retires its child itself, before the next export may start
 EXPORT_WAIT_S = 120.0  # s a save waits for the other hub's export before going ahead beside it: a 90 s run's export takes ~10 s
 _RUNFILES_LOCK = threading.Lock()
 _RUNFILES: Worker | None = None
@@ -426,7 +426,11 @@ def _make_in_turn(args: tuple) -> dict[str, object]:
     once put their two trees at 1.88 GB together (heavy-use target 1.5 GB). A lock held past EXPORT_WAIT_S is gone past: no recording is lost to it."""
 
     def make_files() -> dict[str, object]:
-        return runfiles_worker().call("make", *args).result()
+        worker = runfiles_worker()
+        try:
+            return worker.call("make", *args).result()
+        finally:
+            worker.retire()  # inside the lock: a finished child holds ~160 MB until it exits, which the other hub's export must not stack on
 
     try:
         with flock(paths.state_dir() / "export.lock", EXPORT_WAIT_S, f"{os.getpid()} run export"):

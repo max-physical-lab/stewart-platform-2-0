@@ -354,6 +354,21 @@ def test_a_lazy_childs_idle_end_frees_it_and_the_next_call_starts_a_new_one():
         w.close()
 
 
+def test_retire_ends_an_idle_child_at_once_and_leaves_a_busy_one():
+    w = Worker("test_host_worker:Echo", 10, idle=60.0)
+    try:
+        assert w.call("add", 1).result(60) == 11
+        old = w.proc
+        busy = w.call("nap", 0.5)
+        w.retire()
+        assert old.is_alive() and busy.result(30) == "woke"  # a call pending: nothing ended
+        w.retire()
+        assert not old.is_alive()  # gone when it returns, long before the idle bound
+        assert w.call("add", 2).result(60) == 12 and w.proc is not old
+    finally:
+        w.close()
+
+
 def test_a_call_pending_keeps_the_child_whatever_the_idle_bound():
     w = Worker("test_host_worker:Echo", 10, idle=IDLE)
     try:
