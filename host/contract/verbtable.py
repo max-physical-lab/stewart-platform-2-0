@@ -11,7 +11,7 @@ from host.contract.calrows import CAL_ROWS
 from host.contract.routinerows import ROWS as ROUTINE_ROWS
 from host.contract.verbs import BOTH, CRANK, EMU, Verb, args
 from host.rules.streamband import OMEGA, OMEGA_MAX, OMEGA_MIN
-from host.world.actions import BALL_ACTIONS  # the world's hand and its disturbances: the verb rows name them
+from host.world.actions import BALL_ACTIONS, SIM_HELP  # the world's hand and its disturbances: the verb rows name them
 
 SIMULATED = frozenset({EMU})  # the simulated machine: a time to stop (pause, timescale), a world to touch (the hand)
 MODE_ENUM = "enum(host.contract.modereg:MODES)"
@@ -31,6 +31,7 @@ def _sim(action: str, **kw) -> Verb:
     kw.setdefault("open_args", True)  # the page's fields are the world's (host/world/disturb.py, host/world/pitch.py): passed as given
     kw.setdefault("cli", f"sim {action} [k=v …]")
     kw.setdefault("kinds", SIMULATED)
+    kw.setdefault("summary", SIM_HELP[action])  # what it takes and does (host/world/actions.py: the fields the hand accepts)
     return Verb("sim", action, route_by_action=True, **kw)
 
 

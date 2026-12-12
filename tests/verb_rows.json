@@ -1182,7 +1182,7 @@
     "args": {
       "on": "bool"
     },
-    "summary": "",
+    "summary": "pause or resume the simulated world",
     "open": true
   },
   {
@@ -1200,7 +1200,7 @@
     "args": {
       "k": "num"
     },
-    "summary": "",
+    "summary": "run the simulated world at K times real time",
     "open": true
   },
   {
@@ -1218,7 +1218,7 @@
     "args": {
       "params?": "params"
     },
-    "summary": "",
+    "summary": "the predicted flight of a throw (its keys) or a drop (xy, height, v), sent to the asking page; nothing is thrown",
     "open": true
   },
   {
@@ -1236,7 +1236,7 @@
     "args": {
       "params?": "params"
     },
-    "summary": "",
+    "summary": "set the ball down at rest on the plate. xy=X,Y (plate mm, default 0,0). It is ON the plate, so it does not fall: it rests there while the plate is level and rolls when it tilts (`frame`: sim.ball.pos, world mm; null: no ball)",
     "open": true
   },
   {
@@ -1254,7 +1254,7 @@
     "args": {
       "params?": "params"
     },
-    "summary": "",
+    "summary": "let the ball go above the plate. No keys: within 40 mm of the center, 30 mm high, rolling inward at 120 mm/s. Or xy=X,Y (plate mm, default 0,0), height=H (mm from the plate to the ball's bottom, default 30), v=VX,VY (mm/s, default 0,0). roll=verified (alone): a random drop Balance is verified for. Nothing catches it unless balance runs; a ball that reaches the table is removed",
     "open": true
   },
   {
@@ -1272,7 +1272,7 @@
     "args": {
       "params?": "params"
     },
-    "summary": "",
+    "summary": "throw the ball. Aimed: aim=X,Y (plate mm), height=H (mm), distance=D (mm to the side), azimuth=DEG and, from the side, one of speed=MM_S|terminal, elevation=DEG, time=S, apex=MM; arc=low|high, spin=WX,WY,WZ (rad/s). Or as released: p=X,Y,Z (world mm), v=VX,VY,VZ (mm/s)",
     "open": true
   },
   {
@@ -1290,7 +1290,7 @@
     "args": {
       "params?": "params"
     },
-    "summary": "",
+    "summary": "kick the ball on the plate 400 mm/s sideways in a random direction. No keys; refused with no ball",
     "open": true
   },
   {
@@ -1308,7 +1308,7 @@
     "args": {
       "params?": "params"
     },
-    "summary": "",
+    "summary": "push the ball on the plate with 600 mm/s\u00b2 for 0.5 s in a random direction. No keys; refused with no ball",
     "open": true
   },
   {
@@ -1326,7 +1326,7 @@
     "args": {
       "params?": "params"
     },
-    "summary": "",
+    "summary": "take the ball out of the world. No keys",
     "open": true
   },
   {
@@ -1344,7 +1344,7 @@
     "args": {
       "params?": "params"
     },
-    "summary": "",
+    "summary": "open a new emulator, power-cycled (cold, on its stops)",
     "open": true
   },
   {
@@ -1362,7 +1362,7 @@
     "args": {
       "kind": "str"
     },
-    "summary": "",
+    "summary": "a new emulator with another ball: golf, pingpong or tennis",
     "open": true
   },
   {
@@ -1380,7 +1380,7 @@
     "args": {
       "params?": "params"
     },
-    "summary": "",
+    "summary": "a hand on the machine. kind=drag|rotate|hit, target=plate|ball (default plate). hit: size=N\u00b7s, dir=X,Y,Z (world), point=X,Y (plate mm). drag (force along the stream's vec, at point) and rotate (torque about z) start at nothing: `sim stream` sets their level",
     "open": true
   },
   {
@@ -1398,7 +1398,7 @@
     "args": {
       "params?": "params"
     },
-    "summary": "",
+    "summary": "set a running drag's or rotate's level: vec=X,Y,Z (N; rotate: 0,0,N\u00b7m), id=N (default: the newest); end=true ends it. With no new level for 1 s of simulated time it ends by itself: send the levels from one script (host.client.api), not one command at a time",
     "open": true
   }
 ]

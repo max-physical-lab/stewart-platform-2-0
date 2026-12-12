@@ -59,17 +59,24 @@ TYPES: dict[str, Any] = {
 }
 
 
+def _value(v: str) -> float | bool | str | list[float]:
+    """A pair's value: true/false, a number, x,y,… (a list of numbers), else the text."""
+    if v in ("true", "false"):
+        return v == "true"
+    try:
+        return [float(x) for x in v.split(",")] if "," in v else float(v)
+    except ValueError:
+        return v
+
+
 def params(pairs: list[str]) -> dict:
-    """k=v … -> {k: num|str}; a pair without `=` is a usage error."""
+    """k=v … -> {k: num|bool|list|str} (_value); a pair without `=` is a usage error."""
     out = {}
     for p in pairs:
         k, eq, v = p.partition("=")
         if not eq or not k:
             raise argparse.ArgumentTypeError(f"{p!r}: key=value")
-        try:
-            out[k] = float(v)
-        except ValueError:
-            out[k] = v
+        out[k] = _value(v)
     return out
 
 

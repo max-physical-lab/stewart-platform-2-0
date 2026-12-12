@@ -16,14 +16,11 @@ import numpy as np
 from hw.drop import drop_case
 
 from host.world import pitch
-from host.world.actions import BALL_ACTIONS
+from host.world.actions import BALL_ACTIONS, FLICK, PLAIN, PUSH, PUSH_S, check_fields
 
 if TYPE_CHECKING:  # (the annotation of `nominal` only: importing space.runtime loads the clearance tables, which the emulator's
     from space.runtime import Space  # disturbances never reach: they pass no Space, so the nominal check is not asked there)
 
-PLAIN = (40.0, 30.0, 120.0)  # an unaimed drop: within mm of the center, mm high, mm/s rolling inward (within DROP)
-FLICK = 400.0  # mm/s sideways
-PUSH, PUSH_S = 0.6, 0.5  # m/s² of rolling (600 mm/s²) for 0.5 s, horizontal, fixed in the world
 INSIDE_MM = 1.0  # a release this deep in a part (or the plate) is refused: no hand puts a ball there
 TABLE_M = 0.005  # m: a ball whose bottom came this close to the table has left the machine (nothing of the machine
 # holds a ball this low; its lowest since the last look, plant/hit.py hits[2]: a bounce between chunks is seen)
@@ -49,6 +46,7 @@ def _let_go(plant, rel: pitch.Release) -> None:
 
 def preview(plant, msg: dict) -> dict:
     """A throw's release and predicted flight (host/world/pitch.py describe); nothing is thrown."""
+    check_fields("preview", msg)
     return pitch.describe(plant, *pitch.release(plant, msg))
 
 
@@ -56,6 +54,7 @@ def ball(plant, runner, rng: np.random.Generator, act: str, msg: dict | None = N
     """One ball action, in a random direction where it has one; a drop where `msg` aims it, a
     throw as it gives it (host/world/pitch.py). -> what a drop or throw let go (pitch.describe), else None."""
     msg = msg or {}
+    check_fields(act, msg)
     a = rng.uniform(0, 2 * np.pi)
     u = np.array([np.cos(a), np.sin(a)])
     if act == "drop" and msg.get("roll") == "verified":  # the dice: one of the drops Balance's Monte Carlo
@@ -74,7 +73,7 @@ def ball(plant, runner, rng: np.random.Generator, act: str, msg: dict | None = N
         _let_go(plant, rel)
         return info
     if act == "place":
-        plant.place_ball((0, 0))
+        plant.place_ball(pitch.on_plate(plant, msg.get("xy", [0, 0])))
     elif act in ("flick", "push") and not plant.placed:
         raise ValueError(f"{act}: no ball on the plate (place or drop one first)")
     elif act == "flick":

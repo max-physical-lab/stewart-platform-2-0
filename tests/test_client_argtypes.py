@@ -58,3 +58,14 @@ def test_key_value_pairs_are_numbers_where_they_parse_and_text_otherwise():
     assert argtypes.params(["a=1.5", "b=x"]) == {"a": 1.5, "b": "x"}
     with pytest.raises(argparse.ArgumentTypeError, match="key=value"):
         argtypes.params(["nokey"])
+
+
+def test_key_value_pairs_read_true_false_and_comma_lists():
+    assert argtypes.params(["end=true", "on=false", "xy=40,-5", "dir=0,0,-1", "speed=terminal", "v=1,x"]) == {
+        "end": True,
+        "on": False,
+        "xy": [40.0, -5.0],
+        "dir": [0.0, 0.0, -1.0],
+        "speed": "terminal",
+        "v": "1,x",  # (not a list of numbers: the text, which the hand refuses)
+    }

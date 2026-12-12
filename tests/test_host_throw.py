@@ -32,7 +32,7 @@ def test_a_throw_that_misses_falls_to_the_table_and_is_taken_out_of_the_world(wo
 @pytest.mark.parametrize(
     "aim",
     [
-        {"xy": [0, 0], "height": 25},
+        {"xy": [0, 0], "height": 25, "hieght": 30},
         {"xy": [0, 0], "height": "25", "v": [0, 0]},
         {"xy": [0, float("nan")], "height": 25, "v": [0, 0]},
         {"xy": [0, 0, 0], "height": 25, "v": [0, 0]},

@@ -15,7 +15,8 @@ A command gives the release either way:
   elevation (deg), time (s to the aim), apex (mm: the bottom's highest point
   above the plate top), spin?}: solved with drag (host/world/launch.py). With
   none of the four, a drop from rest (distance 0 only).
-- a drop {xy, height, v [vx, vy]} (plate mm, mm/s sideways): from rest at
+- a drop {xy, height, v [vx, vy]} (plate mm, mm/s sideways; unsaid: the
+  center, 30 mm, at rest): from rest at
   that height, as Balance's drops are given (evals/scenarios.py DROP).
 `verified`: the release is one of the drops Balance's Monte Carlo verified
 (DROP: from rest within r of the center, height, each sideways speed component within ±DROP_V): a label
@@ -36,6 +37,7 @@ from hw.flight import crossing, fly, terminal
 from hw.drop import DROP, DROP_V
 
 from host.world import launch
+from host.world.actions import PLAIN
 from host.base.refused import is_number
 from core.units import MM
 
@@ -137,6 +139,14 @@ def _bounded(plant, rel: Release) -> Release:
     return rel
 
 
+def on_plate(plant, xy) -> np.ndarray:
+    """A place's plate (x, y) mm, refused off the plate (a ball set down there would not be on it)."""
+    at = _vec({"xy": xy}, "xy", 2)
+    if np.hypot(*at) > (radius := plate(plant)[3]):
+        raise ValueError(f"xy {at.tolist()} is off the plate (within {radius:.0f} mm of the center)")
+    return at
+
+
 def release(plant, msg: dict) -> tuple[Release, dict | None]:
     """The release a throw or drop command asks for, and its aim {xy, miss} (None: not aimed); raises
     ValueError for input that is not a physical throw."""
@@ -145,7 +155,7 @@ def release(plant, msg: dict) -> tuple[Release, dict | None]:
     if "aim" in msg:
         return _aimed(plant, msg)
     if any(k in msg for k in ("xy", "height", "v")):  # a drop as Balance's are given
-        xy, h, v = _vec(msg, "xy", 2), _scalar(msg, "height", 0.0, HEIGHT_MAX, "mm"), _vec(msg, "v", 2)
+        xy, h, v = _vec(msg, "xy", 2, [0.0, 0.0]), _scalar(msg, "height", 0.0, HEIGHT_MAX, "mm", PLAIN[1]), _vec(msg, "v", 2, [0.0, 0.0])
         R, o, top, _, r = plate(plant)
         p = R @ np.array([*xy, top + r + h]) + o
         return _bounded(plant, Release(p, np.array([*v, 0.0]), np.zeros(3))), None
