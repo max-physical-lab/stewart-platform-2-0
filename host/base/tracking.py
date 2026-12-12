@@ -33,6 +33,7 @@ from numpy.typing import ArrayLike
 
 MOVE_TOL_MM, MOVE_TOL_DEG = 1.0, 0.5  # a motion that ends farther than this from its target is `short`; the machine's tracking is far inside it
 BALL_GAP_S = 0.1  # s: a ball no camera frame has had for longer than this is unseen there
+BALL_END_S = 0.5  # s: a ball last seen no longer than this before the window's end is still where it was last seen (a dropout); longer, it is lost
 
 
 def residual(pose, goal) -> tuple[float, float]:
@@ -184,7 +185,8 @@ def ball_score(off: ArrayLike, secs: float, tol_mm: float, start: float = 0.0) -
         if since is None or cut[i]:
             since = float(t[i])
         held = max(held, float(t[i]) - since)
-    at_end = not cut[-1]  # (seen when the window ended)
+    last_seen = float(gaps[-1])  # (s from the last sighting to the window's end)
+    at_end = last_seen <= BALL_END_S + 1e-9
     first = int(inside.argmax()) if inside.any() else None
     return {
         "secs": round(float(secs - start), 3),
@@ -196,6 +198,7 @@ def ball_score(off: ArrayLike, secs: float, tol_mm: float, start: float = 0.0) -
         "settle_s": round(since - start, 3) if since is not None and at_end else None,
         "held_s": round(held, 3),
         "unseen_s": round(float(gaps[cut].sum()), 3),
+        "last_seen_s": round(last_seen, 3),
     }
 
 
@@ -263,6 +266,6 @@ def step_score(t: ArrayLike, xy: ArrayLike, targets: list[tuple[float, float, fl
 BALL_HELP = (
     "result.score of `mode balance --secs` (host/base/tracking.py ball_score): the ball as the camera saw it, its distance from where it was to "
     "rest: track_mm = {max, rms, at_s: when the worst was}; reach_s = s until first within tol.mm; settle_s = s until within it to the end; held_s = longest unbroken stretch "
-    "seen within it; unseen_s = time with no sighting (not filled in); final_mm = where it ended, at the trial's last sighting (null, as settle_s: unseen then; the `state.ball` printed after the command is read later, once the plate is let go and the ball rolls on); tol.mm is the band reach_s, settle_s and held_s are judged in. Without "
+    "seen within it; unseen_s = time with no sighting (not filled in); final_mm = where it stood at the trial's last sighting, last_seen_s before the end (null, as settle_s, when that is over BALL_END_S = 0.5 s: the ball was lost; the `state.ball` printed after the command is read later, once the plate is let go and the ball rolls on); tol.mm is the band reach_s, settle_s and held_s are judged in. Without "
     'sightings: {"measured": false, "why"}. The recording keeps the sightings (meta.ball.off), so the score can be computed again from it.'
 )

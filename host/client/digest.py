@@ -6,6 +6,7 @@ reason), so a quiet machine is a short line. Pure: a frame in, a dict out; the C
 
 from __future__ import annotations
 
+import math
 from typing import Any
 
 from host.safety.boardstate import STATES  # (what each board state means and the way on: the page's words, one table)
@@ -48,6 +49,8 @@ def _around(frame: dict) -> dict[str, Any]:
     sim = frame.get("sim") or {}
     if pos := (sim.get("ball") or {}).get("pos"):
         out["ball"] = [round(float(x), 1) for x in pos]  # world mm: x, y are the plate's mm while it is level, z is the ball's centre height
+        if (vel := sim["ball"].get("vel")) is not None:
+            out["ball_mm_s"] = round(math.hypot(*map(float, vel)), 1)  # its speed: under 1 mm/s it is at rest
     elif sim.get("gone"):
         out["ball_gone"] = sim["gone"]  # {ago_s, at, why}: the ball is not in the world, and how long ago, where and why it left
     if holder := (frame.get("lease") or {}).get("who"):

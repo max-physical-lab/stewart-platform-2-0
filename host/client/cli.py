@@ -30,7 +30,7 @@ from host.tools.routetable import ROUTES, Route
 import host.client.envelope as envelope  # (the module itself: `from host.client import` would make the package and this module import each other)
 from .argtypes import TYPES, bounded, json_arg, json_file, blob_file, params
 from .api import Client, Refused
-from .asks import ask
+from .asks import ask, run_brief
 from host.base import tracking
 from .digest import digest
 from .envelope import Fail
@@ -235,7 +235,7 @@ def _route(url: str, r: Route, ns: argparse.Namespace, timeout: float) -> None:
             result: object = json.loads(data)
         except ValueError:  # (a route that answers text)
             result = {"text": data.decode(errors="replace")}
-        envelope.emit(envelope.success(_label(ns, r), result, None))
+        envelope.emit(envelope.success(_label(ns, r), run_brief(r.path, result), None))
 
 
 CLAIM_NOTE = "held while this command runs: every command claims by itself, so a claim alone leaves no holder"

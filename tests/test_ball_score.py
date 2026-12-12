@@ -35,6 +35,11 @@ def test_a_ball_unseen_or_out_at_the_end_has_not_settled():
     assert out["final_mm"] == 90.0 and out["settle_s"] is None and out["held_s"] == 8.95
 
 
+def test_a_dropout_at_the_end_keeps_the_last_sighting_and_says_how_long_ago():
+    s = tracking.ball_score(seen(lambda t: 10.0, [t for t in T if t < 9.88]), 10.0, 20.0)
+    assert s["final_mm"] == 10.0 and s["settle_s"] == 0.0 and s["last_seen_s"] == 0.15 and s["unseen_s"] == 0.15
+
+
 def test_a_later_window_judges_its_own_frames_only():
     s = tracking.ball_score(seen(lambda t: 90.0 if t < 5.0 else 10.0, T), 10.0, 20.0, start=5.0)
     assert (s["secs"], s["reach_s"], s["held_s"], s["track_mm"]["max"]) == (5.0, 0.0, 5.0, 10.0)

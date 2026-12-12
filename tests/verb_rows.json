@@ -1236,7 +1236,7 @@
     "args": {
       "params?": "params"
     },
-    "summary": "set the ball down at rest on the plate. xy=X,Y (plate mm, default 0,0). It is ON the plate, so it does not fall: it rests there while the plate is level and rolls when it tilts, at once if the plate already stands tilted: move home first (`frame`: sim.ball.pos, `state.ball`: [x, y, z] in world mm, z the ball centre's height above the floor; null: no ball)",
+    "summary": "set the ball down at rest on the plate. xy=X,Y (plate mm, default 0,0). It is ON the plate, so it does not fall: it rests there while the plate is level and rolls when it tilts, at once if the plate already stands tilted: move home first (`state.ball`: [x, y, z] in world mm, z the ball centre's height above the floor, the ball's radius under it: a ball resting on the plate stands at z = plate top + radius; `state.ball_mm_s`: its speed, under 1 = at rest, so poll `state` until it is; `frame` is the wire form: sim.ball.pos/vel; no `ball` key: no ball, and `state.ball_gone` says when, where and why it left)",
     "open": true
   },
   {
@@ -1254,7 +1254,7 @@
     "args": {
       "params?": "params"
     },
-    "summary": "let the ball go above the plate. No keys: within 40 mm of the center, 30 mm high, rolling inward at 120 mm/s. Or xy=X,Y (plate mm, default 0,0), height=H (mm from the plate to the ball's bottom, default 30), v=VX,VY (mm/s, default 0,0). roll=verified (alone): a random drop Balance is verified for. Nothing catches it unless balance runs; a ball that reaches the table is removed. There is one ball: a drop (or a throw) replaces the one on the plate",
+    "summary": "let the ball go above the plate. No keys: within 40 mm of the center, 30 mm high, rolling inward at 120 mm/s. Or xy=X,Y (plate mm, default 0,0), height=H (mm from the plate's top to the ball's bottom, its centre is the ball's radius higher, 21.3 mm for the default golf ball; default 30), v=VX,VY (mm/s, default 0,0). roll=verified (alone): a random drop Balance is verified for. Nothing catches it unless balance runs; a ball that reaches the table is removed. There is one ball: a drop (or a throw) replaces the one on the plate",
     "open": true
   },
   {

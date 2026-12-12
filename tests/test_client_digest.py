@@ -207,6 +207,12 @@ def test_a_move_short_with_no_fault_says_what_the_frames_do_show():
     assert late_reads({"read": {"limit_ms": 100.0, "age_ms": None, "stale_share": 0.0}}) is None and late_reads({}) is None
 
 
+def test_a_digest_gives_the_balls_speed_so_that_rest_can_be_told():
+    ball = {"pos": [0, 0, 243.4], "vel": [3.0, 4.0, 0.0]}
+    assert digest({**_frame(), "sim": {"ball": ball}})["ball_mm_s"] == 5.0
+    assert "ball_mm_s" not in digest({**_frame(), "sim": {"ball": {"pos": [0, 0, 243.4]}}})
+
+
 def test_a_digest_says_when_where_and_why_the_ball_left_the_world():
     gone = {"ago_s": 12.5, "at": [171.5, -57.7, 177.4], "why": "left the plate and reached the table"}
     d = digest({**_frame(), "sim": {"ball": None, "gone": gone}})
@@ -244,3 +250,12 @@ def test_a_late_tick_is_said_only_for_what_ran_late_during_the_motion():
     assert "10 overruns" in m.finish_move({"T": 1.0}, [0, 0, 10, 0, 0, 0], t_cmd=4.5)["why"]
     m.ticks = [(4.0, 12, 0), (5.0, 12, 0)]
     assert "tick ran late" not in m.finish_move({"T": 1.0}, [0, 0, 10, 0, 0, 0], t_cmd=4.5)["why"]
+
+
+def test_a_recording_without_out_is_its_facts_and_score_not_its_megabytes():
+    from host.client.asks import run_brief
+
+    doc = {"name": "r", "t": list(range(3988)), "meta": {"ended": "done"}, "extra": {"read": list(range(3988)), "few": [1, 2]}}
+    out = run_brief("/runs/{name}.json", doc)
+    assert out["t"] == {"n": 3988} and out["meta"] == {"ended": "done"} and out["extra"] == {"read": {"n": 3988}, "few": [1, 2]} and "--out" in out["note"]
+    assert run_brief("/api/robot", doc) is doc

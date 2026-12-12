@@ -30,9 +30,10 @@ class Readout:
 
 
 def ball_block(p) -> dict | None:
-    """The ball as a frame says it (world mm, its orientation): None while none is on the machine (the frame's `sim.ball`,
+    """The ball as a frame says it (world mm, its orientation, its velocity mm/s): None while none is on the machine (the frame's `sim.ball`,
     the emulator's EMU_WORLD: host/emu/worldwire.py)."""
     if not p.placed:
         return None
-    j = p.m.joint("ball").qposadr[0]
-    return {"pos": (p.d.qpos[j : j + 3] * 1e3).tolist(), "quat": p.d.qpos[j + 3 : j + 7].tolist()}
+    jt = p.m.joint("ball")
+    j, v = jt.qposadr[0], jt.dofadr[0]
+    return {"pos": (p.d.qpos[j : j + 3] * 1e3).tolist(), "quat": p.d.qpos[j + 3 : j + 7].tolist(), "vel": (p.d.qvel[v : v + 3] * 1e3).tolist()}
