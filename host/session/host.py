@@ -282,12 +282,10 @@ class Host:
         dt = 1 / self.rate if self._trim_t is None else min(max(t - self._trim_t, 0.0), 4 / self.rate)  # (a stall is not a leap)
         self._trim_t = t
         want = self._target = self._trim_target()
-        if self.trim_frozen:  # a Stop froze the trim: brought to rest within its share (settle), then it stays where it is (no ramp, no frame
-            if self.power == "on":  # taken) until a NEW drive is installed
-                self.trim, self._trim_v = settle(self.trim, dt, self._trim_v)
-            else:  # (nothing driven: no speed to bring down)
-                self._trim_v = None
-            return
+        if self.trim_frozen and self.power == "on" and self.lost is None:  # a Stop froze the trim: brought to rest within its share (settle),
+            self.trim, self._trim_v = settle(self.trim, dt, self._trim_v)  # then it stays where it is (no ramp, no frame taken) until a NEW
+            return  # drive is installed. With nothing driven the freeze holds nothing: the frame is taken at once like any other (REAL 12-12 #563:
+            # a freeze a probe left behind kept the old trim off, the zeros a slip apply wrote after it never reached `host.enc.q`)
         if self.trim is None and want is None:
             self._trim_v = None
             return

@@ -358,3 +358,46 @@ def test_no_fresh_reading_in_time_undoes_the_origin_and_never_judges_the_stale_o
         assert np.allclose(s.machine.status().q, before.q, atol=1e-6)  # the G474 frame is back where it was
     finally:
         s.close()
+
+
+def test_the_host_follows_a_zero_that_a_slip_apply_writes_after_an_injection(tmp_path, monkeypatch):
+    """#563 (REAL 12-12): after an injection (a manual re-zero of one leg) and a slip apply (all six legs, the reads corrected), the host's own
+    angles must read what the calibration says on every leg: `host.enc.q` is the machine's angles plus the calibrated zero error."""
+    monkeypatch.setenv("SP2_CALIBRATION", str(tmp_path / "cal.json"))
+    s = crude_session()
+    try:
+        wait_booted(s)
+        before = s.machine.status().q.copy()
+        rezero.rezero(s, before + s.calib.zero_error + np.radians([0, 8.0, 0, 0, 0, 0]), [1])  # the injection: leg 1 reads 8 deg more
+        s.clock.sleep(0.5)
+        here = s.machine.status().q + s.calib.zero_error
+        corrected = here + np.radians([0.9, -8.0, 1.1, 0.0, 0.0, 0.0])  # the slip apply's truth: leg 1 back, small changes on 0 and 2
+        rezero.rezero(s, corrected, [0, 1, 2, 3, 4, 5])
+        s.clock.sleep(1.0)
+        want = s.machine.status().q + s.calib.zero_error
+        assert np.allclose(want, corrected, atol=1e-3)  # the calibration says the corrected reads
+        enc = s.host.enc
+        assert enc is not None
+        assert np.allclose(enc.q, want, atol=1e-3), np.degrees(enc.q - want)
+    finally:
+        s.close()
+
+
+def test_the_host_follows_a_zero_written_while_a_probe_left_the_trim_frozen(tmp_path, monkeypatch):
+    """#563 root cause (REAL 12-12): the slip and IMU probes set `trim_frozen` for their drives and never put it back; a frozen trim with the drives
+    off kept the OLD trim, so every zero written after it (the slip apply) never reached `host.enc.q` (leg 1 off by its whole 5.8 deg until a restart)."""
+    monkeypatch.setenv("SP2_CALIBRATION", str(tmp_path / "cal.json"))
+    s = crude_session()
+    try:
+        wait_booted(s)
+        s.host.trim_frozen = True  # what a probe leaves behind
+        here = s.machine.status().q + s.calib.zero_error
+        corrected = here + np.radians([0.9, -8.0, 1.1, 0.0, 0.0, 0.0])
+        rezero.rezero(s, corrected, [0, 1, 2, 3, 4, 5])
+        s.clock.sleep(1.0)
+        want = s.machine.status().q + s.calib.zero_error
+        enc = s.host.enc
+        assert enc is not None
+        assert np.allclose(enc.q, want, atol=1e-3), np.degrees(enc.q - want)
+    finally:
+        s.close()
