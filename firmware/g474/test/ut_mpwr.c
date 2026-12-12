@@ -72,7 +72,7 @@ static uint32_t rd32(const uint8_t *p) { uint32_t v; memcpy(&v, p, 4); return v;
 
 /* the last frame the app wrote, if it is an MPWRST: its seq, and (on, ms, dwell) */
 static bool last_mpwrst(uint16_t *seq, uint8_t *on, uint32_t *ms, uint16_t *dwell) {
-    uint8_t b[32];
+    uint8_t b[FW_WIRE_OUT]; /* (a reply can be a long text: up() copies a whole frame) */
     size_t n;
     if (!up(r.nout - 1, b, &n) || n != 10 || b[0] != WT_MPWRST) return false;
     *seq = rd16(b + 1);
@@ -179,7 +179,7 @@ static void an_off_that_switches_the_supply_off_is_the_no_reply_fault_with_the_a
 static void a_refused_on_is_a_reply_and_the_state_is_not_touched(void) {
     start();
     send_mpwr(10.0 + 0.1, 7, FW_MPWR_ON);
-    uint8_t b[32];
+    uint8_t b[FW_WIRE_OUT]; /* (the refusal's text is longer than 32 bytes) */
     size_t n;
     CHECK(up(r.nout - 1, b, &n) && b[0] == WT_REPLY && rd16(b + 1) == 7 && b[3] == 0);
     CHECK(r.npin == 0);
@@ -229,6 +229,26 @@ static void an_on_is_refused_while_the_core_holds_a_drive_with_the_switch_off(vo
     CHECK(r.npin == 1 && r.pin[0] && f->state == FW_BOOTING);
 }
 
+/* the bench's start (#512): a core whose drives are fed through the switch boots with it off and says so ("motor power off", no drive asked), and the
+ * first MPWR ON brings it up with the switch on and no fault; an app whose drives are fed past the switch (cfg.drives_switched off) boots as before */
+static void a_switched_supply_starts_the_core_dark_and_says_so(void) {
+    memset(&r, 0, sizeof r);
+    fw_cfg_t cfg;
+    fw_cfg_default(&cfg);
+    cfg.drives_switched = true;
+    fw_app_port io = {&r, can_tx, usb_write, NULL, can_ec, NULL, NULL, mpwr_set};
+    fw_app_init(&r.a, &cfg, &io, FW_RESET_POWER, 10.0);
+    fw_t *f = &r.a.core;
+    CHECK(f->unpowered && f->state == FW_FAULT && strstr(f->fault, "motor power off") != NULL);
+    CHECK(!r.a.mpwr.on && r.npin == 0);
+    send_mpwr(10.0 + FW_MPWR_DWELL_S, 1, FW_MPWR_ON);
+    CHECK(!f->unpowered && f->state == FW_BOOTING && !f->has_fault);
+    CHECK(r.npin == 1 && r.pin[0] == true);
+
+    start(); /* fed past the switch (the default): the core is not told it is dark, and it is not */
+    CHECK(!r.a.core.unpowered && r.a.core.state != FW_FAULT);
+}
+
 void ut_mpwr(void) {
     the_core_is_off_at_boot_and_on_only_after_the_dwell();
     off_is_accepted_always_and_the_dwell_runs_from_it();
@@ -240,4 +260,5 @@ void ut_mpwr(void) {
     the_answer_to_a_query_is_the_state_and_no_pin_is_written();
     the_switch_is_told_to_the_core_when_it_changes();
     an_on_is_refused_while_the_core_holds_a_drive_with_the_switch_off();
+    a_switched_supply_starts_the_core_dark_and_says_so();
 }

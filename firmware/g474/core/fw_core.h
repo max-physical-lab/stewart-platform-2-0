@@ -38,6 +38,7 @@ typedef struct {
     double tim_period, tim_phase; /* the F5 timer on the G474's clock */
     double isr_margin; /* dispatch ISR latency allowance (the plant's step, 0.1 ms) */
     double sign[FW_N]; /* +1 / -1 per leg: mirrored legs (controller-g474 §0; sim: all +1) */
+    bool drives_switched; /* the drives are fed through the motor supply's switch (the DRG ST-10, board.h BOARD_DRIVES_SWITCHED): the core starts with it off (fw_app_init, #512) */
     bool hardened;     /* the real build's safety layer (controller-g474 §6, §8): the full provisioning boot with the drive's enable state read first, target validation, fresh-read checks. false = the core the scenario goldens pin (tests/test_g474c_scenarios.py) */
     uint32_t fw_id;    /* the source hash baked in (lessons E) */
 } fw_cfg_t;

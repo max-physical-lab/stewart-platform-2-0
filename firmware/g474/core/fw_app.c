@@ -24,6 +24,7 @@ void fw_app_init(fw_app *a, const fw_cfg_t *cfg, const fw_app_port *io, fw_reset
     fw_mpwr_init(&a->mpwr, now);
     fw_port p = {a, tx_cb, report_cb, log_cb};
     fw_init(&a->core, cfg, &p, now);
+    if (cfg->drives_switched) fw_supply(&a->core, now, false); /* the switch is off from every reset (its gate's pull-down): the drives are dark, and the core says so (#512) */
     fw_deframer_init(&a->de);
     if (reset != FW_RESET_POWER) { /* the console says why; whether the drives are running is the boot's 0x3A, not this flag (NRST leaves them powered too) */
         static const char *const WHY[] = {"", "reset by the NRST pin", "software reset", "watchdog reset", "low-power reset"};

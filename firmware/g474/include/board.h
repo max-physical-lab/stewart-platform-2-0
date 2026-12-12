@@ -75,6 +75,8 @@
 #define BOARD_MPWR_PIN GPIO_PIN_4
 #define BOARD_MPWR_ON_LEVEL 1U /* ASSUMED, bench-unverified: gate high = motor supply on */
 #define BOARD_MPWR_CLK_ENABLE() __HAL_RCC_GPIOE_CLK_ENABLE()
+/* The drives' 24 V comes through that switch (bench 2026-12-11): after every reset they are dark until `power motor on`. The core starts with the switch off (fw_app.c, #512). */
+#define BOARD_DRIVES_SWITCHED 1
 
 /* ---- the IMU (GY-9255 = MPU-9255 on I2C3, header C8 SCL / C9 SDA, 3V3; the module has its own pull-ups, AD0 low = 0x68) ---- */
 #define BOARD_IMU_I2C I2C3
