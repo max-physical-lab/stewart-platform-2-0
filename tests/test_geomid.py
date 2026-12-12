@@ -144,9 +144,11 @@ def test_a_record_of_a_hidden_rig_is_fitted_and_judged_held_out(rig_json, tmp_pa
 def test_load_reads_the_rows_and_whether_the_record_ended(tmp_path):
     d = tmp_path / "r1"
     d.mkdir()
-    (d / "stills.jsonl").write_text(json.dumps({"header": {"rev": 3}}) + "\n" + json.dumps({"k": 0, "tag": "train"}) + "\n")
+    head = {"rev": 3, "zero": [0] * 6, "turns": [1] * 6}
+    (d / "stills.jsonl").write_text(json.dumps({"header": head}) + "\n" + json.dumps({"k": 0, "tag": "train"}) + "\n")
     heads, rows, ended = GF.load([d])
-    assert heads == [{"rev": 3}] and rows == [{"k": 0, "tag": "train", "rec": "r1", "rev": 3}] and not ended
+    assert heads == [head] and not ended
+    assert rows == [{"k": 0, "tag": "train", "rec": "r1", "rev": 3, "enc": ((0,) * 6, (1,) * 6)}]  # (enc: the frame frames() keys the rows by)
     (d / "link.json").write_text("{}")
     assert GF.load([d])[2]
 
