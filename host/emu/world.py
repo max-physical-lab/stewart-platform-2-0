@@ -28,11 +28,12 @@ FAULTS = ("mute", "frozen_f5")  # the attributes of DriveLink; `trip` and `lose_
 DRIVE_SILENCE_OFFSET_S = 0.0026
 # A SERVO42D's power-up, s from its supply coming on (each drive draws its own from these ranges). Measured on the bench 2026-12-11 (four power-ups of
 # the six drives through the G474's switch: the 800 Hz STATUS and the console's U lines, docs/hardware/controller-g474.md, the motor supply): it
-# acknowledges and answers from UP_ANSWER (0x3A = 0), says enabled from UP_ENABLE, and its power-up ends at UP_READY. Until that end its 0x31 is its raw
+# acknowledges and answers from UP_ANSWER (0x3A = 0), says enabled from UP_ENABLE, and its power-up ends UP_GAP after that. Until that end its 0x31 is its raw
 # single-turn angle and a 0x92 is not taken; at the end it loads its power-up state over whatever it was sent: its count 0 where the shaft stands, enabled.
 UP_ANSWER = (0.79, 0.81)
 UP_ENABLE = (1.015, 1.035)
-UP_READY = (2.475, 2.4925)
+UP_GAP = (1.44, 1.46)  # s from "says enabled" to the power-up's end, drawn from the time it says enabled (bench 12-11: 1.46 s at most; #522)
+UP_READY = (UP_ENABLE[0] + UP_GAP[0], UP_ENABLE[1] + UP_GAP[1])  # s from the supply: the span in which a power-up ends (what a test waits past)
 UP_SEED = 0x5057  # (their draws are their own stream: the reply lateness's draws do not move)
 
 
@@ -176,6 +177,8 @@ class World:
         dv = self.p.drives[leg]
         if kind in FAULTS:
             setattr(dv, kind, on)
+            if kind == "mute" and not on:
+                dv.supplied = True  # (a drive that answers again has its supply: one that came by another way, as the dark start's tests bring it)
         elif kind in ("trip", "lose_enable", "restart"):
             getattr(dv, kind)()
         elif kind == "turn":
@@ -194,21 +197,22 @@ class World:
 
     def motor(self, on: bool) -> None:
         """The motor supply switched: the firmware's pin changed (`_emit`). Off: every drive is unpowered, not enabled, its reads unanswered. On: each
-        powers up as a SERVO42D does (UP_ANSWER, UP_ENABLE, UP_READY: the bench of 12-11), each drive at its own times: silent, then answering, then
+        powers up as a SERVO42D does (UP_ANSWER, UP_ENABLE, UP_GAP: the bench of 12-11), each drive at its own times: silent, then answering, then
         saying enabled, and at its power-up's end in its power-up state (DriveLink.power_up, powered) whatever it was sent before. A supply switched
         off again meanwhile ends the power-ups under way."""
         self._supply += 1
         gen = self._supply
         for dv in self.p.drives:
             dv.lose_enable()
-            dv.mute = True
+            dv.mute, dv.supplied = True, False  # (no supply reaches it until it answers: UP_ANSWER)
             if not on:
                 continue
             dv.power_up()
             t = self.p.t
-            dv._at(t + self._up.uniform(*UP_ANSWER), lambda th, dv=dv: gen == self._supply and setattr(dv, "mute", False))
-            dv._at(t + self._up.uniform(*UP_ENABLE), lambda th, dv=dv: gen == self._supply and dv.found_enabled(th))
-            dv._at(t + self._up.uniform(*UP_READY), lambda th, dv=dv: gen == self._supply and dv.powered(th))
+            t_enabled = t + self._up.uniform(*UP_ENABLE)
+            dv._at(t + self._up.uniform(*UP_ANSWER), lambda th, dv=dv: gen == self._supply and (setattr(dv, "mute", False), setattr(dv, "supplied", True)))
+            dv._at(t_enabled, lambda th, dv=dv: gen == self._supply and dv.found_enabled(th))
+            dv._at(t_enabled + self._up.uniform(*UP_GAP), lambda th, dv=dv: gen == self._supply and dv.powered(th))
 
     def step(self):
         t = self.now = self.p.t

@@ -112,7 +112,10 @@ def build(
     )  # (the CONFIG the host sends is the identity legmap, whatever the wiring)
     if not powered:  # the bench's start: every drive is dark until the host's `power motor on` (its supply is off, the core told so: kw), #511
         for leg in range(len(world.p.drives)):
-            world.fault(leg, "mute")  # a `fault <leg> mute off` brings one back at once, disabled (a supply that came by another way)
+            world.fault(leg, "mute")
+            world.p.drives[
+                leg
+            ].supplied = False  # (no supply: F3, F5, F7 and zero change nothing, #522) a `fault <leg> mute off` brings one back at once, disabled (a supply that came by another way)
     board = Board(world, app, calib, err, None, kw)
     if booted:
         bring_up(board)

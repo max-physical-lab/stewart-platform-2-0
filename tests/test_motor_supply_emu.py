@@ -186,6 +186,38 @@ def test_an_off_after_a_drive_said_enabled_and_before_its_power_up_ended_is_reco
     assert not any(dv.enabled for dv in m.world.p.drives)
 
 
+def test_a_drive_with_no_supply_takes_no_enable_zero_or_hold_and_the_power_up_gap_is_the_benchs(machine):
+    """#522: a drive whose supply is off (or not up yet) cannot be enabled, zeroed or held by the frames it is sent, and each power-up ends 1.44-1.46 s
+    after the drive says enabled (bench 12-11: 1.46 s at most), whatever the draws of the two times."""
+    m = machine
+    _cycled(m)  # (the supply cut and on again: every drive is silent and unsupplied until it answers)
+    assert not any(dv.supplied for dv in m.world.p.drives)
+    t = m.plant.t
+    for dv in m.world.p.drives:
+        dv.f3(t, True)
+        dv.zero(t)
+        dv.f7(t)
+    enabled_at: dict[int, float] = {}
+    ready_at: dict[int, float] = {}
+    t_on = m.plant.t
+
+    def watch():
+        for i, dv in enumerate(m.world.p.drives):
+            if i not in enabled_at and dv.enabled and dv.powering:
+                enabled_at[i] = m.plant.t - t_on
+            if i in enabled_at and i not in ready_at and not dv.powering:
+                ready_at[i] = m.plant.t - t_on
+
+    _run(m, 0.05, watch)
+    assert not any(dv.enabled or dv.supplied for dv in m.world.p.drives)  # (the frames sent to the dark drives changed nothing; none answers yet)
+    _run(m, emu_world.UP_READY[1] + 0.1, watch)
+    assert all(dv.supplied for dv in m.world.p.drives)  # (each drive that answered has its supply)
+    assert sorted(ready_at) == list(range(6))
+    for i in range(6):
+        gap = ready_at[i] - enabled_at[i]
+        assert emu_world.UP_GAP[0] - 0.01 <= gap <= emu_world.UP_GAP[1] + 0.01, (i, gap)
+
+
 # ---- over the real link's code: the emulator process, a Session and the hub's power-up companion ----
 @pytest.fixture
 def waiting_session(tmp_path, monkeypatch):

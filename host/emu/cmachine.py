@@ -176,6 +176,7 @@ class CMachine:
         if self.configured:
             raise ValueError("CMachine.configure: the G474 is configured already")
         self.configured = True
+        self._supply_on()  # (the bench's order: the host closes the motor supply, then CONFIGs; a no-op where _boot did already: #511)
         self.calib = self.config_calib()
         w = self.world
         self.app.rx(w.p.t, wire.encode(self.calib.config(self._seq())))

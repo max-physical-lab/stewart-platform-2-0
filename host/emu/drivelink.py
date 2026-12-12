@@ -3,6 +3,8 @@ command it is sent is noted, its reads are whole encoder counts (the real 0x31/0
 and it can be given the faults the real drives have shown. A fault is an attribute (the pty emulator sets them by name, host/emu/emulator.py):
 
     mute      a request (read, settings) is not answered; F5 and the power frames still act: a drive whose replies stopped
+    supplied  False: its supply is off, or has not come up yet (the bench's dark start, a motor supply cut): F3, F5, F7, zero and clear change nothing
+              (hw/drive.py is a drive that has power; here none has). `fault <leg> mute off` is "a supply that came by another way": it sets it
     frozen_f5 an F5 does not move it: on, untripped, deaf to F5, reads still answered (the silent hang of bench 2026-11-25,
               recoverable only by Release + Enable)
     trip()    the stall guard fired: disabled, shaft free, 0x39 frozen, latched until 0x3D
@@ -30,6 +32,7 @@ class DriveLink:
     def __init__(self, leg: int, log: Record, drive):
         object.__setattr__(self, "_d", drive)
         self.leg, self.log, self.mute, self.frozen_f5 = leg, log, False, False
+        self.supplied = True  # False: no supply reaches it (world.motor, the dark start): the frames it is sent are noted and change nothing (#522)
         self.powering = False  # between its supply coming on and its power-up's end (power_up, powered)
         self.count_off = 0.0  # rad: the 0x31 read's offset from the shaft that a 0x92 does not take away (turn: the firmware's whole-turn error)
 
@@ -42,7 +45,7 @@ class DriveLink:
         self.__dict__.update(d)
 
     def __setattr__(self, name, value) -> None:
-        if name in ("leg", "log", "mute", "frozen_f5", "count_off", "powering") or name.startswith("_"):
+        if name in ("leg", "log", "mute", "frozen_f5", "supplied", "count_off", "powering") or name.startswith("_"):
             object.__setattr__(self, name, value)
         else:
             setattr(self._d, name, value)
@@ -57,24 +60,28 @@ class DriveLink:
 
     def f5(self, t, target, speed_rpm, acc):
         self.log.append((t, self.leg, "f5", target, speed_rpm, acc))
-        if not self.frozen_f5:
+        if self.supplied and not self.frozen_f5:
             self._d.f5(t, target, speed_rpm, acc)
 
     def f3(self, t, on):
         self.log.append((t, self.leg, "f3", on))
-        self._d.f3(t, on)
+        if self.supplied:
+            self._d.f3(t, on)
 
     def f7(self, t):
         self.log.append((t, self.leg, "f7"))
-        self._d.f7(t)
+        if self.supplied:
+            self._d.f7(t)
 
     def zero(self, t):
         self.log.append((t, self.leg, "zero"))
-        self._d.zero(t)
+        if self.supplied:
+            self._d.zero(t)
 
     def clear(self, t):
         self.log.append((t, self.leg, "clear"))
-        self._d.clear(t)
+        if self.supplied:
+            self._d.clear(t)
 
     def request(self, t, fn):
         self.log.append((t, self.leg, "request"))

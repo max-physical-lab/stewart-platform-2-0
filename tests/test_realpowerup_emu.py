@@ -12,7 +12,6 @@ import time
 from types import SimpleNamespace
 from typing import Any, cast
 
-import numpy as np
 import psutil
 import pytest
 
@@ -20,6 +19,7 @@ from host.emu.process import EmuProcess
 from host.served import realpowerup
 from host.served.realpowerup import Powerup
 from host.served.realsession import Session
+from host.machine import mpwr
 from host.served.realtwin import Twin
 from host.session import machsel
 from tests.emufix import SCALE
@@ -27,7 +27,7 @@ from tests.realws import enable_at_rest
 
 pytestmark = pytest.mark.timing  # (a CPU-share and latency claim: oscar's clock, alone: #411)
 LOOKS = 24  # looks the session waits through before the power comes (each: a status read; the G474 reports the returns, #412)
-LATENCY_BOUND = 2.0  # link s from the power to a drivable session (the brief: ~1-2 s; the emulator runs at SCALE of wall time, the Powerup's period is wall)
+LATENCY_BOUND = 4.5  # link s from `power motor on` to a drivable session: the drives' power-up (bench 12-11: 3.1-3.2 s to their origins, host/emu/world.py UP_*) + the Powerup's period + a margin (#511: was 2.0 when a mute off was the supply)
 
 
 @pytest.fixture
@@ -56,8 +56,17 @@ def _emulator(s: Session) -> EmuProcess:
 
 
 def _power_on(s: Session) -> None:
-    for leg in range(6):
-        _emulator(s).command(f"fault {leg} mute off")  # (the supply comes: every drive answers again)
+    """The supply comes: the host's `power motor on` (the G474's switch closes, the drives power up each at its own time: #511, the bench's dark start)."""
+    end = time.monotonic() + 60
+    while True:  # (the G474 refuses an ON inside the off-dwell of its boot, FW_MPWR_DWELL_S: the operator's `power motor on` waits it out)
+        try:
+            with s.runner.lock:
+                s.machine.motor_power(mpwr.LEVEL["on"])
+            return
+        except ValueError as e:
+            if "off-dwell" not in str(e) or time.monotonic() > end:
+                raise
+            time.sleep(0.2)
 
 
 def _cost(p: psutil.Process) -> tuple[float, int]:
@@ -100,8 +109,8 @@ def _measure_the_wait(s: Session, twin: Twin, looks: list[float], capsys) -> Non
 
 
 def _power_returns(s: Session, twin: Twin, n_looks: int, capsys) -> None:
-    """The motor power comes: the next look finishes the open (same session, link and twin), the fault the silent legs left is settled to stopped, and
-    the operator's steps from there (Release, Enable) are as for any session."""
+    """The motor power comes: the next look finishes the open (same session, link and twin), the G474's own boot ends in off, and
+    the operator's Enable from there is as for any session."""
     built, link, session_id = twin.built, s.machine.link, id(s)
     on_at = time.monotonic()
     _power_on(s)
@@ -112,10 +121,8 @@ def _power_returns(s: Session, twin: Twin, n_looks: int, capsys) -> None:
     assert latency * SCALE + realpowerup.PERIOD < LATENCY_BOUND, latency  # (the G474's recovery is link time, the look's wait is the period)
     assert id(s) == session_id and s.machine.link is link and twin.built is built and s.machine.stats["reconnects"] == 0
     assert s.keeper is not None and s.keeper.thread is not None  # the open's remaining step is done: the keeper started with the reads
-    assert s.wait("stopped", 30), s.machine.status()  # (the fault the silent legs left is settled by the Stop the look sent: stopped, no fault)
+    assert s.wait("off", 30), s.machine.status()  # (the switch's own boot ends in off: no fault to settle, nothing to release, #511)
     assert s.machine.status().fault is None
-    s.drive_power("release")
-    assert s.wait("off", 30), s.machine.status()
     enable_at_rest(s)
     assert s.wait("on", 30), s.machine.status()
 
@@ -148,19 +155,16 @@ def test_the_looks_stop_with_the_companion_and_the_session_is_not_reopened_by_th
     assert not p.is_alive() and s.waiting is not None and realpowerup.PERIOD > 0
 
 
-def test_the_emulated_g474_reports_a_returned_drive_and_the_host_recovers_it_without_probing(waiting_session):
-    """#412: the G474 (the same C core the board runs) pings its silent legs and reports the drive that answers (Status.back); the host acts on the
-    report. No power command at all goes out while no drive is back (the old host rebooted six legs a look), the one drive that comes back is the one
-    reboot sent, and the others wait for theirs."""
+def test_the_host_asks_no_drive_while_dark_and_reboots_none_when_the_supply_comes(waiting_session):
+    """#412, #511: the G474 (the same C core the board runs) is dark until the host's `power motor on`. No power command at all goes out while no drive is
+    answering (the old host rebooted six legs a look); once the supply is on, the G474 boots every leg by itself and the host reboots none."""
     s, _ = waiting_session
     sent: list[tuple[str, int | None]] = []
-    reported: list[tuple[int, ...] | None] = []  # (Status.back as each reboot went out: the report the host acted on)
+
     real_power = s.machine.power
 
     def power(action, leg=None):
         sent.append((action, leg))
-        if action == "reboot":
-            reported.append(s.machine.status().back)
         return real_power(action, leg)
 
     s.machine.power = power
@@ -173,21 +177,11 @@ def test_the_emulated_g474_reports_a_returned_drive_and_the_host_recovers_it_wit
     p.start()
     try:
         assert _wait_for(lambda: len(looks) >= 8, 60) and sent == []  # (eight looks of an unpowered machine: nothing asked of any drive)
-        _emulator(s).command("fault 2 mute off")  # (leg 2's supply comes)
-        assert _wait_for(lambda: bool(sent), 60), s.machine.status()  # (the G474 reports it within a ping period of link time, the host acts)
-        assert sent == [("reboot", 2)] and reported == [(2,)] and s.waiting is not None  # (only the returned drive was asked; the others are still dark)
-        assert _wait_for(lambda: np.isfinite(s.machine.status().q[2]), 60), s.machine.status()  # (leg 2 reads again)
-        for leg in (0, 1, 3, 4, 5):
-            _emulator(s).command(f"fault {leg} mute off")
+        _power_on(s)  # (the supply comes: each drive answers at its own time, the G474 reports each as it does)
         assert _wait_for(lambda: s.waiting is None, 60), (s.waiting, s.machine.status())
-        assert sorted(leg for action, leg in sent if action == "reboot" and leg is not None) == [
-            0,
-            1,
-            2,
-            3,
-            4,
-            5,
-        ]  # (each leg rebooted once, when it was reported)
+        assert not any(action == "reboot" for action, _ in sent), (
+            sent
+        )  # (the switch boots every leg in the G474 by itself: nothing for the host to reboot, #511)
         assert {action for action, _ in sent} <= {"reboot", "stop", "release"}
     finally:
         p.stop()
