@@ -37,8 +37,8 @@ FIRMWARE = tuple(sorted({*(paths.FW_G474 / "core").glob("*.[ch]"), *(paths.FW_G4
 # The Python code the measurement runs: every repo module host/session/delivery.py imports, transitively (closure.imports: 127 files).
 # Its code is not a term: any edit in that closure (provenance, the space search, the plant) staled the measurement, 81 commits from
 # 12-01 to 12-03, each an hour's remeasure on felix, though none changed what it measures. VERSION is the code's term instead, as
-# SEARCH is the motion space's (space/space.py): tests/test_delivery_version.py pins (VERSION, the closure's code fingerprint), so an edit
-# there fails until its author bumps VERSION (the output changes: remeasure) or re-pins it (it does not).
+# SEARCH is the motion space's (space/space.py): tests/test_delivery_version.py pins (VERSION, what one seed and phase of it reads), so an edit
+# that moves the numbers fails there until its author bumps VERSION (remeasure) or pins the new ones (#742).
 DELIVERY = "host/session/delivery.py"
 VERSION = 1
 

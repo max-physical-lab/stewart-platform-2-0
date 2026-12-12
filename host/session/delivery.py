@@ -129,7 +129,7 @@ def ripple(phase: float | None, seed: int = 1) -> np.ndarray:
     return rip[fast] / w[fast]
 
 
-def _run(task: tuple) -> dict:
+def run_one(task: tuple) -> dict:
     seed, k = task
     with quiet_usb():
         r = ripple(k / PHASES, seed)
@@ -141,7 +141,7 @@ def measure(n: int = 1) -> dict:
     p, _ = load()
     kvkp = p["kv"] * p["kp"]
     with procpool.pool(n) as ex:
-        per = list(ex.map(_run, [(s, k) for s in SEEDS for k in range(PHASES)]))
+        per = list(ex.map(run_one, [(s, k) for s in SEEDS for k in range(PHASES)]))
     peak = max(x["max"] for x in per)
     return {
         "spread": 2 * peak / kvkp - 1 / RATE_INT,

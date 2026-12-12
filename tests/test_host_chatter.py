@@ -10,7 +10,7 @@ import numpy as np
 import pytest
 
 from hw.drive import DRIVE_TICK
-from host.session.delivery import OUT, PHASES, RATE_INT, SEEDS, _run
+from host.session.delivery import OUT, PHASES, RATE_INT, SEEDS, run_one
 from host.rules.dynamics import Dynamics
 from host.link.fwcfg import const
 from host.rules.plan import budget
@@ -22,7 +22,7 @@ def test_the_budget_carries_the_live_timings_measured_chatter(rig_json):
     worst = max(js["runs"], key=lambda r: r["max"])
     # the table is one sample of a band: the power-up gap is drawn from the enabled time (#576), so the same run gives 326.5 (the table, 12:00), 327.9 and
     # 319.2 on three codes of 12-12 (tests/test_delivery_version.py: VERSION kept); the reproduction is held to the band, the budget to the table exactly (#614)
-    assert _run((worst["seed"], round(worst["phase"] * PHASES)))["max"] == pytest.approx(worst["max"], rel=0.05)
+    assert run_one((worst["seed"], round(worst["phase"] * PHASES)))["max"] == pytest.approx(worst["max"], rel=0.05)
     dyn = Dynamics(rig_json)
     s, N = dyn.servo, dyn.drive["ratio"]
     peak = worst["max"]
