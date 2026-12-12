@@ -68,3 +68,22 @@ def test_enabling_never_moves_a_crank_by_the_trim(rig_json):
         sent = h.tick((i + 1) / h.rate, Status(np.zeros(6), raw, state="on"))
         assert np.abs(sent - raw).max() < np.radians(0.2)
     assert h.trim == pytest.approx(h.cal) and h.trim_dropped == 0  # a large calibrated zero is the frame's: kept, not judged a move
+
+
+def test_the_frame_says_the_trim_and_what_the_host_did_to_the_frame(rig_json):
+    """#627: a stuck machine could not be judged after the fact, the trim and its drop counter were in no frame. The block carries the
+    trim now (null: the machine's own frame), the ticks it was dropped, and the holds re-aimed after a loss."""
+    from types import SimpleNamespace
+
+    from host.session import hostframe
+
+    h = Host(rig_json)
+    raw = np.array([-1.0, 1, -1, 1, -1, 1]) * np.radians(45.0)
+    st = SimpleNamespace(state="off", drives=("off",) * 6, fault=None, clearable=False)
+    h.cal = np.radians(np.array([-9.5, -8.2, 4.1, 8.5, -3.5, 7.6]))
+    for i in range(int(5 * h.rate)):
+        h.tick((i + 1) / h.rate, Status(np.zeros(6), raw, state="off"))
+    b = hostframe.block(h, st)
+    assert b["trim"] == pytest.approx(h.cal.tolist()) and b["trimDropped"] == 0 and b["resynced"] == 0
+    h.trim, h.cal = None, None
+    assert hostframe.block(h, st)["trim"] is None

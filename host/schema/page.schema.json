@@ -488,6 +488,9 @@
         "lostCamera",
         "folded",
         "cancelled",
+        "trim",
+        "trimDropped",
+        "resynced",
         "target",
         "targetJoints",
         "move",
@@ -632,6 +635,21 @@
             "string",
             "null"
           ]
+        },
+        "trim": {
+          "description": "the encoders' zero error as the host holds it now (host/session/host.py trim; crank rad, 6; the angles sent are q - trim); null: the machine's own frame (no trim, or dropped).",
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "trimDropped": {
+          "description": "ticks whose trimmed angles closed on no pose near the setpoint: the trim was dropped and the host re-aimed at the pose its raw reads close on (host/session/host.py trim_dropped).",
+          "type": "integer"
+        },
+        "resynced": {
+          "description": "holds re-aimed where the machine was found again after a loss or a fault (host/session/host.py resynced).",
+          "type": "integer"
         },
         "move": {
           "description": "a Go's progress (host/served/realmove.py Go.state): 0..1 of its length T s.",
