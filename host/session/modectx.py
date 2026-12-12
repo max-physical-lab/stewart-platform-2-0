@@ -9,6 +9,9 @@ from typing import TYPE_CHECKING, Any, Protocol
 import numpy as np
 
 from control.estimator import KFSpec
+from core import paths
+from host.cal import imucal
+from host.cal.calstore import CalStore
 
 if TYPE_CHECKING:
     from control.balancer import ControlSpec
@@ -19,7 +22,8 @@ KF = KFSpec()  # the Balance filter's, the one definition
 @dataclass(frozen=True)
 class ModeContext:
     kind: str  # "emu" | "real"
-    home: np.ndarray  # the plant's home pose (mm, rad)
+    home: np.ndarray  # the plant's home pose (mm, deg)
+    level: np.ndarray  # the pose offset (mm, deg) that makes the plate level to gravity (level_pose)
     rig: dict
     ball_name: str
     ball: Any  # hw.ball.Ball: its k, radius
@@ -32,6 +36,11 @@ class ModeContext:
     planner: Any  # host/rules/dynamics.py Dynamics: plan_path's (the mode's own MjData: it plans on the tick)
     next_tick: Callable[[], float]  # the host's next tick time (an approach's t0)
     warm: Callable[[], None] | None  # what to compile before the mode runs (the sightline model), or None
+
+    @property
+    def base(self) -> np.ndarray:
+        """Home made level to gravity: where Balance works."""
+        return self.home + self.level
 
 
 def from_real(live, scale: float) -> ModeContext:
@@ -69,6 +78,7 @@ def from_real(live, scale: float) -> ModeContext:
     return ModeContext(
         kind="real",
         home=plant.home,
+        level=level_pose(),
         rig=rig,
         ball_name=ball_name,
         ball=ball,
@@ -86,11 +96,20 @@ def from_real(live, scale: float) -> ModeContext:
 
 def applied_fit():
     """The calibration's fitted parameters (host/rules/applied.py), or None when there is no calibration file to apply."""
-    from core import paths
     from host.rules.applied import Applied
 
     path = paths.calibration_path()
     return Applied.load(path) if path.exists() else None
+
+
+def level_pose() -> np.ndarray:
+    """The pose offset (mm, deg) that makes the plate level to gravity: the calibration's measured base level (host/cal/imucal.py trim_deg);
+    zeros where there is none."""
+    out, path = np.zeros(6), paths.calibration_path()
+    if path.exists():
+        st = CalStore(path)
+        out[3:5] = imucal.trim_deg(st.read(), st.history())
+    return out
 
 
 class TiltPlant(Protocol):

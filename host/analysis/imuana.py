@@ -217,6 +217,41 @@ def save_identity(doc: dict, source: str, calib: Path | None = None) -> str:
     return f"{store.path} rev {new.get('rev')}: imu from {source}: board {b['about_plate_x']:+.2f}° {b['about_plate_y']:+.2f}° {b['about_plate_z']:+.2f}° about the plate's x y z"
 
 
+def level(d: Path) -> dict:
+    """The base's level from a record's stills alone (imurec `level`): host/cal/imuid.py level_from_stills through the stored section's mount."""
+    from host.cal import geomstore as GS  # lazy: numba
+
+    hdr = json.loads((d / "header.json").read_text())
+    sec = hdr["store"].get(imucal.KEY)
+    if sec is None:
+        raise ValueError(f"no `{imucal.KEY}` section in the record's store: identify the mount first (imurec calibrate)")
+    cfg = next((c for c in map(IM.parse_cfg, hdr.get("cfg", [])) if c is not None), IM.Range(*hdr["range"]))
+    imu = load_imu(d, cfg)
+    t = D.host_times(imu["stamp"], imu["arrive"])
+    R, f, _, _ = hold_data(GS.ik(hdr["store"], rig_of()), d, imu, t, float(sec["gyro"]["tau_s"]), None, None)
+    return imuid.level_from_stills(R, f, np.asarray(sec["A"], float).reshape(3, 3), np.asarray(sec["accel"]["k"], float))
+
+
+def save_level(doc: dict, source: str, calib: Path | None = None) -> str:
+    """Store `level`'s result (no `why`) into the calibration file's `imu` section (actor ident:imu): the level and the accelerometer; the
+    mount and the gyro stay. What was written."""
+    if doc["why"]:
+        raise ValueError("the level did not pass its gate: " + "; ".join(doc["why"]))
+    store = CalStore(calib)
+
+    def put(d: dict) -> None:
+        sec = d[imucal.KEY]
+        sec["level_rad"] = np.radians(doc["level_deg"]).tolist()
+        sec["accel"] = {"k": doc["k"], "bias_g": doc["bias_g"]}
+        if "lean" in sec:
+            sec["lean"] |= {"base_level_deg": doc["level_deg"], "base_level_sd_deg": doc["level_sd_deg"]}
+        sec["level_source"], sec["at"] = source, time.strftime("%Y-%m-%dT%H:%M:%S")
+
+    new = store.update(imucal.ACTOR, f"imu base level from {source}", put, origin=origin_of(imucal.ACTOR))
+    x, y = doc["level_deg"]
+    return f"{store.path} rev {new.get('rev')}: base level {x:+.2f}° {y:+.2f}° (roll, pitch to command to be level) from {source}"
+
+
 def synthetic(secs: float) -> dict:
     """host/emu/imusim.py's record (its truth: the CAD's mount turned 2.7°, the lever arm 5.4 mm off) through the same identification."""
     from scipy.spatial.transform import Rotation

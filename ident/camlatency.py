@@ -33,13 +33,16 @@ from __future__ import annotations
 import argparse
 import sys
 import time
+import urllib.request
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Callable, Protocol
+from typing import Callable, Protocol, cast
 
 import numpy as np
+
+from core import owner, paths
 from core.rig import rig_of
-from core import owner
+from host.cal.calstore import CalStore
 from host.link.linkio import open_serial
 
 H7_S = 0.030
@@ -208,10 +211,7 @@ def of_video(d: Path, marks: list[tuple[float, float]]) -> Result:
 
 def lamp(hub: str, n: int, save: bool, dim: float = 0.2) -> Result:
     """`of_video` with the machine's lamp switched `dim` -> full `n` times while camd records (the module docstring)."""
-    import urllib.request
-
-    from core import paths
-    from host.client.api import Client
+    from host.client.api import Client  # lazy: defers aiohttp
 
     def camd(query: str) -> None:
         urllib.request.urlopen(urllib.request.Request(paths.url("camd") + query, method="POST"), timeout=10).close()
@@ -225,7 +225,7 @@ def lamp(hub: str, n: int, save: bool, dim: float = 0.2) -> Result:
             c.ask({"type": "light", "action": "set", "level": level})
             return t0, time.monotonic()
 
-        was = c.ask({"type": "light", "action": "get"})["level"]
+        was = cast("dict[str, float]", c.ask({"type": "light", "action": "get"}))["level"]
         camd(f"/record?name={name}&mode=video&seconds={min(n * 0.7 + 5, 120)}")
         try:
             time.sleep(1.0)
@@ -239,7 +239,6 @@ def lamp(hub: str, n: int, save: bool, dim: float = 0.2) -> Result:
             camd("/stop?mode=video")
     res = of_video(paths.board_dir() / name, marks)
     if save and not res.verdict.startswith("STOP"):
-        from host.cal.calstore import CalStore  # lazy: the store's writer only
 
         def fn(doc: dict) -> None:
             doc["latency"] = {"tau": res.tau_stamp, "tau_use": res.tau_stamp, "sd": res.se, "n": res.n, "method": "lamp", "at": time.time()}
@@ -262,9 +261,13 @@ def shake(dirs: list[Path]) -> dict:
     return {"taus": taus, "tau": float(np.mean(taus)), "sd": sd, "verdict": verdict(float(np.mean(taus)), sd if sd == sd else 0.0)}
 
 
-def main() -> int:
-    from vision import cli, fakes  # lazy: defers cv2/numba
-    from vision.sensor import VisionSensor  # lazy: defers cv2/numba
+def _code(v: str) -> int:
+    """The exit status of a verdict: 0 PASS, 2 STOP, 3 marginal."""
+    return 0 if v == "PASS" else 2 if v.startswith("STOP") else 3
+
+
+def _args() -> argparse.Namespace:
+    from vision import cli  # lazy: defers cv2/numba
 
     ap = argparse.ArgumentParser(description=(__doc__ or "").split("\n\n")[0])
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -283,17 +286,24 @@ def main() -> int:
     lp.add_argument("--save", action="store_true")
     s = sub.add_parser("shake")
     s.add_argument("dirs", nargs="+", type=Path)
-    a = ap.parse_args()
+    return ap.parse_args()
+
+
+def main() -> int:
+    from vision import cli, fakes  # lazy: defers cv2/numba
+    from vision.sensor import VisionSensor  # lazy: defers cv2/numba
+
+    a = _args()
     if a.cmd == "lamp":
         res = lamp(a.hub, a.n, a.save)
         print("\n".join(res.lines()))
-        return 0 if res.verdict == "PASS" else 2 if res.verdict.startswith("STOP") else 3
+        return _code(res.verdict)
     if a.cmd == "shake":
         r = shake(a.dirs)
         print(
             f"tau per dossier (ms): {[round(1e3 * t, 2) for t in r['taus']]}  mean {1e3 * r['tau']:.2f}  sd of repeats {1e3 * r['sd']:.2f}\nverdict: {r['verdict']}"
         )
-        return 0 if r["verdict"] == "PASS" else 2 if r["verdict"].startswith("STOP") else 3
+        return _code(r["verdict"])
     from hw.camera import Camera  # lazy: defers numba
 
     cam = Camera(rig_of())
@@ -319,7 +329,7 @@ def main() -> int:
         sensor.stop()
     print("\n".join(res.lines()))
     print("sensor:", {k: v for k, v in sensor.report().items() if k != "source"})
-    return 0 if res.verdict == "PASS" else 2 if res.verdict.startswith("STOP") else 3
+    return _code(res.verdict)
 
 
 if __name__ == "__main__":

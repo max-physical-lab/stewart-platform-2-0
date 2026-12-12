@@ -39,13 +39,25 @@ LOST = 0.5  # s without a sighting
 
 class Balance:
     def __init__(
-        self, policy: Policy, k: float, radius_mm: float, camera: Camera, kf: KFSpec = KF, lag: float = 0.0, log: bool = True, base=None, approach=None
+        self,
+        policy: Policy,
+        k: float,
+        radius_mm: float,
+        camera: Camera,
+        kf: KFSpec = KF,
+        lag: float = 0.0,
+        log: bool = True,
+        base=None,
+        approach=None,
+        level=None,
     ):
         """`base`: the pose it balances about (the live machine: home); `approach`
-        (plan, t0): a planned move there first (host/rules/plan.py), from host time t0."""
+        (plan, t0): a planned move there first (host/rules/plan.py), from host time t0; `level`: the offset in `base` that cancels the base's
+        lean against gravity, taken off the input model (a pose at `base` pushes the ball nowhere)."""
         self.policy, self.k, self.radius, self.cam, self.lag, self.log = policy, k, radius_mm, camera, lag, log
         self.base = np.zeros(6) if base is None else np.asarray(base, float)
         self.approach = approach
+        self.level = np.zeros(6) if level is None else np.asarray(level, float)
         self.kf = kf
         self.est = BallKF(k, kf)
         self.gate, self.size = BallGate(), BallSize(radius_mm)
@@ -82,7 +94,7 @@ class Balance:
     def _advance(self, t: float) -> None:
         """The filter to the tick's time t. A frame polled inside a tick can have been exposed after the tick took
         its time (the camera reads on its own thread): the filter is then past t already and stays there."""
-        self.est.predict(max(t, self.est.t), ball_accel(self.expected, self.k))
+        self.est.predict(max(t, self.est.t), ball_accel(self.expected - self.level, self.k))
 
     def _off(self, t: float) -> np.ndarray:
         assert self.ball is not None
@@ -97,7 +109,7 @@ class Balance:
         the pose the encoders read; lost: the last one there was).
         (host/session/host.py `frame` has clamped a stamp later than the arrival.)"""
         if f.t > self.est.t:
-            self.est.predict(f.t, ball_accel(host.setpoint, self.k))
+            self.est.predict(f.t, ball_accel(host.setpoint - self.level, self.k))
         if f.px is not None:
             R, x = host.belief(f.t)
             radius = self.size.radius(f.t, f.px, self.resting_radius(f, R, x))

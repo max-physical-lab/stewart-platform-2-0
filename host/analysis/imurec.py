@@ -17,6 +17,7 @@ clock.jsonl (mono, link t), holds.jsonl (one still per line), motions.jsonl (one
     SP2_STATE_DIR=~/sp2-state uv run python -m host.analysis.imurec record NAME [--hub real] [--holds 24] [--seed 1] [--plan]
     SP2_STATE_DIR=~/sp2-state uv run python -m host.analysis.imuana NAME
     SP2_STATE_DIR=~/sp2-state uv run python -m host.analysis.imurec calibrate NAME [--hub real]   # the system's own: record, identify, store, say the lean
+    SP2_STATE_DIR=~/sp2-state uv run python -m host.analysis.imurec level NAME [--hub real]       # ~1 min of stills: the base's level, stored (Balance reads it)
 
 Ends at home, then pose 0, then released; stopped early (a fault, a refusal), the drives are stopped and held."""
 
@@ -94,6 +95,17 @@ def plan(n: int, seed: int = 1, span=HOLD_SPAN) -> list[dict]:
     rng = np.random.default_rng(seed)
     h = home_pose()
     return [{"k": k, "home": k % HOME_EVERY == 0, "target": (h if k % HOME_EVERY == 0 else h + rng.uniform(-1, 1, 6) * span).tolist()} for k in range(n)]
+
+
+LEVEL_YAW, LEVEL_TILT = 18.0, 6.0  # deg: `level`'s holds turn the plate both ways (a bias turns with it, the base's level does not) and tilt it
+
+
+def level_rows() -> list[dict]:
+    """`level`'s holds: home and ±yaw twice (the halves that must agree), then each tilt both ways, then home."""
+    yaws = [(0.0, 0.0, y) for y in (0.0, LEVEL_YAW, -LEVEL_YAW)] * 2
+    tilts = [(LEVEL_TILT, 0.0, 0.0), (-LEVEL_TILT, 0.0, 0.0), (0.0, LEVEL_TILT, 0.0), (0.0, -LEVEL_TILT, 0.0)]
+    h = home_pose()
+    return [{"k": k, "home": not any(o), "target": (h + np.r_[0.0, 0.0, 0.0, o]).tolist()} for k, o in enumerate([*yaws, *tilts, (0.0, 0.0, 0.0)])]
 
 
 CALIBRATE_RUNS = 3  # `calibrate`'s runs: the run-to-run check (the gate wants two) with one to spare; ~3 min of motion
@@ -288,7 +300,10 @@ def motions(c, name: str, out: Path, todo: tuple = MOTIONS, camera: bool = False
 def _args() -> argparse.Namespace:
     ap = argparse.ArgumentParser(description=(__doc__ or "").split("\n\n")[0])
     ap.add_argument(
-        "step", choices=("record", "calibrate"), help="calibrate: record CALIBRATE_RUNS hop runs, identify the mount, and store it when it passes its gate"
+        "step",
+        choices=("record", "calibrate", "level"),
+        help="calibrate: record CALIBRATE_RUNS hop runs, identify the mount, store it when it passes its gate; level: stills alone (the ball may stay on "
+        "the plate), the base's level and the accelerometer's bias, stored when they pass their gate",
     )
     ap.add_argument("name")
     ap.add_argument("--hub", default="real")
@@ -337,13 +352,21 @@ def _close(c, ended: str) -> str:
     return ended
 
 
-def main() -> None:
-    a = _args()
+def _plan_of(a: argparse.Namespace) -> tuple[list[dict], tuple]:
+    """The step's holds and motions; sets what the step fixes (`calibrate` and `level` run without the camera)."""
+    if a.step == "level":
+        a.no_camera = True
+        return level_rows(), ()
     if a.step == "calibrate":  # (the hops design, the board off the camera: host/cal/imuid.py's identification needs the runs, not the holds)
         a.hops, a.no_camera = a.hops or CALIBRATE_RUNS * HOP_RUN, True
-    rows, todo = plan(a.holds, a.seed, WIDE_SPAN if a.wide else HOLD_SPAN), wide_motions() if a.wide else MOTIONS
     if a.hops:
-        rows, todo = [], hop_motions(a.hops, a.seed, a.pingpong)
+        return [], hop_motions(a.hops, a.seed, a.pingpong)
+    return plan(a.holds, a.seed, WIDE_SPAN if a.wide else HOLD_SPAN), wide_motions() if a.wide else MOTIONS
+
+
+def main() -> None:
+    a = _args()
+    rows, todo = _plan_of(a)
     if a.plan:
         json.dump({"holds": rows, "motions": todo}, sys.stdout, indent=1)
         return
@@ -385,8 +408,22 @@ def main() -> None:
         ended = _close(c, ended)
         (d / "link.json").write_text(json.dumps({"ended": ended}, indent=1))
         print(json.dumps({"ended": ended, "dir": str(d)}), flush=True)
-    if a.step == "calibrate" and ended.startswith("done"):
-        raise SystemExit(_identify(d))
+    after = {"calibrate": _identify, "level": _level}.get(a.step)
+    if after is not None and ended.startswith("done"):
+        raise SystemExit(after(d))
+
+
+def _level(d: Path) -> int:
+    """The record's stills through `imuana.level`; stored when they pass their gate. 0 stored, 1 not (the reasons are printed)."""
+    from . import imuana  # lazy: the analysis pulls numba
+
+    doc = imuana.level(d)
+    (d / "level.json").write_text(json.dumps(doc, indent=1))
+    print(json.dumps(doc), flush=True)
+    if doc["why"]:
+        return 1
+    print(imuana.save_level(doc, d.name), flush=True)
+    return 0
 
 
 def _identify(d: Path) -> int:

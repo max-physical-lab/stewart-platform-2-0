@@ -19,6 +19,8 @@ from host.safety import certify
 from host.served import realmodes, realscripts, routinerun
 from tests.helpers import routine_cmd
 
+CTX = SimpleNamespace(level=np.zeros(6))  # (the mode context these paths read: host/session/modectx.py)
+
 
 def _loaded() -> routinerun.Loaded:
     return routinerun.resolve(routine_cmd(params={"secs": 1.5, "taper": 0.5}))
@@ -131,7 +133,7 @@ def test_a_balance_way_home_is_planned_in_the_worker_and_said_as_balance(monkeyp
     import host.session.modectx as modectx
     import host.session.automodes as automodes
 
-    monkeypatch.setattr(modectx, "from_real", lambda live, scale: "ctx")
+    monkeypatch.setattr(modectx, "from_real", lambda live, scale: CTX)
     monkeypatch.setattr(automodes, "build", lambda ctx, mode, way: ("built", way))
     monkeypatch.setattr(automodes, "rebase", lambda mode, t: None)
     live.start_trial = lambda *a, **k: None
@@ -299,7 +301,7 @@ def test_a_balance_way_home_not_certified_in_time_is_refused_and_nothing_is_inst
     monkeypatch.setattr(realmodes, "TRIAL_MODES", ("balance",))
     import host.session.modectx as modectx
 
-    monkeypatch.setattr(modectx, "from_real", lambda live, scale: "ctx")
+    monkeypatch.setattr(modectx, "from_real", lambda live, scale: CTX)
     monkeypatch.setattr(realscripts, "LIMIT", 0.05)
     monkeypatch.setattr(certify, "GRACE", 0.05)
     with pytest.raises(ValueError, match="not certified: .* not run"):
@@ -343,7 +345,7 @@ def test_a_balance_start_that_fails_before_its_try_leaves_no_planning_watch(monk
     monkeypatch.setattr(realmodes, "TRIAL_MODES", ("balance",))
     import host.session.modectx as modectx
 
-    monkeypatch.setattr(modectx, "from_real", lambda live, scale: "ctx")
+    monkeypatch.setattr(modectx, "from_real", lambda live, scale: CTX)
     s.runner.lock = threading.Lock()
     with pytest.raises(RuntimeError):
         realmodes.start(live, "page", {"type": "mode", "mode": "balance"})

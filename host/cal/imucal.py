@@ -72,6 +72,17 @@ def plate_vertical(ik, up, q, guess=None) -> np.ndarray:
     return attitude(ik, q, guess).T @ up
 
 
+def trim_deg(doc: dict, history) -> np.ndarray:
+    """(roll, pitch) deg to command so that the plate is level to gravity: the stored section's `level_rad` (the true vertical in the encoders'
+    frame) while it is fresh (host/cal/imuid.py freshness: no later change of what it was measured through), else none."""
+    from . import imuid  # lazy: scipy
+
+    s = doc.get(KEY)
+    if not isinstance(s, dict) or imuid.freshness(history)["stale"]:
+        return np.zeros(2)
+    return np.degrees(np.asarray(s["level_rad"], float))
+
+
 def angle_deg(a, b) -> float:
     """deg between two unit vectors."""
     return float(np.degrees(np.arccos(np.clip(np.asarray(a) @ np.asarray(b), -1.0, 1.0))))

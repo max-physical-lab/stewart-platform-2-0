@@ -142,7 +142,7 @@ def start(live, page, msg: dict) -> None:
         rig = s.ready()[0].rig  # the twin's rig (the one the way home is planned on, as the session's own way_home plans it)
         try:
             walks = watch.worker = certify.planner(s.ready()[0].signature)
-            way = s.way_home(lambda start, target, r: ask(walks, "plan_home", start, target, r, rig, watch=watch))
+            way = s.way_home(lambda start, home, r: ask(walks, "plan_home", start, home + ctx.level, r, rig, watch=watch))
         except CertifyTimeout as e:  # (the certify worker said nothing for CERTIFY_S: refused, nothing installed)
             raise ValueError(
                 f"mode {p.request.mode}: its way home was not certified: the certify worker said nothing for {CERTIFY_S:g} s (stuck): not run"
@@ -162,7 +162,7 @@ def start(live, page, msg: dict) -> None:
             except Exception:  # the Balance is installed: it never drives without its trial (its watchdog only holds a started one)
                 live.hold()
                 raise
-        s.log.add("mode", mode=p.request.mode, stage=p.stage, scale=p.scale)
+        s.log.add("mode", mode=p.request.mode, stage=p.stage, scale=p.scale, level=ctx.level[3:5].tolist())
         if p.request.at is not None:  # (as realtarget.target logs it: bench/ballrun.py reads the returns from these)
             s.log.add("target", x=p.request.at[0], y=p.request.at[1])
     finally:

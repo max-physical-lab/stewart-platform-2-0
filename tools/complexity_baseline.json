@@ -116,7 +116,7 @@
   "stmts": 60
  },
  "host/session/modegate.py::missing": {
-  "cc": 29,
+  "cc": 27,
   "stmts": 0
  },
  "host/session/policy.py::admit_common": {
@@ -154,10 +154,6 @@
  "ident/bringup.py::main": {
   "cc": 17,
   "stmts": 53
- },
- "ident/camlatency.py::main": {
-  "cc": 16,
-  "stmts": 0
  },
  "ident/geomstudy/jumps.py::jumps": {
   "cc": 20,

@@ -4,9 +4,11 @@ answer when the cone cannot be read, and the certified cap is scaled."""
 from types import SimpleNamespace
 from typing import Any
 
+import numpy as np
 import pytest
 
 from host.session import modectx
+from host.session.modes import Balance
 
 
 def _plant(**attrs: object) -> Any:  # a test double: duck-typed (the tilt cap's plant)
@@ -95,3 +97,16 @@ def test_from_real_takes_the_measured_camera_noise_into_the_balance_filter(monke
     assert measured.meas_mm == 0.7 and measured == KFSpec(meas_mm=0.7)  # the measured noise, the filter's other terms as they are
     _fake_applied(monkeypatch, lambda: SimpleNamespace(camera=lambda c: c, lag=lambda d: d, kf_noise=lambda c: None))
     assert modectx.from_real(live, 1.0).kf == modectx.KF  # not measured: the nominal filter
+
+
+def test_balance_takes_the_level_off_the_filters_input():
+    """A plate at the level home pushes the ball nowhere (#784): the base's lean is in `base` and off the input model."""
+    level = np.array([0.0, 0.0, 0.0, 0.4, -1.6, 0.0])
+    base = np.array([0.0, 0.0, 32.5, 0.0, 0.0, 0.0]) + level
+    mode = Balance(lambda t, est: np.zeros(6), 0.55, 33.5, camera=None, base=base, level=level, log=False)  # pyright: ignore[reportArgumentType] — no frame here
+    seen: list = []
+    mode.est.predict = lambda t, u: seen.append(np.asarray(u, float))  # pyright: ignore[reportAttributeAccessIssue]
+    host = SimpleNamespace(setpoint=base.copy())
+    for t in (0.0, 0.005):
+        assert np.allclose(mode.pose(t, host), base)
+    assert np.allclose(seen, 0.0)

@@ -4,6 +4,8 @@ mount. And the section it stores (host/cal/imucal.py section_of_identity)."""
 
 from __future__ import annotations
 
+from types import SimpleNamespace
+
 import numpy as np
 import pytest
 from scipy.spatial.transform import Rotation
@@ -118,3 +120,27 @@ def test_a_passed_identification_is_stored_by_its_one_writer_and_status_reads_th
     got = imuid.summary(sec, A_cad)
     want = np.degrees(A_cad @ np.radians(TURN_DEG))
     assert got["board_deg"] == pytest.approx(want, abs=0.25) and got["board_sd_deg"] == sec["lean"]["board_sd_deg"] and got["runs"] == 3
+
+
+def test_stills_that_yaw_the_plate_give_the_bases_level_and_not_the_bias():
+    """`level_from_stills` (imurec `level`): level holds at ±18° yaw and ±6° tilts, the mount and sensitivity given; the bias turns with the
+    plate and the base's level does not."""
+    A, k = np.eye(3), np.array([1.01, 0.99, 1.02])
+    level, bias = np.radians([0.4, -1.6]), np.array([0.02, -0.015, 0.14])
+    turns = [(0, 0, 0), (0, 0, 18), (0, 0, -18)] * 2 + [(6, 0, 0), (-6, 0, 0), (0, 6, 0), (0, -6, 0), (0, 0, 0)]
+    R = np.array([Rotation.from_euler("ZYX", [y, p, r], degrees=True).as_matrix() for r, p, y in turns])
+    up = np.einsum("nji,j->ni", R, Rotation.from_rotvec([*level, 0.0]).apply(D.EZ))
+    f = k * (up @ A) + bias + np.random.default_rng(1).normal(0.0, 3e-4, (len(R), 3))
+    doc = imuid.level_from_stills(R, f, A, k)
+    assert doc["why"] == []
+    assert np.allclose(doc["level_deg"], np.degrees(level), atol=0.05)
+    assert np.allclose(doc["bias_g"], bias, atol=2e-3)
+    assert imuid.level_from_stills(R[:3], f[:3], A, k)["why"]  # too few
+
+
+def test_the_level_is_applied_only_while_nothing_it_was_measured_through_has_changed():
+    doc = {imucal.KEY: {"level_rad": np.radians([0.4, -1.6]).tolist()}}
+    history = [SimpleNamespace(rev=1, actor="ident:imu", keys=("imu",))]
+    assert np.allclose(imucal.trim_deg(doc, history), [0.4, -1.6])
+    assert np.allclose(imucal.trim_deg(doc, [*history, SimpleNamespace(rev=2, actor="vision:zero", keys=("zero",))]), 0.0)
+    assert np.allclose(imucal.trim_deg({}, history), 0.0)
