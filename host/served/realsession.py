@@ -47,6 +47,7 @@ from . import realreprobe, realturn
 from .realreprobe import Waiting
 from .realtwin import Twin
 from core.rig import rig_of  # (core/rig.py: the same read the deploy check gates with, host/tools/preflight.py)
+from hw.ball import BALLS
 from .realsensor import open_sensor
 from host.session.brake import stop_mode
 from host import jsonlog
@@ -326,7 +327,15 @@ class Session:
     def _attach(self, camera: str, fd: int | None) -> None:
         """The camera on the tick, once the link and the tick are up (its I/O may take seconds): attached under the lock."""
 
-        sensor = open_sensor(camera, rig_of(), self.clock.now, fd=fd, theta=lambda: self.host.sync.theta)
+        sensor = open_sensor(
+            camera,
+            rig_of(),
+            self.clock.now,
+            fd=fd,
+            theta=lambda: self.host.sync.theta,
+            applied=self.applied,
+            ball_radius_mm=BALLS[self.ball].radius_mm,
+        )
         with self.runner.lock:
             self.runner.sensor = sensor
 

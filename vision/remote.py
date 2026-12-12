@@ -3,7 +3,8 @@ stop, wait, report, stamp), with the detection done in camd: the host receives o
 
 Why detections and not frames: 147 MB/s of gray frames at 120 fps would cost the host more to copy than to detect, and
 the detector on the host would take the GIL from the 800 Hz tick (host/served/realrun.py). The prior stays with the detector (it is
-VisionSensor's, inside camd). Decoys need the host's pose, so only bright balls are supported here.
+VisionSensor's, inside camd). Decoys need the host's pose, so this sensor has none: a dark ball is told from the room by its size
+(vision/cli.py ball_gate).
 
 `python -m vision.remote --probe SECONDS` prints this sensor's report for SECONDS (the bring-up's latency measurement).
 """
@@ -47,8 +48,6 @@ class RemoteSensor:
         queue_max: int = 16,
         dead_after: float = 0.5,
     ):
-        if spec.polarity != "bright":
-            raise ValueError("decoys need the host pose, which this sensor does not have: use polarity 'bright' (dark and either are not supported here)")
         self.clock, self.px_map, self.stamp_lag = clock or time.monotonic, px_map, stamp_lag
         self.anchor, self.last_t = Anchor(), -np.inf
         self.queue: deque[Frame] = deque(maxlen=queue_max)

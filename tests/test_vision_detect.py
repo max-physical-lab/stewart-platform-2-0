@@ -6,7 +6,8 @@ import pytest
 
 from kin.crank import pose_rotation
 from vision import ellipse, markers, synth
-from vision.detect import Detector, DetectorSpec
+from vision.cli import ball_gate
+from vision.detect import HOUGH_D, Detector, DetectorSpec
 from vision.validate import Case, camera, scene
 
 
@@ -98,6 +99,16 @@ def test_a_dark_ball_needs_the_markers_as_decoys(cam):
     assert any(r is None or np.hypot(*(r.px - px)) > 5 for r, px, _ in blind)  # a printed dot is as round and as dark as it
     told = detect_all(cam, im, spec, decoys=True, cases=cs)
     assert all(r is not None and np.hypot(*(r.px - px)) < 0.5 for r, px, _ in told)
+
+
+@pytest.mark.parametrize("polarity", ["dark", "bright"])
+def test_a_ball_as_big_as_a_tennis_ball_is_acquired_whatever_its_shade(cam, polarity):
+    """A tennis ball is ~300 px wide on REAL, dark against the ceiling: past the top-hat seeds, found by its circle."""
+    cs = [Case((0.0, 0.0), 33.5), Case((45.0, -30.0), 33.5)]
+    gate = ball_gate(cam, 33.5)
+    assert gate["d_min"] >= HOUGH_D  # this ball takes the circle seeds
+    res = detect_all(cam, synth.Imaging(polarity=polarity, markers=False, glare=False), DetectorSpec(**gate), cases=cs, radius=33.5)
+    assert all(r is not None and np.hypot(*(r.px - px)) < 1.0 and abs(r.d_px - d) < 0.02 * d for r, px, d in res)
 
 
 def test_no_ball_is_no_detection_even_with_glare_and_markers(cam):

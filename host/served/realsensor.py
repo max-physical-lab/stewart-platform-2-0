@@ -19,6 +19,7 @@ from typing import TYPE_CHECKING
 if TYPE_CHECKING:
     from hw.camera import Camera
     from hw.camera import Frame
+    from host.rules.applied import Applied
 
 STALE_S = 0.25  # link s without a frame: the camera has stopped (readiness `camera`)
 
@@ -93,10 +94,20 @@ def _emu_sensor(spec: str, rig: dict, fd: int, theta: Callable[[], float], clock
 
 
 def open_sensor(
-    spec: str, rig: dict, clock: Callable[[], float], *, fd: int | None = None, theta: Callable[[], float] | None = None, options: dict | None = None
+    spec: str,
+    rig: dict,
+    clock: Callable[[], float],
+    *,
+    fd: int | None = None,
+    theta: Callable[[], float] | None = None,
+    options: dict | None = None,
+    applied: Applied | None = None,
+    ball_radius_mm: float | None = None,
 ) -> RealSensor | None:
     """`none` → None; `emu` → EmuCam on the pipe `fd` (theta: the host's G474 ClockModel theta); `usb:<i>` | `video:<file>` → the
-    VisionSensor (vision/cli.py, `options` its keys) on the host's clock. `rig`: the rig's dict (the camera's model). Else refused there."""
+    VisionSensor (vision/cli.py, `options` its keys) on the host's clock. `rig`: the rig's dict (the camera's model). Else refused there.
+    A real camera: `applied` (the calibration's camera and lens) is the model its pixels are read with, `ball_radius_mm` gates the
+    detector to that ball's size (vision/cli.py ball_gate)."""
     if spec == "none":
         return None
     if spec in ("emu", "emu-marks"):
@@ -105,7 +116,13 @@ def open_sensor(
         return _emu_sensor(spec, rig, fd, theta, clock)
     from hw.camera import Camera  # the simulator's camera model (hw/camera.py), on the camera's own path only  # lazy: defers numba
 
-    cam = Camera(rig)
     from vision import cli  # a video or UVC source loads OpenCV; a camera-less session does not  # lazy: defers cv2/numba
 
-    return RealSensor(cli.sensor(spec, cam, clock=clock, **(options or {})), cam, clock)
+    cam, px_map = Camera(rig), None
+    if applied is not None:
+        cam = applied.camera(cam)
+        if cli.parse(spec)[0] == "camd":
+            to_model = applied.pixel_map(cam)
+            px_map = lambda px: to_model(px).reshape(-1)  # (one pixel in, one out)
+    gate = {} if ball_radius_mm is None else cli.ball_gate(cam, ball_radius_mm)
+    return RealSensor(cli.sensor(spec, cam, clock=clock, px_map=px_map, **{**gate, **(options or {})}), cam, clock)

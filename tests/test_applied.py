@@ -142,3 +142,17 @@ def test_a_flat_calibration_applies_nothing(tmp_path):
     p = tmp_path / "calibration.json"
     p.write_text(json.dumps({"version": 1, "legmap": [1, 2, 3, 4, 5, 6], "sign": [1] * 6, "turns": [0] * 6, "zero": [0.0] * 6}))
     assert Applied.load(p) == Applied()
+
+
+def test_a_flat_calibration_applies_its_boards_camera_and_lens(tmp_path, rig_json):
+    """The hubs' store has no steps: Balance still sees with the board-fitted camera (REAL's is 240° off the CAD's about its axis)."""
+    cam0 = Camera(rig_json)
+    lens = Intrinsics(cam0.K, np.zeros(5), (cam0.w, cam0.h), 0.2, 40, True).to_json()
+    model = {"cam": [-0.1, -1.5, -1.0, -2.1, 3.2, -240.0], "board": [0.0, 0.0, -120.0, 0.0], "rms_px": 0.5, "stills": 38, "rod_mm": [0.0] * 6}
+    p = tmp_path / "calibration.json"
+    p.write_text(json.dumps({"version": 1, "zero": [0.0] * 6, "board": {"model": model}, "lens": lens}))
+    ap = Applied.load(p)
+    pt = np.array([20.0, 10.0, cam0.center[2] + cam0.plate_top + 33.5])
+    assert ap.model == model and np.hypot(*(ap.camera(cam0).project(pt, np.eye(3)) - cam0.project(pt, np.eye(3)))) > 100
+    p.write_text(json.dumps({"version": 1, "board": {"model": {**model, "stale": "x"}}, "lens": lens}))
+    assert Applied.load(p).model is None

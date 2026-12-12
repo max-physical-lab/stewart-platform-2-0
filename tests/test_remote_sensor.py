@@ -1,5 +1,5 @@
 """vision/remote.py: RemoteSensor against a fake camd socket (no camera): frames in order with camd's stamp, a dead camd raises at the
-next update, bright only, the px map, and a clock jump re-anchors (the shared Anchor)."""
+next update, the px map, and a clock jump re-anchors (the shared Anchor)."""
 
 from itertools import pairwise
 import json
@@ -95,11 +95,6 @@ def test_a_silent_camd_is_dead_after_the_line_timeout():
             time.sleep(0.02)
             assert time.monotonic() - start < 1.5
     s.stop()
-
-
-def test_dark_polarity_refused():
-    with pytest.raises(ValueError, match="decoys need the host pose"):
-        RemoteSensor("/nonexistent.sock", DetectorSpec(polarity="dark"), 650.0, 1280, 960)
 
 
 def test_px_map_applied():

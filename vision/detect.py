@@ -42,6 +42,11 @@ class DetectorSpec:
     edge_bias: float = 0.0  # px, outward per edge: added to the fitted outline (what a bench measurement of a ball of known size gives)
 
 
+HOUGH_D = 96.0  # px: a spec whose smallest ball is at least this acquires by Hough circles. The hat filters need a background that is
+# flat across a kernel wider than the ball; a tennis ball near the lens (300 px) against a ceiling panel and a wall gave no seed at all
+# (REAL 2026-12-12), Hough on the frame decimated to d_min ≈ 16 px found it in 0.6 ms.
+
+
 @dataclass(frozen=True)
 class Detection:
     px: np.ndarray  # (2,) the sphere's center, model pixels (what Camera.project returns)
@@ -104,6 +109,8 @@ class Detector:
 
     def _seeds(self, gray: np.ndarray, pol: str, decoys: np.ndarray | None = None) -> list[tuple[float, float, float]]:
         """(x, y, d) in OpenCV pixels of round ball-sized blobs, roundest and biggest first."""
+        if self.spec.d_min >= HOUGH_D:
+            return self._circles(gray)
         s, sp = self.spec.scale, self.spec
         small = cv2.resize(gray, None, fx=1 / s, fy=1 / s, interpolation=cv2.INTER_AREA) if s > 1 else gray
         k = cv2.getStructuringElement(cv2.MORPH_RECT, (_odd(sp.d_max * 1.1 / s),) * 2)
@@ -127,6 +134,25 @@ class Detector:
             out.append((fill * area, (cen[i, 0] + 0.5) * s - 0.5, (cen[i, 1] + 0.5) * s - 0.5, max(d, sp.d_min)))
         out.sort(reverse=True)
         return [(x, y, d) for _, x, y, d in out[: sp.max_seeds]]
+
+    def _circles(self, gray: np.ndarray) -> list[tuple[float, float, float]]:
+        """`_seeds` for a large ball: Hough circles (by gradient direction, so either polarity) on the decimated frame, strongest first."""
+        sp = self.spec
+        s = max(1, round(sp.d_min / 16))
+        small = cv2.GaussianBlur(cv2.resize(gray, None, fx=1 / s, fy=1 / s, interpolation=cv2.INTER_AREA), (5, 5), 1)
+        found = cv2.HoughCircles(
+            small,
+            cv2.HOUGH_GRADIENT_ALT,
+            dp=1.5,
+            minDist=sp.d_min / s / 2,
+            param1=100,
+            param2=0.6,
+            minRadius=int(sp.d_min / 2 / s),
+            maxRadius=int(np.ceil(sp.d_max / 2 / s)),
+        )
+        if found is None:
+            return []
+        return [((float(x) + 0.5) * s - 0.5, (float(y) + 0.5) * s - 0.5, 2 * float(r) * s) for x, y, r in found[0][: sp.max_seeds]]
 
     def _refine(self, gray: np.ndarray, cx: float, cy: float, d0: float, pol: str, mode: str, tol: float) -> Detection | None:
         sp = self.spec

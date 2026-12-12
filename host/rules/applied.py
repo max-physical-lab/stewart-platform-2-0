@@ -68,8 +68,8 @@ class Applied:
             path = Path(path)
             if not path.exists():
                 return cls()
-            if (kind := _kind(path)) is None:  # a flat file (the hubs' store: host/link/calmodel.py's, no bring-up steps): its identification only
-                ap = cls(geom=_geom_of(json.loads(path.read_text())))
+            if (kind := _kind(path)) is None:  # a flat file (the hubs' store: host/link/calmodel.py's, no bring-up steps)
+                ap = cls._flat(json.loads(path.read_text()))
                 if log is not None:
                     log.add("applied", text=ap.describe())
                 return ap
@@ -78,6 +78,16 @@ class Applied:
         if log is not None:
             log.add("applied", text=ap.describe())
         return ap
+
+    @classmethod
+    def _flat(cls, doc: dict) -> Applied:
+        """A flat store: its identification, and its camera: the board's model with its lens, the camera the vision judge reads the same
+        store with (host/calrun/skipwatch.py Model.from_store). Without it Balance read the ball with the CAD's camera, 240 deg off about
+        its axis on REAL (2026-12-12)."""
+        model = (doc.get("board") or {}).get("model")
+        lens = doc.get("lens")
+        ok = isinstance(model, dict) and isinstance(lens, dict) and not model.get("stale") and not model.get("twin_suspect")
+        return cls(geom=_geom_of(doc), model=model if ok else None, lens=lens if ok else None)
 
     @classmethod
     def _from(cls, f) -> Applied:

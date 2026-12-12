@@ -18,6 +18,7 @@ REGISTRY: dict[str, str] = {
     "SP2_BACKUP_RSYNC_OPTS": "extra options for the rsync in deploy/backup.sh",
     "SP2_CALIBRATION": "calibration file path (default <state>/calibration.json); tests override it (core/paths.py)",
     "SP2_CAL_HUB": "pid of the hub that started a calibration job; set by host/calrun/caljobs.py, read by host/cal/calstore.py",
+    "SP2_BALL": "Balance's ball on a hub (golf, tennis, ...: hw/ball.py BALLS); unset: golf (deploy/hooks/launch.sh -> host.server --ball)",
     "SP2_CAMERA": "camera source a hub takes: none, emu, usb:<i>, video:<f> (deploy/sp2-host.sh -> host.server --camera)",
     "SP2_CLOUD_ALERT_EMAIL": "address the cloud spend guard's budget action notifies; required by deploy/cloud/up.sh, no default (deploy/cloud/up.sh)",
     "SP2_CLOUD_CREDIT_BALANCE_USD": "AWS credit balance left in USD that the cloud spend guard protects; required at deploy, no default (deploy/cloud/up.sh)",
