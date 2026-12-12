@@ -69,7 +69,9 @@ def test_corners_that_place_the_plate_where_no_leg_reaches_give_no_pose(rig_json
     m = SW.Model.from_store(_doc(rig_json), rig_json)
     assert m.flats is not None
     truth = m.flats[0]
-    pose = truth.ik.forward(np.radians([-10.0, 2.0, -15.0, 3.0, -2.0, 1.0])) + np.array([0.0, 0.0, 0.0, 0.0, 0.0, 120.0])  # (a plate turned a flat's 120° about its axis)
+    pose = truth.ik.forward(np.radians([-10.0, 2.0, -15.0, 3.0, -2.0, 1.0])) + np.array(
+        [0.0, 0.0, 0.0, 0.0, 0.0, 120.0]
+    )  # (a plate turned a flat's 120° about its axis)
     assert not truth.ik.reach(pose)[1].all()  # (the premise: the legs cannot reach it)
     ids = np.flatnonzero(BOARD.usable())
     px = pixels(pose, truth.cam, truth.L[ids])

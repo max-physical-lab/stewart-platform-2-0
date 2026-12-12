@@ -83,3 +83,22 @@ def test_a_run_packed_for_the_child_comes_back_as_it_was():
     assert len(back.frame_px) == len(run.frame_px)
     for a, b in zip(run.frame_px, back.frame_px, strict=True):
         assert (a is None and b is None) or (a is not None and b is not None and a.dtype == b.dtype and np.array_equal(a, b, equal_nan=True))
+
+
+LEGS_EXPORT = """import sys
+from pathlib import Path
+from host.served import tape_export
+res = tape_export.export(Path(sys.argv[1]), Path(sys.argv[2]))
+print(res["kind"], sorted(m for m in ("mujoco", "aiohttp") if m in sys.modules))
+"""
+
+
+def test_a_legs_run_export_loads_neither_the_simulator_nor_the_server(tmp_path):
+    """The legs-run branch of the export (`legs_doc` builds the home joints with `Aim`) in a fresh interpreter: it must stay as light as the script-run branch (#621)."""
+    from tests.test_tape_export import legs_tape0
+
+    src = legs_tape0(tmp_path / "legs.jsonl")
+    args = [sys.executable, "-c", LEGS_EXPORT, str(src), str(tmp_path / "runs")]
+    out = subprocess.run(args, cwd=ROOT, capture_output=True, text=True, timeout=300)
+    assert out.returncode == 0, out.stderr[-2000:]
+    assert out.stdout.split("\n")[-2] == "legs-run []", out.stdout

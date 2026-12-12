@@ -40,7 +40,7 @@ LEGACY_HEADER = {
 FIX = Path(__file__).resolve().parent / "fixtures" / "legs_realrun.jsonl.gz"
 
 
-def _legs_tape0(path: Path) -> Path:
+def legs_tape0(path: Path) -> Path:
     """The real legs fixture (a tape/0 file) with each tick's encoder read added: r_deg = to_crank(theta_read) − zero (the map inverted)."""
     lines = [json.loads(x) for x in gzip.open(FIX, "rt") if x.strip()]
     zero = np.array(lines[0]["zero_deg"], float)
@@ -55,8 +55,8 @@ def _legs_tape0(path: Path) -> Path:
     return path
 
 
-def test_legs_tape0_exports_valid_doc(tmp_path):
-    src = _legs_tape0(tmp_path / "legs.jsonl")
+def testlegs_tape0_exports_valid_doc(tmp_path):
+    src = legs_tape0(tmp_path / "legs.jsonl")
     res = tape_export.export(src, tmp_path / "runs")
     assert res["kind"] == "legs-run" and res["problems"] == [] and res["samples"] > 2000
     doc = json.loads(Path(res["path"]).read_text())
@@ -66,7 +66,7 @@ def test_legs_tape0_exports_valid_doc(tmp_path):
 
 
 def test_g_e1_flags_an_unverified_mapping(tmp_path):
-    src = _legs_tape0(tmp_path / "legs.jsonl")
+    src = legs_tape0(tmp_path / "legs.jsonl")
     lines = [json.loads(x) for x in open(src)]
     for d in lines:
         if d["kind"] == "tick":

@@ -88,3 +88,16 @@ def test_the_visionwork_child_judges_reads_without_an_fk_pose(rig_json, judge_do
     row = VisionWork(rig_json).judge(None, "unused.json", still, doc)
     assert row["bad"] == list(range(6)) and np.allclose(row["e_deg"], -np.degrees(turns), atol=0.5)
     assert row["plate"] is not None and np.abs(np.asarray(row["plate"]) - pose)[:3].max() < 1.5
+
+
+def test_a_leg_with_no_read_still_gets_the_cameras_pose_and_the_other_legs_their_turns(rig_json, judge_doc):
+    """q holds NaN for a leg that gave no read: the camera alone places the plate (the finite check in `_starts`), so the pose is the truth's, the legs with reads keep their error, the silent one's is NaN."""
+    cam, doc = judge_doc
+    pose, ik, model = POSES["off home"], CrankIK(rig_json), GeomModel(doc, rig_json)
+    q, frame = ik.reach(pose)[0], _emu_frame(cam, pose, seed=2)
+    reads = q.copy()
+    reads[2] = np.nan
+    e, rms, seen = model.judge(reads, frame.ids, frame.marks)
+    assert np.isnan(e[2]) and np.isfinite(np.delete(e, 2)).all()
+    assert np.allclose(np.delete(e, 2), 0.0, atol=0.5) and rms <= 2 * NOISE_PX
+    assert np.abs(seen - pose)[:3].max() < 1.5
