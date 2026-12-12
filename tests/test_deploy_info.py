@@ -7,7 +7,7 @@ from types import SimpleNamespace
 import pytest
 from aiohttp.test_utils import TestClient, TestServer
 
-from host.tools import deployinfo
+from host.tools import deployinfo, footprint
 from source import provenance
 from host.session import machsel
 from host.server import make_app
@@ -128,6 +128,20 @@ def test_api_deploy_emu_reports_power_off():
     run(go())
 
 
+def test_a_sibling_reads_this_hubs_tree_from_api_deploy_as_the_watch_does(monkeypatch, tmp_path):
+    """The watch's sum is only as good as the one number it reads from the sibling: footprint.peer_total on a real /api/deploy answer."""
+    monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path))
+
+    async def go():
+        async with TestClient(TestServer(make_app())) as c:
+            origin = f"http://{c.server.host}:{c.server.port}"
+            mine = (await (await c.get("/api/deploy")).json())["footprint"]["total_mb"]
+            got = await asyncio.get_running_loop().run_in_executor(None, footprint.peer_total, origin)
+            assert got is not None and got == pytest.approx(mine, abs=50) and got > 0
+
+    asyncio.run(go())
+
+
 def test_api_deploy_serves_the_hubs_process_tree_and_runs_its_watch(monkeypatch, tmp_path):
     monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path))
 
@@ -135,7 +149,7 @@ def test_api_deploy_serves_the_hubs_process_tree_and_runs_its_watch(monkeypatch,
         async with TestClient(TestServer(make_app())) as c:
             d = await (await c.get("/api/deploy")).json()
             fp = d["footprint"]
-            assert fp["processes"][0]["role"] == "hub" and fp["total_mb"] > 0 and fp["ceiling_mb"] > fp["budget_mb"] and fp["over"] is False
+            assert fp["processes"][0]["role"] == "hub" and fp["total_mb"] > 0  # (a tree is served alone: the limits are the hubs' together, the watch's)
             assert d["schema"] == "sp2.deploy/1" and "uptime_s" in d  # (the hwc facts are all still there)
 
     asyncio.run(go())

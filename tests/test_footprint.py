@@ -9,14 +9,15 @@ import pytest
 
 from host.base import worker
 from host.tools import footprint
-from host.tools.footprint import CEILING_MB, HUB_BUDGET_MB, REARM, Watch
+from host.tools.footprint import REARM, Watch
 from tests.waiting import holds_within
 
 CHILD = "import sys, time; b = bytearray(200 << 20); b[::4096] = b'x' * len(b[::4096]); print('up', flush=True); time.sleep(60)"
 
 
-def test_the_budget_is_the_users_split_and_the_ceiling_adds_only_the_lazy_workers():
-    assert footprint.BUDGET_MB == 1000 and footprint.HEAVY_MB == 1500 and HUB_BUDGET_MB == 500 and CEILING_MB == 750
+def test_the_limits_are_the_users_for_the_two_hubs_together_and_there_is_no_per_hub_share():
+    assert footprint.BUDGET_MB == 1000 and footprint.HEAVY_MB == 1500
+    assert not hasattr(footprint, "CEILING_MB") and not hasattr(footprint, "HUB_BUDGET_MB")  # (halves of the limits were no one's number: #621)
 
 
 def test_the_rusage_struct_is_the_systems():
@@ -34,7 +35,8 @@ def test_a_childs_footprint_is_read_with_its_role(monkeypatch):
         rows = {r["pid"]: r for r in s["processes"]}
         assert rows[psutil.Process().pid]["role"] == "hub" and rows[p.pid]["role"] == "worker x.y:Z"
         assert rows[p.pid]["mb"] >= 190  # (the 200 MB it touched: the system's own number for a process this one may not task_for_pid)
-        assert s["total_mb"] == pytest.approx(sum(r["mb"] for r in s["processes"]), abs=0.2) and s["over"] == (s["total_mb"] > CEILING_MB)
+        assert s["total_mb"] == pytest.approx(sum(r["mb"] for r in s["processes"]), abs=0.2)  # (a tree alone is not "over": the limits are the hubs' together)
+        assert not {"over", "ceiling_mb", "budget_mb"} & s.keys()
     finally:
         p.kill()
         p.wait()
@@ -57,7 +59,7 @@ def _fake(totals):
 
 
 def _said(caplog):
-    return [r for r in caplog.records if getattr(r, "event", None) == "footprint_over_ceiling" or "over its ceiling" in r.getMessage()]
+    return [r for r in caplog.records if getattr(r, "event", None) == "footprint_over_ceiling" or "over their ceiling" in r.getMessage()]
 
 
 def test_crossing_the_ceiling_is_said_once_and_again_only_after_the_repeat_or_a_return(caplog):
@@ -127,3 +129,34 @@ def test_the_start_up_climb_before_a_full_window_is_not_growth(caplog):
     for i in range(4):
         w.step(now=i * 10)
     assert w.baseline is None and _growth(caplog) == []
+
+
+def test_the_limit_is_for_the_two_trees_together_and_a_sibling_that_does_not_answer_is_named(caplog):
+    caplog.set_level(logging.WARNING)
+    peers = iter([{"sim": 400.0}, {"sim": 400.0}, {"sim": None}])
+    w = Watch(ceiling_mb=1000, repeat_s=1000, take=_fake([500, 700, 700]), peers=lambda: next(peers))
+    w.step(now=0)  # 900 together
+    assert _said(caplog) == [] and w.together_mb == 900
+    w.step(now=10)  # 1100 together: neither tree is over half of 1000, the sum is over
+    said = _said(caplog)
+    assert len(said) == 1 and "1100 MB together" in said[0].getMessage() and "this hub 700, sim 400" in said[0].getMessage()
+    w.step(now=20)  # the sibling does not answer: the sum is this tree alone,
+    assert w.together_mb == 700 and w.over_since is None  # (700 < REARM x 1000: back under)
+
+
+def test_a_sibling_that_is_not_reachable_reads_none_and_the_peers_are_by_name():
+    assert footprint.peer_total("http://127.0.0.1:9", timeout=0.2) is None  # (the discard port: refused)
+    assert footprint.peers_of({"sim": "x", "real": "y"}, read=lambda o: {"x": 1.5, "y": None}[o])() == {"sim": 1.5, "real": None}
+
+
+def test_a_combined_floor_over_the_idle_limit_is_said_and_a_transient_is_not(caplog):
+    caplog.set_level(logging.WARNING)
+    totals = [300, 300, 900, 300] * 3 + [450] * 6
+    w = Watch(ceiling_mb=10_000, repeat_s=100, window_s=100, growth_mb=10_000, idle_mb=500, take=_fake(totals), peers=lambda: {"sim": 100.0})
+    idle = lambda: [r for r in caplog.records if "idle limit" in r.getMessage()]
+    for i in range(12):  # (a 900 MB transient in each window: the floor, 400 together, stays under 500)
+        w.step(now=i * 25)
+    assert idle() == []
+    for i in range(12, 18):  # the floor rises to 550 together
+        w.step(now=i * 25)
+    assert len(idle()) >= 1 and "550 MB" in idle()[0].getMessage()

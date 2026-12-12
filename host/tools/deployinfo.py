@@ -21,7 +21,7 @@ from core.rig import rig_of
 from host.base.rigdata import PLATFORM
 from host.rules import robotjson
 from host.session import leasing
-from host.tools import footprint
+from host.tools import footprint, hubs
 
 __all__ = ["DRIVING", "SCHEMA", "SERVICE_ENV", "assets", "calibration", "describe", "energized", "extra_facts", "handler", "power_info"]
 
@@ -86,10 +86,13 @@ def _git() -> str | None:
     return provenance.commit()  # the string runs carry: `git describe --always --dirty --abbrev=12`
 
 
-def handler(spec, live: Callable[[], object], rig: str | None = None, app: web.Application | None = None) -> Callable[[web.Request], Awaitable[web.Response]]:
+def handler(
+    spec, live: Callable[[], object], rig: str | None = None, app: web.Application | None = None, siblings: tuple[int, ...] = ()
+) -> Callable[[web.Request], Awaitable[web.Response]]:
     """The GET /api/deploy handler (host/server.py registers it, inside the access guard as every route): `live()` is the hub's session, or None.
     It adds `footprint`: the hub's process tree's memory per pid and role, sampled for the request (host/tools/footprint.py). Given the `app`, a
-    watch of that tree runs with it, judging every sample against the ceiling and saying so in the log."""
+    watch of that tree runs with it, judging every sample, together with the `siblings` hubs' (their ports; each one's own tree from its /api/deploy), against the
+    limits and saying so in the log."""
     inner = hwc_deployinfo.handler(
         paths.ROOT,
         lambda: paths.state_dir(),
@@ -102,7 +105,8 @@ def handler(spec, live: Callable[[], object], rig: str | None = None, app: web.A
     )
 
     if app is not None:
-        watch = footprint.Watch()
+        origins = {r["name"]: r["origin"] for r in hubs.table() if r["port"] in siblings}
+        watch = footprint.Watch(peers=footprint.peers_of(origins))
 
         async def start(_app: web.Application) -> None:
             watch.start()
