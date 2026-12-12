@@ -44,9 +44,11 @@ def run_brief(path: str, doc: Any) -> Any:
     if not (path.startswith("/runs/") and path.endswith(".json") and isinstance(doc, dict)):
         return doc
 
-    def counted(v: object) -> object:
-        return {"n": len(v)} if isinstance(v, list) and len(v) > 20 else v
+    def counted(v: Any) -> Any:  # (a long list at any depth: the IMU's stream sits in meta.streams)
+        if isinstance(v, list):
+            return {"n": len(v)} if len(v) > 20 else v
+        return {k: counted(x) for k, x in v.items()} if isinstance(v, dict) else v
 
-    brief = {k: counted(v) for k, v in doc.items() if k != "extra"}
-    brief["extra"] = {k: counted(v) for k, v in (doc.get("extra") or {}).items()}
+    brief = counted({k: v for k, v in doc.items() if k != "extra"})
+    brief["extra"] = counted(doc.get("extra") or {})
     return {**brief, "note": RUN_NOTE}

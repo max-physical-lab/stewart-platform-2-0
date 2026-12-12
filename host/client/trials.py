@@ -51,7 +51,7 @@ def run_script(c: Client, msg: dict, timeout: float) -> dict:
 
 def _run_ended(c: Client, msg: dict, rec: str | None, session: str | None, timeout: float) -> dict:
     """A script's end as the command's result: its score and recording; one that did not play out (a Stop, a fault, a lost lease) is a failure that keeps them."""
-    out: dict = {"done": msg.get("name") or msg.get("routine"), **({"session_recording": session} if session else {})}
+    out: dict = {"done": msg.get("routine") or msg.get("name"), **({"session_recording": session} if session else {})}
     recorded = attach_recording(c, out, rec, timeout)
     if recorded and recorded.get("tracking"):
         out["score"] = recorded["tracking"]  # (the recording's own: host/base/tracking.py, once, at its export)

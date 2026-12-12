@@ -255,7 +255,17 @@ def test_a_late_tick_is_said_only_for_what_ran_late_during_the_motion():
 def test_a_recording_without_out_is_its_facts_and_score_not_its_megabytes():
     from host.client.asks import run_brief
 
-    doc = {"name": "r", "t": list(range(3988)), "meta": {"ended": "done"}, "extra": {"read": list(range(3988)), "few": [1, 2]}}
+    doc = {
+        "name": "r",
+        "t": list(range(3988)),
+        "meta": {"ended": "done", "streams": {"imu": {"t": list(range(500))}}},
+        "extra": {"read": list(range(3988)), "few": [1, 2]},
+    }
     out = run_brief("/runs/{name}.json", doc)
-    assert out["t"] == {"n": 3988} and out["meta"] == {"ended": "done"} and out["extra"] == {"read": {"n": 3988}, "few": [1, 2]} and "--out" in out["note"]
+    assert (
+        out["t"] == {"n": 3988}
+        and out["meta"] == {"ended": "done", "streams": {"imu": {"t": {"n": 500}}}}
+        and out["extra"] == {"read": {"n": 3988}, "few": [1, 2]}
+        and "--out" in out["note"]
+    )
     assert run_brief("/api/robot", doc) is doc

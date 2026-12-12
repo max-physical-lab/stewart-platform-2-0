@@ -67,7 +67,7 @@ _ROWS: tuple[Verb, ...] = (
         paused_ok=True,
         args=args(f"mode?:{MODE_ENUM}@"),
         cli="readiness [MODE]",
-        summary="which modes may run now, and why not (also hello.readiness)",
+        summary="which modes may run now, and why not (also hello.readiness): per mode `ok` and `missing` (code + why). move, stream and script list nothing: they are cleared here at any power state, and the machine must still be `on` (a stopped or off one refuses them: `state.next` says how to enable it)",
     ),
     # ---- power ----
     _power("enable", summary="the drives on, holding where they stand"),
@@ -157,7 +157,8 @@ _ROWS: tuple[Verb, ...] = (
         widget="move.go",
         cli="move --target x,y,z,roll,pitch,yaw|home [--legs L] [--speed S] [--dry]",
         summary="Go: a certified move; the target is a pose (platform: mm and deg, comma-separated in the order x,y,z,roll,pitch,yaw; `home`: the hub's home pose) or the crank-level rig's theta (one, or six); speed: the share (0, 1] of the rig's own budget the plan uses, "
-        f"default {MOVE_SPEED['platform']:g} on the platform; dry: planned only",
+        f"default {MOVE_SPEED['platform']:g} on the platform; dry: planned only. A platform target is absolute, not an offset: z too (home is `hello.home`, z about 32.5), so a few mm from home is home's z plus them. "
+        "A plate that tilts rolls a ball on it off (its reply does not say: `state.ball_gone` does)",
     ),
     Verb(
         "park",
