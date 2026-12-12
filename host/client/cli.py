@@ -50,6 +50,7 @@ ARG_HELP = {  # what a value is (its unit), by the verb row's type
     "pose|deg6|num": "pose x,y,z,roll,pitch,yaw (mm, deg; the platform) or `home`; the crank-level rig's theta: one number or six (deg)",
     "legs": "`all`, or leg numbers comma-separated (the first is 0)",
     "num": "a number",
+    "xy": "x,y (mm, plate frame, from the plate centre): the point balance rests the ball at, within the reach",
 }
 
 
@@ -399,7 +400,7 @@ def _run(c: Client, ns: argparse.Namespace, row, msg: dict | None, label: str) -
     envelope.emit(envelope.success(label, result, _state(c)))
 
 
-def _ended(label: str, e: Exception, c: Client | None) -> dict:
+def failure_doc(label: str, e: Exception, c: Client | None) -> dict:
     """The failed document of an exception that ended a command (host/client/envelope.py says which code)."""
     state = _state(c)
     if isinstance(e, Fail):
@@ -433,4 +434,4 @@ def main(argv=None) -> None:
         with Client(url, ns.timeout, who=ns.who) as c:
             _run(c, ns, row, msg, label)
     except (Fail, Refused, TimeoutError, ConnectionError, RuntimeError, OSError, aiohttp.ClientError) as e:
-        envelope.emit(_ended(label, e, c))
+        envelope.emit(failure_doc(label, e, c))

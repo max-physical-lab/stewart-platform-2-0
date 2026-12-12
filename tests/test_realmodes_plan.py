@@ -70,6 +70,16 @@ def test_base_is_balance_s_only_and_only_home_is_offered():
         realmodes.parse({"mode": "balance", "secs": 5.0, "base": "plan"})
 
 
+def test_at_is_a_balance_point_of_two_finite_numbers():
+    assert realmodes.parse({"mode": "balance", "secs": 5.0, "at": [20, -10.5]}).at == (20.0, -10.5)
+    assert realmodes.parse({"mode": "balance", "secs": 5.0}).at is None
+    with pytest.raises(ValueError, match="at is balance's"):
+        realmodes.parse({"mode": "script", "secs": 5.0, "at": [1, 2]})
+    for bad in ([1], [1, 2, 3], [1, "2"], [1, float("nan")], [True, 2], "1,2", 5):
+        with pytest.raises(ValueError, match="want \\[x, y\\]"):
+            realmodes.parse({"mode": "balance", "secs": 5.0, "at": bad})
+
+
 def test_the_ladder_status_the_hub_answers(tmp_path):
     passed_s1(tmp_path / "l.json", 0.25)
     doc: dict[str, Any] = status(Ladder(tmp_path / "l.json", "real"), SIG)

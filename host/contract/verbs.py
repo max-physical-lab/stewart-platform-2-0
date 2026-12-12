@@ -36,6 +36,7 @@ ARG_TYPES = (
     "pose",
     "deg6",
     "ma6",
+    "xy",
     "enum",
     "params",
     "json",

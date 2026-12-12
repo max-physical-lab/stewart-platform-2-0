@@ -69,8 +69,8 @@ def disturbance(n: int) -> tuple[float, float]:
     return round(r * math.cos(a), 1), round(r * math.sin(a), 1)
 
 
-def disturb_loop(c: Client, every: float, over: Callable[[], bool]) -> None:
-    """Until the trial is over, every `every` s: `target` out to the next point, DISTURB_OUT s later back to the centre. The law itself
+def disturb_loop(c: Client, every: float, over: Callable[[], bool], home: tuple[float, float] = (0.0, 0.0)) -> None:
+    """Until the trial is over, every `every` s: `target` out to the next point, DISTURB_OUT s later back to `home` (the trial's own point, `at`; the centre when none). The law itself
     takes the ball out and recovers it: nothing moves the plate but the running Balance."""
     n = 0
     while not c.wait_until(over, every - DISTURB_OUT):
@@ -78,7 +78,7 @@ def disturb_loop(c: Client, every: float, over: Callable[[], bool]) -> None:
             x, y = disturbance(n)
             c.command({"type": "target", "x": x, "y": y})  # (returns after SETTLE s without a refusal)
             c.wait_until(over, DISTURB_OUT - SETTLE)
-            c.command({"type": "target", "x": 0.0, "y": 0.0})
+            c.command({"type": "target", "x": home[0], "y": home[1]})
         except Refused:
             if not over():  # (the trial ended between the wait and the send: nothing to push any more)
                 raise
@@ -99,7 +99,8 @@ def run_trial(c: Client, msg: dict, timeout: float, disturb: float | None = None
         c.command(msg, over, wait)
     else:
         c.command(msg, lambda: over() or c.frame()["host"]["mode"] == "balance", wait)
-        disturb_loop(c, disturb, over)
+        at = msg.get("at") or (0.0, 0.0)
+        disturb_loop(c, disturb, over, (float(at[0]), float(at[1])))
         if not c.wait_until(over, wait):
             raise TimeoutError(f"the trial did not end within {wait:g} s")
     trial = dict(c.trials[mark])

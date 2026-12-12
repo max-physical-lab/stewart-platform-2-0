@@ -286,8 +286,8 @@ class Client:
         return self.planned[mark]
 
     def finish_move(self, plan: dict, target, timeout: float = START, t_cmd: float | None = None) -> dict:
-        """What a move did, after `move` returned its plan (see `_arrival`): it ends when the host's move key goes null, `plan.T` s plus `timeout`."""
-        return self._arrival(
+        """What a move did, after `move` returned its plan (see `arrival`): it ends when the host's move key goes null, `plan.T` s plus `timeout`."""
+        return self.arrival(
             lambda f: f["host"]["move"] is not None,
             lambda f: f["host"]["move"] is None,
             float(plan["T"]) + timeout,
@@ -300,7 +300,7 @@ class Client:
     def follow_stream(self, target, timeout: float = START, t_cmd: float | None = None) -> dict:
         """What a stream target did, after `stream` was sent: the filter is on its way (host.stream.moving) until the plate has arrived at what the walk
         certified; a target past the stream's budget is stopped short, and `why` says where (`limit`)."""
-        return self._arrival(
+        return self.arrival(
             lambda f: bool((f["host"]["stream"] or {}).get("moving")),
             lambda f: f["host"]["stream"] is not None and not f["host"]["stream"]["moving"],
             timeout,
@@ -309,7 +309,7 @@ class Client:
             t_cmd,
         )
 
-    def _arrival(
+    def arrival(
         self,
         began: Callable[[dict], bool],
         ended: Callable[[dict], bool],

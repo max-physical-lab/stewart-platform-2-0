@@ -53,6 +53,7 @@ TYPES: dict[str, Any] = {
     "pose": floats(6),
     "deg6": floats(6),
     "ma6": _ma6,
+    "xy": floats(2),
     "legs": legs_arg,
     "pose|deg6|num": _target,
 }

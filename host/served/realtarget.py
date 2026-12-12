@@ -23,6 +23,16 @@ def reach_mm(plant) -> float:
     return plate_radius_mm(plant) - EDGE_MARGIN_MM - APPROACH_MM
 
 
+def check_reach(plant, x: float, y: float, what: str) -> None:
+    """ValueError unless (x, y) mm (plate) lies within the reach: the one check of `target` and of a trial's `at`."""
+    reach, r = reach_mm(plant), math.hypot(x, y)
+    if r > reach:
+        raise ValueError(
+            f"{what}: ({x:g}, {y:g}) is {r:.1f} mm out; the reach is {reach:.1f} mm "
+            f"(plate {plate_radius_mm(plant):g} − edge margin {EDGE_MARGIN_MM:g} − approach overshoot {APPROACH_MM:g})"
+        )
+
+
 def target(live, page, msg: dict) -> None:
     """{type: target, x, y} (mm, plate): the running Balance's target, from its next tick; ValueError (refused, nothing changed) when no
     Balance runs or the point is out of reach."""
@@ -31,12 +41,7 @@ def target(live, page, msg: dict) -> None:
     if not (math.isfinite(x) and math.isfinite(y)):
         raise ValueError(f"target: ({msg.get('x')}, {msg.get('y')}) is not a point")
     plant, _ = s.ready()
-    reach, r = reach_mm(plant), math.hypot(x, y)
-    if r > reach:
-        raise ValueError(
-            f"target: ({x:g}, {y:g}) is {r:.1f} mm out; the reach is {reach:.1f} mm "
-            f"(plate {plate_radius_mm(plant):g} − edge margin {EDGE_MARGIN_MM:g} − approach overshoot {APPROACH_MM:g})"
-        )
+    check_reach(plant, x, y, "target")
     with s.runner.lock:
         mode = s.host.mode
         if s.mode != "balance" or not isinstance(mode, Policed) or not isinstance(mode.policy, Targets):

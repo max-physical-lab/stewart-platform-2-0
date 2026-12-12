@@ -217,6 +217,18 @@ def test_disturb_sends_the_target_out_and_back_until_the_trial_ends():
     trials.disturb_loop(cast(Client, c), 6.0, lambda: c.waits > 4)
     assert c.sent == [trials.disturbance(0), (0.0, 0.0), trials.disturbance(1), (0.0, 0.0)]
 
+    c = Trial()  # a trial at a point is brought back to that point
+    trials.disturb_loop(cast(Client, c), 6.0, lambda: c.waits > 4, (20.0, -10.0))
+    assert c.sent == [trials.disturbance(0), (20.0, -10.0), trials.disturbance(1), (20.0, -10.0)]
+
+
+def test_at_is_a_field_of_the_mode_request():
+    msg = cli.message(cli.parser().parse_args(["mode", "balance", "--secs", "12", "--at", "20,-10"]))
+    assert msg["at"] == [20.0, -10.0] and msg["secs"] == 12.0
+    assert "at" not in cli.message(cli.parser().parse_args(["mode", "balance", "--secs", "12"]))
+    with pytest.raises(SystemExit):  # (one number: usage)
+        cli.parser().parse_args(["mode", "balance", "--at", "20"])
+
 
 def test_disturb_is_only_for_a_timed_balance_trial(fake, capsys):
     assert "--disturb" in _refused(capsys, ["mode", "idle", "--disturb", "8"])

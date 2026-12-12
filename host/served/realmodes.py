@@ -15,6 +15,7 @@ from pathlib import Path
 
 from core import paths
 
+from host.base.policyhooks import Policed, Targets
 from host.session import modegate
 from host.session.policy import CERTIFY_S
 from ..safety.ladder import TOP, Evidence, Ladder, scale_ok, status
@@ -36,6 +37,7 @@ class Request:
     scale: float
     record: str | None
     base: str  # "home" (the only base offered yet)
+    at: tuple[float, float] | None = None  # balance only: where the trial rests the ball (mm, plate), from its first tick (None: the centre)
 
 
 @dataclass(frozen=True)
@@ -44,6 +46,18 @@ class Plan:
     stage: str | None  # None: a mode with no stage (idle, move, script)
     tier: str | None
     scale: float | None
+
+
+def _at(at: object, mode: str) -> tuple[float, float] | None:
+    """A request's `at`: two finite numbers (mm, plate frame), and only on balance; its reach is checked at the start (the plate is the plant's)."""
+    if at is None:
+        return None
+    if mode != "balance":
+        raise ValueError(f"mode {mode}: at is balance's: it is where the ball rests")
+    pair = list(at) if isinstance(at, (list, tuple)) else []
+    if len(pair) != 2 or not all(isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v) for v in pair):
+        raise ValueError(f"mode {mode}: at {at!r}: want [x, y], two numbers (mm, plate frame)")
+    return float(pair[0]), float(pair[1])
 
 
 def parse(msg: dict) -> Request:
@@ -63,7 +77,7 @@ def parse(msg: dict) -> Request:
         raise ValueError(f"mode {mode}: base is balance's: {mode} is about the sheet's origin")
     if base != "home":
         raise ValueError(f"mode {mode}: base {base!r}: only 'home' is offered (the plan's bases are not on the real machine yet)")
-    return Request(mode, float(secs), float(scale), record, base)
+    return Request(mode, float(secs), float(scale), record, base, _at(msg.get("at"), mode))
 
 
 def plan(snap: modegate.Snapshot, msg: dict) -> Plan:
@@ -104,6 +118,10 @@ def start(live, page, msg: dict) -> None:
     p = plan(snap, msg)
     if p.request.mode not in TRIAL_MODES:
         raise ValueError(f"mode {p.request.mode}: the real trials run {' and '.join(TRIAL_MODES)} for now (its stage's trial is not built yet)")
+    if p.request.at is not None:  # (before the recording's name is taken)
+        from .realtarget import check_reach  # lazy: realtarget imports this module (plate_radius_mm)
+
+        check_reach(live.session.ready()[0], *p.request.at, f"mode {p.request.mode}: at")
 
     rec = (
         realrecord.ServedRecording(
@@ -139,6 +157,10 @@ def start(live, page, msg: dict) -> None:
         mode = automodes.build(ctx, p.request.mode, way)
         with s.runner.lock:  # one section: the check, the install and the trial's bookkeeping (no Stop lands between them)
             live.stops.check(epoch)  # (a Stop during the build holds the machine: the way home must not be installed over that Hold)
+            if p.request.at is not None:
+                if not isinstance(mode, Policed) or not isinstance(mode.policy, Targets):
+                    raise ValueError(f"mode {p.request.mode}: at: this mode has no target")
+                mode.policy.set_target(p.request.at)  # (the trial's score reads the target in effect at each frame)
             automodes.rebase(mode, s.runner.next)  # the way home starts at the next tick after it is installed (building took seconds)
             s.host.mode = mode
             s.mode = p.request.mode
@@ -148,6 +170,8 @@ def start(live, page, msg: dict) -> None:
                 live.hold()
                 raise
         s.log.add("mode", mode=p.request.mode, stage=p.stage, scale=p.scale)
+        if p.request.at is not None:  # (as realtarget.target logs it: bench/ballrun.py reads the returns from these)
+            s.log.add("target", x=p.request.at[0], y=p.request.at[1])
     finally:
         live.planning = None
 

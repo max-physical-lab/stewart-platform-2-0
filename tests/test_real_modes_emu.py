@@ -133,3 +133,26 @@ def test_a_stop_while_the_balance_trial_is_built_installs_no_trial(tmp_path, mon
         run(body(), 400)
     finally:
         go.set()
+
+
+def test_a_trial_at_a_point_rests_the_ball_there_from_its_first_tick_and_one_out_of_reach_is_refused_first(tmp_path, monkeypatch):
+    monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path))
+
+    async def go():
+        async with emu_server(booted=True, camera="emu") as (c, hub, live):
+            live.stage_max = "S2"
+            a = await _enabled(c, hub, live)
+            await until(lambda: live.session.report()["camera"]["state"] == "live", 60)
+            await a.send_str(json.dumps({"type": "mode", "mode": "balance", "secs": 10, "record": "far", "at": [200, 0]}))
+            assert "the reach is" in (await next_msg(a, "refused", re="mode"))["message"]
+            assert live.trial is None  # nothing moved
+            await a.send_str(
+                json.dumps({"type": "mode", "mode": "balance", "secs": 10, "record": "far", "at": [20, -10]})
+            )  # (the name the refused one asked for is not taken)
+            await until(lambda: live.trial is not None, 120)
+            mode = live.session.host.mode
+            assert [float(v) for v in cast(Any, mode).policy.r] == [20.0, -10.0]
+            assert (await next_msg(a, "trial", timeout=120))["ended"] == "done"
+            await a.close()
+
+    run(go(), 400)

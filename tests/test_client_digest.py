@@ -83,7 +83,7 @@ class _Moved:
         return pred(self.f) or True
 
     finish_move = Client.finish_move
-    _arrival = Client._arrival
+    arrival = Client.arrival
 
 
 def test_a_move_that_stops_short_says_so_and_why():
@@ -103,9 +103,9 @@ def test_a_refused_routine_names_the_home_pose_and_move_takes_home_for_a_target(
             return _frame()
 
     refused = Refused("not at home: Move home first (a crank is 12.41° from its home)", re="script")
-    doc = cli._ended("run", refused, cast(Client, Hub()))
+    doc = cli.failure_doc("run", refused, cast(Client, Hub()))
     assert doc["error"]["home"] == [0.0, 0.0, 32.5, 0.0, 0.0, 0.0]
-    other = cli._ended("run", Refused("no lease", re="script"), cast(Client, Hub()))
+    other = cli.failure_doc("run", Refused("no lease", re="script"), cast(Client, Hub()))
     assert "home" not in other["error"]
     msg = cli.message(cli.parser().parse_args(["move", "--target", "home"]))
     assert msg["target"] == "home"
