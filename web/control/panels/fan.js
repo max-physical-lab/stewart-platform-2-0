@@ -27,8 +27,9 @@ function lampWords(s) {
   return s.level > 0 ? `duty ${pct(s.level)}` : 'off';
 }
 
-/** One output's row: `type` its verbs' and messages', `on` whether the board's state is lit, `say` the card's one line. */
-function outputRow(send, gate, say, { type, title, levelName, text, on }) {
+/** One output's row: `type` its verbs' and messages', `tags` its two controls' tags (each verb's tag is a literal at fanPanel, where the parity scan
+ *  (tests/control_verbs.test.mjs) reads it), `on` whether the board's state is lit, `say` the card's one line. */
+function outputRow(send, gate, say, { type, tags, title, levelName, text, on }) {
   const state = el('p', { class: 'fan-state' }, 'not read yet');
   let board = null; // the board's last answer (null: none yet, or it did not answer)
   // the switch: pressed means the board says on; a press asks, and the answer repaints it (set() in `reply`), so it reverts here first
@@ -36,11 +37,11 @@ function outputRow(send, gate, say, { type, title, levelName, text, on }) {
     sw.set(!want);
     ask('set', want ? level.get() || DEFAULT_LEVEL : 0);
   } });
-  bindLock(tag(sw.root, `${type}.set`, `${type}.set`), gate, `${type}.set`);
+  bindLock(tags.set(sw.root), gate, `${type}.set`);
   // the level: sent when released, and only while the output is on (a level set while it is off is the next start's)
   const level = slider({ label: levelName, min: 0, max: 1, step: 0.05, value: DEFAULT_LEVEL, unit: undefined, onInput: null, onChange: (v) => { if (board && on(board)) ask('set', v); } });
   bindLock(level.range, gate, `${type}.set`);
-  const read = bindLock(tag(button('Read', () => ask('get'), { size: 'sm', variant: 'quiet' }), `${type}.get`, `${type}.get`), gate, `${type}.get`);
+  const read = bindLock(tags.get(button('Read', () => ask('get'), { size: 'sm', variant: 'quiet' })), gate, `${type}.get`);
 
   function ask(action, v) {
     if (cmd.run(send, type, action, action === 'set' ? { level: v } : {}, (r) => say.set(r.message, 'bad'))) say.clear();
@@ -72,8 +73,14 @@ export function fanPanel(desk, send, gate = openGate()) {
   say.root.classList.add('line');
   const mini = el('span', { class: 'mini', 'data-c': 'only' }, '—');
   const rows = {
-    fan: outputRow(send, gate, say, { type: 'fan', title: 'Fan', levelName: 'Level', text: words, on: (s) => s.pm > 0 }),
-    light: outputRow(send, gate, say, { type: 'light', title: 'Lamp', levelName: 'Brightness', text: lampWords, on: (s) => s.level > 0 }),
+    fan: outputRow(send, gate, say, {
+      type: 'fan', tags: { set: (n) => tag(n, 'fan.set', 'fan.set'), get: (n) => tag(n, 'fan.get', 'fan.get') },
+      title: 'Fan', levelName: 'Level', text: words, on: (s) => s.pm > 0,
+    }),
+    light: outputRow(send, gate, say, {
+      type: 'light', tags: { set: (n) => tag(n, 'light.set', 'light.set'), get: (n) => tag(n, 'light.get', 'light.get') },
+      title: 'Lamp', levelName: 'Brightness', text: lampWords, on: (s) => s.level > 0,
+    }),
   };
   const names = { fan: 'fan', light: 'lamp' };
   function paintMini() {

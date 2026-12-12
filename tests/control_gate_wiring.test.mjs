@@ -129,7 +129,8 @@ const BIND_SITES = {
 };
 // a bindLock whose verb is not in its first argument (the button is built elsewhere: the verb is its builder's) is pinned by file and key
 const UNVERIFIED = {
-  'panels/fan.js::fan.set': 'the Fan card\'s level slider: its range is the kit slider\'s (no tag of its own); its release sends fan.set, as the switch (tagged fan.set) does',
+  'panels/fan.js::${type}.set': 'the fan and lamp rows\' switch (tagged fan.set / light.set in fanPanel) and level slider (the kit slider\'s range, no tag of its own: a verb has one tagged control); both send <type>.set',
+  'panels/fan.js::${type}.get': 'the fan and lamp rows\' Read button (tagged fan.get / light.get in fanPanel, passed to the row as tags.get); it sends <type>.get',
   'calibrate/legs.js::calrun.current': 'the legs card\'s current button: its builder sends calrun.current (legs.js one sender)',
   'calibrate/legs.js::calrun.zero.apply': 'the legs card\'s zero button: its builder sends calrun.zero.apply',
   'calibrate/legs.js::calrun.trim': 'the legs card\'s trim buttons (down, up): its builder sends calrun.trim',
@@ -203,7 +204,10 @@ test('each bindLock key is the verb of the command it guards (the tag\'s verb or
     } else if (ts.isArrowFunction(keyArg)) {
       const type = typeOfRun(first);
       if (type === undefined || !keyArg.getText().includes(`${type}.`)) bad.push(`${file}: a key function must name the verb's type (${type})`);
-    } else bad.push(`${file}: bindLock key must be a literal or a function`);
+    } else if (ts.isTemplateExpression(keyArg)) {
+      // a key built from a row's type (`${type}.set`): pinned by its text, since the verb is not one literal here
+      if (UNVERIFIED[`${file}::${keyArg.getText().slice(1, -1)}`] === undefined) bad.push(`${file}: bindLock key ${keyArg.getText()} has no pin: pin it UNVERIFIED`);
+    } else bad.push(`${file}: bindLock key must be a literal, a template or a function`);
   }
   assert.deepEqual(bad, []);
   for (const [k, why] of Object.entries(UNVERIFIED)) assert.ok(why.length >= 40, `${k}: the reason is too short`);
