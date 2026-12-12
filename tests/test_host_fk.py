@@ -34,6 +34,9 @@ def test_unread_encoders_give_the_last_pose_with_a_reason():
     pose, why = h.solve_fk(np.array([np.nan] * 6))
     assert np.array_equal(pose, last) and why is not None and "no encoder reads yet" in why
     assert h.unsolved == 0  # not counted: the encoders have not been read yet
+    assert "legs [0, 1, 2, 3, 4, 5]" in why
+    _, why = h.solve_fk(np.array([0.0, 0.0, np.nan, 0.0, np.nan, 0.0]))
+    assert why is not None and "legs [2, 4]" in why and "booting" in why and "silent leg" in why  # #626: it names the legs and does not say the boot failed
 
 
 def test_nearest_pose_is_a_function_of_the_angles_on_the_grid():

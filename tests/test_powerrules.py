@@ -159,3 +159,33 @@ def test_a_journal_hold_is_not_a_whole_turn_in_doubt():
     assert code("something else: test") == "cal_pending"
     assert code(NO_REFERENCE) == "turn_doubt"
     assert "turn_doubt" in WORDS and "cal_pending" in WORDS
+
+
+def test_next_steps_name_the_way_back_in_order():
+    """#626: a fault whose cause is gone names no verb in the report; the verbs that take now, in the order that leads back to `on`."""
+    cases = {
+        "on": (v(), []),  # controllable: nothing to do
+        "fault, drive tripped": (
+            v(state="fault", drives=("on", "on", "tripped", "on", "on", "on"), clearable=True),
+            ["power clear", "power release", "power enable (once off)"],
+        ),
+        "fault, a drive lost its enable": (v(state="fault", drives=("on", "on", "off", "on", "on", "on")), ["power release", "power enable (once off)"]),
+        "off, legs without angles": (v(state="off", drives=("off",) * 6, qok=QOK_ALL & ~0b10), ["power reboot 1"]),
+        "off, all read": (v(state="off", drives=("off",) * 6), ["power enable"]),
+        "fault, no drive reads": (
+            v(state="fault", drives=("off",) * 6, unread=tuple(range(6)), qok=0),
+            [*(f"power reboot {i}" for i in range(6)), "power release"],
+        ),
+    }
+    for name, (view, steps) in cases.items():
+        assert R.next_steps(view, Ctx("real", R.PLATFORM)) == steps, name
+
+
+def test_next_steps_agree_with_the_verdicts():
+    """Every verb `next_steps` lists (but the marked enable) is one `verdict` lets go now."""
+    for state, qok, drives in itertools.product(STATES, (QOK_ALL, 0b111101), (("on",) * 6, ("off",) * 6, ("tripped",) + ("on",) * 5)):
+        view = v(state=state, qok=qok, drives=drives, clearable="tripped" in drives)
+        for step in R.next_steps(view, Ctx("real", R.PLATFORM)):
+            verb = step.split()[1]
+            if "once off" not in step:
+                assert R.verdict(verb, view, Ctx("real", R.PLATFORM, leg=int(step.split()[2]) if verb == "reboot" else None)).ok, (state, qok, drives, step)

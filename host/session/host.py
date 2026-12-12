@@ -354,7 +354,11 @@ class Host:
         branches (encoders gone wrong): (the last pose there was, why). Only the
         tick decides `lost`."""
         if not np.isfinite(q).all():  # a drive the machine has not read yet
-            return self._fk.copy(), "no encoder reads yet: the machine has no origins (booting, or its boot failed)"
+            legs = [int(i) for i in np.flatnonzero(~np.isfinite(q))]
+            return (
+                self._fk.copy(),
+                f"no encoder reads yet from legs {legs}: the machine has no origin for them (booting, a silent leg or bus, or unpowered drives: power.fault says which)",
+            )
         if self.folded is not None and (got := self.ik.folded(q, (self._fk,))) is not None:  # most likely still
             return self._fold(*got)
         far = (

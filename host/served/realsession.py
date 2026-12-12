@@ -384,15 +384,18 @@ class Session:
         return self.twin.get()
 
     def report(self) -> dict:
+        """The session's state for an agent (`next`: the power verbs that take now, in the order that leads back to `on`, host/safety/powerrules.py)."""
         st = self.machine.status()
         with self.runner.lock:
             pose = self.host.measured()
+        steps = powerrules.next_steps(powerview.view(self.host, self.machine, failed=self.runner.failed, lock=self.runner.lock), powerrules.Ctx("real"))
         return {
             "t": round(self.clock.now(), 3),
             "state": st.state,
             "drives": list(st.drives),
             "fault": st.fault,
             "clearable": st.clearable,
+            "next": steps,
             "mode": self.mode if self.runner.sensor_fault is None else "idle",
             "pose": np.round(pose, 3).tolist(),
             "lost": self.host.lost,

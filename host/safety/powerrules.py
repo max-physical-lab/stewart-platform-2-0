@@ -10,7 +10,7 @@ fw_reboot. Order matters: the first rule that fails is the answer.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from ..link.fwcfg import const
 from ..link.wiremsg import ACTIONS, N, QOK_ALL
@@ -142,6 +142,25 @@ def verdict(action: str, v: View, c: Ctx) -> Verdict:
     if action == "reboot" and (c.leg is None or not 0 <= c.leg < N):
         return _no("needs_leg", "power reboot needs a leg 0-5")
     return Verdict(True, "ok")
+
+
+def next_steps(v: View, c: Ctx) -> list[str]:
+    """The power verbs that take this instant, in the order that leads back to `on` (#626): clear (stall trips), reboot (each leg with no angle),
+    release (a fault: Enable is refused while it stands), then enable. An Enable that only the release in front of it opens is listed too, marked
+    `once off`. A state that is `on` or that has nothing to do (no drive reads: the host asks them again by itself) has none."""
+    can = can_all(v, c)
+    steps: list[str] = []
+    if can["clear"]["ok"]:
+        steps.append("power clear")
+    if can["reboot"]["ok"]:
+        steps.extend(f"power reboot {leg}" for leg in reboot_legs(v))
+    if v.state == "fault" and can["release"]["ok"]:
+        steps.append("power release")
+    if can["enable"]["ok"]:
+        steps.append("power enable")
+    elif v.state == "fault" and verdict("enable", replace(v, state="off", drives=("off",) * len(v.drives), crank_speed=None), Ctx(c.kind, c.rig)).ok:
+        steps.append("power enable (once off)")
+    return steps
 
 
 def check(action: str, v: View, c: Ctx) -> None:
