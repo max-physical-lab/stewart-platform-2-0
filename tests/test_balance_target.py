@@ -11,7 +11,7 @@ from control.balancer import Balancer, ControlSpec
 from evals.scenarios import TRANSITIONS, run
 from host.contract import verbs
 from host.served import realcmd, realtarget
-from host.served.realmodes import plate_radius_mm
+from host.served.realtarget import plate_radius_mm
 from plant.plant import Plant
 from tests.livestub import session_stub
 

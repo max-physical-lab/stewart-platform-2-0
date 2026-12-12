@@ -28,7 +28,7 @@ from core import paths
 from host.contract import verbs
 from host.base.rigdata import MOVE_SPEED
 from host.tools.routetable import ROUTES, Route
-from . import envelope
+import host.client.envelope as envelope  # (the module itself: `from host.client import` would make the package and this module import each other)
 from .argtypes import TYPES, bounded, json_file, blob_file, params
 from .api import Client, Refused
 from host.base import tracking

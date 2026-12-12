@@ -133,7 +133,7 @@ def test_a_stop_admitted_while_a_start_is_building_keeps_the_freeze(monkeypatch)
     from host.served import reallive
     from tests.test_stop_trim_freeze import make_live
 
-    h = SimpleNamespace(trim_frozen=True, t=0.0, setpoint=np.zeros(6), trim=None, cal=None)
+    h = SimpleNamespace(trim_frozen=True, t=0.0, mode=None, setpoint=np.zeros(6), trim=None, cal=None)
     holder: dict[str, Any] = {}
 
     def ready():  # a step before the thaw: a Stop is admitted here (its freeze and epoch bump; the admission lock is free)
@@ -143,8 +143,7 @@ def test_a_stop_admitted_while_a_start_is_building_keeps_the_freeze(monkeypatch)
 
     live = make_live(cast(Any, h), ready=ready)
     holder["live"] = live
-    monkeypatch.setattr(reallive.realmodes, "plate_radius_mm", lambda plant: 1.0)
-    p = SimpleNamespace(request=SimpleNamespace(mode="balance", secs=1.0, record=None), stage="S1", tier="t", scale=1.0)
+    p = SimpleNamespace(request=SimpleNamespace(mode="balance", secs=1.0, record=None, at=None), stage="S1", tier="t", scale=1.0)
     reallive.RealLive.start_trial(cast(Any, live), "page", p, None, "sig", None)
     assert live.trial is not None, "the trial did not start"
     assert h.trim_frozen is True, "a start that began before a Stop thawed the Stop's freeze"

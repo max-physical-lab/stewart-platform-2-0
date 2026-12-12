@@ -22,6 +22,7 @@ from pathlib import Path
 
 import numpy as np
 
+from core import paths
 from core.rig import rig_of
 from host.cal import imucal, imuid
 from host.cal import imudyn as D
@@ -304,9 +305,7 @@ def main() -> None:
     if a.synthetic:
         doc = synthetic(a.secs)
     elif a.name and a.identify:
-        from .imurec import out_dir  # lazy: the recorder pulls the session stack
-
-        d = out_dir(a.name)
+        d = paths.imu_dir(a.name)
         doc = identity(d)
         (d / "identity.json").write_text(json.dumps(doc, indent=1))
         print("\n".join(imuid.lines(doc)))
@@ -314,9 +313,7 @@ def main() -> None:
             print(save_identity(doc, a.name, a.calib))
         raise SystemExit(0 if doc["gate"]["pass"] else 1)
     elif a.name:
-        from .imurec import out_dir  # lazy: the recorder pulls the session stack (host.calrun, space.scene)
-
-        d = out_dir(a.name)
+        d = paths.imu_dir(a.name)
         doc = analyse(d)
         (d / "report.json").write_text(json.dumps(doc, indent=1))
         if a.save:

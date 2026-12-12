@@ -123,10 +123,6 @@ def secs_of(script: str, params: dict) -> float:
     return sum(r["move"] + r["dwell"] for r in params["points"]) if script == "waypoints" else float(params["secs"])
 
 
-def out_dir(name: str) -> Path:
-    return paths.state_dir() / "imu" / name
-
-
 class Tap:
     """A thread reading the ESP's lines (each new one once, by seq) and the link time against this process's monotonic clock."""
 
@@ -357,7 +353,7 @@ def main() -> None:
     from host.client.api import Client  # lazy: defers aiohttp
     from host.client.cli import hub_url  # lazy: defers aiohttp
 
-    d = out_dir(a.name)
+    d = paths.imu_dir(a.name)
     if d.exists():
         raise SystemExit(f"{d}: already recorded (a new name)")
     c = Client(hub_url(a.hub), who="imurec")

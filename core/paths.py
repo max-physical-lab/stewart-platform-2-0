@@ -81,6 +81,11 @@ def out_dir(*parts: str) -> Path:
     return state_dir().joinpath(*parts)
 
 
+def imu_dir(name: str) -> Path:
+    """One plate-IMU campaign's folder (host/analysis/imurec.py records it; imuana and camtrack read it): state_dir()/imu/<name>."""
+    return out_dir("imu", name)
+
+
 def rig_json() -> Path:
     """The served rig (a build product, never relocated by an environment variable): core/rig.py reads it."""
     return ASSETS / "rig.json"

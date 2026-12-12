@@ -25,9 +25,9 @@ from host.session import automodes, modectx
 from host.session.modes import Balance
 from host.calrun import calrecord
 from . import realrecord
+from .realtarget import check_reach
 from ..safety import certify
 from .realscripts import CertifyTimeout, ask
-from core.units import MM
 
 
 @dataclass(frozen=True)
@@ -93,11 +93,6 @@ def plan(snap: modegate.Snapshot, msg: dict) -> Plan:
     return Plan(req, stage, tier, scale)
 
 
-def plate_radius_mm(plant) -> float:
-    """The plate's half-width (mm) from the plant's geometry: the estimate must stay this far from the centre (S2's 20 mm margin)."""
-    return float(plant.m.geom("plate").size[0]) / MM
-
-
 def finish(tr, meter, ended: str, sig: str, machine: str, store, overrun: float) -> Evidence | None:
     """A finished trial's evidence (host/safety/trialmeter.py judge), kept in the ladder only when it ended done (a stopped or lost trial is no
     evidence). Returns the Evidence (kept or not) or None when there is nothing to judge."""
@@ -119,8 +114,6 @@ def start(live, page, msg: dict) -> None:
     if p.request.mode not in TRIAL_MODES:
         raise ValueError(f"mode {p.request.mode}: the real trials run {' and '.join(TRIAL_MODES)} for now (its stage's trial is not built yet)")
     if p.request.at is not None:  # (before the recording's name is taken)
-        from .realtarget import check_reach  # lazy: realtarget imports this module (plate_radius_mm)
-
         check_reach(live.session.ready()[0], *p.request.at, f"mode {p.request.mode}: at")
 
     rec = (

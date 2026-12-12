@@ -23,6 +23,7 @@ from pathlib import Path
 import numpy as np
 from scipy.signal import csd, welch
 
+from core import paths
 from host.cal.skiprule import TRUST_PX
 from host.camera import visiondelay as VD
 
@@ -207,9 +208,7 @@ def main() -> None:
     ap.add_argument("name")
     ap.add_argument("--every", type=int, default=1, help="judge every K-th frame (a quicker first look)")
     a = ap.parse_args()
-    from .imurec import out_dir  # lazy: the recorder pulls the session stack
-
-    d = out_dir(a.name)
+    d = paths.imu_dir(a.name)
     doc = analyse(d, a.every)
     (d / "camtrack.json").write_text(json.dumps(doc, indent=1))
     print(headline(doc))

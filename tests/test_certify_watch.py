@@ -124,7 +124,7 @@ def test_a_balance_way_home_is_planned_in_the_worker_and_said_as_balance(monkeyp
     s.ready = lambda: (SimpleNamespace(home=stream_home(), signature="sig", rig=TWIN_RIG), None)
     s.require_on = lambda: None
     s.host.mode = None
-    p = SimpleNamespace(request=SimpleNamespace(mode="balance", record=None, secs=20.0), stage="s", tier="t", scale=1.0)
+    p = SimpleNamespace(request=SimpleNamespace(mode="balance", record=None, secs=20.0, at=None), stage="s", tier="t", scale=1.0)
     monkeypatch.setattr(realmodes.modegate, "snapshot", lambda live: SimpleNamespace(sig="sig"))
     monkeypatch.setattr(realmodes, "plan", lambda snap, msg: p)
     monkeypatch.setattr(realmodes, "TRIAL_MODES", ("balance",))
@@ -293,7 +293,7 @@ def test_a_balance_way_home_not_certified_in_time_is_refused_and_nothing_is_inst
     s.runner.sensor_fault = None
     s.require_on = lambda: None
     s.host.mode = None
-    p = SimpleNamespace(request=SimpleNamespace(mode="balance", record=None, secs=20.0), stage="s", tier="t", scale=1.0)
+    p = SimpleNamespace(request=SimpleNamespace(mode="balance", record=None, secs=20.0, at=None), stage="s", tier="t", scale=1.0)
     monkeypatch.setattr(realmodes.modegate, "snapshot", lambda live: SimpleNamespace(sig="sig"))
     monkeypatch.setattr(realmodes, "plan", lambda snap, msg: p)
     monkeypatch.setattr(realmodes, "TRIAL_MODES", ("balance",))
@@ -337,7 +337,7 @@ def test_a_balance_start_that_fails_before_its_try_leaves_no_planning_watch(monk
         raise RuntimeError("ready gate broke")
 
     s.ready = boom
-    p = SimpleNamespace(request=SimpleNamespace(mode="balance", record=None, secs=20.0), stage="s", tier="t", scale=1.0)
+    p = SimpleNamespace(request=SimpleNamespace(mode="balance", record=None, secs=20.0, at=None), stage="s", tier="t", scale=1.0)
     monkeypatch.setattr(realmodes.modegate, "snapshot", lambda live: SimpleNamespace(sig="sig"))
     monkeypatch.setattr(realmodes, "plan", lambda snap, msg: p)
     monkeypatch.setattr(realmodes, "TRIAL_MODES", ("balance",))

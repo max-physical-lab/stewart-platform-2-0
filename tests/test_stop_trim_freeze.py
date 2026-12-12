@@ -203,7 +203,7 @@ def test_a_start_trial_that_fails_before_its_install_leaves_the_trim_frozen(rig_
     h, _ = drive_host(rig_json, 0.05)
     h.trim_frozen = True
     live = make_live(h)
-    p = SimpleNamespace(request=SimpleNamespace(mode="balance", secs=1.0, record=None), stage="S1", tier="t", scale=1.0)
+    p = SimpleNamespace(request=SimpleNamespace(mode="balance", secs=1.0, record=None, at=None), stage="S1", tier="t", scale=1.0)
     with pytest.raises(RuntimeError):
         reallive.RealLive.start_trial(cast(Any, live), "page", p, None, "sig", None)
     assert h.trim_frozen is True, "a start that failed before its install thawed the trim"
@@ -220,7 +220,7 @@ def test_a_trial_that_starts_thaws_the_trim_as_its_last_step(rig_json):
     h.trim_frozen = True
     plant = SimpleNamespace(home=np.zeros(6), m=SimpleNamespace(geom=lambda name: SimpleNamespace(size=[0.1, 0.1, 0.01])))
     live = make_live(h, ready=lambda: (plant,))
-    p = SimpleNamespace(request=SimpleNamespace(mode="balance", secs=1.0, record=None), stage="S1", tier="t", scale=1.0)
+    p = SimpleNamespace(request=SimpleNamespace(mode="balance", secs=1.0, record=None, at=None), stage="S1", tier="t", scale=1.0)
     reallive.RealLive.start_trial(cast(Any, live), "page", p, None, "sig", None)
     assert live.trial is not None, "the trial did not start"
     assert h.trim_frozen is False, "a started trial did not thaw the trim"

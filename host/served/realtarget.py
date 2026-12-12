@@ -8,14 +8,19 @@ from __future__ import annotations
 
 import math
 
+from core.units import MM
 from host.base.policyhooks import Policed, Targets
 
-from .realmodes import plate_radius_mm
 
 EDGE_MARGIN_MM = 20.0  # mm the ball stays inside the plate over an approach (under one ball radius; chosen)
 # mm: the approach's overshoot past a new target (measured at the 105 mm reach, seed 1, from the centre and from across the plate in
 # four directions: golf worst 13.5 mm (the estimate out to 118.7 of the 120 the margin leaves), ping-pong 10.5; tests/test_balance_target.py holds it)
 APPROACH_MM = 15.0
+
+
+def plate_radius_mm(plant) -> float:
+    """The plate's half-width (mm) from the plant's geometry: the estimate must stay this far from the centre (S2's 20 mm margin)."""
+    return float(plant.m.geom("plate").size[0]) / MM
 
 
 def reach_mm(plant) -> float:
