@@ -10,14 +10,14 @@ from __future__ import annotations
 import math
 import threading
 import time
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 from core import paths
 
 from host.session import modegate
 from host.session.policy import CERTIFY_S
-from ..safety.ladder import FIRST_SCALE, Evidence, Ladder, max_scale, scale_ok, status
+from ..safety.ladder import TOP, Evidence, Ladder, scale_ok, status
 from host.contract.modereg import MODES, TRIAL_MODES
 from ..safety.trialmeter import TRIAL_MAX_S, Meter, Trial, judge
 from host.session import automodes, modectx
@@ -45,15 +45,15 @@ class Plan:
     scale: float | None
 
 
-def parse(msg: dict, *, done: float = 0.0) -> Request:
-    """A mode request's fields, checked: `done` is the largest scale this session's runs have passed (host/safety/ladder.py max_scale)."""
+def parse(msg: dict) -> Request:
+    """A mode request's fields, checked (what its stage allows is the gate's to say: host/session/modegate.py require)."""
     mode = msg.get("mode")
     if mode not in MODES:
         raise ValueError(f"mode {mode!r}: one of {tuple(MODES)}")
     secs = msg.get("secs")
     if not isinstance(secs, (int, float)) or isinstance(secs, bool) or not (math.isfinite(secs) and 0 < secs <= TRIAL_MAX_S):
         raise ValueError(f"mode {mode}: secs {secs!r}: want a number in (0, {TRIAL_MAX_S:g}] (a trial is bounded)")
-    scale = scale_ok(msg.get("scale", FIRST_SCALE), max_scale(done), f"mode {mode}", f" now (done {done:g})")
+    scale = scale_ok(msg.get("scale", TOP), TOP, f"mode {mode}")
     record = msg.get("record")
     if record is not None and not (isinstance(record, str) and paths.RECORD_NAME.fullmatch(record)):
         raise ValueError(f"mode {mode}: record {record!r}: a name of letters, digits, '_', '.', '-' (1 to 64)")
@@ -71,10 +71,11 @@ def plan(snap: modegate.Snapshot, msg: dict) -> Plan:
     mode = msg.get("mode")
     if mode not in MODES:
         raise ValueError(f"mode {mode!r}: one of {tuple(MODES)}")
-    stage, tier, _ = modegate.require(snap, mode, {"scale": msg["scale"]} if "scale" in msg else {})
-    done = snap.ladder.done(stage, snap.sig) if stage is not None and snap.ladder is not None else 0.0
-    req = parse(msg, done=done)
-    return Plan(req, stage, tier, req.scale if stage is not None else None)
+    stage, tier, scale = modegate.require(snap, mode, {"scale": msg["scale"]} if "scale" in msg else {})
+    req = parse(msg)
+    if scale is not None:  # (none named: the stage's allowance, not parse's)
+        req = replace(req, scale=scale)
+    return Plan(req, stage, tier, scale)
 
 
 def plate_radius_mm(plant) -> float:

@@ -3,7 +3,9 @@ the evidence of passed trials on disk (`ladder JSON`, sp2.ladder/1). A stage ope
 real machine's trial; emulator evidence lives in its own file, and an emulator run never opens a real stage. The thresholds are the
 bring-up proposal, not yet confirmed: this file is the one place the program reads them from.
 
-Graded stages run at a ladder of scales (FIRST_SCALE, then RUNG × the largest that passed, up to 1); the others run at FIRST_SCALE.
+A graded stage runs at any scale of the certified tilt cap (a run that names none: 1) and passes at 1; the others run at
+FIRST_SCALE. No rungs between: a tilt too small to move the ball can pass nothing (REAL 2026-12-12: 3° held it for 28 s), and the
+plate's motion is bounded by the crank's limits at any cap (control/feasible.py).
 """
 
 from __future__ import annotations
@@ -21,17 +23,11 @@ from core import durable, fileid
 from host.cal.calfile import Check
 from host.contract.modereg import MODES
 
-FIRST_SCALE = 0.25  # the dry-run ladder (docs/bringup.md §3): the first rung, always allowed
-RUNG = 1.6  # each rung may be this many times the largest scale this server session has run to its end
+FIRST_SCALE = 0.25  # the scale of a stage that is not graded (docs/bringup.md §3)
 TOP = 1.0  # a graded stage is passed at this scale
 EST_MARGIN_MM = 20.0  # mm: S2's estimate stays this far inside the plate (and so a Balance target, host/served/realtarget.py)
 S2_BALL_MM = 20.0  # mm: S2's ball stays this near where it should rest (chosen: under one ball radius; not yet confirmed)
 SCHEMA = "sp2.ladder/1"
-
-
-def max_scale(done: float) -> float:
-    """The largest scale a run may have when `done` is the largest one this server session has run to its end (a Stop or a lost page is not)."""
-    return min(1.0, max(FIRST_SCALE, RUNG * done) + 1e-9)
 
 
 def scale_ok(scale: object, allowed: float, what: str, why: str = "") -> float:
@@ -109,7 +105,7 @@ def s2_checks(s: Summary) -> list[Check]:
 @dataclass(frozen=True)
 class Stage:
     name: str
-    graded: bool  # runs at a ladder of scales (True) or at FIRST_SCALE (False)
+    graded: bool  # runs at any scale up to TOP (True) or at FIRST_SCALE (False)
     checks: Callable[[Summary], list[Check]]  # the trial's pass conditions, over Meter.summary()
 
 
@@ -244,8 +240,8 @@ class Ladder:
         return max((float(e["scale"]) for e in self._ok(stage, sig)), default=0.0)
 
     def allowed(self, stage: str, sig: str) -> float:
-        """The scale a run of `stage` may take now: a ladder rung for a graded stage, FIRST_SCALE for the others."""
-        return max_scale(self.done(stage, sig)) if STAGES[stage].graded else FIRST_SCALE
+        """The largest scale a run of `stage` may take: TOP for a graded stage, FIRST_SCALE for the others."""
+        return TOP if STAGES[stage].graded else FIRST_SCALE
 
     def passed(self, stage: str, sig: str) -> bool:
         """A graded stage: passed at the top scale. Any other: one passed trial."""

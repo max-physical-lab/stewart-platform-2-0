@@ -11,7 +11,7 @@ import pytest
 
 from core import durable
 from host.safety import ladder
-from host.safety.ladder import STAGES, Evidence, Ladder, max_scale, signature, stage_of
+from host.safety.ladder import STAGES, Evidence, Ladder, signature, stage_of
 
 AT = datetime(2026, 11, 29, 10, 0, tzinfo=timezone.utc)
 
@@ -31,9 +31,9 @@ def ev(stage="S2", scale=0.25, ok=True, machine="real", sig="abc", mode="balance
     )
 
 
-def test_the_ladder_is_the_one_realscripts_had():
-    assert [max_scale(d) for d in (0.0, 0.25, 0.4, 0.64)] == pytest.approx([0.25, 0.4, 0.64, 1.0], abs=1e-6)
-    assert ladder.FIRST_SCALE == 0.25 and ladder.RUNG == 1.6
+def test_a_graded_stage_takes_any_scale_from_the_start_and_the_others_the_first(tmp_path):
+    lad = Ladder(tmp_path / "ladder.json", "real")
+    assert lad.allowed("S2", "abc") == ladder.TOP == 1.0 and lad.allowed("S1", "abc") == ladder.FIRST_SCALE == 0.25
 
 
 def test_stage_of_a_mode_balance_by_its_camera():
@@ -52,8 +52,7 @@ def test_evidence_persists_across_instances_and_graded_stages_need_the_top(tmp_p
     store = tmp_path / "ladder.json"
     Ladder(store, "real").add(ev(scale=0.25))
     lad = Ladder(store, "real")
-    assert lad.done("S2", "abc") == 0.25 and lad.allowed("S2", "abc") == pytest.approx(0.4)
-    assert not lad.passed("S2", "abc")
+    assert lad.done("S2", "abc") == 0.25 and not lad.passed("S2", "abc")
     Ladder(store, "real").add(ev(scale=1.0))
     assert Ladder(store, "real").passed("S2", "abc")
     assert json.loads(store.read_text())["schema"] == "sp2.ladder/1"
@@ -63,7 +62,7 @@ def test_a_changed_signature_sees_none_of_the_old_evidence(tmp_path):
     store = tmp_path / "ladder.json"
     Ladder(store, "real").add(ev(scale=1.0, sig="old"))
     lad = Ladder(store, "real")
-    assert lad.done("S2", "new") == 0.0 and not lad.passed("S2", "new") and lad.allowed("S2", "new") == pytest.approx(0.25)
+    assert lad.done("S2", "new") == 0.0 and not lad.passed("S2", "new")
 
 
 def test_emulator_evidence_never_opens_a_real_stage(tmp_path):

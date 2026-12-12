@@ -42,7 +42,6 @@ RULES: dict[str, Rule] = {
     "calibration_sha": Rule(r"^def sha\b", ("host/*.py",)),  # host/cal/calstore.py sha() is the one calibration hash
     "th_q/theta_of": Rule(r"^def (to_crank|to_target|th_q|theta_of)\b", PY, only=("host/rules/rigmap.py",)),  # the one rig map (host/rules/rigmap.py)
     "FIRST_SCALE": Rule(r"^FIRST_SCALE\s*=", ("host/*.py",), only=("host/safety/ladder.py",)),
-    "RUNG": Rule(r"^RUNG\s*=", ("host/*.py",), only=("host/safety/ladder.py",)),
     "KFSpec()": Rule(r"KFSpec\(\)", ("host/*.py",), only=("host/session/modectx.py",)),
     "machine IPs": Rule(
         r"100\.118\.39\.104|100\.79\.106\.79", ("*.py", "*.sh", "*.mjs", "*.js", "deploy/ops.json"), only=("deploy/ops.json",), skip=("tests/",)

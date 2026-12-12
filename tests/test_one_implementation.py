@@ -154,7 +154,6 @@ OWNERS: dict[str, str | None] = {
     "TRAJ_DT": "host/base/rigdata.py",
     "TRAJ_MIN_N": "host/base/rigdata.py",
     "FIRST_SCALE": "host/safety/ladder.py",
-    "RUNG": "host/safety/ladder.py",
     "MM": "core/units.py",
     "FW_TICK": "host/machine/machine.py",
     "REPLY_TIMEOUT": "host/link/linkcore.py",

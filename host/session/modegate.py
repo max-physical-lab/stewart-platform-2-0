@@ -359,7 +359,7 @@ def report(live: LiveLike, revs: Revisions) -> Readiness:
 
 def require(snap: Snapshot, mode: str, msg: Mapping[str, object]) -> tuple[str | None, str | None, float | None]:
     """(stage, tier, scale) a start of `mode` runs at on this machine. ValueError naming EVERY missing item, one line each (nothing
-    changed); a mode with no stage (idle, move, script) runs at (None, None, None). `msg.scale` (default FIRST_SCALE) is checked
+    changed); a mode with no stage (idle, move, script) runs at (None, None, None). `msg.scale` (default: the allowance) is checked
     against the ladder's allowance (ValueError: the allowance, so the page can say it)."""
     view = _stage_view(snap, mode, missing(snap, mode))
     if not view["ok"]:
@@ -368,7 +368,7 @@ def require(snap: Snapshot, mode: str, msg: Mapping[str, object]) -> tuple[str |
         return None, None, None
     granted = view["scale"]
     assert granted is not None  # a stage that is not refused has its scale (_stage_view)
-    scale = scale_ok(msg.get("scale", FIRST_SCALE), granted["allowed"], f"mode {mode}", f" for {view['stage']} now")
+    scale = scale_ok(msg.get("scale", granted["allowed"]), granted["allowed"], f"mode {mode}", f" for {view['stage']} now")
     return view["stage"], view["tier"], scale
 
 

@@ -52,21 +52,16 @@ def test_a_scale_above_the_allowance_is_refused_with_the_allowance(tmp_path):
         realmodes.plan(snap, {"mode": "balance", "secs": 10.0, "scale": 0.64})
 
 
-def test_s2_needs_s1_passed_and_then_the_next_rung_is_allowed(tmp_path):
+def test_s2_needs_s1_passed_and_then_takes_any_scale(tmp_path):
     lad = tmp_path / "l.json"
     snap = ready(camera="live", ladder=Ladder(lad, "real"), stage_max="S2")
     with pytest.raises(ValueError, match="ladder: S1 has not passed"):
         realmodes.plan(snap, {"mode": "balance", "secs": 10.0})
     passed_s1(lad, 0.25)
     snap = ready(camera="live", ladder=Ladder(lad, "real"), stage_max="S2")
-    with pytest.raises(ValueError, match="at most 0.25 for S2"):  # (S2's own first rung: its evidence comes first)
-        realmodes.plan(snap, {"mode": "balance", "secs": 10.0, "scale": 0.4})
-    Ladder(lad, "real").add(
-        Evidence(stage="S2", mode="balance", machine="real", scale=0.25, secs=20.0, ended="done", ok=True, checks=[], sig=SIG, at="2026-11-29T00:00:00Z")
-    )
-    snap = ready(camera="live", ladder=Ladder(lad, "real"), stage_max="S2")
-    p = realmodes.plan(snap, {"mode": "balance", "secs": 10.0, "scale": 0.4})
-    assert p.stage == "S2" and p.scale == pytest.approx(0.4)
+    for msg, scale in (({}, 1.0), ({"scale": 0.4}, 0.4)):  # (none named: all of the certified cap)
+        p = realmodes.plan(snap, {"mode": "balance", "secs": 10.0, **msg})
+        assert p.stage == "S2" and p.scale == p.request.scale == pytest.approx(scale)
 
 
 def test_a_mode_with_no_stage_runs_without_a_ladder(tmp_path):
