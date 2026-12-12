@@ -17,6 +17,7 @@ from host.cal import geomstore as GS
 from host.cal.geomjudge import GeomModel
 from host.emu.emumarkcam import EmuMarkCam
 from host.emu.markwire import pack_row
+from host.sense import NotPlaceable
 from host.sense.board import VisionBoard
 from host.sense.lens import Lens
 from host.sense.marker import USABLE, observe, pad, pixels
@@ -101,3 +102,16 @@ def test_a_leg_with_no_read_still_gets_the_cameras_pose_and_the_other_legs_their
     assert np.isnan(e[2]) and np.isfinite(np.delete(e, 2)).all()
     assert np.allclose(np.delete(e, 2), 0.0, atol=0.5) and rms <= 2 * NOISE_PX
     assert np.abs(seen - pose)[:3].max() < 1.5
+
+
+def test_a_pose_no_leg_reaches_is_not_judged_whatever_its_rms(rig_json, judge_doc):
+    """#672: the corners fit a plate that no leg can hold (a board on another flat of the plate reads so): its rms is as good as a true pose's,
+    some legs have no crank angle (NaN), and it must not be handed on as the plate's pose; skipwatch.Model.camera_pose refuses it the same way."""
+    cam, doc = judge_doc
+    ik, model = CrankIK(rig_json), GeomModel(doc, rig_json)
+    far = home_pose() + np.array([0.0, 0.0, 0.0, 0.0, 0.0, 170.0])  # (the plate turned about its axis: all its corners in view)
+    assert not ik.reach(far)[1].all()  # (precondition: a pose the legs cannot close, that the camera still sees)
+    frame = _emu_frame(cam, far)
+    assert frame.ids is not None and len(frame.ids) > 100
+    with pytest.raises(NotPlaceable, match="no leg reaches the pose"):
+        model.judge(ik.reach(home_pose())[0], frame.ids, frame.marks)

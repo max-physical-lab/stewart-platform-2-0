@@ -147,8 +147,10 @@ class Heard:
     in 10 µs units mod 100 s (firmware/esp32c3-link/src/imu.cpp): placed in the 100 s nearest the ESP's time at its arrival by the clock's
     map (a line is never 50 s late), or, before any map, as it is (an ESP up under 100 s: its time; later, its time less whole 100 s,
     which the first pong's whole time moves the least past at once). A `pong` carries the ESP's µs since boot, whole. `boot` (sent at
-    every start) and `rebooting` begin the ESP's clock anew: its map is dropped. A lost `boot` (sent once) leaves the old map: until a
-    pong, the lines of a restart are up to REBASE late in the table (an ESP that was up longer than REBASE: taken as a restart at once)."""
+    every start) and `rebooting` begin the ESP's clock anew: its map is dropped. A lost `boot` (sent once) leaves the old map until the
+    first pong after it: that pong's time (µs since boot, 64-bit, so it only rises within one boot) is lower than the last one heard, and
+    is taken as the restart the `boot` would have told (the map dropped, the ranges forgotten); until it, the lines of a restart are up to
+    REBASE late in the table (an ESP that was up longer than REBASE: taken as a restart at once)."""
 
     WRAP = 100.0  # s: the imu stamp's range
     REBASE = WRAP / 2  # s: the ESP's clock map's rebase. Its restarts are told (`boot`), so a late line is latency up to half the stamp's
@@ -158,6 +160,7 @@ class Heard:
         self.meter = meter
         self.cfg: str | None = None  # the last `imu cfg` answer heard (`ok imu accel=… gyro=… dlpf=…`): the ranges the imu lines are in
         self.tap: Callable[[float, Any], None] | None = None  # a recording's AUX tap while one runs (host/served/realrecord.py _aux)
+        self.pong_us = -1  # the last pong's µs since boot: lower next time means the ESP restarted and its `boot` line was lost
         self.imu_at = -math.inf  # link s of the last `imu` sample heard: a stream is running while these come (host/served/recimu.py)
         self.gate = threading.Lock()  # the stream's changeover: held while a sampler (the slip sentinel) or a recording's start turns it on or off (#541)
         meter.reset("esp", self.REBASE)
@@ -181,13 +184,22 @@ class Heard:
             esp = frac if math.isnan(near) else frac + self.WRAP * round((near - frac) / self.WRAP)
             self.meter.heard("imu", "esp", esp, now, lost=lost)
         elif f[0] == "pong" and len(f) == 2 and f[1].isdigit():
+            self._restarted_if_earlier(int(f[1]))
             self.meter.heard("pong", "esp", int(f[1]) * 1e-6, now, lost=lost)
+
+    def _restarted_if_earlier(self, us: int) -> None:
+        """A pong's time lower than the last one heard: the ESP restarted and its `boot` line (sent once) did not arrive: as that line."""
+        if us < self.pong_us:
+            self.cfg = None
+            self.meter.reset("esp", self.REBASE)
+        self.pong_us = us
 
     def pong(self, sent: float, got: list) -> None:
         """A ping written at `sent` and the lines after it: the first pong is its answer (one ping is answered at once)."""
         for t, m in got:
             f = m.text.split() or [""]
             if f[0] == "pong" and len(f) == 2 and f[1].isdigit():
+                self._restarted_if_earlier(int(f[1]))
                 self.meter.ping("esp", sent, int(f[1]) * 1e-6, t)
                 return
 

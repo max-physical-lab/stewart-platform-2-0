@@ -37,7 +37,7 @@ from host.calrun import boardcal as BC
 from host.cal.boardfit import BoardCal
 from host.sense.geometry import lens, pnp_pose
 from host.sense.geometry import moved
-from host.sense.marker import BOARD, need_ids, pixels
+from host.sense.marker import BOARD, need_ids, pixels, pose_from_pixels
 from host.cal.calstore import CalStore, Conflict
 
 ROD_STEP = 1e-3  # mm
@@ -102,21 +102,10 @@ class Model:
         reads as a plate 120° turned)."""
         need_ids(ids, len(self.L))
         px, L = to_model(self.intr, px_raw, self.cam0), self.L[ids]
-        pose, y = pnp_pose(self.cam, L, px), px.ravel()
-
-        def f(p):
-            return pixels(p, self.cam, L).ravel()
-
-        for _ in range(iters):
-            r0 = f(pose)
-            J = np.stack([(f(pose + 1e-4 * d) - r0) / 1e-4 for d in np.eye(6)], 1)
-            st = np.linalg.lstsq(J, y - r0, rcond=None)[0]
-            pose = pose + st
-            if np.abs(st).max() < 1e-6:
-                break
+        pose, _ = pose_from_pixels(px, self.cam, L, pnp_pose(self.cam, L, px), iters=iters)  # (the one Gauss-Newton: host/sense/marker.py)
         if not self.ik.reach(pose)[1].all():
             raise ValueError("no leg reaches the pose the corners give")
-        return pose, float(np.sqrt(np.mean((y - f(pose)) ** 2)))
+        return pose, float(np.sqrt(np.mean((px.ravel() - pixels(pose, self.cam, L).ravel()) ** 2)))
 
     def judge(self, q: np.ndarray, ids: np.ndarray, px_raw: np.ndarray) -> tuple[np.ndarray, float, np.ndarray | None]:
         """crank_error, and no plate pose: this model holds no board pose (the identified model's pose is host/cal/geomjudge.py's). A

@@ -63,8 +63,10 @@ class GeomModel:
         if best is None:
             raise NotPlaceable(f"{len(ids)} corners place no pose")
         pose, rms = best
-        e = self.ik.reach(pose)[0] - q
-        return np.degrees(e), rms, np.asarray(pose, float)
+        angles, reached = self.ik.reach(pose)
+        if not reached.all():  # (skipwatch.Model.camera_pose's check: no leg reaches a plate on another flat of the board's turned pose, whatever its rms)
+            raise NotPlaceable(f"no leg reaches the pose the {len(ids)} corners give (leg {', '.join(map(str, np.flatnonzero(~reached)))})")
+        return np.degrees(angles - q), rms, np.asarray(pose, float)
 
     def _starts(self, q: np.ndarray):
         """The pose estimate's starts, in order (the module): the reads' FK when it has a pose, home, None (a PnP from nothing)."""

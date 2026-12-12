@@ -73,6 +73,25 @@ def test_a_boot_line_begins_the_esps_clock_anew():
     assert m.model("esp").now == pytest.approx(0.3 + 0.999, abs=1e-5) and m.model("esp").theta == pytest.approx(-19.7 - 0.0015, abs=1e-5)
 
 
+def test_a_pong_that_goes_back_is_a_restart_whose_boot_line_was_lost():
+    """`boot` is sent once; when it does not arrive the next pong says it: the ESP's µs since boot only rises within one boot."""
+    m = LatencyMeter(Clocks(RISE, REBASE))
+    hear = Heard(m)
+    hear(5.0, _line("ok imu accel=2g gyro=250dps dlpf=3"), 0)
+    _stream(hear, lambda t: t + 5000.0, 10.0, 1.0)  # up 5000 s
+    hear(11.0, _pong(5011.0), 0)
+    assert hear.cfg is not None and hear.pong_us == 5011_000_000
+    hear(11.0, _pong(5011.0), 0)  # (the same pong filed again, or paired by the pinger: not a restart)
+    hear.pong(11.0, [(11.001, _pong(5011.0))])
+    assert hear.cfg is not None and m.model("esp").now == pytest.approx(5011.0, abs=1e-5)
+    hear(20.0, _pong(0.3), 0)  # restarted at host 19.7; no `boot` line came
+    assert hear.cfg is None and hear.pong_us == 300_000
+    _stream(hear, lambda t: t - 20.0 + 0.3, 20.0, 1.0)
+    assert m.model("esp").now == pytest.approx(0.3 + 0.999, abs=1e-5) and m.model("esp").theta == pytest.approx(
+        -19.7, abs=2e-3
+    )  # (the new clock, not 5000 s on)
+
+
 def test_a_ping_answered_makes_the_esp_latencies_absolute_once_even_with_the_stream_past_its_pong():
     """The reader files the pong (a one-way sample), more imu lines come, then the ping's writer pairs it: the downlink is taken and θ is
     NTP's midpoint, the clock's last sample stays the newest line (the pong is not taken twice)."""
