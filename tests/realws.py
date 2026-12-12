@@ -121,8 +121,12 @@ async def home_on(ws, live, timeout: float = 240.0) -> None:
     await ws.send_str(json.dumps({"type": "move", "target": list(live.session.ready()[0].home), "speed": 1.0}))
     loop = asyncio.get_running_loop()
     end = loop.time() + timeout
+    first = realscripts.at_home(live.session)  # (#570: where the plate stood when the Move was sent, so a timeout says moving-slowly from not-moving)
     while realscripts.at_home(live.session) is not None or live.started_by is not None:
-        assert loop.time() < end, f"the plate did not reach home within {timeout:g} s: {realscripts.at_home(live.session)}"
+        assert loop.time() < end, (
+            f"the plate did not reach home within {timeout:g} s: {realscripts.at_home(live.session)} (at the Move: {first}; "
+            f"state {live.session.status().state}, started_by {live.started_by}, load {os.getloadavg()[0]:.1f} on {os.cpu_count()} cores)"
+        )
         await asyncio.sleep(0.1)
 
 
