@@ -43,7 +43,12 @@ from source.closure import code_fingerprint, imports
 # non-STATUS receivers moved to host/link/linkrx.py (#578): a delivery run has the drives powered and its link answering, so none of it changes
 # what it sends. Measured to prove it: `npm run delivery` on the code of this pin gives the same spread, peak, kvkp, even and every run, bit for bit,
 # as the table of 12:00 the same day. VERSION kept
-PIN = (1, "5e18fe4988530662")
+# 12-12 (#522, #575, #576): the emulator's drives with no supply take no F3/F5/F7/zero (host/emu/drivelink.py), a power-up ends UP_GAP after the drive says
+# enabled (host/emu/world.py: it was an independent draw), CMachine.configure closes the supply first, a routine starts with an ease-in
+# (host/served/realscripts.py). A delivery run's `.boot()` waits for the drives' power-up end, so the gap's draw moves its start by a few tens of ms: the
+# same run measured on this code gives spread 2.494e-3 s, peak 327.9 (the table of 12:00: 2.478e-3, 326.5), the same model sampled from another instant,
+# not another model: VERSION kept, the table of 12:00 kept (it is judged fresh by its terms; the publish step says so)
+PIN = (1, "7d8404f2c54325a8")
 
 
 def test_the_delivery_measurement_is_versioned_with_the_code_it_runs():
