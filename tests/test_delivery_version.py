@@ -52,7 +52,10 @@ from source.closure import code_fingerprint, imports
 # them (fed, answering, disabled), the firmware is switched in every build. The delivery measurement's start is the same: VERSION kept
 # 12-12: the IMU identification (host/cal/imuid.py, imucal.section_of_identity, calreads.status's `imu`) joins the closure by import only: a delivery run reads no IMU
 # calibration and sends nothing different. VERSION kept
-PIN = (1, "d1ac0631bb3bc890")
+# 12-12 (#522): a frame no powered drive acknowledges is retransmitted and cancelled by the port (host/emu/world.py). In one run the 12 such episodes are
+# all at 3.0-3.8 s (the supply switch in the boot), the measured window at 8.3-10.8 s: the boot's timing moves, the steady state does not. Measured with and
+# without it (the old code repeats bit for bit): spread 2.524e-3 s, peak 330.6 (without: 2.494e-3, 327.9), the same model sampled from another instant: VERSION kept
+PIN = (1, "04552c005e3d7b16")
 
 
 def test_the_delivery_measurement_is_versioned_with_the_code_it_runs():
