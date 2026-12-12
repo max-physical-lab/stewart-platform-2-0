@@ -57,6 +57,31 @@ def test_display_refusal_names_the_check_and_the_command(ok, monkeypatch):
     assert line.startswith("stale assets (check: display model") and "npm run display" in line and "\n" not in line
 
 
+def test_repair_measures_delivery_again_when_it_is_the_only_stale_product(ok, monkeypatch):
+    """A timing-model commit makes only delivery.json stale: --repair (the deploy's fresh_cmd) measures it on a lane (~3 min), where the deploy's
+    hint was --build-assets (all ten stages, ~1 h 40 min). Any other stale product beside it stays a refusal and nothing is run."""
+    calls = []
+    state = {"stale": True}
+
+    def run(cmd, **kw):
+        calls.append(cmd)
+        state["stale"] = False
+
+    monkeypatch.setattr(assetsfresh.subprocess, "run", run)
+    monkeypatch.setattr(
+        assetsfresh,
+        "refusals",
+        lambda assets=None: ["delivery.json stale: term firmware", "stale assets (check: delivery): delivery.json is stale"] if state["stale"] else [],
+    )
+    assert assetsfresh.repair() == []
+    assert len(calls) == 1 and calls[0][:3] == ["sh", "tools/lane.sh", "4"] and calls[0][-1] == "host.session.delivery"
+
+    state["stale"] = True
+    calls.clear()
+    monkeypatch.setattr(assetsfresh, "refusals", lambda assets=None: ["delivery.json stale: term firmware", "rig.json stale (twin.build)"])
+    assert len(assetsfresh.repair()) == 2 and calls == []
+
+
 def test_delivery_refusal_names_the_check_and_the_command(ok, monkeypatch):
     """A firmware commit makes delivery JSON stale: the gate says so once (before, every plant test errored)."""
 

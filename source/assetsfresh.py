@@ -27,6 +27,7 @@ The deploy (deploy/deploy-felix.sh) and the harvest (deploy/harvest-assets.sh) b
 from __future__ import annotations
 
 import json
+import subprocess
 import sys
 import traceback
 import xml.etree.ElementTree as ET
@@ -196,18 +197,23 @@ def refusals(assets: Path | None = None) -> list[str]:
 
 
 def repair() -> list[str]:
-    """refusals(), after the one cheap remedy: when the collision stamp is the only refusal, twin.restamp stamps collision.npz again with the
-    current code (its key kept: the motion space's tables stay current); it refuses meshes that changed, which stay a refusal (`npm run build`)."""
+    """refusals(), after the one cheap remedy that fits: (1) the collision stamp is the only refusal: twin.restamp stamps collision.npz again with
+    the current code (its key kept: the motion space's tables stay current); it refuses meshes that changed, which stay a refusal (`npm run build`).
+    (2) delivery.json is the only stale product (a timing-model commit, nobody's meshes): `host.session.delivery` measures it again, ~3 min on a
+    lane, instead of the deploy's `--build-assets` (every one of the ten asset stages, ~1 h 40 min: the full rebuild is for stale meshes)."""
     lines = refusals()
-    if len(lines) != 1 or STAMP_CHECK not in lines[0]:
-        return lines
-    from twin import restamp  # lazy: twin.restamp assembles the whole model (cadquery, MuJoCo, coal); only the stamp-only remedy needs it
+    if len(lines) == 1 and STAMP_CHECK in lines[0]:
+        from twin import restamp  # lazy: twin.restamp assembles the whole model (cadquery, MuJoCo, coal); only the stamp-only remedy needs it
 
-    try:
-        restamp.main([])
-    except ValueError as e:  # the meshes are not the file's: a rebuild, not a stamp
-        return [*lines, str(e)]
-    return refusals()
+        try:
+            restamp.main([])
+        except ValueError as e:  # the meshes are not the file's: a rebuild, not a stamp
+            return [*lines, str(e)]
+        return refusals()
+    if lines and all("delivery.json" in line for line in lines):
+        subprocess.run(["sh", "tools/lane.sh", "4", sys.executable, "-m", "host.session.delivery"], cwd=paths.ROOT, check=True)
+        return refusals()
+    return lines
 
 
 def run(check, ok: str) -> int:
