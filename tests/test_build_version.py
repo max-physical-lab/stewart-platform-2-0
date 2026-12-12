@@ -26,7 +26,8 @@ from twin.buildterms import VERSION, build_terms
 # 12-11: VERSION 3, the model GLB's normals are normalized int8 (twin/glb.py quantize_normals, 12-07 21:45) and the build record still read
 # VERSION 2 as fresh: the served GLB built before it was stale and nothing noticed (#488). The closure grew by twin/displayterms.py's
 # TERMS entry in source/provenance.py (the display model's record, #488): pinned with it.
-PIN = (3, "b903f2cce87adbe7")
+# 12-13: core/paths.py imu_dir (the IMU campaigns' folder, f9271fafe), which no build code calls: VERSION kept.
+PIN = (3, "cd9a312658e09c34")
 
 
 def test_the_build_is_versioned_with_the_code_it_runs():
