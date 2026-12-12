@@ -23,7 +23,7 @@ class Box:
         (tmp / "bin").mkdir()
         for f in FILES:
             shutil.copy(ROOT / "tools" / f, tmp / "tools" / f)
-        shutil.copytree(ROOT / "deploy", tmp / "deploy")  # felix-lib.sh and where.sh read the hosts from the ops table
+        shutil.copytree(ROOT / "deploy", tmp / "deploy")  # felix-lib.sh reads the hosts from the ops table
         shutil.copytree(ops_sh(), tmp / ".hwc-ops")  # hwc's shell tools, where tools/plat.sh finds them
         self.write(
             tmp / "tools" / "felix-run.sh",

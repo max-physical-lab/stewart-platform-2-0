@@ -1,5 +1,5 @@
-"""Instrumentation (tools/felix-state.sh, tools/felix-run.sh): the state dump names an orphaned queue entry (a dead submitter) and a live one;
-felix-run's uv sync is logged and bounded, and its heartbeat is wired. Pure: the lane directory is a temp dir, nothing runs on felix."""
+"""Instrumentation (tools/felix-state.sh, tools/felix-run.sh): the state dump shows the queue; felix-run's uv sync is logged and bounded,
+and its heartbeat is wired. Pure: the queue is a fake one, nothing runs on felix."""
 
 from __future__ import annotations
 
@@ -10,32 +10,13 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 
 
-def _dead_pid() -> int:
-    p = subprocess.Popen(["true"])
-    p.wait()
-    return p.pid  # its pid is gone: a submitter that died
-
-
-def test_the_state_dump_names_a_dead_submitter_and_a_live_one(tmp_path):
-    q = tmp_path / "queue"
-    q.mkdir()
-    dead = _dead_pid()
-    (q / f"10000000001-{dead}-1").write_text("")  # an orphan: its submitter is gone
-    (q / f"10000000002-{os.getpid()}-1").write_text("")  # a waiter whose submitter is this test (alive)
-    out = subprocess.run(
-        ["sh", str(ROOT / "tools" / "felix-state.sh")], capture_output=True, text=True, env={**os.environ, "SP2_LANE_DIR": str(tmp_path)}, timeout=60
-    )
+def test_the_state_dump_shows_the_queue_of_this_mac(tmp_path):
+    """What waits, and why, is jobdesk's to say: the dump carries its board (tests/fake_jobdesk.sh stands for it)."""
+    env = {**os.environ, "SP2_JOBDESK": str(ROOT / "tests" / "fake_jobdesk.sh"), "FAKE_JOBDESK": str(tmp_path)}
+    out = subprocess.run(["sh", str(ROOT / "tools" / "felix-state.sh")], capture_output=True, text=True, env=env, timeout=60)
     assert out.returncode == 0, out.stderr
-    assert f"submitter {dead} DEAD" in out.stdout
-    assert f"submitter {os.getpid()} alive" in out.stdout
-    assert "admit.lock holders: 0" in out.stdout and "uv cache lock holders:" in out.stdout
-
-
-def test_the_state_dump_is_empty_for_an_empty_lane(tmp_path):
-    out = subprocess.run(
-        ["sh", str(ROOT / "tools" / "felix-state.sh")], capture_output=True, text=True, env={**os.environ, "SP2_LANE_DIR": str(tmp_path)}, timeout=60
-    )
-    assert out.returncode == 0 and "queue " not in out.stdout
+    assert "== fake board" in out.stdout and "uv cache lock holders:" in out.stdout
+    assert (tmp_path / "calls").read_text() == "board --local\n"
 
 
 def test_felix_run_uses_the_keyed_venv_and_wires_the_heartbeat():

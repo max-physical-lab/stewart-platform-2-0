@@ -5,8 +5,8 @@ Two forms: `holds_within` returns whether the condition came true, for a test th
 assertion it is (not a TypeError from a None result). Both take a `clock` with `now()` and `sleep()`
 (the emulator's virtual clock); without one they use an awake wall clock (`Awake`).
 
-A wait for something to happen is a hang guard: it fires when nothing moves, not when the computer did not run the test. The lane's memory
-watchdog (tools/lane-mem.sh --memguard) SIGSTOPs a job's whole process tree for 30 s and more, and a loaded computer starves it for seconds:
+A wait for something to happen is a hang guard: it fires when nothing moves, not when the computer did not run the test. The job queue (jobdesk)
+SIGSTOPs a job's whole process tree under memory pressure, for 30 s and more, and a loaded computer starves it for seconds:
 a plain wall deadline ran out in both (#378, #411). `Awake` is spent by the wall time between two looks, a gap longer than STEP counting as
 STEP: a pause or a starved process is not a hung system. A hang (nothing happens, the looks come at their own pace) spends it in full.
 `Budget` is the same for a loop that keeps its own state; `patient` is `asyncio.wait_for` on it.

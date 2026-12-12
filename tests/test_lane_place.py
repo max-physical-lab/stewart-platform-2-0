@@ -37,7 +37,7 @@ def test_felix_full_and_oscar_fits_the_job_runs_here(tmp_path):
     b = Box(tmp_path)
     b.set_remote(0, 2.0)
     r = b.run("--dry", "-m", "0.5", "2", "true")
-    assert place(r) == "here" and "here fits now; felix full (2.0 GB short)" in r.stdout, r.stdout
+    assert place(r) == "here" and "here fits now; felix full (2.00 GB short)" in r.stdout, r.stdout
     r = b.run("-m", "0.5", "2", "sh", "-c", "echo ran > ../ran")
     assert r.returncode == 0 and (tmp_path / "ran").exists() and "exec -c 2 -m 1 " in jobdesk_calls(tmp_path)[-1], r.stderr
     assert b.stub_args() == []  # never sent to felix
