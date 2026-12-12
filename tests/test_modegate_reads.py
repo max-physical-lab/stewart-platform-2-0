@@ -12,7 +12,7 @@ import pytest
 
 from host.safety import ladder
 from host.safety.ladder import Evidence, Ladder
-from host.session import modegate
+from host.session import modectx, modegate
 
 
 def _rep(live):
@@ -26,9 +26,11 @@ def _state(tmp_path, monkeypatch):
     return tmp_path
 
 
-def _session(power: str = "on") -> Any:
+def _session(power: str = "on", built: bool = False) -> Any:
     host = SimpleNamespace(lost=None, lost_camera=None, mode=None)
-    return SimpleNamespace(host=host, runner=SimpleNamespace(sensor=None), ball="golf", _twin=None, status=lambda: SimpleNamespace(state=power))
+    return SimpleNamespace(
+        host=host, runner=SimpleNamespace(sensor=None), ball="golf", _twin=(object(),) if built else None, status=lambda: SimpleNamespace(state=power)
+    )
 
 
 def _live(session: Any = None, stage_max: str = "S1") -> Any:
@@ -132,9 +134,8 @@ def test_a_ladder_the_host_cannot_read_is_a_refusal_of_its_mode(tmp_path, monkey
     """Finding 2 (the document's side): the mode whose view reads the broken ladder is refused with the read error; the others are not.
     Since #623 no rule of `missing` reads it: the scale view does, once nothing else is missing."""
     (tmp_path / "ladder.json").write_text("{not json")
-    monkeypatch.setattr(modegate, "_cap", lambda twin: (0.2, None))
-    session = _session("on")
-    session._twin = (object(),)  # (built: the planner is there)
+    monkeypatch.setattr(modectx, "tilt_cap", lambda plant, spec: (0.2, None))
+    session = _session("on", built=True)
     session.runner.sensor = SimpleNamespace(fault=None, state="live")  # the camera is live: Balance is S2
     doc = _rep(_live(session, stage_max="S2"))
     assert _codes(doc) == ["unreadable"]

@@ -18,7 +18,7 @@ from jsonschema import Draft202012Validator
 
 from host.served import realframe
 from tests.livestub import double_live
-from host.session import modegate
+from host.session import modectx, modegate
 from tests.readiness_fixtures import readiness_live, readiness_session, state_tree  # noqa: F401 (state_tree is autouse)
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -95,11 +95,13 @@ def test_the_frame_loop_pushes_the_readiness_before_the_frame_that_shows_it(monk
 
 def test_a_broken_ladder_never_stops_frames_and_the_page_is_told_why(monkeypatch, tmp_path, caplog):
     """Finding 2: a ladder JSON the host cannot read is a readiness refusal (code unreadable, the read error as the reason). The frames go
-    on, nothing is fatal, and the message is printed once, not once per frame."""
+    on, nothing is fatal, and the message is printed once, not once per frame. Since #623 the ladder is read only for the scale a mode that
+    is otherwise ready may take."""
     (tmp_path / "ladder.json").write_text("{not json")
     monkeypatch.setattr(realframe, "frame", lambda readiness_live: {"type": "frame"})
+    monkeypatch.setattr(modectx, "tilt_cap", lambda plant, spec: (0.2, None))
     out: list[dict] = []
-    session = readiness_session("on", sensor=SimpleNamespace(fault=None, state="live"))  # a live camera: Balance is S2, which reads the ladder
+    session = readiness_session("on", sensor=SimpleNamespace(fault=None, state="live"), built=True)  # a live camera: Balance is S2
     live: Any = double_live(out.append, body={"_die": lambda self, why: out.append({"type": "fatal", "why": why})})
     live.gate = SimpleNamespace(watched=True)
     live.session = session

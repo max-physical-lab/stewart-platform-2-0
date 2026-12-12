@@ -126,7 +126,7 @@ class RealRunner:
         self.lock = threading.RLock()
         self.next = clock.now()  # link s of the next tick
         self.ticks = self.overruns = self.skipped = 0
-        self.late_by: dict[str, int] = dict.fromkeys(LATE_BY, 0)  # the overruns, by what held the tick before (`_late_cause`)
+        self.late_by: dict[str, int] = dict.fromkeys(LATE_BY, 0)  # the overruns, by what held the tick before (`late_cause`)
         self.late = np.zeros(KEEP)
         self.period = LoopStats(rate)  # the period between ticks (the one timing model: mark/window for a run, summary for the whole life)
         self.failed: str | None = None
@@ -180,7 +180,7 @@ class RealRunner:
             self.log.add("process_stall", **fields)
 
     @staticmethod
-    def _late_cause(waited: float, worked: float, period: float) -> str:
+    def late_cause(waited: float, worked: float, period: float) -> str:
         """Why a tick started a period late, from the tick before it: it ran past the period, mostly waiting for the lock (a command,
         a plan: "lock") or computing ("work"); or it did not, and the loop was not woken or not run in time ("wake": another
         thread held the interpreter, or the OS)."""
@@ -226,7 +226,7 @@ class RealRunner:
             self.ticks += 1
             if now - self.next >= period:  # a whole period late: restart the schedule from now
                 self.overruns += 1
-                self.late_by[self._late_cause(waited, worked, period)] += 1
+                self.late_by[self.late_cause(waited, worked, period)] += 1
                 self.next = now + period
             else:
                 self.next += period

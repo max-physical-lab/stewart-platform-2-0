@@ -6,6 +6,8 @@ from __future__ import annotations
 import json
 from typing import Any, cast
 
+import pytest
+
 from host import client as hc
 from host.base import tracking
 from host.client import cli
@@ -47,6 +49,8 @@ def test_mode_balance_secs_returns_the_balls_score_and_its_recording_gives_it_ag
     run(go(), 500)
 
 
-def test_the_balance_commands_help_names_the_scores_fields():
-    (help_,) = [cli._about(row)["epilog"] for words, row in cli.commands() if words == ["mode"]]
-    assert help_ == tracking.BALL_HELP
+def test_the_balance_commands_help_names_the_scores_fields(capsys):
+    with pytest.raises(SystemExit):
+        cli.parser().parse_args(["mode", "--help"])
+    out = " ".join(capsys.readouterr().out.split())  # (argparse wraps the epilog)
+    assert " ".join(tracking.BALL_HELP.split()) in out
