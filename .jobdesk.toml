@@ -8,6 +8,7 @@ each = true
 
 [task.lint]
 cmd = "sh tools/lint.sh"
+prio = 5   # the push gate: pushes and deploys wait on it, so it starts before the bulk of a test sweep
 cpu = 5
 gb = 2.1
 
