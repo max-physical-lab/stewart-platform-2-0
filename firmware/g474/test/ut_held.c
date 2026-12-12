@@ -30,6 +30,18 @@ static void booted_and_enabled(void) { /* the boot against drives that are off, 
     CHECK(w.f.state == FW_ON && w.f.qok_mask == 63);
 }
 
+/* leg 3 is sent to 0.15 rad of crank, a ramp inside the slew (the others stay at 0: fw_usb takes all six), so the held leg stands off 0 */
+static void stand_off_zero(void) {
+    double q[FW_N] = {0}, step = 0.25 * FW_SLEW * 1.25e-3;
+    for (int k = 0; k < 400; k++) {
+        q[3] = fmin(0.15, k * step);
+        w.f.usb_t = w.now;
+        fw_usb(&w.f, w.now, q, 10.0 + k * 1.25e-3, true);
+        ud_run(&w, &b, w.now + 1.25e-3);
+    }
+    run_for(0.3);
+}
+
 static void power_cut(int leg) { /* the blip with a restart: its 0x31 at 0 (where the shaft stands), its enable gone; no reply meanwhile */
     b.d[leg].mute = true;
     run_for(0.2);
@@ -42,12 +54,15 @@ static void power_cut(int leg) { /* the blip with a restart: its 0x31 at 0 (wher
 
 static void held_in_stopped_a_power_cut_forgets_the_angle_and_faults(void) {
     booted_and_enabled();
+    stand_off_zero();
+    CHECK(w.f.state == FW_ON && fabs(w.f.leg[3].q) > 0.05);
     CHECK(fw_power(&w.f, w.now, FW_POWER_STOP));
     run_for(0.2);
     CHECK(w.f.state == FW_STOPPED && w.f.qok_mask == 63);
+    double before = w.f.leg[3].q; /* the angle the leg held when it went quiet */
     power_cut(3);
     CHECK(w.f.state == FW_FAULT && !(w.f.qok_mask >> 3 & 1) && strstr(w.f.fault, "leg 3: disabled (0x3A = 0) while held (stopped)") != NULL);
-    CHECK(fabs(w.f.leg[3].q_ref) < 1e9); /* (kept: the reference of its reboot) */
+    CHECK(fabs(w.f.leg[3].q_ref - before) < 0.01); /* (kept: the reference of its reboot is the angle before the cut, not 0 and not the read after it) */
 }
 
 static void held_in_fault_a_power_cut_forgets_the_angle(void) {
