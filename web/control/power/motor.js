@@ -1,4 +1,4 @@
-// Size: 30 lines, under the 150 target: the motor supply's switch on the Power card (`power motor on|off`, the CLI's own verb). One button,
+// Size: 29 lines, under the 150 target: the motor supply's switch on the Power card (`power motor on|off`, the CLI's own verb). One button,
 // shown while the host says how the switch stands (frame.host.power.motor): Motor on is one press; Motor off cuts a holding platform's
 // supply, so it takes two, as Release does. It takes the card's command sender (act), two-press arming (twice, live) and busy label (busy) as parameters.
 import { button, lockNode, retitle, tag } from '../ui.js';

@@ -85,7 +85,7 @@ function powerDriver(state, codes, act, host = {}) {
   const { link, wire } = line();
   let t = 0;
   const c = powerCard(desk(), link.send, { clock: () => t, later: () => 0 });
-  c.hello({ powerWords: {}, verbs: [{ type: 'power', action: 'reboot' }] });
+  c.hello({ powerWords: {}, verbs: [{ type: 'power', action: 'reboot' }, { type: 'power', action: 'motor' }] });
   c.frame({ ...P(state), ...host }, codes);
   act(c.root, (ms) => { t += ms; });
   return wire();
@@ -249,6 +249,9 @@ export const drivers = {
   'power.stop': () => powerDriver('on', ON, (r) => click(r, 'E-stop')),
   'power.park': () => powerDriver('on', ON, (r) => click(r, 'Park')),
   'power.clear': () => powerDriver('fault', { ...ON, clear: null }, (r) => click(r, 'Clear')),
+  'power.motor-on': () => powerDriver('fault', ON, (r) => click(r, 'Motor on'), { motor: 'off' }),
+  'power.motor-off-arm': () => powerDriver('on', ON, (r) => click(r, 'Motor off'), { motor: 'on' }),
+  'power.motor-off': () => powerDriver('on', ON, (r) => { const b = buttonNamed(r, 'Motor off'); b.dispatchEvent(new Event('click')); b.dispatchEvent(new Event('click')); }, { motor: 'on' }),
   'power.reboot': () => powerDriver('fault', { ...ON, reboot: { legs: [2, 4] } }, (r) => click(r, 'Reboot L4')),
   'power.landing': () => powerDriver('off', { ...ON, enable: 'turn_doubt' }, (r) => { const b = buttonNamed(r, 'Confirm landing'); b.dispatchEvent(new Event('click')); b.dispatchEvent(new Event('click')); }),
   'power.landing-imu': () => powerDriver('off', { ...ON, enable: 'turn_doubt' }, (r) => { const b = buttonNamed(r, 'Let the IMU choose'); b.dispatchEvent(new Event('click')); b.dispatchEvent(new Event('click')); }, { doubted: [1, 4, 5] }),
