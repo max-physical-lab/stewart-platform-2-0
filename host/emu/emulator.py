@@ -180,7 +180,9 @@ class Emulator:
             self.publish()
             out = self.board.app.up_bytes()
             if out and not self.mute:  # as usb_cdc.c: no host yet (the stand-in feeds it), nothing is held; then the ring (set_room above)
-                if self.board.ghost is not None:
+                if (
+                    self.board.ghost is not None or not self.stats["down"]
+                ):  # (a stand-in host holds it; or no host has written yet: usb_cdc.c keeps nothing for one)
                     try:
                         n = 0 if self.pending else tp.write_some(out[: self.room()])
                     except LinkClosed:
@@ -321,7 +323,7 @@ def _parse(argv) -> argparse.Namespace:
     ap.add_argument(
         "--powered",
         action="store_true",
-        help="the drives are fed while the supply pin is off (the emulator's old start, past the switch); the default is the bench's: dark until the host's `power motor on` (#511)",
+        help="the motor supply's switch (MPWR) is ON from the boot, the drives fed and answering; the default is the bench's: switch off, every drive dark until the host's `power motor on` (#511). `power motor off|on` act as on the bench either way (#594)",
     )
     ap.add_argument("--addr", default=None, help="the drive ID on each leg, comma-separated (default 1..6): a wiring other than the identity one, by ID")
     ap.add_argument("--timescale", type=float, default=1.0, help="link seconds per wall second (the host must use the same)")

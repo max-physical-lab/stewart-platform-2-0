@@ -59,10 +59,17 @@ class Board:
     err: np.ndarray  # the encoders' zero error per leg, crank rad (q = crank + err)
     ghost: Ghost | None = None  # a booted machine's stand-in host, until a real one speaks
     app_kw: dict | None = None  # how the firmware is built (AppC's: fifo, lib), for a reboot
+    powered: bool = False  # `build`'s: the supply's switch was closed at the boot
 
     def reboot(self, reset: int) -> None:
-        """The firmware powers up again (reset cause `reset`: host/emu/applib.py), the drives and the shafts as they are."""
-        self.app = self.world.fw = A.AppC(self.world.p.t, reset, fw_id=FW_ID, hardened=True, **(self.app_kw or {}))
+        """The firmware powers up again (reset cause `reset`: host/emu/applib.py), the drives and the shafts as they are. On a `powered` board that is the MCU
+        reset under live drives of a fixture (the C core reads no switch: `drives_switched` False, as that fixture always had it, #594): the boot is as fast
+        as the drives' state allows, and a `power motor off` after it is the no-op the build's own start no longer has; on the bench a reset darkens the
+        supply (#511), which the unpowered board's reboot does."""
+        kw = {**(self.app_kw or {}), **({"drives_switched": False} if self.powered else {})}
+        self.app = self.world.fw = A.AppC(self.world.p.t, reset, fw_id=FW_ID, hardened=True, **kw)
+        if self.powered:
+            self.world._pin = self.world._pin_now()  # (the unswitched core's pin is no edge: the supply stays, as the fixture's reset always left it)
         self.world.sent.clear()
 
 
@@ -105,18 +112,31 @@ def build(
     calib = Calib(
         IDENTITY.legmap, IDENTITY.sign, tuple(int(k) for k in homing_turns(abs0, land)), tuple(float(z - e) for z, e in zip(enc0, err, strict=True))
     )  # (zero: crank = q + zero)
-    kw = {"fifo": fifo, "lib": lib, "drives_switched": not powered}  # (the bench's start: dark until the host's MPWR ON, #511)
-    app = A.AppC(p.t, 0, fw_id=FW_ID, hardened=True, **kw)  # (no calibration: the boot waits for the host's CONFIG)
+    kw = {
+        "fifo": fifo,
+        "lib": lib,
+        "drives_switched": True,
+    }  # (the board's: its drives are fed through the motor supply's switch, which starts off, #511; `powered` closes it below)
+    # (no calibration: the boot waits for the host's CONFIG; `powered`: booted a dwell ago, so the switch may close now: the firmware refuses an ON inside
+    # the off-dwell of its boot)
+    app = A.AppC(p.t - (DWELL_S + 0.01 if powered else 0.0), 0, fw_id=FW_ID, hardened=True, **kw)
     world = SettingsWorld(
         abs0, None, None, clocks, fw=app, plant=lambda _: p, log=log, jitter=jitter, seed=seed, keep=keep, addr=addr, believed=IDENTITY.legmap
     )  # (the CONFIG the host sends is the identity legmap, whatever the wiring)
-    if not powered:  # the bench's start: every drive is dark until the host's `power motor on` (its supply is off, the core told so: kw), #511
+    board = Board(world, app, calib, err, None, kw, powered)
+    # `powered`: the switch is closed at boot, as the host's `power motor on` does it (a fixture's machine that skips the host's power-up; the host's
+    # `power motor off|on` then act as on the bench, #594). Else the bench's start:
+    if powered:
+        switch_on(board, dwelt=True)
+        configure(
+            board
+        )  # (the boot's own wait, FW_UP_READY, would be 2 s of the fixture's every session; the host's CONFIG of the same wiring leaves a firmware that is off as it is)
+    else:  # the bench's start: every drive is dark until the host's `power motor on` (its supply is off, the core told so), #511
         for leg in range(len(world.p.drives)):
             world.fault(leg, "mute")
             world.p.drives[
                 leg
-            ].supplied = False  # (no supply: F3, F5, F7 and zero change nothing, #522) a `fault <leg> mute off` brings one back at once, disabled (a supply that came by another way)
-    board = Board(world, app, calib, err, None, kw)
+            ].supplied = False  # (no supply: F3, F5, F7 and zero change nothing, #522); a `fault <leg> mute off` brings one back at once, disabled (a supply that came by another way)
     if booted:
         bring_up(board)
     return board
@@ -156,14 +176,24 @@ def _wait(board: Board, state: str, limit: float, ghost: Ghost | None = None) ->
         run_to(board, board.world.p.t + 0.01, ghost)
 
 
-def switch_on(board: Board) -> None:
+def switch_on(board: Board, dwelt: bool = False) -> None:
     """The host's `power motor on`, as the bench's host gives it: MPWR ON, then the drives power up by themselves (each in its own time, host/emu/world.py
-    motor), and the run waits for the last one to be over (UP_MAX: the last enable, the wait, the boot's reads)."""
+    motor), and the run waits for the last one to be over (UP_MAX: the last enable, the wait, the boot's reads). `dwelt`: the firmware booted a dwell ago
+    (a powered start's), the off-dwell needs no run."""
     w, app = board.world, board.app
-    run_to(board, w.p.t + DWELL_S)  # the off-dwell first: the core refuses an ON inside it (host/machine/mpwr.py)
+    if not dwelt:
+        run_to(board, w.p.t + DWELL_S)  # the off-dwell first: the core refuses an ON inside it (host/machine/mpwr.py)
     app.rx(w.p.t, wire.encode(wire.MpwrCmd(1, wire.MPWR_ON)))
     w._emit()
     run_to(board, w.p.t + emu_world.UP_ENABLE[1] + const("UP_READY") + 0.25)
+
+
+def configure(board: Board) -> None:
+    """The board's own CONFIG (by a stand-in host), and the run to its `off`: the boot's reads and waits are over."""
+    w, app = board.world, board.app
+    app.rx(w.p.t, wire.encode(board.calib.config(1)))
+    w._emit()
+    _wait(board, "off", 10)
 
 
 def bring_up(board: Board) -> Ghost:
@@ -171,9 +201,9 @@ def bring_up(board: Board) -> Ghost:
     w, app = board.world, board.app
     if not app.motor_on():  # the bench's start is dark: the supply goes on first, the drives power up, then the CONFIG
         switch_on(board)
-    app.rx(w.p.t, wire.encode(board.calib.config(1)))
-    w._emit()
-    _wait(board, "off", 10)
+    if app.state != "off":  # (a powered start's CONFIG is done)
+        configure(board)
+        app.up_bytes()  # (no host was there: the switch's and the CONFIG's answers are nobody's, as in bring_up)
     run_to(board, w.p.t + 0.5)  # (the drives answered; the platform at rest: Enable refuses while it moves)
     app.rx(w.p.t, wire.encode(wire.PowerCmd(2, "enable", None)))
     w._emit()

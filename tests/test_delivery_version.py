@@ -48,7 +48,9 @@ from source.closure import code_fingerprint, imports
 # (host/served/realscripts.py). A delivery run's `.boot()` waits for the drives' power-up end, so the gap's draw moves its start by a few tens of ms: the
 # same run measured on this code gives spread 2.494e-3 s, peak 327.9 (the table of 12:00: 2.478e-3, 326.5), the same model sampled from another instant,
 # not another model: VERSION kept, the table of 12:00 kept (it is judged fresh by its terms; the publish step says so)
-PIN = (1, "7d8404f2c54325a8")
+# 12-12 (#594): the emulator's `--powered` is the switch closed at boot (host/emu/board.py, World.settle_supply): the drives end as the old powered start left
+# them (fed, answering, disabled), the firmware is switched in every build. The delivery measurement's start is the same: VERSION kept
+PIN = (1, "852b7b979612af3f")
 
 
 def test_the_delivery_measurement_is_versioned_with_the_code_it_runs():

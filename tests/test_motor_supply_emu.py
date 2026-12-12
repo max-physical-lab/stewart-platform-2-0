@@ -291,3 +291,25 @@ def test_power_motor_on_makes_a_waiting_session_drivable_and_the_host_sends_no_p
         assert s.wait("on", 30), s.machine.status()
     finally:
         p.stop()
+
+
+# ---- #594: the emulator's `--powered` start is the switch closed at boot, not a machine past the switch ----
+def test_a_powered_emulator_is_fed_at_once_and_its_motor_off_darkens_the_drives_and_on_feeds_them_again():
+    from host.emu import board as emu_board
+
+    b = emu_board.build(seed=3, plant="crude", powered=True)
+    w, app = b.world, b.app
+    assert all(dv.supplied and not dv.mute and not dv.powering for dv in w.p.drives)  # (fed and answering at once: no 2.5 s power-up to wait out)
+    t = w.p.t
+    emu_board.run_to(b, t + 0.1)
+    assert app.status(0.0)["fault"] is None or "motor power off" not in str(app.status(0.0)["fault"])  # the core reads its switch as ON
+    app.rx(w.p.t, wire.encode(wire.MpwrCmd(1, wire.MPWR_OFF)))
+    w._emit()
+    emu_board.run_to(b, w.p.t + 0.3)
+    assert not any(dv.supplied for dv in w.p.drives)  # `power motor off` is no longer a no-op: the drives are dark
+    assert "motor power off" in str(app.status(0.0)["fault"])
+    emu_board.run_to(b, w.p.t + mpwr.DWELL_S + 0.05)
+    app.rx(w.p.t, wire.encode(wire.MpwrCmd(2, wire.MPWR_ON)))
+    w._emit()
+    emu_board.run_to(b, w.p.t + emu_world.UP_READY[1] + 0.2)
+    assert all(dv.supplied for dv in w.p.drives)

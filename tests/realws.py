@@ -19,6 +19,7 @@ from host.served.realsession import Session
 from host.server import make_app
 from hwc.serve.app import HUB
 
+from tests.emufix import powered
 from tests.waiting import Budget, patient
 
 SCALE = float(os.environ.get("SP2_EMU_SCALE", "0.25"))  # link s per wall s (the emulator keeps up on a loaded computer)
@@ -137,15 +138,14 @@ async def emu_server(booted: bool = False, camera: str | None = None, addr: list
     `addr`: the drive ID of each leg (the emulator's --addr: a wiring the firmware's CONFIG does not know)."""
     app = make_app(prewarm=True, machine=machsel.parse("emu"), opening=Opening(SCALE))
     real = Session.open.__func__
-    if booted or camera or addr:
-        extra: dict = {}
-        if booted:
-            extra["emu"] = {"booted": True, "seed": 3}
-        if addr:
-            extra.setdefault("emu", {})["addr"] = addr
-        if camera:
-            extra["camera"] = camera
-        Session.open = classmethod(lambda cls, *a, **k: real(cls, *a, **{**k, **extra}))  # pyright: ignore[reportAttributeAccessIssue] -- a test patch of the classmethod
+    extra: dict = {
+        "emu": {"booted": True, "seed": 3} if booted else powered({})
+    }  # (a cold machine is fed: the bench's dark start, #511, is for the tests of the power-up)
+    if addr:
+        extra["emu"]["addr"] = addr
+    if camera:
+        extra["camera"] = camera
+    Session.open = classmethod(lambda cls, *a, **k: real(cls, *a, **{**k, **extra}))  # pyright: ignore[reportAttributeAccessIssue] -- a test patch of the classmethod
     try:
         async with _served(app) as got:
             yield got
