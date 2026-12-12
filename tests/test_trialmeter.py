@@ -1,11 +1,14 @@
 """host/safety/trialmeter.py: a trial's samples summarised and judged by its stage's checks. Pure: synthetic samples, no clock."""
 
 import math
+from types import SimpleNamespace
 
 import numpy as np
 import pytest
 
 from host.safety.ladder import Ladder
+from host.served import realhold
+from host.session.modes import SEEN, Balance
 from host.safety.trialmeter import TRIAL_MAX_S, Meter, Trial, judge, verdict
 
 
@@ -92,3 +95,17 @@ def test_judge_writes_the_evidence_a_ladder_keeps(tmp_path):
     assert evid.ok and evid.stage == "S1" and evid.run == "run-1" and evid.checks
     Ladder(tmp_path / "l.json", "real").add(evid)
     assert Ladder(tmp_path / "l.json", "real").passed("S1", "abc")
+
+
+def test_the_watchdogs_samples_carry_the_balances_ball():
+    """REAL and the emulator (12-12): the watchdog sampled the pose only, so S2 never saw the ball ("seen after first sight 0.0")."""
+    b = Balance(None, 1.0, 33.0, None)
+    assert b.sighting(1.0) == (False, None)
+    b.est.x, b.est.seen = np.array([[12.0, 0.0, 0.0], [-5.0, 0.0, 0.0]]), 1.0
+    seen, est = b.sighting(1.05)
+    assert seen and est.tolist() == [12.0, -5.0] and not b.sighting(1.0 + 2 * SEEN)[0]
+    tr = trial("S2")
+    live = SimpleNamespace(started_by=None, recording=None, trial=tr, meter=Meter(tr, np.zeros(6), 100.0))
+    realhold._seen(live, SimpleNamespace(mode=b, t=1.05, lost=None, measured=lambda: np.zeros(6)))
+    s = live.meter.summary("done", 0.0)
+    assert s["seen_frac"] == 1.0 and s["est_margin_mm"] == 100.0 - 13.0

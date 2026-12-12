@@ -32,6 +32,7 @@ from host.session.modectx import KF
 
 Policy = Callable[[float, dict], np.ndarray]  # (t, estimate) -> pose [mm, deg]
 LOST = 0.5  # s without a sighting
+SEEN = 0.1  # s: the ball is "seen now" when a frame this recent had it (a trial's samples, `sighting`)
 AIR_MM = 10.0  # a sighting this far above the plate (its apparent diameter's distance; σ 1.5–1.9 mm per px of
 # diameter noise) is a ball in the air: read onto the plate it was a phantom 140 mm out that tilted the plate to
 # its cap under a throw still 2.4 m up (Pitcher, process 273).
@@ -79,6 +80,11 @@ class Balance:
         if self.load is not None and est["ok"] and (L := self.load.held(t)) is not None:
             est["load"] = L  # control/balancer.py adds it to the bias
         return self.base + np.asarray(self.policy(t, est), float)  # a translation: tilts add as they are
+
+    def sighting(self, t: float) -> tuple[bool, np.ndarray | None]:
+        """What a trial's meter samples (host/safety/trialmeter.py): (the ball seen now, its estimated position [x, y] mm on the plate or None)."""
+        x = self.est.x
+        return (False, None) if x is None else (t - self.est.seen <= SEEN, x[:, 0].copy())
 
     def _predict(self, t: float, a: np.ndarray) -> None:
         """The filter (and the load test) to t with the input a held since their last time."""

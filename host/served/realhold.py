@@ -7,6 +7,7 @@ from __future__ import annotations
 
 from host.session.brake import stop_mode
 from host.session.host import Hold
+from host.session.modes import Balance
 from host.session.scriptrun import ScriptRun
 from . import realmodes, realmove, realpark, realrecord, realsessionrec
 
@@ -67,7 +68,8 @@ def _seen(live, h) -> tuple:
     tr = live.trial
     over = (running and m.over(h.t)) or (live.recording is not None and not running and tr is None)  # (or the host dropped it: the machine left `on`)
     if tr is not None and live.meter is not None:
-        live.meter.sample(h.t, h.measured(), lost=h.lost is not None)
+        seen, est = m.sighting(h.t) if isinstance(m, Balance) else (None, None)
+        live.meter.sample(h.t, h.measured(), lost=h.lost is not None, seen=seen, est=est)
     return by, lost, m, running, over, tr is not None and tr.over(h.t)
 
 
