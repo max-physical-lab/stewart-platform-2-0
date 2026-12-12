@@ -196,7 +196,7 @@ def settle(s, turns: Turns, st) -> None:
         ref = _reference(turns, leg, cam)
         if ref is None:
             if _gated(s):
-                turns.unconfirmed[leg] = _unconfirmed_why(leg)
+                turns.unconfirmed[leg] = _unconfirmed_why(s, leg, cam)
             continue
         turns.unconfirmed.pop(leg, None)
         _judge(turns, leg, float(st.q[leg]), ref)
@@ -209,12 +209,24 @@ def _gated(s) -> bool:
     return getattr(s, "emulator", None) is None
 
 
-def _unconfirmed_why(leg: int) -> str:
-    """What the wait says about a read-again leg: the leg, and the ways out (a fresh pose verifies or refuses it; a landing at home confirms it)."""
+def _unconfirmed_why(s, leg: int, cam: np.ndarray | None) -> str:
+    """What the wait says about a read-again leg: the leg, why the camera gives it no angle (`_camera_gap`), and the ways out (a fresh pose verifies or
+    refuses it; a landing at home confirms it)."""
     return (
-        f"leg {leg}: no fresh camera pose to confirm its whole turn (it read again after going silent): a fresh pose verifies or refuses it, "
-        "or with the plate at home, Stop and a landing zero confirm the reads"
+        f"leg {leg}: no fresh camera pose to confirm its whole turn (it read again after going silent; {_camera_gap(s, leg, cam)}): "
+        "a fresh pose verifies or refuses it, or with the plate at home, Stop and a landing zero confirm the reads"
     )
+
+
+def _camera_gap(s, leg: int, cam: np.ndarray | None) -> str:
+    """Why the camera has no angle for this leg, in words that stay the same while the cause does (the wait logs a change of words, #577: a plate away
+    from home sat unconfirmed with the camera streaming, and nothing said which of these it was)."""
+    if cam is not None:
+        return f"the camera's pose does not close leg {leg}"
+    age = s.host.camera.age(s.host.t)
+    if age is None:
+        return "the camera has given no pose in this session"
+    return "the camera's last pose is newer than the host's last tick" if age < 0 else "the camera's last pose is older than the freshness limit"
 
 
 def _to_check(turns: Turns, st) -> list[int]:

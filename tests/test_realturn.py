@@ -25,14 +25,14 @@ def _log():
     return SimpleNamespace(add=lambda kind, **kw: seen.append((kind, kw))), seen
 
 
-def _session(q_seen=None, fresh=True, machine=None, keeper=None):
+def _session(q_seen=None, fresh=True, machine=None, keeper=None, age=None):
     """A stand-in with the camera's crank on every leg (`q_seen`, model frame) and the keeper's last-pose file (none unless `keeper`)."""
     log, seen = _log()
     pose = object() if fresh else None
     q_cam = np.zeros(6) if q_seen is None else np.asarray(q_seen, float)
     host = SimpleNamespace(
         t=0.0,
-        camera=SimpleNamespace(fresh=lambda t: pose),
+        camera=SimpleNamespace(fresh=lambda t: pose, age=lambda t: age),
         ik=SimpleNamespace(reach=lambda p: (q_cam, np.ones(6, bool))),
     )
     s = SimpleNamespace(
@@ -193,6 +193,30 @@ def test_a_leg_that_reads_again_with_no_fresh_camera_pose_is_unconfirmed_and_sai
     assert realturn.states(t, st, {})[1][0] is realturn.Leg.UNCONFIRMED
     said = realturn.said(s, t, st)
     assert len(said) == 1 and said[0].startswith("leg 1: no fresh camera pose to confirm its whole turn"), said
+    assert "the camera has given no pose in this session" in said[0]
+
+
+@pytest.mark.parametrize(
+    ("age", "words"),
+    [(2.0, "older than the freshness limit"), (-0.1, "newer than the host's last tick")],
+)
+def test_the_wait_says_why_a_camera_that_has_a_pose_gives_no_angle(age, words):
+    """#577: a plate away from home sat unconfirmed for minutes with the camera streaming; the wait now says whether the camera has no pose, a
+    stale one, one ahead of the host's tick, or one that does not close the leg."""
+    s, _ = _session(fresh=False, age=age)
+    t = Turns()
+    t.gone = {1}
+    realturn.settle(s, t, _st(q=(0, 0.1, 0, 0, 0, 0)))
+    assert words in t.unconfirmed[1]
+
+
+def test_the_wait_says_when_the_camera_pose_does_not_close_the_leg():
+    s, _ = _session(fresh=True)
+    s.host.ik = SimpleNamespace(reach=lambda p: (np.zeros(6), np.array([True, False, True, True, True, True])))
+    t = Turns()
+    t.gone = {1}
+    realturn.settle(s, t, _st(q=(0, 0.1, 0, 0, 0, 0)))
+    assert "the camera's pose does not close leg 1" in t.unconfirmed[1]
 
 
 def test_a_leg_that_never_went_silent_needs_no_camera_pose():

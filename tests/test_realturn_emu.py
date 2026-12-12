@@ -13,6 +13,7 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 
+from evals.collapse import put
 from host.emu.cmachine import CMachine
 from host.link.calmodel import TURN
 from host.safety import continuity as c
@@ -22,6 +23,8 @@ from host.served import realreprobe
 from host.served.realpowerup import FAST_PERIOD, PERIOD
 from host.served.realreprobe import Waiting
 from host.served.realturn import Turns
+from kin.crank import ZERO, CrankIK
+from space.trajectory import place
 from tests.livestub import session_stub
 
 LEG = 2
@@ -61,6 +64,9 @@ class _Camera:
         if not self.on:
             return None
         return SimpleNamespace(q=self.m.truth() + self.bias + self.rng.normal(0.0, NOISE, 6))
+
+    def age(self, t: float):
+        return 0.0 if self.on else None
 
 
 class _Rig:
@@ -115,20 +121,33 @@ def _mute(m: CMachine, on: bool = True) -> None:
         m.world.fault(leg, "mute", on=on)
 
 
+def _moved(m: CMachine, moves: dict[int, float]) -> None:
+    """The plate carried to the pose whose cranks are its own plus `moves` (leg -> rad, the plant's crank qpos): the six-leg FK of the cranks, then the
+    whole loop placed there (every passive joint and the plate: evals/collapse.py put), so each crank lands where it was asked and the plant pulls no
+    other leg along. (Adding to one crank's qpos alone left the passive joints where they were: the weld dragged the other legs up to 24 deg and the
+    moved leg ended elsewhere: 1.6 turns asked, -0.84 realised, #555.) The realised cranks are asserted, so a test names the pose it gets."""
+    p = m.plant
+    ik = CrankIK(p.rig)
+    want = p.cranks()[0] - p.q0
+    for leg, rad in moves.items():
+        want[leg] += rad
+    put(p, place([ik.forward(want, ZERO)])[0])
+    got = p.cranks()[0] - p.q0
+    assert np.abs(got - want).max() < 1e-6, f"the plate was not placed where the cranks were asked: {np.degrees(got - want).round(4)} deg off"
+
+
 def _power_gap(m: CMachine, moves: dict[int, float], gap: int = GAP) -> np.ndarray:
     """The motor supply off for `gap` steps (every drive: no read, no torque, `lose_enable`; without it a drive still holds its last target and
-    pulls the crank back), the plate moved by `moves` (leg -> rad, the plant's crank qpos) and settled unpowered."""
+    pulls the crank back), the plate carried by `moves` (leg -> rad of crank, loop-consistent: `_moved`) and settled unpowered (the released gearbox holds
+    it: hw/params.py HOLD, 0.002 deg over the gap with no move, #515)."""
     before = m.truth().copy()
     _mute(m)
     for dv in range(6):
         m.world.fault(dv, "lose_enable")
     for _ in range(gap):
         m.step()
-    s, qpos, qvel, shafts, contact = m.plant.snapshot()
-    qpos = qpos.copy()
-    for leg, rad in moves.items():
-        qpos[m.plant.a_adr[leg]] += rad
-    m.plant.restore(s, qpos, qvel, shafts, contact)
+    if moves:
+        _moved(m, moves)
     for _ in range(SETTLE):
         m.step()
     return before
@@ -163,6 +182,23 @@ def _machine(tmp_path) -> CMachine:
     m = CMachine(None, seed=SEED)
     m.boot()  # CONFIG and Enable at pose 0, the keeper's reference seeded at boot (no file yet)
     return m
+
+
+def test_an_unpowered_plate_holds_through_a_power_gap_and_a_moved_one_is_placed_where_it_is_asked(tmp_path):
+    """#515, #555: with the supply off the released gearbox holds the plate at rest (hw/params.py HOLD, the bench's lower bound, #297: 0.002 deg over
+    the gap and its settle), and `_moved` puts it where the cranks were asked, the loop with them (what moving one crank's qpos alone did not: 1.6
+    turns asked, -0.84 realised). `_moved` asserts its own landing. What the plate does after that is the plant's: a pose whose gravity torque is
+    past HOLD slides while it settles (1.6 turns on one leg: well past, the helper's settle moves it by turns), where the machine may hold: the
+    bound is a lower bound, so the emulator's power-gap pose is the pose the plate was placed at, not what it settles to (#515)."""
+    m = _machine(tmp_path)
+    before = _power_gap(m, {})
+    assert np.abs(m.truth() - before).max() < math.radians(0.01), "a released plate sank in the gap"
+    for dv in range(6):
+        m.world.fault(dv, "lose_enable")
+    for k in (1.6, -1.6, -1.6, 1.6):  # out and back each way: the plate is at pose 0 again before the next
+        start = m.plant.cranks()[0].copy()
+        _moved(m, {LEG: k * TURN})
+        assert abs(m.plant.cranks()[0][LEG] - start[LEG] - k * TURN) < 1e-6, f"leg {LEG}: {k} turns asked"
 
 
 def test_a_plate_moved_on_one_leg_during_the_power_gap_recovers_its_whole_turn_with_no_person(tmp_path):
@@ -293,15 +329,16 @@ def _still(m) -> None:
 
 
 def test_a_silent_leg_that_reads_a_whole_turn_off_with_no_camera_is_named_and_not_drivable(tmp_path):
-    """#514: the G474 takes a silent leg's residue as its own turn when the plate moved about a whole turn (1.6 turns aliases to 0.6, the window
-    takes it: the read is one turn off, unnamed). With no fresh camera pose the host cannot confirm that turn, so the wait names the leg."""
+    """#514: the G474 takes a silent leg's residue as its own turn when the plate moved about a whole turn (1.1 turns aliases to 0.1, inside the
+    window: the read is one turn off, unnamed; 1.6 aliases to 0.6, outside it: the leg is named ambiguous, the test above it). The move is the exact
+    crank angle (`_moved`, #555): the helper that moved one qpos realised -0.84 for 1.6 asked, which aliased inside the window by accident. With no fresh camera pose the host cannot confirm that turn, so the wait names the leg."""
     m = _machine(tmp_path)
     rig = _Rig(m, str(tmp_path / "last_pose.json"), _Camera(m, SEED, on=False))
-    _power_gap(m, {LEG: 1.6 * TURN})
+    _power_gap(m, {LEG: 1.1 * TURN})
     _power_back(rig)
     ready = any(_look(rig) for _ in range(LOOKS))
     off = float(m.status().q[LEG] - m.truth()[LEG]) / TURN
-    assert abs(off - 1.0) < 0.05, f"precondition: the leg reads {off:+.3f} turn off the plate (the silent alias)"
+    assert abs(abs(off) - 1.0) < 0.05, f"precondition: the leg reads {off:+.3f} turn off the plate (the silent alias)"
     assert not ready, "a session with a leg one whole turn off and no camera pose to confirm it is drivable"
     assert f"leg {LEG}: no fresh camera pose" in rig.s.waiting.why, rig.s.waiting.why
 
