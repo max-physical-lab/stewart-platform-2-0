@@ -2,7 +2,9 @@
 
 A slip leaves the plate where it was and the encoders reading wrong on some legs, so the vertical the FK of the reads gives parts from the
 vertical the IMU feels: the tilt residual. At rest it is 0.33° median, 0.88° at worst (370 holds, host/calrun/slipsolve.py CLEAN_DEG); a 5° slip
-of one leg is ≥1.7°. A hold counts when it is over CLEAN_DEG; K holds in a row are a `slip` (a blip, one gravity window disturbed, is only
+of one leg is 2.2° with the plate level (≥1.7°) and falls as the plate tilts, because the tolerance grows with the tilt (`Obs.weight`): 1.4° at 5°,
+0.8° at 10°, 0.6° at 15°, 0.4° at 20°. The smallest single-leg slip over CLEAN_DEG is about 2.3° level, 6° at 10° of tilt, 9° at 15°, 12° at 20°
+(the task space is ±15°); a whole crank turn (22.5°) shows at every tilt it reaches. A hold counts when it is over CLEAN_DEG; K holds in a row are a `slip` (a blip, one gravity window disturbed, is only
 `suspect`). Tilt-blind slips (the plate's yaw and height) are not seen here: the solver's `unexplained` and the camera's checks are theirs.
 
 Each period (POLL_S) the thread reads one gravity window when nothing else owns the plate or the ESP's stream: a mode (run, script, follow), a
@@ -12,6 +14,7 @@ gravity, tilt, status). Arming is not persisted: a restart is off. Naming the le
 from __future__ import annotations
 
 import json
+import math
 import threading
 import time
 from pathlib import Path
@@ -32,7 +35,10 @@ LOG = "slipwatch.jsonl"
 
 
 def judge(tilt: float, streak: int) -> tuple[str, int]:
-    """(status, the streak) after a hold of `tilt` deg (inf: the reads close no pose) given `streak` holds over before: ok | suspect | slip."""
+    """(status, the streak) after a hold of `tilt` deg given `streak` holds over before: ok | suspect | slip | unclosed. `unclosed` (inf: the reads
+    close no pose, outside the workspace) says nothing about gravity: it is no hold over the floor, and the streak stays (#543)."""
+    if math.isinf(tilt):
+        return "unclosed", streak
     streak = streak + 1 if tilt > slipsolve.CLEAN_DEG else 0
     return ("slip" if streak >= K else "suspect" if streak else "ok"), streak
 

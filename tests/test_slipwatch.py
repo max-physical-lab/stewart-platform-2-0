@@ -43,7 +43,10 @@ def test_the_streak_makes_a_slip_only_after_k_holds():
         status, streak = slipwatch.judge(tilt, streak)
         out.append(status)
     assert out == ["ok", "suspect", "suspect", "ok", "suspect", "suspect", "slip"]
-    assert slipwatch.judge(float("inf"), 0)[0] == "suspect"
+    # reads that close no pose are no slip and no hold over the floor: the streak neither grows nor resets (#543)
+    assert slipwatch.judge(float("inf"), 0) == ("unclosed", 0)
+    assert slipwatch.judge(float("inf"), 2) == ("unclosed", 2)
+    assert slipwatch.judge(2.0, slipwatch.judge(float("inf"), 2)[1])[0] == "slip"
 
 
 def test_a_hold_that_fits_is_logged_whole_and_ok(monkeypatch, tmp_path, rig):
@@ -135,3 +138,24 @@ def test_claim_tilts_hold_the_reads_and_the_claimed_pose_against_gravity(monkeyp
     assert w.claim_tilts(np.zeros(6)) is not None
     busy = watcher(monkeypatch, tmp_path, rig, q, sensor_g(rig, q), mode="run")
     assert busy.claim_tilts(claim) is None  # (anything driving owns the plate: the claim stands unjudged)
+
+
+@pytest.mark.parametrize("tilt,slip,seen", [(0, 5.0, True), (5, 5.0, True), (10, 5.0, False), (15, 5.0, False), (20, 5.0, False), (20, 22.5, True)])
+def test_the_sentinels_floor_for_a_one_leg_slip_rises_with_the_plates_tilt(rig, tilt, slip, seen):
+    """#543: the tolerance grows with the measured tilt (Obs.weight), so the same slip shows less: 5° is 2.2° level and 0.4° at 20° (the docstring's numbers)."""
+    from space.scene import home_pose
+
+    ik, cal = rig
+    pose = home_pose().copy()
+    pose[3] = tilt
+    truth, ok = ik.reach(pose)
+    assert ok.all()
+    g = slipsolve._plate_vertical(ik, cal, truth)  # (the plate-frame vertical: what `Obs.of` makes from the sensor's reading)
+    resid = []
+    for leg in range(6):
+        reads = truth.copy()
+        reads[leg] += np.radians(slip)
+        resid.append(slipsolve.tilt_rms(ik, cal, [slipsolve.Obs(reads, g)]))
+    assert (min(resid) > slipsolve.CLEAN_DEG) is seen, resid
+    if tilt == 0:
+        assert min(resid) >= 1.7
