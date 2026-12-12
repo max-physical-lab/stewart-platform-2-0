@@ -353,3 +353,10 @@ def test_readiness_beside_the_drives_that_are_not_on():
     assert readiness_power(doc, "on", []) is doc
     out = readiness_power(doc, "stopped", ["power enable"])
     assert out["modes"] == {} and "stopped" in out["power"] and "`power enable` first" in out["power"]
+
+
+def test_runs_list_says_outright_whether_a_run_was_tripped():
+    from host.client.asks import tripped
+
+    got = tripped({"runs": [{"name": "a", "ended": "done"}, {"name": "b", "ended": "guard: leg 3 past its limit"}], "routines": []})
+    assert [r["trip"] for r in got["runs"]] == [None, "guard: leg 3 past its limit"]

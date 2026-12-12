@@ -72,7 +72,7 @@ ROWS: tuple[Verb, ...] = (
         data=True,
         widget="runs.list",
         cli="runs list",
-        summary="the recorded runs, newest first (name, label, kind, how it ended, duration, sizes) and the saved routines, told to this page: {type: runs, runs, routines}; the CLI waits for and prints it. Per run: `ended` (how it finished: done, stopped, lost, ...), `tracking` (its score: host/base/tracking.py; `track_mm.at_s` and `read.age_ms.at_s` say when the worst was), `events` (how many lines of the session's event log it kept: commands sent and what the machine said, not only faults); the whole recording is `runs get NAME`",
+        summary="the recorded runs, newest first (name, label, kind, how it ended, duration, sizes) and the saved routines, told to this page: {type: runs, runs, routines}; the CLI waits for and prints it. Per run: `ended` (how it finished: done, stopped, lost, ...) and `trip` (null when it ran to its end, else the same words: a guard trip or fault ends a run), `tracking` (its score: host/base/tracking.py; `track_mm.at_s` and `read.age_ms.at_s` say when the worst was), `events` (how many lines of the session's event log it kept: commands sent and what the machine said, not only faults); the whole recording is `runs get NAME`",
     ),
     Verb(
         "runs",

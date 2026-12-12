@@ -30,7 +30,7 @@ from host.tools.routetable import ROUTES, Route
 import host.client.envelope as envelope  # (the module itself: `from host.client import` would make the package and this module import each other)
 from .argtypes import TYPES, JsonOrPairs, bounded, json_file, blob_file, params
 from .api import Client, Refused
-from .asks import ask, help_with_generators, readiness_power, run_brief
+from .asks import BUILTIN_USAGE, ask, help_with_generators, readiness_power, run_brief
 from host.base import tracking
 from .digest import digest
 from .envelope import Fail
@@ -360,7 +360,7 @@ def _builtin(c: Client, ns: argparse.Namespace) -> object:
     elif ns.cmd == "verbs":
         kind = kind_of(c.hello())[0]
         rows = c.hello().get("verbs") or verbs.hello_verbs(kind, verbs.rig_of_hello(c.hello()))
-        print(json.dumps(rows if ns.full else [r["cli"] for r in rows if r.get("cli")], indent=1))
+        print(json.dumps(rows if ns.full else [*(r["cli"] for r in rows if r.get("cli")), *BUILTIN_USAGE], indent=1))
     elif ns.cmd == "watch":
         end = time.monotonic() + ns.secs
         while time.monotonic() < end:

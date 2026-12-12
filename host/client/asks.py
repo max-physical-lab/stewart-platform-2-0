@@ -13,6 +13,18 @@ COMPILE_WAIT_S = 250.0  # s a `routines compile` may go without a word from the 
 ESP_FLASH_S = 120.0  # s an `esp flash` may take (espflash.flash: ~15 s to send, BOOT to answer; a resend costs STALL)
 
 
+QUICK = frozenset(
+    {("runs", "list"), ("runs", "delete"), ("routines", "list"), ("routines", "get"), ("routines", "save"), ("routines", "delete")}
+)  # answered at once: no estimate line (its "N runs on oscar" is the run history's, not the catalogue's)
+
+BUILTIN_USAGE = ("status", "watch [SECS]", "wait STATE", "frame", "hello", "verbs [--full]")  # (the commands that are not hub verbs: cli.py parser)
+
+
+def tripped(got: dict) -> dict:
+    """`runs list` with each run's `trip`: null when it ran to its end, else `ended`'s words (a guard trip or a fault ends a run)."""
+    return {**got, "runs": [{**r, "trip": None if r.get("ended") == "done" else r.get("ended")} for r in got.get("runs", [])]}
+
+
 def ask(c: Client, msg: dict, timeout: float) -> object:
     from tools.estimate import timed  # the verb's estimate before it runs, and its run recorded (tools/estimate.py)
 
@@ -22,7 +34,9 @@ def ask(c: Client, msg: dict, timeout: float) -> object:
         wait = max(timeout, ESP_FLASH_S)
     elif (msg["type"], msg.get("action")) == ("routines", "compile"):
         wait = max(timeout, COMPILE_WAIT_S)
-    got = timed(f"client {label}", lambda: c.ask(msg, wait))
+    got = c.ask(msg, wait) if (msg["type"], msg.get("action")) in QUICK else timed(f"client {label}", lambda: c.ask(msg, wait))
+    if label == "runs list" and isinstance(got, dict):
+        got = tripped(got)
     if (
         label == "routines compile" and isinstance(got, dict) and isinstance(got.get("plot"), dict)
     ):  # (the page's plot data is 9/10 of the answer: not an agent's)
