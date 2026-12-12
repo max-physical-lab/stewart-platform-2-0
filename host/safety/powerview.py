@@ -53,7 +53,7 @@ class RunnerFailed(Protocol):
     failed: str | None
 
 
-def _fastest(qd: np.ndarray) -> float | None:
+def fastest_crank(qd: np.ndarray) -> float | None:
     """The fastest crank among the legs that read: one unread leg (NaN) must not hide the others' speed from the at-rest refusal (NaN > REST is False)."""
     mag = np.abs(qd)
     mag = mag[np.isfinite(mag)]
@@ -67,7 +67,7 @@ def view(host: HostLike, machine: MachineView, *, failed: str | None = None, loc
     except RuntimeError:  # (LinkError: no STATUS yet)
         return View("unknown", host_dead=failed)
     with lock if lock is not None else contextlib.nullcontext():
-        speed = None if host.enc is None else _fastest(host.enc.qd)
+        speed = None if host.enc is None else fastest_crank(host.enc.qd)
     unread = tuple(
         i for i in range(len(st.q)) if not (np.isfinite(st.q[i]) and np.isfinite(st.t[i]))
     )  # (host/session/ready.py unread, which this layer does not import)

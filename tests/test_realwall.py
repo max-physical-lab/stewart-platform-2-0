@@ -144,8 +144,8 @@ def test_the_wall_thread_runs_under_the_sessions_guard_and_its_death_ends_the_se
     try:
         threading.excepthook, hook = (lambda args: None), threading.excepthook  # (the re-raised traceback is the guard's design: not printed here)
         w.start()
-        assert w._thread is not None
-        w._thread.join(3.0)
+        for t in [t for t in threading.enumerate() if t.name == "real-wall"]:  # (by name: the thread is the wall's own)
+            t.join(3.0)
     finally:
         threading.excepthook = hook
         w.stop()

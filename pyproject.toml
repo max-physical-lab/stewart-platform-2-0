@@ -203,6 +203,7 @@ strict = [
     "tests/test_private_reach_ratchet.py",
     "tests/test_pyright_scope.py",
     "tests/test_rate_sot.py",
+    "tests/test_powerview.py",
     "tests/test_real_no_sim_imports.py",
     "tests/test_selection_lane_declaration.py",
     "tests/test_spawn_main.py",
