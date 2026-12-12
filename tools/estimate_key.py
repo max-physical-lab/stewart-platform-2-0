@@ -207,11 +207,11 @@ def _joined_job(cmd: str) -> list[str] | None:
 
 
 def _relative(t: str) -> str:
+    for base in (f"{ROOT}/", f"{hist.root()}/"):  # this checkout first: a worktree sits inside the main checkout's directory
+        if t.startswith(base):  # before the temp rule: a Linux node's run checkout is itself /tmp/sp2-run-<sha>-<pid> (#757)
+            return t[len(base) :]
     if "/private/var/" in t or "/var/folders/" in t or t.startswith("/tmp/"):
         return "<tmp>"
-    for base in (f"{ROOT}/", f"{hist.root()}/"):  # this checkout first: a worktree sits inside the main checkout's directory
-        if t.startswith(base):
-            return t[len(base) :]
     return t
 
 

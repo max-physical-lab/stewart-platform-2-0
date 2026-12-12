@@ -13,6 +13,7 @@ from pathlib import Path
 import pytest
 
 from tools import estimate as est
+from tools import estimate_key as ek
 from tools import estimate_history as hist
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -41,6 +42,13 @@ def test_signature_makes_repo_paths_relative_and_temp_paths_one_word():
     here = str(ROOT / "tests" / "test_x.py")
     assert est.signature(f"uv run pytest {here}") == "pytest tests/test_x.py"
     assert est.signature("sh -c 'echo x' /private/var/folders/ab/T/tmp.1") == "sh -c echo x <tmp>"
+
+
+def test_a_checkout_under_tmp_keeps_its_paths_relative(monkeypatch):
+    """A Linux node runs a job in /tmp/sp2-run-<sha>-<pid>: its files are repo paths, not temp paths (#757)."""
+    monkeypatch.setattr(ek, "ROOT", Path("/tmp/sp2-run-abc-1"))
+    assert est.signature("uv run pytest /tmp/sp2-run-abc-1/tests/test_x.py") == "pytest tests/test_x.py"
+    assert est.signature("uv run pytest /tmp/elsewhere/test_x.py") == "pytest <tmp>"
 
 
 def test_family_groups_pytest_files_and_suites_apart():
