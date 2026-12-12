@@ -7,13 +7,13 @@
 // Exit codes: 0 = pass, or SKIP with a printed reason when no Chrome exists (no browser here: nothing to test); 1 = the page or the host
 // failed (a real failure, never a skip); 2 = the host could not start (stale assets, port in use): see its own log.
 // Env: SMOKE_PORT (default 8799), SMOKE_RECORD=<dir> writes the measurement JSON and a screenshot there (felix: docs/process).
-import { spawn } from 'node:child_process';
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright-core';
 import { defaultOf, layoutOf, WINDOW_IDS } from '../../web/control/window/registry.js';
 import { classifyDesk, summarize } from './deskcheck.mjs';
+import { startHost } from './hostproc.mjs';
 import { powerStepInPage } from './powerstep.mjs';
 const DESK_IDS = WINDOW_IDS.filter((id) => layoutOf(id)); // the desk's windows (a registry window with a layout)
 
@@ -35,20 +35,9 @@ catch (e) {
 }
 
 // 2. the SIM host: the emulator, on the port the dev uses for it (tools/run.sh runs this same command on felix)
-const host = spawn('uv', ['run', 'python', '-m', 'host.server', String(PORT), '127.0.0.1', '--machine', 'emu', '--powered'], { cwd: ROOT, stdio: ['ignore', 'pipe', 'pipe'] });
-let hostErr = '';
-host.stderr.on('data', (d) => { hostErr += d; });
-let hostDied = false;
-host.on('exit', () => { hostDied = true; });
-const stop = async () => { host.kill('SIGTERM'); await browser.close(); };
-const up = async () => {
-  for (let i = 0; i < 240 && !hostDied; i += 1) {
-    try { if ((await fetch(`${BASE}/control.html`)).ok) return true; } catch { /* not yet */ }
-    await new Promise((r) => setTimeout(r, 1000));
-  }
-  return false;
-};
-if (!(await up())) { await stop(); console.error(hostErr.split('\n').slice(-6).join('\n')); process.exit(2); }
+const host = await startHost(ROOT, PORT).catch((e) => fail(2, e.message));
+const stop = async () => { host.kill(); await browser.close(); };
+if (!(await host.up())) { await stop(); console.error(host.tail(6).join('\n')); process.exit(2); }
 
 const page = await browser.newPage({ viewport: { width: 1600, height: 1000 } });
 const pageErrors = [];
@@ -209,6 +198,6 @@ try {
   process.exit(0);
 } catch (e) {
   await stop().catch(() => {});
-  const tail = hostErr.split("\n").filter(Boolean).slice(-2).join(" | ");
+  const tail = host.tail(2).join(" | ");
   fail(1, `${e?.message ?? e}${tail ? `; host: ${tail.slice(0, 300)}` : ""}`);
 }

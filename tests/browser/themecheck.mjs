@@ -5,12 +5,12 @@
 // tests/theme_rules.test.mjs, which run without a browser.
 // Env: THEMECHECK_BASE (a running host, e.g. http://127.0.0.1:8741); unset: an own emu host on THEMECHECK_PORT (default 8798). THEMECHECK_SHOTS=<dir>
 // writes a JPEG per theme and page. Exit 0 = pass or SKIP (no system Chrome); 1 = a text under 4.5:1 or a page error; 2 = the host did not start.
-import { spawn } from 'node:child_process';
 import { mkdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright-core';
 import { sweep } from './contrastsweep.mjs';
+import { startHost } from './hostproc.mjs';
 import { powerStepInPage } from './powerstep.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -27,18 +27,12 @@ catch (e) {
   if (/Executable doesn't exist|Failed to launch|not found|channel/i.test(msg)) { console.log(`SKIP test:theme: no system Chrome (${msg})`); process.exit(0); }
   console.error(`FAIL test:theme: Chrome failed to launch: ${msg}`); process.exit(1);
 }
-let host = null, hostDied = false, hostErr = '';
+let host = null; // the check's own SIM host; THEMECHECK_BASE names one that already runs
 if (!process.env.THEMECHECK_BASE) {
-  host = spawn('uv', ['run', 'python', '-m', 'host.server', String(PORT), '127.0.0.1', '--machine', 'emu', '--powered'], { cwd: ROOT, stdio: ['ignore', 'pipe', 'pipe'] });
-  host.stderr.on('data', (d) => { hostErr += d; });
-  host.on('exit', () => { hostDied = true; });
+  host = await startHost(ROOT, PORT).catch(async (e) => { console.error(`FAIL test:theme: ${e.message}`); await browser.close(); process.exit(2); });
+  if (!(await host.up())) { console.error(host.tail(6).join('\n')); host.kill(); await browser.close(); process.exit(2); }
 }
-const done = async (code) => { if (host) host.kill('SIGTERM'); await browser.close(); process.exit(code); };
-for (let i = 0; ; i += 1) {
-  if (hostDied || i > 240) { console.error(hostErr.split('\n').slice(-6).join('\n')); await done(2); }
-  try { if ((await fetch(`${BASE}/control.html`)).ok) break; } catch { /* not yet */ }
-  await new Promise((r) => setTimeout(r, 1000));
-}
+const done = async (code) => { host?.kill(); await browser.close(); process.exit(code); };
 
 const problems = [];
 const note = (where, r) => { for (const b of r.bad) problems.push(`${where}: ${b.ratio}:1 "${b.text}" ${b.fg} on ${b.bg}  [${b.path}]`); };
