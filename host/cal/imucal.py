@@ -1,5 +1,5 @@
 """The plate IMU's identified calibration: the calibration file's `imu` section, built here (`section`) and read here (`of`); its one writer is
-host/analysis/imuana.py (`save`, `save_identity`: from `imurec calibrate`, `imuana --identify --save`, or an earlier report; actor `ident:imu`,
+the hub for what the system measured (`calrun.adopt`, host/calrun/caladopt.py) and host/analysis/imuana.py offline (actor `ident:imu`,
 host/cal/calrules.py: no other actor may change the section). An agent reads it back with `cal status` (`imu`: the lean, its sds, `fresh`).
 
 What it holds (units as host/cal/imudyn.py, which identifies them; the model there):
@@ -70,6 +70,15 @@ def plate_vertical(ik, up, q, guess=None) -> np.ndarray:
     """The unit vertical (`up`: the true one in the base's frame, `Cal.up`, or `EZ` for a level base) the FK of `q` puts in the plate's frame.
     ValueError: no pose closes."""
     return attitude(ik, q, guess).T @ up
+
+
+def put_level(section: dict, doc: dict, source: str, at: str) -> None:
+    """host/cal/imuid.py level_from_stills' result into the stored section: the level and the accelerometer; the mount and the gyro stay."""
+    section["level_rad"] = np.radians(doc["level_deg"]).tolist()
+    section["accel"] = {"k": list(map(float, doc["k"])), "bias_g": list(map(float, doc["bias_g"]))}
+    if "lean" in section:
+        section["lean"] |= {"base_level_deg": doc["level_deg"], "base_level_sd_deg": doc["level_sd_deg"]}
+    section["level_source"], section["at"] = source, at
 
 
 def trim_deg(doc: dict, history) -> np.ndarray:

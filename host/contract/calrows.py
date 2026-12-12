@@ -235,6 +235,15 @@ CAL_ROWS: tuple[Verb, ...] = (
     ),
     Verb(
         "calrun",
+        "adopt",
+        rigs=BOTH,
+        drives=True,  # (type-level: every calrun row)
+        args=args("kind:enum(host.calrun.caladopt:KINDS)@ name:slug@"),
+        cli="cal adopt KIND NAME",
+        summary="store a measurement the system made, if it passed its gate (the hub holds the calibration, so it is the writer; host/calrun/caladopt.py). No page control sends it: `imurec level`, `imurec calibrate` and `ident.camlatency lamp --save` do",
+    ),
+    Verb(
+        "calrun",
         "skip.watch",
         rigs=frozenset({CRANK}),
         drives=True,

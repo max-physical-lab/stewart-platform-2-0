@@ -339,7 +339,7 @@ def hold_means(m: Motion, t: np.ndarray, f: np.ndarray, tau: float, spans: list)
 K_TOL = 0.03  # the accelerometer's sensitivity, its initial tolerance (MPU-6500 datasheet: ±3%)
 
 
-def fit_static(R: np.ndarray, f: np.ndarray, A: np.ndarray) -> StaticFit:
+def fit_static(R: np.ndarray, f: np.ndarray, A: np.ndarray, k_tol: float = K_TOL) -> StaticFit:
     """Level, sensitivity and bias from the holds: f = k ⊙ (Aᵀ Rᵀ v) + b (A the gyro's: one die; a mount of its own would be bias to
     first order at rest: a turn of the vertical in the sensor's frame). Level is told from bias only as the plate turns: the vertical
     stays in the base's frame, a bias in the sensor's, so the holds must tilt and turn (yaw) the plate both ways."""
@@ -349,7 +349,7 @@ def fit_static(R: np.ndarray, f: np.ndarray, A: np.ndarray) -> StaticFit:
 
     def resid(p, w=0.0):
         up = np.einsum("nji,j->ni", R, vert(p[0:2]))
-        return np.concatenate([(p[2:5] * (up @ A) + p[5:8] - f).ravel(), w * (p[2:5] - 1.0) / K_TOL])
+        return np.concatenate([(p[2:5] * (up @ A) + p[5:8] - f).ravel(), w * (p[2:5] - 1.0) / k_tol])
 
     p0 = np.concatenate([np.zeros(2), np.ones(3), np.zeros(3)])
     first = least_squares(resid, p0)

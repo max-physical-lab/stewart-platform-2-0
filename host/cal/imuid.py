@@ -179,8 +179,9 @@ def level_from_stills(R: np.ndarray, f: np.ndarray, A: np.ndarray, k: np.ndarray
     f = np.asarray(f, float) / k  # (the fit's sensitivity is then about the identified one: its prior is about 1)
     if len(R) < MIN_STILLS:
         return {"stills": len(R), "why": [f"{len(R)} stills (< {MIN_STILLS})"]}
-    st = D.fit_static(R, f, A)
-    halves = [D.fit_static(R[i::2], f[i::2], A).level for i in (0, 1)]
+    given = 1e-6  # the sensitivity stays as identified: at these tilts it cannot be told from the bias
+    st = D.fit_static(R, f, A, given)
+    halves = [D.fit_static(R[i::2], f[i::2], A, given).level for i in (0, 1)]
     tilt, gap = float(np.degrees(st.tilt.max())), float(np.degrees(np.abs(halves[0] - halves[1]).max()))
     why = [
         f"{what} {value:.2f}° (> {LEVEL_GATE_DEG}°)"

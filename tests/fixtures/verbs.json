@@ -756,6 +756,23 @@
   }
  },
  {
+  "verb": "calrun.adopt",
+  "widget": null,
+  "args": {
+   "kind": {
+    "type": "enum",
+    "choices": [
+     "latency",
+     "level",
+     "imu"
+    ]
+   },
+   "name": {
+    "type": "slug"
+   }
+  }
+ },
+ {
   "verb": "calrun.skip.watch",
   "widget": null,
   "args": {

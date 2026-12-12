@@ -410,10 +410,15 @@ def main() -> None:
         print(json.dumps({"ended": ended, "dir": str(d)}), flush=True)
     after = {"calibrate": _identify, "level": _level}.get(a.step)
     if after is not None and ended.startswith("done"):
-        raise SystemExit(after(d))
+        raise SystemExit(after(d, c))
 
 
-def _level(d: Path) -> int:
+def _adopt(c, kind: str, d: Path) -> None:
+    """The hub stores the record (host/calrun/caladopt.py: it holds the calibration); a refusal raises."""
+    print(c.ask({"type": "calrun", "action": "adopt", "kind": kind, "name": d.name}, timeout=30.0), flush=True)
+
+
+def _level(d: Path, c) -> int:
     """The record's stills through `imuana.level`; stored when they pass their gate. 0 stored, 1 not (the reasons are printed)."""
     from . import imuana  # lazy: the analysis pulls numba
 
@@ -422,11 +427,11 @@ def _level(d: Path) -> int:
     print(json.dumps(doc), flush=True)
     if doc["why"]:
         return 1
-    print(imuana.save_level(doc, d.name), flush=True)
+    _adopt(c, "level", d)
     return 0
 
 
-def _identify(d: Path) -> int:
+def _identify(d: Path, c) -> int:
     """The record's runs through the identification (host/analysis/imuana.py): its words, the run's identity record, and the calibration file's `imu` section when
     its gate passes. 0 stored, 1 not (the reasons are printed)."""
     from host.cal import imuid  # lazy: scipy
@@ -438,7 +443,7 @@ def _identify(d: Path) -> int:
     print("\n".join(imuid.lines(doc)), flush=True)
     if not doc["gate"]["pass"]:
         return 1
-    print(imuana.save_identity(doc, d.name), flush=True)
+    _adopt(c, "imu", d)
     return 0
 
 

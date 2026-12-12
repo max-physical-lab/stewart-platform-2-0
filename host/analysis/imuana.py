@@ -232,26 +232,6 @@ def level(d: Path) -> dict:
     return imuid.level_from_stills(R, f, np.asarray(sec["A"], float).reshape(3, 3), np.asarray(sec["accel"]["k"], float))
 
 
-def save_level(doc: dict, source: str, calib: Path | None = None) -> str:
-    """Store `level`'s result (no `why`) into the calibration file's `imu` section (actor ident:imu): the level and the accelerometer; the
-    mount and the gyro stay. What was written."""
-    if doc["why"]:
-        raise ValueError("the level did not pass its gate: " + "; ".join(doc["why"]))
-    store = CalStore(calib)
-
-    def put(d: dict) -> None:
-        sec = d[imucal.KEY]
-        sec["level_rad"] = np.radians(doc["level_deg"]).tolist()
-        sec["accel"] = {"k": doc["k"], "bias_g": doc["bias_g"]}
-        if "lean" in sec:
-            sec["lean"] |= {"base_level_deg": doc["level_deg"], "base_level_sd_deg": doc["level_sd_deg"]}
-        sec["level_source"], sec["at"] = source, time.strftime("%Y-%m-%dT%H:%M:%S")
-
-    new = store.update(imucal.ACTOR, f"imu base level from {source}", put, origin=origin_of(imucal.ACTOR))
-    x, y = doc["level_deg"]
-    return f"{store.path} rev {new.get('rev')}: base level {x:+.2f}° {y:+.2f}° (roll, pitch to command to be level) from {source}"
-
-
 def synthetic(secs: float) -> dict:
     """host/emu/imusim.py's record (its truth: the CAD's mount turned 2.7°, the lever arm 5.4 mm off) through the same identification."""
     from scipy.spatial.transform import Rotation

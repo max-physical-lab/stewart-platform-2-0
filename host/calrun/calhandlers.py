@@ -105,6 +105,15 @@ def lens_record(live, page, msg: dict) -> None:
     calreads.answer(live, page, msg, caljobs.lens_record(msg))
 
 
+def adopt(live, page, msg: dict) -> None:
+    """calrun.adopt: a measurement the system made, stored by the hub (host/calrun/caladopt.py)."""
+    from host.calrun import caladopt  # lazy: the record readers only
+
+    who, client = issuer(live, page)
+    said = caladopt.adopt(calreads.store(live.session), str(msg["kind"]), str(msg["name"]), who, client)
+    calreads.answer(live, page, msg, {"stored": said})
+
+
 def job_stop(live, page, msg: dict) -> None:
     """calrun.job.stop: the calibration job (its session) or the lens record under way (camd's /stop): what was stopped, as it is now."""
     from host.calrun import caljobs  # lazy: defers aiohttp/numba
@@ -161,6 +170,7 @@ REAL = {
     "calrun.current": write("current"),
     "calrun.zero.apply": write("zero.apply"),
     "calrun.restore": restore,
+    "calrun.adopt": adopt,
     "calrun.vision.apply": vision_apply,
     "calrun.vision.follow": vision_follow,
     "calrun.lens.record": lens_record,

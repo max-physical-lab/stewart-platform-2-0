@@ -31,6 +31,7 @@ MARGINAL (3); else PASS (0). Only `lamp --save` writes a latency, and never one 
 from __future__ import annotations
 
 import argparse
+import json
 import sys
 import time
 import urllib.request
@@ -42,7 +43,6 @@ import numpy as np
 
 from core import owner, paths
 from core.rig import rig_of
-from host.cal.calstore import CalStore
 from host.link.linkio import open_serial
 
 H7_S = 0.030
@@ -190,8 +190,6 @@ class Probe:
 def of_video(d: Path, marks: list[tuple[float, float]]) -> Result:
     """`estimate` over camd's recording `d` (video.avi, rows.jsonl) of the lamp's switches to full, each (command sent, answered) on
     the frames' clock. The lamp switches when the command arrives: half the round trip."""
-    import json
-
     import cv2  # lazy: the recording's frames
 
     mono = np.array([json.loads(x)["mono"] for x in (d / "rows.jsonl").read_text().splitlines()])
@@ -237,13 +235,11 @@ def lamp(hub: str, n: int, save: bool, dim: float = 0.2) -> Result:
         finally:
             light(was)
             camd("/stop?mode=video")
-    res = of_video(paths.board_dir() / name, marks)
-    if save and not res.verdict.startswith("STOP"):
-
-        def fn(doc: dict) -> None:
-            doc["latency"] = {"tau": res.tau_stamp, "tau_use": res.tau_stamp, "sd": res.se, "n": res.n, "method": "lamp", "at": time.time()}
-
-        CalStore(paths.calibration_path()).update("ident:lamp", f"stamp lag {res.tau_stamp * 1e3:.1f} +- {res.se * 1e3:.1f} ms (lamp)", fn)
+        d = paths.board_dir() / name
+        res = of_video(d, marks)
+        (d / "latency.json").write_text(json.dumps({"verdict": res.verdict, "tau": res.tau_stamp, "sd": res.se, "n": res.n}, indent=1))
+        if save and not res.verdict.startswith("STOP"):  # (the hub holds the calibration: it stores the record, host/calrun/caladopt.py)
+            print(c.ask({"type": "calrun", "action": "adopt", "kind": "latency", "name": name}, timeout=30.0))
     return res
 
 
