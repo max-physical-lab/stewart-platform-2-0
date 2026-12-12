@@ -25,6 +25,20 @@ LEASE_RENEW_S = LEASE / 5  # s between a driving client's claims (hello.leaseRen
 STRICT_TAKEOVER = True  # a lapsed lease is taken by a claim only (the playground claims)
 WHO_MAX = 40
 _PAGES: weakref.WeakKeyDictionary = weakref.WeakKeyDictionary()  # Lease -> {page: {"role", "who"}} (hwc's Config.lease is built by hwc)
+_LAST_WHO: weakref.WeakKeyDictionary = (
+    weakref.WeakKeyDictionary()
+)  # Lease -> the `who` of its latest claim: it outlives its page (a flow of one connection per step)
+CLAIM_HOLD_S = 120.0  # s after the last taken command during which the deploy gate holds a real restart (hw-console#14): a multi-step flow has gaps
+
+
+def claim_info(live) -> dict | None:
+    """/api/deploy `claim`: who last drove the machine and how long ago {who, idle_s, ttl_s} (hwc's gate refuses a restart while idle_s < ttl_s,
+    drives on or off); None before any command was taken. The lease is let go when its page leaves, but its `last` stays, so a bench flow that
+    opens one connection per step still shows between its steps."""
+    lease = getattr(live, "lease", None)
+    if lease is None or not lease.last:
+        return None
+    return {"who": _LAST_WHO.get(lease), "idle_s": round(lease.clock() - lease.last, 1), "ttl_s": CLAIM_HOLD_S}
 
 
 def _info(lease: Lease | None, page) -> dict:
@@ -71,6 +85,7 @@ def admit_claim(live, msg: dict, page) -> str:
     lease = live.lease
     if isinstance(w, str) and lease is not None:
         _PAGES.setdefault(lease, {}).setdefault(page, {"role": "agent"})["who"] = w[:WHO_MAX]
+        _LAST_WHO[lease] = w[:WHO_MAX]
     if msg.get("action") == "take" and lease is not None:
         lease.hand(page)
     return "claimed"

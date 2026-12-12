@@ -107,3 +107,19 @@ def test_take_is_a_persons_and_hands_the_lease_over():
         leasing.on_page(live.lease)(8, _req("gui"))
         assert admit(live, take, 8) == "claimed" and live.lease.holder == 8 and leasing.who(live, 8) == "max"
         assert admit(live, {"type": "claim", "action": "grab"}, 8) is False and "no action" in out[-1]["message"]
+
+
+@pytest.mark.parametrize("kind", ["emu", "real"])
+def test_the_claim_fact_outlives_the_connection_that_made_it(kind):
+    live, _ = _live(kind)
+    assert leasing.claim_info(live) is None  # nothing taken yet: nobody to hold a restart for
+    admit, mode = _admit(kind), {"type": "mode", "mode": "idle"}
+    assert admit(live, {"type": "claim", "who": "bench"}, 7) == "claimed"
+    live.lease.take(7, {"type": "claim"})
+    live.lease.clock.t += 30
+    assert leasing.claim_info(live) == {"who": "bench", "idle_s": 30.0, "ttl_s": leasing.CLAIM_HOLD_S}
+    live.lease.leave(7)  # the step's connection closed: the lease is let go, the claim fact is not
+    live.lease.clock.t += 60
+    assert leasing.claim_info(live) == {"who": "bench", "idle_s": 90.0, "ttl_s": leasing.CLAIM_HOLD_S}
+    assert admit(live, mode, 9) is True
+    assert leasing.claim_info(SimpleNamespace(lease=None)) is None

@@ -19,6 +19,7 @@ from hwc.serve import deployinfo as hwc_deployinfo
 from core import paths
 from core.rig import rig_of
 from host.rules import robotjson
+from host.session import leasing
 from host.tools import footprint
 
 __all__ = ["DRIVING", "SCHEMA", "SERVICE_ENV", "assets", "calibration", "describe", "energized", "extra_facts", "handler", "power_info"]
@@ -96,6 +97,7 @@ def handler(spec, live: Callable[[], object], rig: str | None = None, app: web.A
         git=_git,
         extra_facts=lambda: extra_facts(spec, rig),
         live_status=lambda: power_info(live()),
+        claim_status=lambda: leasing.claim_info(live()),
     )
 
     if app is not None:
