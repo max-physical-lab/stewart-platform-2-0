@@ -24,13 +24,15 @@ class RealWall:
         self.lock = threading.Lock()  # the Safety's gate is not thread-safe: the command thread sends, this thread polls
         self.mode = None  # the Stream mode the wall's stream feeds (host/session/streammode.py), None: no stream
         self._stop = threading.Event()
-        self._thread = threading.Thread(target=self._run, name="real-wall", daemon=True)
+        self._thread: threading.Thread | None = None
 
     @property
     def safety(self):
         return self.live.session.ready()[1]  # the twin's Safety (host/served/realtwin.py), its wall in the background
 
     def start(self) -> None:
+        """The thread runs under the session's guard (reallive.py: every thread is guarded): a death of any kind ends the session, not only this wall."""
+        self._thread = threading.Thread(target=self.live.end.guarded(self._run, "wall"), name="real-wall", daemon=True)
         self._thread.start()
 
     def stop(self) -> None:

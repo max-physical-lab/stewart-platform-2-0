@@ -127,3 +127,26 @@ def test_a_pose_after_the_host_left_the_stream_is_dropped():
     sf.chain.append(np.ones(6))
     _tick(w)
     assert mode.got == [] and w.mode is None and not sf.anchored
+
+
+def test_the_wall_thread_runs_under_the_sessions_guard_and_its_death_ends_the_session():
+    """reallive.py: every thread is guarded. A wall whose poll raises used to end its thread silently (the session kept a stale `limit`)."""
+    from host.base.threadguard import guarded
+
+    class Raising(FakeSafety):
+        def poll(self):
+            raise RuntimeError("the wall's safety broke")
+
+    live, _ = _live(Raising())
+    died: list[str] = []
+    live.end = SimpleNamespace(guarded=lambda fn, name: guarded(fn, lambda e: died.append(f"the {name} thread died: {type(e).__name__}: {e}")))
+    w = RealWall(live)
+    try:
+        threading.excepthook, hook = (lambda args: None), threading.excepthook  # (the re-raised traceback is the guard's design: not printed here)
+        w.start()
+        assert w._thread is not None
+        w._thread.join(3.0)
+    finally:
+        threading.excepthook = hook
+        w.stop()
+    assert died == ["the wall thread died: RuntimeError: the wall's safety broke"]

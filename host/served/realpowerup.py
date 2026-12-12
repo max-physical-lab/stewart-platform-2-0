@@ -39,10 +39,13 @@ class Powerup:
     def join(self, timeout: float | None = None) -> None:
         self._thread.join(timeout)
 
-    def stop(self) -> None:
+    def stop(self) -> bool:
+        """Stopped: False when a look still runs after the wait, so the session keeps its port claim pending (realend.py stop_each: a companion's
+        stop() returning False is one that did not stop)."""
         self._halt.set()
         if self._thread.is_alive() and self._thread is not threading.current_thread():
             self._thread.join(2.0)
+        return not self._thread.is_alive() or self._thread is threading.current_thread()
 
     def look(self) -> bool:
         """One look at the hub's session as it is now (a demote or an adoption swaps it): True when it was waiting and is ready now."""

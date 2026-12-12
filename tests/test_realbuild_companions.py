@@ -136,3 +136,28 @@ def test_the_crank_rigs_parts_are_made_again_for_each_adopted_session_and_the_ol
         live.thread = SimpleNamespace(is_alive=lambda: False)  # type: ignore[assignment]  # (a stand-in: no thread was started)
         live.companions = [c for c in live.companions if not isinstance(c, Part)]
         _close(live)
+
+
+def test_a_powerup_whose_look_outlives_the_stop_wait_says_it_did_not_stop():
+    """realend.py stop_each: a companion's stop() that returns False is pending (the port claim stays); None counts as stopped. A look still
+    inside the hub's session after the join used to return None, and the claim was let go under it."""
+    import threading
+    from types import SimpleNamespace
+    from typing import Any, cast
+
+    inside, release = threading.Event(), threading.Event()
+
+    def snapshot():
+        inside.set()
+        release.wait(5.0)  # (a look that does not come back)
+        return (SimpleNamespace(waiting=None), None)
+
+    p = Powerup(cast(Any, SimpleNamespace(snapshot=snapshot)), period=0.01)
+    p.start()
+    try:
+        assert inside.wait(2.0)
+        assert p.stop() is False and p.is_alive()
+    finally:
+        release.set()
+        p.join(2.0)
+    assert p.stop() is True
