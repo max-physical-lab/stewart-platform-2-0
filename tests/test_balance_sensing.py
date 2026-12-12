@@ -226,3 +226,18 @@ def test_a_gap_in_the_frames_does_not_read_as_noise():
     assert kf.recent_frames == 1  # the parabola over the gap was not drawn
     _still(kf, rng, 0.8, 8, t0=t + 0.13, at=(60.0, 0.0))
     assert kf.r < 1.5 * before
+
+
+@pytest.mark.parametrize("bad", [(np.nan, 0.0), (0.0, np.inf), (np.nan, np.nan)])
+def test_a_frame_without_a_finite_position_is_no_sighting(bad):
+    kf = BallKF(0.4)
+    for i in range(10):
+        kf.predict(i * 0.005, np.zeros(2))
+        kf.correct(i * 0.005, np.array([1.0, 2.0]))
+    seen, before = kf.seen, kf.state()["pos"].copy()
+    kf.predict(0.05, np.zeros(2))
+    kf.correct(0.05, np.array(bad))
+    assert kf.seen == seen and np.isfinite(kf.state()["pos"]).all()
+    kf.predict(0.055, np.zeros(2))
+    kf.correct(0.055, np.array([1.0, 2.0]))
+    assert np.allclose(kf.state()["pos"], before, atol=0.5) and np.isfinite(kf.state()["vel"]).all()

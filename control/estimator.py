@@ -138,9 +138,14 @@ class BallKF:
         return max(s.meas_mm**2, s.adapt_scale**2 * self.r) if s.adapt > 0 else s.meas_mm**2
 
     def correct(self, t_meas: float, xy: np.ndarray) -> None:
-        """A frame exposed at t_meas (<= self.t) saw the ball at xy (mm)."""
+        """A frame exposed at t_meas (<= self.t) saw the ball at xy (mm). A frame whose position is not finite saw nothing: one such
+        number would stay in the state for good (every later correction of a NaN is NaN)."""
         if t_meas > self.t + 1e-12:
             raise ValueError(f"frame at {t_meas} s is ahead of the filter ({self.t} s): predict first")
+        if np.isfinite(xy).all():
+            self._correct(t_meas, xy)
+
+    def _correct(self, t_meas: float, xy: np.ndarray) -> None:
         s = self.spec
         hist = list(self.hist)
         i = bisect_right(hist, t_meas, key=_TIME) - 1  # the last entry at or before t_meas (they are in time order)
