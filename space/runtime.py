@@ -73,11 +73,14 @@ class Pair(TypedDict):
 
 
 class Joint(TypedDict):
-    """A joint past its swept range: deg past it (joint: its name, e.g. R1)."""
+    """A joint past its swept range: deg past it (joint: its name, e.g. R1), and the pair of parts that stops it there
+    (a, b: the joint's stop in the tables)."""
 
     leg: int
     joint: str
     past: float
+    a: NotRequired[str]
+    b: NotRequired[str]
 
 
 class Report(TypedDict):
@@ -264,7 +267,10 @@ class Space:
             pairs: list[Pair] = [{"a": c["a"], "b": c["b"], "d": -coll.depth(st, c["a"], c["b"]), "slack": c["slack"]} for c in rep["collisions"]]
         near: list[Pair] = [{"a": n["a"], "b": n["b"], "d": float(n["d"]), "slack": n["slack"]} for n in rep["near"]]
         pairs += near
-        out: Report = {"pairs": pairs, "joints": [{"leg": j["leg"], "joint": j["joint"], "past": abs(j["qDeg"] - j["limitDeg"])} for j in joints]}
+        out: Report = {
+            "pairs": pairs,
+            "joints": [{"leg": j["leg"], "joint": j["joint"], "past": abs(j["qDeg"] - j["limitDeg"]), "a": j["a"], "b": j["b"]} for j in joints],
+        }
         return out
 
     def segment(self, to: ArrayLike, meshes: Meshes = True) -> Walk:

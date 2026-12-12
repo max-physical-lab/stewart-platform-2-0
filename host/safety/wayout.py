@@ -22,6 +22,11 @@ ball too.
   machine sinks into what it rests on (soft contacts and joint limits) and
   comes off that at ~0.034 mm a sample; a pair whose depth reads 0 (faces
   crossing) shows no progress and must be off by SEPARATE.
+  A pair that is a past joint's own stop (the two bodies the tables say end its
+  range: the machine rests on that joint's end) is judged by the joint instead,
+  whose angle past the range is exact and monotone where a deep contact's
+  depth is not: on while the joint comes back CLOSING deg each sample (stewart
+  #579: REAL parked 2 deg past R1, 0.9 mm in, could not leave).
 - Deficits (mm short of the margin, deg past a range) may not grow: each is held
   against its best so far (a ratchet) with CLOSING for the meshes' noise; a new one
   may appear only within CLOSING (a pair at the margin's edge), and that spends it:
@@ -75,6 +80,15 @@ def rims(report: Report, margin: float) -> dict[PairKey, float]:
     return {("pair", p["a"], p["b"]): on_meshes(margin, p.get("slack")) for p in report["pairs"]}
 
 
+def _bodies(a: str, b: str) -> frozenset[str]:
+    return frozenset((a.rsplit("/", 1)[0], b.rsplit("/", 1)[0]))
+
+
+def stopped(report: Report) -> dict[frozenset[str], float]:
+    """Each past joint's two stop bodies, and how far past it is (deg)."""
+    return {_bodies(j["a"], j["b"]): j["past"] for j in report["joints"] if "a" in j and "b" in j}
+
+
 def closing(best: Deficits, now: Deficits, rim: dict[PairKey, float] | None = None) -> str | None:
     """Why `now` is not leaving (deficits against `best`, each the least it has been):
     a new one, or one grown past its best; None if leaving. rim (rims): to say a
@@ -104,6 +118,7 @@ class Exit:
         self.k = 0  # samples fed
         self.last: dict[tuple[str, str], float] = {}  # each held pair's clearance at the last sample
         self.deepest: dict[tuple[str, str], float] = {}  # and its least
+        self.past: dict[tuple[str, str], float] = {}  # and, for a joint's stop, how far past the joint was
 
     def feed(self, report: Report) -> str | None:
         """The next sample's `report`; why it is not leaving, or None."""
@@ -117,12 +132,14 @@ class Exit:
         why = None if self.best is None else closing(self.best, now, rims(report, self.margin))
         if why:
             return why
+        stops = stopped(report)
+        past = {k: stops.get(_bodies(*k), 0.0) for k in held}
         if held and self.k >= SEPARATE:
-            slow = sorted(k for k in held if self.k >= LEAVE or self.deepest[k] < -SHALLOW or d[k] - self.last[k] < FALL)
+            slow = sorted(k for k in held if self.k >= LEAVE or not self._coming_off(k, d[k], past[k]))
             if slow:
                 a, b = slow[0]
                 return f"{part(a)} × {part(b)} does not come off in {SEPARATE} samples (nor {FALL} mm less deep each)"
-        self.last = {k: d[k] for k in held}
+        self.last, self.past = {k: d[k] for k in held}, past
         self.deepest = {k: min(d[k], self.deepest.get(k, d[k])) for k in held}
         self.k += 1
         if self.best is None:
@@ -131,6 +148,13 @@ class Exit:
             best = self.best
             self.best = {k: min(best[k], v) if k in best else v - CLOSING[k[0] == "joint"] for k, v in now.items()}
         return None
+
+    def _coming_off(self, k: tuple[str, str], d: float, past: float) -> bool:
+        """A pair still on past SEPARATE: measurably coming off since the last sample (the module's two measures)."""
+        if past:  # its joint is still past the range
+            return self.past[k] - past >= CLOSING[1]
+        deepest = d if self.past[k] else self.deepest[k]  # its joint has just come back: the depth bound from here
+        return deepest >= -SHALLOW and d - self.last[k] >= FALL
 
     @property
     def clear(self) -> bool:

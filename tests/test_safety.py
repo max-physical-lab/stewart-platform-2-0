@@ -133,6 +133,27 @@ def test_a_shallow_rest_comes_off_measured_a_deep_or_stalling_one_does_not():
     assert "does not come off" in (deep.feed(_rep(-0.1)) or "")
 
 
+def test_a_rest_on_a_joints_own_stop_leaves_as_the_joint_comes_back():
+    # REAL 2026-12-12 (#579): parked 2° past L4 R1, its crank yoke 0.9 mm into the rod's end plate, deeper than SHALLOW
+    a, b = "legs/leg_4/crank_yoke/clamp_b", "legs/leg_4/rod/end_plate_a"
+
+    def rest(d, past, leg=4) -> Report:
+        stop = f"legs/leg_{leg}/crank_yoke/clamp_a"  # the table names one part of each of the two bodies
+        return {"pairs": [{"a": a, "b": b, "d": d}], "joints": [{"leg": leg, "joint": "R1", "past": past, "a": stop, "b": b}] if past else []}
+
+    out = Exit(1.5)  # deep, and coming off slowly in depth: the joint says it is leaving; then the depth, shallow
+    assert not any(out.feed(rest(*s)) for s in [(-0.9, 2.0), (-0.9, 1.6), (-0.9, 1.2), (-0.6, 0.6), (-0.2, 0), (0.3, 0)])
+    still = Exit(1.5)  # the joint does not come back: refused, as any deep rest
+    assert not any(still.feed(rest(-0.9, 2.0)) for _ in range(SEPARATE))
+    assert "does not come off" in (still.feed(rest(-0.89, 2.0)) or "")
+    back = Exit(1.5)  # the joint back in its range and the contact still deep: refused
+    assert not any(back.feed(rest(*s)) for s in [(-0.9, 2.0), (-0.9, 1.0)])
+    assert "does not come off" in (back.feed(rest(-0.5, 0)) or "")
+    other = Exit(1.5)  # another leg's joint vouches for nothing here
+    assert not any(other.feed(rest(-0.9, p, leg=3)) for p in [2.0, 1.6])
+    assert "does not come off" in (other.feed(rest(-0.9, 1.2, leg=3)) or "")
+
+
 def test_a_route_reports_its_pieces_and_stops_when_cancelled(safety):
     from host.safety.escape import PIECES, route
 
