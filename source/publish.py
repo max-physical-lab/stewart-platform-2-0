@@ -1,12 +1,12 @@
 """A measured delivery table, handed to this Mac's main checkout (#581).
 
-`host.session.delivery` measures web/assets/delivery.json (minutes on a lane) from the timing model's code. The product is gitignored and each
+`host.session.delivery` measures the delivery table (a product under web/assets, minutes on a lane) from the timing model's code. The product is gitignored and each
 checkout judges it against its own code, so once a timing commit lands, the main checkout's record is stale for everyone who pulls its assets
 (tools/assets-pull.sh, tools/felix-run.sh refuse to ship it, rc 69), and each worktree measured its own. The measurement is made once per timing
 model; whoever makes it (a deploy's prepare, an `npm run delivery` in a worktree) leaves it where the others look: here, the main checkout of
 the checkout this runs in (`git rev-parse --git-common-dir`), on this Mac.
 
-What is written is the table and its provenance record, the one entry of provenance.json, not the file (the main checkout's other records stay
+What is written is the table and its provenance record, the one entry of the assets' provenance record, not the file (the main checkout's other records stay
 its own). It stays only when the main checkout's own judge (source.assetsfresh, run there) no longer refuses the delivery: a worktree on
 other timing code writes a record the main checkout's code does not accept, and that is put back as it was. Never raises: the measurement is
 what the caller asked for, this is what it leaves behind. Not called from host/session/delivery.py (its closure is the measurement's identity: an import there would stale every table):
@@ -57,7 +57,7 @@ def _put(path: Path, data: bytes | None) -> None:
 
 
 def _record(path: Path, product: str, entry: dict) -> None:
-    """`entry` as `product`'s record in `path`'s provenance.json, under provenance.record's lock and in its format (another producer's entry stays).
+    """`entry` as `product`'s record in `path`'s provenance record, under provenance.record's lock and in its format (another producer's entry stays).
     Written here, not in source/provenance.py: that module is in the delivery measurement's code closure (host/machine/timing.py fingerprint), and an edit
     to it makes every delivery table stale."""
     with open(path.with_name(f".{path.stem}.lock"), "w") as lock:
