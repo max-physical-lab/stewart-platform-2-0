@@ -18,3 +18,4 @@ class Opening:
     booted: bool = False  # the emulator on at pose 0, not cold on its stops (a new ball on a machine that was on)
     camera: str = "none"  # host/served/realsensor.py's spec ("emu": the emulator's camera looks at its ball)
     stage_max: str | None = None  # the furthest ladder stage this deploy opens (--stage-max, SP2_STAGE_MAX; host/session/modegate.py): None opens none
+    powered: bool = False  # the emulated machine's motor supply on at its launch: the bench and the emulator start dark (#511); booted implies it

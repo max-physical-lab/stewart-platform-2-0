@@ -15,6 +15,7 @@ from host.link.wiremsg import aux_lost
 from host.machine import realesp
 from host.served.realsession import Session
 from host.session import machsel
+from tests.emufix import powered
 
 SCALE = float(os.environ.get("SP2_EMU_SCALE", "0.25"))
 
@@ -85,7 +86,7 @@ def test_an_imu_stream_above_what_the_g474_carries_is_refused_before_anything_is
 
 @pytest.fixture(scope="module")
 def emu():
-    s = Session.open(machsel.parse("emu"), scale=SCALE, prepare=False)
+    s = Session.open(machsel.parse("emu"), scale=SCALE, prepare=False, emu=powered({}))
     yield s
     s.close()
 

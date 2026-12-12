@@ -19,7 +19,7 @@ from host.session import machsel
 def _open(tmp_path, monkeypatch):
     monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path / "state"))
     monkeypatch.setenv("SP2_CALIBRATION", str(tmp_path / "cal.json"))
-    return Session.opened(machsel.parse("emu"), Opening(scale=0.25, booted=False))
+    return Session.opened(machsel.parse("emu"), Opening(scale=0.25, booted=False, powered=True))
 
 
 def test_sim_restart_with_a_stale_whole_turn_reference_allows_the_first_enable(tmp_path, monkeypatch):

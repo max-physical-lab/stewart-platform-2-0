@@ -69,7 +69,7 @@ def session():
     """(hello, a frame with the simulated world, the live session, its frames' list, its lease)."""
     out: list = []
     lease = Lease(REAL_POLICY)
-    live = reallive.build(machsel.parse("emu"), Opening(SCALE, camera="emu"), out.append, lease)
+    live = reallive.build(machsel.parse("emu"), Opening(SCALE, camera="emu", powered=True), out.append, lease)
     live.start()
     live.gate.watch(True)
     try:

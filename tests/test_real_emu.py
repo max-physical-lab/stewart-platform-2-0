@@ -15,13 +15,13 @@ import pytest
 from host.base.rate import HOST_HZ
 from host.session import machsel
 from host.served.realsession import Session
-from tests.emufix import SCALE, booted_session
+from tests.emufix import SCALE, booted_session, powered
 from tests.realws import enable_at_rest
 
 
 @pytest.fixture(scope="module")
 def cold():
-    s = Session.open(machsel.parse("emu"), scale=SCALE, prepare=False)
+    s = Session.open(machsel.parse("emu"), scale=SCALE, prepare=False, emu=powered({}))
     yield s
     s.close()
 
@@ -165,7 +165,7 @@ def test_config_under_power_is_refused_end_to_end_and_a_deaf_g474_is_caught():
     from host.link.linkio import Clock, EventLog, LinkError, SerialTransport
     from host.machine.realmachine import RealMachine
 
-    emu = launch(booted=True, seed=5, timescale=SCALE)
+    emu = launch(timescale=SCALE, **powered({"booted": True, "seed": 5}))
     try:
         clock = Clock(SCALE)
         turned = dataclasses.replace(emu.calib, turns=(emu.calib.turns[0] + 1, *emu.calib.turns[1:]))

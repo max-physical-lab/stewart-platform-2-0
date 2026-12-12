@@ -9,6 +9,7 @@ import numpy as np
 import pytest
 
 from host.session import machsel
+from tests.emufix import powered
 from host.served import realsession
 from host.session.host import Hold
 from host.link.linkio import LinkError
@@ -63,7 +64,7 @@ def _valid(st) -> bool:
 
 
 def test_open_returns_when_every_leg_reads_and_the_clock_is_mapped():
-    s = Session.open(machsel.parse("emu"), scale=SCALE, prepare=False)
+    s = Session.open(machsel.parse("emu"), scale=SCALE, prepare=False, emu=powered({}))
     try:
         st = s.status()
         assert _valid(st), (st.q, st.t)
@@ -75,7 +76,7 @@ def test_open_returns_when_every_leg_reads_and_the_clock_is_mapped():
 
 def test_a_first_status_that_is_not_ready_makes_open_wait(gated):
     box = gated(delay=2.0)
-    s = Session.open(machsel.parse("emu"), scale=SCALE, prepare=False)
+    s = Session.open(machsel.parse("emu"), scale=SCALE, prepare=False, emu=powered({}))
     try:
         late = box["m"]
         assert late.early > 0  # open saw statuses that were not ready, and waited through them
@@ -88,7 +89,7 @@ def test_a_first_status_that_is_not_ready_makes_open_wait(gated):
 def test_open_names_the_legs_that_never_read(gated):
     gated(never=(2,))
     with pytest.raises(LinkError, match=r"not ready after 1 s: missing legs \[2\]"):
-        Session.open(machsel.parse("emu"), scale=SCALE, prepare=False, ready_timeout=1.0)
+        Session.open(machsel.parse("emu"), scale=SCALE, prepare=False, emu=powered({}), ready_timeout=1.0)
 
 
 class Refusing:
@@ -109,7 +110,7 @@ class Refusing:
 
 @pytest.fixture(scope="module")
 def cold():
-    s = Session.open(machsel.parse("emu"), scale=SCALE, prepare=False)
+    s = Session.open(machsel.parse("emu"), scale=SCALE, prepare=False, emu=powered({}))
     yield s
     s.close()
 
