@@ -84,7 +84,9 @@ def test_corners_that_place_the_plate_where_no_leg_reaches_give_no_pose(rig_json
 def test_camera_pose_gives_the_pose_the_corners_show_and_their_rms(rig_json):
     """The pose from the corners alone (one Gauss-Newton: host/sense/marker.py pose_from_pixels): noise-free pixels give the truth to well under a
     micron (2026-12-13 measured against the separate solver this replaced: within 6e-7 mm/deg up to 1 px of noise), and the rms is the noise's."""
-    m = SW.Model.from_store(_doc(rig_json), rig_json).flats[0]
+    flats = SW.Model.from_store(_doc(rig_json), rig_json).flats
+    assert flats is not None
+    m = flats[0]
     ids = np.flatnonzero(BOARD.usable())
     truth = np.array([3.0, -2.0, -4.0, 2.0, -1.5, 0.5])
     px = pixels(truth, m.cam, m.L[ids])
