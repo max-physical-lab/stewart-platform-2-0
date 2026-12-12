@@ -34,7 +34,7 @@ SAMPLE = {
 }
 
 
-def _example(row) -> tuple[list[str], dict]:
+def example(row) -> tuple[list[str], dict]:
     """A row's `cli` string read as a usage line, every placeholder given a sample of its argument's type: (argv, the arguments)."""
     from host.client import cli
 
@@ -81,7 +81,7 @@ def test_every_cli_round_trips():
     for v in verbs.rows():
         if not v.cli or "*" in v.gui_only:
             continue
-        argv, want = _example(v)
+        argv, want = example(v)
         ns = ap.parse_args(argv)
         assert ns.row is v, (v.name, argv)
         assert cli.message(ns) == {"type": v.type, **({"action": v.action} if v.action else {}), **want}, (v.name, argv)
@@ -90,7 +90,7 @@ def test_every_cli_round_trips():
     for r in ROUTES:
         if r.cli is None:  # a route with no CLI usage says why (cli_why): nothing to round-trip
             continue
-        argv, want = _example(r)
+        argv, want = example(r)
         ns = ap.parse_args(argv)
         assert ns.row is r and {k: getattr(ns, k) for k in want} == want, (r.path, argv)
 
