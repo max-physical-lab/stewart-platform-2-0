@@ -98,7 +98,7 @@ void hal_can_poll(void) {
     for (int k = 0; k < CAN_N; k++) {
         ISR_ENTER();
         HAL_FDCAN_IRQHandler(&g_can[k].h);
-        ISR_LEAVE(k == BOARD_BUS_FDCAN1 ? ISR_CAN1 : ISR_CAN2); /* (counted like the vector's own run; its cycles are in the tick event's too) */
+        ISR_LEAVE(k == BOARD_BUS_FDCAN1 ? ISR_CAN1 : ISR_CAN2); /* (counted like the vector's own run: the poll comes before the tick event's t0, so these cycles are in no other count) */
     }
 }
 

@@ -1,6 +1,6 @@
 /* What each interrupt costs the CPU, for the sources that are not the core's own timer event (hal_core.c `prof` has that one): count, worst, and the sum of the
  * cycles one handler took from entry to return (DWT->CYCCNT, 170 MHz), nested SysTick included. A CAN count is the vector's runs and the tick event's poll of both
- * buses (hal_can_poll, #755), whose cycles are also in the tick event's own. #796/#632: the G474 spends 92 % of its ON time in interrupt
+ * buses (hal_can_poll, #755), which runs before the tick event's own bracket (hal_core.c t0), so its cycles are in no other count. #796/#632: the G474 spends 92 % of its ON time in interrupt
  * handlers and nothing said which. LOG! prints them (firmware/g474/core/fw_diag.c "I" line); the stall note keeps the sums and the worst in the backup registers. No HAL
  * here, so the host's unit tests (firmware/g474/test/ut_isr.c) run the same arithmetic. */
 #ifndef HAL_ISR_H
