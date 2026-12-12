@@ -75,6 +75,7 @@ def assemble(
     cam_off=None,
     host_cal=None,
     keep: int | None = KEEP,
+    eager: bool = False,
 ) -> Sim:
     """`fit`: a refit drive and inertia ({servo, j0}), None nominal. `booted`: on at pose 0; else powered
     up off where it lies (configured: CONFIG, the homing turns).
@@ -86,7 +87,10 @@ def assemble(
     `zero` (crank rad, 6): the encoders' zero error the host is not told, set after that calibration so it never sees it; `cam_off`:
     the sensor's hidden offset from the rig's (host/cal/extrinsics.py moved), applied to `sensor` likewise. Both are the truth an
     identification run is judged against (ident/sim.py World); with neither, this is the machine as the host has it.
-    `keep`: the machine's records' bound (host/emu/record.py KEEP; None: every entry, for a reader of the whole run)."""
+    `keep`: the machine's records' bound (host/emu/record.py KEEP; None: every entry, for a reader of the whole run).
+    `eager`: a lumped machine (usb False) boots now, before the runner is made, instead of at its first call. Lazily it boots inside the
+    first run's window: the boot's plant seconds (~6.3 s measured, #556) then pass before the first host tick, and a run shorter than that
+    records no tick at all. The runner's clock starts at the booted machine (its first tick is the run's first)."""
     if plant is None:
         abs0 = rng.uniform(0, 2 * np.pi, 6)  # each drive's magnet at pose 0 (0x35)
         clocks, tim = machine_clocks(rng)
@@ -109,4 +113,6 @@ def assemble(
     if host_cal is not None:
         host.cal = np.asarray(host_cal, float)
         host.trim = host.cal.copy()
+    if eager and booted:  # (after the calibration and the hidden zero: a booted G474 refuses set_zero)
+        machine.boot()
     return Sim(p, machine, link, host, Runner(host, machine, sensor, events, link=link))

@@ -102,19 +102,21 @@ def run_stream(w: World, pose_of_t, seconds: float, marks, cal=None, taps=(), ke
     from host.tapes.runlog import Recorder  # lazy: defers cv2/numba
 
     p = plant_of(w)
-    t0 = p.t
     sensor = None if marks is None else MarkerSensor(p, marks, w.camera, w.seed)
-    sim = assemble(
+    sim = assemble(  # booted before the runner is made: the stream's clock starts after the boot's plant seconds (#556)
         np.random.default_rng(0),
         plant=p,
         usb=False,
         sensor=sensor,
-        events=[(t0 + t, fn) for t, fn in taps],
         zero=w.zero,
         cam_off=w.cam,
         host_cal=cal,
         keep=keep,
+        eager=True,
     )
+    t0 = p.t  # the stream's clock: its first tick is t0 (Follow's origin), taps are s from it
+    for t, fn in taps:
+        sim.runner.at(t0 + t, fn)
     machine, host = sim.machine, sim.host
     host.mode = Follow(pose_of_t)
     rec = Recorder().attach(host, machine)
