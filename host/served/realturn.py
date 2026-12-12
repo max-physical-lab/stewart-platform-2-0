@@ -11,7 +11,9 @@ The decision is host/safety/turnres.py's (pure); this module gathers its inputs 
                       said: a silent G474 can take a wrong whole turn without naming it (k turns of displacement with a residue inside the window
                       reads as a small move), so with a camera a read leg is not trusted on the encoder alone. With no fresh camera angle the leg is
                       unconfirmed (Turns.unconfirmed): the wait keeps the session and says the leg and what would confirm it: a fresh pose verifies or
-                      refuses it, or a landing zero at home confirms the reads (Turns.confirm, host/calrun/calwrites.py platform_zero). An emulator
+                      refuses it, or a landing zero at home confirms the reads (Turns.confirm, host/calrun/calwrites.py platform_zero); a leg that reads the last-pose
+                      file's turn needs neither (Turns.kept, #577: the plate rests where the file says, away from home no still is trusted; the keeper
+                      judges Enable as for a fresh session, and a camera angle that comes later still refuses it). An emulator
                       (no bench plate: its camera is no evidence) keeps the keeper's continuity check, as before this recovery. The leg the G474
                       named ambiguous still waits, said.
     seed_recovered(.) when every leg reads: the keeper's reference becomes the reads, but only if every leg the recovery did not relabel agrees
@@ -71,6 +73,7 @@ class Turns:
         self.seen: tuple = ()
         self.gone: set[int] = set()  # the legs that gave no read at a look of this wait: a read again is checked against the camera (settle)
         self.unconfirmed: dict[int, str] = {}  # a read-again leg with no camera angle yet: kept (and said) until a fresh pose or a landing confirms it
+        self.kept: set[int] = set()  # a read-again leg with no camera angle whose read is the last-pose file's turn (#577): the keeper judges it at Enable
 
     def confirm(self, legs) -> list[int]:
         """A landing zero at home (host/calrun/calwrites.py platform_zero, at its publish): the reads of these unconfirmed legs are the plate's, so
@@ -103,6 +106,8 @@ def states(turns: Turns, st, named: dict[int, float]) -> dict[int, tuple[Leg, st
                 out[leg] = (Leg.RESOLVED, "verified against the camera")
             elif leg in turns.unconfirmed:
                 out[leg] = (Leg.UNCONFIRMED, turns.unconfirmed[leg])
+            elif leg in turns.kept:
+                out[leg] = (Leg.RESOLVED, "reads the last pose's turn: the keeper judges Enable")
             else:
                 out[leg] = (Leg.RESOLVED, "")
         elif leg in turns.refused:
@@ -190,16 +195,32 @@ def settle(s, turns: Turns, st) -> None:
     turns.gone.update(gone)
     for leg in gone:  # (a leg silent again is confirmed again when it reads: its unconfirmed reason is for a read)
         turns.unconfirmed.pop(leg, None)
+        turns.kept.discard(leg)
     need = _to_check(turns, st)
     cam = camera_crank(s) if any(leg not in turns.applied for leg in need) else None
     for leg in need:
         ref = _reference(turns, leg, cam)
         if ref is None:
             if _gated(s):
-                turns.unconfirmed[leg] = _unconfirmed_why(s, leg, cam)
+                _no_camera(s, turns, st, leg, cam)
             continue
         turns.unconfirmed.pop(leg, None)
         _judge(turns, leg, float(st.q[leg]), ref)
+
+
+def _no_camera(s, turns: Turns, st, leg: int, cam: np.ndarray | None) -> None:
+    """A read-again leg the camera gives no angle for (#577: a plate resting away from home, where no still is trusted, sat unconfirmed until a hub
+    restart). Its read against the last-pose file, the check a fresh session makes at Enable: the same turn within the window (the plate has not
+    moved a whole turn since the file) is kept for the keeper, which judges it at Enable as it does for any session; anything else (flipped,
+    between two turns, no file) stays unconfirmed with the camera's words. A camera angle, when there is one, was judged first (settle)."""
+    keeper = s.keeper
+    last = None if keeper is None else c.read_last_pose(keeper.path, keeper.frame())
+    if last is not None and c.classify([last.q[leg]], [float(st.q[leg])], TURN)[0].kind == "ok":
+        turns.unconfirmed.pop(leg, None)
+        turns.kept.add(leg)
+        return
+    turns.kept.discard(leg)
+    turns.unconfirmed[leg] = _unconfirmed_why(s, leg, cam)
 
 
 def _gated(s) -> bool:

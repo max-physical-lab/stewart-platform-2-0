@@ -241,6 +241,56 @@ def test_a_fresh_camera_pose_verifies_a_leg_unconfirmed_with_no_camera():
     assert 1 in t.verified and realturn.said(s, t, st) == []
 
 
+def _file(monkeypatch, q):
+    """The keeper's last-pose file as these stand-ins read it (its angles in the G474's frame), or no file (q None)."""
+    monkeypatch.setattr(c, "read_last_pose", lambda path, frame=None: None if q is None else SimpleNamespace(q=np.asarray(q, float)))
+
+
+def _away_from_home(monkeypatch, file_q, read_q):
+    """#577: a leg silent in this wait reads `read_q` again with no camera angle, the keeper's file says `file_q`."""
+    _file(monkeypatch, file_q)
+    s, _ = _session(fresh=False, keeper=SimpleNamespace(path="/x", frame=lambda: None))
+    t = Turns()
+    t.gone = {1}
+    st = _st(q=read_q)
+    realturn.settle(s, t, st)
+    return s, t, st
+
+
+def test_a_plate_away_from_home_that_reads_the_last_poses_turn_needs_no_camera_pose(monkeypatch):
+    """#577: no still is trusted away from home, and a landing needs home: the leg that reads the file's turn is kept for the keeper (which judges
+    Enable as for a fresh session), the wait has nothing unconfirmed and says nothing."""
+    s, t, st = _away_from_home(monkeypatch, (0, -1.2, 0, 0, 0, 0), (0, -1.2 + 0.02, 0, 0, 0, 0))
+    assert t.kept == {1} and not t.unconfirmed and not t.verified
+    assert realturn.states(t, st, {})[1][0] is realturn.Leg.RESOLVED
+    assert realturn.said(s, t, st) == []
+    assert not realturn.seed_recovered(s, t)  # (nothing was relabelled or verified: the keeper's own check stands at Enable)
+
+
+@pytest.mark.parametrize(
+    ("file_q", "why"), [((0, -1.2 + TURN, 0, 0, 0, 0), "a whole turn away"), ((0, -1.2 + 0.5 * TURN, 0, 0, 0, 0), "between two turns"), (None, "no file")]
+)
+def test_a_read_that_is_not_the_last_poses_turn_stays_unconfirmed(monkeypatch, file_q, why):
+    s, t, st = _away_from_home(monkeypatch, file_q, (0, -1.2, 0, 0, 0, 0))
+    assert not t.kept and 1 in t.unconfirmed, why
+    assert realturn.states(t, st, {})[1][0] is realturn.Leg.UNCONFIRMED
+
+
+def test_a_kept_leg_is_refused_when_a_camera_angle_disagrees_later(monkeypatch):
+    """The keeper's agreement is not a verdict on its own: a fresh trusted pose that disagrees still refuses the leg."""
+    s, t, st = _away_from_home(monkeypatch, (0, -1.2, 0, 0, 0, 0), (0, -1.2, 0, 0, 0, 0))
+    assert t.kept == {1}
+    s2, _ = _session(q_seen=(0, -1.2 + math.radians(5.0), 0, 0, 0, 0), fresh=True, keeper=s.keeper)
+    realturn.settle(s2, t, st)
+    assert 1 in t.bad and "not trusted" in t.bad[1]
+
+
+def test_a_kept_leg_that_goes_silent_again_is_judged_again(monkeypatch):
+    s, t, st = _away_from_home(monkeypatch, (0, -1.2, 0, 0, 0, 0), (0, -1.2, 0, 0, 0, 0))
+    realturn.settle(s, t, _st(q=(0, NAN, 0, 0, 0, 0)))
+    assert not t.kept
+
+
 def test_a_landing_confirms_an_unconfirmed_leg_and_the_wait_ends():
     """The landing way-out (host/calrun/calwrites.py platform_zero): the reads of the legs are the plate's at home, so they are confirmed."""
     s, _ = _session(fresh=False)
