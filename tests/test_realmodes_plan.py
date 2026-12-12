@@ -80,6 +80,15 @@ def test_at_is_a_balance_point_of_two_finite_numbers():
             realmodes.parse({"mode": "balance", "secs": 5.0, "at": bad})
 
 
+def test_at_on_a_mode_that_is_no_trial_is_refused_not_dropped():
+    """`mode idle --at 10,0` answered ok with the ball not set down (the command only reached the trial modes' parse)."""
+    from host.served import realcmd
+
+    for name in ("idle", "move", "script"):
+        with pytest.raises(ValueError, match="at is balance's"):
+            realcmd.mode(None, name, {"mode": name, "at": [10, 0]})
+
+
 def test_the_ladder_status_the_hub_answers(tmp_path):
     passed_s1(tmp_path / "l.json", 0.25)
     doc: dict[str, Any] = status(Ladder(tmp_path / "l.json", "real"), SIG)

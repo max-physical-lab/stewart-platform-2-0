@@ -69,3 +69,13 @@ def test_key_value_pairs_read_true_false_and_comma_lists():
         "speed": "terminal",
         "v": "1,x",  # (not a list of numbers: the text, which the hand refuses)
     }
+
+
+@pytest.mark.parametrize("text", ["nan", "inf", "-inf", "1e999", "1,nan", "0,inf"])
+def test_a_number_the_wire_cannot_carry_is_a_usage_error(text):
+    """nan/inf are not JSON: the hub refuses the whole line (`refused`, re null) and the client could not tie it to its command (a trial waited
+    out its timeout, an idle mode said ok having done nothing)."""
+    for parse in (argtypes.floats(2), argtypes.TYPES["num"], argtypes.rig_target):
+        with pytest.raises((argparse.ArgumentTypeError, ValueError)):
+            parse(text)
+    assert argtypes.params([f"x={text}"]) == {"x": text}  # (a pair that is no finite number stays the text; the host's type check names it)

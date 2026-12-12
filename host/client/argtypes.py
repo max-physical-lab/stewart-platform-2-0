@@ -5,9 +5,21 @@ from __future__ import annotations
 import argparse
 import base64
 import json
+import math
 from typing import Any
 
 from host.contract import verbs
+
+
+def finite(text: str) -> float:
+    """A number the wire can carry: `nan`, `inf` and 1e999 are not JSON (the hub refuses the whole line, which the client cannot tie to its command)."""
+    v = float(text)
+    if not math.isfinite(v):
+        raise argparse.ArgumentTypeError(f"{text!r}: want a finite number")
+    return v
+
+
+finite.__name__ = "number"  # (argparse names a type by it: "invalid number value")
 
 
 def _list(text: str, conv, counts: tuple[int, ...] | None, what: str) -> list:
@@ -19,7 +31,7 @@ def _list(text: str, conv, counts: tuple[int, ...] | None, what: str) -> list:
 
 
 def floats(n: int | None):
-    return lambda text: _list(text, float, None if n is None else (n,), f"{n} comma-separated numbers")
+    return lambda text: _list(text, finite, None if n is None else (n,), f"{n} comma-separated numbers")
 
 
 def legs_arg(text: str):
@@ -36,12 +48,12 @@ def rig_target(text: str) -> float | list[float] | str:
     platform, six thetas on the crank-level rig: the rig says which), or `home` (the hub's own home pose, which the client fills in)."""
     if text == "home":
         return text
-    v = _list(text, float, (1, 6), "one number, or six comma-separated numbers")
+    v = _list(text, finite, (1, 6), "one number, or six comma-separated numbers")
     return v[0] if len(v) == 1 else v
 
 
 TYPES: dict[str, Any] = {
-    "num": float,
+    "num": finite,
     "int": int,
     "leg": int,
     "str": str,
@@ -60,8 +72,8 @@ def _value(v: str) -> float | bool | str | list[float]:
     if v in ("true", "false"):
         return v == "true"
     try:
-        return [float(x) for x in v.split(",")] if "," in v else float(v)
-    except ValueError:
+        return [finite(x) for x in v.split(",")] if "," in v else finite(v)
+    except (ValueError, argparse.ArgumentTypeError):  # (not a number, or one the wire cannot carry: the text, which the host's own type check names)
         return v
 
 

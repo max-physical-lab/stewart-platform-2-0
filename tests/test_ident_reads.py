@@ -97,6 +97,13 @@ def test_age_of_the_newest_read_is_the_gap_at_most():
     assert run.stale(0, limit=0.015) > 0.2
 
 
+def test_a_drive_that_was_never_read_has_no_age_not_an_error():
+    """A recording where one drive gave no read at all (a dead bus): every export asks its ages (tape_export._tracking); np.where evaluates
+    both branches, so the empty reads raised IndexError and the whole export failed."""
+    a = reads.ages(np.array([]), np.array([0.0, 1.0, 2.0]))
+    assert a.shape == (3,) and np.isnan(a).all()
+
+
 def test_follow_stalls_replays_the_firmwares_check():
     ok, frozen = synthetic(follow=True), synthetic(follow=False)
     assert ok.follow_stalls(0) == [] and ok.follow_stalls(1) == []

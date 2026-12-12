@@ -121,7 +121,7 @@ def states(turns: Turns, st, named: dict[int, float]) -> dict[int, tuple[Leg, st
     return out
 
 
-CAMERA_NEXT = "cal vision-live --on"  # the verb that gives a waiting session the camera's pose (host/camera/visioncal.py): the evidence a whole turn is picked or verified by
+CAMERA_NEXT = "cal vision-measure"  # one measurement now: its row (`cal vision`) says why the camera gives no pose (corners seen, no model…). The pose itself needs the board in view: the stream runs from the hub's start whatever Live says (visioncal.py), so Live on adds no pose
 
 
 def waiting_view(s) -> dict | None:

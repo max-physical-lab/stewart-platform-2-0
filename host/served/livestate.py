@@ -98,4 +98,5 @@ class RecordingState:
 
     recording: Any = None
     saving: set[str] = field(default_factory=set)
+    savers: list[Any] = field(default_factory=list)  # the run-export threads (host/served/realrecord.py save_soon): the shutdown waits for them
     session_rec: Any = None

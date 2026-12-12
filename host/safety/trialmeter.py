@@ -91,13 +91,17 @@ class Meter:
             self.pitch = max(self.pitch, abs(float(p[4])))
         if lost:
             self.lost = True
-            if self.off:
+            if self._first_seen() is not None:
                 self.lost_resets += 1
+
+    def _first_seen(self) -> float | None:
+        """The trial time of the first sighting inside the trial (a frame exposed before t0 is the settling before it: `off` keeps it, no score counts it)."""
+        return next((t for t, _, _ in self.off if t >= 0), None)
 
     def seen_frac(self) -> float:
         """The share of the trial from the first sighting on that the camera had the ball, by the frames' own exposure times
         (tracking.ball_score's `unseen_s`): not by when a tick looked, which a late frame reads as unseen (#652)."""
-        first = next((t for t, _, _ in self.off if t >= 0), None)
+        first = self._first_seen()
         score = {} if first is None else tracking.ball_score(self.off, self.end - self.trial.t0, S2_BALL_MM, start=first)
         return 1.0 - score["unseen_s"] / score["secs"] if score.get("secs") else 0.0
 

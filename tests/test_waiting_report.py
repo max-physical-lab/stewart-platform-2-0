@@ -12,7 +12,7 @@ from host.served import realturn
 from host.served.realreprobe import Waiting
 from tests.livestub import session_stub
 
-CAM = "cal vision-live --on"
+CAM = "cal vision-measure"
 
 
 def _session(*, named=(), unconfirmed=None, refused=None, camera_age=None):
@@ -92,6 +92,10 @@ def test_an_emulated_session_with_no_motor_power_says_it_waits_in_its_report_and
         f = realframe.frame(live)
         assert f["host"]["power"]["waiting"]["legs"] == [0, 1, 2, 3, 4, 5]
         assert digest.digest(f)["waiting"]["why"] == f["host"]["power"]["waiting"]["why"]
+        # the commands out of the wait join the power verbs in both (no leg of a dark emulator needs the camera, so the view is given one)
+        real_view = realturn.waiting_view
+        monkeypatch.setattr(realturn, "waiting_view", lambda sess: {**cast(dict, real_view(sess)), "next": [CAM]})
+        assert CAM in s.report()["next"] and CAM in realframe.frame(live)["host"]["power"]["next"]
     finally:
         s.close()
         twin.close()

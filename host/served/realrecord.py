@@ -332,6 +332,7 @@ def make(
 # The run-files child (#486): a save and a replay-list remake run in a child process of their own, not on the hub's heap. Lazy: no child until a save.
 IDLE_S = 1.0  # s a child is kept after its last word: nobody waits on one (below the worker's MIN_IDLE_S, which is for a child whose build an operator
 # waits for). A save retires its child itself, before the next export may start
+SAVE_JOIN_S = 150.0  # s the shutdown waits for the run exports in flight: the lock's wait (EXPORT_WAIT_S) and a 90 s run's own export (~10 s) with room
 EXPORT_WAIT_S = 120.0  # s a save waits for the other hub's export before going ahead beside it: a 90 s run's export takes ~10 s
 _RUNFILES_LOCK = threading.Lock()
 _RUNFILES: Worker | None = None
@@ -415,10 +416,20 @@ def save_soon(live, rec: ServedRecording, ended: str) -> None:
             [*rec.events, *rec.arrivals, *({"t": t, "kind": "aux", "seq": q, "text": x} for t, q, x in rec.aux)],
             rec.events_dropped,
         )
-        threading.Thread(target=_save, args=(live, rec.name, ended, args), name="run export", daemon=True).start()
+        saver = threading.Thread(target=_save, args=(live, rec.name, ended, args), name="run export", daemon=True)
+        live.savers[:] = [t for t in live.savers if t.is_alive()] + [saver]  # (the shutdown joins them: a recording is not a daemon's to lose)
+        saver.start()
     except Exception as e:  # noqa: BLE001 told on the page with the record's name
         live.saving.discard(rec.name)
         live._out({"type": "error", "message": f"record {rec.name}: {type(e).__name__}: {e}"})
+
+
+def join_saves(live) -> None:
+    """The run exports still running at the shutdown get SAVE_JOIN_S together (a save waits up to EXPORT_WAIT_S for the other hub's export, then
+    writes: both are covered), so the recordings are on disk before the port is let go."""
+    end = time.monotonic() + SAVE_JOIN_S
+    for t in list(live.savers):
+        t.join(max(0.0, end - time.monotonic()))
 
 
 def _make_in_turn(args: tuple) -> dict[str, object]:

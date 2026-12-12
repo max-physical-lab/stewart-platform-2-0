@@ -56,6 +56,18 @@ def test_a_drop_is_told_to_every_page_as_the_sims_and_a_refusal_is_the_handlers(
         emuworld.ball(live, 3, {"type": "sim", "action": "place"})
 
 
+def test_a_page_stamped_ball_command_is_not_refused_for_its_ask():
+    """The page stamps every command with its `ask` (web/control/proto/cmd.js); world.ball refuses a field it does not take, so the
+    hand must not pass it on (red since 45ec53365: every Place/Drop/Throw/Flick/Push/Remove/Preview of Pitcher was refused `unknown ask`)."""
+    from host.world.actions import BALL_KEYS, check_fields
+
+    emu = SimpleNamespace(ball_kind="golf", ball=lambda act, **m: check_fields(act, m))
+    live = SimpleNamespace(session=SimpleNamespace(emulator=emu, clock=Clock()), _out=lambda m: None, throws=0, throw=None)
+    for act in BALL_KEYS:
+        fn = emuworld.preview if act == "preview" else emuworld.ball
+        fn(live, 3, {"type": "sim", "action": act, "ask": 7})
+
+
 def test_a_preview_is_told_to_the_asking_page_only_and_throws_nothing():
     out, asked = [], []
     emu = SimpleNamespace(ball=lambda act, **m: asked.append((act, m)) or {"landing": None})

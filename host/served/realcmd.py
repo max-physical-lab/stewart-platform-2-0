@@ -61,6 +61,7 @@ def mode(live, name: str, msg: dict | None = None, page=None) -> None:
     if name in TRIAL_MODES:
         realmodes.start(live, page, msg or {"mode": name})
         return
+    realmodes.at_of((msg or {}).get("at"), name)  # (`at` is a balance trial's: on another mode it was dropped silently, the ball not set down, `ok` said)
     if why := modegate.refusal(modegate.report(live, live.ready.revs), name):
         raise ValueError(why)
     s = live.snapshot()[0] if hasattr(live, "snapshot") else live.session

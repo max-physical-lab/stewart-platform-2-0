@@ -48,7 +48,7 @@ class Plan:
     scale: float | None
 
 
-def _at(at: object, mode: str) -> tuple[float, float] | None:
+def at_of(at: object, mode: str) -> tuple[float, float] | None:
     """A request's `at`: two finite numbers (mm, plate frame), and only on balance; its reach is checked at the start (the plate is the plant's)."""
     if at is None:
         return None
@@ -77,7 +77,7 @@ def parse(msg: dict) -> Request:
         raise ValueError(f"mode {mode}: base is balance's: {mode} is about the sheet's origin")
     if base != "home":
         raise ValueError(f"mode {mode}: base {base!r}: only 'home' is offered (the plan's bases are not on the real machine yet)")
-    return Request(mode, float(secs), float(scale), record, base, _at(msg.get("at"), mode))
+    return Request(mode, float(secs), float(scale), record, base, at_of(msg.get("at"), mode))
 
 
 def plan(snap: modegate.Snapshot, msg: dict) -> Plan:

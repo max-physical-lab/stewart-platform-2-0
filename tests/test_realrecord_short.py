@@ -22,6 +22,7 @@ class _Live:
 
     def __init__(self) -> None:
         self.saving: set[str] = set()
+        self.savers: list = []
         self.out: list[dict] = []
 
     def _out(self, msg: dict) -> None:
@@ -118,3 +119,15 @@ def test_a_lock_held_too_long_does_not_lose_the_recording(tmp_path, monkeypatch)
         realrecord.save_soon(live, _recording([0.5, 0.505]), "stopped")
         _wait_for_output(live)
         assert worker.calls == ["make", "retire, lock held"] and [m["type"] for m in live.out] == ["recorded"], live.out  # (held by the stuck one)
+
+
+def test_the_shutdown_waits_for_a_run_export_in_flight():
+    """A recording is not a daemon's to lose: the hub's end joins the export threads (a deploy restarts the hub; a save may be waiting behind
+    the other hub's export for up to EXPORT_WAIT_S)."""
+    import threading
+
+    done = threading.Event()
+    t = threading.Thread(target=lambda: (time.sleep(0.3), done.set()), daemon=True)
+    t.start()
+    realrecord.join_saves(SimpleNamespace(savers=[t]))
+    assert done.is_set()

@@ -236,6 +236,7 @@ class RealLive:
     hold_tap = property(lambda self: self.trials.hold_tap, lambda self, v: setattr(self.trials, "hold_tap", v))
     recording = property(lambda self: self.recs.recording, lambda self, v: setattr(self.recs, "recording", v))
     saving = property(lambda self: self.recs.saving, lambda self, v: setattr(self.recs, "saving", v))
+    savers = property(lambda self: self.recs.savers)
     session_rec = property(lambda self: self.recs.session_rec, lambda self, v: setattr(self.recs, "session_rec", v))
 
     def adopt(self, session: Session, spec: machsel.MachineSpec, token: str | None = None) -> None:

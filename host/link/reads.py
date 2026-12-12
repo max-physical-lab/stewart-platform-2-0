@@ -65,6 +65,8 @@ def line(name: str, x: np.ndarray) -> str:
 
 def ages(t_read: np.ndarray, t: np.ndarray) -> np.ndarray:
     """Age (s) at each time in `t` of the newest read at or before it (the reads' times `t_read`, ascending); NaN before the first."""
+    if len(t_read) == 0:  # a drive never read: no index to take (np.where evaluates both branches)
+        return np.full(np.shape(t), np.nan)
     k = np.searchsorted(t_read, t, side="right") - 1
     return np.where(k >= 0, t - t_read[np.clip(k, 0, None)], np.nan)
 

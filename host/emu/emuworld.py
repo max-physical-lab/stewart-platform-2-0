@@ -16,7 +16,12 @@ from hw.ball import BALLS
 from hw.drop import DROP, DROP_V
 
 KEEP_UP = 0.95  # rt under this share of k is behind
-PASSED = ("type", "action", "id")  # the command's own; the rest is the hand's (xy, height, v, roll …), as world.ball reads them
+PASSED = (
+    "type",
+    "action",
+    "id",
+    "ask",
+)  # the command's own (`ask`: the sequence the page stamped, cmd.run); the rest is the hand's (xy, height, v, roll …), as world.ball reads them
 
 
 def ball(live, page, msg: dict) -> None:
