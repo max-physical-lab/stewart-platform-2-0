@@ -44,13 +44,16 @@ def dynamics(doc: dict) -> dict:
     distance left at that shift. A delay is a number the samples give, not a cause: this says how much of the error a pure delay accounts for."""
     t = np.asarray(doc["t"], float)
     pose = np.array([b["pose"] for b in doc["base"]], float)[:, :3]
-    sp = np.asarray(doc["extra"]["setpoint"], float)[:, :3]
+    sp_all = np.asarray(doc["extra"]["setpoint"], float)
+    sp = sp_all[:, :3]
     dt = float(np.median(np.diff(t)))
     speed = np.linalg.norm(np.diff(sp, axis=0), axis=1) / np.diff(t)
     best = min(range(int(MAX_LAG_S / dt) + 1), key=lambda k: float(np.mean(np.sum((pose[k:] - sp[: len(sp) - k]) ** 2, axis=1))))
     left = np.linalg.norm(pose[best:] - sp[: len(sp) - best], axis=1)
     return {
         "sp_peak_mm_s": round(float(speed.max()), 1),
+        "sp_span_mm": round(float(np.ptp(sp, axis=0).max()), 1),  # the farthest any translation axis of the setpoint went
+        "sp_span_deg": round(float(np.ptp(sp_all[:, 3:], axis=0).max()), 1),  # the same for the rotation axes
         "lag_ms": round(best * dt * 1000, 1),
         "left_mm": {"max": round(float(left.max()), 3), "rms": round(float(np.sqrt((left**2).mean())), 3)},
     }
