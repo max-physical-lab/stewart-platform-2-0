@@ -4,7 +4,7 @@
 Fields, one name and one unit each, present only when measured (a motion with fewer than two samples is `{"measured": false, "why"}`):
   secs        length of the window, s: from the command to the last sample, which is after the motion has ended (the plate had arrived at reach_s/settle_s)
   samples     how many samples the numbers rest on (the CLI's are the hub's frames, ~30 a second: its resolution; a recording's are 200 a second)
-  track_mm    {max, rms} of the plate's distance from the setpoint the host was commanding each tick, translation
+  track_mm    {max, rms, at_s} of the plate's distance from the setpoint the host was commanding each tick, translation; at_s: s from the window's start to the worst sample
   track_deg   the same for rotation (the largest of roll, pitch, yaw)
   and, with a `target` (the pose the motion was to end at):
   final_mm, final_deg   where the last sample stands from the target
@@ -45,8 +45,10 @@ def arrived(mm, deg):
     return (mm <= MOVE_TOL_MM) & (deg <= MOVE_TOL_DEG)
 
 
-def _stat(x: np.ndarray) -> dict:
-    return {"max": round(float(x.max()), 3), "rms": round(float(np.sqrt((x**2).mean())), 3)}
+def _stat(x: np.ndarray, at: np.ndarray | None = None) -> dict:
+    """{max, rms} of `x`; with `at` (the samples' times from the window's start, s), `at_s`: when the largest was."""
+    out = {"max": round(float(x.max()), 3), "rms": round(float(np.sqrt((x**2).mean())), 3)}
+    return out if at is None else {**out, "at_s": round(float(at[int(x.argmax())]), 3)}
 
 
 def _arrival(ts: np.ndarray, p: np.ndarray, target, lo: float, planned_s: float | None) -> dict:
@@ -109,12 +111,13 @@ def score(
     if keep.sum() < 2:
         return {"measured": False, "why": "fewer than two samples of the plate's pose and setpoint came while it moved"}
     ts, p, s = t[keep], np.asarray(pose, float)[keep], np.asarray(setpoint, float)[keep]
+    t0 = lo if start is None else start
     d = p - s
     mm = np.linalg.norm(d[:, :3], axis=1)
     out: dict = {
-        "secs": round(float(ts[-1] - (lo if start is None else start)), 3),
+        "secs": round(float(ts[-1] - t0), 3),
         "samples": int(keep.sum()),
-        "track_mm": _stat(mm),
+        "track_mm": _stat(mm, ts - t0),
         "track_deg": _stat(np.abs(d[:, 3:]).max(axis=1)),
     }
     if age is not None and fresh_s is not None:
@@ -125,7 +128,7 @@ def score(
 
 HELP = (
     "result.score (host/base/tracking.py): secs = the window from the command to the last sample; track_mm/track_deg = {max, rms} distance of the plate "
-    "from the setpoint it was told each tick; final_mm/final_deg = from the target at the end; reach_s = s until first within tol; settle_s = s until within "
+    "from the setpoint it was told each tick (track_mm.at_s = when the worst was, s from the start); final_mm/final_deg = from the target at the end; reach_s = s until first within tol; settle_s = s until within "
     "tol for good; planned_s = a move's planned T; late_s = settle_s - planned_s (null: never settled or no plan); read = how old the encoders' reads were (the measured pose is their FK): limit_ms = the firmware's own age past which a read is not where the leg is, "
     "age_ms = {max, p95} of the oldest leg's read, stale_share = share of samples past the limit; lag_deg = {max, p95} how far the command moved while "
     "that read aged, follow_deg = {max, rms} how far the legs' reads stood from the command at the time they were taken (the age taken out; crank deg): "
@@ -160,7 +163,7 @@ def ball_score(off: ArrayLike, secs: float, tol_mm: float, start: float = 0.0) -
     return {
         "secs": round(float(secs - start), 3),
         "samples": len(t),
-        "track_mm": _stat(r),
+        "track_mm": _stat(r, t - start),
         "tol": {"mm": tol_mm},
         "final_mm": round(float(r[-1]), 3) if at_end else None,
         "reach_s": None if first is None else round(float(t[first]) - start, 3),
@@ -172,7 +175,7 @@ def ball_score(off: ArrayLike, secs: float, tol_mm: float, start: float = 0.0) -
 
 BALL_HELP = (
     "result.score of `mode balance --secs` (host/base/tracking.py ball_score): the ball as the camera saw it, its distance from where it was to "
-    "rest: track_mm = {max, rms}; reach_s = s until first within tol.mm; settle_s = s until within it to the end; held_s = longest unbroken stretch "
+    "rest: track_mm = {max, rms, at_s: when the worst was}; reach_s = s until first within tol.mm; settle_s = s until within it to the end; held_s = longest unbroken stretch "
     "seen within it; unseen_s = time with no sighting (not filled in); final_mm = where it ended (null, as settle_s: unseen then). Without "
     'sightings: {"measured": false, "why"}. The recording keeps the sightings (meta.ball.off), so the score can be computed again from it.'
 )

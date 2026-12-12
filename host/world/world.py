@@ -75,7 +75,7 @@ def ball(plant, runner, rng: np.random.Generator, act: str, msg: dict | None = N
     if act == "place":
         plant.place_ball(pitch.on_plate(plant, msg.get("xy", [0, 0])))
     elif act in ("flick", "push") and not plant.placed:
-        raise ValueError(f"{act}: no ball on the plate (place or drop one first)")
+        raise ValueError("no ball on the plate (place or drop one first)")
     elif act == "flick":
         plant.kick(FLICK * u)
     elif act == "push":

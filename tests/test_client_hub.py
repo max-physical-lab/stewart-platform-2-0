@@ -331,3 +331,50 @@ def test_a_run_whose_recording_never_comes_says_so_in_its_result():
 
     done = trials.run_script(cast(Client, Gone(None)), {"type": "script", "routine": "wobble", "record": "mine"}, 5.0)
     assert done["recorded"] is None and "no `recorded`" in done["recorded_why"] and done["done"] == "wobble"
+
+
+def test_a_ctrl_c_after_the_success_is_not_a_second_document(fake, capsys, monkeypatch):
+    """#670: the document is out before the connection closes; an interrupt while it closes must not print `interrupted` after an `ok`."""
+
+    def leave(self, *exc):
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(fake, "__exit__", leave)
+    capsys.readouterr()
+    cli.main(["mode", "idle"])  # (no exit: the command had succeeded)
+    docs = [json.loads(line) for line in capsys.readouterr().out.splitlines() if line.startswith("{")]
+    assert len(docs) == 1 and docs[0]["ok"] is True
+
+
+def test_an_out_that_is_a_folder_and_an_unreadable_endpoint_table_are_usage_errors(fake, capsys, tmp_path, monkeypatch):
+    doc = _ended_with(capsys, ["runs", "tape", "x", "--out", str(tmp_path)], 64)
+    assert doc["error"]["code"] == "usage" and "a folder" in doc["error"]["message"] and not fake.made
+
+    def unreadable(hub):
+        raise FileNotFoundError(2, "No such file or directory", "/no/such.json")
+
+    monkeypatch.setattr(cli.paths, "url", unreadable)
+    assert "endpoint table" in _ended_with(capsys, ["--hub", "real", "status"], 64)["error"]["message"]
+
+
+def test_a_negative_number_with_an_exponent_reaches_its_option():
+    assert cli.joined(["mode", "balance", "--at", "-1e3,2"]) == ["mode", "balance", "--at=-1e3,2"]
+    assert cli.joined(["mode", "balance", "--at", "-1.5E-2,-2"]) == ["mode", "balance", "--at=-1.5E-2,-2"]
+
+
+def test_a_route_prints_the_same_envelope_as_a_verb(capsys, monkeypatch):
+    import io
+    import urllib.request
+
+    class Resp(io.BytesIO):
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *exc):
+            pass
+
+    monkeypatch.setattr(urllib.request, "urlopen", lambda req, timeout=None: Resp(b'{"runs": []}'))
+    capsys.readouterr()
+    cli.main(["--hub", "emu:1", "robot"])
+    doc = json.loads(capsys.readouterr().out.splitlines()[-1])
+    assert doc == {"ok": True, "verb": "robot", "result": {"runs": []}}

@@ -99,7 +99,7 @@ def s2_checks(s: Summary) -> list[Check]:
     return _trial_checks(s) + [
         _c("seen after first sight", s["seen_frac"], ">= 0.80", s["seen_frac"] >= 0.8),
         _c("LOST resets after sight", s["lost_resets"], "0", s["lost_resets"] == 0),
-        _c("ball held at its target", s["held_s"], f">= {S2_HOLD_S:g} s within {S2_BALL_MM:g} mm", s["held_s"] >= S2_HOLD_S),
+        _c("ball held at its target", s["held_s"], f">= {S2_HOLD_S:g} s within {S2_BALL_MM:g} mm, in the second half", s["held_s"] >= S2_HOLD_S),
     ]
 
 

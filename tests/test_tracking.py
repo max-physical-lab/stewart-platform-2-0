@@ -84,3 +84,13 @@ def test_a_plate_exactly_at_the_tolerance_has_arrived():
     assert on["reach_s"] == 0.0 and on["settle_s"] == 0.0 and on["final_mm"] == 1.0
     off = tracking.score(t, _z(8.999, 8.999, 8.999), _z(8.999, 8.999, 8.999), target=[0, 0, 10, 0, 0, 0], t_cmd=0.0)
     assert off["reach_s"] is None and off["settle_s"] is None
+
+
+def test_the_worst_tracking_error_says_when_it_was_from_the_window_start():
+    t = [1.0, 1.5, 2.0]
+    pose = [[0] * 6, [3, 4, 0, 0, 0, 0], [0] * 6]
+    assert tracking.score(t, pose, [[0] * 6] * 3)["track_mm"]["at_s"] == 0.5
+    assert tracking.score(t, pose, [[0] * 6] * 3, start=1.5, end=2.0)["track_mm"]["at_s"] == 0.0  # (from the stretch's own start)
+    assert tracking.score(t, pose, [[0] * 6] * 3, t_cmd=1.25)["track_mm"]["at_s"] == 0.25
+    ball = tracking.ball_score([(0.0, 0, 0), (0.05, 3, 4), (0.1, 0, 0)], 0.1, 20.0)
+    assert ball["track_mm"]["at_s"] == 0.05

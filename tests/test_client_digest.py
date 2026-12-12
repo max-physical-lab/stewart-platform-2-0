@@ -180,3 +180,10 @@ def test_a_stream_is_done_when_its_filter_has_stopped_and_a_moving_one_has_not_e
     assert out["outcome"] == "short" and out["why"] == "the stream's budget"
     with pytest.raises(TimeoutError, match="the stream did not end"):
         _Seen([0, 0, 10.0, 0, 0, 0], extra={"stream": {"moving": True}}).follow_stream([0, 0, 10, 0, 0, 0], timeout=0.1, t_cmd=4.5)
+
+
+def test_a_digest_says_where_the_ball_is_only_while_there_is_one():
+    frame = _frame()
+    assert "ball" not in digest(frame)
+    assert "ball" not in digest({**frame, "sim": {"ball": None}})
+    assert digest({**frame, "sim": {"ball": {"pos": [19.987, 10.023, 243.394], "quat": [1, 0, 0, 0]}}})["ball"] == [20.0, 10.0, 243.4]

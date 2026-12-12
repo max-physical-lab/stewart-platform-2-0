@@ -55,8 +55,23 @@ def failure(verb: str, code: str, message: str, state: dict | None, result: obje
     }
 
 
+_EMITTED = False  # a document has been printed: one command, one document (cli.main reads it)
+
+
+def emitted() -> bool:
+    return _EMITTED
+
+
+def begin() -> None:
+    """A command starts (cli.main): nothing is printed yet."""
+    global _EMITTED
+    _EMITTED = False
+
+
 def emit(doc: dict) -> None:
     """The document, one line on stdout; a failed one also leaves the process with its code."""
+    global _EMITTED
     print(json.dumps(doc), flush=True)
+    _EMITTED = True
     if not doc["ok"]:
         sys.exit(CODES.get(doc["error"]["code"], FAILED))

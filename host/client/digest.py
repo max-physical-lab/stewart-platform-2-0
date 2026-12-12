@@ -1,7 +1,7 @@
 """One digest of the machine for an agent: what `status`, `watch` and the end of every command say about the state it left, built from one frame.
 
 A frame says everything (host/session/hostframe.py), in the wire's shape for the pages; an agent needs the few facts that answer "what is it doing,
-may I drive, what do I do next". The keys below are always there; the others only while they hold (a move under way, a script, a fault's
+may I drive, what do I do next" (and, in the emulated world, where the ball is: `ball`). The keys below are always there; the others only while they hold (a move under way, a script, a fault's
 reason), so a quiet machine is a short line. Pure: a frame in, a dict out; the CLI prints it, the tests read it."""
 
 from __future__ import annotations
@@ -15,6 +15,33 @@ SHOWN = ("move", "script", "stream", "limit", "recording")  # the host block's k
 def busy(h: dict) -> bool:
     """A motion is under way: a move, a script, a stream still moving, or a balance trial (the mode alone stays after a motion has ended)."""
     return bool(h.get("move") or h.get("script") or (h.get("stream") or {}).get("moving") or h["mode"] == "balance")
+
+
+def _facts(h: dict) -> dict[str, Any]:
+    """What the host block says while it holds: why it cannot drive, and what is under way."""
+    out: dict[str, Any] = {}
+    if h.get("lost"):
+        out["lost"] = h["lost"]
+    if h.get("unreachable"):
+        out["unreachable"] = True
+    if h.get("cancelled"):
+        out["cancelled"] = h["cancelled"]
+    for key in SHOWN:
+        if h.get(key):
+            out[key] = h[key]
+    if (z := h.get("zeros") or {}).get("unverified"):
+        out["zeros"] = z["reason"]
+    return out
+
+
+def _around(frame: dict) -> dict[str, Any]:
+    """What is around the machine: where the emulated world's ball is (`sim place`/`drop`/`flick` say where, not a 5 KB frame), who holds the lease."""
+    out: dict[str, Any] = {}
+    if pos := ((frame.get("sim") or {}).get("ball") or {}).get("pos"):
+        out["ball"] = [round(float(x), 1) for x in pos]  # world mm: x, y are the plate's mm while it is level, z is the ball's centre height
+    if holder := (frame.get("lease") or {}).get("who"):
+        out["lease_who"] = holder
+    return out
 
 
 def digest(frame: dict) -> dict:
@@ -37,17 +64,6 @@ def digest(frame: dict) -> dict:
         out["waiting"] = p["waiting"]  # why the drives are not back and each leg's state (host/served/realturn.py waiting_view); its commands are in `next`
     if p.get("held"):
         out["held"] = p["held"]
-    if h.get("lost"):
-        out["lost"] = h["lost"]
-    if h.get("unreachable"):
-        out["unreachable"] = True
-    if h.get("cancelled"):
-        out["cancelled"] = h["cancelled"]
-    for key in SHOWN:
-        if h.get(key):
-            out[key] = h[key]
-    if (z := h.get("zeros") or {}).get("unverified"):
-        out["zeros"] = z["reason"]
-    if holder := (frame.get("lease") or {}).get("who"):
-        out["lease_who"] = holder
+    out.update(_facts(h))
+    out.update(_around(frame))
     return out

@@ -169,7 +169,10 @@ def message(ns: argparse.Namespace) -> dict:
 
 def hub_url(hub: str) -> str:
     if hub in ("dev", "sim", "real"):
-        return paths.url(hub)
+        try:
+            return paths.url(hub)
+        except OSError as e:  # (SP2_ENDPOINTS names a file that is not there or not readable: a usage error, not a traceback)
+            raise ValueError(f"--hub {hub}: the endpoint table cannot be read: {e.strerror or e}") from e
     if hub.startswith("emu:"):
         return f"http://127.0.0.1:{int(hub[4:])}"
     if hub.startswith(("http://", "https://")):
@@ -191,6 +194,8 @@ def banner(hello: dict) -> str:
 def _out_usable(out: str) -> None:
     """`--out` is a file this process can write: its folder exists and takes it (a usage error naming the path, before the hub is asked: a local
     file is not a lost connection, #640)."""
+    if os.path.isdir(out):
+        raise Fail("usage", f"--out {out}: a folder, not a file")
     folder = os.path.dirname(os.path.abspath(out))
     if not os.path.isdir(folder):
         raise Fail("usage", f"--out {out}: the folder {folder} does not exist")
@@ -224,9 +229,13 @@ def _route(url: str, r: Route, ns: argparse.Namespace, timeout: float) -> None:
                 f.write(data)
         except OSError as e:  # (a disk that took no more: the file is the local side's, not the hub's)
             raise Fail("failed", f"--out {out}: {e.strerror or e}") from e
-        print(json.dumps({"written": out, "bytes": len(data)}))
+        envelope.emit(envelope.success(_label(ns, r), {"written": out, "bytes": len(data)}, None))
     else:
-        print(data.decode())
+        try:
+            result: object = json.loads(data)
+        except ValueError:  # (a route that answers text)
+            result = {"text": data.decode(errors="replace")}
+        envelope.emit(envelope.success(_label(ns, r), result, None))
 
 
 def _ask(c: Client, msg: dict, timeout: float) -> object:
@@ -353,7 +362,7 @@ def _builtin(c: Client, ns: argparse.Namespace) -> object:
 
 
 # a list that starts with a minus (`--target -12,12,5,0,-8,10`): argparse takes it for an option (only a lone negative number passes)
-_NEG_LIST = re.compile(r"^-[\d.]+(,[-+\d.eE]*)+$")
+_NEG_LIST = re.compile(r"^-[\d.]+(?:[eE][-+]?\d+)?(?:,[-+\d.eE]*)+$")  # (-12,5 and -1e3,2: numbers, not an option)
 
 
 def joined(argv: list[str]) -> list[str]:
@@ -388,6 +397,8 @@ def _state(c: Client | None) -> dict | None:
         return None
     try:
         return digest(c.frame(fresh=True, timeout=2.0))
+    except KeyboardInterrupt:  # (a second Ctrl-C while the failed document is being made: the document without the state, not a traceback)
+        return None
     except (TimeoutError, RuntimeError, ConnectionError, KeyError):
         try:
             return digest(c.frame(timeout=0.1))
@@ -437,6 +448,7 @@ def failure_doc(label: str, e: BaseException, c: Client | None) -> dict:
 
 def main(argv=None) -> None:
     argv = joined(sys.argv[1:] if argv is None else list(argv))
+    envelope.begin()
     ap = parser()
     ns = ap.parse_args(argv)
     row = vars(ns).get("row")  # watch and wait are subcommands without a verb row
@@ -456,4 +468,6 @@ def main(argv=None) -> None:
         with Client(url, ns.timeout, who=ns.who) as c:
             _run(c, ns, row, msg, label)
     except (KeyboardInterrupt, Exception) as e:  # noqa: BLE001 whatever ends a command ends it with the one document (#640); SystemExit passes
+        if envelope.emitted():  # (the command's document is out: a Ctrl-C or an error while the connection closes is not a second one, #670)
+            return
         envelope.emit(failure_doc(label, e, c))
