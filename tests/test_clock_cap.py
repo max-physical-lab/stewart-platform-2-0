@@ -145,7 +145,7 @@ def test_a_wrong_size_file_is_recreated_by_its_owner(tmp_path):
     with open(path, "wb") as f:
         f.write(b"garbage")
     c = Clock(path=path, mono=Mono())
-    assert c.owner and os.path.getsize(path) == 64
+    assert c.owner and os.path.getsize(path) == 96
 
 
 def test_world_silence_counts_wall_seconds_since_the_publish():

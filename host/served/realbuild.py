@@ -18,7 +18,7 @@ from core import paths
 from ..cal.calstore import CalStore, Conflict
 from ..link.linkio import LinkError
 from . import realwarm
-from .emuidle import IdleThrottle
+from .emurate import RateGovernor
 from .realpowerup import Powerup
 from host.rules.opening import Opening
 from host.base.rate import HOST_HZ
@@ -131,7 +131,7 @@ def companions(live, spec: machsel.MachineSpec) -> None:
     the unplug watch of a device by serial."""
     kind = machsel.rig_kind()
     live.companions.append(Powerup(live))  # a G474 whose drives give no read stays connected and asks them again (host/served/realpowerup.py)
-    live.companions.append(IdleThrottle(live))  # an emulated hub nobody uses runs its time slowly (host/served/emuidle.py: #589); a real machine: nothing
+    live.companions.append(RateGovernor(live))  # an emulated hub runs its time slower when nobody uses it or it cannot keep up (host/served/emurate.py)
     if live.absent and kind == verbs.CRANK:
         live.rig_kind = kind  # (its engine is made for a session: adopt_rig)
     else:

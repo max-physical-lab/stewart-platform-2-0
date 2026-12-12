@@ -64,6 +64,7 @@ CHUNK = (
 
 
 USB_ONE_WAY = 0.0005  # s: a host frame's way to the board (the real link's round trip, p50 1.06 ms on the REAL hub 11-30: half of it)
+CAPACITY_S = 0.5  # wall s the capacity published to the hub is measured over (host/served/emurate.py looks as often)
 UP_HELD = 2048  # bytes: the board's USB TX ring (firmware/g474/src/usb_cdc.c ring), held while a host reads
 # bytes the pty's input queue (the host's side) is filled to at most, the rest held in `pending` (USB's NAK: a real G474's bytes wait in
 # its ring until the PC reads, none is lost on the way). macOS's pty takes 1022 before it refuses a write, but bytes are lost near that
@@ -86,6 +87,10 @@ class Emulator:
         self.pending = bytearray()  # the G474's bytes the pty has not taken yet (a USB IN endpoint holds them until the PC reads)
         self.window = [board.world.p.t, time.perf_counter(), 0.0]  # since the last pace(): plant s at its start, wall at its start, wall s waited
         self.timing = PassTiming()  # the pass gaps and the lag, cumulative (reported in every EMU_WORLD line: pace())
+        self.idled, self.mark = (
+            0.0,
+            (board.world.p.t, time.perf_counter(), 0.0),
+        )  # wall s waited on purpose, all told; (plant s, wall, idled) at the last capacity
         if world is not None:
             world.pace = self.pace
 
@@ -145,8 +150,15 @@ class Emulator:
         return self.base + self.clock.linear() - self.c0
 
     def publish(self) -> None:
-        """The world's time, in link s (the inverse of _plant_now), to the clock's progress record: the hub's cap and liveness read it."""
-        self.clock.publish(self.c0 + self.board.world.p.t - self.base)
+        """The world's time, in link s (the inverse of _plant_now), to the clock's progress record: the hub's cap and liveness read it. Every
+        CAPACITY_S also the plant s per wall s of the loop's own work since, waits left out: what the link rate can be (host/served/emurate.py)."""
+        t, wall, capacity = self.board.world.p.t, time.perf_counter(), None
+        t0, wall0, idled0 = self.mark
+        if wall - wall0 >= CAPACITY_S:
+            busy = wall - wall0 - (self.idled - idled0)
+            capacity = (t - t0) / busy if t > t0 and busy > 0 else None
+            self.mark = (t, wall, self.idled)
+        self.clock.publish(self.c0 + t - self.base, capacity)
 
     def _advance(self, until: float | None = None, want: float | None = None) -> float:
         """The world on toward the clock's time (`want`: the caller's, else now; or `until`, earlier) by at most CHUNK; how far behind the
@@ -198,8 +210,10 @@ class Emulator:
             if behind <= 0 and not inbox:  # ahead of the clock with nothing to apply: wait for the clock, or a packet
                 t0 = time.perf_counter()
                 inbox.extend(self._take(rx, min(self.clock.wall(-behind), 0.005)))
-                self.window[2] += time.perf_counter() - t0  # (waiting for the clock: not the loop's work)
-                self.timing.waited += time.perf_counter() - t0
+                waited = time.perf_counter() - t0  # (waiting for the clock: not the loop's work)
+                self.window[2] += waited
+                self.timing.waited += waited
+                self.idled += waited
 
     def _deliver(self, inbox: deque, stalled: bool, want: float) -> None:
         """The packets the world has reached, each at its plant s (the board stamps a packet in its interrupt). One CHUNK a pass and the

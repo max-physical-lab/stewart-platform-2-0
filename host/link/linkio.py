@@ -108,7 +108,8 @@ EMU_LOCK_WAIT = EMU_WRITE_TIMEOUT  # s a command waits for another thread's writ
 # it waits for (the holder waits up to EMU_WRITE_TIMEOUT), so the two share one bound
 HELD_POLL = 0.001  # wall s a waiter looks again while the link is held: a resume is seen within it. 1 kHz, a poll on the clock: a hold is bounded by
 # HOLD_MAX, so the cost is bounded too (~1000 wake-ups/s on the waiting thread for at most that long)
-_N = 8  # float64s in the shared file: the hub's segment [0:4] (version, link0, wall0, scale) and the emulator's progress [4:8] (version, world, advanced, caught)
+_N = 12  # float64s in the shared file: the hub's segment [0:4] (version, link0, wall0, scale), the emulator's progress [4:8] (version, world, advanced,
+# caught) and its capacity [8:12] (version, plant s per wall s of its serving loop's own work)
 
 
 def shared_clock() -> str:
@@ -231,11 +232,18 @@ class Clock:
         link0, wall0, scale = self._segment()
         return _pinned(link0 + (m - wall0) * scale, self._cap(m))
 
-    def publish(self, world: float) -> bool:
+    def capacity(self) -> float | None:
+        """Plant s per wall s the emulator says it can run flat out (None: it has not said; the real machine never does)."""
+        v, k, _, _ = self.recs.read(8)
+        return None if v == 0 else k
+
+    def publish(self, world: float, capacity: float | None = None) -> bool:
         """The emulator's world in link time (its plant time mapped by base and c0). Emulator only. The advance instant moves only when the world
         moved; the caught-up instant moves while the world is within AHEAD of the line. False if the record stayed locked past its wait: the last
-        published record stands, which the watch reads as a stall."""
+        published record stands, which the watch reads as a stall. `capacity`: newly measured (None: the last one stands)."""
         with self._lock:
+            if capacity is not None:
+                self.recs.write(8, (capacity, 0.0, 0.0))
             m = self._mono()
             p = self._progress()
             advanced = m if p is None or world != p[0] else p[1]
@@ -275,12 +283,16 @@ class Clock:
         """Link seconds per wall second from now on (0: paused); link time goes on from where it is (the capped time: a held time stays held)."""
         if not scale >= 0:
             raise ValueError(f"clock scale {scale}: need >= 0")
+        self.govern(scale)
+        if scale > 0:
+            self.k = scale
+
+    def govern(self, scale: float) -> None:
+        """The segment runs at `scale` from now on while `k`, the rate asked for, stands (host/served/emurate.py, below it)."""
         with self._lock:
             m = self._mono()
             if not self.recs.write(0, (self._capped(m), m, scale)):
                 raise OSError("clock: the segment stayed locked past its wait (a stopped process holds it): the scale is not set")
-        if scale > 0:
-            self.k = scale
 
     def rate(self, k: float) -> None:
         """Run at `k` (> 0): from now, or from the resume while paused (sim.timescale)."""
