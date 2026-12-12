@@ -29,7 +29,7 @@ import itertools
 import math
 import threading
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass
 
@@ -352,22 +352,28 @@ def step(s, dq, voided: Callable[[], bool], settle: float = SETTLE_S, capture: l
     if voided() or s.runner.failed is not None or s.machine.status().state != "on":
         raise Refused(f"zero.apply imu: the probe ended (a Stop, or the drives not on: {s.machine.status().state}; host: {s.runner.failed})")
     T = max(NUDGE_S, math.pi * math.sqrt(float(np.abs(np.degrees(dq)).max()) / (2 * ACC_DEG_S2)))
-    try:
-        with s.runner.lock:
-            s.host.mode = Nudge(s.host.ik, s.host.q, dq, T, s.host.setpoint)
-    except ValueError as e:
-        raise Refused(f"zero.apply imu: the move {np.round(np.degrees(dq), 1).tolist()}° closes on no pose ({e})") from e
-    if capture is None:
+    with _listening(s, capture):
+        try:
+            with s.runner.lock:
+                s.host.mode = Nudge(s.host.ik, s.host.q, dq, T, s.host.setpoint)
+        except ValueError as e:
+            raise Refused(f"zero.apply imu: the move {np.round(np.degrees(dq), 1).tolist()}° closes on no pose ({e})") from e
         s.clock.sleep(T + settle)
-    else:
-        _sleep_listening(s, T + settle, capture)
     if voided() or s.runner.failed is not None:
         raise Refused(f"zero.apply imu: the probe ended (a Stop, or the host: {s.runner.failed})")
 
 
-def _sleep_listening(s, secs: float, capture: list[str]) -> None:
-    """`s.clock.sleep(secs)` with the IMU's stream listened to on the side (a listen ends on 50 ms of quiet, so it is asked again until the sleep ends:
-    the samples it misses leave a hole `spin` measures)."""
+LISTEN_START_S = 2.0  # the longest the stream is waited for before the move goes anyway (the hop is then gravity's alone: `spin` finds the hole)
+
+
+@contextmanager
+def _listening(s, capture: list[str] | None) -> Iterator[None]:
+    """The IMU's stream listened to on the side for the body's duration, into `capture` (None: not at all). The stream is flowing before the body
+    starts: a move begun first was already 1–2 s along when the first line came (REAL 12-12: the live hop 1.1° short of FK, the recorded ones
+    within 0.4°). A listen ends on 50 ms of quiet, so it is asked again until the body ends: the samples it misses leave a hole `spin` measures."""
+    if capture is None:
+        yield
+        return
     done = threading.Event()
 
     def pump() -> None:
@@ -381,8 +387,11 @@ def _sleep_listening(s, secs: float, capture: list[str]) -> None:
 
     th = threading.Thread(target=pump, name="slip-hop-listen", daemon=True)
     th.start()
+    t_end = time.monotonic() + LISTEN_START_S
+    while not capture and th.is_alive() and time.monotonic() < t_end:
+        time.sleep(0.01)
     try:
-        s.clock.sleep(secs)
+        yield
     finally:
         done.set()
         th.join(3.0)
