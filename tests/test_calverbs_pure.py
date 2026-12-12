@@ -31,8 +31,23 @@ def live_in(state: str, out: list, cal=None):
 
 def test_status_has_the_golden_keys(cal_file):
     doc = calreads.status()
-    assert set(doc) == {"path", "rev", "legmap", "sign_keys", "zero", "turns", "current_ma", "trim_pending", "pending", "imu", "history"}  # no sign-off (11-30)
+    assert set(doc) == {
+        "path",
+        "rev",
+        "legmap",
+        "sign_keys",
+        "zero",
+        "turns",
+        "current_ma",
+        "trim_pending",
+        "pending",
+        "imu",
+        "history",
+        "missing",
+        "blocks",
+    }  # no sign-off (11-30)
     assert doc["rev"] == 1 and doc["turns"] == [0, 1, -2, 0, 0, 3]
+    assert doc["missing"] == [] and doc["blocks"] == [], "the fixture has every part: nothing missing, nothing blocked"
     assert doc["imu"] is None, "no imu section: nothing to show"
 
 

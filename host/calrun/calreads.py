@@ -11,9 +11,10 @@ from pathlib import Path
 
 from host.cal import calib as _calib
 from host.cal import imucal, imuid
-from host.cal.bringup_steps import next_info, step_list
+from host.cal.bringup_steps import BY_ID, PRODUCES, STEPS, next_info, step_list
 from host.cal.calstore import CalStore
 from host.cal.calfile import CalFile
+from host.link import calmodel as _calmodel
 
 
 def store(session=None) -> CalStore:
@@ -57,12 +58,23 @@ def imu_lean(doc: dict, history: list | None = None) -> dict | None:
     return out
 
 
+def missing(doc: dict) -> list[dict]:
+    """The calibration parts the file lacks: what the real machine's start needs (host/link/calmodel.py FIELDS), each with the bring-up step
+    that makes it (the first step in order that PRODUCES it) and that step's title. [] when every part is present."""
+    made_by: dict[str, str] = {}
+    for s in STEPS:
+        for part in PRODUCES.get(s.id, ()):
+            made_by.setdefault(part, s.id)
+    return [{"part": p, "step": made_by[p], "title": BY_ID[made_by[p]].title} for p in _calmodel.FIELDS if doc.get(p) is None]
+
+
 def status() -> dict:
-    """cal.status: the file's rev, the host keys a trim or re-zero moves, what is pending, and how crooked the IMU sits (`imu`). A read of the last
-    whole write."""
+    """cal.status: the file's rev, the host keys a trim or re-zero moves, what is pending, how crooked the IMU sits (`imu`), and which required
+    parts are absent (`missing`) and what that blocks (`blocks`). A read of the last whole write."""
     s = store()
     doc = s.read()
     hist = s.history()
+    gone = missing(doc)
     return {
         "path": str(_calib.default_path()),
         "rev": doc.get("rev"),
@@ -75,6 +87,8 @@ def status() -> dict:
         "pending": doc.get("pending"),
         "imu": imu_lean(doc, hist),
         "history": len(hist),
+        "missing": gone,
+        "blocks": ["real start refused (host/session/machsel.py gate); emu starts with no file (identity)"] if gone else [],
     }
 
 
