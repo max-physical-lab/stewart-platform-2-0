@@ -60,7 +60,9 @@ from source.closure import code_fingerprint, imports
 # 12-12 (hub startup): TORQUE_SHARE moved to host/base/rigdata.py, imudyn imports scipy.signal lazily: no delivery rule or timing changed. VERSION kept
 # 12-13: the crank rest is read from cad/hardware.json (host/base/rigdata.py REST_DEG, still 16), the rig kinds have one owner there, the ball world records why the
 # ball left (plant/ballworld.py `gone`), a deploy re-fits the ball lag (source/assetsfresh.py): a delivery run places no ball and sends nothing different. VERSION kept
-PIN = (1, "48466c301dff01f2")
+# 12-13: the ball gets a breakaway angle (plant/rolling.py, hw/ball.py, #644); with it main's emu turn fault (host/emu/drivelink.py, #680) and a fault
+# message (host/machine/machine.py): a delivery run places no ball, injects no fault and sends nothing different. VERSION kept
+PIN = (1, "6e7433e57b29a585")
 
 
 def test_the_delivery_measurement_is_versioned_with_the_code_it_runs():

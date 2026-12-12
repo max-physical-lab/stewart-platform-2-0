@@ -49,7 +49,7 @@ from plant.ballbody import Drag
 from plant.ballworld import BallWorld, place_table
 from plant.certcap import certified
 from plant.reads import Reads
-from plant import hit, impact
+from plant import hit, impact, rolling
 from plant.ballbody import pivot
 from kin import mech as MK
 from kin.crank import CrankIK, pose_of
@@ -390,9 +390,8 @@ class Plant:
         self.m.opt.timestep = self._dt / k
         try:
             for j in range(k):
-                if j and dg:  # (j > 0 only with a drag: k = 1 without)
-                    hit.sub_air(hits, d.qpos, d.qvel, B, HB, self.push, fb[6:])
-                    d.xfrc_applied[dg.body, :3] = fb[6:9]
+                if dg:  # (j > 0 only with a drag: k = 1 without)
+                    rolling.substep(j, hits, d.qpos, d.qvel, B, HB, self.push, fb, self.m.opt.gravity, d.xfrc_applied)
                 fired = dg and impact.strike(hits, d.qpos, d.qvel, self.m.geom_condim, d.xfrc_applied[self._plate], B, HB, self._dt / k, fb[9:15])
                 mujoco.mj_step(self.m, d)
                 if fired:  # the plate's reaction was this step's only (plant/impact.py)

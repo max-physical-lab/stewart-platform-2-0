@@ -19,7 +19,7 @@ Every value but size and mass is ASSUMED until measured on the real plate
   MuJoCo has one coefficient, so a ball skidding in sustained contact (a flick) slides at μ_s, not μ. Rolling
   needs μ_s ≥ k/(1+k)·tan θ: 0.08 golf, 0.11 ping-pong at 15°; the balancer's jolts need more (at μ_s 0.18 golf
   micro-slips past multirate REST_S: 20× the fine steps, +6 % a Balance tick).
-- rolling friction (m: resisting torque = coefficient × normal force) and
+- rolling resistance (m: resisting torque = coefficient × normal force; `roll` while rolling, `roll_s` to start: plant/rolling.py) and
   torsional friction (m): coast-down and spin-down on the level plate.
 - drag: ½ρ·Cd·A·|v|·v with Cd 0.47 (smooth sphere, Re 10³–10⁵); a ping-pong
   ball (2.7 g) loses ~12 % of its weight to drag at 3 m/s, a golf ball ~1 %;
@@ -48,12 +48,18 @@ class Ball:
     mu: float = 0.4  # kinetic: the impact map's (plant/impact.py)
     ex: float = 0.0  # tangential restitution of a gripping impact (plant/impact.py)
     mu_s: float = 0.4  # static: MuJoCo's contact friction (rolling, resting)
-    roll: float = 2e-5  # m; rolling resistance coefficient = roll / radius
+    roll: float = 2e-5  # m; rolling resistance coefficient = roll / radius (kinetic: plant/rolling.py)
+    roll_s: float = 0.0  # m; the resistance a ball at rest breaks loose from (≥ roll; 0: roll, no breakaway)
     spin: float = 1e-4  # m
     cd: float = 0.47
     tau: float = 1.0e-3  # s: contact time on a rigid face at tau_v m/s (Hertzian ∝ v^-1/5; plant/hit.py)
     tau_v: float = 8.0
     contact_w: float = CONTACT_W  # rad/s: the contact spring at and below plant/hit.py V_SOFT, the floor above it
+
+    @property
+    def breakaway(self) -> float:
+        """m: the rolling resistance a resting ball breaks loose from (`roll_s`, else `roll`)."""
+        return max(self.roll_s, self.roll)
 
     @property
     def inertia(self) -> float:
@@ -82,7 +88,7 @@ BALLS = {
     # Am. J. Phys. 70, 482 (2002), a tennis ball's horizontal restitution ≈ 0 when it grips); μ_s 0.6; Cd 0.55 (Mehta &
     # Pallis 2001, Sports Eng. 4, 177: fuzzy ball, Re 10⁵); contact ~5 ms on a rigid face (Cross 1999, Sports Eng. 2,
     # 23) and soft below that: its own spring, not CONTACT_W, at low speed (contact_w 400 rad/s ≈ π/τ(1 m/s)); rolling C_rr ~0.02.
-    "tennis": Ball("tennis", 0.0335, 0.0577, 0.55, 0.75, mu=0.5, ex=0.0, mu_s=0.6, roll=6e-4, cd=0.55, tau=5.0e-3, tau_v=10.0, contact_w=400.0),
+    "tennis": Ball("tennis", 0.0335, 0.0577, 0.55, 0.75, mu=0.5, ex=0.0, mu_s=0.6, roll=6e-4, roll_s=1.4e-3, cd=0.55, tau=5.0e-3, tau_v=10.0, contact_w=400.0),
 }
 
 

@@ -128,6 +128,8 @@
 - **接觸不能只宣告見過的對**：以前代理只在 `<contact><pair>` 之間碰撞，對由放開測試裡見過的接觸決定（483 對）；沒人放開過的運動（使用者在頁面上拖斷電的機器）就讓沒宣告的零件互相穿過——第 4、5 腿的曲柄、crank_yoke、連桿、端板交叉（網格 d = 0，`docs/process/385-legs-crossed-overview.jpg`、`docs/process/386-legs-crossed-crank-yokes.jpg`）。現在每個代理碰每個代理（contype／conaffinity 位元 `twin/proxies.py` `DYN`），不碰的 body 對每一對都要有證明（`plant/through.py` `apart`，`npm run space` 與 `tests/test_through.py` 驗）：剛性同體（`space/pairs.py` rel_dof 0：frame 與各 drive、頂板與 mount），或只差一個關節、模型把它限制在 `joint_limits.json` 掃描封閉處（相鄰 body、曲柄 × 自己的 drive）；不准因為「沒跑到」而排除。MuJoCo 的過濾：同 weld、父子 weld（世界除外）用 weld id，`<exclude>` 用 body id，所以 frame、drive 的代理放在各自的靜態 body，排除才能精確到腿；`evals/contacts.py` 只驗證不宣告：放開與拖動（`DRAGS`）中網格相交的零件，代理必須是模型會碰的而且在接觸中（`plant/through.py`）。代價：plant 每步放開 1.74×、靜置 1.47×、拖動 1.11×，即時 Balance RTF 3.36 → 2.44（[simulation](simulation.md)）。守住它：`tests/test_contacts.py` `test_dragged_unpowered_no_part_passes_another`（舊模型上失敗）、`test_every_proxy_collides_but_by_design_checked_for_this_motion_space`。
 
 <a id="multirate"></a>
+<a id="rolling-creep"></a>
+- **MuJoCo 的滾動摩擦撐不住靜止的球**：軟約束列在低於閾值的受力下持續蠕動（網球接觸設定、橢圓錐：6–26 mm/s），也只有一個係數（沒有起動死區）。球的滾阻與起動由 `plant/rolling.py` 的黏著點施力，球 geom 的滾動摩擦設 0；`tests/test_rolling.py` 守住「低於起動角完全不動」。
 - **plant 是多速率的**（`plant/multirate.py`，預設 MuJoCo 每 5 個 DT 一步）：大步裡 `p.d` 落後 ≤ 0.4 ms，讀現在的要走 `p.view()`／`cranks()`／`ball_state()`；**Python 寫狀態前先 `p.flush()`**（`Plant.place_ball` 等已做），否則寫進的是大步開頭的狀態、時間錯位；跟 Python 參考逐位比的測試要 `single_rate` fixture；`SP2_MACRO=1` 回單速率（docs/simulation.md〈多速率 plant〉）。
 
 <a id="impact-friction"></a>

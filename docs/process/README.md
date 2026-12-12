@@ -475,3 +475,6 @@
 | 490 | ![](490-disturb-three-actions-light.jpg) | `/control.html`（emu，本機 :18741 從 worktree 起，淺色）：Disturb 工具的卡只剩三個動作 Drag／Rotate／Hit（加 More 工具）；選 Hit 後壓在頂板上，充能環與向下箭頭畫在板上，頂板姿態量到 roll 0.1。 |
 | 491 | ![](491-disturb-three-actions-dark.jpg) | 同頁深色：同一張三動作卡，Hit 被選；剛做完 Rotate，狀態列「Rotate 3 N·m, peak 14.83 mm, at rest after 0.0 s」是主機回報的事件（拖動、旋轉、打擊三種都在 emu 上走通，頁面無新 console 錯誤）。 |
 | 492 | ![](492-power-card-motor-switch.jpg) | `/control.html`（emu :8712，馬達電源未上，800×600）：Power 卡多了 `power motor on\|off` 的開關（#710）。冷機顯示「motor off」、Motor on 為主要按鈕；實點 Motor on → Enable → Motor off（兩次確認）→ Motor on，驅動器每次都開得起來，CLI `status.next` 一致。 |
+| 493 | ![](493-ball-replay-rolling-error.png) | `bench.ballreplay`（2026-12-12 六卷 REAL 錄影：dist-1212-a、s2-1212-a/d/g/h/i；板面走實錄姿態、球開環 0.5 s，31 窗）：位置誤差中位／p90 舊模型（MuJoCo 滾阻）23.1／39.7 mm，新模型板面水平 23.1／42.1 mm，新模型加該校正下的水平偏差 (+1.82, +0.31)° 9.0／21.2 mm。 |
+| 494 | ![](494-ball-replay-rests.png) | 同批：實機球靜止 ≥ 0.5 s 的 22 段，模擬球也全程靜止的段數舊模型 0、新模型加水平偏差 21（圖為仍靜止的比例）。 |
+| 495 | ![](495-ball-replay-rests-current-calibration.png) | bal-1213a（2026-12-13 的校正）：11 段靜止，舊模型 0 段、新模型板面水平（不加任何偏差）10 段。 |

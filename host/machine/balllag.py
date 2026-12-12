@@ -5,6 +5,7 @@ so the real hub can judge it (source/assetsfresh.py lag_check)."""
 
 from __future__ import annotations
 
+from dataclasses import asdict
 from pathlib import Path
 
 from core import paths
@@ -18,8 +19,8 @@ PROTOCOL = {"f": 4.0, "amp": 3.0, "settle": 0.5, "cycles": 4, "seed": 0, "rate":
 
 
 def lag_terms() -> dict:
-    """What the fit depends on besides its input files: the protocol and the ball set (source/provenance.py TERMS)."""
-    return {"protocol": PROTOCOL, "balls": sorted(BALLS)}
+    """What the fit depends on besides its input files: the protocol and each ball's physics (source/provenance.py TERMS)."""
+    return {"protocol": PROTOCOL, "balls": {name: asdict(BALLS[name]) for name in sorted(BALLS)}}
 
 
 def ball_lag(ball: str, path: Path | None = None) -> float:

@@ -37,7 +37,7 @@ def add_ball(spec: mujoco.MjSpec, ball: Ball) -> None:
         conaffinity=0,
         condim=CONDIM,
         priority=1,  # its friction, condim and solref win
-        friction=[ball.mu_s, ball.spin, ball.roll],
+        friction=[ball.mu_s, ball.spin, 0.0],  # rolling resistance: plant/rolling.py, not MuJoCo's soft row
         solref=[-(ball.contact_w**2), -2 * damping_ratio(ball.restitution) * ball.contact_w],
         solimp=SOLIMP,
         rgba=[1.0, 0.55, 0.1, 1],

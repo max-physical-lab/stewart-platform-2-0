@@ -12,7 +12,7 @@ from __future__ import annotations
 import mujoco
 import numpy as np
 
-from plant import hit, impact
+from plant import hit, impact, rolling
 from hw.ball import CONTACT_W, Ball, damping_ratio
 from plant.ballbody import Drag, park, unpark
 from plant.hit import PARTS
@@ -63,9 +63,9 @@ class BallWorld:
         (None: no ball). Its contact state is that of a parked ball (the parts out)."""
         self.m, self.d, self.ball, self.table, self.plate_top, self._drag = m, d, ball, table, plate_top, drag
         self.gone: dict | None = None  # why and where the ball last left the world (park_ball); cleared when it is put back (unpark_ball)
-        self.hits = np.zeros(impact.NH)  # no impact (plant/impact.py)
+        self.hits = np.zeros(rolling.NH)  # no impact (plant/impact.py), off the plate (plant/rolling.py)
         self.hits[:4] = ball.contact_w if ball else CONTACT_W, 0.0, np.inf, 1.0  # compiled with the parts in
-        self.consts = np.zeros(impact.NB), np.zeros(7, np.int64)
+        self.consts = np.zeros(rolling.NB), np.zeros(7, np.int64)
         px = np.flatnonzero(m.geom_contype & PARTS)  # the proxies and the table (add_world)
         bodies = np.unique(m.geom_bodyid[px])
         other = m.geom_contype & ~PARTS  # each body's bits but the ball's: its proxies' DYN, its other geoms'
@@ -95,6 +95,8 @@ class BallWorld:
                     b.ex,
                     b.k,
                     *m.body_ipos[plate],
+                    b.breakaway / b.radius,
+                    b.roll / b.radius,
                 ]
             ),
             np.array(

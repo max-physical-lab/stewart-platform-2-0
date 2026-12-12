@@ -67,7 +67,7 @@ def truth_ball(ball: Ball, pt: Perturb) -> Ball:
     """The ball the plant has (the nominal itself when nothing moved: the plant certifies caps for a ball of BALLS)."""
     if (pt.ball_k, pt.ball_mass, pt.roll) == (1.0, 1.0, 1.0):
         return ball
-    return replace(ball, k=ball.k * pt.ball_k, mass=ball.mass * pt.ball_mass, roll=ball.roll * pt.roll)
+    return replace(ball, k=ball.k * pt.ball_k, mass=ball.mass * pt.ball_mass, roll=ball.roll * pt.roll, roll_s=ball.roll_s * pt.roll)
 
 
 def plant_kwargs(pt: Perturb) -> dict:

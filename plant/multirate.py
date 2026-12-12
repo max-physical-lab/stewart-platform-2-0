@@ -43,7 +43,7 @@ from numba import types
 
 from source.jitcache import fresh
 
-from plant import gate, hit, impact, loads
+from plant import gate, hit, impact, loads, rolling
 from plant.mjlib import LIBMUJOCO
 from source.terms import MULTIRATE_DEFAULTS
 
@@ -334,9 +334,8 @@ def physics(
     if k > 1 or coarse:
         tstep[0] = span / k
     for j in range(k):
-        if j:  # the drives' torque held, the air anew
-            hit.sub_air(hits, qpos, qvel, B, HB, push, fb[6:])
-            xfrc[HB[hit.BODY], 0], xfrc[HB[hit.BODY], 1], xfrc[HB[hit.BODY], 2] = fb[6], fb[7], fb[8]
+        if ball:  # the drives' torque held; the air anew, the ball's breakaway and rolling resistance on top
+            rolling.substep(j, hits, qpos, qvel, B, HB, push, fb, grav, xfrc)
         fired = ball and impact.strike(hits, qpos, qvel, cdim, xplate, B, HB, span / k, fb[9:15])
         if gated:  # the declared pairs that cannot touch at this qpos skip the narrowphase (plant/gate.py)
             gate.update(m, d, qpos, s, margin, margin0, thr, shut, p1, p2, pg, geom, gr, gj, gv, jt, ja, qprev, dist, acc, gstate, due, turn, shift, Dg, stats)
