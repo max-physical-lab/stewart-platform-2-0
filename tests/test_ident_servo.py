@@ -28,12 +28,12 @@ CASES = {
     "slow": {"kp": 0.7, "kv": 0.7, "td": 2.0e-3, "j0": 1.5},
     "kp_high": {"kp": 1.25},
 }
-J0_TOL = 0.01  # of nominal: the acceptance line; measured 12-04 misses −0.11…+0.03 % (the largest j0_up)
+J0_TOL = 0.01  # of nominal: the acceptance line, on the run's own noise draw (docs/bringup.md §3); measured 12-04 misses −0.11…+0.03 % (the largest j0_up)
 TD_TOL = 0.1e-3  # s, the leg mean; measured 12-04 misses −0.043…+0.013 ms (the largest kp_high)
 GAIN_TOL = 0.01  # relative, kp and kv each: measured 12-04 |miss| ≤ 0.06 %; the stiffness kp·kv and damping kv set the hammer response
 STIFF_TOL = 0.01  # the stiffness kp·kv: measured 12-04 |miss| ≤ 0.1 %
-# #738: the noise draw run_stream hard-codes lands `light` on a second near-solution (J0 +3.9 %, kp −1.4 %, its residual below the stop's
-# tolerance and a tighter stop keeps it); draws 2 and 3 of the same case recover J0 within 0.1 % (12-13). A known limit of the estimator.
+# #738 (not planned): on the noise draw run_stream hard-codes, `light` settles on a second near-solution (J0 +3.9 %, kp −1.4 %) that a
+# tighter stop keeps. No root finder helps: one run does not pin its J0 that closely (docs/bringup.md §3).
 SECOND_ROOT = pytest.mark.xfail(
     strict=True, raises=AssertionError, reason="#738: this noise draw has a second near-solution the estimator does not tell from the truth"
 )
