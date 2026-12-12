@@ -42,3 +42,14 @@ def test_a_read_ending_on_a_frame_boundary_is_returned_at_once(readable):
     port = Packets(readable, [b"\x03ab\x00", b"\x03cd\x00"])
     assert SerialTransport.over(port, "/dev/stub").read(0.0) == b"\x03ab\x00"
     assert port.packets == [b"\x03cd\x00"]
+
+
+def test_a_frame_of_three_packets_comes_over_successive_reads_with_no_byte_lost(readable):
+    """One gather takes one more packet (a frame of 3+ packets ends in a later read): the reads together hold every byte once, in order, and the last ends on the delimiter."""
+    packets = [b"\x09ab", b"cd", b"ef\x00"]
+    tp = SerialTransport.over(Packets(readable, list(packets)), "/dev/stub")
+    got, reads = b"", 0
+    while got[-1:] != b"\x00" and reads < 5:
+        got += tp.read(0.0)
+        reads += 1
+    assert got == b"".join(packets) and reads == 2

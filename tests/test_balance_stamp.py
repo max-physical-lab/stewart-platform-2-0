@@ -46,3 +46,4 @@ def test_a_frame_exposed_after_the_ticks_time_leaves_the_filter_ahead_of_it(rig_
     q = bal.pose(0.010, host)
     assert bal.est.t == 0.012 and np.all(np.isfinite(q))
     assert bal.ball is not None and bal.ball[0] == 0.012
+    assert np.allclose(bal.ball[1], [40.0, 10.0], atol=1.0)  # the sighting's value: the ball's place on the plate (mm), not only that one was taken
