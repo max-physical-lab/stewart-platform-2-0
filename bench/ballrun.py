@@ -232,33 +232,108 @@ def annotate(video: Path, t: np.ndarray, xy: np.ndarray, pose: np.ndarray, pixel
     writer.release()
 
 
+MISS_GAP = 1.0  # s: a missed frame is placed on the straight line between the sightings around it, when they are no further apart
+
+
+def placed(t: np.ndarray, xy: np.ndarray) -> np.ndarray:
+    """Every sample's position (mm, plate): the sighting's, or a missed one's interpolated across a gap of at most MISS_GAP (else NaN)."""
+    ok = np.flatnonzero(np.isfinite(xy[:, 0]))
+    out = xy.copy()
+    if len(ok) < 2:
+        return out
+    j = np.clip(np.searchsorted(ok, np.arange(len(t))), 1, len(ok) - 1)
+    fill = ~np.isfinite(xy[:, 0]) & (t > t[ok[0]]) & (t < t[ok[-1]]) & (t[ok[j]] - t[ok[j - 1]] <= MISS_GAP)
+    for axis in (0, 1):
+        out[fill, axis] = np.interp(t[fill], t[ok], xy[ok, axis])
+    return out
+
+
+def pooled(docs: list[dict[str, Any]]) -> dict[str, Any]:
+    """Several runs' returns as one set."""
+    each = [r for d in docs for r in d.get("returns", {}).get("each", [])]
+    back = np.array([r["back_s"] for r in each if r["back_s"] is not None])
+    peak = np.array([r["peak_mm"] for r in each if r["peak_mm"] is not None])
+    spread = lambda a: {} if not len(a) else {"median": round(float(np.median(a)), 2), "p90": round(float(np.percentile(a, 90)), 2), "max": float(a.max())}
+    return {
+        "runs": len(docs),
+        "returns": len(each),
+        "recovered": len(back),
+        "back_s": spread(back),
+        "peak_mm": spread(peak),
+        "seen_pct": [d["seen_pct"] for d in docs],
+        "detector_jumps": sum(d["detector_jumps"] for d in docs),
+    }
+
+
+def miss_map(seen: list[tuple[np.ndarray, np.ndarray]], path: Path, radius_mm: float) -> None:
+    """Where on the plate the detector misses: the share of frames without a sighting per 20 mm cell, from (placed positions, seen) of runs."""
+    import matplotlib
+
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+    from matplotlib.patches import Circle
+
+    from bench.plot_style import apply_common_style
+
+    apply_common_style()
+    xy = np.concatenate([p for p, _ in seen])
+    hit = np.concatenate([s for _, s in seen])
+    ok = np.isfinite(xy[:, 0])
+    edges = np.arange(-radius_mm, radius_mm + 20.0, 20.0)
+    total = np.histogram2d(xy[ok, 0], xy[ok, 1], bins=(edges, edges))[0]
+    missed = np.histogram2d(xy[ok & ~hit, 0], xy[ok & ~hit, 1], bins=(edges, edges))[0]
+    share = np.where(total >= 20, missed / np.maximum(total, 1), np.nan)  # (under 20 frames: too few to say)
+    fig = plt.figure(figsize=(5.4, 4.6))
+    ax = fig.add_axes((0.17, 0.12, 0.66, 0.82))
+    mesh = ax.pcolormesh(edges, edges, 100 * share.T, cmap="magma_r", vmin=0, vmax=100)
+    ax.add_patch(Circle((0, 0), radius_mm, fill=False, color="0.3", lw=0.8))
+    ax.set_aspect("equal")
+    ax.set_xlabel("plate x (mm)")
+    ax.set_ylabel("plate y (mm)")
+    fig.colorbar(mesh, cax=fig.add_axes((0.85, 0.12, 0.03, 0.82)), label="frames without a sighting (%)")
+    fig.savefig(path, dpi=200)
+    plt.close(fig)
+
+
 def main(argv: list[str] | None = None) -> None:
-    ap = argparse.ArgumentParser(prog="bench.ballrun", description="A recorded Balance run read back.")
-    ap.add_argument("tape", help="a tape file or a record name")
+    ap = argparse.ArgumentParser(prog="bench.ballrun", description="Recorded Balance runs read back.")
+    ap.add_argument("tape", nargs="+", help="tape files or record names; several are also pooled (all.json, misses.png)")
     ap.add_argument("-o", "--out", type=Path, help="write summary.json and the figure here (and the annotated video, when there is one)")
     ap.add_argument("--video", type=Path, help="camd's video of the run (default: <board dir>/<name> when it is there)")
     ap.add_argument("--calib", type=Path, default=paths.calibration_path())
     ap.add_argument("--ball", default="tennis", choices=list(BALLS))
     a = ap.parse_args(argv)
-    file = Path(a.tape) if Path(a.tape).exists() else tape_path(a.tape)
-    run, document = RunLog.read_tape(file)
+    docs, seen = [], []
     rig = rig_of()
-    keep = ball_frames(run, float(tape.run_meta(document.header)["camera"]["tau_s"]))
     cam = Applied.load(a.calib).camera(Camera(rig))
-    t, xy, pose = ball_path(run, cam, np.asarray(rig["platform"]["center"], float), BALLS[a.ball].radius * 1000, keep)
-    doc = {"tape": file.name, **summary(t, xy, pose)}
-    ok = np.isfinite(xy[:, 0])
-    if _targets(document.events):
-        doc["returns"] = returns(document.events, float(t[0]), t[ok] - t[0], np.hypot(*xy[ok].T))
-    print(json.dumps(doc, indent=1))
-    if a.out is None:
+    for name in a.tape:
+        file = Path(name) if Path(name).exists() else tape_path(name)
+        record = file.name.split(".")[0]
+        run, document = RunLog.read_tape(file)
+        keep = ball_frames(run, float(tape.run_meta(document.header)["camera"]["tau_s"]))
+        t, xy, pose = ball_path(run, cam, np.asarray(rig["platform"]["center"], float), BALLS[a.ball].radius * 1000, keep)
+        ok = np.isfinite(xy[:, 0])
+        doc = {"tape": file.name, **summary(t, xy, pose)}
+        if _targets(document.events):
+            doc["returns"] = returns(document.events, float(t[0]), t[ok] - t[0], np.hypot(*xy[ok].T))
+        docs.append(doc)
+        seen.append((placed(t, xy), ok))
+        print(json.dumps(doc, indent=1))
+        if a.out is None:
+            continue
+        out = a.out if len(a.tape) == 1 else a.out / record
+        out.mkdir(parents=True, exist_ok=True)
+        (out / "summary.json").write_text(json.dumps(doc, indent=1) + "\n")
+        figure(t, xy, pose, doc, out / "distance.png")
+        video = a.video or paths.board_dir() / camd_name(record)
+        if (video / "video.avi").exists():
+            annotate(video, t, xy, pose, [run.frame_px[i] for i in keep], out)
+    if len(docs) < 2:
         return
-    a.out.mkdir(parents=True, exist_ok=True)
-    (a.out / "summary.json").write_text(json.dumps(doc, indent=1) + "\n")
-    figure(t, xy, pose, doc, a.out / "distance.png")
-    video = a.video or paths.board_dir() / camd_name(file.name.split(".")[0])
-    if (video / "video.avi").exists():
-        annotate(video, t, xy, pose, [run.frame_px[i] for i in keep], a.out)
+    print(json.dumps(pooled(docs), indent=1))
+    if a.out is not None:
+        (a.out / "all.json").write_text(json.dumps(pooled(docs), indent=1) + "\n")
+        miss_map(seen, a.out / "misses.png", float(rig["platform"]["radius"]))
 
 
 if __name__ == "__main__":

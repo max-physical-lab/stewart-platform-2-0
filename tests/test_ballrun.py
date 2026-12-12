@@ -3,7 +3,7 @@
 import numpy as np
 import pytest
 
-from bench.ballrun import clock_offset, pushes, returns
+from bench.ballrun import clock_offset, placed, pooled, pushes, returns
 
 
 def test_a_push_is_a_rest_then_past_far_then_a_rest_and_the_start_is_none():
@@ -31,3 +31,13 @@ def test_each_return_of_the_target_is_timed_until_the_ball_rests_and_a_return_cu
     assert (got["n"], got["recovered"]) == (2, 1)
     first, second = got["each"]
     assert first["start_mm"] == 60 and 0.6 < first["back_s"] < 0.8 and second["back_s"] is None
+
+
+def test_a_missed_frame_is_placed_across_a_short_gap_only_and_runs_pool_their_returns():
+    t = np.array([0.0, 0.1, 0.2, 0.3, 2.0, 2.1])
+    xy = np.array([[0.0, 0.0], [np.nan, np.nan], [20.0, 10.0], [np.nan, np.nan], [np.nan, np.nan], [0.0, 0.0]])
+    got = placed(t, xy)
+    assert got[1].tolist() == [10.0, 5.0] and not np.isfinite(got[3:5]).any()  # (the 1.9 s gap places nothing)
+    run = {"seen_pct": 90.0, "detector_jumps": 1, "returns": {"each": [{"back_s": 0.5, "peak_mm": 40}, {"back_s": None, "peak_mm": 90}]}}
+    both = pooled([run, run])
+    assert (both["returns"], both["recovered"], both["back_s"]["median"], both["peak_mm"]["max"], both["detector_jumps"]) == (4, 2, 0.5, 90.0, 2)
