@@ -47,7 +47,7 @@ dev = [
 
 [tool.pytest.ini_options]
 pythonpath = ["."]
-addopts = "-p tests.goldens -m 'not slow and not timing' --splitting-algorithm least_duration"  # the default tier (no slow, no timing: #507, the timing lane runs those); npm test (the whole suite) passes -m ''. The split (pytest-split, --splits N) packs by .test_durations (longest first, least-loaded shard; the hosted run's JUnit times, #155): 24 shards -> slowest 265 s at HEAD, 23 -> 277 s (300 s is the limit)
+addopts = "-p tests.goldens -p tests.junitstamp -m 'not slow and not timing' --splitting-algorithm least_duration"  # the default tier (no slow, no timing: #507, the timing lane runs those); npm test (the whole suite) passes -m ''. The split (pytest-split, --splits N) packs by .test_durations (longest first, least-loaded shard; the hosted run's JUnit times, #155): 24 shards -> slowest 265 s at HEAD, 23 -> 277 s (300 s is the limit)
 timeout = 600  # s per test (pytest-timeout): a hang fails with its stack instead of holding a gate; slow tier: tests/conftest.py
 markers = [
     "slow: a test the durations profile puts far above the rest; only the whole suite runs it (npm test)",
@@ -179,6 +179,7 @@ strict = [
     "tests/fake_g474_proc.py",
     "tests/g474c/__init__.py",
     "tests/g474c/vectors.py",
+    "tests/junitstamp.py",
     "tests/lane_box.py",
     "tests/rays.py",
     "tests/stories.py",
