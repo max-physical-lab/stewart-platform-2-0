@@ -8,7 +8,6 @@ log and CPU do not grow across looks."""
 from __future__ import annotations
 
 import math
-import threading
 from types import SimpleNamespace
 
 import numpy as np
@@ -23,6 +22,7 @@ from host.served import realreprobe
 from host.served.realpowerup import FAST_PERIOD, PERIOD
 from host.served.realreprobe import Waiting
 from host.served.realturn import Turns
+from tests.livestub import session_stub
 
 LEG = 2
 SEED = 1
@@ -89,8 +89,7 @@ class _Rig:
 
         m.config_ref, m.power = config, power_verb  # the instance's: what the session's look calls
         zero = np.asarray(m.calib.zero_error, float)
-        self.s = SimpleNamespace(
-            runner=SimpleNamespace(lock=threading.RLock(), failed=None),
+        self.s = session_stub(
             log=SimpleNamespace(add=lambda kind, **kw: self.logged.append((kind, kw))),
             clock=_Clock(m),
             machine=m,
@@ -103,7 +102,6 @@ class _Rig:
             calib=m.calib,
             keeper=self.keeper,
             turns=Turns(),
-            waiting=None,
             start_keeper=lambda *a: self.started.append(a),
         )
         self.s.reprobe = lambda: realreprobe.reprobe(self.s, settle=0.5, off_wait=2.0, ping_wait=0.0)
