@@ -20,6 +20,11 @@ from source.float_env import mirrors_accelerate
 from tests.kernel_inputs import KF_A2, KF_BW2, KF_DIAG, kf_replay, kf_step
 
 ULP = 0 if mirrors_accelerate() else 8
+# The replay re-steps up to 16 entries per frame and each step feeds the next, so its end state drifts further than one step does:
+# measured on linux-aarch64-openblas over 30 seeds of this test's own inputs, the final x differs from the numpy twin by at most 51 ulp of
+# max|x| (median 3 with a fixed meas_mm, 8.8 with adapt on; the fixed seed 13 below: 1.9 and 9.8). 64 is that bound with a quarter
+# margin; a wrong replay is off by many orders of magnitude more.
+ULP_REPLAY = 0 if mirrors_accelerate() else 64
 
 
 def _numpy_step(kf, x, P, a, dt):
@@ -28,12 +33,13 @@ def _numpy_step(kf, x, P, a, dt):
     return x @ F.T + np.outer(a, g), F @ P @ F.T + Q
 
 
-def _same(got, ref, scale):
+def _same(got, ref, scale, ulp=None):
+    ulp = ULP if ulp is None else ulp
     assert got.dtype == ref.dtype and got.shape == ref.shape
-    if ULP == 0:
+    if ulp == 0:
         assert got.tobytes() == ref.tobytes()
     else:
-        assert np.all(np.abs(got - ref) <= ULP * np.finfo(float).eps * scale)
+        assert np.all(np.abs(got - ref) <= ulp * np.finfo(float).eps * scale)
 
 
 twin_exact = pytest.mark.skipif(
@@ -170,4 +176,4 @@ def test_correct_replays_as_it_did(spec):
             assert _bytes(new) == _bytes(ref), n
     assert new.x is not None and new.seen > t - 0.05 and len(new.hist) > 100  # frames used, the history full
     if ULP and new.x is not None and ref.x is not None:
-        _same(new.x, ref.x, np.abs(ref.x).max())
+        _same(new.x, ref.x, np.abs(ref.x).max(), ULP_REPLAY)
