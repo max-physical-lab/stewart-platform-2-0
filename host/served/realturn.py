@@ -116,6 +116,22 @@ def states(turns: Turns, st, named: dict[int, float]) -> dict[int, tuple[Leg, st
     return out
 
 
+CAMERA_NEXT = "cal vision-live --on"  # the verb that gives a waiting session the camera's pose (host/camera/visioncal.py): the evidence a whole turn is picked or verified by
+
+
+def waiting_view(s) -> dict | None:
+    """What a waiting session says for an agent (frame `power.waiting`, Session.report `waiting`; None: it waits for nothing): the legs that give no read,
+    why it waits (`Waiting.why`), each leg that is not resolved with its state and reason (`states`), and `next`: the commands that lead out, which
+    the host cannot run for itself. A leg the camera must pick or verify (ambiguous, unconfirmed, refused) with no fresh camera pose has one: the camera."""
+    w = s.waiting
+    if w is None:
+        return None
+    states_ = states(s.turns, s.machine.status(), named_legs(s.machine))
+    legs = {str(leg): f"{st.value}: {why}" if why else st.value for leg, (st, why) in states_.items() if st is not Leg.RESOLVED}
+    needs = any(st in (Leg.AMBIGUOUS, Leg.UNCONFIRMED, Leg.REFUSED) for st, _ in states_.values())
+    return {"legs": list(w.legs), "why": w.why, "turns": legs, "next": [CAMERA_NEXT] if needs and camera_crank(s) is None else []}
+
+
 def camera_crank(s) -> np.ndarray | None:
     """Every leg's crank angle (G474 frame, rad; NaN where the leg does not close) from the camera's fresh pose, or None with no fresh pose."""
     pose = s.host.camera.fresh(s.host.t)

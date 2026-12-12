@@ -33,6 +33,8 @@ def digest(frame: dict) -> dict:
         out["drives"] = drives
     out["fault"] = p["fault"]
     out["next"] = list(p.get("next", []))  # the power verbs that take now, in the order back to `on` (host/safety/powerrules.py next_steps)
+    if p.get("waiting"):
+        out["waiting"] = p["waiting"]  # why the drives are not back and each leg's state (host/served/realturn.py waiting_view); its commands are in `next`
     if p.get("held"):
         out["held"] = p["held"]
     if h.get("lost"):

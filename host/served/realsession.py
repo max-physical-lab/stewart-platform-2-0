@@ -389,13 +389,15 @@ class Session:
         with self.runner.lock:
             pose = self.host.measured()
         steps = hostframe.next_steps(self.host, self.machine, "real", failed=self.runner.failed, lock=self.runner.lock)
+        waiting = realturn.waiting_view(self)
         return {
             "t": round(self.clock.now(), 3),
             "state": st.state,
             "drives": list(st.drives),
             "fault": st.fault,
             "clearable": st.clearable,
-            "next": steps,
+            "next": steps + ([] if waiting is None else waiting["next"]),
+            "waiting": waiting,
             "mode": self.mode if self.runner.sensor_fault is None else "idle",
             "pose": np.round(pose, 3).tolist(),
             "lost": self.host.lost,
