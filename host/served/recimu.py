@@ -96,5 +96,6 @@ def begin(machine) -> ImuStream | None:
         return None
     gate = realesp.stream_gate(machine)
     held = gate is not None and gate.acquire(blocking=False)  # (never blocks the tick: a sampler holding it is waited for on the start's thread)
-    heard = getattr(machine.link, "on_aux", None)
-    return ImuStream(machine.link, was_on=on and held, gate=gate, held=held, known=getattr(heard, "cfg", None) is not None)
+    heard = machine.link.on_aux  # (a Heard: `streaming` answered None above otherwise)
+    known = isinstance(heard, realesp.Heard) and heard.cfg is not None
+    return ImuStream(machine.link, was_on=on and held, gate=gate, held=held, known=known)

@@ -339,8 +339,8 @@ class RealRunner:
         frames = sensor.poll()
         for f in frames:
             self.host.frame(f)
-        if (belief := getattr(self.host, "belief", None)) is not None:  # (the crank rig's Engine has no pose)
-            sensor.look(frames, belief)
+        if self.host.setpoint is not None:  # (the crank rig's Engine has no pose, so no belief either)
+            sensor.look(frames, self.host.belief)
         if sensor.fault is not None and self.sensor_fault is None:
             self.sensor_fault = sensor.fault
             if self.host.mode is not None and self.host.mode.frame is not None:  # (the crank rig's Engine has no mode: it takes no frames)

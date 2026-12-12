@@ -14,7 +14,7 @@ are the caller's to refuse or hold on a fault (host/served/realrun.py, host/serv
 from __future__ import annotations
 
 from collections.abc import Callable
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Protocol, runtime_checkable
 
 if TYPE_CHECKING:
     from hw.camera import Camera
@@ -23,6 +23,14 @@ if TYPE_CHECKING:
 
 STALE_S = 0.25  # link s without a frame: the camera has stopped (readiness `camera`)
 BALL_MM = 20.0  # the ball radius a sighting is judged to ride at (vision/still.py) when the session names none
+
+
+@runtime_checkable
+class Spots(Protocol):
+    """A sensor that searches the picture for the ball and can be told a spot of the room (VisionSensor, RemoteSensor; an emulated
+    camera searches nothing)."""
+
+    def spot(self, px, d_px: float) -> None: ...
 
 
 class RealSensor:
@@ -62,7 +70,7 @@ class RealSensor:
     def look(self, frames: list[Frame], belief: Callable[[float], tuple]) -> None:
         """What stood still while the plate moved under it (vision/still.py; `belief(t)`: the plate's (R, origin) then) is the room's: the
         sensor that searches leaves its spot out."""
-        if (tell := getattr(self.sensor, "spot", None)) is None:
+        if not isinstance(self.sensor, Spots):
             return
         if self.still is None:
             from vision.still import Still  # lazy: defers cv2 (a camera-less session loads none)
@@ -70,7 +78,7 @@ class RealSensor:
             self.still = Still(self.cam, self.radius)
         for f in frames:
             if (px := self.still.look(f.t, f.px, *belief(f.t))) is not None:
-                tell(px, f.d_px)
+                self.sensor.spot(px, f.d_px)
 
     def report(self) -> dict:
         inner = self.sensor.report() if hasattr(self.sensor, "report") else {}

@@ -97,6 +97,9 @@ class StubHost:
         self.mode, self.setpoint, self.frames = mode, np.array([0.0, 0.0, 10.0, 0.0, 0.0, 0.0]), []
         self.ticks = ()  # (no command history: a stop holds, host/session/brake.py stop_mode)
 
+    def belief(self, t):
+        return np.eye(3), np.zeros(3)
+
     def tick(self, t, status):
         return np.zeros(6)
 
@@ -208,13 +211,8 @@ class LookSensor:
         self.shown.append((frames, belief))
 
 
-class BelievingHost(StubHost):
-    def belief(self, t):
-        return np.eye(3), np.zeros(3)
-
-
 def test_the_runner_shows_the_sensor_each_ticks_frames_and_the_hosts_belief():
     """#630, #638: the room's spots are judged against where the host believes the plate was (vision/still.py)."""
-    host, sensor = BelievingHost(FrameMode()), LookSensor()
+    host, sensor = StubHost(FrameMode()), LookSensor()
     runner(host, sensor).tick(0.0)
     assert sensor.shown == [(["f1"], host.belief)] and host.frames == ["f1"]
