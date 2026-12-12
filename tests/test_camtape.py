@@ -261,6 +261,25 @@ def test_a_real_recording_keeps_camds_detections_as_frames_in_the_tape(monkeypat
     assert tape.read(str(tmp_path / "tapes" / "cam1.tape.jsonl.gz")).header["meta"]["camera"]["source"] == "camd"  # (no virtual camera made on a real tape)
 
 
+def test_a_ball_head_run_does_not_keep_the_board_streams_empty_detections(monkeypatch, tmp_path):
+    """#608: with the ball head on, camd's board stream still sends empty detections (~15 a second); they are not the ball's misses, so the tape holds
+    none of them (counted in meta), while a detection with corners is still a frame."""
+    s = _stream(_Judge((0.0,) * 6))
+    host, mach, rec = _recording(monkeypatch, tmp_path)
+    rec.attach(host, cast(Any, mach), cast(Any, _Runner()), camera=s)
+    host.tick(1000.0, SimpleNamespace(t=np.zeros(6), q=np.zeros(6)))
+    s.submit(_det(1, 2.0, ids=[]))
+    s.collect()
+    assert rec.cam_frames == 1  # (no ball head yet: an empty board detection is a frame, as ever)
+    host.frame(SimpleNamespace(ready=1002.5, px=np.array([320.0, 240.0]), t=1002.48))  # a ball head's frame, through the host's own path
+    s.submit(_det(2, 2.6, ids=[]))
+    s.submit(_det(3, 2.7, ids=[3, 4]))
+    s.collect()
+    rec.detach()
+    assert rec.cam_frames == 2 and rec.meta["camera_empty_skipped"] == 1
+    assert [px is None for px in rec.run().frame_px] == [True, False, False]  # the early empty, the ball's frame, the board's corners
+
+
 def test_a_poor_fit_is_a_frame_without_a_pose(monkeypatch, tmp_path):
     s = _stream(_Judge((0.0,) * 6, rms_px=3.0))
     host, mach, rec = _recording(monkeypatch, tmp_path)

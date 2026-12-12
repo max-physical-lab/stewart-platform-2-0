@@ -151,7 +151,11 @@ class ServedRecording:
         px = pad(ids, np.asarray(d["px"], float).reshape(-1, 2), N_IDS) if len(ids) else None
         pose = None if d["pose"] is None else np.asarray(d["pose"], float)
         with self._tee_lock:
-            if self.cam_frames >= CAM_MAX:
+            if (
+                px is None and self._tap.ball_head
+            ):  # the ball head owns the run's frames: the board stream's empty detections (~15 a second) are not its misses (#608)
+                self.meta["camera_empty_skipped"] = self.meta.get("camera_empty_skipped", 0) + 1
+            elif self.cam_frames >= CAM_MAX:
                 self.meta["camera_dropped"] = self.meta.get("camera_dropped", 0) + 1
             else:
                 self.cam_frames += 1

@@ -30,7 +30,8 @@ REST, FAR, HOLD = 20.0, 30.0, 0.3  # mm, mm, s
 
 def ball_frames(run: RunLog, tau: float) -> np.ndarray:
     """The indices of the ball head's frames. The tape also holds the board stream's empty detections (REAL, nothing to see while the
-    camera runs its ball profile): exactly those arrive `tau` after their exposure (host/served/realrecord.py cam_tap)."""
+    camera runs its ball profile) in tapes made before #608 (since then cam_tap keeps none once the ball head is on): exactly those arrive `tau` after
+    their exposure (host/served/realrecord.py cam_tap)."""
     late = run.frame_t - np.asarray(run.frame_truth_t, float)
     return np.array([i for i, px in enumerate(run.frame_px) if px is not None or abs(late[i] - tau) > 1e-5], int)
 

@@ -272,6 +272,9 @@ class Recorder:
         self._t, self._theta = Floats(), Floats()  # per tick: host s, the clock fit's theta
         self._cols = {k: Floats() for k in ("sent", "setpoint", "stamp", "read_q")}  # per tick, six each (see run)
         self.frames = Frames()  # per camera frame: arrival, exposure, pixels, plate pose (host/tapes/columns.py)
+        self.ball_head = (
+            False  # the host's own frames carried a ball (not the board's corners) in this run: the ball head is on (host/served/realrecord.py cam_tap)
+        )
 
     def ticks(self) -> int:
         return len(self._t.a)
@@ -301,6 +304,7 @@ class Recorder:
                 px = None if marks is None else pad(f.ids, marks)
             else:
                 px = marks if marks is not None else (None if f.px is None else np.asarray(f.px)[None])
+                self.ball_head = self.ball_head or not isinstance(f, MarkFrame)
             self.frames.add(f.ready, px, f.t, None)
             return frame(f)
 
