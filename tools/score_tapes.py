@@ -153,7 +153,9 @@ def ball_table(rows: list[dict]) -> str:
             continue
         settle = "-" if b["settle_s"] is None else f"{b['settle_s']:.2f}"
         refused = f"{b['untracked_s']:.2f}" if "untracked_s" in b else "-"  # (a score kept before #667 did not split it off `unseen_s`)
-        lines.append(f"{r['name'][:27]:<28}{b['track_mm']['max']:>10.1f}{b['track_mm']['rms']:>8.1f}{settle:>10}{b['held_s']:>8.2f}{b['unseen_s']:>10.2f}{refused:>13}")
+        lines.append(
+            f"{r['name'][:27]:<28}{b['track_mm']['max']:>10.1f}{b['track_mm']['rms']:>8.1f}{settle:>10}{b['held_s']:>8.2f}{b['unseen_s']:>10.2f}{refused:>13}"
+        )
     return "\n".join(lines)
 
 
