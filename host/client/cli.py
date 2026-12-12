@@ -307,17 +307,19 @@ def _move(x: Ctx) -> object:
     if rig_kind_of(x.c.hello()) == "crank-level":  # (no plan comes back: the engine's note does)
         return {"note": x.c.move_legs(x.msg)}
     dry = x.msg.get("dry") is True  # (no --speed: the server's own default, MOVE_SPEED)
+    t_cmd = x.c.frame()["t"]  # (host time of the command: the score's start)
     plan = x.c.move(x.msg["target"], x.msg.get("speed", MOVE_SPEED["platform"]), dry, x.timeout)
     if dry or not x.wait:
         return plan
-    return _arrived({**plan, **x.c.finish_move(plan, x.msg["target"], x.timeout)}, "the move")
+    return _arrived({**plan, **x.c.finish_move(plan, x.msg["target"], x.timeout, t_cmd)}, "the move")
 
 
 def _stream(x: Ctx) -> object:
+    t_cmd = x.c.frame()["t"]
     x.c.command(x.msg)
     if rig_kind_of(x.c.hello()) != "platform":  # (the crank-level rig answers in its note, as its move does)
         return {"note": str(x.c.frame(fresh=True).get("legs", {}).get("note", ""))}
-    return _arrived(x.c.follow_stream(x.msg["target"], x.timeout), "the stream")
+    return _arrived(x.c.follow_stream(x.msg["target"], x.timeout, t_cmd), "the stream")
 
 
 def _park(x: Ctx) -> object:

@@ -18,6 +18,7 @@ import json
 import re
 import threading
 import time
+from collections import deque
 from collections.abc import Callable
 from typing import Any
 
@@ -28,9 +29,11 @@ import aiohttp
 
 from core import paths
 from host.session.policy import CERTIFY_S
+from host.base import tracking  # the one score of a motion (host/base/tracking.py)
 from host.base.refused import Refused  # the one refusal (host/base/refused.py)
 
 RENEW = 1.0  # s between claims that keep the lease, when the hello does not say (hello.leaseRenewS)
+TRACE = 4000  # frames kept for scoring (~2 min at the hub's ~30 a second: a motion is certified to take less)
 KEEPALIVE = 1.0  # s between this client's unsolicited pongs: the hub counts any received frame as a sign of life (aiohttp: a received
 # chunk resets its ping timer and cancels the pending pong deadline), and ignores a pong (no reply). The hub pings after 10 s of silence
 # (hwc.serve.app.HEARTBEAT), so 1 s is a tenth of that: a live client is never pinged, and a relayed link's late pong never closes it
@@ -38,7 +41,6 @@ START = (
     2 * CERTIFY_S + 15.0
 )  # s a script's start may go without a word from the server (its certifications' progress stirs the wait: the server refuses a start whose worker is silent CERTIFY_S)
 SETTLE = 0.7  # s a command waits for a refusal when nothing else says it went (a power action's REPLY_TIMEOUT is 0.5)
-MOVE_TOL_MM, MOVE_TOL_DEG = 1.0, 0.5  # a move that ends farther than this from its target is `short` (finish_move); the machine's tracking is far inside it
 EXPECT = {"enable": "on", "stop": "stopped"}  # the machine state a power action ends in (host/link/wire.py STATES)
 
 
@@ -65,6 +67,7 @@ class Client:
         self.fatal: str | None = None
         self.lost: str | None = None  # why the lease is gone (renewal refused), once it is
         self._frame: dict | None = None
+        self.trace: deque = deque(maxlen=TRACE)  # (t, pose, setpoint) of the frames that came: what a motion is scored on
         self._session: Any = None  # the aiohttp session, opened by connect
         self._ws: Any = None  # the websocket, opened by connect
         self._seq = 0
@@ -120,6 +123,11 @@ class Client:
                 self._closed = True
                 self._cv.notify_all()
 
+    def _kept(self, m: dict) -> None:
+        """A frame of the platform's pose and setpoint joins the trace a motion is scored on (host/base/tracking.py)."""
+        if (h := m.get("host")) and h.get("pose") is not None and h.get("setpoint") is not None:
+            self.trace.append((m["t"], h["pose"], h["setpoint"]))
+
     def hear(self, m: dict) -> None:
         with self._cv:
             kind = m.get("type")
@@ -128,6 +136,7 @@ class Client:
                 self.hello_msg, self.you = m, m.get("you")
             elif kind == "frame":
                 self._frame, self._seq = m, self._seq + 1
+                self._kept(m)
             elif kind == "refused":
                 self._refused.append(m)
             elif kind == "recorded":
@@ -276,11 +285,19 @@ class Client:
         )
         return self.planned[mark]
 
-    def finish_move(self, plan: dict, target, timeout: float = START) -> dict:
+    def finish_move(self, plan: dict, target, timeout: float = START, t_cmd: float | None = None) -> dict:
         """What a move did, after `move` returned its plan (see `_arrival`): it ends when the host's move key goes null, `plan.T` s plus `timeout`."""
-        return self._arrival(lambda f: f["host"]["move"] is not None, lambda f: f["host"]["move"] is None, float(plan["T"]) + timeout, target, "the move")
+        return self._arrival(
+            lambda f: f["host"]["move"] is not None,
+            lambda f: f["host"]["move"] is None,
+            float(plan["T"]) + timeout,
+            target,
+            "the move",
+            t_cmd,
+            float(plan["T"]),
+        )
 
-    def follow_stream(self, target, timeout: float = START) -> dict:
+    def follow_stream(self, target, timeout: float = START, t_cmd: float | None = None) -> dict:
         """What a stream target did, after `stream` was sent: the filter is on its way (host.stream.moving) until the plate has arrived at what the walk
         certified; a target past the stream's budget is stopped short, and `why` says where (`limit`)."""
         return self._arrival(
@@ -289,24 +306,37 @@ class Client:
             timeout,
             target,
             "the stream",
+            t_cmd,
         )
 
-    def _arrival(self, began: Callable[[dict], bool], ended: Callable[[dict], bool], limit: float, target, what: str) -> dict:
-        """Wait for a motion's end and say where the plate stands against `target` (mm, deg): {outcome: done | short, secs, pose, error: {mm, deg}, why}.
-        `began` is the frame that shows it under way (a motion shorter than a frame never shows, and `ended` ends the wait); `short` is farther than
-        MOVE_TOL from the target, and `why` the fault, loss, cancel or limit the frames say (host/client/digest.py)."""
-        t0 = self.frame()["t"]
+    def _arrival(
+        self,
+        began: Callable[[dict], bool],
+        ended: Callable[[dict], bool],
+        limit: float,
+        target,
+        what: str,
+        t_cmd: float | None = None,
+        planned_s: float | None = None,
+    ) -> dict:
+        """Wait for a motion's end and say where the plate stands against `target` (mm, deg): {outcome: done | short, pose, score, why}. `score` is
+        host/base/tracking.py's, over the frames from `t_cmd` (the host time the command went out: `self.frame()["t"]` before it was sent).
+        `began` is the frame that shows it under way (a motion shorter than a frame never shows, and `ended` ends the wait); `short` is farther
+        than the tolerance from the target, and `why` the fault, loss, cancel or limit the frames say (host/client/digest.py)."""
+        t_cmd = self.frame()["t"] if t_cmd is None else t_cmd
         self.wait_for(began, 1.5)
         if not self.wait_for(ended, limit):
             raise TimeoutError(f"{what} did not end within {limit:g} s (the frames' host block says how far it got)")
         f = self.frame(fresh=True)
-        pose, goal = np.asarray(f["host"]["pose"], float), np.asarray(target, float)
-        err = {"mm": round(float(np.linalg.norm(pose[:3] - goal[:3])), 3), "deg": round(float(np.abs(pose[3:] - goal[3:]).max()), 3)}
+        pose = np.asarray(f["host"]["pose"], float)
+        mm, deg = tracking.residual(pose, target)
+        with self._cv:
+            rows = list(self.trace)
+        score = tracking.score([r[0] for r in rows], [r[1] for r in rows], [r[2] for r in rows], target, t_cmd, planned_s)
         out: dict = {
-            "outcome": "done" if err["mm"] <= MOVE_TOL_MM and err["deg"] <= MOVE_TOL_DEG else "short",
-            "secs": round(f["t"] - t0, 3),
+            "outcome": "done" if mm <= tracking.MOVE_TOL_MM and deg <= tracking.MOVE_TOL_DEG else "short",
             "pose": [round(float(x), 3) for x in pose],
-            "error": err,
+            "score": score,
         }
         if out["outcome"] == "short":
             h = f["host"]

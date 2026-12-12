@@ -1,6 +1,7 @@
 """host/client/digest.py and host/client/envelope.py: what an agent reads at the end of every command (one document, one digest, an exit code that says how it ended)."""
 
 import json
+import threading
 from typing import cast
 
 import pytest
@@ -72,6 +73,8 @@ class _Moved:
             "t": 5.0,
             "host": {"move": None, "pose": pose, "lost": None, "cancelled": None, "power": {"state": "fault" if fault else "on", "fault": fault}},
         }
+        self.trace = [(4.5 + 0.1 * i, pose, pose) for i in range(6)]  # (the frames that came: the plate stood where it ends)
+        self._cv = threading.Condition()
 
     def frame(self, fresh=False, timeout=5.0):
         return self.f
@@ -84,24 +87,11 @@ class _Moved:
 
 
 def test_a_move_that_stops_short_says_so_and_why():
-    done = _Moved([0, 0, 10.0, 0, 0, 0]).finish_move({"T": 1.0}, [0, 0, 10, 0, 0, 0])
-    assert done["outcome"] == "done" and done["error"] == {"mm": 0.0, "deg": 0.0}
-    short = _Moved([0, 0, 7.0, 0, 0, 0], fault="stall trip (0x9D)").finish_move({"T": 1.0}, [0, 0, 10, 0, 0, 0])
-    assert short["outcome"] == "short" and short["error"]["mm"] == 3.0 and short["why"] == "stall trip (0x9D)"
-
-
-def test_a_run_summary_says_how_far_the_plate_was_from_its_setpoint():
-    from host.base.tracking import summary
-
-    assert summary([0.0], [[0] * 6], [[0] * 6]) is None  # (one sample says nothing)
-    t = [1.0, 1.5, 2.0]
-    pose = [[0] * 6, [3, 4, 0, 0, 0, 0.2], [0] * 6]
-    s = summary(t, pose, [[0] * 6] * 3)
-    assert s is not None and s["secs"] == 1.0 and s["samples"] == 3
-    assert s["track_mm"]["max"] == 5.0 and s["track_deg"]["max"] == 0.2
-    assert s["track_mm"]["rms"] == round((25 / 3) ** 0.5, 3)
-    inside = summary(t, pose, [[0] * 6] * 3, 1.5, 2.0)  # (only the samples inside the window: the script's own stretch)
-    assert inside is not None and inside["samples"] == 2 and inside["secs"] == 0.5
+    done = _Moved([0, 0, 10.0, 0, 0, 0]).finish_move({"T": 1.0}, [0, 0, 10, 0, 0, 0], t_cmd=4.5)
+    assert done["outcome"] == "done" and done["score"]["final_mm"] == 0.0 and done["score"]["samples"] == 6
+    short = _Moved([0, 0, 7.0, 0, 0, 0], fault="stall trip (0x9D)").finish_move({"T": 1.0}, [0, 0, 10, 0, 0, 0], t_cmd=4.5)
+    assert short["outcome"] == "short" and short["score"]["final_mm"] == 3.0 and short["why"] == "stall trip (0x9D)"
+    assert short["score"]["settle_s"] is None and short["score"]["late_s"] is None  # (never settled at the target: said so, not estimated)
 
 
 def test_a_refused_routine_names_the_home_pose_and_move_takes_home_for_a_target():

@@ -1,24 +1,77 @@
-"""How far a plate was from the setpoint it was told over a stretch of a run: the one number an agent reads for "did it do what I commanded"
-(`meta.tracking` of a script's recording, written once at its export by host/served/tape_export.py; the CLI's `run` and `runs list` only read it)."""
+"""The one score of a motion: what the plate was told against what it did (a `move`, a `stream`, a script's run; the CLI's `result.score`, and
+`meta.tracking` of a recording, written once at its export by host/served/tape_export.py). Poses are [x y z roll pitch yaw], mm and deg.
+
+Fields, one name and one unit each, present only when measured (a motion with fewer than two samples is `{"measured": false, "why"}`):
+  secs        length of the window, s (from the command, `t_cmd`, to the last sample)
+  samples     how many samples the numbers rest on (the CLI's are the hub's frames, ~30 a second: its resolution; a recording's are 200 a second)
+  track_mm    {max, rms} of the plate's distance from the setpoint the host was commanding each tick, translation
+  track_deg   the same for rotation (the largest of roll, pitch, yaw)
+  and, with a `target` (the pose the motion was to end at):
+  final_mm, final_deg   where the last sample stands from the target
+  reach_s     s from the command until the plate was first within the tolerance of the target (null: it never was)
+  settle_s    s from the command until it was within it and stayed (null: it had not settled by the last sample)
+  tol         {mm, deg}: the tolerance reach_s and settle_s are judged by (MOVE_TOL_MM, MOVE_TOL_DEG)
+  late_s      settle_s less `planned_s` (a move's own T): how much slower than planned (null without a plan or a settle)"""
 
 from __future__ import annotations
 
 import numpy as np
 
+MOVE_TOL_MM, MOVE_TOL_DEG = 1.0, 0.5  # a motion that ends farther than this from its target is `short`; the machine's tracking is far inside it
 
-def summary(t, pose, setpoint, start: float | None = None, end: float | None = None) -> dict | None:
-    """From the samples with t in [start, end] (the whole run when None): their length in seconds and count, and the distance from the setpoint,
-    translation (mm, the norm of x y z) and rotation (deg, the largest of roll pitch yaw): the worst and the rms. None with fewer than two samples."""
-    t = np.asarray(t, float)
-    keep = np.ones(len(t), bool) if start is None or end is None else (t >= start) & (t <= end)
-    if keep.sum() < 2:
-        return None
-    d = np.asarray(pose, float)[keep] - np.asarray(setpoint, float)[keep]
-    mm, deg = np.linalg.norm(d[:, :3], axis=1), np.abs(d[:, 3:]).max(axis=1)
-    ts = t[keep]
+
+def residual(pose, goal) -> tuple[float, float]:
+    """(mm, deg) between two poses: the translation's norm, the rotation's largest axis."""
+    d = np.asarray(pose, float) - np.asarray(goal, float)
+    return float(np.linalg.norm(d[..., :3], axis=-1).max() if d.ndim > 1 else np.linalg.norm(d[:3])), float(np.abs(d[..., 3:]).max())
+
+
+def _stat(x: np.ndarray) -> dict:
+    return {"max": round(float(x.max()), 3), "rms": round(float(np.sqrt((x**2).mean())), 3)}
+
+
+def _arrival(ts: np.ndarray, p: np.ndarray, target, lo: float, planned_s: float | None) -> dict:
+    """The score's fields about the target: where the last sample stands, when the plate first came within the tolerance, when it did and stayed."""
+    g = np.asarray(target, float)
+    mm, deg = np.linalg.norm(p[:, :3] - g[:3], axis=1), np.abs(p[:, 3:] - g[3:]).max(axis=1)
+    inside = (mm <= MOVE_TOL_MM) & (deg <= MOVE_TOL_DEG)
+    outside = np.flatnonzero(~inside)
+    first = int(inside.argmax()) if inside.any() else None
+    settled = int(outside[-1]) + 1 if len(outside) and inside[-1] else (0 if inside[-1] else None)  # (None: the last sample is out of it)
+    settle = None if settled is None else round(float(ts[settled] - lo), 3)
     return {
-        "secs": round(float(ts[-1] - ts[0]), 3),
-        "samples": int(keep.sum()),
-        "track_mm": {"max": round(float(mm.max()), 3), "rms": round(float(np.sqrt((mm**2).mean())), 3)},
-        "track_deg": {"max": round(float(deg.max()), 3), "rms": round(float(np.sqrt((deg**2).mean())), 3)},
+        "tol": {"mm": MOVE_TOL_MM, "deg": MOVE_TOL_DEG},
+        "final_mm": round(float(mm[-1]), 3),
+        "final_deg": round(float(deg[-1]), 3),
+        "reach_s": None if first is None else round(float(ts[first] - lo), 3),
+        "settle_s": settle,
+        "late_s": None if settle is None or planned_s is None else round(settle - float(planned_s), 3),
     }
+
+
+def score(
+    t,
+    pose,
+    setpoint,
+    target=None,
+    t_cmd: float | None = None,
+    planned_s: float | None = None,
+    start: float | None = None,
+    end: float | None = None,
+) -> dict:
+    """The score of the samples (t s, pose, setpoint) taken from `t_cmd` (the first sample when None), or only those with t in [start, end] (a script's
+    stretch of its recording): see the module's fields. `target`: the pose the motion was to end at (none: a script has no one end)."""
+    t = np.asarray(t, float)
+    lo = (t[0] if len(t) else 0.0) if t_cmd is None else t_cmd
+    keep = t >= lo if start is None or end is None else (t >= start) & (t <= end)
+    if keep.sum() < 2:
+        return {"measured": False, "why": "fewer than two samples of the plate's pose and setpoint came while it moved"}
+    ts, p, s = t[keep], np.asarray(pose, float)[keep], np.asarray(setpoint, float)[keep]
+    d = p - s
+    out: dict = {
+        "secs": round(float(ts[-1] - (lo if start is None else start)), 3),
+        "samples": int(keep.sum()),
+        "track_mm": _stat(np.linalg.norm(d[:, :3], axis=1)),
+        "track_deg": _stat(np.abs(d[:, 3:]).max(axis=1)),
+    }
+    return out if target is None else {**out, **_arrival(ts, p, target, lo, planned_s)}

@@ -273,7 +273,7 @@ def script_document(rig: dict, run, trim, name: str, label: str, meta: dict, sen
     _put_reads(doc, run, idx, trim)
     window = (doc["meta"].get("script_t"), doc["meta"].get("script_T"))  # (the script's own stretch of the run, not the way home before it)
     start, end = (None, None) if None in window else (window[0], window[0] + window[1])
-    doc["meta"]["tracking"] = tracking.summary(doc["t"], pose, sp, start, end)
+    doc["meta"]["tracking"] = tracking.score(doc["t"], pose, sp, start=start, end=end)
     if sent is not None:
         st, sq = sent.arrays()
         if len(st) == len(run.tick_t) and np.array_equal(st, run.tick_t):

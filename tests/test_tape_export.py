@@ -210,11 +210,11 @@ def test_a_tape_without_meta_exports_the_meta_the_pre_meta_exporter_gave(tmp_pat
     res = tape_export.export(p, tmp_path / "runs")
     doc = json.loads(Path(res["path"]).read_text())
     m = doc["meta"]
-    from host.base.tracking import summary
+    from host.base.tracking import score
 
     # the tracking is the summary of the document's own samples (a reader of the file gets the same number: #633), and the export says it too
     assert (
-        m.pop("tracking") == res["tracking"] == summary(doc["t"], [b["pose"] for b in doc["base"]], doc["extra"]["setpoint"])
+        m.pop("tracking") == res["tracking"] == score(doc["t"], [b["pose"] for b in doc["base"]], doc["extra"]["setpoint"])
     )  # (no script_T in this old header: the whole run)
     assert m == {
         "calibration_sha": "cafe",

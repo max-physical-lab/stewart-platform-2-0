@@ -1,0 +1,52 @@
+"""host/base/tracking.py: the one score of a motion (what it was told against what it did), by hand-made series."""
+
+from host.base import tracking
+
+HOME = [0.0] * 6
+
+
+def _z(*z):
+    return [[0, 0, v, 0, 0, 0] for v in z]
+
+
+def test_a_plate_that_arrives_and_stays_has_reach_settle_and_lateness():
+    t = [i / 10 for i in range(11)]  # 0 .. 1 s, a sample every 0.1 s
+    pose = _z(*[min(10.0, 20 * x) for x in t])  # 20 mm/s up to the target, there from 0.5 s
+    s = tracking.score(t, pose, pose, target=[0, 0, 10, 0, 0, 0], t_cmd=0.0, planned_s=0.4)
+    assert s["reach_s"] == 0.5 and s["settle_s"] == 0.5  # (0.4 s is 8 mm: 2 mm off; 0.5 s is on it)
+    assert s["late_s"] == 0.1 and s["final_mm"] == 0.0 and s["secs"] == 1.0 and s["samples"] == 11
+    assert s["tol"] == {"mm": tracking.MOVE_TOL_MM, "deg": tracking.MOVE_TOL_DEG}
+
+
+def test_an_overshoot_reaches_early_and_settles_late():
+    t = [i / 10 for i in range(11)]
+    pose = _z(0, 2, 4, 6, 8, 10, 12, 11.5, 10.5, 10, 10)  # on the target at 0.5 s, out again at 0.6 s, back inside at 0.8 s
+    s = tracking.score(t, pose, pose, target=[0, 0, 10, 0, 0, 0], t_cmd=0.0)
+    assert s["reach_s"] == 0.5 and s["settle_s"] == 0.8  # (8 mm is 2 mm off; the 1 mm band is first entered at 0.5 s)
+    assert s["late_s"] is None  # (no plan to be late against)
+
+
+def test_a_plate_that_never_settles_says_none_not_a_guess():
+    t = [0.0, 0.1, 0.2, 0.3]
+    s = tracking.score(t, _z(0, 3, 6, 7), _z(0, 3, 6, 7), target=[0, 0, 10, 0, 0, 0], t_cmd=0.0, planned_s=0.3)
+    assert s["final_mm"] == 3.0 and s["reach_s"] is None and s["settle_s"] is None and s["late_s"] is None
+
+
+def test_the_tracking_error_is_to_the_setpoint_and_a_script_has_no_target():
+    t = [1.0, 1.5, 2.0]
+    pose = [[0] * 6, [3, 4, 0, 0, 0, 0.2], [0] * 6]
+    s = tracking.score(t, pose, [[0] * 6] * 3)
+    assert s["secs"] == 1.0 and s["samples"] == 3 and "final_mm" not in s
+    assert s["track_mm"]["max"] == 5.0 and s["track_deg"]["max"] == 0.2
+    assert s["track_mm"]["rms"] == round((25 / 3) ** 0.5, 3)
+    inside = tracking.score(t, pose, [[0] * 6] * 3, start=1.5, end=2.0)  # (a script's own stretch of its recording)
+    assert inside["samples"] == 2 and inside["secs"] == 0.5
+
+
+def test_samples_before_the_command_are_not_the_motion_and_no_samples_is_said_so():
+    t = [0.0, 1.0, 2.0, 3.0]
+    pose = _z(50, 50, 10, 10)
+    s = tracking.score(t, pose, pose, target=[0, 0, 10, 0, 0, 0], t_cmd=2.0)
+    assert s["samples"] == 2 and s["reach_s"] == 0.0 and s["settle_s"] == 0.0  # (it stood there when told)
+    none = tracking.score([5.0], _z(1), _z(1))
+    assert none["measured"] is False and "fewer than two" in none["why"]
