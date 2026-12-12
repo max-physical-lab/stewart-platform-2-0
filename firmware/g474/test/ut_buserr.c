@@ -1,6 +1,7 @@
 /* Bus-off and a stuck TX frame (firmware/g474/core/fw_buserr.c): the Python model's buses never fail, so this is C-only. */
 #include <string.h>
 
+#include "fw_log.h"
 #include "ut.h"
 #include "ut_world.h"
 
@@ -71,7 +72,32 @@ static void a_full_table_of_timed_steps_is_a_fault_not_a_step_forgotten(void) {
     CHECK(w.f.state == FW_FAULT && strstr(w.f.fault, "the timed-step table is full") != NULL);
 }
 
+/* #632: a bus with no ACK raises a protocol error per retransmission (thousands a second a bus by the bit times, both buses at once): the line said for them is bounded by the gate,
+ * whatever the rate, and a quiet bus gets its next line at once. (The interrupt itself cannot run on the host: this pins the bound the port's callback uses.) */
+static void an_error_storm_on_both_buses_says_a_bounded_number_of_lines(void) {
+    const uint64_t gap = 1000000U; /* 100 ms of the 10 MHz tick */
+    for (int rate = 1000; rate <= 100000; rate *= 10) {
+        fw_gate g[2] = {{0}, {0}};
+        int said[2] = {0, 0}, events = 0;
+        uint64_t step = 10000000U / (uint64_t)rate; /* ticks between events on a bus */
+        for (uint64_t t = 1; t < 5 * 10000000U; t += step) { /* 5 s */
+            for (int k = 0; k < 2; k++) {
+                said[k] += fw_gate_pass(&g[k], t, gap);
+                events++;
+            }
+        }
+        CHECK(events >= 10000 || rate < 10000); /* (the storm was real: the lines are far fewer than the events) */
+        CHECK(said[0] <= 51 && said[1] <= 51 && said[0] >= 49 && said[1] >= 49); /* one per 100 ms, 5 s */
+    }
+    fw_gate g = {0};
+    CHECK(fw_gate_pass(&g, 5, 1000) && !fw_gate_pass(&g, 6, 1000) && !fw_gate_pass(&g, 1004, 1000) && fw_gate_pass(&g, 1005, 1000)); /* the first at once, then a gap */
+    CHECK(fw_gate_pass(&g, 7000, 1000)); /* a quiet bus: the next at once */
+    fw_gate back = {0};
+    CHECK(fw_gate_pass(&back, 5000000, 1000) && fw_gate_pass(&back, 100, 1000)); /* a clock that went back by more than a gap does not hold the gate shut */
+}
+
 void ut_buserr(void) {
+    an_error_storm_on_both_buses_says_a_bounded_number_of_lines();
     a_lost_stop_goes_again_a_lost_zero_is_a_fault_the_rest_is_checked_elsewhere();
     a_full_table_of_timed_steps_is_a_fault_not_a_step_forgotten();
     one_bus_off_quiets_the_bus_only();

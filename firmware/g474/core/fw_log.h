@@ -16,8 +16,18 @@
  * Each returns the length written (snprintf: truncated to `n`). */
 #ifndef FW_LOG_H
 #define FW_LOG_H
+#include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
+
+/* A bound on the work a per-event line costs. An FDCAN with no ACK on its bus (the drives' supply gone) retransmits its frame for ever and raises an
+ * arbitration-phase protocol error each time (by the bit times, thousands a second a bus, not measured on the board; the counters stop at tec 128): a line formatted, queued and traced per event
+ * takes the core's time from the main loop (#632). The counters still count every event (the S line says them once a second); the line is said at
+ * most once a `gap` of timer ticks. `next`: the tick from which the next line may be said (0: the first one passes). */
+typedef struct {
+    uint64_t next;
+} fw_gate;
+bool fw_gate_pass(fw_gate *g, uint64_t now, uint64_t gap);
 
 int fw_log_alert(char *out, size_t n, int bus, uint32_t alerts, int64_t t_us, int64_t tx_us, int64_t rx_us, int outstanding);
 int fw_log_giveup(char *out, size_t n, int bus, double t, int count);

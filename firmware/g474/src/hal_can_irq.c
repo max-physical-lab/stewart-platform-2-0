@@ -85,12 +85,16 @@ void HAL_FDCAN_ErrorStatusCallback(FDCAN_HandleTypeDef *h, uint32_t its) {
 /* protocol errors (the HAL calls this on every interrupt until ErrorCode is cleared): a frame collision or a bit error
  * in the arbitration phase is the same-id collision C2 exists to prevent, so it is a line of its own */
 void HAL_FDCAN_ErrorCallback(FDCAN_HandleTypeDef *h) {
+    static fw_gate said[CAN_N]; /* a bus with no ACK raises this per retransmission, thousands a second by the bit times (#632, not measured): the counters count them all, the line and the trace are bounded */
     int k = bus_of(h);
     hbus *b = &g_can[k];
     uint32_t code = h->ErrorCode;
     h->ErrorCode = HAL_FDCAN_ERROR_NONE;
+    if (code & HAL_FDCAN_ERROR_PROTOCOL_ARBT) b->arb_lost++;
+    if (code & FDCAN_IR_PED) b->proto_errs++;
+    if (!(code & (HAL_FDCAN_ERROR_PROTOCOL_ARBT | FDCAN_IR_PED)) || !fw_gate_pass(&said[k], hal_ticks(), BOARD_TICK_HZ / 10U)) return;
 #ifdef HAL_TRACE
-    if (code & (HAL_FDCAN_ERROR_PROTOCOL_ARBT | FDCAN_IR_PED)) {
+    {
         FDCAN_ErrorCountersTypeDef ec;
         FDCAN_ProtocolStatusTypeDef ps;
         HAL_FDCAN_GetErrorCounters(h, &ec);
@@ -99,14 +103,10 @@ void HAL_FDCAN_ErrorCallback(FDCAN_HandleTypeDef *h) {
         hal_trace(k, 'E', ps.LastErrorCode, 3, d, (uint32_t)hal_ticks());
     }
 #endif
-    if (code & HAL_FDCAN_ERROR_PROTOCOL_ARBT) b->arb_lost++;
-    if (code & FDCAN_IR_PED) b->proto_errs++;
-    if (code & (HAL_FDCAN_ERROR_PROTOCOL_ARBT | FDCAN_IR_PED)) {
-        char line[96];
-        fw_log_alert(line, sizeof line, k, code, (int64_t)(hal_ticks() / (BOARD_TICK_HZ / 1000000U)),
-                     (int64_t)(b->last_tx / (BOARD_TICK_HZ / 1000000U)), (int64_t)(b->last_rx / (BOARD_TICK_HZ / 1000000U)), hal_outstanding(k));
-        say(line);
-    }
+    char line[96];
+    fw_log_alert(line, sizeof line, k, code, (int64_t)(hal_ticks() / (BOARD_TICK_HZ / 1000000U)),
+                 (int64_t)(b->last_tx / (BOARD_TICK_HZ / 1000000U)), (int64_t)(b->last_rx / (BOARD_TICK_HZ / 1000000U)), hal_outstanding(k));
+    say(line);
 }
 
 /* once a wake (800 Hz): stuck TX frames; once a second: the S lines */

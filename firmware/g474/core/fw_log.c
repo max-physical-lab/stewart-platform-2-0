@@ -48,3 +48,9 @@ int fw_log_up(char *out, size_t n, int leg, double heard_s, double en_s, double 
 int fw_log_turn(char *out, size_t n, int leg, int turn, int window) {
     return snprintf(out, n, "T %d %d %d\n", leg, turn, window);
 }
+
+bool fw_gate_pass(fw_gate *g, uint64_t now, uint64_t gap) {
+    if (now < g->next && g->next - now <= gap) return false; /* (a clock that went back by more than a gap: the gate lets go, it does not hold for ever) */
+    g->next = now + gap;
+    return true;
+}
