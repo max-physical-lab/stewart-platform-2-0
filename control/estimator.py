@@ -39,18 +39,14 @@ _TIME = itemgetter(0)
 @dataclass(frozen=True)
 class KFSpec:
     meas_mm: float = 0.5  # position noise per axis: pixels + the host's pose belief
-    accel: float = 1000.0  # mm/s^1.5 (√PSD), unmodeled white acceleration: velocity σ grows 1 m/s per √s
-    bias_walk: float = 50.0  # mm/s² per √s, how fast the bias may drift
+    accel: float = 30.0  # mm/s^1.5 (√PSD), unmodeled white acceleration: low, so camera noise does not read as velocity
+    bias_walk: float = 500.0  # mm/s² per √s, how fast the bias may drift: fast, it is the loop's integral action (a push, a
+    #   level error, friction and a steady load go there; control/balancer.py)
     v0: float = 500.0  # mm/s, initial velocity uncertainty
     b0: float = 300.0  # mm/s², initial bias uncertainty (~2.4° of level error)
     adapt: float = 0.02  # per frame: how fast the measurement noise follows what four successive frames show (≥ meas_mm; 0: fixed)
     adapt_scale: float = 2.0  # × the σ the frames show that the gain is told: the loop wants more smoothing than the noise alone
     #   (noise 2–4 px: 20 % of the Monte Carlo settles with meas_mm alone, 99 % at 2×, 100 % at 3×; nominal unchanged at 2×)
-    load_min: float = 300.0  # mm/s²: a load the frames show held constant over load_t s, this much beyond the bias, is the
-    #   balancer's at once (control/load.py; 0: off). Wind limit 0.476 → 1.23 m/s² golf, 1.04 pingpong; the Monte Carlo
-    #   trial for trial the same (its pushes end, its level errors stay below it: docs/balance-limits.md)
-    load_t: float = 1.0  # s: how long a load must hold to be taken as one that stays (MC pushes last ≤ 0.8 s)
-    load_res: float = 0.3  # mm: what a window's quadratic may miss beyond the frames' noise (the input model's own error)
 
 
 def ball_accel(pose, k: float) -> np.ndarray:

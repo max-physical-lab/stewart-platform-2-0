@@ -6,7 +6,7 @@ geometry on the real machine, host/session/host.py use_ik; a backlash is the tri
 with w = ȧ (the law's input) and J_i = ∂q_i/∂a,
 H_i = ∂²q_i/∂a²,
     q̇_i = J_i·w,    q̈_i = J_i·ẇ + wᵀ·H_i·w.
-The law holds |w| ≤ w_cap and |ẇ| ≤ dw (2-norms, control/ctlkernel.py step; ẇ as the guard reads it, its step's Δw over the guard's
+The law holds |w| ≤ w_cap and |ẇ| ≤ dw (2-norms, control/balancer.py; ẇ as the guard reads it, its step's Δw over the guard's
 Δt), so per leg |q̈_i| ≤ ‖J_i‖·dw + ‖H_i‖₂·w_cap² and |q̇_i| ≤ ‖J_i‖·w_cap: the induced norms, so no direction of w is an exception.
 Over the law's whole cone (|a| ≤ a_cap) that is
     dw_crank = (A − H·w_cap²) / J,    J = max_i,a ‖J_i‖,  H = max_i,a ‖H_i‖₂,

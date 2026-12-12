@@ -154,13 +154,14 @@ def run(
     cap = tilt_cap(p, nominal)
     control = replace(control, tilt_max=control.tilt_max if cap is None else min(control.tilt_max, cap))  # certified at home, per ball
     camera = replace(CameraSpec() if camera is None else camera, stamp=pt.stamp_ms * 1e-3)
-    law = Balancer(nominal.k, pivot(p), control) if policy is None else policy(nominal, p, control)
+    tau = lag(ball, servo, j0)
+    law = Balancer(nominal.k, pivot(p), control, lag=tau) if policy is None else policy(nominal, p, control)
     trial = Trial(
         p,
         law,
         camera=camera,
         kf=kf,
-        lag=lag(ball, servo, j0),
+        lag=tau,
         seed=seed,
         level=tuple(case.get("level", (0.0, 0.0))),
         base=tuple(p.home),

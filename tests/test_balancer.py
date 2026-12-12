@@ -1,26 +1,65 @@
-"""control/balancer.py Balancer: the integral's dwell gate (the law itself: control/ctlkernel.py)."""
+"""control/balancer.py Balancer: whatever the estimate does, the tilt it streams stays within the cap, the rate and the
+acceleration bounds (by construction, not by a clamp at the end); and the loop it closes on a noisy camera is quiet, settles
+and holds (an ideal ball and plate, the real filter)."""
 
 import numpy as np
+import pytest
+from numpy.typing import NDArray
 
-from control.balancer import Balancer, ControlSpec
+from control.balancer import Balancer, ControlSpec, gains
+from core.angle import DEG
+from core.units import G_MM
 
-PIVOT = (0.0, 0.0, 60.0)
+K_BALL, PIVOT = 0.4, (0.0, 0.0, 60.0)
+# ticks: regular, skipped, catch-up, and stalls longer than the shaper's 1/ω
+TICKS, SHARE = [0.0012, 0.0013, 0.0025, 0.00025, 0.03, 0.12], [0.44, 0.44, 0.05, 0.05, 0.015, 0.005]
 
 
-def test_the_integral_waits_i_dwell_after_the_gate_opens_and_starts_over_when_it_closes():
-    spec = ControlSpec(i_band=40.0, i_speed=60.0, i_dwell=0.1)
-    b = Balancer(0.4, PIVOT, spec)
-    still = {"ok": True, "pos": np.array([20.0, 0.0]), "vel": np.zeros(2), "bias": np.zeros(2), "sigma": 0.5, "seen": 0.0}
-    b(0.0, still)
-    for i in range(1, 80):
-        b(i * 1e-3, still)
-    assert b.ie[0] == 0 and abs(b.hold - 0.079) < 1e-9  # 79 ms open: nothing integrated yet
-    for i in range(80, 130):
-        b(i * 1e-3, still)
-    assert b.ie[0] > 0
-    b(0.130, {**still, "vel": np.array([200.0, 0.0])})  # too fast: the gate shuts, the wait starts over
-    assert b.hold == 0
-    ie = b.ie[0]
-    for i in range(131, 180):
-        b(i * 1e-3, still)
-    assert b.ie[0] == ie  # 49 ms open again
+def test_the_lqr_closes_a_stable_loop() -> None:
+    spec = ControlSpec()
+    w = spec.omega
+    A = np.array([[0, 1, 0, 0], [0, 0, 0, 1], [0, 0, -w, 0], [0, 0, w, -w]], float)
+    B = np.array([0, 0, w, 0.0])
+    assert np.real(np.linalg.eigvals(A - np.outer(B, gains(spec, w)))).max() < 0
+
+
+def test_the_default_shaper_keeps_the_ball_on_the_plate() -> None:
+    s = ControlSpec()
+    assert 2 * s.omega * s.slew * DEG <= 0.5 * G_MM / 140.0  # s·θ̈ ≤ g/2 at the plate's edge
+
+
+def _adversarial(tilt_max: float, seed: int) -> tuple[Balancer, NDArray[np.float64], NDArray[np.float64]]:
+    """The law under estimates that jump every camera frame (±100 mm, ±800 mm/s, ±600 mm/s²), losses, and target changes."""
+    rng = np.random.default_rng(seed)
+    law = Balancer(K_BALL, PIVOT, ControlSpec(tilt_max=tilt_max))
+    t, frame = 0.0, 0.0
+    est: dict[str, object] = {"ok": False}
+    ts: list[float] = []
+    aa: list[NDArray[np.float64]] = []
+    for _ in range(6000):
+        t += float(rng.choice(TICKS, p=SHARE))
+        if t >= frame:
+            frame = t + 1 / 120
+            ok = rng.random() > 0.03
+            est = {"ok": ok, "pos": rng.uniform(-100, 100, 2), "vel": rng.uniform(-800, 800, 2), "bias": rng.uniform(-600, 600, 2)}
+            if rng.random() < 0.02:
+                law.set_target(rng.uniform(-70, 70, 2))
+        law(t, est)
+        ts.append(t)
+        aa.append(law.a.copy())
+    return law, np.array(ts), np.array(aa)
+
+
+@pytest.mark.parametrize("tilt_max", [3.0, 12.0])
+def test_whatever_the_estimate_does_the_command_stays_within_its_bounds(tilt_max: float) -> None:
+    for seed in range(3):
+        law, ts, a = _adversarial(tilt_max, seed)
+        dt = np.diff(ts)
+        v = np.diff(a, axis=0) / dt[:, None]
+        acc = np.linalg.norm(np.diff(v, axis=0), axis=1) / ((dt[1:] + dt[:-1]) / 2)  # as host/safety/accel.py guard_reading
+        regular = (dt[1:] <= 1 / law.omega) & (dt[:-1] <= 1 / law.omega)
+        assert np.linalg.norm(a, axis=1).max() <= law.a_cap * (1 + 1e-12)
+        assert np.linalg.norm(v, axis=1).max() <= law.w_cap * (1 + 1e-9)
+        assert acc[regular].max() <= 2 * law.omega * law.w_cap * (1 + 1e-9)
+        assert acc.max() <= 4 * law.omega * law.w_cap * (1 + 1e-9)
+        assert acc.max() > law.omega * law.w_cap  # the walk gets near the bound: a test that can fail

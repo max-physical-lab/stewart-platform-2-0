@@ -1,4 +1,4 @@
-"""`warm()`: every plant kernel, and the live Balance path's (the load test's, control/load.py), compiled
+"""`warm()`: every plant kernel, compiled
 (or read from the cache) now, not at a first plant step or a first load window somewhere later (not the cache
 itself: its freshness is source/jitcache.py's);
 `ensure()` warms only when warm() never ran on these sources on this machine
@@ -12,7 +12,7 @@ import sys
 from pathlib import Path
 
 
-ROOTS = ["plant/plant.py", "control/load.py"]  # the plant's kernels, and the live Balance path's (the load test's)
+ROOTS = ["plant/plant.py"]  # the plant's kernels
 
 
 def _key() -> str:
@@ -52,9 +52,6 @@ def warm() -> None:
     from source.jitdir import kernels
 
     s = _stamp()
-    from host.base.rate import HOST_HZ
-    from host.session.modectx import KF
-    from control.load import Load
     from plant.plant import Plant  # numba and the plant only when warming
 
     p = Plant("golf")
@@ -62,12 +59,6 @@ def warm() -> None:
     p.step()  # plant/stepper.py steps, with the gate's update and the drives
     assert p.bank is not None  # the fast plant
     p.bank.step(p.t, np.zeros(p.n), np.zeros(p.n))  # the drives alone (a callback's resume)
-    ld = Load(KF)  # the live Balance path's: the load test's tick, c2_at and fit (to the hinge scan, a load taken)
-    for i in range(1200):
-        ld.tick(i / HOST_HZ, np.zeros(2))
-        if i % 7 == 0:
-            ld.frame(i / HOST_HZ, np.array([0.0, 450.0 * (i / HOST_HZ) ** 2]), np.zeros(2), 0.25)
-    assert ld.on
     closure = imports(ROOTS)
     keys = {f: k for f, k in jitcache.keyed().items() if relative(f) in closure}
     good = {f: k for f, k in keys.items() if k is not None}

@@ -3,7 +3,7 @@
 The reach is the trial's own rule, not a cap of its own: S2 passes only with the estimate EST_MARGIN_MM inside the plate over the
 whole trial (host/safety/ladder.py), the approach included, and the law's approach overshoots the target by up to APPROACH_MM, so a
 target at most plate radius − EST_MARGIN_MM − APPROACH_MM from the centre (105 mm on the 140 mm plate). The approach is the law's
-(control/ctlkernel.py brake and the crank's Δw bound, #424)."""
+(control/balancer.py)."""
 
 from __future__ import annotations
 

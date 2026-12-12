@@ -1,5 +1,5 @@
 """The Balance reference: a path r(t) the ball should follow on the plate (mm), with the feedforward the law needs (control/balancer.py
-set_reference, control/ctlkernel.py step).
+set_reference).
 
 A path starts at rest on the plate's centre and grows to its full size over `ramp` s by the septic smoother-step S(x) (below): S and its first
 two derivatives vanish at both ends of the ramp, so r⃛ (the feedforward w) is continuous from the start to the steady path: no jump in
@@ -7,10 +7,9 @@ speed, accel or jerk a ball at rest is asked for.
 After the ramp it is periodic with period `period` s, θ = 2π·τ/period:
     circle:  R·(cos θ, sin θ)
     figure8: R·(sin θ, ½·sin 2θ)            (the lemniscate of Gerono)
-`at(τ)` gives (r, ṙ, r̈, r⃛) (mm, mm/s, mm/s², mm/s³): the law's feedforward (the path's acceleration through the tilt model, its jerk as
-the rate the tilt's w changes at). `check` holds the path to the plate's own limits: |r| within reach, |r̈| within the tilt cap a_cap
-(the plate cannot give a ball more: control/balancer.py a_cap), |r⃛| within the tilt-rate cap w_cap, and |r⁗| within the crank's bound on ẇ
-(control/feasible.py dw_crank), so the reference is one the plate can follow, not one the law's limits would have to cut."""
+`at(τ)` gives (r, ṙ, r̈, r⃛) (mm, mm/s, mm/s², mm/s³): the law's feedforward (the path's acceleration through the tilt model, its jerk for `check`). `check` holds the path to the plate's own limits: |r| within reach, |r̈| within the tilt cap a_cap
+(the plate cannot give a ball more: control/balancer.py a_cap), |r⃛| within the tilt-rate cap w_cap, and |r⁗| within the law's bound on the
+tilt's acceleration (control/balancer.py Balancer.dw), so the reference is one the plate can follow, not one the law's limits would have to cut."""
 
 from __future__ import annotations
 
@@ -111,7 +110,7 @@ def check(path: Path, a_cap: float, w_cap: float, dw: float = math.inf, reach: f
     for key, cap, unit, what in (
         ("accel", a_cap, "mm/s²", "the tilt cap a_cap"),
         ("jerk", w_cap, "mm/s³", "the tilt-rate cap w_cap"),
-        ("jerk_rate", dw, "mm/s⁴", "the crank's ẇ bound dw_crank"),
+        ("jerk_rate", dw, "mm/s⁴", "the law's tilt-acceleration bound dw"),
         ("reach", math.inf if reach is None else reach, "mm", "the reach"),
     ):
         if p[key] > cap:

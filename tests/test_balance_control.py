@@ -3,10 +3,11 @@
 import numpy as np
 import pytest
 
-from control.balancer import Balancer, ControlSpec, gains, tilt_for
+from control.balancer import Balancer
+from control.ctlkernel import tilt_pose
+from control.estimator import ball_accel
 
 from plant.ballbody import pivot
-from control.estimator import ball_accel
 from kin.crank import pose_rotation
 from host.session.simtrial import Trial, fit_lag
 from plant.plant import Plant
@@ -16,33 +17,14 @@ from host.emu.cmachine import CMachine
 from host.session.runner import Runner
 
 
-def test_the_lqr_closes_a_stable_loop():
-    K = gains(ControlSpec())
-    A = np.diag([1.0, 1.0, 1.0], 1)
-    B = np.array([0, 0, 0, 1.0])
-    assert np.real(np.linalg.eigvals(A - np.outer(B, K))).max() < 0
-
-
-def test_tilt_for_inverts_ball_accel_and_caps_the_tilt():
-    k = 0.4
+def test_the_tilt_map_inverts_ball_accel_and_caps_the_tilt():
+    pose, c = np.empty(6), np.array([0.0, 0.0, 60.0])
     for a in ([300, -500], [-900, 0], [0, 1200]):
-        roll, pitch = tilt_for(np.array(a, float), k, 12.0)
-        assert ball_accel([0, 0, 0, roll, pitch, 0], k) == pytest.approx(a, abs=1e-9)
-    roll, pitch = tilt_for(np.array([1e5, 1e5]), k, 12.0)
-    normal = pose_rotation(roll, pitch, 0)[:, 2]
-    assert np.degrees(np.arccos(normal[2])) == pytest.approx(12.0, abs=1e-9)
-
-
-def test_balancer_turns_the_plate_about_its_pivot():
-    p = Plant("golf")
-    assert p.ball is not None
-    c = pivot(p)
-    assert c[2] == pytest.approx(p.plate_top + (1 + p.ball.k) * p.ball.radius_mm)
-    bal = Balancer(p.ball.k, c)
-    bal.a = np.array([600.0, -400.0])
-    pose = bal(0.0, {"ok": False})
-    R = pose_rotation(*pose[3:])
-    assert R @ c + pose[:3] == pytest.approx(c, abs=1e-9)  # the pivot stays put
+        tilt_pose(a[0], a[1], 0.4, 12.0, c, pose)
+        assert ball_accel(pose, 0.4) == pytest.approx(a, abs=1e-9)
+        assert pose_rotation(*pose[3:]) @ c + pose[:3] == pytest.approx(c, abs=1e-9)  # turns about the pivot
+    tilt_pose(1e5, 1e5, 0.4, 12.0, c, pose)
+    assert np.degrees(np.arccos(pose_rotation(*pose[3:])[2, 2])) == pytest.approx(12.0, abs=1e-9)
 
 
 def _tilt_kick(about: np.ndarray) -> float:

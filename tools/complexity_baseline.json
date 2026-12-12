@@ -11,14 +11,6 @@
   "cc": 20,
   "stmts": 0
  },
- "control/load.py::_change": {
-  "cc": 20,
-  "stmts": 0
- },
- "control/load.py::fit": {
-  "cc": 23,
-  "stmts": 0
- },
  "evals/contacts.py::scenarios": {
   "cc": 21,
   "stmts": 0
@@ -76,7 +68,7 @@
   "stmts": 0
  },
  "host/link/linksup.py::Supervisor._handshake": {
-  "cc": 18,
+  "cc": 17,
   "stmts": 0
  },
  "host/machine/realmachine.py::RealMachine.origin": {
@@ -120,7 +112,7 @@
   "stmts": 0
  },
  "host/safety/wayout.py::Exit.feed": {
-  "cc": 23,
+  "cc": 21,
   "stmts": 0
  },
  "host/served/realsession.py::Session.open": {
@@ -316,7 +308,7 @@
   "stmts": 0
  },
  "tests/fake_g474.py::FakeG474._run": {
-  "cc": 21,
+  "cc": 20,
   "stmts": 0
  },
  "tests/lane_harness.py::reap": {
@@ -472,7 +464,7 @@
   "stmts": 51
  },
  "vision/sensor.py::VisionSensor._process": {
-  "cc": 19,
+  "cc": 18,
   "stmts": 0
  }
 }

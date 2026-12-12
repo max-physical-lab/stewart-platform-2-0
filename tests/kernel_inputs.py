@@ -71,7 +71,7 @@ def _cross(a, b):
 
 # ---------------------------------------------------------------- control/kfkernel.py
 
-KF_A2, KF_BW2 = 1000.0 * 1000.0, 50.0 * 50.0  # KFSpec's accel², bias_walk²
+KF_A2, KF_BW2 = 30.0 * 30.0, 500.0 * 500.0  # KFSpec's accel², bias_walk²
 KF_DIAG = (0.5 * 0.5, 500.0 * 500.0, 300.0 * 300.0)  # the first frame's P: meas_mm², v0², b0²
 
 
