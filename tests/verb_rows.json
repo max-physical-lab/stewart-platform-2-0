@@ -159,7 +159,7 @@
     "action": "motor",
     "lease": "lease",
     "urgent": false,
-    "widget": null,
+    "widget": "power.motor",
     "cli": "power motor on|off|ask",
     "drives": true,
     "pausedOk": false,

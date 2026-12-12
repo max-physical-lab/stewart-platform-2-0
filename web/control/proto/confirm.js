@@ -32,6 +32,7 @@ export const CONFIRM = Object.freeze({
   stopScript: { by: 'frame', timeout: 'ask', rearm: true, stop: true, shown: (f) => (f.host ? !f.host.script && !f.host.certifying : undefined) }, // a repeat is sent (stopRepeat)
   'power.enable': { by: 'frame', timeout: 'ask', shown: (f) => [ENABLING, ON].includes(stateOf(f)) }, // the drives enabling (or on)
   'power.release': { by: 'frame', timeout: 'ask', shown: (f) => stateOf(f) === OFF }, // the drives released
+  'power.motor': { by: 'frame', timeout: 'ask', shown: (f, v) => f.host?.power?.motor === v.state }, // the switch the G474 says (HEALTH)
   // E-stop: never dropped; a repeat is sent (the host brakes again). Shown when the frame shows the machine stopped (powerstate.js STOPPED).
   'power.stop': { by: 'frame', timeout: 'ask', rearm: true, stop: true, shown: (f) => STOPPED.includes(stateOf(f)) },
   // the calibration job's Stop (the Calibrate card's; the host's calrun job.stop, stop: true): the host's reply (its job view) shows it (panel.js)

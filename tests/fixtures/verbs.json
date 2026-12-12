@@ -69,7 +69,7 @@
  },
  {
   "verb": "power.motor",
-  "widget": null,
+  "widget": "power.motor",
   "args": {
    "state": {
     "type": "enum",

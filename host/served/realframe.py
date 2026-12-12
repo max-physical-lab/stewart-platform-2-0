@@ -108,7 +108,7 @@ def frame(live) -> dict:
         st = s.machine.status()
         motor = s.machine.motor_supply()  # the G474's motor supply switch as its last HEALTH said (None: no switch to tell)
         keeper = s.keeper  # (the whole-turn continuity: host/safety/lastpose.py; a session without one holds no legs in doubt)
-        blk = hostframe.block(h, st, s.machine.hold_enable, doubted=() if keeper is None else keeper.doubted)
+        blk = hostframe.block(h, st, s.machine.hold_enable, doubted=() if keeper is None else keeper.doubted, motor=motor)
         can = hostframe.can(h, s.machine, spec.kind, live.rig_kind, run.failed)  # (under the tick's lock)
         blk["power"]["next"] = hostframe.next_steps(h, s.machine, spec.kind, live.rig_kind, run.failed)
         t, mode, link, failed = run.clock.now(), mode_of(s), dict(s.machine.stats), run.failed

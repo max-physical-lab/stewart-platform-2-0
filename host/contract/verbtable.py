@@ -97,6 +97,7 @@ _ROWS: tuple[Verb, ...] = (
         "motor",
         rigs=BOTH,
         drives=True,
+        widget="power.motor",  # the Power card's one switch (web/control/power.js): reads Motor on or Motor off by host.power.motor
         args=args("state:enum(host.machine.mpwr:STATES)@"),
         cli="power motor on|off|ask",
         summary="the 24 V to the drives: off (always taken: the drives go silent at once), on (only idle, no drive on, past the off-dwell: the G474 refuses it), or ask; the G474 answers its own state",
