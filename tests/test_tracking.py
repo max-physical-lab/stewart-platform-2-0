@@ -14,7 +14,7 @@ def test_a_plate_that_arrives_and_stays_has_reach_settle_and_lateness():
     pose = _z(*[min(10.0, 20 * x) for x in t])  # 20 mm/s up to the target, there from 0.5 s
     s = tracking.score(t, pose, pose, target=[0, 0, 10, 0, 0, 0], t_cmd=0.0, planned_s=0.4)
     assert s["reach_s"] == 0.5 and s["settle_s"] == 0.5  # (0.4 s is 8 mm: 2 mm off; 0.5 s is on it)
-    assert s["late_s"] == 0.1 and s["final_mm"] == 0.0 and s["secs"] == 1.0 and s["samples"] == 11
+    assert s["late_s"] == 0.1 and s["planned_s"] == 0.4 and s["final_mm"] == 0.0 and s["secs"] == 1.0 and s["samples"] == 11
     assert s["tol"] == {"mm": tracking.MOVE_TOL_MM, "deg": tracking.MOVE_TOL_DEG}
 
 

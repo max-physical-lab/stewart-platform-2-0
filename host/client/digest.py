@@ -12,6 +12,11 @@ POSE_DIGITS = 3  # mm and deg: the machine's own resolution is far coarser
 SHOWN = ("move", "script", "stream", "limit", "recording")  # the host block's keys an agent sees while they are not null
 
 
+def busy(h: dict) -> bool:
+    """A motion is under way: a move, a script, a stream still moving, or a balance trial (the mode alone stays after a motion has ended)."""
+    return bool(h.get("move") or h.get("script") or (h.get("stream") or {}).get("moving") or h["mode"] == "balance")
+
+
 def digest(frame: dict) -> dict:
     """The agent's view of `frame`: t, power (state, drives only when they are not all alike, fault, next), mode, pose, driver; and what is under way."""
     h, p = frame["host"], frame["host"]["power"]
@@ -20,6 +25,7 @@ def digest(frame: dict) -> dict:
         "t": round(float(frame["t"]), 3),
         "power": p["state"],
         "mode": h["mode"],
+        "busy": busy(h),
         "pose": [round(float(x), POSE_DIGITS) for x in h["pose"]],
         "driver": frame.get("driver"),
     }

@@ -676,6 +676,10 @@
             "T": {
               "type": "number",
               "minimum": 0
+            },
+            "label": {
+              "description": "the script's own label (a saved routine's: \"Routine <name>\")",
+              "type": "string"
             }
           }
         },

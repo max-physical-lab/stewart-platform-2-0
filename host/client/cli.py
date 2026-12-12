@@ -31,6 +31,7 @@ from host.tools.routetable import ROUTES, Route
 from . import envelope
 from .argtypes import TYPES, bounded, json_file, blob_file, params
 from .api import SETTLE, Client, Refused
+from host.base import tracking
 from .digest import digest
 from .envelope import Fail
 
@@ -45,6 +46,23 @@ def words(cli: str) -> list[str]:
     return out
 
 
+ARG_HELP = {  # what a value is (its unit), by the verb row's type
+    "pose|deg6|num": "pose x,y,z,roll,pitch,yaw (mm, deg; the platform) or `home`; the crank-level rig's theta: one number or six (deg)",
+    "legs": "`all`, or leg numbers comma-separated (the first is 0)",
+    "num": "a number",
+}
+
+
+def _arg_help(a: verbs.Arg) -> str | None:
+    """The line `--help` gives an argument: what it is, its range and its default (the verb row's own)."""
+    parts = [
+        ARG_HELP.get(a.type, ""),
+        f"{a.lo:g}..{a.hi:g}" if a.lo is not None and a.hi is not None else "",
+        f"default {a.default:g}" if a.default is not None else "",
+    ]
+    return "; ".join(p for p in parts if p) or None
+
+
 def _add(sp: argparse.ArgumentParser, a: verbs.Arg) -> None:
     if a.type == "params":
         sp.add_argument("params", nargs="*", metavar="k=v", default=[])
@@ -57,7 +75,7 @@ def _add(sp: argparse.ArgumentParser, a: verbs.Arg) -> None:
     elif a.type == "traj":
         sp.add_argument("--traj", dest=a.name, metavar="FILE", required=not a.optional, type=json_file)
     else:
-        kw: dict[str, Any] = {"choices": a.choices()} if a.type == "enum" else {"type": bounded(TYPES[a.type], a)}
+        kw: dict[str, Any] = {"choices": a.choices()} if a.type == "enum" else {"type": bounded(TYPES[a.type], a), "help": _arg_help(a)}
         if a.default is not None:  # a verb's pre-fill (verbs.Arg.default): the CLI sends it when none is given
             kw["default"] = a.default
         if a.pos:
@@ -81,6 +99,16 @@ class AgentParser(argparse.ArgumentParser):
         raise SystemExit(envelope.USAGE)  # (emit exits on a failure; this is for the type checker)
 
 
+SCORED = ("move", "stream", "script")  # the verbs whose result carries the motion's score (host/base/tracking.py)
+
+
+def _about(row) -> dict:
+    """A command's help: the verb row's summary (in the listing and at the top of its own --help), and the score's fields for the verbs that return one."""
+    if not isinstance(row, verbs.Verb):
+        return {}
+    return {"help": row.summary, "description": row.summary, **({"epilog": tracking.HELP} if row.type in SCORED else {})}
+
+
 def parser() -> argparse.ArgumentParser:
     ap = AgentParser(prog="host.client", description=(__doc__ or "").splitlines()[0])
     ap.add_argument("--hub", default="dev", help="dev (default) | sim | real | emu:<port> | URL")
@@ -99,9 +127,9 @@ def parser() -> argparse.ArgumentParser:
         if rest:
             if head not in groups:
                 groups[head] = sub.add_parser(head).add_subparsers(dest="sub", required=True)
-            sp = groups[head].add_parser(rest[0], help=row.summary if isinstance(row, verbs.Verb) else None)
+            sp = groups[head].add_parser(rest[0], **_about(row))
         else:
-            sp = sub.add_parser(head, help=row.summary if isinstance(row, verbs.Verb) else None)
+            sp = sub.add_parser(head, **_about(row))
         sp.set_defaults(row=row)
         for a in row.args:
             _add(sp, a)
@@ -197,15 +225,25 @@ def run_script(c: Client, msg: dict, timeout: float) -> dict:
         print(json.dumps(f["host"]["script"]), flush=True)
         if c.wait_for(lambda f: f["host"]["script"] is None, 1.0):
             break
+    return _run_ended(c, msg, rec, session, timeout)
+
+
+def _run_ended(c: Client, msg: dict, rec: str | None, session: str | None, timeout: float) -> dict:
+    """A script's end as the command's result: its score and recording; one that did not play out (a Stop, a fault, a lost lease) is a failure that keeps them."""
     recorded = c.wait_recorded(rec, max(timeout, 60.0)) if rec else None
-    return {
+    out = {
         "done": msg.get("name") or msg.get("routine"),
         **(
-            {"summary": recorded["tracking"]} if recorded and recorded.get("tracking") else {}
+            {"score": recorded["tracking"]} if recorded and recorded.get("tracking") else {}
         ),  # (the recording's own: host/base/tracking.py, once, at its export)
         **({"recorded": recorded} if recorded else {}),
         **({"session_recording": session} if session else {}),
     }
+    if recorded and recorded.get("ended") not in (None, "done"):
+        raise Fail(
+            "failed", f"the run ended {recorded['ended']}, not done: it stopped after {out.get('score', {}).get('secs', '?')} s of its script", result=out
+        )
+    return out
 
 
 def _timed_trial(msg: dict) -> bool:

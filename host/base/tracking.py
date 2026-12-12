@@ -2,7 +2,7 @@
 `meta.tracking` of a recording, written once at its export by host/served/tape_export.py). Poses are [x y z roll pitch yaw], mm and deg.
 
 Fields, one name and one unit each, present only when measured (a motion with fewer than two samples is `{"measured": false, "why"}`):
-  secs        length of the window, s (from the command, `t_cmd`, to the last sample)
+  secs        length of the window, s: from the command to the last sample, which is after the motion has ended (the plate had arrived at reach_s/settle_s)
   samples     how many samples the numbers rest on (the CLI's are the hub's frames, ~30 a second: its resolution; a recording's are 200 a second)
   track_mm    {max, rms} of the plate's distance from the setpoint the host was commanding each tick, translation
   track_deg   the same for rotation (the largest of roll, pitch, yaw)
@@ -10,6 +10,7 @@ Fields, one name and one unit each, present only when measured (a motion with fe
   final_mm, final_deg   where the last sample stands from the target
   reach_s     s from the command until the plate was first within the tolerance of the target (null: it never was)
   settle_s    s from the command until it was within it and stayed (null: it had not settled by the last sample)
+  planned_s   a move's own planned time T, s (what late_s is against; only a move has one)
   tol         {mm, deg}: the tolerance reach_s and settle_s are judged by (MOVE_TOL_MM, MOVE_TOL_DEG)
   late_s      settle_s less `planned_s` (a move's own T): how much slower than planned (null without a plan or a settle)"""
 
@@ -41,6 +42,7 @@ def _arrival(ts: np.ndarray, p: np.ndarray, target, lo: float, planned_s: float 
     settle = None if settled is None else round(float(ts[settled] - lo), 3)
     return {
         "tol": {"mm": MOVE_TOL_MM, "deg": MOVE_TOL_DEG},
+        **({} if planned_s is None else {"planned_s": round(float(planned_s), 3)}),
         "final_mm": round(float(mm[-1]), 3),
         "final_deg": round(float(deg[-1]), 3),
         "reach_s": None if first is None else round(float(ts[first] - lo), 3),
@@ -75,3 +77,11 @@ def score(
         "track_deg": _stat(np.abs(d[:, 3:]).max(axis=1)),
     }
     return out if target is None else {**out, **_arrival(ts, p, target, lo, planned_s)}
+
+
+HELP = (
+    "result.score (host/base/tracking.py): secs = the window from the command to the last sample; track_mm/track_deg = {max, rms} distance of the plate "
+    "from the setpoint it was told each tick; final_mm/final_deg = from the target at the end; reach_s = s until first within tol; settle_s = s until within "
+    "tol for good; planned_s = a move's planned T; late_s = settle_s - planned_s (null: never settled or no plan). A score with too few samples is "
+    '{"measured": false, "why"}.'
+)

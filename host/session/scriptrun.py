@@ -117,8 +117,8 @@ class ScriptRun:
         return self.elapsed(t) >= self.script.duration
 
     def state(self, t: float) -> dict:
-        """The frame's `script` (name, s into the script, its length)."""
-        return {"name": self.name, "elapsed": round(self.elapsed(t), 3), "T": self.script.duration}
+        """The frame's `script` (name, s into the script, its length, and the script's own label: "Routine wave" says which saved routine `routine` is)."""
+        return {"name": self.name, "elapsed": round(self.elapsed(t), 3), "T": self.script.duration, "label": self.script.label}
 
     # ---- the crank-level rig's: its clock, phase and tape file (host/cranklevel/rigengine.py)
     @property

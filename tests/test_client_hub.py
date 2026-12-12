@@ -8,6 +8,7 @@ import pytest
 
 from host.client import cli
 from host.client.api import Client
+from host.client.envelope import Fail
 
 
 class Fake:
@@ -160,6 +161,19 @@ def test_a_routine_run_waits_for_its_recording_and_prints_the_name_the_host_gave
     c = Runner(None)
     cli.run_script(cast(Client, c), {"type": "script", "routine": "wobble", "record": "mine"}, 5.0)  # `--record ID`: that name
     assert c.waited == ["mine"]
+
+
+def test_a_run_that_was_stopped_is_a_failure_that_keeps_what_it_did():
+    class Stopped(Runner):
+        def wait_recorded(self, name, timeout=60.0):  # (a Stop came mid-run: the recording says how it ended)
+            return {"name": name, "samples": 7, "ended": "stopped", "tracking": {"secs": 1.9}}
+
+    c = Stopped({"name": "wobble-1207120000", "kind": "script", "t": 1.0})
+    with pytest.raises(Fail) as e:
+        cli.run_script(cast(Client, c), {"type": "script", "routine": "wobble"}, 5.0)
+    kept = cast(dict, e.value.result)
+    assert e.value.code == "failed" and "stopped" in e.value.message and kept["recorded"]["ended"] == "stopped"
+    assert kept["score"] == {"secs": 1.9}  # (the score of the part it played stays)
 
 
 def test_disturbances_stay_inside_the_reach_and_are_the_same_every_run():
