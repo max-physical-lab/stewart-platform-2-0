@@ -27,9 +27,9 @@ function lampWords(s) {
   return s.level > 0 ? `duty ${pct(s.level)}` : 'off';
 }
 
-/** One output's row: `type` its verbs' and messages', `tags` its two controls' tags (each verb's tag is a literal at fanPanel, where the parity scan
+/** One output's row: `kind` (named `type` inside) its verbs' and messages', `tags` its two controls' tags (each verb's tag is a literal at fanPanel, where the parity scan
  *  (tests/control_verbs.test.mjs) reads it), `on` whether the board's state is lit, `say` the card's one line. */
-function outputRow(send, gate, say, { type, tags, title, levelName, text, on }) {
+function outputRow(send, gate, say, { kind: type, tags, title, levelName, text, on }) {
   const state = el('p', { class: 'fan-state' }, 'not read yet');
   let board = null; // the board's last answer (null: none yet, or it did not answer)
   // the switch: pressed means the board says on; a press asks, and the answer repaints it (set() in `reply`), so it reverts here first
@@ -74,11 +74,11 @@ export function fanPanel(desk, send, gate = openGate()) {
   const mini = el('span', { class: 'mini', 'data-c': 'only' }, '—');
   const rows = {
     fan: outputRow(send, gate, say, {
-      type: 'fan', tags: { set: (n) => tag(n, 'fan.set', 'fan.set'), get: (n) => tag(n, 'fan.get', 'fan.get') },
+      kind: 'fan', tags: { set: (n) => tag(n, 'fan.set', 'fan.set'), get: (n) => tag(n, 'fan.get', 'fan.get') },
       title: 'Fan', levelName: 'Level', text: words, on: (s) => s.pm > 0,
     }),
     light: outputRow(send, gate, say, {
-      type: 'light', tags: { set: (n) => tag(n, 'light.set', 'light.set'), get: (n) => tag(n, 'light.get', 'light.get') },
+      kind: 'light', tags: { set: (n) => tag(n, 'light.set', 'light.set'), get: (n) => tag(n, 'light.get', 'light.get') },
       title: 'Lamp', levelName: 'Brightness', text: lampWords, on: (s) => s.level > 0,
     }),
   };
