@@ -13,7 +13,7 @@ the model is compiled into a directory of this process alone and not shared.
 A set (<name>.mjb, .vis.mjb, .json) is written by the compiling process through temporary files and renames, the json last: a set
 without its json, or one that does not load, is compiled again. SP2_MJB_CACHE moves the cache (default ~/.cache/sp2-mjb). A set is
 ~290 MB (the physics model 49 MB, the visual meshes' 240 MB) and every change to the building code's closure names new ones, so each
-compile drops the sets not loaded for GC_DAYS (`python -m plant.mjb gc [days]` by hand)."""
+compile drops the sets not loaded for GC_DAYS, then the least recently loaded ones past CAP_BYTES (`python -m plant.mjb gc [days]` by hand)."""
 
 from __future__ import annotations
 
@@ -40,9 +40,12 @@ from source.jitcache import key as source_key
 
 GC_DAYS = 2.0  # a set not loaded for this long is dropped at the next compile: a set is named by a code state, like a lane's venv (tools/felix-venv.sh gc,
 # 2 days). Measured on felix, 12-06 to 12-11: ~26 new sets (7.4 GB) a day; the first value, 30 days, never dropped one and the cache reached 37 GB (#516)
+CAP_BYTES = 10 * 10**9  # age alone does not bound a busy day: 111 sets (37 GB) on felix left it 14 GB free (#703). ~34 sets; on oscar, 12-13, 22 sets were
+# loaded within the last hour and 36 within the last three, so the code states being worked on stay
 COMPILE_S = 900  # s: the longest a compile may take (~70 s measured on oscar, 12-06)
 _ASSETS: dict[tuple, str] = {}  # (xml, the files' stats) -> their content's digest: once a process and file version
 _PRIVATE: list[str] = []
+_SUFFIXES = (".json", ".mjb", ".vis.mjb")  # a set's files; dropped in this order, the json first: a reader never sees a marker without its binaries
 _LOG = logging.getLogger("plant.mjb")
 
 
@@ -133,7 +136,7 @@ def _private(inputs: dict) -> Path:
 
 
 def _drop(base: Path) -> None:
-    for suffix in (".json", ".mjb", ".vis.mjb"):  # the json first: a reader never sees a marker without its binaries
+    for suffix in _SUFFIXES:
         Path(str(base) + suffix).unlink(missing_ok=True)
 
 
@@ -144,27 +147,37 @@ def _build(inputs: dict, out: Path, n: str | None) -> None:
         raise RuntimeError(f"plant/model.py could not compile the model (exit {r.returncode}): {r.stderr.strip()[-4000:]}")
 
 
-def gc(days: float = GC_DAYS) -> int:
-    """Drop the models not loaded for `days`, and what a killed compile left (a binary without its json, a temporary) a day old;
-    -> how many sets. A plant keeps its visual binary open (plant/visual.py Visual), so a set dropped under it stays readable to it;
-    the lock files stay (empty; removing one another process holds would split the lock)."""
-    gone, now = 0, time.time()
+def gc(days: float = GC_DAYS, cap: int = CAP_BYTES) -> int:
+    """Drop the models not loaded for `days`, then the least recently loaded ones until the sets hold at most `cap` bytes (the last loaded stays
+    whatever its size), and what a killed compile left (a binary without its json, a temporary) a day old; -> how many sets. A plant keeps its
+    visual binary open (plant/visual.py Visual), so a set dropped under it stays readable to it; the lock files stay (empty; removing one another
+    process holds would split the lock)."""
+    gone, held, now = 0, 0, time.time()
     d = cache_dir()
-    for meta in d.glob("*.json"):
-        if _older(meta, now - days * 86400):
-            _drop(meta.with_suffix(""))
+    sets = sorted(((used, meta.with_suffix("")) for meta in d.glob("*.json") if (used := _mtime(meta)) is not None), reverse=True)
+    for i, (used, base) in enumerate(sets):
+        held += sum(_bytes(Path(str(base) + suffix)) for suffix in _SUFFIXES)
+        if used < now - days * 86400 or (i > 0 and held > cap):
+            _drop(base)
             gone += 1
     for f in [*d.glob("*.tmp"), *d.glob("*.mjb")]:
-        if _older(f, now - 86400) and (f.suffix == ".tmp" or not (f.parent / (f.name.split(".")[0] + ".json")).exists()):
+        if (used := _mtime(f)) is not None and used < now - 86400 and (f.suffix == ".tmp" or not (f.parent / (f.name.split(".")[0] + ".json")).exists()):
             f.unlink(missing_ok=True)
     return gone
 
 
-def _older(f: Path, cutoff: float) -> bool:
+def _mtime(f: Path) -> float | None:
     try:
-        return f.stat().st_mtime < cutoff
+        return f.stat().st_mtime
     except FileNotFoundError:  # (another process dropped it meanwhile)
-        return False
+        return None
+
+
+def _bytes(f: Path) -> int:
+    try:
+        return f.stat().st_size
+    except FileNotFoundError:  # (a model without visual meshes; or dropped meanwhile)
+        return 0
 
 
 if __name__ == "__main__":

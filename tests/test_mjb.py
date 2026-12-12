@@ -190,6 +190,24 @@ def test_gc_drops_old_sets_and_what_a_killed_compile_left_and_keeps_the_rest(cac
     assert sorted(p.name for p in cache.iterdir() if not p.name.endswith(".lock")) == sorted([f"{n}.json", f"{n}.mjb", f"{n}.vis.mjb"])
 
 
+def test_gc_holds_the_cache_under_its_cap_dropping_the_least_recently_loaded(cache):
+    """The cache is bounded by size, not age alone (#703): a day of commits and worktrees names a new set each. The clock is the json's time (a load
+    moves it, `_load`); the binaries here are dated the other way round."""
+    cache.mkdir(parents=True)
+    now = time.time()
+    for age, n in enumerate(("newest", "second", "third", "oldest")):
+        for suffix, mtime in ((".mjb", now - 10 + age), (".vis.mjb", now - 10 + age), (".json", now - age)):
+            (cache / f"{n}{suffix}").write_bytes(b"x" * 100)  # 300 B a set
+            os.utime(cache / f"{n}{suffix}", (mtime, mtime))
+
+    def held() -> list[str]:
+        return sorted({p.name.split(".")[0] for p in cache.iterdir()})
+
+    assert mjb.gc(cap=1200) == 0 and len(held()) == 4
+    assert mjb.gc(cap=650) == 2 and held() == ["newest", "second"]
+    assert mjb.gc(cap=1) == 1 and held() == ["newest"]  # the last loaded stays, whatever its size
+
+
 def test_a_plant_reads_its_visual_model_after_the_cache_dropped_it(cache):
     c = mjb.compiled(_inputs())
     assert c.visual is not None
