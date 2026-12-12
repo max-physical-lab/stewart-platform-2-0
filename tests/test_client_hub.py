@@ -7,6 +7,7 @@ from typing import cast
 import pytest
 
 from host.client import cli, trials
+from host.contract import verbs
 from host.client.api import Client
 from host.client.envelope import Fail
 
@@ -114,8 +115,22 @@ def test_a_value_starting_with_a_minus_reaches_its_option():
 
 
 def test_the_rig_is_read_where_hello_carries_it():
-    assert cli.rig_kind_of({"machineInfo": {"rig": "crank-level"}}) == "crank-level"
-    assert cli.rig_kind_of({"rig": "platform"}) == "platform" and cli.rig_kind_of({}) == "platform"
+    assert verbs.rig_of_hello({"machineInfo": {"rig": "crank-level"}}) == "crank-level"
+    assert verbs.rig_of_hello({"rig": "platform"}) == "platform" and verbs.rig_of_hello({}) == "platform"
+
+
+def test_a_move_without_a_speed_leaves_the_servers_default_to_the_server():
+    """The client never applies a default speed of its own (host/served/realmove.py reads MOVE_SPEED): no `speed` key without --speed."""
+    import threading
+    from types import SimpleNamespace
+    from typing import Any, cast
+
+    sent: list[dict] = []
+    planned: list[dict] = []
+    c = SimpleNamespace(_cv=threading.Condition(), planned=planned, command=lambda msg, until=None, timeout=5.0: (sent.append(msg), planned.append({"T": 1.0})))
+    Client.move(cast(Any, c), [0.0] * 6)
+    Client.move(cast(Any, c), [0.0] * 6, 0.3)
+    assert "speed" not in sent[0] and sent[1]["speed"] == 0.3
 
 
 def test_a_routine_run_needs_no_name_and_the_listings_wait_for_their_answer(fake, capsys):

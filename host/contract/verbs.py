@@ -24,6 +24,14 @@ EMU, REAL = "emu", "real"
 ANY_KIND = frozenset({EMU, REAL})  # the machines, each served over a link (host/served/)
 PLATFORM, CRANK = "platform", "crank-level"
 BOTH = frozenset({PLATFORM, CRANK})
+
+
+def rig_of_hello(hello: dict) -> str:
+    """The rig a hub's hello names: hello.machineInfo.rig (host/session/hostframe.py), else a bare hello's own, else the platform (the client's
+    reading; the served side's is host/session/backends.py rig_kind_of(live))."""
+    return (hello.get("machineInfo") or {}).get("rig") or hello.get("rig") or PLATFORM
+
+
 POWER_STATES = ("any", "on", "off", "off-or-stopped", "on-or-stopped")  # a row's machine-state need (Verb.power)
 ARG_TYPES = (
     "num",

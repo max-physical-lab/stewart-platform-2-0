@@ -26,7 +26,6 @@ import aiohttp
 
 from core import paths
 from host.contract import verbs
-from host.base.rigdata import MOVE_SPEED
 from host.tools.routetable import ROUTES, Route
 import host.client.envelope as envelope  # (the module itself: `from host.client import` would make the package and this module import each other)
 from .argtypes import TYPES, bounded, json_file, blob_file, params
@@ -186,7 +185,7 @@ def kind_of(hello: dict) -> tuple[str, str]:
 
 def banner(hello: dict) -> str:
     kind, dev = kind_of(hello)
-    return f"[{kind.upper()} {dev} rig={rig_kind_of(hello)} sha={str(hello.get('build') or '-')[:12]}]"
+    return f"[{kind.upper()} {dev} rig={verbs.rig_of_hello(hello)} sha={str(hello.get('build') or '-')[:12]}]"
 
 
 def _out_usable(out: str) -> None:
@@ -270,11 +269,11 @@ def _arrived(out: dict, what: str) -> dict:
 
 
 def _move(x: Ctx) -> object:
-    if rig_kind_of(x.c.hello()) == "crank-level":  # (no plan comes back: the engine's note does)
+    if verbs.rig_of_hello(x.c.hello()) == verbs.CRANK:  # (no plan comes back: the engine's note does)
         return {"note": x.c.move_legs(x.msg)}
-    dry = x.msg.get("dry") is True  # (no --speed: the server's own default, MOVE_SPEED)
+    dry = x.msg.get("dry") is True  # (no --speed: the server's own default, host/served/realmove.py)
     t_cmd = x.c.frame()["t"]  # (host time of the command: the score's start)
-    plan = x.c.move(x.msg["target"], x.msg.get("speed", MOVE_SPEED["platform"]), dry, x.timeout)
+    plan = x.c.move(x.msg["target"], x.msg.get("speed"), dry, x.timeout)
     if dry or not x.wait:
         return plan
     return _arrived({**plan, **x.c.finish_move(plan, x.msg["target"], x.timeout, t_cmd)}, "the move")
@@ -283,7 +282,7 @@ def _move(x: Ctx) -> object:
 def _stream(x: Ctx) -> object:
     t_cmd = x.c.frame()["t"]
     x.c.command(x.msg)
-    if rig_kind_of(x.c.hello()) != "platform":  # (the crank-level rig answers in its note, as its move does)
+    if verbs.rig_of_hello(x.c.hello()) != verbs.PLATFORM:  # (the crank-level rig answers in its note, as its move does)
         return {"note": str(x.c.frame(fresh=True).get("legs", {}).get("note", ""))}
     return _arrived(x.c.follow_stream(x.msg["target"], x.timeout, t_cmd), "the stream")
 
@@ -342,7 +341,7 @@ def _builtin(c: Client, ns: argparse.Namespace) -> object:
         print(json.dumps(c.frame()))
     elif ns.cmd == "verbs":
         kind = kind_of(c.hello())[0]
-        print(json.dumps(c.hello().get("verbs") or verbs.hello_verbs(kind, rig_kind_of(c.hello())), indent=1))
+        print(json.dumps(c.hello().get("verbs") or verbs.hello_verbs(kind, verbs.rig_of_hello(c.hello())), indent=1))
     elif ns.cmd == "watch":
         end = time.monotonic() + ns.secs
         while time.monotonic() < end:
@@ -355,11 +354,6 @@ def _builtin(c: Client, ns: argparse.Namespace) -> object:
 
 # a list that starts with a minus (`--target -12,12,5,0,-8,10`): argparse takes it for an option (only a lone negative number passes)
 _NEG_LIST = re.compile(r"^-[\d.]+(,[-+\d.eE]*)+$")
-
-
-def rig_kind_of(hello: dict) -> str:
-    """The hub's rig: hello.machineInfo.rig (host/session/hostframe.py), else a bare hello's own, else the platform."""
-    return (hello.get("machineInfo") or {}).get("rig") or hello.get("rig") or "platform"
 
 
 def joined(argv: list[str]) -> list[str]:
@@ -411,7 +405,7 @@ def _run(c: Client, ns: argparse.Namespace, row, msg: dict | None, label: str) -
         return
     disturb = _disturb_period(ns, msg)  # (a refusal that needs no hub comes before anything is taken from it: before the claim)
     kind = kind_of(c.hello())[0]
-    if why := verbs.allowed(row, kind, rig_kind_of(c.hello())):
+    if why := verbs.allowed(row, kind, verbs.rig_of_hello(c.hello())):
         raise Fail("refused", why)
     if row.lease == "lease":
         if kind == "real" and ns.hub != "real":  # (the default is dev: only a literal `--hub real` says real)

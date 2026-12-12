@@ -10,14 +10,16 @@ from typing import Any
 from host.contract import verbs
 
 
-def floats(n: int | None):
-    def parse(text: str) -> list:
-        v = [float(x) for x in text.split(",")]
-        if n is not None and len(v) != n:
-            raise argparse.ArgumentTypeError(f"{text!r}: {n} comma-separated numbers")
-        return v
+def _list(text: str, conv, counts: tuple[int, ...] | None, what: str) -> list:
+    """The one comma-separated-numbers parser: `text` split and converted by `conv`, its length one of `counts` (None: any), else `what` is the message."""
+    v = [conv(x) for x in text.split(",")]
+    if counts is not None and len(v) not in counts:
+        raise argparse.ArgumentTypeError(f"{text!r}: {what}")
+    return v
 
-    return parse
+
+def floats(n: int | None):
+    return lambda text: _list(text, float, None if n is None else (n,), f"{n} comma-separated numbers")
 
 
 def legs_arg(text: str):
@@ -25,9 +27,7 @@ def legs_arg(text: str):
 
 
 def ma6(text: str) -> list:
-    v = [int(x) for x in text.split(",")]
-    if len(v) not in (1, 6):
-        raise argparse.ArgumentTypeError(f"{text!r}: 6 comma-separated integers, or one (every leg's)")
+    v = _list(text, int, (1, 6), "6 comma-separated integers, or one (every leg's)")
     return v * 6 if len(v) == 1 else v  # one value: the six legs' (a type rule, not a CLI special case)
 
 
@@ -36,12 +36,8 @@ def rig_target(text: str) -> float | list[float] | str:
     platform, six thetas on the crank-level rig: the rig says which), or `home` (the hub's own home pose, which the client fills in)."""
     if text == "home":
         return text
-    parts = text.split(",")
-    if len(parts) == 1:
-        return float(text)
-    if len(parts) != 6:
-        raise argparse.ArgumentTypeError(f"{text!r}: one number, or six comma-separated numbers")
-    return [float(p) for p in parts]
+    v = _list(text, float, (1, 6), "one number, or six comma-separated numbers")
+    return v[0] if len(v) == 1 else v
 
 
 TYPES: dict[str, Any] = {

@@ -292,13 +292,15 @@ class Client:
     def mode(self, name: str) -> None:
         self.command({"type": "mode", "mode": name})
 
-    def move(self, target, speed: float = 1.0, dry: bool = False, timeout: float = START) -> dict:
-        """Go: a certified move to `target` (6 numbers, mm and deg from pose 0) at `speed`; `dry`: planned and told only. The plan
+    def move(self, target, speed: float | None = None, dry: bool = False, timeout: float = START) -> dict:
+        """Go: a certified move to `target` (6 numbers, mm and deg from pose 0) at `speed` (None: the server's own default); `dry`: planned and told only. The plan
         ({T, Tmin, binding, dry})."""
         with self._cv:
             mark = len(self.planned)
         self.command(
-            {"type": "move", "target": [float(x) for x in target], "speed": speed, **({"dry": True} if dry else {})}, lambda: len(self.planned) > mark, timeout
+            {"type": "move", "target": [float(x) for x in target], **({} if speed is None else {"speed": speed}), **({"dry": True} if dry else {})},
+            lambda: len(self.planned) > mark,
+            timeout,
         )
         return self.planned[mark]
 
