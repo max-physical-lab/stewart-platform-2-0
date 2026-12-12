@@ -8,7 +8,7 @@ import subprocess
 
 import pytest
 
-from tests.deploy_harness import DEPLOY, felix_deploy, git_out, harvest, log_lines
+from tests.deploy_harness import DEPLOY, felix_deploy, git_out, harvest, log_lines, switch_calls
 
 
 def test_harvest_and_deploy_refuse_the_same_stale_assets(tmp_path):
@@ -36,13 +36,38 @@ def test_a_live_deploy_tags_the_switch_and_pushes_the_tag(tmp_path):
     assert f"tagged {tags[0]}" in r.stdout
 
 
-def test_the_deploy_judges_assets_with_the_judge_session_open_uses_and_lets_it_restamp(tmp_path):
-    """#467: freshness has one owner, source.assetsfresh. The deploy asks it in the staged checkout with --repair, so a collision.npz whose
-    stamp alone is stale (the code it was stamped against moved) is restamped there, not served to a session that refuses to open."""
+def test_the_prepare_judges_with_the_repair_and_the_switch_without(tmp_path):
+    """#467: freshness has one owner, source.assetsfresh. The prepare asks it in the staged checkout with --repair, so a collision.npz whose
+    stamp alone is stale (the code it was stamped against moved) is restamped there, not served to a session that refuses to open; the switch
+    asks it read-only: a repair (the delivery measurement is minutes of CPU) never runs in it."""
     r, _, _ = felix_deploy(tmp_path, answers=True)
     assert r.returncode == 0, r.stdout + r.stderr
     asks = [ln for ln in (tmp_path / "calls").read_text().splitlines() if "source.assetsfresh" in ln]
-    assert asks and all("--repair" in ln for ln in asks), asks
+    mine = [ln for ln in switch_calls(tmp_path) if "source.assetsfresh" in ln]
+    assert asks and mine and all("--repair" not in ln for ln in mine) and any("--repair" in ln for ln in asks), asks
+
+
+def test_the_switch_calls_no_sync_build_or_repair(tmp_path):
+    """The user's rule (2026-12-12): a deploy only switches. Everything slow is the prepare's (#13); the switch's uv calls may not sync."""
+    r, _, _ = felix_deploy(tmp_path, svc="real", answers=True)
+    assert r.returncode == 0, r.stdout + r.stderr
+    mine = switch_calls(tmp_path)
+    assert mine and not [c for c in mine if c.startswith(("npm", "uv sync")) or "--repair" in c or "worktree" in c], mine
+    assert git_out(tmp_path / "repo", "worktree", "list").count("sp2-") == 1  # (the prepare's worktree: the switch added none)
+
+
+def test_a_switch_that_was_not_prepared_is_refused_at_once_and_names_the_prepare(tmp_path):
+    r, deploys, sha12 = felix_deploy(tmp_path, answers=True, prepare=False)
+    assert r.returncode == 3 and "not prepared" in r.stdout, r.stdout + r.stderr
+    assert f'jobdesk run --why "prepare {sha12}" -c 4 -- sh deploy/deploy-felix.sh --prepare-only {sha12}' in r.stdout
+    assert not (deploys / "sim").exists() and not (deploys / f"sp2-{sha12}").exists()
+    assert not [c for c in (tmp_path / "calls").read_text().splitlines() if "--frozen" in c or "sync" in c]  # not even a gate or a check ran
+
+
+def test_the_prepare_refuses_any_mac_but_felix_too(tmp_path):
+    env = {**os.environ, "HOME": str(tmp_path), "SP2_PLAT_MACHINE": "oscar", "HWC_DEPLOY_LOCKED": "1", "SP2_DEPLOY_DIR": str(tmp_path / "d")}
+    r = subprocess.run(["sh", str(DEPLOY / "deploy-felix.sh"), "--prepare-only", "main"], env=env, capture_output=True, text=True, timeout=30)
+    assert r.returncode == 64 and "run on felix, this is oscar" in r.stderr and not (tmp_path / "d").exists()
 
 
 def test_a_deploy_that_rolls_back_makes_no_tag(tmp_path):
@@ -171,25 +196,27 @@ def test_real_refuses_a_sim_that_does_not_serve_an_ancestor(tmp_path):
 
 
 @pytest.mark.parametrize("svc", ["sim", "real", "camd"])
-def test_a_refused_harvest_stops_the_deploy_and_says_so(tmp_path, svc):
-    """--assets-from a lane whose products the staged checkout judges stale: the harvest's own exit (4) is the deploy's, logged as harvest_refused."""
+def test_a_refused_harvest_stops_the_prepare_and_says_so(tmp_path, svc):
+    """prepare --assets-from a lane whose products the staged checkout judges stale: the harvest's own exit (4) is the prepare's, logged as harvest_refused."""
     lane = tmp_path / "lane"
     (lane / "web/assets").mkdir(parents=True)
     (lane / "web/assets/rig.json").write_text("{}")
-    r, deploys, _ = felix_deploy(tmp_path, svc=svc, answers=True, fresh_rc=1, fresh_msg="motion_space.json  stale: rig.json", args=("--assets-from", str(lane)))
+    r, deploys, _ = felix_deploy(
+        tmp_path, svc=svc, answers=True, repair_rc=1, repair_msg="motion_space.json  stale: rig.json", prepare_args=("--assets-from", str(lane))
+    )
     assert r.returncode == 4 and "stale for" in r.stderr, r.stdout + r.stderr
     assert not (deploys / svc).exists() and "kickstart" not in (tmp_path / "calls").read_text()
     last = log_lines(tmp_path)[-1]
-    assert last["phase"] == "refused" and last["gate"]["code"] == "harvest_refused"
+    assert last["phase"] == "prepare_refused" and last["gate"]["code"] == "harvest_refused"
 
 
-@pytest.mark.parametrize("svc", ["sim", "real", "camd"])
-def test_build_assets_starts_the_build_in_the_background_and_switches_nothing(tmp_path, svc):
-    """--build-assets: npm run assets in the staged checkout under the lane, logged as building; the deploy returns at once, before the switch."""
-    r, deploys, sha12 = felix_deploy(tmp_path, svc=svc, answers=True, args=("--build-assets",))
-    assert r.returncode == 0 and "npm run assets in the background" in r.stdout, r.stdout + r.stderr
-    assert not (deploys / svc).exists() and "kickstart" not in (tmp_path / "calls").read_text()
-    assert log_lines(tmp_path)[-1]["phase"] == "building"
+def test_build_assets_runs_the_build_in_the_prepare_and_switches_nothing(tmp_path):
+    """prepare --build-assets: npm run assets in the staged checkout under the lane, in the foreground (the job manager backgrounds it), logged as building."""
+    r, deploys, sha12 = felix_deploy(tmp_path, answers=True, prepare_args=("--build-assets",), only_prepare=True)
+    assert r.returncode == 0 and "prepared" in r.stdout, r.stdout + r.stderr
+    assert not (deploys / "sim").exists() and "kickstart" not in (tmp_path / "calls").read_text()
+    assert "npm run assets" in (tmp_path / "calls").read_text()
+    assert [x["phase"] for x in log_lines(tmp_path)] == ["preparing", "building", "prepared"]
     assert (tmp_path / "state/logs" / f"assets-{sha12}.log").exists()
 
 

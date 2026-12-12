@@ -168,7 +168,8 @@ def _epoch(utc: str) -> float:
 
 
 def deploy_runs(log: Path) -> list[dict]:
-    """One dict per deploy in ~/sp2-state/deploy.log (JSONL; a `staged` line starts one): svc, t0, t1 (its last line), end phase, phases."""
+    """One dict per deploy in ~/sp2-state/deploy.log (JSONL; a `staged` line starts one): svc, t0, t1 (its last line), end phase, phases.
+    The prepare step's lines (`preparing`, `prepared`, `prepare_refused`, `building`, `harvested`) are not part of a switch: they are skipped."""
     runs: list[dict] = []
     if not log.exists():
         return runs
@@ -176,6 +177,8 @@ def deploy_runs(log: Path) -> list[dict]:
     for raw in log.read_text().splitlines():
         try:
             r = json.loads(raw)
+            if str(r.get("phase")).startswith("prepar") or r.get("phase") in ("building", "harvested"):
+                continue
             if r.get("phase") == "staged":
                 cur = {"svc": r.get("svc"), "t0": _epoch(r["utc"]), "phases": []}
                 runs.append(cur)

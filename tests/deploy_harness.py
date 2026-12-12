@@ -8,6 +8,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 DEPLOY = ROOT / "deploy"
+SWITCH_MARK = "== switch =="
 
 
 def ops_sh() -> str:
@@ -76,17 +77,23 @@ def felix_deploy(
     live: bool = True,
     link: str | None = None,
     fresh_rc: int = 0,
+    repair_rc: int = 0,
     answers: bool | str = False,
     fresh_msg: str = "stale assets (check: contacts): fixture",
     env_file: str | None = "SP2_MACHINE=emu\n",
     dirty: bool = False,
     args: tuple[str, ...] = (),
+    prepare_args: tuple[str, ...] = (),
+    only_prepare: bool = False,
+    prepare: bool = True,
     reject_push: bool = False,
     prev_answers: bool = False,
     camd_pid: int | None = None,
+    repair_msg: str = "",
 ) -> tuple[subprocess.CompletedProcess, Path, str]:
-    """deploy/deploy-felix.sh <svc> <HEAD> *args in a sandbox: a repo to deploy, ~/deploy with the twin's sp2-live (a checkout of its own) and
-    an optional `<svc>` symlink, shims for uv (the stale-assets check answers fresh_rc; `dirty` leaves a stray file in the staged checkout), launchctl
+    """deploy/deploy-felix.sh in a sandbox, the two halves in turn: `--prepare-only HEAD *prepare_args`, then (when it passes and not `only_prepare`)
+    `<svc> HEAD *args`; returns the first one that fails, else the switch. A repo to deploy, ~/deploy with the twin's sp2-live (a checkout of its own) and
+    an optional `<svc>` symlink, shims for uv (the read-only freshness judge, the switch's, answers fresh_rc and the repairing one, the prepare's, repair_rc; `dirty` leaves a stray file in the staged checkout), launchctl
     (`print` says installed), curl (answers the new sha, or `answers` when it is a sha string, or nothing, on the path the service's probe names:
     the sim hub's /api/deploy and the poll both; camd's /status only, so a camd poll of /api/deploy finds nothing). `camd_pid`: a REAL deploy's
     camd (restart_camd, #368): lsof names that pid as camd's listener, and camd's /status answers the new sha once it is gone. Returns (result, deploy dir, the new sha12). Nothing is loaded into launchd; the calls are in tmp/calls."""
@@ -99,6 +106,9 @@ def felix_deploy(
     shutil.copy(DEPLOY / "ops.json", repo / "deploy" / "ops.json")
     shutil.copy(DEPLOY / "camd.command", repo / "deploy" / "camd.command")  # the launcher a live deploy writes (deploy/hooks/launcher.sh, #548)
     shutil.copytree(DEPLOY / "hooks", repo / "deploy" / "hooks")
+    (repo / "tools").mkdir()  # the table's build_cmd: the node link and the lane (which just runs its command); `npm` is a shim
+    (repo / "tools/felix-venv.sh").write_text("exit 0\n")
+    (repo / "tools/lane.sh").write_text('shift\nexec "$@"\n')
     subprocess.run([*git, "init", "-q", str(repo)], check=True)
     subprocess.run([*git, "-C", str(repo), "add", "-A"], check=True)
     subprocess.run([*git, "-C", str(repo), "commit", "-qm", "the commit to deploy"], check=True)
@@ -114,7 +124,8 @@ def felix_deploy(
         (tmp / f"state/env/{svc}.env").write_text(env_file)
     stray = 'echo stray > "$PWD/stray.txt"' if dirty else ":"  # an untracked file in the staged checkout: git status is not clean
     uv = (
-        f'case "$1" in sync) {stray}; exit 0;; esac\n'
+        f'case "$1" in sync) {stray}; mkdir -p "$UV_PROJECT_ENVIRONMENT/bin"; : > "$UV_PROJECT_ENVIRONMENT/bin/python"; chmod +x "$UV_PROJECT_ENVIRONMENT/bin/python"; exit 0;; esac\n'
+        f"case \"$*\" in *assetsfresh*--repair*) echo '{repair_msg}' >&2; exit {repair_rc};; esac\n"
         f"case \"$*\" in *assetsfresh*) echo '{fresh_msg}' >&2; exit {fresh_rc};; esac\n"
         'case "$*" in *" -c "*) exit 0;; esac\n'
         f'case "$*" in *--check*) echo "rig=$SP2_RIG machine=$SP2_MACHINE camera=$SP2_CAMERA state=$SP2_STATE_DIR" > {tmp}/check-env; echo \'{{"ok": true}}\'; exit 0;; esac\n'
@@ -136,7 +147,7 @@ def felix_deploy(
         'echo "{\\"sha\\": \\"$s\\"}"'
     )
     env = {
-        **shims(tmp, uv=uv, launchctl=lc, curl=curl, **({"lsof": f"echo {camd_pid}"} if camd_pid else {})),
+        **shims(tmp, uv=uv, launchctl=lc, curl=curl, npm="exit 0", **({"lsof": f"echo {camd_pid}"} if camd_pid else {})),
         "HOME": str(tmp),
         "SP2_STATE_DIR": str(tmp / "state"),
         "SP2_DEPLOY_DIR": str(deploys),
@@ -149,8 +160,28 @@ def felix_deploy(
         "GIT_COMMITTER_NAME": "t",
         "GIT_COMMITTER_EMAIL": "t@t",
     }
-    r = subprocess.run(["sh", str(DEPLOY / "deploy-felix.sh"), svc, "HEAD", *args], env=env, capture_output=True, text=True, timeout=120, cwd=repo)
-    return r, deploys, sha12
+    return _run_halves(tmp, env, repo, deploys, svc, sha12, prepare, only_prepare, prepare_args, args)
+
+
+def _run_halves(tmp, env, repo, deploys, svc, sha12, prepare, only_prepare, prepare_args, args):
+    """The prepare, then (when it passes and not `only_prepare`) the switch; the first that fails, else the switch."""
+
+    def run(*a: str) -> subprocess.CompletedProcess:
+        return subprocess.run(["sh", str(DEPLOY / "deploy-felix.sh"), *a], env=env, capture_output=True, text=True, timeout=120, cwd=repo)
+
+    if prepare:
+        prepared = run("--prepare-only", "HEAD", *prepare_args)
+        if only_prepare or prepared.returncode != 0:
+            return prepared, deploys, sha12
+    with (tmp / "calls").open("a") as f:
+        f.write(SWITCH_MARK + "\n")  # what the shims logged after this line is the switch's
+    return run(svc, "HEAD", *args), deploys, sha12
+
+
+def switch_calls(tmp: Path) -> list[str]:
+    """The calls the switch made (after the prepare's)."""
+    lines = (tmp / "calls").read_text().splitlines()
+    return lines[lines.index(SWITCH_MARK) + 1 :]
 
 
 def git_out(repo: Path, *args: str) -> str:

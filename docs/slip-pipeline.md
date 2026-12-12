@@ -46,7 +46,7 @@
 
 ## 陷阱
 
-- **部署**：`delivery.json` 過期時，部署只提示 `--build-assets`（十個階段全重建，約 1 h 42 min）；實際只要 `npm run delivery`（約 3–5 min）。`assetsfresh --repair` 現在自動做這件事（`3c308b834`）。不要無條件加 `--build-assets`，先 `uv run python -m source.assetsfresh` 看哪個產物過期。
+- **部署**：`delivery.json` 過期時，部署只提示 `--build-assets`（十個階段全重建，約 1 h 42 min）；實際只要 `npm run delivery`（約 3–5 min）。`assetsfresh --repair` 現在自動做這件事（`3c308b834`），在備妥步驟（`deploy-felix.sh --prepare-only`，跑在 jobdesk 上）而不是切換內（#13）。不要無條件加 `--build-assets`，先 `uv run python -m source.assetsfresh` 看哪個產物過期。
 - hwc 的 prune 在有兩個以上 release 時會把正在跑的 venv 刪掉（`venv_dir` 沒換行），症狀：部署後 hub 的 lazy import 失敗（`No module named 'hwc.ops.proc'`）。hw-console `7136ea4` 已修，本專案 pin 已升；若再現：`launchctl kickstart -k gui/$(id -u)/com.stewart2.<svc>`。
 - 滑齒校正寫回後，host 的 frame `q` 可能不跟（腿 1 差 5.8°，issue #563）；驗證要看哨兵的校準讀數（`slipwatch.jsonl`），不要看 frame。
 

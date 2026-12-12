@@ -151,6 +151,8 @@ def test_deploy_time_from_the_deploy_log(tmp_path):
         {"utc": "2026-12-01T10:03:00Z", "svc": "sim", "sha": "a", "phase": "live"},
         {"utc": "2026-12-01T11:00:00Z", "svc": "sim", "sha": "b", "phase": "staged"},
         {"utc": "2026-12-01T11:04:00Z", "svc": "sim", "sha": "b", "phase": "live"},
+        {"utc": "2026-12-01T11:30:00Z", "svc": "", "sha": "b", "phase": "preparing"},  # a prepare between two switches is no part of either
+        {"utc": "2026-12-01T11:55:00Z", "svc": "", "sha": "c", "phase": "prepared"},
         {"utc": "2026-12-01T12:00:00Z", "svc": "real", "sha": "c", "phase": "staged"},
         {"utc": "2026-12-01T12:09:00Z", "svc": "real", "sha": "c", "phase": "refused"},
     ]
