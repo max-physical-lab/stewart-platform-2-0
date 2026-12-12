@@ -44,6 +44,11 @@ def test_a_digest_says_what_is_wrong_and_the_way_back():
     assert not {"move", "script", "lost", "held", "cancelled"} & d.keys()  # (a quiet machine is a short line)
 
 
+def test_a_digest_names_the_home_its_pose_is_read_against_when_hello_gives_one():
+    assert "home" not in digest(_frame())  # (no hello, no reference: nothing is said)
+    assert digest(_frame(), home_pose().tolist())["home"] == [round(float(x), 3) for x in home_pose()]  # (the built home, from the space, not copied)
+
+
 def test_a_digest_carries_what_is_under_way_and_why_it_cannot_drive():
     d = digest(_frame(move={"progress": 0.5, "T": 2.0}, lost="no encoder reads yet from legs [1]", cancelled="a Stop", unreachable=True))
     assert d["move"] == {"progress": 0.5, "T": 2.0} and d["lost"].startswith("no encoder reads") and d["cancelled"] == "a Stop" and d["unreachable"] is True

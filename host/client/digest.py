@@ -56,8 +56,10 @@ def _slip(frame: dict) -> dict | None:
     return {k: v for k, v in said if v is not None}
 
 
-def digest(frame: dict) -> dict:
-    """The agent's view of `frame`: t, power (state, drives only when they are not all alike, fault, next), mode, pose, driver; and what is under way."""
+def digest(frame: dict, home: list | None = None) -> dict:
+    """The agent's view of `frame`: t, power (state, drives only when they are not all alike, fault, next), mode, pose, driver; and what is under way.
+
+    `home` is hello's home pose: the reference the pose is read against (pose 0 is the CAD origin; `move --target home` goes there), so a cold agent sees where home is."""
     h, p = frame["host"], frame["host"]["power"]
     drives = list(p["drives"])
     out: dict[str, Any] = {
@@ -68,6 +70,8 @@ def digest(frame: dict) -> dict:
         "pose": [round(float(x), POSE_DIGITS) for x in h["pose"]],
         "driver": frame.get("driver"),
     }
+    if home is not None:
+        out["home"] = [round(float(x), POSE_DIGITS) for x in home]
     if len(set(drives)) > 1:  # (six alike say nothing the state does not)
         out["drives"] = drives
     out["fault"] = p["fault"]

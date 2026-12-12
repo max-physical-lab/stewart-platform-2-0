@@ -362,7 +362,7 @@ def _builtin(c: Client, ns: argparse.Namespace) -> object:
     elif ns.cmd == "watch":
         end = time.monotonic() + ns.secs
         while time.monotonic() < end:
-            print(json.dumps(digest(c.frame(fresh=True))), flush=True)  # (one digest a second: the same keys `status` and every command's state say)
+            print(json.dumps(digest(c.frame(fresh=True), _home(c))), flush=True)  # (one digest a second: the same keys `status` and every command's state say)
             time.sleep(1.0)
     elif ns.cmd == "wait" and not c.wait(ns.state, ns.timeout):
         raise Fail("timeout", f"not {ns.state} within {ns.timeout:g} s")
@@ -399,17 +399,25 @@ def _label(ns: argparse.Namespace, row) -> str:
     return ns.cmd
 
 
+def _home(c: Client) -> list | None:
+    """The home pose hello names (the client caches hello): the reference every pose in a digest is read against; None before a hello."""
+    try:
+        return c.hello().get("home")
+    except ConnectionError:
+        return None
+
+
 def _state(c: Client | None) -> dict | None:
     """The digest of the machine as the command left it: a fresh frame, or the latest when none comes, or None with no connection."""
     if c is None:
         return None
     try:
-        return digest(c.frame(fresh=True, timeout=2.0))
+        return digest(c.frame(fresh=True, timeout=2.0), _home(c))
     except KeyboardInterrupt:  # (a second Ctrl-C while the failed document is being made: the document without the state, not a traceback)
         return None
     except (TimeoutError, RuntimeError, ConnectionError, KeyError):
         try:
-            return digest(c.frame(timeout=0.1))
+            return digest(c.frame(timeout=0.1), _home(c))
         except (TimeoutError, RuntimeError, ConnectionError, KeyError):
             return None
 
