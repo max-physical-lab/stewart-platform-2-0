@@ -197,7 +197,7 @@ def test_a_digest_says_where_the_ball_is_only_while_there_is_one():
 
 def test_a_move_short_with_no_fault_says_what_the_frames_do_show():
     """#683: `why: null` left an agent guessing; the late reads, or the distance the plate stopped at, are said."""
-    from host.client.api import late_reads
+    from host.client.reasons import late_reads
 
     out = _Seen([0, 0, 7.0, 0, 0, 0]).finish_move({"T": 1.0}, [0, 0, 10, 0, 0, 0], t_cmd=4.5)
     assert out["outcome"] == "short" and "no fault, loss, cancel or limit" in out["why"] and "3.00 mm" in out["why"]
@@ -231,7 +231,7 @@ def test_the_frames_gone_block_is_an_age_not_the_plants_clock():
 
 def test_a_late_tick_is_said_when_nothing_else_is():
     """#683: the host behind real time drops late targets; the host block's tick says so."""
-    from host.client.api import behind
+    from host.client.reasons import behind
 
     assert behind({}) is None and behind({"tick": {"n": 500, "overruns": 0, "skipped": 0, "max_ms": 3.0}}) is None
     said = behind({"tick": {"n": 500, "overruns": 12, "skipped": 3, "max_ms": 240.4}}) or ""

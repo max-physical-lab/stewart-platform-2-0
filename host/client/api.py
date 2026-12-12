@@ -32,6 +32,7 @@ from host.session.policy import CERTIFY_S
 from host.base import tracking  # the one score of a motion (host/base/tracking.py)
 from host.link import reads  # the firmware's age past which a read is not where the leg is
 from host.base.refused import Refused  # the one refusal (host/base/refused.py)
+from .reasons import behind, late_reads
 
 RENEW = 1.0  # s between claims that keep the lease, when the hello does not say (hello.leaseRenewS)
 TRACE = 4000  # frames kept for scoring (~2 min at the hub's ~30 a second: a motion is certified to take less)
@@ -43,25 +44,6 @@ START = (
 )  # s a script's start may go without a word from the server (its certifications' progress stirs the wait: the server refuses a start whose worker is silent CERTIFY_S)
 SETTLE = 0.7  # s a command waits for a refusal when nothing else says it went (a power action's REPLY_TIMEOUT is 0.5)
 EXPECT = {"enable": "on", "stop": "stopped"}  # the machine state a power action ends in (host/link/wire.py STATES)
-
-
-def behind(h: dict) -> str | None:
-    """The host block's own word on a tick that ran late (`tick`: host/served/realrun.py jitter, counted since the hub started); None: none did."""
-    t = h.get("tick") or {}
-    if not (t.get("overruns") or t.get("skipped")):
-        return None
-    return (
-        f"no fault, loss, cancel or limit, but the host's tick has run late: {t.get('overruns', 0)} overruns and {t.get('skipped', 0)} skipped ticks since the "
-        f"hub started, worst {t.get('max_ms', 0.0):.0f} ms late over its last ticks (the host behind real time drops late targets: `fw log`)"
-    )
-
-
-def late_reads(score: dict) -> str | None:
-    """Why a motion ended short when the reads say it: most of its samples had a read older than the firmware's limit (the host behind real time)."""
-    r = score.get("read") or {}
-    if not r.get("stale_share", 0) > 0.5:
-        return None
-    return f"the encoders' reads were older than {r['limit_ms']:g} ms for {r['stale_share']:.0%} of it (up to {(r.get('age_ms') or {}).get('max')} ms): the host was behind real time"
 
 
 def scored(rows: list, target, t_cmd: float, planned_s: float | None) -> dict:

@@ -30,6 +30,7 @@ from host.tools.routetable import ROUTES, Route
 import host.client.envelope as envelope  # (the module itself: `from host.client import` would make the package and this module import each other)
 from .argtypes import TYPES, bounded, json_arg, json_file, blob_file, params
 from .api import Client, Refused
+from .asks import ask
 from host.base import tracking
 from .digest import digest
 from .envelope import Fail
@@ -148,10 +149,6 @@ def parser() -> argparse.ArgumentParser:
     return ap
 
 
-COMPILE_WAIT_S = 250.0  # s a `routines compile` may go without a word from the host (its walk's progress stirs the wait, Client.wait_until); the host answers one whose worker is silent COMPILE_S = CERTIFY_S = 120 s (host/served/realroutines.py), and that answer is the reason a compile fails
-ESP_FLASH_S = 120.0  # s an `esp flash` may take (espflash.flash: ~15 s to send, BOOT to answer; a resend costs STALL)
-
-
 def message(ns: argparse.Namespace) -> dict:
     """A verb's command line -> its message (the type, the action, the arguments given; k=v pairs at the top level)."""
     v: verbs.Verb = ns.row
@@ -241,28 +238,6 @@ def _route(url: str, r: Route, ns: argparse.Namespace, timeout: float) -> None:
         envelope.emit(envelope.success(_label(ns, r), result, None))
 
 
-def _ask(c: Client, msg: dict, timeout: float) -> object:
-    from tools.estimate import timed  # the verb's estimate before it runs, and its run recorded (tools/estimate.py)
-
-    label = " ".join(str(msg[k]) for k in ("type", "action") if msg.get(k))
-    wait = timeout
-    if msg.get("action") == "flash":
-        wait = max(timeout, ESP_FLASH_S)
-    elif (msg["type"], msg.get("action")) == ("routines", "compile"):
-        wait = max(timeout, COMPILE_WAIT_S)
-    got = timed(f"client {label}", lambda: c.ask(msg, wait))
-    if (
-        label == "routines compile" and isinstance(got, dict) and isinstance(got.get("plot"), dict)
-    ):  # (the page's plot data is 9/10 of the answer: not an agent's)
-        got = {**got, "plot": {"omitted": "the control page's plot data", "samples": len(got["plot"].get("t") or [])}}
-    if label == "routines list" and isinstance(got, dict) and not got.get("routines"):
-        got = {
-            **got,
-            "note": "no routine is saved here: `routines compile GEN --params '{}'` (GEN: see its --help) answers an id, `routines save NAME --compiled ID` keeps it, `run --routine NAME` plays it",
-        }
-    return got
-
-
 CLAIM_NOTE = "held while this command runs: every command claims by itself, so a claim alone leaves no holder"
 ANSWERED = ("cal", "calrun", "fw", "esp", "fan", "routines", "runs")  # (they answer: the reply's data is the command's output; fw log: the console text)
 
@@ -349,7 +324,7 @@ HANDLERS: dict[str, Callable[[Ctx], object]] = {
     "mode": _mode,
     "stopScript": _stop_script,
     "script": lambda x: run_script(x.c, x.msg, x.timeout),
-    **{k: (lambda x: _ask(x.c, x.msg, x.timeout)) for k in ANSWERED},
+    **{k: (lambda x: ask(x.c, x.msg, x.timeout)) for k in ANSWERED},
 }
 
 
