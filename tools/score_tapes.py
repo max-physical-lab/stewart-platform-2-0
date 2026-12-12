@@ -116,6 +116,7 @@ def score_tape(path: Path, out: Path) -> dict:
         "score": res["tracking"],
         "dynamics": dynamics(doc),
         "spikes": spikes(doc, run),
+        "ball": ((doc.get("meta") or {}).get("ball") or {}).get("score"),  # (a balance trial's: the ball's own score, tracking.BALL_HELP; none on older tapes)
     }
 
 
@@ -135,6 +136,21 @@ def table(rows: list[dict]) -> str:
         lag = statistics.median(r["dynamics"]["lag_ms"] for r in rs if "dynamics" in r)
         left = max(r["dynamics"]["left_mm"]["max"] for r in rs if "dynamics" in r)
         lines.append(f"{k:<28}{len(rs):>4}{statistics.median(mx):>9.3f}{p90:>9.3f}{mx[-1]:>9.3f}{deg:>9.3f}{lag:>8.1f}{left:>9.3f}  {worst['name']}")
+    return "\n".join(lines)
+
+
+def ball_table(rows: list[dict]) -> str:
+    """One line per `mode balance` tape: the ball's own score as its recording kept it (`meta.ball.score`, not computed again: a tape without it says so)."""
+    lines = [f"{'balance trial':<28}{'track max':>10}{'rms':>8}{'settle s':>10}{'held s':>8}{'unseen s':>10}"]
+    for r in rows:
+        if r["kind"] != "mode balance":
+            continue
+        b = r.get("ball")
+        if not b or b.get("measured") is False:
+            lines.append(f"{r['name'][:27]:<28}  {'no ball score' if not b else b['why']}")
+            continue
+        settle = "-" if b["settle_s"] is None else f"{b['settle_s']:.2f}"
+        lines.append(f"{r['name'][:27]:<28}{b['track_mm']['max']:>10.1f}{b['track_mm']['rms']:>8.1f}{settle:>10}{b['held_s']:>8.2f}{b['unseen_s']:>10.2f}")
     return "\n".join(lines)
 
 
@@ -166,6 +182,8 @@ def main(argv: list[str] | None = None) -> int:
         print(text)
     print(table(rows), file=sys.stderr)
     print(spike_table(rows), file=sys.stderr)
+    if any(r["kind"] == "mode balance" for r in rows):
+        print(ball_table(rows), file=sys.stderr)
     return 0
 
 

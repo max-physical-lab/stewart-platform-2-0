@@ -55,3 +55,17 @@ def test_the_table_reports_the_median_the_p90_the_worst_and_its_name():
     assert float(line[2]) == 5.5 and float(line[3]) == 10.0 and float(line[4]) == 10.0  # median, p90 (index int(0.9 * 10) = 9), max
     assert float(line[5]) == 1.0 and line[-1] == "t10"  # the largest deg, the worst's name
     assert float(line[7]) == 5.0  # the largest distance left after the delay
+
+
+def test_the_ball_table_lists_each_balance_trial_s_own_score_and_says_when_a_tape_has_none():
+    ball = {"track_mm": {"max": 12.3, "rms": 4.5}, "settle_s": None, "held_s": 7.25, "unseen_s": 0.5}
+    rows = [
+        {"name": "s2-a", "kind": "mode balance", "ball": ball},
+        {"name": "old-b", "kind": "mode balance", "ball": None},
+        {"name": "x", "kind": "mode balance", "ball": {"measured": False, "why": "the camera had the ball on fewer than two frames of the window"}},
+        {"name": "w", "kind": "routine", "ball": None},
+    ]
+    lines = score_tapes.ball_table(rows).splitlines()[1:]
+    assert len(lines) == 3  # (a routine is not a balance trial)
+    assert lines[0].split() == ["s2-a", "12.3", "4.5", "-", "7.25", "0.50"]
+    assert "no ball score" in lines[1] and "fewer than two frames" in lines[2]
