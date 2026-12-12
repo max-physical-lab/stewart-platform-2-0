@@ -1,6 +1,6 @@
 """A companion of RealLive for the emulated machine (host/served/reallive.py `companions`): its link time runs slowly while nobody is using it.
 
-An emulated hub with no lease holder, its drives released and nothing running still stepped the whole machine in real time: the emulator's physics plus the
+An emulated hub with no lease holder, nothing running still stepped the whole machine in real time: the emulator's physics plus the
 firmware's bus traffic cost about a core on felix for a SIM hub that nobody had touched for 40 min (#589; measured by cProfile of the idle emulator: the
 physics step is two thirds of its CPU, the rest the world's bus events). Nothing observable happens in that state, so its time need not run at the user's
 rate: after IDLE_S s of it the link clock's scale drops to IDLE_K (host/link/linkio.py Clock.set_scale: the emulator and the hub's loops read the same file
@@ -15,21 +15,23 @@ import threading
 from host import jsonlog
 
 IDLE_S = 60.0  # s of the idle state before the clock slows
-IDLE_K = 0.05  # link s per wall s while idle (a twentieth of the work; the drives are off, nothing moves)
+IDLE_K = 0.05  # link s per wall s while idle (a twentieth of the work; nothing moves)
 POLL = 1.0  # s between looks while running at the user's rate
 WAKE_POLL = 0.1  # s between looks while slowed: a claim is answered within it (wall)
+RESTING = ("off", "on", "stopped", "fault")  # the machine's states that go nowhere by themselves (not booting, enabling, clearing...)
 _LOG = logging.getLogger("host.served.emuidle")
 
 
 def idle(live) -> bool:
-    """Nobody uses the emulated machine: no lease holder, every drive off, no mode, no script or recording, no wait for the motor power."""
+    """Nobody uses the emulated machine: no lease holder, no mode, no script or recording, no wait for the motor power, and it rests (a hub that
+    nobody touched sits enabled and held as often as released: the held machine is the SIM's normal idle, #589)."""
     s = live.session
     if s.emulator is None or live.lease.holder is not None or live.started_by is not None or live.recording is not None:
         return False
     if s.waiting is not None or s.mode != "idle":
         return False
     st = s.status()
-    return st.state == "off" and all(d == "off" for d in st.drives)
+    return st.state in RESTING
 
 
 class IdleThrottle:
