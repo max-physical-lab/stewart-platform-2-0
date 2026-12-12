@@ -226,3 +226,29 @@ def test_a_run_links_the_node_modules_keyed_by_its_package_lock_not_felix_mains(
     )
     assert r.returncode == 0, r.stderr
     assert f"link={tmp_path / 'node' / 'node_modules'}" in r.stdout
+
+
+def test_shipped_assets_send_only_what_differs_from_felix_mains_into_a_copy_of_the_runs_own(tmp_path):
+    """#571: a run whose assets differ from felix main's in a record sent all of them (138 MB) for every job."""
+    s = Sandbox(tmp_path)
+    (s.bin / "uv").write_text("#!/bin/sh\nexit 1\n")  # no asset signature on either side: the run ships
+    (s.bin / "uv").chmod(0o755)
+    for top, record in ((s.repo, "main"), (s.client, "here")):
+        for name, text in (("web/assets/same.bin", "same"), ("web/assets/delivery.json", record), ("cad/out/part.step", "step")):
+            (top / name).parent.mkdir(parents=True, exist_ok=True)
+            (top / name).write_text(text + "\n")
+    (s.repo / "web" / "assets" / "only-main.json").write_text("x\n")
+    (s.client / "web" / "assets" / "only here.json").write_text("new\n")
+    cmd = "find web/assets cad/out -type f | LC_ALL=C sort; cat web/assets/delivery.json 'web/assets/only here.json'; echo job > web/assets/same.bin"
+    r = subprocess.run(
+        ["sh", str(FELIX_RUN), "-m", "0.5", "1", "HEAD", cmd],
+        cwd=s.client,
+        env=s.env | {"SP2_FELIX_ASSETS": "ship"},
+        capture_output=True,
+        text=True,
+        timeout=60,
+    )
+    assert r.returncode == 0, r.stderr
+    assert "shipped 2 file(s) that differ" in r.stderr, r.stderr
+    assert "cad/out/part.step\nweb/assets/delivery.json\nweb/assets/only here.json\nweb/assets/same.bin\nhere\nnew\n" in r.stdout, r.stdout
+    assert (s.repo / "web" / "assets" / "same.bin").read_text() == "same\n"  # the job wrote its own copy, not felix main's

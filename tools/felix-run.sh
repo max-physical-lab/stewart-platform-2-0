@@ -16,8 +16,9 @@
 # main's (space/signature.py; same bytes of rig/catalog/joint_limits and the same code constants) the
 # run worktree links to felix main's two directories (SP2_FELIX_ASSETS=ship instead tars this checkout's
 # for a job that rewrites them — `npm run assets` — a link would write into felix main's);
-# otherwise they are tarred over (tar | ssh: macOS openrsync cannot push), and only when this checkout's are fresh (host/tools/assetspair.py:
-# built from its current inputs, motion space and pair); stale or unknown, the run is refused and says how to fix it. venv: the keyed venv for this
+# otherwise the run gets its own copy: felix main's two cloned (APFS) and only the files that differ tarred over (tar | ssh: macOS
+# openrsync cannot push), and only when this checkout's are fresh (host/tools/assetspair.py: built from its current inputs, motion space
+# and pair); stale or unknown, the run is refused and says how to fix it. venv: the keyed venv for this
 # checkout's uv.lock (tools/felix-venv.sh); node_modules: the one for its package-lock.json (the same tool, ensure-node: #367).
 # REBOOT: a job does not survive a reboot of its Mac (its group dies with the machine; no rc is written). Its record then reads
 # "lost (rerunnable)" in --jobs; `sh tools/felix-run.sh --rerun <id>` starts it again from the beginning (same commit and command, a new id).
@@ -338,7 +339,7 @@ heartbeat_stop() {  # the sleep goes first (a child of the loop), then the loop:
 usage_() { echo "usage: sh tools/felix-run.sh [-m GB] [-i path …] <processes ≥ 1> <ref> '<command>' [path …]" >&2
   echo "       sh tools/felix-run.sh --attach <id> [--from-start] | --rerun <id> | --jobs" >&2; exit 2; }
 # assets_: web/assets and cad/out into the run worktree: linked to felix main's when their signature is the same AND its judged records
-# (JUDGED: the build's provenance and the delivery measurement, which the signature does not cover) are this checkout's bytes, else tarred.
+# (JUDGED: the build's provenance and the delivery measurement, which the signature does not cover) are this checkout's bytes, else ship_.
 # 12-06: felix main's delivery record was a day older than oscar's (another timing model); the signature matched, so every run linked it and
 # ~40 emulator tests failed at setup: the delivery measurement read as stale (#400).
 JUDGED="web/assets/provenance.json web/assets/delivery.json"
@@ -366,11 +367,32 @@ assets_() {
       fi
     fi
     have=$(cd "$top" && { ls -d web/assets cad/out 2>/dev/null || :; } | tr '\n' ' ')  # cad/out may be absent (a checkout that never built): ship what is here, say what is not
-    COPYFILE_DISABLE=1 tar --no-xattrs -C "$top" -cf - $have | ssh_ "$target" "tar -C $run -xf -"
+    ship_ || { echo "felix-run: could not ship ${have% }" >&2; exit 69; }
     [ -d "$top/cad/out" ] || echo "felix-run: this checkout has no cad/out: not shipped (a job that reads it fails there; npm run build makes it)" >&2
     same=same; [ -n "$sums_here" ] && [ "$sums_here" = "$sums_there" ] || same=differ
-    echo "felix-run: ${have% }: shipped (signature here ${mine:-?}, felix main ${there:-?}; provenance and delivery records $same; $fresh)" >&2
+    echo "felix-run: ${have% }: shipped $sent file(s) that differ from felix main's (signature here ${mine:-?}, felix main ${there:-?}; provenance and delivery records $same; $fresh)" >&2
   fi
+}
+# ship_: this checkout's $have into the run worktree, sending only what felix main does not already hold (#571: three records differed and
+# all 138 MB went over the LAN for every job). The run's copy is its own: a job may rewrite it. Sets $sent, the number of files sent.
+# TAKE runs on the other Mac ($1 the run worktree, $2 its main checkout, the rest the directories; stdin: this checkout's sha256 sums):
+# main's directories are cloned, what this checkout does not have is removed, what differs or is missing is named on stdout.
+TAKE='set -e
+cd "$1"; main=$2; shift 2
+for d; do mkdir -p "$d"; [ ! -d "$main/$d" ] || cp -cR "$main/$d/." "$d" 2>/dev/null || cp -R "$main/$d/." "$d"; done
+want=$(mktemp); cat >"$want"
+find "$@" -type f | tr "\n" "\0" | xargs -0 shasum -a 256 | awk -v w="$want" '\''
+  BEGIN { while ((getline l < w) > 0) h[substr(l, 67)] = substr(l, 1, 64) }
+  { p = substr($0, 67); if (!(p in h)) print "x " p; else if (h[p] == substr($0, 1, 64)) delete h[p] }
+  END { for (p in h) print "s " p }'\'' | while read -r k p; do if [ "$k" = s ]; then printf "%s\n" "$p"; else rm -f "$p"; fi; done
+rm -f "$want"'
+ship_() {
+  list=$(cd "$top" && find -H $have -type f | tr '\n' '\0' | xargs -0 shasum -a 256 |
+    ssh_ "$target" "sh -c $(q "$TAKE") sh $(q "$run") \$HOME/$repo $have") || return 1
+  sent=0
+  [ -n "$list" ] || return 0
+  sent=$(printf '%s\n' "$list" | wc -l | tr -d ' ')
+  printf '%s\n' "$list" | COPYFILE_DISABLE=1 tar --no-xattrs -C "$top" -cf - -T - | ssh_ "$target" "tar -C $run -xf -"
 }
 main "$@"
 exit
