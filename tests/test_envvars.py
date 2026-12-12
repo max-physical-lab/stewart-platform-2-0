@@ -14,8 +14,8 @@ from core.envvars import REGISTRY
 from hwc import ops
 
 ROOT = Path(__file__).resolve().parent.parent
-SCANNED = ("*.py", "*.sh", "*.mjs", "*.js", "*.in", "*.command", "*.yml")  # code, scripts, launchd templates, CI
-SELECTED_BY = ("*.py", "*.sh", "*.mjs", "*.js", "*.in", "*.command", "*.yml")  # = SCANNED, written out: source/affected.py reads a literal
+SCANNED = ("*.py", "*.sh", "*.mjs", "*.js", "*.in", "*.command", "*.yml", "tools/hooks/*")  # code, scripts, launchd templates, CI, git hooks
+SELECTED_BY = ("*.py", "*.sh", "*.mjs", "*.js", "*.in", "*.command", "*.yml", "tools/hooks/*")  # = SCANNED, written out: source/affected.py reads a literal
 EXCLUDED = (":!tests/", ":!docs/", ":!core/envvars.py")  # the registry's own keys are the names, not uses
 NAME = re.compile(r"\bSP2_[A-Z0-9_]*[A-Z0-9]\b")  # no trailing _: a prefix such as SP2_PLAT_ is not a name
 

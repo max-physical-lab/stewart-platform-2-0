@@ -84,6 +84,7 @@ REGISTRY: dict[str, str] = {
     "SP2_PRODUCTS_BASE": "test override: the base URL tools/products-fetch.sh downloads the published products from (default: the repo's GitHub release)",
     "SP2_PRODUCTS_JUDGE": "test override: the command tools/products-fetch.sh judges an unpacked archive with (default: uv run python -m source.assetsfresh)",
     "SP2_PUSH_CAP_S": "seconds one git transfer of a node run may take before it is cut and the run refused (default 600) (tools/felix-run.sh)",
+    "SP2_PUSH_UNLINTED": "why a push to main goes without a lint pass: the gate lets it through and logs the reason (tools/hooks/pre-push)",
     "SP2_REMAKE": "1 makes a product again although this machine keeps its signature's result, and keeps the new one (source/kept.py)",
     "SP2_REMOTE": "the other Mac a job goes to: felix or oscar (tools/felix-lib.sh, run.sh)",
     "SP2_REPO": "the checkout deploy-felix.sh deploys (default: the checkout it runs from)",
