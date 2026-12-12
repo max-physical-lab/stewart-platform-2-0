@@ -10,6 +10,7 @@ from host.client import cli, trials
 from host.contract import verbs
 from host.client.api import Client
 from host.client.envelope import Fail
+from space.scene import home_pose
 
 
 class Fake:
@@ -457,11 +458,12 @@ def test_enable_waits_for_a_platform_still_settling():
 def test_watch_prints_digests_that_name_the_home_the_hub_told(fake, capsys, monkeypatch):
     """cli watch: each line is the digest read against the hub's own home (97e576c72), as `status` and a command's state say."""
     monkeypatch.setattr(cli.time, "sleep", lambda s: None)
-    monkeypatch.setattr(fake, "hello", lambda self: {"machine": "emu", "build": "0123456789abcdef", "rig": "platform", "home": [1.0, 2.0, 3.0, 0, 0, 0]})
+    home = home_pose().tolist()  # the hub's hello home is the built home pose (space/scene.py), not a copy of it
+    monkeypatch.setattr(fake, "hello", lambda self: {"machine": "emu", "build": "0123456789abcdef", "rig": "platform", "home": home})
     capsys.readouterr()
     cli.main(["watch", "0.01"])
     line = json.loads(capsys.readouterr().out.splitlines()[0])
-    assert line["home"] == [1.0, 2.0, 3.0, 0, 0, 0]
+    assert line["home"] == home
 
 
 def test_run_with_a_bare_name_runs_that_saved_routine_on_the_platform_only(fake):
