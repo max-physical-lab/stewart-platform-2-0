@@ -93,7 +93,7 @@ class World:
         self._pin = self._pin_now()  # the motor supply's pin as the firmware last drove it (None: a firmware with no pin, the bare core)
 
     # ---- the buses: what the firmware sent reaches the drive; what it answers goes back ----
-    def _emit(self) -> None:
+    def emit(self) -> None:
         for bus, ident, data, t in self.fw.pop():
             self.sent.append((bus, ident, data[0]))
             self._send(bus, ident, data, t)
@@ -145,7 +145,7 @@ class World:
             elif self.now - self.stuck_since[bus] >= TX_STUCK_S:
                 self.stuck[bus] = []
                 self.fw.tx_cancel(self.now, bus, held)
-                self._emit()  # (an F7 lost this way goes again)
+                self.emit()  # (an F7 lost this way goes again)
 
     def _late(self) -> float:
         """How late a drive's reply reaches the wire past its tick (docs/hardware/controller-g474.md §6, the tick fit's error histogram on the board:
@@ -234,15 +234,15 @@ class World:
 
     def usb(self, q, tag):
         self.fw.usb(self.p.t, q, tag)
-        self._emit()
+        self.emit()
 
     def power(self, action: str):
         ok = self.fw.power(self.p.t, ["enable", "release", "stop", "clear"].index(action))
-        self._emit()
+        self.emit()
         return "" if ok else self.fw.err
 
     def motor(self, on: bool) -> None:
-        """The motor supply switched: the firmware's pin changed (`_emit`). Off: every drive is unpowered, not enabled, its reads unanswered. On: each
+        """The motor supply switched: the firmware's pin changed (`emit`). Off: every drive is unpowered, not enabled, its reads unanswered. On: each
         powers up as a SERVO42D does (UP_ANSWER, UP_ENABLE, UP_GAP: the bench of 12-11), each drive at its own times: silent, then answering, then
         saying enabled, and at its power-up's end in its power-up state (DriveLink.power_up, powered) whatever it was sent before. A supply switched
         off again meanwhile ends the power-ups under way."""
@@ -264,7 +264,7 @@ class World:
         t = self.now = self.p.t
         self.run_buses(t)
         self.fw.run(t)
-        self._emit()
+        self.emit()
         self.p.step()
 
     def run_buses(self, t: float) -> None:

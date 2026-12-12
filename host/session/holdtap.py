@@ -1,7 +1,7 @@
 """The per-tick record a level hold needs (ident/step_level.py RECIPE, host/cal/levelhold.py): the host's own ball estimate and the setpoints it
 sent, taken off the tick the way host/tapes/runlog.py's Recorder takes them (the host's `tick` wrapped on the instance), and written as one
 `hold_<tag>_<k>.npz` when the trial ends: t (s from the release), cmd (n × 6 setpoints), est_pos, est_vel (n × 2, the filter's own ball
-estimate: control/estimator.py BallKF.x[:, 0], [:, 1]) and trim (6, the host's Host.trim in force: its zero error and the drives' backlash at the setpoint, host/session/host.py _trim_target; zeros before
+estimate: control/estimator.py BallKF.x[:, 0], [:, 1]) and trim (6, the host's Host.trim in force: its zero error and the drives' backlash at the setpoint, host/session/host.py trim_target; zeros before
 a calibration). The rows are kept as columns (host/tapes/columns.py `Floats`, the Recorder's one owner), not a tuple per tick (#503)."""
 
 from __future__ import annotations

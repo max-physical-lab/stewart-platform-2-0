@@ -86,7 +86,7 @@ def test_at_reads_only_around_the_instant_and_says_what_the_whole_history_would(
         h.feed(SimpleNamespace(t=t.copy(), q=rng.normal(size=6)))
     whole = ReadHistory(keep=300)
     whole.t, whole.q = h.t, h.q
-    whole._around = lambda i, ts: (np.asarray(whole.t[i]), np.asarray(whole.q[i]))
+    whole.around = lambda i, ts: (np.asarray(whole.t[i]), np.asarray(whole.q[i]))
     first, last = min(x[0] for x in h.t), max(x[-1] for x in h.t)
     asks = [[first - 1], [last + 1], [h.t[0][0]], [h.t[0][-1]], [np.nan], [first + 0.5, np.nan], rng.uniform(first - 0.1, last + 0.1, 40)]
     asks += [[x] for x in rng.uniform(first - 0.1, last + 0.1, 200)]

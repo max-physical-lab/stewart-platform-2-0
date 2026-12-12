@@ -172,6 +172,6 @@ def test_a_look_that_raises_does_not_end_the_unplug_watch(monkeypatch):
 
     monkeypatch.setattr(unplug, "check", check)
     halt = Halt(9, [0.0])
-    monkeypatch.setattr(unplug, "_halt", halt)
-    unplug._run()
+    monkeypatch.setattr(unplug, "halt", halt)
+    unplug.watch()
     assert halt.waited == [0.5, 0.5, 1.0, 2.0, 0.5]

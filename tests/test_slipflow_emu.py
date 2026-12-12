@@ -77,7 +77,7 @@ def test_a_probe_that_fails_midway_brings_the_plate_back_and_stops_the_drives(tm
     """The first probe moves; the second one is refused (a Stop or the host): the plate is not left at a probe pose, the drives end stopped."""
     s, q = slipped(tmp_path, monkeypatch, (2,), [20.0])
     try:
-        real, n = slipflow._observe, {"n": 0}
+        real, n = slipflow.observe, {"n": 0}
 
         def observe(s_, cal):  # (the first call is the reads before any probe; the second follows the first probe's move)
             n["n"] += 1
@@ -85,7 +85,7 @@ def test_a_probe_that_fails_midway_brings_the_plate_back_and_stops_the_drives(tm
                 raise Refused("zero.apply slip: the probe ended (test)")
             return real(s_, cal)
 
-        monkeypatch.setattr(slipflow, "_observe", observe)
+        monkeypatch.setattr(slipflow, "observe", observe)
         before = np.asarray(s.machine.status().q, float)
         with pytest.raises(Refused, match="probe ended"):
             slipflow.truth(s, list(range(6)))

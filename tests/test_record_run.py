@@ -198,10 +198,14 @@ def test_a_save_parses_no_document_whose_record_it_has(tmp_path, monkeypatch):
     every run document was parsed on each save (7.2 s for 34 documents, the audit)."""
     runs, rig, new = _runs_with_an_earlier_run(tmp_path, monkeypatch)
 
-    def parsed(f):
-        raise AssertionError(f"parsed {f.name}")
+    real = json.loads
 
-    monkeypatch.setattr(hwcrun, "_index_entry", parsed)
+    def parsed(text, *a, **k):
+        if "sp2.bundle/1" not in (text if isinstance(text, str) else bytes(text).decode()):  # (a manifest is read; a run document is not)
+            raise AssertionError(f"parsed a document: {text[:200]!r}")
+        return real(text, *a, **k)
+
+    monkeypatch.setattr(json, "loads", parsed)  # (hwc.run reads a run file only through json.loads)
     write_doc(runs, new, rig)  # (without the change: the index parses both documents, and this raises)
 
 

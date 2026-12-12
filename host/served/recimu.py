@@ -25,10 +25,10 @@ class ImuStream:
         self.link = link
         self.report: dict = {"was": "on" if was_on else "off", "started": False}  # (refused, answer, stopped: set as the sends answer)
         self._gate, self._held = gate, held
-        self._start = None if was_on else threading.Thread(target=self._begin, name="imu-start", daemon=True)
+        self.starter = None if was_on else threading.Thread(target=self._begin, name="imu-start", daemon=True)
         self._end: threading.Thread | None = None
-        if self._start is not None:
-            self._start.start()
+        if self.starter is not None:
+            self.starter.start()
         elif held and gate is not None:
             gate.release()  # (a stream that was on is not ours to change: nothing to guard)
 
@@ -59,20 +59,20 @@ class ImuStream:
 
     def stop(self) -> None:
         """Restore the stream: turn it off when this recording started it (the start's answer first). Does not wait; `settle` does."""
-        if self._end is not None or self._start is None:
+        if self._end is not None or self.starter is None:
             return  # (already stopped, or the stream was on before: it is not ours to turn off)
         self._end = threading.Thread(target=self._finish, name="imu-stop", daemon=True)
         self._end.start()
 
     def _finish(self) -> None:
-        if self._start is not None:
-            self._start.join()
+        if self.starter is not None:
+            self.starter.join()
         if self.report["started"]:
             self._ask("imu 0", "stop")
 
     def settle(self, timeout: float = 2 * ANSWER_S + 0.5) -> None:
         """Wait (bounded) for the start's answer and the stop's, so the report is what the ESP said."""
-        for th in (self._start, self._end):
+        for th in (self.starter, self._end):
             if th is not None:
                 th.join(timeout)
 

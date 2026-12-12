@@ -133,7 +133,7 @@ def test_the_compiled_search_is_the_python_tilt(setup):
     from host.calrun import imusearch
 
     ik, axes, q, f = setup
-    A, up = imuturn._frame(axes)
+    A, up = imuturn.axes_frame(axes)
     legs = [0, 2, 5]
     t = imusearch.tilts(ik, q, legs, 2, A @ f, up)
     rng = np.random.default_rng(1)

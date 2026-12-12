@@ -82,10 +82,10 @@ def test_a_restored_calibration_with_other_turns_owes_its_origin_and_one_with_th
 def test_an_origin_whose_reply_is_lost_owes_its_turns_again(g474):
     m = _machine(g474)
     m.link.lost = "no reply to origin"  # the loss of a link with an ORIGIN in flight (realmachine.origin: the fate is unknown)
-    m.link._end_origin(BASE, applied=False)
+    m.link.end_origin(BASE, applied=False)
     assert m.link.relabel == NEW.turns and m.link.calib == NEW  # the calibration stays what the lost ORIGIN was making
     m.link.lost = None
-    m.link._end_origin(NEW, applied=True)
+    m.link.end_origin(NEW, applied=True)
     assert m.link.relabel is None  # applied: nothing owed
 
 

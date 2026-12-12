@@ -15,7 +15,7 @@ from host.camera import camproxy
 
 def detections(since: int | None, wait: float = 0.0, watch: bool = True) -> dict:
     q = "" if since is None else f"?since={since}&wait={wait:g}" + ("" if watch else "&watch=0")
-    code, body, _ = camproxy._get("/detections" + q, timeout=wait + 2.0)
+    code, body, _ = camproxy.fetch("/detections" + q, timeout=wait + 2.0)
     if code != 200:
         raise RuntimeError(f"camd /detections: {code} {body[:120]!r}")
     return json.loads(body)

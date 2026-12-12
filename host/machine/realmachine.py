@@ -318,7 +318,7 @@ class RealMachine:
                 raise Unanswered(f"origin: {e}: {note}") from e
             raise LinkError(f"origin: {e}") from e
         finally:
-            link._end_origin(old, applied=ok)
+            link.end_origin(old, applied=ok)
 
     def config_ref(self, q_ref: dict[int, float]) -> None:
         """CONFIG with a whole-turn reference per leg (`q_ref`: leg -> crank rad, the G474 frame): the G474 takes that leg's whole turn from it at

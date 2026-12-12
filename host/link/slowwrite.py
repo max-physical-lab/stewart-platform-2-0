@@ -33,7 +33,7 @@ class SlowWrites:
         self.log, self.clock = log, clock
         self.count_s, self.line_s, self.window_s = count_s, line_s, window_s
         self._lock = threading.Lock()  # leaf lock: guards the open window
-        self._start: float | None = None  # link s the open window began (its first slow write); None when no window is open
+        self.opened: float | None = None  # link s the open window began (its first slow write); None when no window is open
         self._n, self._max_ms, self._sum_c, self._by_msg = 0, 0.0, 0, Counter()  # the window: count, longest ms, sum in hundredths of a ms
 
     def note(self, slow: float, msg: str, now: float) -> None:
@@ -43,10 +43,10 @@ class SlowWrites:
         ms = round(slow * 1e3, 2)
         closed = None
         with self._lock:
-            if self._start is not None and now - self._start >= self.window_s:
+            if self.opened is not None and now - self.opened >= self.window_s:
                 closed = self._take()
-            if self._start is None:
-                self._start = now
+            if self.opened is None:
+                self.opened = now
             self._n += 1
             self._max_ms = max(self._max_ms, ms)
             self._sum_c += round(ms * 100)
@@ -58,26 +58,26 @@ class SlowWrites:
 
     def due(self) -> None:
         """Close the open window if it is over. The reader calls this per pump: a read without a slow write is what closes it (the
-        unlocked look at `_start` is a stale read at worst, one pump late)."""
-        if self._start is None:
+        unlocked look at `opened` is a stale read at worst, one pump late)."""
+        if self.opened is None:
             return
         now = self.clock.now()
         with self._lock:
-            closed = self._take() if self._start is not None and now - self._start >= self.window_s else None
+            closed = self._take() if self.opened is not None and now - self.opened >= self.window_s else None
         if closed is not None:
             self._write(closed)
 
     def flush(self) -> None:
         """Write the open window now, whatever its age (the link closes: nothing counted is lost)."""
         with self._lock:
-            closed = self._take() if self._start is not None else None
+            closed = self._take() if self.opened is not None else None
         if closed is not None:
             self._write(closed)
 
     def _take(self) -> dict:
         """The open window's fields, and the window reset (caller holds the lock)."""
-        out = {"since": self._start, "n": self._n, "max_ms": self._max_ms, "sum_ms": self._sum_c / 100, "by_msg": dict(self._by_msg)}
-        self._start, self._n, self._max_ms, self._sum_c, self._by_msg = None, 0, 0.0, 0, Counter()
+        out = {"since": self.opened, "n": self._n, "max_ms": self._max_ms, "sum_ms": self._sum_c / 100, "by_msg": dict(self._by_msg)}
+        self.opened, self._n, self._max_ms, self._sum_c, self._by_msg = None, 0, 0.0, 0, Counter()
         return out
 
     def _write(self, win: dict) -> None:

@@ -69,7 +69,7 @@ class Probe:
         self._meshed, self._groups = {}, {}  # the pairs the meshes decide (per tables' use), by slot pair
         self._out = np.empty(n, np.int64)  # the error ball's broad phase (both tests)
         self.c_whole, self.r_whole = self.drift.c_whole, self.drift.r_whole
-        self._w = nbscreen.scratch()
+        self.scratch = nbscreen.scratch()
         self.tables = Tables.load(C)  # the two-joint clearance tables (space/clearance.py), a fast certificate
 
     def lane(self) -> Probe:
@@ -85,7 +85,7 @@ class Probe:
         p.seen_leaf = np.full((n, 2), -1, np.int64)
         p.culprit = -1
         p._out = np.empty(n, np.int64)
-        p._w = nbscreen.scratch()
+        p.scratch = nbscreen.scratch()
         return p
 
     def hit(self, n, R, t, state, base):
@@ -316,7 +316,7 @@ class Probe:
                 self.seen_R,
                 self.seen_t,
                 more,
-                self._w,
+                self.scratch,
             )
             if at == len(order):
                 return None

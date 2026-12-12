@@ -127,13 +127,13 @@ def test_a_recording_starts_the_stream_off_the_tick_and_its_tape_holds_the_sampl
     with runner_lock:  # (the record verbs attach under the tick's lock: host/served/realmodes.py, realsessionrec.py)
         rec.attach(_host(), cast(Any, esp.machine))
     assert time.monotonic() - t0 < REPLY_S / 2, "attach waited on the ESP's answer under the tick's lock"
-    cast(Any, rec._imu)._start.join()  # (the start's answer, for the sample loop below: a test's wait, not the tick's)
+    cast(Any, rec.imu).starter.join()  # (the start's answer, for the sample loop below: a test's wait, not the tick's)
     assert rec.meta["imu_stream"] == {"was": "off", "started": True, "answer": "ok imu rate=200"}
     n = _stream(esp, 10.0, 1.0)
     t1 = time.monotonic()
     rec.detach()
     assert time.monotonic() - t1 < REPLY_S / 2, "detach waited on the ESP's answer"
-    cast(Any, rec._imu).settle()
+    cast(Any, rec.imu).settle()
     assert sent == ["imu 200", "imu 0"] and esp.wire.rate == 0  # the stream is off again after the recording
     assert rec.meta["imu_stream"]["stopped"] is True
     path = _tape(tmp_path / "tapes" / "imu-start.tape.jsonl.gz", rec, "real:/dev/x")
@@ -153,7 +153,7 @@ def test_a_stream_that_is_on_is_left_on(monkeypatch, tmp_path):
     rec = realrecord.ServedRecording("imu-on", "imu", {"kind": "script", "machine": "real:/dev/x"})
     rec.attach(_host(), cast(Any, esp.machine))
     rec.detach()
-    cast(Any, rec._imu).settle()
+    cast(Any, rec.imu).settle()
     assert rec.meta["imu_stream"] == {"was": "on", "started": False}
     assert sent == [] and esp.wire.rate == 200
 
@@ -165,9 +165,9 @@ def test_a_refused_start_records_with_no_samples_and_says_why(monkeypatch, tmp_p
     monkeypatch.setattr(realesp, "send", _send(esp, sent, fail=realesp.Full("esp: transmit buffer is full")))
     rec = realrecord.ServedRecording("imu-refused", "imu", {"kind": "script", "machine": "real:/dev/x"})
     rec.attach(_host(), cast(Any, esp.machine))
-    cast(Any, rec._imu).settle()
+    cast(Any, rec.imu).settle()
     rec.detach()
-    cast(Any, rec._imu).settle()
+    cast(Any, rec.imu).settle()
     assert rec.meta["imu_stream"]["refused"].startswith("esp: transmit buffer is full")
     assert "started" in rec.meta["imu_stream"] and not rec.meta["imu_stream"]["started"]
     assert sent == ["imu 200"]  # (no `imu 0`: nothing was started)
@@ -200,9 +200,9 @@ def test_a_recording_that_begins_inside_a_sentinel_read_starts_the_stream_after_
     time.sleep(0.1)
     assert sent == [], "the start went in while the sentinel held the stream"
     gate.release()  # (the sentinel's read ends: its `imu 0` is already sent)
-    cast(Any, rec._imu)._start.join(2.0)
+    cast(Any, rec.imu).starter.join(2.0)
     assert sent == ["imu 200"] and rec.meta["imu_stream"]["started"] is True
     assert gate.acquire(blocking=False), "the gate was not given back after the start"
     gate.release()
     rec.detach()
-    cast(Any, rec._imu).settle()
+    cast(Any, rec.imu).settle()

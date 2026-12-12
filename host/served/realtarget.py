@@ -10,8 +10,7 @@ from __future__ import annotations
 import math
 
 from host.safety.ladder import EST_MARGIN_MM
-from host.base.policyhooks import Targets
-from host.session.modes import Balance
+from host.base.policyhooks import Policed, Targets
 
 from .realmodes import plate_radius_mm
 
@@ -41,7 +40,7 @@ def target(live, page, msg: dict) -> None:
         )
     with s.runner.lock:
         mode = s.host.mode
-        if s.mode != "balance" or not isinstance(mode, Balance) or not isinstance(mode.policy, Targets):
+        if s.mode != "balance" or not isinstance(mode, Policed) or not isinstance(mode.policy, Targets):
             raise ValueError("target: Balance is not running")
         mode.policy.set_target((x, y))
     s.log.add("target", x=x, y=y)  # (in the trial's tape: bench/ballrun.py reads the returns from these)

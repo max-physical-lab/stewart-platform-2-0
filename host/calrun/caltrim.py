@@ -2,7 +2,7 @@
 on, a move, Stream, Balance, Auto; a correction is a repair, so it never waits for the machine and never refuses for its state).
 
 The increment goes into the host's calibrated zero error at once (`host.cal`, crank rad, under the tick's lock); the host ramps its trim
-there on its own ticks at host/rules/level.py RAMP (host/session/host.py _retrim: in every mode it is taken, except after a Stop: a Stop
+there on its own ticks at host/rules/level.py RAMP (host/session/host.py retrim: in every mode it is taken, except after a Stop: a Stop
 freezes the trim where it is until a drive starts, and a trim a Stop has voided is refused here), so the leg moves by it smoothly under
 whatever the mode sends. A Stop holds everything, so no increment moves a held machine. Increments compose: each is added to what is there, so presses, a vision loop's corrections
 and a press during one of them all add up (a lost step is only one increment less: the next one goes on from where the leg is).

@@ -222,7 +222,7 @@ class LinkCore:
             self.calib, self.expect, self.expect_was = new, new.config().crc, old.config().crc
             self.cfg_sent = self.clock.now()  # (a STATUS before the G474 has applied it must not look like a reset to send our CONFIG over)
 
-    def _end_origin(self, old: Calib, applied: bool) -> None:
+    def end_origin(self, old: Calib, applied: bool) -> None:
         """The ORIGIN is answered: refused keeps `old`; applied owes nothing; lost in flight owes its turns again (an ORIGIN is absolute: harmless)."""
         with self.cond:
             if not applied and self.lost is None:  # refused: ours stays what it was

@@ -11,7 +11,7 @@ from typing import Any, cast
 import numpy as np
 
 from host.tapes.runlog import Recorder
-from tests.test_tape_export import _served_run
+from tests.test_tape_export import served_run
 
 N_SAVE = 24000  # ticks the save test writes and exports at 800 Hz (a 30 s run): the export keeps one sample in four (200 fps)
 N_TAP = 20000  # ticks the tap test feeds (the Recorder's cost is per tick, measured on its own rows)
@@ -36,7 +36,7 @@ def test_a_save_peaks_at_a_bounded_size_per_tick(tmp_path, monkeypatch):
     from host.served import realrecord
 
     monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path))
-    run = _served_run(N_SAVE)
+    run = served_run(N_SAVE)
     run.tick_t = 50.0 + np.arange(N_SAVE) * 0.00125  # 800 Hz, as a host's loop ticks
     meta = {"script": "excite", "params": {"secs": 5.0}, "machine": "emu", "rate": 200.0, "fw": 1, "cfg": 2, "ended": "done", "loop": {"ticks": N_SAVE}}
     tracemalloc.start(1)
@@ -51,7 +51,7 @@ def test_a_save_peaks_at_a_bounded_size_per_tick(tmp_path, monkeypatch):
 
 def test_a_run_packed_for_the_child_comes_back_as_it_was():
     """The run a save sends to the run-files child (RunLog.wire, pickled on the hub's thread) unwires to the same arrays, frames and dtypes."""
-    run = _served_run(200)
+    run = served_run(200)
     back = run.wire().unwire()
     for k in ("tick_t", "sent", "setpoint", "stamp", "theta", "read_q", "frame_t"):
         assert np.array_equal(getattr(run, k), getattr(back, k), equal_nan=True), k

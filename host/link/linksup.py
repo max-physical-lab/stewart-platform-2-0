@@ -261,7 +261,7 @@ class Supervisor:
         except LinkError as e:  # not sent, or no REPLY: its fate is unknown, the relabel stays owed
             link.log.add("relabel_unanswered", seq=seq, why=str(e))
         finally:
-            link._end_origin(old, applied=applied)
+            link.end_origin(old, applied=applied)
 
     def note_hold(self, now: float) -> None:
         """The link clock's hold (the emulator's world behind the cap) in the event log: its start, and its end with its length in link s."""

@@ -64,7 +64,7 @@ def find(
     return v, obs
 
 
-def _observe(s, cal: imucal.Cal) -> tuple[slipsolve.Obs, imuturn.Rest]:
+def observe(s, cal: imucal.Cal) -> tuple[slipsolve.Obs, imuturn.Rest]:
     """The reads (calibrated, crank rad) and gravity, the plate at rest, and the IMU's rest window (its gyro bias, for the next hop)."""
     r = imuturn.rest(s.machine, cal)
     return slipsolve.Obs.of(cal, np.asarray(s.machine.status().q, float) + s.calib.zero_error, r.f), r
@@ -98,7 +98,7 @@ def _drive(s, cal: imucal.Cal, first: tuple[slipsolve.Obs, imuturn.Rest], legs: 
                 with s.runner.lock:
                     s.host.trim_frozen = True
             imuturn.step(s, move, voided, SETTLE_S)
-        o, now = _observe(s, cal)
+        o, now = observe(s, cal)
         hop = imuturn.spin(lines, state["rest"], now, cal)
         _hop_evidence(s, move, lines, state["rest"], now, hop)
         state["rest"] = now
@@ -183,7 +183,7 @@ def truth(s, legs: list[int], voided: Callable[[], bool] = lambda: False) -> np.
 
     cal = imucal.of(store(s).read())
     t0 = time.time()
-    v, obs = _drive(s, cal, _observe(s, cal), legs, voided)
+    v, obs = _drive(s, cal, observe(s, cal), legs, voided)
     _evidence(s, cal, legs, v, obs, time.time() - t0)
     best = _judged(v, len(obs))
     here = np.asarray(s.machine.status().q, float) + s.calib.zero_error  # (the reads now: back where they were found)

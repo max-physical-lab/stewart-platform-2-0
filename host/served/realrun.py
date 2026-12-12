@@ -136,7 +136,7 @@ class RealRunner:
         self._rebased = 0  # the host's `rebased` (host/cranklevel/rigengine.py) the guard last saw
         self._trim_deg: np.ndarray | None = None  # the host's trim at the last tick (deg): its step goes into `cmd_step`
         self._switches = 0  # the host's source switches (host/session/switch.py) already logged
-        self._roles_of: object | None = None  # the host the two protocol checks below were made on (attach replaces it)
+        self.roles_of: object | None = None  # the host the two protocol checks below were made on (attach replaces it)
         self._is_switch = self._is_step = False
         self.accel = AccelGuard()  # X68: the commanded crank's acceleration while the drives are on (host/safety/accel.py)
         self.sent_log: SentLog | None = None  # while a recording runs: (link s, crank angles sent) per tick (host/served/realrecord.py ServedRecording)
@@ -268,19 +268,19 @@ class RealRunner:
         self._halt = False
         return False
 
-    def _roles(self) -> tuple[bool, bool]:
+    def roles(self) -> tuple[bool, bool]:
         """(the host has a source switch, the host names its command's source), decided once per host: isinstance on a runtime-checkable
         Protocol inspects every member each call (µs, twice a tick); a host's attributes are set in its __init__, so the answer does not change."""
         host = self.host
-        if host is not self._roles_of:
-            self._roles_of, self._is_switch, self._is_step = host, isinstance(host, SwitchSource), isinstance(host, StepSource)
+        if host is not self.roles_of:
+            self.roles_of, self._is_switch, self._is_step = host, isinstance(host, SwitchSource), isinstance(host, StepSource)
         return self._is_switch, self._is_step
 
     def note_switch(self) -> None:
         """The host's source switch of this tick (host/session/switch.py), logged (`source_switch`): its difference taken out as an offset or
         passed on to the guards, each one seen. A rig's own host has no switch: nothing."""
         host: object = self.host  # (typed Host, but a rig attaches its own: see SwitchSource)
-        if not self._roles()[0]:
+        if not self.roles()[0]:
             return
         sw = host.switch
         n = sw.switches
@@ -295,7 +295,7 @@ class RealRunner:
         step, so a step the guard stops on names its writer (#384: a still Hold's leg stepped 0.07° after tick gaps, writer unknown)."""
         a = self.accel.a
         host: object = self.host  # (typed Host, but a rig attaches its own: see StepSource)
-        src = host if self._roles()[1] else None  # (a rig's own host, the crank Engine, names no source: none logged)
+        src = host if self.roles()[1] else None  # (a rig's own host, the crank Engine, names no source: none logged)
         trim = None if src is None else src.trim
         trim = None if trim is None else np.degrees(np.asarray(trim, float))
         dtrim, self._trim_deg = (None if trim is None or self._trim_deg is None else trim - self._trim_deg), trim

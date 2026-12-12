@@ -109,13 +109,13 @@ class EspWire:
         w = c.split()
         if w[:1] == ["imu"] and all(x.isdigit() for x in w[2 if w[1:2] in (["cfg"], ["avg"]) else 1 :]):
             if w[1:2] == ["cfg"] and len(w) in (5, 6):
-                return self._cfg(*(int(x) for x in w[2:]))
+                return self.cfg_line(*(int(x) for x in w[2:]))
             if w[1:2] == ["avg"] and len(w) == 3:
                 return self._avg(int(w[2]))
-            return self._rate(int(w[1])) if len(w) == 2 and w[1] != "avg" else f"? {c[:40]}"
+            return self.rate_line(int(w[1])) if len(w) == 2 and w[1] != "avg" else f"? {c[:40]}"
         return f"? {c[:40]}"
 
-    def _cfg(self, a: int, g: int, f: int, af: int | None = None) -> str:
+    def cfg_line(self, a: int, g: int, f: int, af: int | None = None) -> str:
         if a > 3 or g > 3 or f > 6 or (af is not None and af > 7):
             return "? imu cfg <accel 0-3> <gyro 0-3> <dlpf 0-6> [<accel dlpf 0-7>]"
         self.cfg = IM.Range(a, g, f)
@@ -131,7 +131,7 @@ class EspWire:
         self.avg = n
         return f"ok imu avg={n}"
 
-    def _rate(self, hz: int) -> str:
+    def rate_line(self, hz: int) -> str:
         self.rate, self.next_sample, self.track = min(hz, RATE_MAX // self.avg), self.t, []
         if hz == 0:
             self.avg = AVG_DEFAULT  # (imu.cpp imu_stop: the average is a stream's property)

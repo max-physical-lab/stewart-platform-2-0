@@ -155,7 +155,7 @@ def test_unique_rows_groups_the_bit_equal_rows_and_maps_each_row_to_its_group():
 def test_the_base64_in_pieces_is_the_base64_of_the_whole_array():
     import base64
 
-    from space.heat import B64_ROWS, _b64
+    from space.heat import B64_ROWS, b64
 
     for a in (np.random.default_rng(2).normal(size=(2 * B64_ROWS + 5, 3)), np.random.default_rng(3).normal(size=2 * B64_ROWS + 1)):
-        assert _b64(a) == base64.b64encode(np.ascontiguousarray(a, np.float32).tobytes()).decode()
+        assert b64(a) == base64.b64encode(np.ascontiguousarray(a, np.float32).tobytes()).decode()

@@ -26,7 +26,7 @@ def live(tmp_path):
     CalStore(path, fullsync=False).update(zerocheck.ACTOR, "re-zeroed", lambda d: d.update({"zeros": {"rev": 5, "safe": True, "checked": False}}))
     held = []
     session = SimpleNamespace(machine=SimpleNamespace(zeros_unverified=None), calib_path=str(path), geom=None)
-    return SimpleNamespace(session=session, hold=held.append, held=held, path=path)
+    return SimpleNamespace(session=session, slip=None, hold=held.append, held=held, path=path)
 
 
 def test_k_rows_of_one_leg_hold_refuse_and_mark_the_file(live):

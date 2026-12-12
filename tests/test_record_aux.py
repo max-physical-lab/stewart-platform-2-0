@@ -39,7 +39,7 @@ def _recording(monkeypatch, tmp_path):
     monkeypatch.setattr(tape, "calibration_identity", lambda: {"calibration_sha": "cafe"})
     heard = Heard(_Meter())
     host = _host()
-    machine = SimpleNamespace(msg=None, link=SimpleNamespace(on_aux=heard), has_firmware=False, health=lambda: [])
+    machine = SimpleNamespace(msg=None, link=SimpleNamespace(on_aux=heard, clock=SimpleNamespace(now=lambda: 0.0)), has_firmware=False, health=lambda: [])
     return heard, host, machine, realrecord.ServedRecording("aux1", "aux test", {"kind": "script", "machine": "real"})
 
 

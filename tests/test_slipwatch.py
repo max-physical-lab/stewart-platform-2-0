@@ -21,7 +21,7 @@ def rig():
 def watcher(monkeypatch, tmp_path, rig, q, g, mode="idle", fault="", streaming=False):
     ik, cal = rig
     status = SimpleNamespace(q=q, state="stopped", fault=fault)
-    machine = SimpleNamespace(status=lambda: status)
+    machine = SimpleNamespace(status=lambda: status, link=None)
     live = SimpleNamespace(session=SimpleNamespace(mode=mode, machine=machine, calib=SimpleNamespace(zero_error=np.zeros(6)), host=SimpleNamespace(ik=ik)))
     monkeypatch.setattr(slipwatch, "store", lambda s: SimpleNamespace(read=lambda: {}))
     monkeypatch.setattr(slipwatch.imucal, "of", lambda doc: cal)

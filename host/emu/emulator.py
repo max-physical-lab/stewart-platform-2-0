@@ -156,7 +156,7 @@ class Emulator:
         if ghost:
             ghost.feed(w.p.t)
         w.advance(min([want if until is None else min(want, until), w.p.t + CHUNK, *(x.next_event() for x in self.wires)]))
-        w._emit()
+        w.emit()
         for x in self.wires:
             x.pump()
         return want - w.p.t
@@ -218,7 +218,7 @@ class Emulator:
             if not self.deaf:
                 self.board.ghost = None  # a real host speaks: the stand-in stops
                 self.board.app.rx(w.p.t, data)
-                w._emit()
+                w.emit()
                 self.stats["down"] += len(data)
 
     def _usb_rx(self, tp: FdTransport, stop: threading.Event) -> queue.SimpleQueue:

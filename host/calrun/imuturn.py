@@ -154,7 +154,7 @@ def spin(texts: list[str], before: Rest, after: Rest, cal: imucal.Cal) -> np.nda
     return out
 
 
-def _frame(axes: Axes) -> tuple[np.ndarray, np.ndarray]:
+def axes_frame(axes: Axes) -> tuple[np.ndarray, np.ndarray]:
     """(the sensor's axes in the plate's frame, the true vertical in the base's frame) of `axes` (3×3, a level base) or an `imucal.Cal`."""
     if isinstance(axes, imucal.Cal):
         return axes.A, axes.up
@@ -163,7 +163,7 @@ def _frame(axes: Axes) -> tuple[np.ndarray, np.ndarray]:
 
 def tilt(ik, q: np.ndarray, axes: Axes, f: np.ndarray) -> float:
     """deg between the vertical the FK of `q` (crank rad, calibrated) puts in the sensor's frame and the IMU's `f`; inf: no pose closes."""
-    A, up = _frame(axes)
+    A, up = axes_frame(axes)
     try:
         return imucal.angle_deg(imucal.plate_vertical(ik, up, q), A @ f)
     except ValueError:
@@ -176,7 +176,7 @@ def fits(ik, q: np.ndarray, legs: list[int], axes: Axes, f: np.ndarray) -> list[
     The search runs as one compiled loop (host/calrun/imusearch.py)."""
     from host.calrun import imusearch  # lazy: numba
 
-    A, up = _frame(axes)
+    A, up = axes_frame(axes)
     n = len(legs)
     t = imusearch.tilts(ik, q, legs, MAX_DOUBT, A @ f, up)
     ok = np.flatnonzero(np.isfinite(t))
@@ -207,7 +207,7 @@ def choose(ik, q: np.ndarray, legs: list[int], axes: Axes, f: np.ndarray) -> tup
 
 def vertical(ik, q: np.ndarray, axes: Axes, guess=None) -> np.ndarray:
     """The unit vertical the FK of `q` puts in the sensor's frame (what the IMU reads at rest). ValueError: no pose closes."""
-    A, up = _frame(axes)
+    A, up = axes_frame(axes)
     return A.T @ imucal.plate_vertical(ik, up, q, guess)
 
 

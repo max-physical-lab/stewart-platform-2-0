@@ -61,8 +61,8 @@ def test_the_windows_hold_what_the_per_write_lines_held():
         t += rng.expovariate(4.0)  # about 4 writes a second, as the felix log has
         slow = rng.choice([0.0015, 0.0021, 0.003, 0.0049, 0.0199, 0.0203, 0.05, 0.14])
         msg = rng.choice(["Target", "Target", "Power"])
-        while sw._start is not None and sw._start + sw.window_s <= t:  # the pump's due() at the window's end
-            clock.t = sw._start + sw.window_s + 1e-9  # (float: start + 1.0 - start can fall just short of 1.0)
+        while sw.opened is not None and sw.opened + sw.window_s <= t:  # the pump's due() at the window's end
+            clock.t = sw.opened + sw.window_s + 1e-9  # (float: start + 1.0 - start can fall just short of 1.0)
             sw.due()
         clock.t = t
         sw.note(slow, msg, t)
@@ -119,7 +119,7 @@ def test_flush_writes_the_open_window_at_close_and_an_empty_one_is_not_written()
     sw.note(0.0025, "Target", 3.0)
     sw.flush()
     (w,) = _windows(log)
-    assert w["n"] == 1 and sw._start is None
+    assert w["n"] == 1 and sw.opened is None
 
 
 def test_a_write_at_or_under_the_count_threshold_is_not_counted_and_a_line_is_only_over_the_line_threshold():

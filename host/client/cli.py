@@ -289,7 +289,7 @@ def disturbance(n: int) -> tuple[float, float]:
     return round(r * math.cos(a), 1), round(r * math.sin(a), 1)
 
 
-def _disturb(c: Client, every: float, over: Callable[[], bool]) -> None:
+def disturb_loop(c: Client, every: float, over: Callable[[], bool]) -> None:
     """Until the trial is over, every `every` s: `target` out to the next point, DISTURB_OUT s later back to the centre. The law itself
     takes the ball out and recovers it: nothing moves the plate but the running Balance."""
     n = 0
@@ -307,7 +307,7 @@ def _disturb(c: Client, every: float, over: Callable[[], bool]) -> None:
 
 def run_trial(c: Client, msg: dict, timeout: float, disturb: float | None = None) -> None:
     """A timed trial (`mode balance --secs`): holds the lease until it ends, prints its verdict and checks (and the recording, when asked).
-    `disturb`: push the ball off and let the trial recover it, every `disturb` s (`_disturb`)."""
+    `disturb`: push the ball off and let the trial recover it, every `disturb` s (`disturb_loop`)."""
     mark, rec = len(c.trials), msg.get("record")
     wait = float(msg["secs"]) + max(timeout, 180.0)  # (the way home is certified first)
 
@@ -318,7 +318,7 @@ def run_trial(c: Client, msg: dict, timeout: float, disturb: float | None = None
         c.command(msg, over, wait)
     else:
         c.command(msg, lambda: over() or c.frame()["host"]["mode"] == "balance", wait)
-        _disturb(c, disturb, over)
+        disturb_loop(c, disturb, over)
         if not c.wait_until(over, wait):
             raise TimeoutError(f"the trial did not end within {wait:g} s")
     trial = c.trials[mark]

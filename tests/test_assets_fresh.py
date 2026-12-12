@@ -157,15 +157,15 @@ def test_repair_stamps_again_only_when_the_stamp_is_the_one_refusal(ok, monkeypa
 
     monkeypatch.setattr(assetsfresh, "collision_check", check)
     monkeypatch.setattr(restamp, "main", fake_restamp)
-    monkeypatch.setattr(assetsfresh, "_report", lambda path=None: [])
+    monkeypatch.setattr(assetsfresh, "report", lambda path=None: [])
     assert assetsfresh.repair() == [] and state["restamps"] == 1
     assert assetsfresh.repair() == [] and state["restamps"] == 1  # fresh: nothing to do
 
     state.update(stale=True, restamps=0)  # another refusal beside it: not a stamp-only change
-    monkeypatch.setattr(assetsfresh, "_report", lambda path=None: ["rig.json stale (twin.build)"])
+    monkeypatch.setattr(assetsfresh, "report", lambda path=None: ["rig.json stale (twin.build)"])
     assert len(assetsfresh.repair()) == 2 and state["restamps"] == 0
 
-    monkeypatch.setattr(assetsfresh, "_report", lambda path=None: [])  # the meshes changed: restamp refuses, the refusal is the answer
+    monkeypatch.setattr(assetsfresh, "report", lambda path=None: [])  # the meshes changed: restamp refuses, the refusal is the answer
     monkeypatch.setattr(
         restamp, "main", lambda argv: (_ for _ in ()).throw(ValueError("restamp: V differs from collision.npz's: the meshes changed, npm run build"))
     )

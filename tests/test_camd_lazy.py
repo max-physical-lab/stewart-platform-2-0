@@ -129,7 +129,7 @@ def test_the_http_face_keeps_one_connection_for_many_requests():
 
 def _held_sock():
     """The socket of this thread's kept connection to camd (the client keeps one a thread)."""
-    held = camproxy._conn.held
+    held = camproxy.thread_conn.held
     assert held is not None
     return held[1].sock
 
@@ -159,15 +159,15 @@ def test_the_hub_client_reuses_one_connection_and_redoes_one_camd_closed_while_i
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     monkeypatch.setattr(camproxy, "CAMD", f"http://127.0.0.1:{srv.server_address[1]}")
     try:
-        assert camproxy._get("/status")[0] == 200
+        assert camproxy.fetch("/status")[0] == 200
         first = _held_sock()
-        assert camproxy._get("/status")[0] == 200
+        assert camproxy.fetch("/status")[0] == 200
         assert _held_sock() is first  # one connection for both calls
-        assert camproxy._get("/drop-after")[0] == 200
-        assert camproxy._get("/status") == (200, b'{"camera": "ok"}', "application/json")  # the dropped one is redone, once
+        assert camproxy.fetch("/drop-after")[0] == 200
+        assert camproxy.fetch("/status") == (200, b'{"camera": "ok"}', "application/json")  # the dropped one is redone, once
         assert _held_sock() is not first
     finally:
-        camproxy._drop()
+        camproxy.drop_conn()
         srv.shutdown()
         srv.server_close()
 

@@ -59,7 +59,7 @@ def after(live, end, why: str | None, keep_label: bool, session=None) -> None:
         live._out({"type": "error", "message": f"holding: {why}"})
 
 
-def _seen(live, h) -> tuple:
+def mode_state(live, h) -> tuple:
     """The watchdog's reading under the runner's lock: (who started it, the lease lost, the mode, a run, the run over, the trial over)."""
     by = live.started_by
     lost = by is not None and live.lease.holder != by and not isinstance(h.mode, Hold)
@@ -88,7 +88,7 @@ def watch(live) -> None:
     s = live.snapshot()[0] if hasattr(live, "snapshot") else live.session
     try:
         with s.runner.lock:
-            by, lost, m, running, over, trial_over = _seen(live, s.host)
+            by, lost, m, running, over, trial_over = mode_state(live, s.host)
             trip = _new_trip(s.runner)
         if trip is not None:  # a guard tripped (host/served/realrun.py _trip: drives stopped, the host in Hold): the run, trial and lease
             live._finishing = None  # end here as any hold ends them, the recording saved and the pages told why (#417 review r1)

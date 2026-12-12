@@ -181,7 +181,7 @@ class CMachine:
         self.calib = self.config_calib()
         w = self.world
         self.app.rx(w.p.t, wire.encode(self.calib.config(self._seq())))
-        w._emit()
+        w.emit()
         self.board.ghost = B.Ghost(self.board, w.p.cranks() + self.err)
         B._wait(self.board, "off", BOOT_LIMIT, self.board.ghost)
         self.app.up_bytes()  # (nobody was reading: the boot's frames are not a host's)
@@ -247,7 +247,7 @@ class CMachine:
         frame = wire.encode(wire.Target(self.plant.t if t is None else t, np.asarray(q, float)))
         if self.down is None:
             self.app.rx(self.plant.t, frame)
-            self.world._emit()
+            self.world.emit()
         else:
             assert self.jitter is not None
             self.down.put(self.plant.t + self.jitter.normal(0.0, usb_m.TICK_JITTER), frame)
@@ -271,7 +271,7 @@ class CMachine:
         self.app.up_bytes()  # (what was there is no answer to this)
         seq = self._seq()
         self.app.rx(self.plant.t, wire.encode(wire.PowerCmd(seq, action, leg)))
-        self.world._emit()
+        self.world.emit()
         for m in self._messages():
             if isinstance(m, wire.Reply) and m.seq == seq and not m.ok:
                 raise ValueError(m.text)
@@ -287,7 +287,7 @@ class CMachine:
         seq = self._seq()
         self.app.up_bytes()  # (what was there is no answer to this)
         self.app.rx(self.plant.t, wire.encode(wire.MpwrCmd(seq, level)))
-        self.world._emit()  # (the supply follows the pin there)
+        self.world.emit()  # (the supply follows the pin there)
         answer = [m for m in self._messages() if isinstance(m, (wire.Reply, wire.MpwrState)) and m.seq == seq]
         if not answer:
             raise ValueError("power motor: the emulated G474 did not answer")
@@ -308,7 +308,7 @@ class CMachine:
         seq = self._seq()
         ref = tuple(q_ref.get(i) for i in range(len(self.calib.legmap)))
         self.app.rx(self.plant.t, wire.encode(self.calib.config(seq, ref)))
-        self.world._emit()
+        self.world.emit()
         for m in self._messages():
             if isinstance(m, wire.Reply) and m.seq == seq and not m.ok:
                 raise ValueError(m.text)
@@ -372,7 +372,7 @@ class CMachine:
                 self.app.rx(t, frame)
         w.run_buses(t)
         self.app.run(t)
-        w._emit()
+        w.emit()
 
     def post_step(self) -> None:
         pass  # (the reads come back over the buses, in pre_step)

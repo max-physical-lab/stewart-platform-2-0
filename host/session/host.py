@@ -139,13 +139,13 @@ class Host:
         self.latency = LatencyMeter(self.clocks)  # each stream's arrival − its stamp mapped (the G474's STATUS here; the ESP's lines: realesp.Heard)
         self.trim: np.ndarray | None = None  # the encoders' zero error as corrected (crank rad): reads + trim, sends − trim
         self.cal: np.ndarray | None = None  # the calibrated zero error (ident/, crank rad): the trim the host ramps to
-        self._trim_v: np.ndarray | None = None  # the trim's speed (crank rad/s): host/rules/level.py ramp
-        self._trim_t: float | None = None  # the last tick's time: the ramp steps by the time that passed, not by ticks
+        self.trim_v: np.ndarray | None = None  # the trim's speed (crank rad/s): host/rules/level.py ramp
+        self.trim_t: float | None = None  # the last tick's time: the ramp steps by the time that passed, not by ticks
         self.freeze = FreezeCell()  # a Stop froze the trim where it is (trim_frozen); the served machine's cell is bound in (StopAdmission.bind)
         self.trim_dropped = 0  # ticks whose trimmed angles closed on no pose near the setpoint (sent untrimmed)
         self.lash = None  # the drives' backlash (kin/lash.py LashIK, `use_ik`): its offset at the setpoint joins the trim's target
         self._lash: tuple[bytes, np.ndarray] | None = None  # (setpoint, the backlash's offset there): the last one told
-        self._target: np.ndarray | None = None  # the trim's target as last computed (`_trim_target`)
+        self._target: np.ndarray | None = None  # the trim's target as last computed (`trim_target`)
         self.camera = CameraPose()  # the plate's pose the camera saw last (host/sense/campose.py): an FK seed while fresh, the lost report
         self.lost_camera: dict | None = None  # the structured lost report: the camera's pose (mm, deg), its crank angles (deg, None: not closed), its age (s)
         self._seen: dict | None = None  # _solve_seen's record of the last lost solve, taken by tick at once
@@ -156,7 +156,7 @@ class Host:
         """Drive the legs `ik` describes (host/rules/applied.py legs_ik: the identified ones, encoder angles in and out), before the machine
         runs (ValueError after its first tick: the reads, the trim and the pose it holds are the old legs'): the host's IK and FK both.
         A backlash (kin/lash.py LashIK) is not driven through the IK: its offset at the setpoint is part of the trim's target, so it
-        moves at the trim's ramp, within the trim's share of the acceleration cap (`_retrim`)."""
+        moves at the trim's ramp, within the trim's share of the acceleration cap (`retrim`)."""
         if self.enc is not None:
             raise ValueError("use_ik: the host has ticked (its reads and pose are the old legs'): set the legs before the machine runs")
         self.lash = ik if hasattr(ik, "offset") else None
@@ -168,7 +168,7 @@ class Host:
     tick = switch_tick  # the tick's angles, continuous across the source switches (host/session/switch.py)
 
     def _tick(self, t: float, status: Status) -> np.ndarray:
-        self._retrim(t)
+        self.retrim(t)
         if self.trim is not None:  # the machine's angles as the host's: its zero error taken out
             status = replace(status, q=status.q + self.trim)
         z = np.zeros_like(status.q)
@@ -244,7 +244,7 @@ class Host:
         except ValueError:  # no pose: a zero error no machine could have (the calibrated zero too is dropped: left, the ramp would take
             if self.trim_frozen:  # a Stop froze it: kept where it is (dropped, the held machine moves by its whole trim one tick later: round 9 nit 9)
                 return sent
-            self.trim, self.cal, self._trim_v, self.trim_dropped = None, None, None, self.trim_dropped + 1  # the machine to it again, by its whole size)
+            self.trim, self.cal, self.trim_v, self.trim_dropped = None, None, None, self.trim_dropped + 1  # the machine to it again, by its whole size)
             self._kept = None
             return self._rebase(sent)
         self._kept = key
@@ -265,7 +265,7 @@ class Host:
     @property
     def trim_speed(self) -> np.ndarray | None:
         """The trim's speed per crank (rad/s; None: at rest): what a Stop's freeze brings down (host/rules/level.py settle)."""
-        return self._trim_v
+        return self.trim_v
 
     @property
     def trim_frozen(self) -> bool:
@@ -276,26 +276,26 @@ class Host:
     def trim_frozen(self, frozen: bool) -> None:
         self.freeze.value = bool(frozen)
 
-    def _retrim(self, t: float) -> None:
-        """The trim toward its target (`_trim_target`: the calibrated zero error, the backlash at the setpoint) ramped by
+    def retrim(self, t: float) -> None:
+        """The trim toward its target (`trim_target`: the calibrated zero error, the backlash at the setpoint) ramped by
         host/rules/level.py ramp, by the time since the last tick (a tick's own size stepped by ticks reads as acceleration through their jitter)."""
-        dt = 1 / self.rate if self._trim_t is None else min(max(t - self._trim_t, 0.0), 4 / self.rate)  # (a stall is not a leap)
-        self._trim_t = t
-        want = self._target = self._trim_target()
+        dt = 1 / self.rate if self.trim_t is None else min(max(t - self.trim_t, 0.0), 4 / self.rate)  # (a stall is not a leap)
+        self.trim_t = t
+        want = self._target = self.trim_target()
         if self.trim_frozen and self.power == "on":  # a Stop froze the trim: brought to rest within its share (settle),
-            self.trim, self._trim_v = settle(self.trim, dt, self._trim_v)  # then it stays where it is (no ramp, no frame taken) until a NEW
+            self.trim, self.trim_v = settle(self.trim, dt, self.trim_v)  # then it stays where it is (no ramp, no frame taken) until a NEW
             return  # drive is installed. With nothing driven the freeze holds nothing: the frame is taken at once like any other (REAL 12-12 #563:
             # a freeze a probe left behind kept the old trim off, the zeros a slip apply wrote after it never reached `host.enc.q`)
         if self.trim is None and want is None:
-            self._trim_v = None
+            self.trim_v = None
             return
         if self.power != "on" or self.lost is not None:  # nothing is driven: the frame is taken at once. A ramp is for a machine that moves; one
             self.trim = None if want is None else np.asarray(want, float).copy()  # left unfinished at Enable crept the cranks by what it had left
-            self._trim_v = None  # (2026-11-27, real machine: 2-6° in 4 s)
+            self.trim_v = None  # (2026-11-27, real machine: 2-6° in 4 s)
             return
-        self.trim, self._trim_v = ramp(self.trim, want, dt, self._trim_v)
+        self.trim, self.trim_v = ramp(self.trim, want, dt, self.trim_v)
 
-    def _trim_target(self) -> np.ndarray | None:
+    def trim_target(self) -> np.ndarray | None:
         """The trim's target: the calibrated zero error, plus the drives' backlash where it rests at the setpoint (kin/lash.py: the
         crank past the encoder toward its load's side), told once per setpoint. A setpoint whose load cannot be told (a leg not reaching
         it, a singular pose) keeps the offset last told (none before the first: zero), the zero error as it is now."""

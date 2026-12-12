@@ -13,12 +13,10 @@ ROOT = Path(__file__).resolve().parent.parent
 SELECTED_BY = ("*.py",)  # the AST scan reads every production module (source/affected.py)
 PKGS = ("core", "kin", "host", "plant", "control", "evals", "space", "twin", "ident", "bench", "vision", "mech", "tools", "source")
 ALLOWED = {  # file -> the (c) calls it keeps
-    "core/durable.py": 1,  # F_FULLFSYNC: a macOS-only constant
     "evals/scenarios.py": 1,  # a policy from outside may have `attach`
     "host/tools/calcli.py": 1,  # argparse: `--by` exists on some subcommands only
     "source/closure.py": 1,  # AST statement nodes differ in their fields
     "source/imported.py": 1,  # builtin modules have no `__file__`
-    "space/collide.py": 1,  # a thread-local, unset until its first query
 }
 
 

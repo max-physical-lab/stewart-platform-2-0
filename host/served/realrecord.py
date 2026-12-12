@@ -100,7 +100,7 @@ class ServedRecording:
         self.cam_frames = 0  # camd's detections kept (`cam_tap`)
         self.video_s, self._video = video_s, None  # camd's video of the run while it is on, at most video_s long (host/served/recvideo.py); None: none
         self._runner, self._mark, self._log = None, None, None
-        self._imu: recimu.ImuStream | None = None  # the ESP's IMU stream this recording holds: started at attach, stopped at detach (host/served/recimu.py)
+        self.imu: recimu.ImuStream | None = None  # the ESP's IMU stream this recording holds: started at attach, stopped at detach (host/served/recimu.py)
         self._tee_lock = threading.Lock()  # the log's observer runs on whichever thread logged
 
     def ticks(self) -> int:
@@ -249,19 +249,19 @@ class ServedRecording:
     def _start_imu(self, machine) -> None:
         """The ESP's IMU stream for this run (host/served/recimu.py): started on its own thread, never under the tick's lock. Its answers land in
         meta.imu_stream as the ESP gives them (settle_imu before the meta is sent)."""
-        self._imu = recimu.begin(machine)
-        if self._imu is not None:
-            self.meta["imu_stream"] = self._imu.report
+        self.imu = recimu.begin(machine)
+        if self.imu is not None:
+            self.meta["imu_stream"] = self.imu.report
 
     def _stop_imu(self) -> None:
         """Restore the ESP's IMU stream as the recording found it (a stream it started is stopped; one that was on is left on)."""
-        if self._imu is not None:
-            self._imu.stop()
+        if self.imu is not None:
+            self.imu.stop()
 
     def settle_imu(self) -> None:
         """The stream's answers are in (bounded wait): before the meta is sent to the planner (save_soon)."""
-        if self._imu is not None:
-            self._imu.settle()
+        if self.imu is not None:
+            self.imu.settle()
 
     def simulated(self) -> bool:
         """The machine is the simulated one (its spec `emu`: host/session/machsel.py; its camera frames are the virtual camera's, not camd's)."""

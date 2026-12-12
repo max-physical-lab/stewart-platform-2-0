@@ -22,7 +22,7 @@ def test_the_budget_is_the_users_split_and_the_ceiling_adds_only_the_lazy_worker
 def test_the_rusage_struct_is_the_systems():
     import ctypes
 
-    assert ctypes.sizeof(footprint._RusageInfoV2) == 160 and footprint._RusageInfoV2.ri_phys_footprint.offset == 16 + 7 * 8
+    assert ctypes.sizeof(footprint.RusageInfoV2) == 160 and footprint.RusageInfoV2.ri_phys_footprint.offset == 16 + 7 * 8
 
 
 def test_a_childs_footprint_is_read_with_its_role(monkeypatch):
@@ -72,9 +72,9 @@ def test_crossing_the_ceiling_is_said_once_and_again_only_after_the_repeat_or_a_
     w.step(now=65)  # still over after repeat_s: said again
     assert len(_said(caplog)) == 2
     w.step(now=70)  # hovering just under the ceiling is not "back under"
-    assert 95 > 100 * REARM and w._over_since is not None
+    assert 95 > 100 * REARM and w.over_since is not None
     w.step(now=80)  # 70: under REARM x ceiling
-    assert w._over_since is None
+    assert w.over_since is None
     w.step(now=90)  # crossed again
     assert len(_said(caplog)) == 3 and "hub 1" in _said(caplog)[-1].getMessage()
 

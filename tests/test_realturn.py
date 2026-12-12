@@ -41,6 +41,7 @@ def _session(q_seen=None, fresh=True, machine=None, keeper=None, age=None):
         machine=machine or SimpleNamespace(health=lambda: [], config_ref=lambda q_ref: None, status=lambda: SimpleNamespace(q=np.zeros(6))),
         keeper=keeper,
         log=log,
+        emulator=None,
     )
     return s, seen
 

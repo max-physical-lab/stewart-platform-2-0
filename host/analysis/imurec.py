@@ -393,7 +393,7 @@ def main() -> None:
 
 
 def _identify(d: Path) -> int:
-    """The record's runs through the identification (host/analysis/imuana.py): its words, `identity.json`, and the calibration file's `imu` section when
+    """The record's runs through the identification (host/analysis/imuana.py): its words, the run's identity record, and the calibration file's `imu` section when
     its gate passes. 0 stored, 1 not (the reasons are printed)."""
     from host.cal import imuid  # lazy: scipy
 

@@ -179,8 +179,8 @@ class Unplug:
 
     def __init__(self, live, period: float = 0.5):
         self.live, self.period = live, period
-        self._halt = threading.Event()
-        self._thread = threading.Thread(target=self._run, name="real-unplug", daemon=True)
+        self.halt = threading.Event()
+        self._thread = threading.Thread(target=self.watch, name="real-unplug", daemon=True)
 
     def start(self) -> None:
         self._thread.start()
@@ -194,7 +194,7 @@ class Unplug:
     def stop(self) -> None:
         # Joins under RealLive._closing (the shutdown holds it while it stops the companions). Nothing in RealLive.demote waits on `_closing`,
         # and demote is what this thread may be inside, so the join completes.
-        self._halt.set()
+        self.halt.set()
         if self._thread.is_alive() and self._thread is not threading.current_thread():
             self._thread.join(2.0)
 
@@ -216,9 +216,9 @@ class Unplug:
             return True
         return False  # (the port is there: the link's own reconnect goes on)
 
-    def _run(self) -> None:
+    def watch(self) -> None:
         wait, pace = self.period, Pace()
-        while not self._halt.wait(wait):
+        while not self.halt.wait(wait):
             try:
                 if self.check():
                     return

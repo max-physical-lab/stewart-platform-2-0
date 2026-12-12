@@ -72,9 +72,9 @@ def test_a_sim_tape_carries_the_emulated_esps_imu_and_reads_back_at_the_ranges_i
     p = SimpleNamespace(t=0.0, plant=SimpleNamespace(pose=lambda: pose))
     board = SimpleNamespace(world=SimpleNamespace(p=p))
     wire = E.EspWire(board, axes=np.eye(3), lever=np.array([10.0, 0.0, 5.0]))
-    wire._rate(200)
+    wire.rate_line(200)
     heard = Heard(_Meter())
-    machine = SimpleNamespace(msg=None, link=SimpleNamespace(on_aux=heard), has_firmware=False, health=lambda: [])
+    machine = SimpleNamespace(msg=None, link=SimpleNamespace(on_aux=heard, clock=SimpleNamespace(now=lambda: 0.0)), has_firmware=False, health=lambda: [])
     rec = realrecord.ServedRecording("sim-imu", "sim", {"kind": "script", "machine": "emu"})
     rec.attach(_host(), cast(Any, machine))
     seq, secs = 0, 2.0
@@ -83,7 +83,7 @@ def test_a_sim_tape_carries_the_emulated_esps_imu_and_reads_back_at_the_ranges_i
         p.t = t
         if k == 200:  # a range change one second in (the emulated sensor's own answer, then its counts at the new ranges)
             seq += 1
-            heard(t, _line(seq, wire._cfg(1, 1, 3)), 0)
+            heard(t, _line(seq, wire.cfg_line(1, 1, 3)), 0)
         if k % 4 == 0:
             seq += 1
             heard(t, _line(seq, f"ESP,{seq},{int(t * 1000)}"), 0)

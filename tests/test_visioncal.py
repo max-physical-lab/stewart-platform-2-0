@@ -324,6 +324,7 @@ def test_live_off_still_guards_a_slipped_leg_holds_turns_follow_off_and_logs_onl
     held: list = []
     live = SimpleNamespace(
         session=SimpleNamespace(applied=SimpleNamespace(geom=None), machine=SimpleNamespace(zeros_unverified=None), calib_path=str(store), geom=None),
+        slip=None,
         hold=held.append,
     )
     vc = VisionCal(live, {}, store_path=str(store), log_dir=tmp_path, worker=Judge())
@@ -348,6 +349,7 @@ def test_with_live_on_a_trip_row_is_logged_once_and_live_after_stop_makes_no_str
     held: list = []
     live = SimpleNamespace(
         session=SimpleNamespace(applied=SimpleNamespace(geom=None), machine=SimpleNamespace(zeros_unverified=None), calib_path=str(store), geom=None),
+        slip=None,
         hold=held.append,
     )
     vc = VisionCal(live, {}, store_path=str(store), log_dir=tmp_path, worker=Judge())

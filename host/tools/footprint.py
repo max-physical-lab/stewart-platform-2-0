@@ -53,7 +53,7 @@ RUSAGE_INFO_V2 = 2  # the macOS SDK resource header
 _LOG = logging.getLogger(__name__)
 
 
-class _RusageInfoV2(ctypes.Structure):
+class RusageInfoV2(ctypes.Structure):
     """struct rusage_info_v2 (the macOS SDK resource header)."""
 
     _fields_ = [("ri_uuid", ctypes.c_uint8 * 16)] + [
@@ -91,7 +91,7 @@ def _rusage(pid: int) -> int | None:
         _libproc = ctypes.CDLL("/usr/lib/libproc.dylib", use_errno=True)
         _libproc.proc_pid_rusage.argtypes = [ctypes.c_int, ctypes.c_int, ctypes.c_void_p]
         _libproc.proc_pid_rusage.restype = ctypes.c_int
-    info = _RusageInfoV2()
+    info = RusageInfoV2()
     if _libproc.proc_pid_rusage(pid, RUSAGE_INFO_V2, ctypes.byref(info)) != 0:
         return None
     return int(info.ri_phys_footprint)
@@ -157,7 +157,7 @@ class Watch:
         self.period_s, self.ceiling_mb, self.repeat_s, self.take = period_s, ceiling_mb, repeat_s, take
         self.window_s, self.growth_mb = window_s, growth_mb
         self.last: dict | None = None
-        self._over_since: float | None = None  # monotonic: when the tree went over and was last said (None: it is under)
+        self.over_since: float | None = None  # monotonic: when the tree went over and was last said (None: it is under)
         self._recent: collections.deque[tuple[float, float]] = collections.deque()  # (monotonic, total_mb) over the last WINDOW_S
         self._since = 0.0  # monotonic of the first sample: a floor is judged only over a full window
         self.baseline: float | None = None  # the lowest floor seen
@@ -186,8 +186,8 @@ class Watch:
         now = time.monotonic() if now is None else now
         total = s["total_mb"]
         if total >= self.ceiling_mb:
-            if self._over_since is None or now - self._over_since >= self.repeat_s:
-                self._over_since = now
+            if self.over_since is None or now - self.over_since >= self.repeat_s:
+                self.over_since = now
                 top = sorted(s["processes"], key=lambda r: -r["mb"])
                 jsonlog.event(
                     _LOG,
@@ -200,7 +200,7 @@ class Watch:
                     processes=s["processes"],
                 )
         elif total < REARM * self.ceiling_mb:
-            self._over_since = None
+            self.over_since = None
         self._judge_growth(now, total, s)
         return s
 

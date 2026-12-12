@@ -165,7 +165,7 @@ def run_to(board: Board, t_end: float, ghost: Ghost | None = None) -> None:
         w.advance(max(step_to, w.p.t + w.p.dt))
         if ghost:
             ghost.feed(w.p.t)
-        w._emit()
+        w.emit()
 
 
 def _wait(board: Board, state: str, limit: float, ghost: Ghost | None = None) -> None:
@@ -184,7 +184,7 @@ def switch_on(board: Board, dwelt: bool = False) -> None:
     if not dwelt:
         run_to(board, w.p.t + DWELL_S)  # the off-dwell first: the core refuses an ON inside it (host/machine/mpwr.py)
     app.rx(w.p.t, wire.encode(wire.MpwrCmd(1, wire.MPWR_ON)))
-    w._emit()
+    w.emit()
     run_to(board, w.p.t + emu_world.UP_ENABLE[1] + const("UP_READY") + 0.25)
 
 
@@ -192,7 +192,7 @@ def configure(board: Board) -> None:
     """The board's own CONFIG (by a stand-in host), and the run to its `off`: the boot's reads and waits are over."""
     w, app = board.world, board.app
     app.rx(w.p.t, wire.encode(board.calib.config(1)))
-    w._emit()
+    w.emit()
     _wait(board, "off", 10)
 
 
@@ -206,7 +206,7 @@ def bring_up(board: Board) -> Ghost:
         app.up_bytes()  # (no host was there: the switch's and the CONFIG's answers are nobody's, as in bring_up)
     run_to(board, w.p.t + 0.5)  # (the drives answered; the platform at rest: Enable refuses while it moves)
     app.rx(w.p.t, wire.encode(wire.PowerCmd(2, "enable", None)))
-    w._emit()
+    w.emit()
     start = w.p.cranks() + board.err  # (in the firmware's own coordinates: what its q says)
     ghost = Ghost(board, start)
     _wait(board, "on", 10, ghost)

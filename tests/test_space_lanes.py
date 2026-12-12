@@ -8,18 +8,18 @@ import numpy as np
 import pytest
 
 from space.collide import Collider
-from tests.test_space_history import CHORDS, _space, _walk
+from tests.test_space_history import CHORDS, space_on, walk_to
 from space.scene import load_scene
 
 
 @pytest.fixture(scope="module")
 def parent():
-    return _space(Collider(load_scene()))
+    return space_on(Collider(load_scene()))
 
 
 @pytest.fixture(scope="module")
 def alone(parent):
-    return [_walk(parent, c) for c in CHORDS]
+    return [walk_to(parent, c) for c in CHORDS]
 
 
 def _same(w, f):
@@ -30,7 +30,7 @@ def test_a_lane_shares_the_collider_and_nothing_a_query_writes(parent):
     lane = parent.lane()
     assert lane.collider is parent.collider and lane.limits is parent.limits
     a, b = parent.prober, lane.prober
-    assert a is not b and a.seen_d is not b.seen_d and a.seen_R is not b.seen_R and a._w is not b._w
+    assert a is not b and a.seen_d is not b.seen_d and a.seen_R is not b.seen_R and a.scratch is not b.scratch
     assert a.drift is not b.drift and a.drift.cgraph.seen is not b.drift.cgraph.seen and a.tables.stack[0] is not b.tables.stack[0]
     assert a.tables.tab is b.tables.tab and a.drift.T[0] is b.drift.T[0]  # the read-only geometry is the one copy
 
@@ -38,7 +38,7 @@ def test_a_lane_shares_the_collider_and_nothing_a_query_writes(parent):
 def test_a_lane_answers_as_the_space_does(parent, alone):
     lane = parent.lane()
     for c, f in zip(CHORDS, alone, strict=True):
-        assert _same(_walk(lane, c), f)
+        assert _same(walk_to(lane, c), f)
 
 
 def test_two_lanes_at_once_answer_what_each_answers_alone(parent, alone):
@@ -48,7 +48,7 @@ def test_two_lanes_at_once_answer_what_each_answers_alone(parent, alone):
 
     def work(n):
         try:
-            got[n] = [_walk(lanes[n], c) for c in CHORDS for _ in range(2)]
+            got[n] = [walk_to(lanes[n], c) for c in CHORDS for _ in range(2)]
         except BaseException as e:
             errors.append(e)
 

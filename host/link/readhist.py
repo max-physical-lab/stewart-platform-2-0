@@ -69,7 +69,7 @@ class ReadHistory:
         for i in range(self.legs):
             if len(self.t[i]) < 2:
                 continue
-            tt, qq = self._around(i, ts)
+            tt, qq = self.around(i, ts)
             j = np.searchsorted(tt, ts, side="right")  # tt[j-1] <= ts < tt[j]
             k = np.clip(j, 1, len(tt) - 1)
             t0, t1, q0, q1 = tt[k - 1], tt[k], qq[k - 1], qq[k]
@@ -81,7 +81,7 @@ class ReadHistory:
                 v[:, i] = np.where(good, (q1 - q0) / span, np.nan)
         return q, v
 
-    def _around(self, i: int, ts: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    def around(self, i: int, ts: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
         """Drive i's reads that can bracket an instant of ts, one more on each side, as arrays (the same pairs as the whole history's).
         Only those are converted: the whole 4000 reads per drive held the interpreter 1.1 ms at each camera row (10 Hz), and the host's
         tick ran late (REAL, 2026-12-12: overruns 0.2 % at a hub's start, 1.2 % a minute later)."""

@@ -45,33 +45,33 @@ class _Conn(threading.local):
     )
 
 
-_conn = _Conn()  # one keep-alive connection a thread (#491: a TCP connection per poll was ~90 a s)
+thread_conn = _Conn()  # one keep-alive connection a thread (#491: a TCP connection per poll was ~90 a s)
 
 
-def _drop() -> None:
-    held = _conn.held
-    _conn.held = None
+def drop_conn() -> None:
+    held = thread_conn.held
+    thread_conn.held = None
     if held is not None:
         held[1].close()
 
 
 def _connection(timeout: float) -> tuple[http.client.HTTPConnection, bool]:
     """This thread's connection to camd (CAMD as it is now: a test or a rebuilt table moves it), and whether it was opened before."""
-    held = _conn.held
+    held = thread_conn.held
     if held is not None and held[0] == CAMD:
         held[1].timeout = timeout
         if held[1].sock is not None:
             held[1].sock.settimeout(timeout)
         return held[1], True
-    _drop()
+    drop_conn()
     addr = urllib.parse.urlsplit(CAMD)
     assert addr.hostname is not None  # paths.url("camd") is an http URL with a host
     c = http.client.HTTPConnection(addr.hostname, addr.port, timeout=timeout)
-    _conn.held = (CAMD, c)
+    thread_conn.held = (CAMD, c)
     return c, False
 
 
-def _get(path: str, timeout: float = 3.0):
+def fetch(path: str, timeout: float = 3.0):
     """(status, body bytes, content type) from camd; raises OSError when camd is not answering (as urllib did: a camd error status
     is an answer, not an exception). A connection camd closed while idle is replaced once; a timeout is not retried."""
     for attempt in (0, 1):
@@ -81,12 +81,12 @@ def _get(path: str, timeout: float = 3.0):
             r = c.getresponse()
             body = r.read()
         except OSError as e:
-            _drop()
+            drop_conn()
             if reused and attempt == 0 and not isinstance(e, TimeoutError):
                 continue
             raise
         except http.client.HTTPException as e:  # a malformed answer: not camd's protocol
-            _drop()
+            drop_conn()
             raise OSError(f"camd {path}: {e!r}") from e
         return r.status, body, r.getheader("Content-Type", "")
     raise AssertionError("unreachable: the second attempt returns or raises")
@@ -98,7 +98,7 @@ def health() -> dict:
         if time.monotonic() - _cache["t"] < STATUS_TTL:
             return _cache["v"]
     try:
-        _, body, _ = _get("/status", timeout=1.0)
+        _, body, _ = fetch("/status", timeout=1.0)
         v = json.loads(body)
     except (OSError, ValueError):
         v = {"camera": "down"}
@@ -113,7 +113,7 @@ def _down(msg: str = "camd is not answering") -> web.Response:
 
 async def status(_request: web.Request) -> web.Response:
     try:
-        code, body, ctype = await asyncio.to_thread(_get, "/status")
+        code, body, ctype = await asyncio.to_thread(fetch, "/status")
     except OSError:
         return _down()
     return web.Response(body=body, status=code, content_type=ctype.split(";")[0] or "application/json")
@@ -121,7 +121,7 @@ async def status(_request: web.Request) -> web.Response:
 
 async def snap(_request: web.Request) -> web.Response:
     try:
-        code, body, ctype = await asyncio.to_thread(_get, "/snap")
+        code, body, ctype = await asyncio.to_thread(fetch, "/snap")
     except OSError:
         return _down()
     return web.Response(body=body, status=code, content_type=ctype.split(";")[0] or "image/jpeg")

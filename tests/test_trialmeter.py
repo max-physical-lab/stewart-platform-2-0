@@ -117,6 +117,6 @@ def test_the_watchdogs_samples_carry_the_balances_ball():
     assert seen and est is not None and off is not None and est.tolist() == off.tolist() == [12.0, -5.0] and not b.sighting(1.0 + 2 * SEEN)[0]
     tr = trial("S2", secs=2.0)  # (its second half from 1 s)
     live = SimpleNamespace(started_by=None, recording=None, trial=tr, meter=Meter(tr, np.zeros(6), 100.0))
-    realhold._seen(live, SimpleNamespace(mode=b, t=1.05, lost=None, measured=lambda: np.zeros(6)))
+    realhold.mode_state(live, SimpleNamespace(mode=b, t=1.05, lost=None, measured=lambda: np.zeros(6)))
     s = live.meter.summary("done", 0.0)
     assert s["seen_frac"] == 1.0 and s["est_margin_mm"] == 100.0 - 13.0 and s["off_mm"] == 13.0

@@ -15,7 +15,7 @@ class _Rec:
     def __init__(self):
         self.attached = self.detached = 0
 
-    def attach(self, host, machine, runner=None, camera=None):
+    def attach(self, host, machine, runner=None, log=None, camera=None):
         self.attached += 1
 
     def detach(self):

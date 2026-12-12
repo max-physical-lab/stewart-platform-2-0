@@ -176,7 +176,7 @@ def stale(xml: Path | None = None, delivery: bool | None = None) -> str | None:
     return None
 
 
-def _report(path: Path | None = None) -> list[str]:
+def report(path: Path | None = None) -> list[str]:
     """The provenance's stale lines (a term whose built input is absent reads stale, naming the file: source/provenance.py terms_now)."""
     return provenance.stale_lines(provenance.report(path))
 
@@ -186,11 +186,11 @@ def refusals(assets: Path | None = None) -> list[str]:
     is host/tools/assetspair.py: deployinfo.assets() must not load MuJoCo). `assets`: another directory of built assets, judged the same way
     against THIS checkout's inputs (tools/assets-pull.sh judges a peer's copy before it takes it); default: this checkout's own."""
     if assets is None:
-        out = _report()
+        out = report()
         line = stale()
     else:
         assets = Path(assets)
-        out = _report(assets / "provenance.json")
+        out = report(assets / "provenance.json")
         line = stale(assets / "stewart.xml", delivery=True)
     extra = [] if line is None else [line]
     return [*out, *extra]

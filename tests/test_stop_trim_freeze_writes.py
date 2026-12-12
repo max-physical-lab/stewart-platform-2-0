@@ -265,13 +265,13 @@ def test_a_frozen_trim_of_a_driven_machine_stays_when_its_pose_is_lost():
     """A Stop's freeze holds an energised machine's trim whether or not its pose is known: a lost pose took the frame at once (the branch of an
     undriven machine, #563), and the sent angles stepped by the whole trim left in one tick (3 deg here, of drives that were on)."""
     h: Any = object.__new__(Host)
-    h.rate, h._trim_t, h.freeze, h.power = 800.0, None, SimpleNamespace(value=True), "on"
+    h.rate, h.trim_t, h.freeze, h.power = 800.0, None, SimpleNamespace(value=True), "on"
     held, want = np.radians([3.0, 0, 0, 0, 0, 0]), np.zeros(6)
     for lost in ("no encoder pose", None):
-        h.lost, h.trim, h._trim_v, h._trim_t = lost, held.copy(), None, None
-        h._trim_target = lambda: want.copy()
-        h._retrim(1.0)
+        h.lost, h.trim, h.trim_v, h.trim_t = lost, held.copy(), None, None
+        h.trim_target = lambda: want.copy()
+        h.retrim(1.0)
         assert h.trim is not None and np.allclose(h.trim, held), f"lost={lost!r}: the frozen trim moved to {np.degrees(h.trim)}"
-    h.power, h.lost, h.trim, h._trim_t = "off", None, held.copy(), None  # the control (#563): nothing driven, the frozen trim follows the zero
-    h._retrim(2.0)
+    h.power, h.lost, h.trim, h.trim_t = "off", None, held.copy(), None  # the control (#563): nothing driven, the frozen trim follows the zero
+    h.retrim(2.0)
     assert h.trim is not None and np.allclose(h.trim, want)

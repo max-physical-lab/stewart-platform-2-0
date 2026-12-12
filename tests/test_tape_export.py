@@ -78,7 +78,7 @@ def test_g_e1_flags_an_unverified_mapping(tmp_path):
     assert doc["meta"]["drawn"] == "unverified crank mapping" and doc["meta"]["crank_check_deg"] > tape_export.G_E1_TOL
 
 
-def _served_run(n: int = 1000):
+def served_run(n: int = 1000):
     """A served script's RunLog of `n` ticks at 200 Hz from 50 s: a small wave, one HEALTH frame pair, one camera frame pair."""
     from host.tapes.runlog import BUS_FIELDS, FIELDS, LEG_FIELDS, Health, RunLog
 
@@ -119,7 +119,7 @@ def test_served_recording_export_equals_its_run_document(tmp_path, monkeypatch):
     monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path))
     rig = rig_of()
     n = 1000
-    run = _served_run(n)
+    run = served_run(n)
     meta = {"script": "excite", "params": {"secs": 5.0}, "machine": "emu", "rate": 200.0, "fw": 1, "cfg": 2, "ended": "done", "loop": {"ticks": n}}
     realrecord.make(run, None, "syn1", "synthetic", meta, str(tmp_path / "runs"))
     made = json.loads((tmp_path / "runs" / "syn1.json").read_text())
@@ -141,7 +141,7 @@ def test_a_repeated_tick_time_is_no_sample(tmp_path, monkeypatch):
     from core.rig import rig_of
 
     rig = rig_of()
-    run = _served_run(1000)
+    run = served_run(1000)
     k = np.arange(0, 1000, 5)  # a repeat at every sampled index (the sample stride at 200 Hz is 5)
     run.tick_t[k[1:]] = run.tick_t[k[1:] - 1]
     doc = tape_export.script_document(rig, run, None, "dup", "dup", {})
@@ -155,7 +155,7 @@ def test_served_meta_survives_the_tape(tmp_path, monkeypatch):
     from host.served import realrecord
 
     monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path))
-    run = _served_run()
+    run = served_run()
     meta = {
         "script": "excite",
         "params": {"secs": 5.0},
@@ -206,7 +206,7 @@ def test_a_tape_without_meta_exports_the_meta_the_pre_meta_exporter_gave(tmp_pat
     own t, #416), and `settle_mm` (the replay's band: every run carries the judge's settle)."""
     from hw.drop import judge_table
 
-    p = write_run(tmp_path / "old1.tape.jsonl.gz", LEGACY_HEADER, _served_run(1000), trim=None, loop={"ticks": 1000}, ended="done")
+    p = write_run(tmp_path / "old1.tape.jsonl.gz", LEGACY_HEADER, served_run(1000), trim=None, loop={"ticks": 1000}, ended="done")
     res = tape_export.export(p, tmp_path / "runs")
     m = json.loads(Path(res["path"]).read_text())["meta"]
     assert m == {
@@ -232,7 +232,7 @@ def test_a_tape_without_meta_exports_the_meta_the_pre_meta_exporter_gave(tmp_pat
 def test_a_tape_without_meta_with_an_empty_sender_keeps_the_sent_mismatch(tmp_path):
     """The pre-meta form of a run whose sender sent nothing (sent=[], the tape's `sent_samples` 0): the export's meta says sent_mismatch
     [0, N], as the served document 9666fcab's make wrote for it did (its sent=[] against N ticks)."""
-    p = write_run(tmp_path / "old2.tape.jsonl.gz", LEGACY_HEADER, _served_run(1000), trim=None, loop={"ticks": 1000}, ended="done", sent=[])
+    p = write_run(tmp_path / "old2.tape.jsonl.gz", LEGACY_HEADER, served_run(1000), trim=None, loop={"ticks": 1000}, ended="done", sent=[])
     doc = json.loads(Path(tape_export.export(p, tmp_path / "runs")["path"]).read_text())
     assert doc["meta"]["sent_mismatch"] == [0, 1000]
 
@@ -244,7 +244,7 @@ def test_a_served_recording_with_no_runner_has_no_rate(tmp_path, monkeypatch):
 
     monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path))
     meta = {"script": "excite", "params": {"secs": 5.0}, "machine": "emu", "fw": 1, "cfg": 2, "ended": "done"}
-    realrecord.make(_served_run(1000), None, "norun1", "synthetic", meta, str(tmp_path / "runs"))
+    realrecord.make(served_run(1000), None, "norun1", "synthetic", meta, str(tmp_path / "runs"))
     doc = json.loads((tmp_path / "runs" / "norun1.json").read_text())
     assert "rate" not in doc["meta"] and "hz" not in doc["meta"] and doc["meta"]["script"] == "excite"
     assert tape.read(str(tmp_path / "tapes" / "norun1.tape.jsonl.gz")).header["hz"] is None
@@ -271,7 +271,7 @@ def test_numpy_and_nan_in_the_meta_reach_the_document_as_json(tmp_path, monkeypa
         "stage": "s2",
         "scale": np.float32(0.5),
     }
-    realrecord.make(_served_run(1000), None, "npy1", "synthetic", meta, str(tmp_path / "runs"), sent=[])
+    realrecord.make(served_run(1000), None, "npy1", "synthetic", meta, str(tmp_path / "runs"), sent=[])
     m = json.loads((tmp_path / "runs" / "npy1.json").read_text())["meta"]
     assert m["params"] == {"n": 3, "w": [1.0, None]} and m["loop"] == {"ticks": 1000, "late": None} and m["scale"] == 0.5
 
@@ -301,7 +301,7 @@ def test_stream_arrivals_are_tape_events_of_their_own_and_stay_out_of_the_docume
     ask and target, counted apart on the end line; the document's `meta.events` (the replay page's list) holds the log's lines only."""
     log = {"t": 52.6, "kind": "mode", "mode": "stream"}
     arr = [{"t": 52.6 + k / 60, "kind": "stream_in", "ask": 10 + k, "target": [0.1 * k, 0, 0, 0, 0, 0]} for k in range(3)]
-    p = write_run(tmp_path / "s.tape.jsonl.gz", LEGACY_HEADER, _served_run(1000), trim=None, loop={"ticks": 1000}, ended="done", events=[log, *arr])
+    p = write_run(tmp_path / "s.tape.jsonl.gz", LEGACY_HEADER, served_run(1000), trim=None, loop={"ticks": 1000}, ended="done", events=[log, *arr])
     lines = [json.loads(x) for x in gzip.open(p, "rt")]
     got = [x for x in lines if x.get("type") == "stream_in"]
     assert [(x["ask"], x["target"][0]) for x in got] == [(10, 0.0), (11, 0.1), (12, 0.2)]

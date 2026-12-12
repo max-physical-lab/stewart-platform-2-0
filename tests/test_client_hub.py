@@ -169,7 +169,7 @@ def test_disturb_sends_the_target_out_and_back_until_the_trial_ends():
             self.sent.append((msg["x"], msg["y"]))
 
     c = Trial()
-    cli._disturb(cast(Client, c), 6.0, lambda: c.waits > 4)
+    cli.disturb_loop(cast(Client, c), 6.0, lambda: c.waits > 4)
     assert c.sent == [cli.disturbance(0), (0.0, 0.0), cli.disturbance(1), (0.0, 0.0)]
 
 

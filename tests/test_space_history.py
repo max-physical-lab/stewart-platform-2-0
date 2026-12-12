@@ -21,13 +21,13 @@ HOME = [0, 0, 30, 0, 0, 0]
 CHORDS = [[0, 0, 30, -30, -30, 0], [0, 0, 30, 0, 0, 70], [-130, 0, 30, 0, 0, 0], [0, 120, 30, 0, 0, 0]]
 
 
-def _space(collider):
+def space_on(collider):
     scene = load_scene()
     limits = Limits(json.loads((ASSETS / "joint_limits.json").read_text()), scene.rig, scene.catalog)
     return Space(scene.rig, collider, limits, err=ERR)
 
 
-def _walk(sp, to):
+def walk_to(sp, to):
     P = sp.platform()
     sp.segment(P, HOME)
     return sp.segment(P, to)
@@ -35,16 +35,16 @@ def _walk(sp, to):
 
 @pytest.fixture(scope="module")
 def fresh():
-    return [_walk(_space(Collider(load_scene())), c) for c in CHORDS]  # one new collider per chord (its walk to HOME first)
+    return [walk_to(space_on(Collider(load_scene())), c) for c in CHORDS]  # one new collider per chord (its walk to HOME first)
 
 
 def test_a_chord_after_its_neighbours_ends_as_it_does_fresh(fresh):
-    sp = _space(Collider(load_scene()))  # one collider, its memory shared by every walk on it
+    sp = space_on(Collider(load_scene()))  # one collider, its memory shared by every walk on it
     rng = np.random.default_rng(3)
     for c, f in zip(CHORDS, fresh, strict=True):
         for _ in range(3):  # neighbouring chords first: they fill the memory near this one's end
-            _walk(sp, np.asarray(c, float) + rng.normal(0, 1.0, 6) * [1, 1, 1, 0.5, 0.5, 0.5])
-        w = _walk(sp, c)
+            walk_to(sp, np.asarray(c, float) + rng.normal(0, 1.0, 6) * [1, 1, 1, 0.5, 0.5, 0.5])
+        w = walk_to(sp, c)
         assert w["stop"] == f["stop"]
         assert w["u"] == f["u"] and np.array_equal(w["pose"], f["pose"])
 

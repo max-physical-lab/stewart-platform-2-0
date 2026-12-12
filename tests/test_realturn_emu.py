@@ -106,6 +106,7 @@ class _Rig:
                 ik=SimpleNamespace(reach=lambda pose: (pose.q + zero, np.ones(6, bool))),  # model frame: the G474 frame plus the zero error
             ),
             calib=m.calib,
+            emulator=None,
             keeper=self.keeper,
             turns=Turns(),
             start_keeper=lambda *a: self.started.append(a),
