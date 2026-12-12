@@ -7,8 +7,10 @@ Computes what the judge does not: the two-still agreement, the re-zero of the le
                        taken again, up to TRIES times). They must agree: every leg's error within AGREE, and the reads within camnoise.STILL
                        (nothing moved between them). The truth is their mean: q_read + e.
     apply              the legs with |e| ≥ LIMIT (the skip rule's: one still's worst on the baseline recordings, host/cal/skiprule.py), re-zeroed
-                       to that truth (host/calrun/calwrites.py _zero: off or stopped, at the rev it started from; an `on` machine is refused, not stopped:
-                       the row says off-or-stopped, tests/test_gate_rows.py probes it). Nothing moves: the G474 relabels its frame (ORIGIN) and the file takes the new zero/turns.
+                       to that truth (host/calrun/calwrites.py _zero: off or stopped; an `on` machine is refused, not stopped: the row says
+                       off-or-stopped, tests/test_gate_rows.py probes it). Refused too when what turns a read into a crank angle (_frame) was
+                       rewritten since the first still; the file's other writes (the slip guard's zeros marker) do not void the stills.
+                       Nothing moves: the G474 relabels its frame (ORIGIN) and the file takes the new zero/turns.
     verify             one more still: every leg within LIMIT, or the job says which are not.
 
 Enable is not needed (the user's enable → calibrate → release): ORIGIN moves nothing and wants the cranks still, which an `off` machine
@@ -65,8 +67,13 @@ def _wait_reads(vc, s, epoch: int | None) -> None:
         s.clock.sleep(0.2)
 
 
+def _frame(calib) -> tuple:
+    """What turns an encoder read into a crank angle: a change of any of these between the first still and the write voids the truth."""
+    return tuple(calib.legmap), tuple(calib.sign), tuple(calib.turns), tuple(calib.zero)
+
+
 def _rezero(vc, s, issuer: tuple, epoch: int | None) -> dict:
-    rev = s.calib.rev
+    frame = _frame(s.calib)
     a = trusted_still(vc, "still 1 of 2")
     _voided(vc, epoch)  # (a Stop during the first still: the job ends here, nothing is written)
     b = trusted_still(vc, "still 2 of 2")
@@ -76,6 +83,8 @@ def _rezero(vc, s, issuer: tuple, epoch: int | None) -> dict:
         return {"ok": False, "msg": f"the two stills disagree by {d.max():.2f}° (> {AGREE:.2f}°): the plate or the board moved; measure again"}
     if (m := np.abs(np.asarray(a["read_deg"]) - np.asarray(b["read_deg"]))).max() > math.degrees(STILL):
         return {"ok": False, "msg": f"the cranks moved {m.max():.2f}° between the stills: let the platform come to rest"}
+    if _frame(s.calib) != frame:
+        return {"ok": False, "msg": "the calibration's zero or turns were rewritten between the stills: measure again"}
     e = (ea + eb) / 2
     legs = [i for i in range(6) if abs(e[i]) >= LIMIT]
     before = [round(float(x), 3) for x in e]
@@ -86,14 +95,15 @@ def _rezero(vc, s, issuer: tuple, epoch: int | None) -> dict:
     if vc.stopping():  # a stop that came during the stills: the re-zero is not written
         return {"ok": False, "msg": "stopped before the re-zero: nothing was written"}
     vc.step("apply", 0, 1)
-    # The stills and the re-zero run outside the runner's lock (#230): the calibration-rev check (the generation compare: a writer that changed
-    # the file since the stills refuses), the machine's checks, the journal and the store write are staged; the publish takes the lock, and
-    # the Stop admission (epoch) is checked under it (rezero, through StopAdmission.commit). A Stop during the stage discards the job.
+    # The stills and the re-zero run outside the runner's lock (#230): the machine's checks, the journal and the store write are staged; the
+    # publish takes the lock, and the Stop admission (epoch) is checked under it (rezero, through StopAdmission.commit). A Stop during the stage
+    # discards the job. The rev passed is the file's now: the slip guard, judging the camera's rows on its own thread, writes its zeros marker
+    # while the stills are taken (a leg just relabelled reads a whole turn off), and that write says nothing about the reads.
     out = calwrites.zero_from_truth(
         s,
         legs,
         truth.tolist(),
-        rev,
+        s.calib.rev,
         False,
         "vision",
         10.0,

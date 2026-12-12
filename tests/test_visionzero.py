@@ -48,7 +48,8 @@ class Fake:
         machine = SimpleNamespace(status=lambda: SimpleNamespace(q=self.reads.pop(0) if len(self.reads) > 1 else self.reads[0]))
         now = itertools.count()
         clock = SimpleNamespace(now=lambda: float(next(now)), sleep=lambda s: None)  # (each look of the clock is 1 s on)
-        session = session_stub(calib=SimpleNamespace(rev=7), calib_path=str(calib_path), geom=None, turns=realturn.Turns(), machine=machine, clock=clock)
+        calib = SimpleNamespace(rev=7, legmap=(0, 1, 2, 3, 4, 5), sign=(1,) * 6, turns=(0,) * 6, zero=(0.0,) * 6)
+        session = session_stub(calib=calib, calib_path=str(calib_path), geom=None, turns=realturn.Turns(), machine=machine, clock=clock)
         session.runner.lock = OwnLock()
         self.live = SimpleNamespace(session=session, stops=None)  # (no Stop admission: no Stop can void it)
 
@@ -76,10 +77,40 @@ def test_the_legs_off_are_re_zeroed_to_the_mean_truth_and_checked(monkeypatch, t
     vc = Fake([_row(off), _row(off), _row((0.1, -0.2, 0.0, 0.3, 0.2, -0.1))], tmp_path / "calib.json")
     r = visionzero.calibrate(vc)
     ((legs, truth, rev, kf),) = calls
-    assert legs == [4, 5] and rev == 7 and not kf  # (|e| ≥ LIMIT only; the rev the job started from; the full truth, not a whole turn)
+    assert legs == [4, 5] and rev == 7 and not kf  # (|e| ≥ LIMIT only; the file's rev at the apply; the full truth, not a whole turn)
     assert truth[4] == pytest.approx(10.0 - 21.7) and truth[5] == pytest.approx(-10.0 - 1.2)
     assert r["ok"] and r["rev"] == 8 and "every leg now within" in r["msg"] and len(vc.recorded) == 3
     assert vc.steps[:2] == ["still 1 of 2", "still 2 of 2"] and "apply" in vc.steps and "verify" in vc.steps
+
+
+def _writes_between_stills(vc, **change):
+    """The calibration as another writer leaves it between the two stills (`change`: the fields it rewrote)."""
+    take = vc.one
+
+    def one():
+        row = take()
+        if len(vc.rows) == 1:  # (the second still: one row is left, the verify)
+            vc.live.session.calib.__dict__.update(change)
+        return row
+
+    vc.one = one
+
+
+def test_a_marker_write_between_the_stills_does_not_void_them_but_a_new_zero_does(monkeypatch, tmp_path):
+    off = (0.1, -0.2, 0.0, 0.3, -21.7, -1.2)
+    calls = []
+    monkeypatch.setattr(
+        visionzero.calwrites,
+        "zero_from_truth",
+        lambda s, legs, truth, rev, kf, src, _lt, origin=None, stops=None, epoch=None: calls.append(rev) or {"rev": 9, "turns": {}},
+    )
+    vc = Fake([_row(off), _row(off), _row((0.0,) * 6)], tmp_path / "calib.json")
+    _writes_between_stills(vc, rev=8)  # (the slip guard's zeros marker: the file's rev moves, the frame does not)
+    assert visionzero.calibrate(vc)["ok"] and calls == [8]
+    vc = Fake([_row(off), _row(off), _row((0.0,) * 6)], tmp_path / "calib.json")
+    _writes_between_stills(vc, rev=8, turns=(1, 0, 0, 0, 0, 0))
+    r = visionzero.calibrate(vc)
+    assert not r["ok"] and "measure again" in r["msg"] and calls == [8]
 
 
 def test_the_re_zero_stage_runs_without_the_runner_lock(monkeypatch, tmp_path):

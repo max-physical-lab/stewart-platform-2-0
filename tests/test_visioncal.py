@@ -311,7 +311,8 @@ def test_a_stop_during_the_stills_writes_no_re_zero(store, tmp_path, monkeypatch
     zeros = []
     monkeypatch.setattr(visionzero.calwrites, "zero_from_truth", lambda *a, **k: zeros.append(a))
     machine = SimpleNamespace(status=lambda: SimpleNamespace(q=[0.0] * 6))  # (every leg reads: no wait before the stills)
-    session = SimpleNamespace(calib=SimpleNamespace(rev=1), turns=realturn.Turns(), machine=machine, clock=SimpleNamespace(now=lambda: 0.0))
+    calib = SimpleNamespace(rev=1, legmap=(0, 1, 2, 3, 4, 5), sign=(1,) * 6, turns=(0,) * 6, zero=(0.0,) * 6)
+    session = SimpleNamespace(calib=calib, turns=realturn.Turns(), machine=machine, clock=SimpleNamespace(now=lambda: 0.0))
     live = SimpleNamespace(session=session, stops=None)  # (no Stop admission)
     vc = VisionCal(live, {}, store_path=str(store), log_dir=tmp_path, worker=Judge())
     assert vc.stop() is True  # (the thread never ran: the stop flag is set)
