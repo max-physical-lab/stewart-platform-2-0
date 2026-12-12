@@ -73,6 +73,9 @@ main() {
   mirror=$(git rev-parse --absolute-git-dir)/sp2-runs/$id.log
   launched=0  # set once the job is on felix: from then a client that exits (or is hung up on) leaves the job running
 
+  # one git transfer of this run. 600 s: the whole repository (183 MiB packed) at 0.35 MB/s, and a run moves only the new commits
+  push_cap=${SP2_PUSH_CAP_S:-600}
+  capped="perl -e 'alarm $push_cap; exec @ARGV'"
   felix_hold  # (the other Mac down: it says so and fails; no job was started: SP2_RUN_STARTED below)
   heartbeat_start  # while the run is alive, felix's queue and locks are named every SP2_FELIX_HEARTBEAT_S (600) s on stderr
   trap 'heartbeat_stop; [ "$launched" = 1 ] || felix_cleanup' EXIT
@@ -94,8 +97,8 @@ main() {
       && perl -e 'alarm 20; exec @ARGV' git fetch -q --no-write-fetch-head origin +refs/heads/main:refs/remotes/origin/main 2>/dev/null \
       && git merge -q --ff-only refs/remotes/origin/main 2>/dev/null; then :; \
       else echo 'felix-run: felix main not fast-forwarded (dirty, off main, or no news)' >&2; fi" || :
-    fetch="git fetch -q --no-write-fetch-head oscar $ref:refs/runs/$id/ref || git fetch -q --no-write-fetch-head origin $ref:refs/runs/$id/ref"
-  elif [ "$target_name" = oscar ]; then fetch="git fetch -q --no-write-fetch-head origin $ref:refs/runs/$id/ref"
+    fetch="$capped git fetch -q --no-write-fetch-head oscar $ref:refs/runs/$id/ref || $capped git fetch -q --no-write-fetch-head origin $ref:refs/runs/$id/ref"
+  elif [ "$target_name" = oscar ]; then fetch="$capped git fetch -q --no-write-fetch-head origin $ref:refs/runs/$id/ref"
   else fetch=:  # a compute node (jobdesk's host table) holds no credential and no remote: this checkout pushes the commit, below
   fi
   # Run worktrees a killed run left behind: felix-gc.sh sweeps them, with its one rule (a worktree goes only when no process holds it and its
@@ -108,7 +111,7 @@ main() {
   fetched=0  # (set -e: the status is taken, so the hold is dropped and the refusal named, whatever the fetch did)
   case $target_name in felix | oscar) ;; *)
     ssh_ "$target" "test -d $repo/.git" || { echo "felix-run: $target_name has no checkout at ~/$repo (jobdesk node add makes the machine, then: git push $target:$repo main)" >&2; exit 69; }
-    git push -q "$target:$repo" "$ref:refs/runs/$id/ref" || { echo "felix-run: could not push $short to $target_name" >&2; exit 69; } ;;
+    within git push -q "$target:$repo" "$ref:refs/runs/$id/ref" || { echo "felix-run: could not push $short to $target_name" >&2; exit 69; } ;;
   esac
   ssh_ "$target" "cd $repo && { git cat-file -e $ref 2>/dev/null && git update-ref refs/runs/$id/ref $ref \
     || $fetch; } \
@@ -118,8 +121,8 @@ main() {
   # This checkout's origin/main goes too (#700): lint.sh diffs from it and a rule test reads it, a node has no remote to fetch it from
   # and felix's fetch above may have failed. Never forced: a run does not wind back the newer one another run brought (main only grows).
   if om=$(git rev-parse -q --verify refs/remotes/origin/main); then
-    err=$(git push -q "$target:$repo" "$om:refs/remotes/origin/main" 2>&1) \
-      || echo "felix-run: origin/main not moved on $target_name: $(printf '%s\n' "$err" | grep -m1 -E 'rejected|fatal|error')" >&2
+    err=$(within git push -q "$target:$repo" "$om:refs/remotes/origin/main" 2>&1) \
+      || echo "felix-run: origin/main not moved on $target_name: $(printf '%s\n' "$err" | grep -m1 -E 'rejected|fatal|error|no end after')" >&2
   fi
 
   assets_
@@ -175,6 +178,18 @@ size_of() { wc -c <"$1" | tr -d ' '; }
 # In the background and waited for: a trapped signal runs its handler at once (a foreground pump would hold it until the job's end).
 pump() { ( rjob follow "$id" "$(size_of "$mirror")" | tee -a "$mirror" ) & _pump=$!; wait "$_pump"; }
 # kill_tree <pid>: the process and all its descendants (the pump's subshells and ssh).
+# within <command …>: at $push_cap s the command and all it started are ended (git's ssh outlives a killed git and holds a $() open);
+# status 124. The keepalive (hwc's GIT_SSH_COMMAND) ends a dead link; this ends a live one whose far end never answers (#740).
+# Not a new process group: a cancel of the whole run still reaches them.
+within() {
+  perl -e '
+    $t = shift; $p = fork // die "fork: $!\n"; unless ($p) { exec @ARGV; die "$ARGV[0]: $!\n" }
+    $SIG{ALRM} = sub {
+      for (`ps -axo pid=,ppid=`) { ($c, $pp) = split; push @{ $kids{$pp} }, $c }
+      @all = ($p); for ($i = 0; $i < @all; $i++) { push @all, @{ $kids{$all[$i]} || [] } }
+      print STDERR "felix-run: no end after $t s: @ARGV\n"; kill "TERM", @all; exit 124 };
+    alarm $t; waitpid $p, 0; exit($? & 127 ? 128 + ($? & 127) : $? >> 8)' "$push_cap" "$@"
+}
 kill_tree() { for _c in $(pgrep -P "$1" 2>/dev/null); do kill_tree "$_c"; done; kill "$1" 2>/dev/null || :; }
 # on_hup: the terminal went away. The job is untouched (no cancel); the client says how to come back.
 on_hup() {

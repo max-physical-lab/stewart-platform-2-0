@@ -8,6 +8,7 @@ import atexit
 import functools
 import json
 import os
+import re
 import shutil
 import signal
 import subprocess
@@ -276,3 +277,12 @@ def test_shipped_assets_send_only_what_differs_from_felix_mains_into_a_copy_of_t
     assert "shipped 2 file(s) that differ" in r.stderr, r.stderr
     assert "cad/out/part.step\nweb/assets/delivery.json\nweb/assets/only here.json\nweb/assets/same.bin\nhere\nnew\n" in r.stdout, r.stdout
     assert (s.repo / "web" / "assets" / "same.bin").read_text() == "same\n"  # the job wrote its own copy, not felix main's
+
+
+def test_a_git_transfer_that_never_ends_is_cut_with_all_it_started():
+    """#740: the keepalive does not end a live link whose far end never answers, and git's ssh outlives a killed git (holding a $() open)."""
+    within = re.search(r"^within\(\) \{.*?^\}", FELIX_RUN.read_text(), re.M | re.S)
+    assert within
+    script = f'push_cap=1\n{within[0]}\nout=$(within sh -c "sleep 30 & wait" 2>&1); echo "rc=$?"; within sh -c "exit 3"; echo "rc=$?"'
+    r = subprocess.run(["sh", "-c", script], capture_output=True, text=True, timeout=20)
+    assert r.stdout.split() == ["rc=124", "rc=3"], r.stderr
