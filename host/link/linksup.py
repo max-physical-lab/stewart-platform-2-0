@@ -48,8 +48,8 @@ class Supervisor:
     def __init__(self, link: LinkCore):
         self.link = link
         self.closing = False  # set by a close (or a failed open): `run` ends
-        self._held_on = False  # the link clock's hold as the watch last saw it (note_hold logs its edges)
-        self._held_at = 0.0  # link s the current hold began
+        self._held_since: float | None = None  # wall s (the clock's) the link clock's current hold began, as the watch saw it
+        self._held_logged = False  # it ran long enough to be in the event log (note_hold)
         self._relabel_at = 0.0  # link s before which the owed relabel is not tried again (RELABEL_PACE)
 
     def stop_due(self, msg: wire.StatusMsg | None, force: bool = False) -> bool:
@@ -216,7 +216,7 @@ class Supervisor:
             self.lose(f"read: {e}")
             return
         now = link.clock.now()  # after the drain: a stall of this host's own is a backlog just read, not a silent G474
-        self.note_hold(now)
+        self.note_hold()
         silent = link.clock.world_silence()  # since its world last advanced (None: the real machine, nothing to watch)
         behind = link.clock.world_behind()  # since it was last caught up with the link (the hold's hard bound)
         if silent is not None and silent > EMU_HANG:  # its world has stopped: a dead or stopped child, the link is lost (reconnect goes on)
@@ -263,18 +263,20 @@ class Supervisor:
         finally:
             link.end_origin(old, applied=applied)
 
-    def note_hold(self, now: float) -> None:
-        """The link clock's hold (the emulator's world behind the cap) in the event log: its start, and its end with its length in link s."""
+    def note_hold(self) -> None:
+        """A hold of the link clock (the emulator's world behind the cap) in the event log, once it has run as long as the silence that loses
+        this link (`link_timeout`): its start, and its end with its wall length. A shorter one is the cap at its ordinary work (idle, 10 s: six
+        holds, p50 15 ms, longest 51 ms; felix 12-13), and logged they pushed the faults out of the ring (#732)."""
         clock, log_ = self.link.clock, self.link.log
-        held = clock.held()
-        if held == self._held_on:
-            return
-        self._held_on = held
-        if held:
-            self._held_at = now
+        if not clock.held():
+            if self._held_logged:
+                log_.add("hold_end", held_wall=round(clock.mono() - self._held_since, 3), silent=clock.world_silence())
+            self._held_since, self._held_logged = None, False
+        elif self._held_since is None:
+            self._held_since = clock.mono()
+        elif not self._held_logged and (clock.mono() - self._held_since) * clock.scale >= self.link.link_timeout:
+            self._held_logged = True
             log_.add("hold_start", world=clock.world_link(), behind=clock.world_behind())
-        else:
-            log_.add("hold_end", held=round(now - self._held_at, 6), silent=clock.world_silence())
 
     def lose(self, why: str, force_stop: bool = False) -> None:
         """The link is lost: stop what runs (if the pipe still takes a write), say so, let the pipe go. The stop is written before

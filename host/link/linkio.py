@@ -226,6 +226,10 @@ class Clock:
             self._last = t
             return t
 
+    def mono(self) -> float:
+        """The wall clock this link time is made from (s, monotonic): what a hold, in which link time stands still, is timed on."""
+        return self._mono()
+
     def held(self) -> bool:
         """The emulator's world holds link time (the segment is ahead of the cap): time stands still while the machine catches up."""
         m = self._mono()
