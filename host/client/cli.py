@@ -290,6 +290,8 @@ def _verb(c: Client, msg: dict, timeout: float) -> None:
         print(json.dumps({"note": c.move_legs(msg)}))
     elif kind == "move":  # (no --speed: the server's own default, MOVE_SPEED)
         print(json.dumps(c.move(msg["target"], msg.get("speed", MOVE_SPEED["platform"]), msg.get("dry") is True, timeout)))
+    elif kind == "park":
+        print(json.dumps(c.park(msg.get("speed"), msg.get("dry") is True, timeout)))
     elif kind == "script":
         run_script(c, msg, timeout)
     elif kind == "stopScript":

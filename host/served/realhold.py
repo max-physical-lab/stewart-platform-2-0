@@ -8,7 +8,7 @@ from __future__ import annotations
 from host.session.brake import stop_mode
 from host.session.host import Hold
 from host.session.scriptrun import ScriptRun
-from . import realmodes, realmove, realrecord, realsessionrec
+from . import realmodes, realmove, realpark, realrecord, realsessionrec
 
 
 def locked(live, why: str | None, stopped: bool, session=None, keep_label: bool = False, spec=None):
@@ -95,6 +95,9 @@ def watch(live) -> None:
             if live._finishing != by:  # (30,394 deg/s² on 11-30, the acceleration guard stopped the machine): it runs on to its end, held there
                 live._finishing = by
                 s.log.add("leader_left", why=f"page #{by} no longer leads: the certified {type(m).__name__} runs to its end")
+        elif over and getattr(m, "park", False):  # before `lost`: a page that asked to park and left still gets it parked
+            live._finishing = None
+            realpark.settle(live, s, m)
         elif lost:
             live._finishing = None
             live.hold(f"page #{by} no longer leads (the lease is {live.lease.holder})")

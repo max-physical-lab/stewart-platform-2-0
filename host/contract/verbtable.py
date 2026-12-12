@@ -67,7 +67,7 @@ _ROWS: tuple[Verb, ...] = (
     ),
     # ---- power ----
     _power("enable", summary="the drives on, holding where they stand"),
-    _power("release", urgent=True, paused_ok=True, summary="the drives off: the platform is let go (any pose: 2.0's gearbox holds it by its friction)"),
+    _power("release", urgent=True, paused_ok=True, summary="the drives off: the platform is let go (where it stands: under load it may fall; `park` first)"),
     _power("stop", lease="free", urgent=True, stop_now=True, stop=True, paused_ok=True, summary="brake and hold (every page's, never refused here)"),
     _power("clear", summary="clear stall trips"),
     Verb(
@@ -152,6 +152,16 @@ _ROWS: tuple[Verb, ...] = (
         widget="move.go",
         cli="move --target x,y,z,r,p,w [--legs L] [--speed S] [--dry]",
         summary="Go: a certified move; the target is a pose (platform) or the crank-level rig's theta (one, or six); dry: planned only",
+    ),
+    Verb(
+        "park",
+        None,
+        drives=True,
+        power="on",
+        args=args("speed?:num[0,1] dry?:bool"),
+        widget="power.park",
+        cli="park [--speed S] [--dry]",
+        summary="Park: a certified move to the park pose (host/base/rigdata.py PARK_POSE), then the drives released; dry: planned only",
     ),
     Verb(
         "script",
@@ -284,5 +294,5 @@ _ROWS: tuple[Verb, ...] = (
 )
 
 # the rows that move or calibrate: an absent machine (no G474 plugged in, host/machine/absent.py) refuses them (the real admit's device check)
-NEEDS_DEVICE_TYPES = frozenset({"power", "mode", "move", "script", "stopScript", "calrun", "stream"})
+NEEDS_DEVICE_TYPES = frozenset({"power", "mode", "move", "park", "script", "stopScript", "calrun", "stream"})
 VERBS: tuple[Verb, ...] = tuple(replace(v, needs_device=True) if v.type in NEEDS_DEVICE_TYPES else v for v in _ROWS)

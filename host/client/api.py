@@ -270,6 +270,18 @@ class Client:
         )
         return self.planned[mark]
 
+    def park(self, speed: float | None = None, dry: bool = False, timeout: float = START) -> dict:
+        """A certified move to the park pose (host/base/rigdata.py PARK_POSE), then the drives released; returns once they are off. The plan
+        ({T, Tmin, binding, dry}); `dry`: planned and told only."""
+        with self._cv:
+            mark = len(self.planned)
+        msg = {"type": "park", **({} if speed is None else {"speed": speed}), **({"dry": True} if dry else {})}
+        self.command(msg, lambda: len(self.planned) > mark, timeout)
+        plan = self.planned[mark]
+        if not dry and not self.wait("off", plan["T"] + START):
+            raise TimeoutError("park: the drives are not off (the frames' mode and power say where it stopped)")
+        return plan
+
     def move_legs(self, msg: dict) -> str:
         """move on the crank-level rig (host/cranklevel/rigverbs.py move: one theta or six, deg; legs; speed a share of its budget): its engine
         answers in the frame's legs.note, not with a plan. -> that note."""

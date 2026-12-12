@@ -77,9 +77,9 @@ DELIBERATE = {
         set(),
     ),  # the cal reads: free; ladder.status; ranges: every kind's (11-30, host/served/realwall.py); vision (11-30)
     ("drives", "real"): (
-        {"calrun", "target"},
+        {"calrun", "target", "park"},
         {"record"},
-    ),  # stream is every kind's; {type: record} is gone (script's record); calrun: writes drive; target: moves Balance's rest point (12-07)
+    ),  # stream is every kind's; {type: record} is gone (script's record); calrun: writes drive; target: moves Balance's rest point (12-07); park (12-12)
     ("with_action", "real"): (
         {"claim", "readiness", "script", "calrun", "fw", "esp", "fan", "cal", "ladder", "rec", "runs", "routines"},
         {"sim"},
@@ -133,6 +133,7 @@ def test_derived_policy_equals_previous_except_listed():
         "esp",
         "fan",
         "target",
+        "park",
     }  # (no legs type; no rally or return type; target: Balance's rest point, 12-07)
 
 

@@ -30,8 +30,9 @@ class Go:
 
     frame = None  # (takes no camera frames: Host.frame reads it on every frame, #345)
 
-    def __init__(self, plan, t0: float | None = None):
+    def __init__(self, plan, t0: float | None = None, park: bool = False):
         self.plan, self.t0 = plan, t0
+        self.park = park  # its end releases the drives (host/served/realpark.py)
 
     def pose(self, t: float, host) -> np.ndarray:
         if self.t0 is None:
@@ -47,7 +48,7 @@ class Go:
         return {"progress": min(1.0, max(0.0, done)), "T": self.plan.T}
 
 
-def start(live, page, msg: dict) -> None:
+def start(live, page, msg: dict, park: bool = False) -> None:
     """A move's start, refused (ValueError) before anything changes: a pose and a speed, the machine on, nothing running, the way
     certified. Then it is the host's under `page`'s lease, and the page is told {planned: T, Tmin, binding, dry}; with `dry: true`
     the move is planned and told only."""
@@ -72,7 +73,7 @@ def start(live, page, msg: dict) -> None:
         walks = watch.worker = certify.planner(p.signature)
         plan = ask(walks, "plan_home", since, target, s.runner.rate, p.rig, float(speed), watch=watch)
         if not dry:
-            live.drive(page, Go(plan), None, since, epoch, label="move")
+            live.drive(page, Go(plan, park=park), None, since, epoch, label="move")
             s.log.add("move", target=target.tolist(), speed=float(speed), T=plan.T)
     finally:  # (kept until the drive returns: a Stop in the gap before the install cancels the Go, see realscripts.stop)
         live.planning = None

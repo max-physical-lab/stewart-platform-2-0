@@ -21,7 +21,7 @@ from host.contract import verbs
 from . import emuadmit
 from host.machine import fan as fanmod, realmachine
 from host.machine.absent import AbsentMachine
-from host.served import realmodes, realmove, realrecord, realroutines, realruns, realscripts, realsessionrec, realtarget, routinerun
+from host.served import realmodes, realmove, realpark, realrecord, realroutines, realruns, realscripts, realsessionrec, realtarget, routinerun
 from host.session import modegate
 from host.contract.modereg import TRIAL_MODES, RUNS
 from host.cranklevel import rigverbs
@@ -196,6 +196,7 @@ REAL_HANDLERS = {
     "script": script,
     "stopScript": stop_script,
     "move": move,
+    "park": lambda live, page, msg: realpark.start(live, page, msg),
     "ranges": ranges,
     "stream": lambda live, page, msg: streamverb.stream(live, page, msg),
     "fw": fw_log,

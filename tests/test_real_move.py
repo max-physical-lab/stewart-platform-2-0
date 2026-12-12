@@ -1,11 +1,14 @@
 """host/served/realmove.py: Go on the served (emulated) machine through the ws and the lease: refused cold and out of range, a dry plan that
 drives nothing, then a move that runs to a Hold at its target, also when its page leaves mid-way (the Z-move page is retired with the
-legs daemon)."""
+legs daemon), and park (host/served/realpark.py)."""
 
+import asyncio
 import json
 
 import numpy as np
 
+from host.base.rigdata import PARK_POSE
+from host.served import realpark
 from host.session.host import Hold
 from host.cal.calibrate import HOME
 
@@ -69,5 +72,36 @@ def test_a_move_whose_page_leaves_runs_to_its_end_and_holds_there():
             await until(lambda: isinstance(live.session.host.mode, Hold) and live.started_by is None, 60)
             assert abs(live.session.host.setpoint[2] - (z0 + 6)) < 0.05 and not live.fatal
             assert live.session.status().state == "on"  # no Stop: the guard saw nothing
+
+    run(go(), 300)
+
+
+def test_park_moves_to_the_park_pose_then_releases_also_when_its_page_has_left():
+    async def go():
+        async with emu_server(booted=True) as (c, hub, live):
+            a, me = await _enabled(c, hub)
+            await enable_on(a, live, 30)
+            await a.send_str(json.dumps({"type": "park", "speed": 1.0}))
+            assert (await next_msg(a, "planned", timeout=90))["T"] > 0
+            await a.close()  # the CLI's way: it asked to park, and left
+            await until(lambda: live.session.status().state == "off", 60)
+            assert np.allclose(live.session.host.measured(), PARK_POSE, atol=1.0) and not live.fatal
+
+    run(go(), 300)
+
+
+def test_a_stop_during_park_does_not_release():
+    async def go():
+        async with emu_server(booted=True) as (c, hub, live):
+            a, me = await _enabled(c, hub)
+            await enable_on(a, live, 30)
+            await a.send_str(json.dumps({"type": "park", "speed": 0.3}))
+            p = await next_msg(a, "planned", timeout=90)
+            await a.send_str(json.dumps({"type": "power", "action": "stop"}))
+            await until(lambda: live.session.status().state == "stopped", 10)
+            await asyncio.sleep(p["T"] + realpark.SETTLE + 1)  # past where the park would have released
+            z = live.session.host.measured()[2]
+            assert live.session.status().state == "stopped" and z < PARK_POSE[2] - 5  # braked and holding where it was
+            await a.close()
 
     run(go(), 300)

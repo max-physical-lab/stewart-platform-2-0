@@ -161,6 +161,20 @@
   }
  },
  {
+  "verb": "park",
+  "widget": "power.park",
+  "args": {
+   "speed": {
+    "type": "num",
+    "lo": 0.0,
+    "hi": 1.0
+   },
+   "dry": {
+    "type": "bool"
+   }
+  }
+ },
+ {
   "verb": "script",
   "widget": "script.run",
   "args": {

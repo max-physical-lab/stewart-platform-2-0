@@ -57,6 +57,7 @@ export const CONFIRM = Object.freeze({
   'fan.set': { by: 'reply', timeout: 'ask', rearm: true },
   'fan.get': { by: 'reply', timeout: 'ask', rearm: true },
   move: { by: 'reply', timeout: 'planning' }, // the host's planned reply (move.js), or its refusal
+  park: { by: 'frame', timeout: 'planning', shown: (f) => f.host?.mode === 'move' || stateOf(f) === OFF }, // its move begun, or already released
   claim: { by: 'none', timeout: 'ask', rearm: true }, // the lease renewal: the lease frame is the lease's own view (lease.js)
   stream: { by: 'none', timeout: 'ask', rearm: true }, // a drag's target: each one supersedes (the host's walk decides)
   ranges: { by: 'none', timeout: 'ask', rearm: true }, // the walls of a pose: asked again for the same pose on a redraw

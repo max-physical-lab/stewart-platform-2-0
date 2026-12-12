@@ -1,8 +1,9 @@
-// Size: 137 lines, under the 150 target: powerCard is one card whose commands read the host's power frame (last, why, held, p0, can,
+// Size: 142 lines, under the 150 target: powerCard is one card whose commands read the host's power frame (last, why, held, p0, can,
 // wordsOf, legs). The Reboot row (power/reboot.js) and the landing confirmation (power/landing.js) are their own modules; they take the
 // card's sender, gate and two-press arming as parameters. powerView, the pure part, is web/control/power/view.js.
 // Power (first of the controls, every mode; Stop stays in every size): the machine's power as the host reports it (frame host.power:
-// the firmware's state, each drive's, the fault; firmware/g474/core) and its commands — Enable, Clear (stall trips), Release,
+// the firmware's state, each drive's, the fault; firmware/g474/core) and its commands — Enable, Clear (stall trips), Release, Park (the host's
+// certified move to its park pose, then release: host/served/realpark.py; on a rig whose hello has the verb),
 // E-stop (F7, braked and holding) and, on a machine, Reboot a leg. Which ones may run now is the host's (frame.power_can,
 // host/safety/powerrules.py: null = may, else a code whose words are hello.powerWords[code]); the page decides none of it.
 // E-stop is never disabled (DV8). Its wording, corrected: refused locally when the page knows the link is down (cmd.run: "not connected to the host: not sent", nothing queued); otherwise sent; a frame that shows the drives stopped confirms it (inflight), and when no frame or reply shows it within the ask wait (policy.inflight.ask, 2 s) the cue "sent — no answer from the host" is said in its own assertive node. Release takes two presses within ARM_MS (no pose guard: 2.0's gearbox holds a released plate by its
@@ -15,6 +16,7 @@ import { inlineNote, notice, reasonLine, stateWord } from './notice/index.js';
 import { has } from './verbmsg.js';
 import { cmd } from './proto/cmd.js';
 import { openGate } from './gate/gate.js';
+import { bindLock } from './gate/bind.js';
 import { endWord, inflight } from './proto/inflight.js';
 import { stopCues } from './stopcue.js';
 import { makeReboot } from './power/reboot.js';
@@ -46,7 +48,9 @@ export function powerCard(desk, send, { clock = () => performance.now(), later =
   const enable = tag(button('Enable', () => act('enable'), { title: 'zero each drive where it stands, enable it, hold there' }), 'power.enable', 'power.enable');
   const clear = tag(button('Clear', () => act('clear')), 'power.clear', 'power.clear');
   const release = tag(button('Release', () => { if (!inflight.asking('power.release')) twice('release', () => act('release')); }, // a press while it asks is no press (no arming)
-    { title: 'disable the drives at rest: the gearbox holds the plate (or it sinks a little)' }), 'power.release', 'power.release');
+    { title: 'disable the drives where the plate stands now: under load it may fall (Park first)' }), 'power.release', 'power.release');
+  const park = bindLock(tag(button('Park', () => { status.set(''); cmd.run(send, 'park', null, {}, (r) => status.set(r.message, 'bad')); },
+    { title: 'move to the park pose, then disable the drives' }), 'park', 'power.park'), gate, 'park'); // a move: the gate's reasons (power on, lease, pause; absent: hidden)
   const stop = tag(button('E-stop', () => act('stop'), { variant: 'danger', title: 'brake and hold: every drive brakes to rest (F7) and holds' }),
     'power.stop', 'power.stop'); // never disabled (DV8, see the header)
   const reboot = tag(el('div', { class: 'cells reboot', hidden: '' }), 'power.reboot', 'power.reboot');
@@ -54,7 +58,7 @@ export function powerCard(desk, send, { clock = () => performance.now(), later =
   // the landing confirmation (Enable held while a leg may be a whole turn off: power_can.enable turn_doubt): power/landing.js
   const landing = makeLanding({ send, gate, status, twice: (what, go) => twice(what, go) });
   const w = desk.add({ id: 'power', kind: 'card', title: 'Power', sizes: ['s', 'm'], widths: { s: 220, m: 268 }, pinned: true, // the page's one E-stop: never off the desk
-    head: [word, dots], body: [cells, say, el('div', { class: 'cells three' }, enable, clear, release, stop), reboot, landing.row, lockLine.root, stopCue.root, status.root] });
+    head: [word, dots], body: [cells, say, el('div', { class: 'cells three' }, enable, clear, release, stop), park, reboot, landing.row, lockLine.root, stopCue.root, status.root] });
   let last = '', why = null, held = null, p0 = null, can = null, wordsOf = {}, legs = false;
   const arm = arming(clock);
   const twice = (what, go) => { // the first press arms, a second within ARM_MS sends
@@ -97,6 +101,7 @@ export function powerCard(desk, send, { clock = () => performance.now(), later =
     const relBlock = no('release') !== null || !!held;
     lockNode(release, relBlock ? (held || sayNo(no('release')) || NO_REASON) : null);
     busyOr(release, 'power.release', 'releasing…', live('release') ? 'Confirm release' : 'Release', 'Release');
+    busyOr(park, 'park', 'parking…', 'Park', 'Park');
     landing.show(turnDoubt(), doubtedLegs());
     landing.btn.textContent = live('land') ? 'Yes: it stands as drawn' : 'Confirm landing';
     landing.imu.textContent = live('imu') ? 'Yes: the IMU\'s turns' : 'Let the IMU choose';
@@ -105,7 +110,7 @@ export function powerCard(desk, send, { clock = () => performance.now(), later =
 
   // the host's answer (or its refusal, or the lapse) ends a press's busy: the store says so, and the card repaints
   inflight.on((key, c) => {
-    if (key.startsWith('power.')) paint(); // (the unanswered Stop cues are the stop store's: stopcue.js, said in the cue area below)
+    if (key.startsWith('power.') || key === 'park') paint(); // (the unanswered Stop cues are the stop store's: stopcue.js, said in the cue area below)
   });
 
   return {

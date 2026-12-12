@@ -16,7 +16,7 @@ const HERE = { platform: new Set(ROWS.platform.map(key)), crank: new Set(ROWS.cr
 const UNION = [...new Set([...HERE.platform, ...HERE.crank])];
 // calrun.slip.watch: the plate IMU's sentinel, attached on the platform rig only (host/served/realbuild.py: `rig_kind != CRANK`); its verb row is
 // platform-only by default (host/contract/verbs.py Verb.rigs), so the crank page has no row for it.
-const CRANK_ABSENT = ['calrun.slip.watch', 'mode', 'target', 'ranges', 'rec.start', 'rec.end', 'routines.compile', 'routines.get', 'routines.list', 'routines.save', 'routines.delete', 'sim.disturb', 'sim.drop', 'sim.flick', 'sim.kind', 'sim.pause', 'sim.place',
+const CRANK_ABSENT = ['calrun.slip.watch', 'mode', 'park', 'target', 'ranges', 'rec.start', 'rec.end', 'routines.compile', 'routines.get', 'routines.list', 'routines.save', 'routines.delete', 'sim.disturb', 'sim.drop', 'sim.flick', 'sim.kind', 'sim.pause', 'sim.place',
   'sim.preview', 'sim.push', 'sim.remove', 'sim.reset', 'sim.stream', 'sim.throw', 'sim.timescale'];
 const FACTS = { free: {}, paused: { paused: true }, leased: { lead: '#7 agent' } };
 const STOPS = new Set(['power.stop', 'stopScript', 'calrun.job.stop']);
