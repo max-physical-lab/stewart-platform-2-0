@@ -387,3 +387,11 @@ def test_a_leg_that_was_never_read_is_named_and_the_host_is_not_blamed():
     assert late_reads(silent) == said
     unknown = stale_reads({"read": {"limit_ms": 100.0, "age_ms": None, "stale_share": 1.0}}) or ""
     assert "no encoder read yet" in unknown and "host" not in unknown and "None" not in unknown
+
+
+def test_a_ball_that_left_is_told_so_a_wait_for_its_rest_can_stop():
+    from host.client.digest import ball_left
+
+    gone = {"ago_s": 1.5, "at": [1, 2, 3], "why": "left the plate and reached the table"}
+    assert ball_left({"sim": {"ball": None, "gone": gone}}) == gone
+    assert ball_left({"sim": {"ball": {"pos": [0, 0, 243.4]}, "gone": gone}}) is None and ball_left({}) is None

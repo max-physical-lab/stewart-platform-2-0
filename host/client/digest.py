@@ -50,6 +50,12 @@ def ball_at_rest(frame: dict) -> bool:
     return ball.get("vel") is not None and math.hypot(*map(float, ball["vel"])) < BALL_REST_MM_S
 
 
+def ball_left(frame: dict) -> dict | None:
+    """The ball's departure ({ago_s, at, why}) while there is no ball on the machine, else None."""
+    sim = frame.get("sim") or {}
+    return None if (sim.get("ball") or {}).get("pos") else sim.get("gone")
+
+
 def _around(frame: dict) -> dict[str, Any]:
     """What is around the machine: where the emulated world's ball is (`sim place`/`drop`/`flick` say where, not a 5 KB frame), who holds the lease."""
     out: dict[str, Any] = {}

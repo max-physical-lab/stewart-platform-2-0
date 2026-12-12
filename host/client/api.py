@@ -32,7 +32,7 @@ from host.session.policy import CERTIFY_S
 from host.base import tracking  # the one score of a motion (host/base/tracking.py)
 from host.link import reads  # the firmware's age past which a read is not where the leg is
 from host.base.refused import Refused  # the one refusal (host/base/refused.py)
-from .digest import ball_at_rest
+from .digest import ball_at_rest, ball_left
 from .reasons import short_why, stale_reads
 
 RENEW = 1.0  # s between claims that keep the lease, when the hello does not say (hello.leaseRenewS)
@@ -223,7 +223,13 @@ class Client:
     def wait(self, state: str | tuple, timeout: float = 20.0) -> bool:
         """Until the machine's power state is `state` (a name or a tuple of them; `ball_at_rest`: until the ball is); False after `timeout` s."""
         if state == "ball_at_rest":
-            return self.wait_for(ball_at_rest, timeout)
+            ok = self.wait_for(lambda f: ball_at_rest(f) or ball_left(f), timeout)
+            if ok and (gone := ball_left(self.frame())):
+                raise Refused(
+                    f"there is no ball to rest: it left the world {gone['ago_s']:g} s before the last frame ({gone['why']}); `sim place` puts one back",
+                    code="no_ball",
+                )
+            return ok
         want = (state,) if isinstance(state, str) else state
         return self.wait_for(lambda f: f["host"]["power"]["state"] in want, timeout)
 

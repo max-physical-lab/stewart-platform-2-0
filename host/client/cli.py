@@ -368,7 +368,7 @@ def _builtin(c: Client, ns: argparse.Namespace) -> object:
             print(json.dumps(digest(c.frame(fresh=True), _home(c))), flush=True)  # (one digest a second: the same keys `status` and every command's state say)
             time.sleep(1.0)
     elif ns.cmd == "wait" and not c.wait(ns.state, ns.timeout):
-        raise Fail("timeout", f"not {ns.state} within {ns.timeout:g} s")
+        raise Fail("timeout", f"not {ns.state} within {ns.timeout:g} s of wall clock (state.t runs at the machine's own pace, slower under load)")
     return None
 
 
