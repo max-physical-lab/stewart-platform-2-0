@@ -2,13 +2,14 @@
 
 import json
 import os
+import shutil
 import subprocess
 from pathlib import Path
 
 import pytest
 
 ROOT = Path(__file__).resolve().parent.parent
-SELECTED_BY = ("tools/hooks/pre-push", "package.json")
+SELECTED_BY = ("tools/hooks/pre-push", "tools/bootstrap.sh", "package.json")
 SHA, ZERO = "a" * 40, "0" * 40
 
 
@@ -112,6 +113,24 @@ def test_the_bypass_is_logged(tmp_path):
     r, asked = push(tmp_path, lint_rc=1, SP2_PUSH_UNLINTED="jobdesk is down")
     assert r.returncode == 0 and asked == ""
     assert (tmp_path / "repo/.git/push-unlinted.log").read_text().endswith(f"{SHA} jobdesk is down\n")
+
+
+@pytest.mark.parametrize("hooks, on", [(None, False), ("elsewhere", False), ("tools/hooks", True)])
+def test_bootstrap_says_ready_only_in_a_clone_whose_gate_is_on(tmp_path, hooks, on):
+    repo, fake = tmp_path / "repo", tmp_path / "bin"
+    env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")} | {"GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_SYSTEM": os.devnull}
+    subprocess.run(["git", "init", "-q", str(repo)], check=True, env=env)
+    for name in ("tools/bootstrap.sh", "tools/hooks/pre-push"):
+        (repo / name).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy(ROOT / name, repo / name)
+    fake.mkdir()
+    for tool in ("uv", "npm"):  # both succeed and write no setting: the products count as fresh, `prepare` did not take
+        (fake / tool).write_text("#!/bin/sh\nexit 0\n")
+        (fake / tool).chmod(0o755)
+    if hooks:
+        subprocess.run(["git", "config", "core.hooksPath", hooks], cwd=repo, check=True, env=env)
+    r = subprocess.run(["sh", "tools/bootstrap.sh"], cwd=repo, env=env | {"PATH": f"{fake}{os.pathsep}{env['PATH']}"}, capture_output=True, text=True)
+    assert (r.returncode, "bootstrap: ready" in r.stdout, "push gate is off" in r.stderr) == ((0, True, False) if on else (1, False, True)), r.stderr
 
 
 def test_npm_ci_installs_the_hook():

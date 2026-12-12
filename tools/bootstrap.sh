@@ -1,7 +1,7 @@
 #!/bin/sh
 # npm run bootstrap (#166): a fresh clone to a runnable test suite in one command. Prints each step.
 #   1. uv sync --frozen        the locked Python environment (uv.lock)
-#   2. npm ci                  the locked node modules (package-lock.json)
+#   2. npm ci                  the locked node modules (package-lock.json); then the push gate is checked to be on
 #   3. built products          this checkout's are fresh: nothing to do. Else tools/products-fetch.sh takes the newest published copy (the
 #                              public release `products`, sha256-checked, judged here); then the judge again. Still not fresh:
 #                              tools/assets-pull.sh felix takes felix main's copy when it is fresh for this checkout (reachable, not
@@ -16,6 +16,12 @@ echo "bootstrap: uv sync --frozen"
 uv sync --frozen || { echo "bootstrap: uv sync failed" >&2; exit 1; }
 echo "bootstrap: npm ci"
 npm ci --no-audit --no-fund || { echo "bootstrap: npm ci failed" >&2; exit 1; }
+# The push gate is a git setting of the clone: npm ci's `prepare` writes it but swallows a failure, and ignore-scripts skips it (#750).
+gate=$(git rev-parse --git-path hooks/pre-push 2>/dev/null)
+if [ -n "$gate" ] && ! { [ -x "$gate" ] && grep -q 'jobdesk passed lint' "$gate"; }; then
+  echo "bootstrap: the push gate is off in this clone: git config core.hooksPath is '$(git config --get core.hooksPath)', it must be tools/hooks" >&2
+  exit 1
+fi
 
 fresh() { uv run python -m source.assetsfresh >/dev/null 2>&1; }
 judge_reasons() { uv run python -m source.assetsfresh 2>&1 >/dev/null | sed 's/^/bootstrap:   /' >&2; }
@@ -40,4 +46,4 @@ else
     fi
   fi
 fi
-echo "bootstrap: ready. The push gate is the pre-push hook (npm ci installed it): commit, \`jobdesk lint\`, git push. Tests run after: npm run test:changed"
+echo "bootstrap: ready. The push gate (pre-push hook) is on: commit, \`jobdesk lint\`, git push. Tests run after: npm run test:changed"
