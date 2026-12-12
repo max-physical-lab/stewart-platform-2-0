@@ -27,3 +27,8 @@ needs = ["felix"]
 [[rule]]
 match = 'host/server\.py|vision/camd|ident/camlatency|tools/(rtf|calrun)'
 needs = ["hardware"]
+
+# 匿名抓不到的依賴（組織被 flag，GitHub 對匿名回 404）：節點上的 git 改讀這份本機 clone 的鏡像
+[[mirror]]
+url = "https://github.com/max-physical-lab/hw-console"
+from = "~/project/max-physical-lab/hw-console"
