@@ -10,7 +10,7 @@ from host.session import machsel
 from host.served.realsession import Session
 from ident import wiring_motion as WM
 from tests.emufix import SCALE, powered
-from tests.realws import emu_server, run
+from tests.realws import emu_server, enable_on, home_on, next_msg, run, until
 from tests.test_real_client import client_url, off_loop
 
 pytestmark = pytest.mark.slow  # two emulator starts, each a full probe recording: the push gate's -m 'not slow' leaves it out
@@ -28,6 +28,15 @@ def _identity_calibration(path):
 def _motion(out, addr=None):
     async def go():
         async with emu_server(booted=True, camera="emu-marks", addr=addr) as (c, hub, live):
+            ws = await c.ws_connect("/ws")  # (a booted machine rests at pose 0; the probe starts from home and refuses anywhere else: #575)
+            me = (await next_msg(ws, "hello"))["you"]
+            await ws.send_str(json.dumps({"type": "claim"}))
+            await until(lambda: hub.lease.holder == me)
+            await enable_on(ws, live, 30)
+            await home_on(ws, live)
+            await ws.send_str(json.dumps({"type": "power", "action": "stop"}))  # (the probe enables the machine itself: stopped at home)
+            await until(lambda: live.session.status().state == "stopped", 30)
+            await ws.close()  # (the lease is the probe's now)
             return await off_loop(WM.run, client_url(c), out, 60.0)
 
     return run(go(), 600)
