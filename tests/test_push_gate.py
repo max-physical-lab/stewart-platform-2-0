@@ -12,16 +12,18 @@ SELECTED_BY = ("tools/hooks/pre-push", "package.json")
 SHA, ZERO = "a" * 40, "0" * 40
 
 
-def push(tmp_path, *, remote="origin", ref="refs/heads/main", sha=SHA, lint_rc=1, **env):
+def push(tmp_path, *, remote="origin", url="url", origin=None, ref="refs/heads/main", sha=SHA, lint_rc=1, **env):
     """(the hook's result, what it asked jobdesk) for one pushed ref, with a jobdesk that answers `lint_rc`."""
     subprocess.run(["git", "init", "-q", str(tmp_path / "repo")], check=True)
+    if origin:
+        subprocess.run(["git", "-C", str(tmp_path / "repo"), "config", "remote.origin.url", origin], check=True)
     fake = tmp_path / "bin" / "jobdesk"
     fake.parent.mkdir(exist_ok=True)
     fake.write_text(f'#!/bin/sh\necho "$@" >>"{tmp_path}/asked"\necho "lint has not passed on tree 123: no run of it is on record"\nexit {lint_rc}\n')
     fake.chmod(0o755)
     base = {k: v for k, v in os.environ.items() if not k.startswith("GIT_") and k != "SP2_PUSH_UNLINTED"}
     r = subprocess.run(
-        ["sh", str(ROOT / "tools/hooks/pre-push"), remote, "url"],
+        ["sh", str(ROOT / "tools/hooks/pre-push"), remote, url],
         input=f"refs/heads/work {sha} {ref} {ZERO}\n",
         cwd=tmp_path / "repo",
         env=base | {"PATH": f"{fake.parent}{os.pathsep}{base['PATH']}"} | env,
@@ -89,6 +91,15 @@ def test_only_origins_main_is_gated(tmp_path):
     for kw in ({"remote": "u@felix:repo"}, {"ref": "refs/heads/scratch"}, {"sha": ZERO}):
         r, asked = push(tmp_path, lint_rc=1, **kw)
         assert r.returncode == 0 and asked == "", kw
+
+
+@pytest.mark.parametrize(
+    "url, gated",
+    [("https://github.com/Org/repo.git", True), ("ssh://git@github.com/org/repo/", True), ("u@felix:project/org/repo", False), ("/tmp/org/repo", False)],
+)
+def test_a_push_that_names_origins_url_is_gated_whatever_the_transport(tmp_path, url, gated):
+    r, asked = push(tmp_path, remote=url, url=url, origin="git@github.com:org/repo.git", lint_rc=1)
+    assert (r.returncode, bool(asked)) == ((1, True) if gated else (0, False))
 
 
 def test_the_bypass_is_logged(tmp_path):

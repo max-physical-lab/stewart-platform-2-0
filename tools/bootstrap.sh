@@ -40,4 +40,4 @@ else
     fi
   fi
 fi
-echo "bootstrap: ready. Run the push gate with: npm run test:changed"
+echo "bootstrap: ready. The push gate is the pre-push hook (npm ci installed it): commit, \`jobdesk lint\`, git push. Tests run after: npm run test:changed"
