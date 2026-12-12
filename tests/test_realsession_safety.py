@@ -21,6 +21,9 @@ class StubMachine:
     def status(self):
         return Status(np.zeros(6), np.zeros(6), self.state, ("on",) * 6, None, False, 0.0, 0.0)
 
+    def motor_supply(self):  # no switch on the stub, as AbsentMachine answers
+        return None
+
     def power(self, action, leg=None):
         self.powered.append(action if leg is None else (action, leg))
 
