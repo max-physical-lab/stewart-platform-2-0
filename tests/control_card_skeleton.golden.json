@@ -1836,6 +1836,15 @@
          ]
         },
         {
+         "tag": "p",
+         "attrs": {
+          "class": "cal-note cal-imu"
+         },
+         "disabled": null,
+         "title": null,
+         "kids": []
+        },
+        {
          "tag": "div",
          "attrs": {
           "class": "cal-bar"

@@ -6,7 +6,7 @@
 import { bindLock } from '../gate/bind.js';
 import { openGate } from '../gate/gate.js';
 import { LEGS } from '../common.js';
-import { UNKNOWN, button, el, int, numberField, signed, table, tag } from '../ui.js';
+import { UNKNOWN, button, el, int, num, numberField, signed, table, tag } from '../ui.js';
 import { rowOf } from '../verbmsg.js';
 import { cmd } from '../proto/cmd.js';
 import { inlineNote } from '../notice/index.js';
@@ -23,10 +23,10 @@ const count = (v) => (typeof v === 'number' ? int(v) : UNKNOWN);
 function imuWords(imu) {
   if (!imu || !Array.isArray(imu.board_deg) || !Array.isArray(imu.base_level_deg)) return '';
   const sd = Array.isArray(imu.board_sd_deg) ? imu.board_sd_deg : [];
-  const ax = ['x', 'y', 'z'].map((a, i) => `${a} ${deg(imu.board_deg[i])}${typeof sd[i] === 'number' ? `±${sd[i].toFixed(2)}` : ''}`).join(' ');
+  const ax = ['x', 'y', 'z'].map((a, i) => `${a} ${deg(imu.board_deg[i])}${typeof sd[i] === 'number' ? `±${num(sd[i], 2)}` : ''}`).join(' ');
   const rest = [imu.runs ? `${imu.runs} runs` : null, imu.source].filter(Boolean).join(', ');
   const stale = imu.fresh?.stale ? ` · STALE: ${[...new Set(imu.fresh.changed_after.flatMap((c) => c.keys))].join(', ')} changed since rev ${imu.fresh.fitted_at_rev}` : '';
-  return `IMU board leans ${imu.normal_lean_deg.toFixed(2)}° from the plate (turns about the plate's ${ax}°); base level ${deg(imu.base_level_deg[0])} ${deg(imu.base_level_deg[1])}°${rest ? ` · ${rest}` : ''}${stale}`;
+  return `IMU board leans ${num(imu.normal_lean_deg, 2)}° from the plate (turns about the plate's ${ax}°); base level ${deg(imu.base_level_deg[0])} ${deg(imu.base_level_deg[1])}°${rest ? ` · ${rest}` : ''}${stale}`;
 }
 
 // the run-current box until the hello's calrun.current row arrives (its bounds and default then replace these): the host's currents
@@ -90,7 +90,7 @@ export function legsCard({ send, rev, gate = openGate() }) {
     bindLock(down, gate, 'calrun.trim'); bindLock(up, gate, 'calrun.trim'); // a trim waits for the pause and another page's lease (the drives may be off)
     grid.cell(i, 'trim').append(el('span', { class: 'cal-trim' }, down, up));
   }
-  const imu = el('p', { class: 'cal-note cal-imu', title: 'how crooked the IMU sits against the CAD\'s frame, from its own calibration (cal.status)' });
+  const imu = el('p', { class: 'cal-note cal-imu' });
   const root = el('section', { class: 'cal-legs' },
     heading('Legs', status),
     el('div', { class: 'cal-scroll' }, grid.root),

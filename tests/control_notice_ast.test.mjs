@@ -79,6 +79,9 @@ const ALLOW_TEXT = {
     { fn: 'set', lhs: 'restore.textContent', rhs: "'Confirm'", why: 'the Restore button\'s label (Confirm while armed): a control label, not a message' },
     { fn: 'set', lhs: 'restore.textContent', rhs: "'Restore'", why: 'the Restore button\'s label (back to Restore after the confirm): a control label' },
   ],
+  'calibrate/legs.js': [
+    { fn: 'update', lhs: 'imu.textContent', rhs: 'imuWords(st?.imu)', why: 'the Legs card\'s IMU readout: how crooked the stored IMU sits (cal.status imu), a data line of the calibration file, not a message' },
+  ],
   'calibrate/vision-paint.js': [
     { fn: 'paintLast', lhs: 'c.e.textContent', rhs: "r?.ok ? num(r.e_deg[c.i], 3) : '–'", why: 'the last row\'s e-deg cell: a data cell of the table' },
   ],
