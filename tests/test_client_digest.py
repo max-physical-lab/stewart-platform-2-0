@@ -97,7 +97,7 @@ def test_a_move_that_stops_short_says_so_and_why():
     assert done["outcome"] == "done" and done["score"]["final_mm"] == 0.0 and done["score"]["samples"] == 6
     assert done["score"]["read"] == {
         "limit_ms": 100.0,
-        "age_ms": {"max": 12.0, "p95": 12.0},
+        "age_ms": {"max": 12.0, "p95": 12.0, "at_s": 0.0},
         "stale_share": 0.0,
     }  # (the frames' readAge: no cranks in a live frame)
     short = _Moved([0, 0, 7.0, 0, 0, 0], fault="stall trip (0x9D)").finish_move({"T": 1.0}, [0, 0, 10, 0, 0, 0], t_cmd=4.5)
