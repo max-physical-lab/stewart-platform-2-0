@@ -5,7 +5,7 @@ camera only to a process a person allowed: click Allow), leave it open: `uv run 
 A camera that fails or ends marks camd dead and the process exits EXIT_DEAD (launchd KeepAlive restarts it). The board head
 detects at MAX_FPS while recording or watched, 1 a second otherwise; each frame goes to every tap. A frame is decoded only when a
 consumer wants it (the head's next detection is due, a snap or a stream asks): idle, that is about 2 frames a second (#491).
-Recordings: <board_dir>/<name>/.
+Recordings: <board_dir>/<name>/ (mode video: vision/camd_video.py).
 """
 
 from __future__ import annotations
@@ -33,6 +33,7 @@ from core import durable, paths
 from hwc.ops.jsonlog import configure, event  # (hwc, not host: vision sits below host in the layers, pyproject [tool.importlinter])
 
 from . import camowner
+from .camd_video import Video
 from .source import CameraError, Grab, Source, UsbSource
 from .tap import TapSource
 from .plate import SQUARE, plate_target
@@ -152,6 +153,7 @@ class Camd:
         self.frame_seq, self.frame_cv = 0, threading.Condition(self.lock)  # frames decoded; snap() waits for a new one
         self.next_due, self.snap_until = 0.0, 0.0  # monotonic: the head's next detection is due; a snap is asked until (read lock-free)
         self.rec: dict | None = None
+        self.video: Video | None = None
         self.seq = 0  # the last detection's number (consumers ask for the ones after theirs)
         self.dets: deque[dict] = deque(maxlen=DET_KEEP)  # {seq, mono (the grab's arrival, host monotonic), wall, ids, px}
         self.cv = threading.Condition(self.lock)  # a detection notifies: /detections waits on it
@@ -305,10 +307,12 @@ class Camd:
             raise BadRequest(f"seconds: a number in (0, {REC_MAX_S:g}]")
         if not NAME.match(name):
             raise BadRequest("name: 1 to 40 of a-z 0-9 _ -")
-        if mode not in ("plate", "lens"):
-            raise BadRequest("mode: plate | lens")
+        if mode not in ("plate", "lens", "video"):
+            raise BadRequest("mode: plate | lens | video")
         if self.dead:
             raise Unavailable(self.dead)
+        if mode == "video":
+            return self._record_video(name, seconds)
         with self.lock:
             if self.rec:
                 raise Busy(f"recording {self.rec['name']}: stop it first")
@@ -336,11 +340,21 @@ class Camd:
             }
         return {"ok": True, "msg": f"recording {d} for {seconds:g} s ({mode})"}
 
+    def _record_video(self, name: str, seconds: float) -> dict:
+        d = OUT / name
+        if (self.video and self.video.running()) or d.exists():
+            raise Busy(f"a video is being recorded, or {d} exists (recordings are never overwritten)")
+        d.mkdir(parents=True)
+        self.video = Video(self, d, seconds)
+        return {"ok": True, "msg": f"recording {d} for {seconds:g} s (video)"}
+
     def stop(self) -> dict:
+        video, self.video = self.video, None
+        said = video.stop() if video else None
         with self.lock:
             r, self.rec = self.rec, None
         if r is None:
-            return {"ok": True, "msg": "not recording"}
+            return {"ok": True, "msg": said or "not recording"}
         r["fh"].close()
         return {"ok": True, "msg": f"{r['dir']}: {r['count']} frames"}
 
@@ -383,6 +397,7 @@ class Camd:
                 "detections": self.seq,
                 "recording": None if not self.rec else {"name": self.rec["name"], "frames": self.rec["count"]},
                 "subscribers": sum(t is not self.board_tap for t in self.taps),
+                "video": {"name": self.video.dir.name, "frames": self.video.frames} if self.video and self.video.running() else None,
                 "sha": sha,
             }
 

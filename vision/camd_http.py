@@ -134,7 +134,7 @@ def make_handler(camd: Camd, streams: threading.Semaphore) -> type[BaseHTTPReque
             if u.path in GET_PATHS:
                 return self._send(405, {"ok": False, "msg": f"{u.path} is GET"})
             if u.path not in POST_PATHS:
-                return self._send(404, {"ok": False, "msg": "POST /record?name=&mode=plate|lens&seconds= | /stop | /profile?name="})
+                return self._send(404, {"ok": False, "msg": "POST /record?name=&mode=plate|lens|video&seconds= | /stop | /profile?name="})
             q = {k: v[0] for k, v in parse_qs(urlparse(self.path).query).items()}
             try:
                 if u.path == "/record":
