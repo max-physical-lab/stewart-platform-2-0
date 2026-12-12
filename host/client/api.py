@@ -32,7 +32,7 @@ from host.session.policy import CERTIFY_S
 from host.base import tracking  # the one score of a motion (host/base/tracking.py)
 from host.link import reads  # the firmware's age past which a read is not where the leg is
 from host.base.refused import Refused  # the one refusal (host/base/refused.py)
-from .reasons import behind, late_reads
+from .reasons import late_reads, short_why
 
 RENEW = 1.0  # s between claims that keep the lease, when the hello does not say (hello.leaseRenewS)
 TRACE = 4000  # frames kept for scoring (~2 min at the hub's ~30 a second: a motion is certified to take less)
@@ -85,6 +85,7 @@ class Client:
         self.lost: str | None = None  # why the lease is gone (renewal refused), once it is
         self._frame: dict | None = None
         self.trace: deque = deque(maxlen=TRACE)  # (t, pose, setpoint, readAge ms) of the frames that came: what a motion is scored on
+        self.ticks: deque = deque(maxlen=TRACE)  # (t, overruns, skipped) of the host's tick as each frame said (what a short move's `why` differences)
         self._session: Any = None  # the aiohttp session, opened by connect
         self._ws: Any = None  # the websocket, opened by connect
         self._seq = 0
@@ -145,6 +146,8 @@ class Client:
         """A frame of the platform's pose and setpoint joins the trace a motion is scored on (host/base/tracking.py)."""
         if (h := m.get("host")) and h.get("pose") is not None and h.get("setpoint") is not None:
             self.trace.append((m["t"], h["pose"], h["setpoint"], h.get("readAge")))
+        if (tick := (m.get("host") or {}).get("tick")) and "overruns" in tick:
+            self.ticks.append((m["t"], tick["overruns"], tick.get("skipped", 0)))
 
     def hear(self, m: dict) -> None:
         with self._cv:
@@ -363,24 +366,14 @@ class Client:
         pose = np.asarray(f["host"]["pose"], float)
         mm, deg = tracking.residual(pose, target)
         with self._cv:
-            rows = list(self.trace)
+            rows, ticks = list(self.trace), list(self.ticks)
         out: dict = {
             "outcome": "done" if tracking.arrived(mm, deg) else "short",
             "pose": [round(float(x), 3) for x in pose],
             "score": scored(rows, target, t_cmd, planned_s),
         }
         if out["outcome"] == "short":
-            h = f["host"]
-            out["why"] = (
-                h["power"]["fault"]
-                or h["lost"]
-                or h["cancelled"]
-                or h.get("limit")
-                or (None if h["power"]["state"] == "on" else f"the machine is {h['power']['state']}")
-                or late_reads(out["score"])
-                or behind(h)
-                or f"no fault, loss, cancel or limit in the frames: the plate stopped {mm:.2f} mm, {deg:.2f} deg from the target"
-            )
+            out["why"] = short_why(f["host"], out["score"], ticks, t_cmd, mm, deg)
         elif late := late_reads(out["score"]):  # (arrived by the encoders' word, which was late for most of it: said beside `done`)
             out["warning"] = late
         return out

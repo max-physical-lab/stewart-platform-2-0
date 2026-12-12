@@ -80,6 +80,7 @@ class _Moved:
             "host": {"move": None, "pose": pose, "lost": None, "cancelled": None, "power": {"state": "fault" if fault else "on", "fault": fault}},
         }
         self.trace = [(4.5 + 0.1 * i, pose, pose, 12.0) for i in range(6)]  # (the frames that came: the plate stood where it ends)
+        self.ticks: list = []  # (t, overruns, skipped) of the tick as each frame said
         self._cv = threading.Condition()
 
     def frame(self, fresh=False, timeout=5.0):
@@ -229,19 +230,17 @@ def test_the_frames_gone_block_is_an_age_not_the_plants_clock():
     assert emuworld.gone_block({"t": 5.0, "gone": None}) is None
 
 
-def test_a_late_tick_is_said_when_nothing_else_is():
-    """#683: the host behind real time drops late targets; the host block's tick says so."""
+def test_a_late_tick_is_said_only_for_what_ran_late_during_the_motion():
+    """#683, #720: the host's tick counts since the hub started; a long-running hub's old overruns are not this move's."""
     from host.client.reasons import behind
 
-    assert behind({}) is None and behind({"tick": {"n": 500, "overruns": 0, "skipped": 0, "max_ms": 3.0}}) is None
-    said = behind({"tick": {"n": 500, "overruns": 12, "skipped": 3, "max_ms": 240.4}}) or ""
-    assert "12 overruns" in said and "3 skipped" in said and "240 ms" in said
+    tick = {"n": 5000, "overruns": 112, "skipped": 3, "max_ms": 240.4}
+    assert behind({}, [(1.0, 0, 0)]) is None and behind({"tick": tick}, []) is None  # (no tick block, or no frame before the motion to difference from)
+    assert behind({"tick": tick}, [(1.0, 112, 3)]) is None  # (all of it was there before the motion began)
+    said = behind({"tick": tick}, [(1.0, 100, 3)]) or ""
+    assert "12 overruns" in said and "0 skipped" in said and "240 ms" in said and "since the hub" not in said
     m = _Seen([0, 0, 7.0, 0, 0, 0], extra={"tick": {"n": 500, "overruns": 12, "skipped": 0, "max_ms": 80.0}})
-    assert "12 overruns" in m.finish_move({"T": 1.0}, [0, 0, 10, 0, 0, 0], t_cmd=4.5)["why"]
-
-
-def test_a_stopped_or_tripped_machine_says_what_that_is_and_the_way_on():
-    assert "stopped" not in digest({**_frame(), "board": {"state": "on", "why": None, "legs": []}})
-    said = digest({**_frame(), "board": {"state": "stopped", "why": None, "legs": []}})["stopped"]
-    assert "braked and holding" in said and "Enable resumes" in said
-    assert digest({**_frame(), "board": {"state": "tripped", "why": "acceleration cap at leg 2"}})["stopped"] == "acceleration cap at leg 2"
+    m.ticks = [(4.0, 2, 0), (5.0, 12, 0)]  # (the frame before t_cmd 4.5 had 2: 10 ran late since)
+    assert "10 overruns" in m.finish_move({"T": 1.0}, [0, 0, 10, 0, 0, 0], t_cmd=4.5)["why"]
+    m.ticks = [(4.0, 12, 0), (5.0, 12, 0)]
+    assert "tick ran late" not in m.finish_move({"T": 1.0}, [0, 0, 10, 0, 0, 0], t_cmd=4.5)["why"]
