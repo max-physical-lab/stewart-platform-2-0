@@ -59,3 +59,16 @@ def test_the_records_target_is_their_headers_and_two_boards_are_refused():
     assert GF.record_target([{"target": t}, {"target": json.loads(json.dumps(t))}]) == PLATE_TARGET
     with pytest.raises(ValueError, match="different boards"):
         GF.record_target([{"target": t}, {"target": {k: (list(v) if isinstance(v, tuple) else v) for k, v in asdict(PAPER_BOARD).items()}}])
+
+
+def test_a_marker_write_after_the_record_leaves_its_stills_in_the_stores_frame(tmp_path):
+    """The rev alone moves (the slip guard's zeros marker: rev 1984 -> 1985 left every still "another frame", and a new board had none to be
+    placed from); a re-zero between two records is another frame."""
+    zero, turns = [0.1] * 6, [-1, 0, 0, 0, 0, 0]
+    for name, rev, z in (("a", 7, zero), ("b", 9, [0.2] * 6)):
+        d = tmp_path / name
+        d.mkdir()
+        header = {"header": {"rev": rev, "zero": z, "turns": turns}}
+        (d / "stills.jsonl").write_text(json.dumps(header) + "\n" + json.dumps({"k": 0, "tag": "home"}) + "\n")
+    _, rows, _ = GF.load([tmp_path / "a", tmp_path / "b"])
+    assert GF.frames({"rev": 8, "zero": zero, "turns": turns}, rows) == {8: 0, None: 0, 7: 0, 9: 1}

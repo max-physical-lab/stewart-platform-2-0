@@ -71,14 +71,15 @@ def load(dirs: list[Path]) -> tuple[list[dict], list[dict], bool]:
     for d in dirs:
         text = (d / "stills.jsonl").read_text()
         lines = text.splitlines() if text.endswith("\n") else text.splitlines()[:-1]  # (a line being written is not read yet)
-        rev = None
+        rev = enc = None
         for line in lines:
             r = json.loads(line)
             if "header" in r:
                 heads.append(r["header"])
-                rev = r["header"].get("rev")  # (the encoders' frame of the rows that follow)
+                rev = r["header"].get("rev")  # (the store's rev the rows that follow were read at, and `enc`: what read their encoders)
+                enc = encoder_frame(r["header"])
             else:
-                rows.append({**r, "rec": d.name, "rev": rev})
+                rows.append({**r, "rec": d.name, "rev": rev, "enc": enc})
     return heads, rows, all((d / "link.json").exists() for d in dirs)
 
 
@@ -99,11 +100,27 @@ def still(r: dict, sd_px: float = SD_PX, frame: int = 0):
     return ID.Still({"board": BoardObs(np.asarray(r["ids"], int), np.asarray(r["px"], float).reshape(-1, 2), sd_px)}, np.asarray(r["q"], float), frame=frame)
 
 
+def encoder_frame(d: dict) -> tuple | None:
+    """What turns an encoder into a crank angle in `d` (the store, a record's header): its zero and whole turns. None: `d` names neither."""
+    zero, turns = d.get("zero"), d.get("turns")
+    return None if zero is None or turns is None else (tuple(zero), tuple(turns))
+
+
 def frames(doc: dict, rows: list[dict]) -> dict:
-    """rev -> encoder frame: the store's rev (and rows without one) 0, every other rev in the rows 1, 2, ... in order."""
-    base = doc.get("rev")
-    others = sorted({int(rv) for r in rows if (rv := r.get("rev")) is not None and rv != base})
-    return {base: 0, None: 0, **{rv: k + 1 for k, rv in enumerate(others)}}
+    """rev -> encoder frame. A frame is the zero and turns (encoder_frame), not the file's rev: a write that leaves both (the zeros marker, a
+    lens) moves the rev alone. The store's (and rows without a rev) 0, every other one 1, 2, ... in its revs' order. Rows whose header names
+    no zero and turns are told by their rev."""
+    base = encoder_frame(doc)
+    keys, out = [base], {doc.get("rev"): 0, None: 0}
+    for r in sorted((r for r in rows if r.get("rev") is not None), key=lambda r: r["rev"]):
+        rv = int(r["rev"])
+        if rv in out:
+            continue
+        key = r.get("enc") or rv
+        if key not in keys:
+            keys.append(key)
+        out[rv] = keys.index(key)
+    return out
 
 
 def ruler_still(rig: dict, center, ref: dict, rows: list[dict], fr: dict):
