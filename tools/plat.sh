@@ -2,8 +2,7 @@
 # Source me (`. tools/plat.sh`, from a POSIX sh or bash): the machine facts the tools need, the same on Darwin and Linux (plat_os, plat_ncpu,
 # plat_availgb, plat_machine, plat_laneslots, plat_clone ...): hw-console's hwc/ops/sh/plat.sh, which has the list and the SP2_PLAT_* test
 # overrides (HWC_PLAT_*, or this project's prefix: deploy/ops.json `env_prefix`). This file is the one place that finds hwc's shell tools
-# (hwc/ops/sh, shipped in the hwc wheel) and the one that keeps the knobs this project named before the move: SP2_OSCAR_SLOTS (the slot
-# cap of the laptop; now ops.json hosts.oscar.lane_slots_cap) and SP2_OSCAR_UNCAPPED, and SP2_SWAP_PAGES (hwc: PLAT_SWAP_PAGES). The other scripts (tools/lockf.sh, deploy/*.sh) source it.
+# (hwc/ops/sh, shipped in the hwc wheel) and the one that keeps the knob this project named before the move: SP2_SWAP_PAGES (hwc: PLAT_SWAP_PAGES). The other scripts (tools/lockf.sh, deploy/*.sh) source it.
 #
 # sp2_hwc_ops [<root>...] sets and exports HWC_OPS_SH (hwc's shell tools), HWC_ENV_PREFIX (SP2: the one prefix of every SP2_* knob, with or
 # without a table) and HWC_OPS_FILE (this checkout's deploy/ops.json, when it reads and jq is there). The first that answers, so a lane copy, a
@@ -58,8 +57,6 @@ $(cd "$_r" && pwd)"
   return 0
 }
 sp2_hwc_ops || { return 78 2>/dev/null || exit 78; }
-[ -z "${SP2_OSCAR_SLOTS:-}" ] || HWC_LANE_SLOTS_CAP=${HWC_LANE_SLOTS_CAP:-$SP2_OSCAR_SLOTS}
-[ -z "${SP2_OSCAR_UNCAPPED:-}" ] || HWC_LANE_UNCAPPED=${HWC_LANE_UNCAPPED:-$SP2_OSCAR_UNCAPPED}
 [ -z "${SP2_SWAP_PAGES:-}" ] || SP2_PLAT_SWAP_PAGES=${SP2_PLAT_SWAP_PAGES:-$SP2_SWAP_PAGES}  # hwc names it PLAT_SWAP_PAGES
 . "$HWC_OPS_SH/plat.sh"
 sp2_pack() {  # sp2_pack <root> <path>...: a tar on stdout of those paths of <root> (tools/lane-files and the like) plus what a copy of them needs on a

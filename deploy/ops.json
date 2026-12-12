@@ -10,7 +10,7 @@
   "launchd_prefix": "com.stewart2",
   "hosts": {
     "felix": {"ip": "100.118.39.104", "ssh": "chenliangyu@100.118.39.104", "role": "primary"},
-    "oscar": {"ip": "100.79.106.79", "ssh": "chenliangyu@100.79.106.79", "lane_slots_cap": 4}
+    "oscar": {"ip": "100.79.106.79", "ssh": "chenliangyu@100.79.106.79"}
   },
   "services": {
     "dev":       {"host": "local", "port": 8710, "bind": "loopback"},
