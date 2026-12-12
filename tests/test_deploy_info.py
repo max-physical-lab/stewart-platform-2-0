@@ -40,6 +40,14 @@ def test_the_served_sha_and_camds_are_one_parse():
     )
 
 
+@pytest.mark.parametrize("rig", [{}, {"bodies": [], "legs": [], "platform": {"ids": [], "home": {}}, "frame": []}, []])
+def test_a_rig_an_older_build_wrote_is_stale_not_a_crash(monkeypatch, rig):
+    """The products in a checkout outlive a change to their keys (#696 renamed `platform.home`): the state page, and the lint test that runs
+    the judge, still answer."""
+    monkeypatch.setattr(deployinfo, "rig_of", lambda: rig)
+    assert deployinfo.assets()["robot_hash"] is None
+
+
 def test_api_deploy_sim_has_no_power(monkeypatch, tmp_path):
     monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path))
     monkeypatch.setenv("SP2_SERVICE", "sim")

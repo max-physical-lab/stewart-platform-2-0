@@ -57,7 +57,7 @@ def assets() -> dict:
 
     try:
         robot_hash = robotjson.robot_hash(rig_of())
-    except (OSError, ValueError):
+    except (OSError, ValueError, LookupError, TypeError):  # (a rig JSON an older build wrote lacks today's keys: `stale` says so)
         robot_hash = None
     try:
         stale = assetsfresh.refusals()
