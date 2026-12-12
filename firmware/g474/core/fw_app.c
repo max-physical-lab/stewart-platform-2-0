@@ -62,7 +62,7 @@ void fw_app_report(fw_app *a) {
         }
         for (int b = 0; b < FW_BUSES; b++) a->io.can_ec(a->io.ctx, b, &h.tec[b], &h.rec[b]);
         h.reset = a->reset;
-        h.up_ms = (uint32_t)((a->core.now - a->t_boot) * 1000.0);
+        h.up_ms = a->core.now > a->t_boot ? (uint32_t)((a->core.now - a->t_boot) * 1000.0) : 0; /* (a clock behind its boot: 0, not an undefined cast) */
         for (int i = 0; i < FW_N; i++) h.turns[i] = (int16_t)a->core.picked[i];
         h.turns_crc = fw_picked_crc(&a->core);
         h.aux_bytes = a->aux.bytes; h.aux_good = a->aux.rx.good; h.aux_bad = a->aux.rx.bad; h.aux_uart_err = a->aux.uart_err;

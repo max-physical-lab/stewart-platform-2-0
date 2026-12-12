@@ -28,10 +28,10 @@ $(B):
 test: $(B)/fwtest asan
 	$(B)/fwtest
 
-# the same unit tests under AddressSanitizer (#564: fw_boot's step_of read one past its table after a leg's boot was over, and only
-# a sanitizer saw it; UBSan is not on yet: it stops at fw_app.c:65, see the issue filed with this change). CFLAGS from the environment is appended to the base flags above.
+# the same unit tests under AddressSanitizer and UBSan (#564, #565: fw_boot's step_of read one past its table after a leg's boot was over, and only
+# a sanitizer saw it). CFLAGS from the environment is appended to the base flags above.
 asan:
-	CFLAGS="-fsanitize=address -fno-omit-frame-pointer" $(MAKE) B=build-asan build-asan/fwtest
+	CFLAGS="-fsanitize=address,undefined -fno-omit-frame-pointer -fno-sanitize-recover=undefined" $(MAKE) B=build-asan build-asan/fwtest
 	build-asan/fwtest
 
 clean:
