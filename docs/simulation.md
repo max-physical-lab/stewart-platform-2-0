@@ -275,6 +275,7 @@ MuJoCo 的滾動摩擦只有一個係數，軟約束在受力下還會蠕動（�
 |---|---|---|
 | 滾阻（運動中） | 1.0°（`roll` 6e-4 m） | 0.5 s 窗積分迴歸，95% 0.8–1.25 |
 | 起動 | 2.4°（`roll_s` 1.4e-3 m） | 只是**下界**（現有錄影分辨不出 2.4–4.5°）；定值待單軸緩升斜坡（#605） |
-| 對照 | 0.5 s 後位置誤差中位 23 → 9 mm；實機靜止段模擬也靜止 0/33 → 31/33 | 舊模型（MuJoCo 滾阻）→ 本模型；圖 [`493`](process/493-ball-replay-rolling-error.png)、[`494`](process/494-ball-replay-rests.png)、[`495`](process/495-ball-replay-rests-current-calibration.png) |
+| 對照（舊校正六卷） | 板面水平：誤差中位 23.1 → 23.1 mm、靜止段模擬也靜止 0/22 → 0/22（**沒有改善**）；加 `--level 1.82,0.31`：9.0 mm、21/22 | 0.5 s 後的位置誤差；舊模型（MuJoCo 滾阻）→ 本模型 |
+| 對照（現行校正 `bal-1213a`） | 板面水平：靜止段 0/11 → 10/11（此卷沒有滾動窗） | 圖 [`493`](process/493-ball-replay-rolling-error.png)、[`494`](process/494-ball-replay-rests.png)、[`495`](process/495-ball-replay-rests-current-calibration.png) |
 
 水平偏差不屬於球模型：舊校正下量到 +1.8°／+0.3°，換校正後球停中心時盤面離 FK 水平 ≤ 0.2°（它跟著編碼器零點走，不是桌面），所以 SIM 的板面是水平的；要重現某一次錄影用 `--level`。
