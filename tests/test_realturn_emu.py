@@ -10,8 +10,6 @@ from __future__ import annotations
 import math
 from types import SimpleNamespace
 
-from pathlib import Path
-
 import numpy as np
 import pytest
 
@@ -342,9 +340,8 @@ def test_a_silent_leg_that_reads_a_whole_turn_off_with_no_camera_is_named_and_no
     ready = any(_look(rig) for _ in range(LOOKS))
     off = float(m.status().q[LEG] - m.truth()[LEG]) / TURN
     assert abs(abs(off) - 1.0) < 0.05, f"precondition: the leg reads {off:+.3f} turn off the plate (the silent alias)"
-    # #577: with no camera angle the read is judged as a fresh session judges it, against the last-pose file: an alias inside its window (a crank
-    # carried about a whole turn while unpowered, which the mechanism does not allow) is kept for the keeper, as a hub restart would keep it.
-    assert ready and rig.kinds("turn_refused") == 0, "a read inside the last pose's window needs no camera pose (#577)"
+    assert not ready, "a session with a leg one whole turn off and no camera pose to confirm it is drivable"
+    assert f"leg {LEG}: no fresh camera pose" in rig.s.waiting.why, rig.s.waiting.why
 
 
 def test_a_leg_read_again_with_no_camera_is_confirmed_by_the_first_fresh_pose(tmp_path):
@@ -353,22 +350,11 @@ def test_a_leg_read_again_with_no_camera_is_confirmed_by_the_first_fresh_pose(tm
     rig = _Rig(m, str(tmp_path / "last_pose.json"), cam)
     _still(m)
     _power_back(rig)
-    Path(rig.keeper.path).unlink(missing_ok=True)  # no last-pose file: nothing but the camera can judge the read-again legs
-    assert not any(_look(rig) for _ in range(10)), "a leg read again with no camera pose and no file: the session is not drivable"
+    assert not any(_look(rig) for _ in range(10)), "a leg read again with no camera pose: the session is not drivable"
     assert f"leg {LEG}: no fresh camera pose" in rig.s.waiting.why
     cam.on = True
     _recover(rig)  # the first fresh pose agrees with every read: the legs are verified, the session is ready
     assert np.all(np.abs(np.asarray(m.status().q, float) - m.truth()) <= AGREE)
-
-
-def test_a_leg_read_again_where_the_last_pose_file_says_it_was_needs_no_camera_pose(tmp_path):
-    """#577: the plate rests away from home, no still is trusted and a landing needs home: the legs read the file's turns, the keeper judges Enable."""
-    m = _machine(tmp_path)
-    rig = _Rig(m, str(tmp_path / "last_pose.json"), _Camera(m, SEED, on=False))
-    _still(m)
-    _power_back(rig)
-    _recover(rig)
-    assert rig.kinds("turn_refused") == 0 and rig.s.turns.verified == set()  # (ready with nothing said; the keeper judges Enable)
 
 
 def test_a_leg_read_a_whole_turn_off_is_refused_by_the_first_fresh_pose(tmp_path):
@@ -378,7 +364,7 @@ def test_a_leg_read_a_whole_turn_off_is_refused_by_the_first_fresh_pose(tmp_path
     _power_gap(m, {LEG: 1.6 * TURN})
     _power_back(rig)
     assert not any(_look(rig) for _ in range(5))
-    assert "no fresh trusted camera pose" in rig.s.waiting.why  # (the legs the G474 names ambiguous wait for a pose: nothing to place them by)
+    assert f"leg {LEG}: no fresh camera pose" in rig.s.waiting.why
     cam.on = True
     assert not any(_look(rig) for _ in range(LOOKS)), "a leg the camera puts a whole turn away is not drivable"
     assert LEG in rig.s.turns.bad, "the first fresh pose does not refuse the leg read a whole turn off"
@@ -395,7 +381,6 @@ def test_a_landing_zero_at_home_confirms_the_reads_with_no_camera(tmp_path, monk
     rig = _Rig(m, str(tmp_path / "last_pose.json"), _Camera(m, SEED, on=False))
     _still(m)
     _power_back(rig)
-    Path(rig.keeper.path).unlink(missing_ok=True)  # no last-pose file (#577: with one, the legs read the file's turns and need no landing)
     assert not any(_look(rig) for _ in range(5))
     m.power("stop")  # the zero's precondition (off or stopped); Session.power_rules never refuses a Stop while waiting
     seen: dict = {}
