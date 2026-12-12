@@ -313,6 +313,15 @@ def _sim(x: Ctx) -> object:
     return None
 
 
+def routine_named(x: Ctx) -> dict:
+    """`run NAME` on the platform runs the saved routine NAME (the wire says it as name "routine" and routine NAME: host/served/realscripts.py ROUTINE); the
+    crank-level rig's NAME is its own script (arrive, roundtrip, traj), sent as it is."""
+    name = x.msg.get("name")
+    if name in (None, "routine") or x.msg.get("routine") is not None or verbs.rig_of_hello(x.c.hello()) != verbs.PLATFORM:
+        return x.msg
+    return {**x.msg, "name": "routine", "routine": name}
+
+
 HANDLERS: dict[str, Callable[[Ctx], object]] = {
     "sim": _sim,
     "claim": _claim,
@@ -323,7 +332,7 @@ HANDLERS: dict[str, Callable[[Ctx], object]] = {
     "readiness": _readiness,
     "mode": _mode,
     "stopScript": _stop_script,
-    "script": lambda x: run_script(x.c, x.msg, x.timeout),
+    "script": lambda x: run_script(x.c, routine_named(x), x.timeout),
     **{k: (lambda x: ask(x.c, x.msg, x.timeout)) for k in ANSWERED},
 }
 

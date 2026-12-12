@@ -263,6 +263,6 @@ def step_score(t: ArrayLike, xy: ArrayLike, targets: list[tuple[float, float, fl
 BALL_HELP = (
     "result.score of `mode balance --secs` (host/base/tracking.py ball_score): the ball as the camera saw it, its distance from where it was to "
     "rest: track_mm = {max, rms, at_s: when the worst was}; reach_s = s until first within tol.mm; settle_s = s until within it to the end; held_s = longest unbroken stretch "
-    "seen within it; unseen_s = time with no sighting (not filled in); final_mm = where it ended (null, as settle_s: unseen then). Without "
+    "seen within it; unseen_s = time with no sighting (not filled in); final_mm = where it ended, at the trial's last sighting (null, as settle_s: unseen then; the `state.ball` printed after the command is read later, once the plate is let go and the ball rolls on); tol.mm is the band reach_s, settle_s and held_s are judged in. Without "
     'sightings: {"measured": false, "why"}. The recording keeps the sightings (meta.ball.off), so the score can be computed again from it.'
 )

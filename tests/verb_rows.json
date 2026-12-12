@@ -316,7 +316,7 @@
     "data": true,
     "power": "any",
     "args": {},
-    "summary": "the recorded runs, newest first (name, label, kind, how it ended, duration, sizes) and the saved routines, told to this page: {type: runs, runs, routines}; the CLI waits for and prints it"
+    "summary": "the recorded runs, newest first (name, label, kind, how it ended, duration, sizes) and the saved routines, told to this page: {type: runs, runs, routines}; the CLI waits for and prints it. Per run: `ended` (how it finished: done, stopped, lost, ...), `tracking` (its score: host/base/tracking.py; `track_mm.at_s` and `read.age_ms.at_s` say when the worst was), `events` (how many lines of the session's event log it kept: commands sent and what the machine said, not only faults); the whole recording is `runs get NAME`"
   },
   {
     "type": "runs",
@@ -1236,7 +1236,7 @@
     "args": {
       "params?": "params"
     },
-    "summary": "set the ball down at rest on the plate. xy=X,Y (plate mm, default 0,0). It is ON the plate, so it does not fall: it rests there while the plate is level and rolls when it tilts, at once if the plate already stands tilted: move home first (`frame`: sim.ball.pos, world mm; null: no ball)",
+    "summary": "set the ball down at rest on the plate. xy=X,Y (plate mm, default 0,0). It is ON the plate, so it does not fall: it rests there while the plate is level and rolls when it tilts, at once if the plate already stands tilted: move home first (`frame`: sim.ball.pos, `state.ball`: [x, y, z] in world mm, z the ball centre's height above the floor; null: no ball)",
     "open": true
   },
   {
@@ -1254,7 +1254,7 @@
     "args": {
       "params?": "params"
     },
-    "summary": "let the ball go above the plate. No keys: within 40 mm of the center, 30 mm high, rolling inward at 120 mm/s. Or xy=X,Y (plate mm, default 0,0), height=H (mm from the plate to the ball's bottom, default 30), v=VX,VY (mm/s, default 0,0). roll=verified (alone): a random drop Balance is verified for. Nothing catches it unless balance runs; a ball that reaches the table is removed",
+    "summary": "let the ball go above the plate. No keys: within 40 mm of the center, 30 mm high, rolling inward at 120 mm/s. Or xy=X,Y (plate mm, default 0,0), height=H (mm from the plate to the ball's bottom, default 30), v=VX,VY (mm/s, default 0,0). roll=verified (alone): a random drop Balance is verified for. Nothing catches it unless balance runs; a ball that reaches the table is removed. There is one ball: a drop (or a throw) replaces the one on the plate",
     "open": true
   },
   {

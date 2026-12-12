@@ -36,6 +36,12 @@ def _facts(h: dict) -> dict[str, Any]:
     return out
 
 
+STOPPED = (
+    "braked and holding where the plate stands: a `power stop` or a Stop press did it (the hub does not record which; a guard trip says `tripped` and why). "
+    "`power enable` takes it again, `power release` lets the plate down"
+)
+
+
 def _around(frame: dict) -> dict[str, Any]:
     """What is around the machine: where the emulated world's ball is (`sim place`/`drop`/`flick` say where, not a 5 KB frame), who holds the lease."""
     out: dict[str, Any] = {}
@@ -47,7 +53,7 @@ def _around(frame: dict) -> dict[str, Any]:
     if holder := (frame.get("lease") or {}).get("who"):
         out["lease_who"] = holder
     if (board := frame.get("board") or {}).get("state") in ("stopped", "tripped"):  # (the drives are braked, not off: what that is and the way on)
-        out["stopped"] = board.get("why") or f"{STATES[board['state']]['means']}; next: {STATES[board['state']]['next']}"
+        out["stopped"] = board.get("why") or (STOPPED if board["state"] == "stopped" else f"{STATES['tripped']['means']}; next: {STATES['tripped']['next']}")
     return out
 
 
