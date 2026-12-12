@@ -67,3 +67,23 @@ def test_legs_outside_the_six_are_refused_before_the_machine_is_read():
 def test_a_machine_that_is_neither_off_nor_stopped_is_refused():
     with pytest.raises(ValueError, match="not while run"):
         rezero.rezero(_session([np.zeros(6)], state="run"), np.zeros(6), [0])
+
+
+def _write(op: dict | None, zeros: dict | None, new_zero: float) -> dict:
+    """What the store's apply makes of a file whose leg 0 is written: `op` its journal entry, `zeros` the marker it holds, `new_zero` leg 0's zero."""
+    doc = {"turns": [0] * 6, "zero": [0.25] * 6, "rev": 3, "zeros": zeros, "pending": op}
+    new = SimpleNamespace(turns=[2] + [0] * 5, zero=[new_zero] + [0.25] * 5)
+    rezero._set_legs([0], new, None)(doc)
+    return doc
+
+
+def test_a_write_keeps_the_zeros_verdict_only_when_the_zeros_and_every_running_legs_whole_turn_are_as_they_were():
+    """#728: ORIGIN gave a leg another whole turn than the board held (`k_of` is not `floor0`): its zeros read against a different turn, so the
+    verdict of the file they replace says nothing of them, though the zero numbers are equal."""
+    checked = {"rev": 3, "checked": True, "safe": True}
+    same = {"k_of": {"0": 1}, "floor0": {"0": 1}}
+    relabelled = {"k_of": {"0": 2}, "floor0": {"0": 1}}
+    assert _write(same, checked, 0.25)["zeros"] == checked  # (the same zeros and the same turn: the verdict stays)
+    got = _write(relabelled, checked, 0.25)["zeros"]  # (the same zeros, another turn: unverified)
+    assert got["checked"] is False and got["rev"] == 4 and got["legs"] == [0]
+    assert _write(same, checked, 0.5)["zeros"]["checked"] is False  # (another zero: unverified too)
