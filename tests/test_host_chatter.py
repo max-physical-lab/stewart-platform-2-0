@@ -20,7 +20,9 @@ def test_the_budget_carries_the_live_timings_measured_chatter(rig_json):
     js = json.loads(OUT.read_text())
     assert len(js["runs"]) == PHASES * len(SEEDS)
     worst = max(js["runs"], key=lambda r: r["max"])
-    assert _run((worst["seed"], round(worst["phase"] * PHASES)))["max"] == pytest.approx(worst["max"], rel=1e-9)
+    # the table is one sample of a band: the power-up gap is drawn from the enabled time (#576), so the same run gives 326.5 (the table, 12:00), 327.9 and
+    # 319.2 on three codes of 12-12 (tests/test_delivery_version.py: VERSION kept); the reproduction is held to the band, the budget to the table exactly (#614)
+    assert _run((worst["seed"], round(worst["phase"] * PHASES)))["max"] == pytest.approx(worst["max"], rel=0.05)
     dyn = Dynamics(rig_json)
     s, N = dyn.servo, dyn.drive["ratio"]
     peak = worst["max"]

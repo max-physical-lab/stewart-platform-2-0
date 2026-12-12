@@ -82,7 +82,7 @@ def test_a_recording_reaches_camd_with_its_name_mode_and_seconds(monkeypatch):
             self.asked.append((name, mode, seconds))
             return {"ok": True}
 
-        def stop(self):
+        def stop(self, mode=None):
             return {"ok": True, "stopped": True}
 
     fake = Fake()

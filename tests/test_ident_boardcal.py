@@ -83,7 +83,7 @@ def test_camd_logs_rows_and_never_overwrites(tmp_path, monkeypatch):
     class Src:
         info = {"size": [1280, 960], "fourcc": "MJPG", "fps": 120.0}
 
-        def read(self):
+        def read(self, want=None):
             threading.Event().wait()  # a live camera with no frames
             return None
 
@@ -94,7 +94,7 @@ def test_camd_logs_rows_and_never_overwrites(tmp_path, monkeypatch):
     with pytest.raises(camd.BadRequest):
         d.record("a b", "plate", 1)
     with pytest.raises(camd.BadRequest):
-        d.record("x", "video", 1)
+        d.record("x", "film", 1)
     assert d.record("r1", "plate", 60)["ok"]
     with pytest.raises(camd.Busy):
         d.record("r2", "plate", 60)  # one at a time

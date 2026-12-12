@@ -1,7 +1,7 @@
 """No new import cycle among the repo's packages: a ratchet on the cycles that exist.
 
-A cycle is a group of modules that reach each other through imports of any kind, function-level ones included (the cycles
-hide there: at module level the graph is acyclic). import-linter (pyproject.toml [tool.importlinter]) checks the layers and the
+A cycle is a group of modules that reach each other through imports that run, function-level ones included (the cycles
+hide there: at module level the graph is acyclic); an `if TYPE_CHECKING:` import is only read by the type checker and is no edge. import-linter (pyproject.toml [tool.importlinter]) checks the layers and the
 forbidden pairs, and has no cycle contract, so this test is the one that stops a new loop from pushing. CYCLES lists the
 strongly connected groups the repo has now (measured); the test demands exactly that set. A new group fails it and must be broken
 or, if it is a deliberate lazy import (`# lazy: <reason>`, tests/test_lazy_imports.py), listed here with the reason. A cycle that is
@@ -24,11 +24,9 @@ CYCLES: frozenset[tuple[str, ...]] = frozenset(
             "host.contract.verbs",
             "host.contract.verbtable",
         ),  # verbs reads the table lazily; calrows and routinerows are the table's row modules
-        ("host.cranklevel.rigengine", "host.cranklevel.rigfold"),
         ("host.link.linkio", "host.link.linklog"),
         ("host.rules.dynamics", "host.rules.plan"),
         ("host.served.realbuild", "host.served.reallive"),
-        ("plant.bank", "plant.bankview"),
         ("space.project", "space.space"),
         ("twin.fat", "twin.planes", "twin.proxies"),
         ("vision.camd", "vision.camd_http", "vision.camd_uds"),
@@ -63,7 +61,7 @@ def import_graph() -> dict[str, set[str]]:
     for m, path in mods.items():
         pkg = m.split(".") if path.name == "__init__.py" else m.split(".")[:-1]
         targets: list[str] = []
-        for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+        for node in _runtime_nodes(ast.parse(path.read_text(encoding="utf-8"))):
             if isinstance(node, ast.Import):
                 targets += [a.name for a in node.names]
             elif isinstance(node, ast.ImportFrom):
@@ -80,6 +78,21 @@ def import_graph() -> dict[str, set[str]]:
             if r is not None and r.split(".")[0] in PACKAGES and r != m:
                 graph[m].add(r)
     return graph
+
+
+def _runtime_nodes(tree: ast.AST):
+    """ast.walk without the bodies of `if TYPE_CHECKING:` (they are read by the type checker, never run: no import edge, so no cycle)."""
+    todo = [tree]
+    while todo:
+        node = todo.pop()
+        yield node
+        if isinstance(node, ast.If) and (
+            (isinstance(node.test, ast.Name) and node.test.id == "TYPE_CHECKING")
+            or (isinstance(node.test, ast.Attribute) and node.test.attr == "TYPE_CHECKING")
+        ):
+            todo += [node.test, *node.orelse]
+        else:
+            todo += ast.iter_child_nodes(node)
 
 
 def _is_import_call(node: ast.AST) -> bool:
