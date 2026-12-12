@@ -11,6 +11,7 @@ from typing import Any
 
 from host.safety.boardstate import STATES  # (what each board state means and the way on: the page's words, one table)
 
+BALL_REST_MM_S = 1.0  # mm/s: under it the ball counts as at rest (proposed; measured rest speeds were 0.0-0.8)
 POSE_DIGITS = 3  # mm and deg: the machine's own resolution is far coarser
 SHOWN = ("move", "script", "stream", "limit", "recording")  # the host block's keys an agent sees while they are not null
 
@@ -50,7 +51,9 @@ def _around(frame: dict) -> dict[str, Any]:
     if pos := (sim.get("ball") or {}).get("pos"):
         out["ball"] = [round(float(x), 1) for x in pos]  # world mm: x, y are the plate's mm while it is level, z is the ball's centre height
         if (vel := sim["ball"].get("vel")) is not None:
-            out["ball_mm_s"] = round(math.hypot(*map(float, vel)), 1)  # its speed: under 1 mm/s it is at rest
+            speed = math.hypot(*map(float, vel))
+            out["ball_mm_s"] = round(speed, 1)
+            out["ball_at_rest"] = speed < BALL_REST_MM_S
     elif sim.get("gone"):
         out["ball_gone"] = sim["gone"]  # {ago_s, at, why}: the ball is not in the world, and how long ago, where and why it left
     if holder := (frame.get("lease") or {}).get("who"):

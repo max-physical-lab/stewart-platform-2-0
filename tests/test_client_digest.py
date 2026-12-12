@@ -210,6 +210,8 @@ def test_a_move_short_with_no_fault_says_what_the_frames_do_show():
 def test_a_digest_gives_the_balls_speed_so_that_rest_can_be_told():
     ball = {"pos": [0, 0, 243.4], "vel": [3.0, 4.0, 0.0]}
     assert digest({**_frame(), "sim": {"ball": ball}})["ball_mm_s"] == 5.0
+    assert digest({**_frame(), "sim": {"ball": {"pos": [0, 0, 243.4], "vel": [0.3, 0.4, 0.0]}}})["ball_at_rest"] is True
+    assert digest({**_frame(), "sim": {"ball": ball}})["ball_at_rest"] is False
     assert "ball_mm_s" not in digest({**_frame(), "sim": {"ball": {"pos": [0, 0, 243.4]}}})
 
 
@@ -305,3 +307,12 @@ def test_a_run_whose_score_rests_on_old_reads_is_marked():
 
     done = trials.run_script(cast(Client, Stale({"name": "w", "kind": "script", "t": 1.0})), {"type": "script", "routine": "wobble"}, 5.0)
     assert "older than 100 ms for 8% of it" in done["warning"]
+
+
+def test_readiness_beside_the_drives_that_are_not_on():
+    from host.client.asks import readiness_power
+
+    doc = {"modes": {}}
+    assert readiness_power(doc, "on", []) is doc
+    out = readiness_power(doc, "stopped", ["power enable"])
+    assert out["modes"] == {} and "stopped" in out["power"] and "`power enable` first" in out["power"]

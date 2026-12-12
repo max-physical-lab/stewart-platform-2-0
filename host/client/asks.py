@@ -84,3 +84,14 @@ def run_brief(path: str, doc: Any) -> Any:
     brief["extra"] = counted(doc.get("extra") or {})
     mark = stale_reads((doc.get("meta") or {}).get("tracking") or {})
     return {**brief, **({"warning": mark} if mark else {}), "note": RUN_NOTE}
+
+    return {**brief, "note": RUN_NOTE}
+
+
+def readiness_power(out: Any, power: str, nxt: list) -> Any:
+    """`readiness`'s answer with the drives' state beside it: it lists move, stream and script as ok at any power (they are offered whatever it is),
+    and the machine must be on to run them."""
+    if power == "on" or not isinstance(out, dict):
+        return out
+    how = f" (`{nxt[0]}` first)" if nxt else ""
+    return {**out, "power": f"{power}: move, stream and script are listed ok here whatever the power, but run only with the drives on{how}"}

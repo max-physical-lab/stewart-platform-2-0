@@ -30,7 +30,7 @@ from host.tools.routetable import ROUTES, Route
 import host.client.envelope as envelope  # (the module itself: `from host.client import` would make the package and this module import each other)
 from .argtypes import TYPES, JsonOrPairs, bounded, json_file, blob_file, params
 from .api import Client, Refused
-from .asks import ask, help_with_generators, run_brief
+from .asks import ask, help_with_generators, readiness_power, run_brief
 from host.base import tracking
 from .digest import digest
 from .envelope import Fail
@@ -294,7 +294,8 @@ def _park(x: Ctx) -> object:
 
 def _readiness(x: Ctx) -> object:
     doc = x.c.readiness(x.timeout)
-    return doc["modes"][x.msg["mode"]] if x.msg.get("mode") else doc
+    p = x.c.frame()["host"]["power"]
+    return readiness_power(doc["modes"][x.msg["mode"]] if x.msg.get("mode") else doc, p["state"], list(p.get("next", [])))
 
 
 def _mode(x: Ctx) -> object:
