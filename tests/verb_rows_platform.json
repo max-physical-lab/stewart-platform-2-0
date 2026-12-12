@@ -1213,7 +1213,7 @@
     "args": {
       "params?": "params"
     },
-    "summary": "kick the ball on the plate 400 mm/s sideways in a random direction. No keys; refused with no ball",
+    "summary": "kick the ball on the plate 400 mm/s sideways in a random direction. No keys; refused with no ball. Under balance the plate then tilts to bring the ball back: its pose moves on its own, that is the controller answering",
     "open": true
   },
   {

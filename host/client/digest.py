@@ -8,6 +8,8 @@ from __future__ import annotations
 
 from typing import Any
 
+from host.safety.boardstate import STATES  # (what each board state means and the way on: the page's words, one table)
+
 POSE_DIGITS = 3  # mm and deg: the machine's own resolution is far coarser
 SHOWN = ("move", "script", "stream", "limit", "recording")  # the host block's keys an agent sees while they are not null
 
@@ -44,6 +46,8 @@ def _around(frame: dict) -> dict[str, Any]:
         out["ball_gone"] = sim["gone"]  # {ago_s, at, why}: the ball is not in the world, and how long ago, where and why it left
     if holder := (frame.get("lease") or {}).get("who"):
         out["lease_who"] = holder
+    if (board := frame.get("board") or {}).get("state") in ("stopped", "tripped"):  # (the drives are braked, not off: what that is and the way on)
+        out["stopped"] = board.get("why") or f"{STATES[board['state']]['means']}; next: {STATES[board['state']]['next']}"
     return out
 
 

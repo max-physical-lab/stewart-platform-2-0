@@ -238,3 +238,10 @@ def test_a_late_tick_is_said_when_nothing_else_is():
     assert "12 overruns" in said and "3 skipped" in said and "240 ms" in said
     m = _Seen([0, 0, 7.0, 0, 0, 0], extra={"tick": {"n": 500, "overruns": 12, "skipped": 0, "max_ms": 80.0}})
     assert "12 overruns" in m.finish_move({"T": 1.0}, [0, 0, 10, 0, 0, 0], t_cmd=4.5)["why"]
+
+
+def test_a_stopped_or_tripped_machine_says_what_that_is_and_the_way_on():
+    assert "stopped" not in digest({**_frame(), "board": {"state": "on", "why": None, "legs": []}})
+    said = digest({**_frame(), "board": {"state": "stopped", "why": None, "legs": []}})["stopped"]
+    assert "braked and holding" in said and "Enable resumes" in said
+    assert digest({**_frame(), "board": {"state": "tripped", "why": "acceleration cap at leg 2"}})["stopped"] == "acceleration cap at leg 2"
