@@ -14,7 +14,9 @@ marks the zeros unsafe in the file (so a restart remembers). Enable and driving 
 from __future__ import annotations
 
 import logging
+import math
 import threading
+import time
 
 import numpy as np
 
@@ -23,6 +25,8 @@ from host.cal.skiprule import TRUST_PX
 from host.calrun import calreads, zerocheck
 
 K = 3  # rows in a row (Live: ~0.2 s at camd's 15 Hz): one row's bad pairing or a stray detection does not stop the machine
+CLAIM_X_CLEAN = 3.0  # at rest, a claim that puts the plate's tilt this many sentinel floors (slipsolve.CLEAN_DEG) from the IMU's gravity, the reads fitting it, is the camera's, not a slip
+DENY_S = 60.0  # s a denied claim is not asked of the IMU again (a board taken off the plate keeps claiming: one gravity window a minute, not one a row)
 SIGMAS = 3.0  # a row's error counts past SAFE_DEG only beyond this many of its own σ (the crank's speed times the time's uncertainty)
 
 
@@ -40,6 +44,8 @@ class SlipGuard:
         self.live, self.k = live, k
         self.streak: dict[int, int] = {}  # leg -> rows in a row over (not `run`: the Engine's drive state has that name)
         self.tripped: dict | None = None  # the last trip ({legs, e_deg, at}), for the page
+        self.denied: dict | None = None  # the last claim the IMU's gravity denied ({legs, e_deg, reads_deg, claim_deg, at}): no trip, for the page
+        self._denied_at = -math.inf  # monotonic s of that denial
         self.unwritten = False  # the last trip's marker did not reach the file: the file's `safe` is then not the flag's source (zerocheck follows the file only when this is false)
         self.lock = (
             threading.Lock()
@@ -63,7 +69,12 @@ class SlipGuard:
             s = self.live.session
             if not hit or s is None or s.machine.zeros_unverified is not None:  # (already refused: the check that clears it is the zero check's)
                 return False
-            e = [round(float(x), 2) for x in row["e_deg"]]
+        e = [round(float(x), 2) for x in row["e_deg"]]
+        if self._imu_denies(hit, e):  # (outside the lock: a gravity window is about a second)
+            return False
+        with self.lock:
+            if s.machine.zeros_unverified is not None:  # (a trip or the check changed it while the IMU was read)
+                return False
             why = f"legs {hit} slipped: the camera reads them {zerocheck.SAFE_DEG:g}° or more off their encoders ({e}); holding, Enable refused until the zero check passes"
             s.machine.zeros_unverified = why
             self.tripped = {"legs": hit, "e_deg": e, "at": row.get("at")}
@@ -79,4 +90,48 @@ class SlipGuard:
                 "slip_marker_not_written",
                 f"slip guard: the file's zeros marker not written ({type(err).__name__}: {err})",
             )
+        return True
+
+    def _imu_denies(self, hit: list[int], e: list[float]) -> bool:
+        """The plate IMU against the camera's claim (#585: a person took the calibration board off, the camera read 11° or more off on two legs, the
+        plate and its reads had not moved, the machine was off). At rest, with the sentinel's gravity read: the reads fit gravity and the claimed pose
+        does not (a tilt-blind claim, yaw or height, the IMU cannot deny: it trips as before). While anything drives, or when no hold can be taken, the
+        camera's word stands. True: the claim is denied (kept in `denied` for the page), nothing trips."""
+        from host.calrun import slipsolve  # lazy: scipy, numba (the vision thread's module load stays light)
+
+        watch = getattr(self.live, "slip", None)  # the sentinel (host/calrun/slipwatch.py); the vision thread's `slip` is this guard
+        if watch is None:
+            return False
+        now = time.monotonic()
+        with self.lock:
+            if (
+                now - self._denied_at < DENY_S and self.denied is not None and self.denied["legs"] == hit
+            ):  # (the same claim, still at rest: the last answer holds)
+                return self.live.session.mode == "idle"
+        try:
+            tilts = watch.claim_tilts(e)
+        except Exception:  # noqa: BLE001 the guard never takes the stream down: an IMU that cannot be read is no denial
+            return False
+        if tilts is None:
+            return False
+        reads, claim = tilts
+        if not (
+            reads <= slipsolve.CLEAN_DEG and not claim < CLAIM_X_CLEAN * slipsolve.CLEAN_DEG
+        ):  # (a claim that does not close a pose, inf, is not under CLAIM_DEG either)
+            return False
+        with self.lock:
+            self._denied_at = now
+            self.denied = {
+                "legs": hit,
+                "e_deg": e,
+                "reads_deg": round(reads, 3),
+                "claim_deg": None if math.isinf(claim) else round(claim, 3),
+                "at": time.time(),
+            }
+        jsonlog.event(
+            logging.getLogger(__name__),
+            logging.WARNING,
+            "slip_claim_denied",
+            f"slip guard: the camera reads legs {hit} off ({e}); the plate IMU feels the reads' pose to {reads:.2f}° and the claim's to {claim:.1f}°: no trip",
+        )
         return True

@@ -7,6 +7,7 @@
 | 層 | 檔案 | 做什麼 |
 |---|---|---|
 | 偵測 | `host/calrun/slipwatch.py` | 伴隨執行緒，每 30 s 在靜止時取 1 s 重力，與讀數 FK 預測的板傾角比。連續 K=3 次超過 `CLEAN_DEG` 才報「滑」。只偵測，不寫、不鎖 Enable。動詞 `calrun.slip.watch` |
+| 相機守衛的 IMU 否決 | `host/calrun/slipguard.py` `_imu_denies` | 相機連 K 列說某腿差 ≥ `SAFE_DEG` 要跳閘前，靜止（`mode idle`）時先用哨兵取 1 次重力：讀數貼合重力（≤ `CLEAN_DEG`）、相機宣稱的姿態不貼（≥ 3×`CLEAN_DEG` 或 FK 不閉合）→ 不跳閘（有人移動校正板，#585），同一宣稱 60 s 內不重問。取不到重力、機器在動、宣稱不改變傾角（yaw、高度）→ 照舊跳閘。frame 不顯示，`slipguard.denied` 留最近一次 |
 | 求解 | `host/calrun/slipsolve.py`（純函式） | 假說＝腿子集（≤3）＋曲柄偏移。逐腿數網格搜尋（`host/calrun/imusearch.py` 的核）再最小平方細化；分數＝n·misfit²/σ² ＋ `PENALTY`×腿數；活著的假說＝分數在最佳者 `LIKELY` 以內。只剩一個且 ≥2 姿態才是 `slip`。`plan_probe` 選能最大分開倖存者的相對動作 |
 | 流程 | `host/calrun/slipflow.py` | `zero.apply` 的來源 `slip`：取讀數→解→模糊就探測（六腿相對 `Nudge`，±`PROBE_DEG`，真姿態須留在 `TASK_BOX`）→最多 `ROUNDS` 輪→唯一且 ≤`APPLY_MAX_LEGS` 才經 `calwrites.zero_from_truth` 寫回。多腿、模糊、解不釋：`Refused … the camera's` |
 

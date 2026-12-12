@@ -88,8 +88,8 @@ class SlipWatch:
             except Exception as e:  # noqa: BLE001 a failed sample is reported; the watcher lives
                 self.error = f"{type(e).__name__}: {e}"
 
-    def sample(self) -> dict | None:
-        """One hold: None when it cannot be taken (the row's `skipped` says why, in `last`), else the logged row."""
+    def _hold(self):
+        """One gravity window at rest: (status, imu calibration, the reads after it, gravity), or None when it cannot be taken (`last` says why)."""
         s = self.live.session
         st = s.machine.status()
         if (why := due(self.live, st)) is not None:
@@ -115,6 +115,27 @@ class SlipWatch:
         if np.degrees(np.abs(np.array(qs) - q0)).max() > STILL_DEG:  # (every look in the window, not only its ends: a move and back is seen)
             self.last = {"at": time.time(), "skipped": "moved"}
             return None
+        return st, cal, q1, f
+
+    def claim_tilts(self, e_deg) -> tuple[float, float] | None:
+        """The plate IMU against a camera's claim (host/calrun/slipguard.py): one hold now, then the tilt residual (deg) of the reads and of the reads
+        plus `e_deg` (the camera's per-leg offsets), inf where the claimed pose does not close. None: no hold could be taken (the plate or the ESP's
+        stream is someone else's): the claim stands unjudged. Not a sample: the streak and the log are the sentinel's own."""
+        held = self._hold()
+        if held is None:
+            return None
+        _, cal, q1, f = held
+        ik = self.live.session.host.ik
+        obs = [slipsolve.Obs.of(cal, q1, f)]
+        return slipsolve.tilt_rms(ik, cal, obs), slipsolve.tilt_rms(ik, cal, obs, tuple(range(len(q1))), np.radians(np.asarray(e_deg, float)))
+
+    def sample(self) -> dict | None:
+        """One hold: None when it cannot be taken (the row's `skipped` says why, in `last`), else the logged row."""
+        s = self.live.session
+        held = self._hold()
+        if held is None:
+            return None
+        st, cal, q1, f = held
         obs = slipsolve.Obs.of(cal, q1, f)
         tilt = slipsolve.tilt_rms(s.host.ik, cal, [obs])
         self.status, self.streak = judge(tilt, self.streak)

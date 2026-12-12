@@ -120,3 +120,18 @@ def test_a_plate_that_moves_and_comes_back_inside_the_window_is_not_judged(monke
 
     monkeypatch.setattr(slipwatch.imuturn, "gravity", gravity)
     assert w.sample() is None and w.last is not None and w.last["skipped"] == "moved"
+
+
+def test_claim_tilts_hold_the_reads_and_the_claimed_pose_against_gravity(monkeypatch, tmp_path, rig):
+    """The camera's claim (#585): the reads fit gravity, the reads plus a 15° leg-2 offset do not; nothing is logged or judged."""
+    q = np.zeros(6)
+    w = watcher(monkeypatch, tmp_path, rig, q, sensor_g(rig, q))
+    claim = np.array([0, 0, 15.0, 0, 0, 0])
+    tilts = w.claim_tilts(claim)
+    assert tilts is not None
+    reads, claimed = tilts
+    assert reads < 0.01 and claimed > 3.0
+    assert w.status == "ok" and w.streak == 0 and not (tmp_path / slipwatch.LOG).exists()
+    assert w.claim_tilts(np.zeros(6)) is not None
+    busy = watcher(monkeypatch, tmp_path, rig, q, sensor_g(rig, q), mode="run")
+    assert busy.claim_tilts(claim) is None  # (anything driving owns the plate: the claim stands unjudged)
