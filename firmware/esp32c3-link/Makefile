@@ -3,4 +3,5 @@ test:
 	mkdir -p .pio
 	cc $(CFLAGS) -o .pio/test_nmea_line test/test_nmea_line.c && .pio/test_nmea_line
 	cc $(CFLAGS) -o .pio/test_otaline test/test_otaline.c && .pio/test_otaline
+	cc $(CFLAGS) -o .pio/test_imuavg test/test_imuavg.c && .pio/test_imuavg
 .PHONY: test

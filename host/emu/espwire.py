@@ -20,6 +20,7 @@ from host.sense import imumount as IM
 
 HEARTBEAT_HZ = 50  # the ESP's `$ESP` lines (main.cpp)
 RATE_MAX = 1000  # imu.cpp RATE_MAX
+AVG_MAX = 16  # imu.cpp AVG_MAX
 NOISE_G, NOISE_RAD = 0.002, math.radians(0.02)  # per sample, 1 σ: the 12-04 holds' at-rest spread (0.014 °/s gyro, ~2 mg accel)
 TEMP_C = 30.0
 EZ = np.array([0.0, 0.0, 1.0])
@@ -53,6 +54,7 @@ class EspWire:
         self.axes = IM.sensor_axes() if axes is None else axes
         self.r = IM.lever() if lever is None else np.asarray(lever, float)  # mm: the IMU's place on the plate (the rig's imu section)
         self.cfg, self.rate, self.seq = IM.Range(), 0, 0
+        self.avg, self.adlpf = 1, None  # imu avg <n>, imu cfg's accelerometer filter (None: not set)
         self.rx = bytearray()
         self.next_beat = self.next_sample = 0.0
         self.track: list[tuple[float, np.ndarray, Rotation]] = []  # the IMU's place (mm) and the plate's attitude at the last four samples (t s), oldest first
@@ -93,18 +95,34 @@ class EspWire:
         if c in fixed:
             return fixed[c]()
         w = c.split()
-        if w[:1] == ["imu"] and all(x.isdigit() for x in w[2 if w[1:2] == ["cfg"] else 1 :]):
-            return self._cfg(*(int(x) for x in w[2:])) if w[1:2] == ["cfg"] and len(w) == 5 else self._rate(int(w[1])) if len(w) == 2 else f"? {c[:40]}"
+        if w[:1] == ["imu"] and all(x.isdigit() for x in w[2 if w[1:2] in (["cfg"], ["avg"]) else 1 :]):
+            if w[1:2] == ["cfg"] and len(w) in (5, 6):
+                return self._cfg(*(int(x) for x in w[2:]))
+            if w[1:2] == ["avg"] and len(w) == 3:
+                return self._avg(int(w[2]))
+            return self._rate(int(w[1])) if len(w) == 2 and w[1] != "avg" else f"? {c[:40]}"
         return f"? {c[:40]}"
 
-    def _cfg(self, a: int, g: int, f: int) -> str:
-        if a > 3 or g > 3 or f > 6:
-            return "? imu cfg <accel 0-3> <gyro 0-3> <dlpf 0-6>"
+    def _cfg(self, a: int, g: int, f: int, af: int | None = None) -> str:
+        if a > 3 or g > 3 or f > 6 or (af is not None and af > 7):
+            return "? imu cfg <accel 0-3> <gyro 0-3> <dlpf 0-6> [<accel dlpf 0-7>]"
         self.cfg = IM.Range(a, g, f)
-        return f"ok imu accel={2 << a}g gyro={250 << g}dps dlpf={f}"
+        if af is not None:
+            self.adlpf = af  # (the emulated sensor is ideal: the accelerometer's filter has nothing to remove; the answer is the firmware's)
+        return f"ok imu accel={2 << a}g gyro={250 << g}dps dlpf={f}" + ("" if self.adlpf is None else f" adlpf={self.adlpf}")
+
+    def _avg(self, n: int) -> str:
+        """`imu avg <n>`: the firmware's oversample average (imu.cpp). The emulated sensor is ideal and a sample is the plant's instant, so the
+        average changes nothing a host can see here (the stamp is the window's middle); the answers and the rate limit are the firmware's."""
+        if not 1 <= n <= AVG_MAX or self.rate * n > RATE_MAX:
+            return f"? imu avg <1-{AVG_MAX}> (rate x avg at most {RATE_MAX} reads/s)"
+        self.avg = n
+        return f"ok imu avg={n}"
 
     def _rate(self, hz: int) -> str:
-        self.rate, self.next_sample, self.track = min(hz, RATE_MAX), self.t, []
+        self.rate, self.next_sample, self.track = min(hz, RATE_MAX // self.avg), self.t, []
+        if hz == 0:
+            self.avg = 1  # (imu.cpp imu_stop: the average is a stream's property)
         return f"ok imu rate={self.rate}"
 
     @staticmethod
