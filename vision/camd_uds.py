@@ -4,6 +4,7 @@ one JSON line per frame. Lines are newline-separated JSON; the socket is 0600 (r
     -> {"op":"subscribe","head":"ball","spec":{DetectorSpec fields},"f":…,"center":[cx,cy],"stamp_lag":s,"queue":16}
     <- {"op":"ok","info":{…the camera},"clock":"monotonic"}   or {"op":"error","why":…} (recording: the ball head is refused)
     <- {"k","t","ready","px":[u,v]|null,"d_px","conf","mode","drop_q","drop_drv"} per frame; {"op":"hb","mono"} every 0.2 s
+    -> {"op":"tilt","deg"} when the plate's tilt crosses vision/sensor.py TILTED_DEG
 
 Closing the socket unsubscribes. The first subscriber switches camd to the ball profile; the last one leaving switches it back.
 """
@@ -12,6 +13,7 @@ from __future__ import annotations
 
 import json
 import os
+import select
 import socket
 import threading
 import time
@@ -100,8 +102,11 @@ class UdsServer:
         return VisionSensor(tap, cam, det, None, float(req.get("stamp_lag", 0.0)), queue, keep=queue)
 
     def _pump(self, conn: socket.socket, sensor: VisionSensor) -> None:
-        k, last = 0, time.monotonic()
+        k, last, got = 0, time.monotonic(), bytearray()
         while True:
+            for msg in _incoming(conn, got):
+                if msg.get("op") == "tilt":
+                    sensor.tilt(float(msg["deg"]))
             try:
                 frames = sensor.update()
             except RuntimeError as e:  # the camera died: the client is told, then the socket closes
@@ -131,6 +136,17 @@ class UdsServer:
                     },
                 )
                 k += 1
+
+
+def _incoming(conn: socket.socket, got: bytearray):
+    """The whole lines the client has sent since the last call, without waiting; `got` keeps a part of one."""
+    while select.select([conn], [], [], 0)[0]:
+        if not (chunk := conn.recv(4096)):
+            break  # (gone: the next send says so)
+        got += chunk
+    while (end := got.find(b"\n")) >= 0:
+        line, got[: end + 1] = bytes(got[:end]), b""
+        yield json.loads(line)
 
 
 def _send(conn: socket.socket, msg: dict) -> None:

@@ -17,6 +17,7 @@ A machine that cannot be read (LinkError) skips the tick, counted.
 from __future__ import annotations
 
 import logging
+import math
 import sys
 import threading
 import time
@@ -322,6 +323,8 @@ class RealRunner:
         A frame that breaks the host (a mode's bug) is the tick's death (`_died`), as before."""
         for f in sensor.poll():
             self.host.frame(f)
+        if (at := self.host.setpoint) is not None:  # (the crank rig's Engine has no pose)
+            sensor.tilt(math.degrees(math.acos(math.cos(math.radians(at[3])) * math.cos(math.radians(at[4])))))
         if sensor.fault is not None and self.sensor_fault is None:
             self.sensor_fault = sensor.fault
             if self.host.mode is not None and self.host.mode.frame is not None:  # (the crank rig's Engine has no mode: it takes no frames)

@@ -6,6 +6,7 @@ import argparse
 import dataclasses
 import threading
 import time
+from typing import Any, cast
 
 import cv2
 import numpy as np
@@ -13,7 +14,8 @@ import pytest
 
 from hw.camera import Frame
 from vision import cli, synth
-from vision.sensor import VisionSensor
+from vision.detect import Detection
+from vision.sensor import STILL_S, VisionSensor
 from vision.source import Grab, Source, VideoSource
 from vision.validate import Case, camera, scene
 
@@ -78,6 +80,27 @@ def test_replay_is_deterministic(cam, clip):
         return [(f.t, f.ready, *(f.px if f.px is not None else ()), f.d_px) for f in out]
 
     assert run() == run()
+
+
+class Lamp:
+    """A detector with a lamp of the room at (200, 100) px and, behind it in the queue, the ball at (60, 60)."""
+
+    def detect(self, gray, prior=None, decoys=None, spots=()):
+        px = np.array((60.0, 60.0) if (200.0, 100.0) in list(spots) else (200.0, 100.0))
+        return Detection(px, 40.0, 0.9, px, (40.0, 40.0), 64, 64, 10.0, 0.2, "acquire")
+
+
+@pytest.mark.parametrize("tilt, moved_on", [(8.0, True), (1.0, False)])
+def test_an_outline_still_on_a_tilted_plate_is_the_rooms_and_one_on_a_level_plate_is_not(cam, tilt, moved_on):
+    """#630: a ball on a tilted plate rolls; a ball the loop holds still has the plate level."""
+    n = int(2 * STILL_S / 0.01)
+    s = VisionSensor(ListSource([Grab(blank(), 1.0 + 0.01 * k, None, k) for k in range(n)]), cam, cast(Any, Lamp()), queue_max=n, autostart=False)
+    s.tilt(tilt)
+    s.start()
+    frames = drain(s, n)
+    s.stop()
+    assert len(frames) == n and frames[0].px is not None and frames[0].px.tolist() == [200.0, 100.0]
+    assert frames[-1].px is not None and (frames[-1].px.tolist() == [60.0, 60.0]) == moved_on
 
 
 def test_stamp_lag_moves_the_exposure_not_the_arrival(cam, clip):

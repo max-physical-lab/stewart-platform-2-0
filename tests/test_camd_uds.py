@@ -14,6 +14,7 @@ import pytest
 from tests.test_camd import FakeSrc, frame
 from tests.waiting import holds_within
 from vision import camd, camd_uds
+from vision.sensor import VisionSensor
 from vision.target import Target
 
 
@@ -87,3 +88,18 @@ def test_a_subscription_is_refused_while_recording(sock, tmp_path):
     assert json.loads(rd.readline()) == {"op": "error", "why": "recording"}
     s.close()
     d.stop()
+
+
+def test_the_hosts_tilt_reaches_the_sensor(sock, monkeypatch):
+    """#630: `{"op":"tilt"}` sent after the subscription, in two pieces."""
+    heard: list[float] = []
+    monkeypatch.setattr(VisionSensor, "tilt", lambda self, deg: heard.append(deg))
+    _, path = sock
+    s, rd = subscribe(path)
+    json.loads(rd.readline())
+    line = json.dumps({"op": "tilt", "deg": 7.5}).encode() + b"\n"
+    s.sendall(line[:9])
+    s.sendall(line[9:])
+    assert holds_within(lambda: heard == [7.5], 5.0), heard
+    rd.close()
+    s.close()

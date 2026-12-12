@@ -7,7 +7,7 @@ import pytest
 from kin.crank import pose_rotation
 from vision import ellipse, markers, synth
 from vision.cli import ball_gate
-from vision.detect import HOUGH_D, Detector, DetectorSpec
+from vision.detect import HOUGH_D, STILL_PX, Detector, DetectorSpec
 from vision.validate import Case, camera, scene
 
 
@@ -144,3 +144,16 @@ def test_the_pixel_convention_is_the_models(cam):
     img = synth.render(cam, R, x, c, 20.0, synth.Imaging(markers=False, glare=False), np.random.default_rng(0))
     r = Detector(DetectorSpec(), cam.f, (cam.cx, cam.cy)).detect(img)
     assert r is not None and np.hypot(*(r.px - [cam.cx, cam.cy])) < 0.15
+
+
+def test_a_spot_of_the_room_is_left_out_and_only_that_spot(cam):
+    """#630: vision/sensor.py's spots: a candidate within STILL_PX of one is dropped, the same ball a little away is not."""
+    R, x = pose_rotation(0, 0, 0), cam.center
+    img = synth.render(cam, R, x, x + R @ np.array([0.0, 0.0, cam.plate_top + 60.0]), 20.0, synth.Imaging(markers=False, glare=False), np.random.default_rng(0))
+    det = Detector(DetectorSpec(), cam.f, (cam.cx, cam.cy))
+    found = det.detect(img)
+    assert found is not None
+    u, v = found.px
+    assert det.detect(img, spots=[(u, v)]) is None
+    assert det.detect(img, (u, v, found.d_px), spots=[(u, v)]) is None  # (the track on it too)
+    assert det.detect(img, spots=[(u + 3 * STILL_PX, v)]) is not None

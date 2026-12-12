@@ -56,6 +56,11 @@ class RealSensor:
             self.frames += len(frames)
         return frames
 
+    def tilt(self, deg: float) -> None:
+        """The plate's tilt, for a sensor that reads it (vision/sensor.py: what stays put on a tilted plate is no ball)."""
+        if tell := getattr(self.sensor, "tilt", None):
+            tell(deg)
+
     def report(self) -> dict:
         inner = self.sensor.report() if hasattr(self.sensor, "report") else {}
         return {**inner, "state": self.state, "fault": self.fault, "frames": self.frames, "age_s": round(self.age(self.clock()), 3)}

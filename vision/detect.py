@@ -56,6 +56,7 @@ HOUGH_D = 40.0  # px: a spec whose smallest ball is at least this acquires by Ho
 # (REAL 2026-12-12). Hough by gradient direction on the frame decimated to d_min ≈ 24 px: 98.5 % of balls on random backgrounds
 # get a seed (bench/results/2026-12-12-detect/bgswap.py; 95 % at ≈ 16 px). Under it, a ball is a few px across decimated: the hats.
 NEAR = (0.75, 1.3)  # × d_expect: the sizes searched first, at min_conf
+STILL_PX = 3.0  # px: an outline within this of a spot is the spot (the detector's noise on a still outline is under 1 px)
 OTHER_CONF = 0.65  # a ball of another size needs this much: less like the one expected, more evidence. The room is full of
 # round things of any size (the rig's own center ring scored 0.45–0.55 REAL 2026-12-12; a ball in the open 0.75–1)
 
@@ -125,7 +126,9 @@ def _ransac_circle(pts: np.ndarray, strength: np.ndarray, cx: float, cy: float, 
     return seen[rows, dist[i][rows].argmin(1)]
 
 
-def _decoy(det: Detection, decoys: np.ndarray | None) -> bool:
+def _decoy(det: Detection, decoys: np.ndarray | None, spots=()) -> bool:
+    if any(np.hypot(det.px[0] - u, det.px[1] - v) <= STILL_PX for u, v in spots):
+        return True
     if decoys is None or len(decoys) == 0:
         return False
     near = np.hypot(*(decoys[:, :2] - det.px).T) < 0.5 * decoys[:, 2]
@@ -139,32 +142,35 @@ class Detector:
         ang = 2 * np.pi * np.arange(spec.rays) / spec.rays
         self._ang, self._cos, self._sin = ang, np.cos(ang).astype(np.float32), np.sin(ang).astype(np.float32)
 
-    def detect(self, gray: np.ndarray, prior: tuple[float, float, float] | None = None, decoys: np.ndarray | None = None) -> Detection | None:
+    def detect(
+        self, gray: np.ndarray, prior: tuple[float, float, float] | None = None, decoys: np.ndarray | None = None, spots=()
+    ) -> Detection | None:
         """The ball in gray (uint8, h × w); `prior` (u, v, d px: the ball where it should be now) tracks instead of searching.
         `decoys` (k × 3: u, v, d px): things known not to be the ball (the plate's printed markers where the host believes
         the plate is): a candidate centered on one (within half its diameter) and of its size (within 30 %) is dropped,
-        which a dark ball against a lit ceiling needs (a marker is as round and as dark as it)."""
+        which a dark ball against a lit ceiling needs (a marker is as round and as dark as it). `spots` ((u, v) px): where the
+        room shows something ball-like (vision/sensor.py): only a candidate within STILL_PX of one is dropped."""
         pols = ("bright", "dark") if self.spec.polarity == "either" else (self.spec.polarity,)
         if prior is not None:
             det = self._refine(gray, prior[0] - 0.5, prior[1] - 0.5, prior[2], "track", self.spec.track_margin)
-            if det is not None and det.conf >= self.spec.min_conf and not _decoy(det, decoys):
+            if det is not None and det.conf >= self.spec.min_conf and not _decoy(det, decoys, spots):
                 return det
         passes = pols if self.spec.d_min < HOUGH_D else pols[:1]  # (Hough seeds take either polarity at once)
         seeds = [seed for pol in passes for seed in self._seeds(gray, pol, decoys)]
         e = self.spec.d_expect
         near = [seed for seed in seeds if NEAR[0] * e <= seed[2] <= NEAR[1] * e]
-        best = self._best(gray, near, decoys, self.spec.min_conf)
+        best = self._best(gray, near, decoys, self.spec.min_conf, spots)
         if best is not None:
             return best
         floor = max(self.spec.min_conf, OTHER_CONF if e > 0 else 0.0)
-        return self._best(gray, [seed for seed in seeds if seed not in near], decoys, floor)
+        return self._best(gray, [seed for seed in seeds if seed not in near], decoys, floor, spots)
 
-    def _best(self, gray: np.ndarray, seeds: list[tuple[float, float, float]], decoys: np.ndarray | None, min_conf: float) -> Detection | None:
+    def _best(self, gray: np.ndarray, seeds: list[tuple[float, float, float]], decoys: np.ndarray | None, min_conf: float, spots=()) -> Detection | None:
         """The most confident ball the seeds refine to; the first sure one ends the search."""
         best: Detection | None = None
         for cx, cy, d in seeds:
             det = self._refine(gray, cx, cy, d, "acquire", 0.5)
-            if det is not None and det.conf >= min_conf and not _decoy(det, decoys) and (best is None or det.conf > best.conf):
+            if det is not None and det.conf >= min_conf and not _decoy(det, decoys, spots) and (best is None or det.conf > best.conf):
                 best = det
                 if det.conf >= SURE:
                     break
