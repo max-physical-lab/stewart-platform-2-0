@@ -399,7 +399,8 @@ class Session:
         st = self.machine.status()
         with self.runner.lock:
             pose = self.host.measured()
-        steps = hostframe.next_steps(self.host, self.machine, "real", failed=self.runner.failed, lock=self.runner.lock)
+        recal = hostframe.recal_legs(self.calib, self.keeper)
+        steps = hostframe.next_steps(self.host, self.machine, "real", failed=self.runner.failed, lock=self.runner.lock, recal=recal)
         waiting = realturn.waiting_view(self)
         return {
             "t": round(self.clock.now(), 3),

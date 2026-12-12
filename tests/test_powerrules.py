@@ -192,6 +192,19 @@ def test_a_platform_still_settling_keeps_its_way_back():
     assert R.next_steps(stuck, Ctx("emu", R.PLATFORM)) == ["power release (once at rest)"]
 
 
+def test_whole_turns_that_cannot_be_trusted_name_the_imu_re_zero():
+    """#729: off with no platform pose, or held in `turn_doubt`, `next` was []: no power verb mends a turn read wrong."""
+    ctx, all_legs = Ctx("real", R.PLATFORM), ["cal zero --source imu --legs 0,1,2,3,4,5"]
+    for state in ("off", "stopped"):
+        assert R.next_steps(v(state=state, pose_lost="no pose", recal=()), ctx) == all_legs, state
+        assert R.next_steps(v(state=state, held="turn_doubt: continuity leg 3 k=-1", recal=(3,)), ctx) == ["cal zero --source imu --legs 3"], state
+    assert R.next_steps(v(state="off", pose_lost="no pose"), ctx) == []  # (no calibration file: the re-zero is refused)
+    assert R.next_steps(v(state="off", held="cal_pending: rev 3", recal=()), ctx) == []  # (the journal's: restart the server)
+    assert R.next_steps(v(state="fault", pose_lost="no pose", recal=()), ctx) == ["power release"]  # (a re-zero is off or stopped)
+    bad = v(state="off", qok=0b111101, pose_lost="no pose", recal=())  # (an angle missing is the reboot's, not a turn)
+    assert R.next_steps(bad, ctx) == ["power reboot 1"]
+
+
 def test_next_steps_agree_with_the_verdicts():
     """Every verb `next_steps` lists (but the marked enable) is one `verdict` lets go now."""
     for state, qok, drives in itertools.product(STATES, (QOK_ALL, 0b111101), (("on",) * 6, ("off",) * 6, ("tripped",) + ("on",) * 5)):

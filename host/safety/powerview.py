@@ -60,7 +60,14 @@ def fastest_crank(qd: np.ndarray) -> float | None:
     return float(mag.max()) if mag.size else None
 
 
-def view(host: HostLike, machine: MachineView, *, failed: str | None = None, lock: contextlib.AbstractContextManager[object] | None = None) -> View:
+def view(
+    host: HostLike,
+    machine: MachineView,
+    *,
+    failed: str | None = None,
+    lock: contextlib.AbstractContextManager[object] | None = None,
+    recal: tuple[int, ...] | None = None,
+) -> View:
     """The platform's View: the pose the encoders give (host.reads) and the link's facts."""
     try:
         st = machine.status()
@@ -82,6 +89,7 @@ def view(host: HostLike, machine: MachineView, *, failed: str | None = None, loc
         unread=unread,
         held=machine.hold_enable,
         motor=machine.motor_supply(),
+        recal=recal,
     )
 
 

@@ -44,6 +44,7 @@ class View:
     unread: tuple[int, ...] = ()  # the legs with no valid encoder read (all of them: the drives' supply is off, host/safety/boardstate.py no_motor_power)
     held: str | None = None  # the machine's Enable hold (RealMachine.hold_enable): `turn_doubt: …` (host/safety/lastpose.py) or `cal_pending: …` (the journal)
     motor: str | None = None  # the motor supply switch as the G474's last HEALTH says (host/machine/mpwr.py): 'on' / 'off'; None: no switch to tell
+    recal: tuple[int, ...] | None = None  # the legs a re-zero would name (those the keeper doubts; empty: not known, all), None: none can be made
 
 
 @dataclass(frozen=True)
@@ -151,10 +152,14 @@ def next_steps(v: View, c: Ctx) -> list[str]:
     `once off`. With the motor supply switched off and no drive on, the one step is `power motor on`: the host's own retry cannot bring the drives
     back. (Switch off with a drive on: a G474 that rebooted says `off` while something else still feeds the held drives, and it refuses the switch
     until they are released.) A state that is `on` or that has nothing to do (no drive reads with the supply on: the host asks them again by itself)
-    has none. A platform still moving (the brake's settle after a Stop) comes to rest by itself, so it has the steps it will have at rest, those
+    has none. Off or stopped with every leg read but a whole turn not to be trusted (a `turn_doubt` hold, or cranks that fit no pose) no power
+    verb mends it: the one step is the IMU's re-zero (#729; it takes a choice of turns only when it alone fits, and says why when it cannot).
+    A platform still moving (the brake's settle after a Stop) comes to rest by itself, so it has the steps it will have at rest, those
     refused until then marked `once at rest` (#714: read as none, an agent had no way back)."""
     if v.motor == "off" and "on" not in v.drives:
         return ["power motor on"]
+    if (legs := _turns_to_fix(v, c)) is not None:
+        return [f"cal zero --source imu --legs {','.join(map(str, legs or range(N)))}"]
     at_rest = replace(v, crank_speed=None)
     can = can_all(at_rest, c)
     steps: list[str] = []
@@ -170,6 +175,14 @@ def next_steps(v: View, c: Ctx) -> list[str]:
     elif v.state == "fault" and verdict("enable", replace(at_rest, state="off", drives=("off",) * len(v.drives)), Ctx(c.kind, c.rig)).ok:
         steps.append("power enable (once off)")
     return [_when(x, v, c) for x in steps]
+
+
+def _turns_to_fix(v: View, c: Ctx) -> tuple[int, ...] | None:
+    """The legs `next_steps` re-zeros (empty: all), None when whole turns are not what stands in the way, or no re-zero can be made."""
+    if v.recal is None or v.state not in ("off", "stopped") or v.qok != QOK_ALL or v.unread:
+        return None
+    doubt = held_code(v.held) == "turn_doubt" if v.held else c.rig == PLATFORM and v.pose_lost is not None
+    return v.recal if doubt else None
 
 
 def _when(step: str, v: View, c: Ctx) -> str:
