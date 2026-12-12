@@ -20,7 +20,7 @@ import cv2
 import numpy as np
 
 from bench import ballrun
-from vision import cli
+from vision import cli, detect
 
 W, H = 1280, 960
 KINDS = ("flat", "gradient", "split", "stripes", "polys", "texture", "circles", "checker")
@@ -105,8 +105,6 @@ def finish(rng: np.random.Generator, img: np.ndarray) -> np.ndarray:
 def load(path: str | None):
     """The detector module to judge (default: vision.detect)."""
     if not path:
-        from vision import detect
-
         return detect
     spec = importlib.util.spec_from_file_location("judged", path)
     assert spec is not None and spec.loader is not None, path

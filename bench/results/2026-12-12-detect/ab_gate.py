@@ -25,6 +25,7 @@ from hw.camera import Frame
 from kin.crank import pose_rotation
 from vision import cli
 from vision.detect import Detector
+from vision.source import VideoSource
 
 
 def detections(video: Path, cam, radius: float, exp: np.ndarray) -> list[tuple[float, np.ndarray | None, float | None]]:
@@ -32,14 +33,14 @@ def detections(video: Path, cam, radius: float, exp: np.ndarray) -> list[tuple[f
     mono = np.array([json.loads(x)["mono"] for x in (video / "rows.jsonl").read_text().splitlines()])
     offset = ballrun.clock_offset(mono, exp)
     det = Detector(cli._spec({**cli.DEFAULTS, **cli.ball_gate(cam, radius)}), cam.f, (cam.cx, cam.cy))
-    cap = cv2.VideoCapture(str(video / "video.avi"))
+    cap = VideoSource(str(video / "video.avi"))
     out, hist = [], []
     for m in mono:
-        ok, img = cap.read()
-        if not ok:
+        grab = cap.read()
+        if grab is None or grab.image is None:
             break
         t = float(m - offset)
-        gray = cv2.resize(cv2.cvtColor(img, cv2.COLOR_BGR2GRAY), (1280, 960), interpolation=cv2.INTER_CUBIC)
+        gray = cv2.resize(cv2.cvtColor(grab.image, cv2.COLOR_BGR2GRAY), (1280, 960), interpolation=cv2.INTER_CUBIC)
         prior = None
         if hist and t - hist[-1][0] <= 0.06:  # (vision/sensor.py's own prior)
             t1, u, v, d = hist[-1]

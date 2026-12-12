@@ -192,10 +192,12 @@ def annotate(video: Path, t: np.ndarray, xy: np.ndarray, pose: np.ndarray, pixel
     """annotated.mp4 (each video frame with its time, the ball on the plate and the tilt) and sheet-NN.jpg (a frame every 0.5 s)."""
     import cv2
 
+    from vision.source import VideoSource  # lazy: cv2 (the video only)
+
     rows = [json.loads(x) for x in (video / "rows.jsonl").read_text().splitlines()]
     mono = np.array([x["mono"] for x in rows])
     offset = clock_offset(mono, t)
-    cap = cv2.VideoCapture(str(video / "video.avi"))
+    cap = VideoSource(str(video / "video.avi"))
     fps = float(round((len(rows) - 1) / max(mono[-1] - mono[0], 1e-3)))  # (nominal: a frame's time is on it; MPEG-4 takes no fine rate)
     writer = cv2.VideoWriter(str(out / "annotated.mp4"), cv2.VideoWriter.fourcc(*"mp4v"), fps, (640, 480))
     sheet: list[np.ndarray] = []
@@ -209,10 +211,10 @@ def annotate(video: Path, t: np.ndarray, xy: np.ndarray, pose: np.ndarray, pixel
         sheet.clear()
 
     for m in mono:
-        ok, img = cap.read()
-        if not ok:
+        grab = cap.read()
+        if grab is None or grab.image is None:
             break
-        ts = m - offset
+        img, ts = grab.image, m - offset
         i = int(np.argmin(np.abs(t - ts)))
         label = f"{ts - t[0]:7.3f}s"
         if abs(t[i] - ts) < 0.012:
@@ -273,7 +275,7 @@ def miss_map(seen: list[tuple[np.ndarray, np.ndarray]], path: Path, radius_mm: f
     import matplotlib.pyplot as plt
     from matplotlib.patches import Circle
 
-    from bench.plot_style import apply_common_style
+    from bench.plot_style import apply_common_style  # lazy: matplotlib (the plot only)
 
     apply_common_style()
     xy = np.concatenate([p for p, _ in seen])
