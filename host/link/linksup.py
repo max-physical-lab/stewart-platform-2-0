@@ -269,7 +269,7 @@ class Supervisor:
         holds, p50 15 ms, longest 51 ms; felix 12-13), and logged they pushed the faults out of the ring (#732)."""
         clock, log_ = self.link.clock, self.link.log
         if not clock.held():
-            if self._held_logged:
+            if self._held_logged and self._held_since is not None:
                 log_.add("hold_end", held_wall=round(clock.mono() - self._held_since, 3), silent=clock.world_silence())
             self._held_since, self._held_logged = None, False
         elif self._held_since is None:
