@@ -33,7 +33,11 @@ CORE = ("rig.json", "stewart.xml", "motion_space.json", "servo.json")
 def missing_note() -> str | None:
     """What a failed run says when this checkout lacks a core product: the files and the command (None when all are here)."""
     gone = [name for name in CORE if not (ASSETS / name).is_file()]
-    return f"{ASSETS} lacks {', '.join(gone)}: run `npm run assets` first (the failures above may be from this alone)" if gone else None
+    return (
+        f"{ASSETS} lacks {', '.join(gone)}: run `npm run bootstrap` (takes a built copy) or `npm run assets` (builds) first: the failures above may be from this alone"
+        if gone
+        else None
+    )
 
 
 @cache
