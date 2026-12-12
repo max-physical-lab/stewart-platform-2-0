@@ -105,7 +105,7 @@ def test_balance_takes_the_level_off_the_filters_input():
     base = np.array([0.0, 0.0, 32.5, 0.0, 0.0, 0.0]) + level
     mode = Balance(lambda t, est: np.zeros(6), 0.55, 33.5, camera=None, base=base, level=level, log=False)  # pyright: ignore[reportArgumentType] — no frame here
     seen: list = []
-    mode.est.predict = lambda t, u: seen.append(np.asarray(u, float))  # pyright: ignore[reportAttributeAccessIssue]
+    mode.est.predict = lambda t, u: seen.append(np.asarray(u, float))  # pyright: ignore[reportAttributeAccessIssue] — a spy on predict
     host = SimpleNamespace(setpoint=base.copy())
     for t in (0.0, 0.005):
         assert np.allclose(mode.pose(t, host), base)
