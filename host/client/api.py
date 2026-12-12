@@ -45,6 +45,14 @@ SETTLE = 0.7  # s a command waits for a refusal when nothing else says it went (
 EXPECT = {"enable": "on", "stop": "stopped"}  # the machine state a power action ends in (host/link/wire.py STATES)
 
 
+def late_reads(score: dict) -> str | None:
+    """Why a motion ended short when the reads say it: most of its samples had a read older than the firmware's limit (the host behind real time)."""
+    r = score.get("read") or {}
+    if not r.get("stale_share", 0) > 0.5:
+        return None
+    return f"the encoders' reads were older than {r['limit_ms']:g} ms for {r['stale_share']:.0%} of it (up to {(r.get('age_ms') or {}).get('max')} ms): the host was behind real time"
+
+
 def scored(rows: list, target, t_cmd: float, planned_s: float | None) -> dict:
     """The score (host/base/tracking.py) of the trace's `rows` (t, pose, setpoint, readAge ms) from `t_cmd`, with the reads' age when the frames said it."""
     ages = np.array([np.nan if r[3] is None else r[3] / 1000 for r in rows], float)  # (s; NaN: no frame said)
@@ -89,6 +97,7 @@ class Client:
         self._seq = 0
         self._refused: list[dict] = []
         self.recorded: list[dict] = []  # the server's `recorded` messages: a recording written
+        self.previews: list[dict] = []  # the server's `preview` messages: a throw's or drop's predicted flight (`sim preview`'s answer)
         self.planned: list[dict] = []  # the server's `planned` messages: a move's plan (move's answer)
         self.trials: list[dict] = []  # the server's `trial` messages: a timed trial's end and its evidence
         self.ready_doc: dict | None = None  # the latest `readiness` message (host/session/modegate.py)
@@ -161,6 +170,8 @@ class Client:
                 self.trials.append(m)
             elif kind == "planned":
                 self.planned.append(m)
+            elif kind == "preview":
+                self.previews.append(m)
             elif kind == "readiness":
                 self.ready_doc = m
             elif "ok" in m and isinstance(m.get("id"), str) and m["id"].startswith("cli-"):
@@ -304,6 +315,13 @@ class Client:
         )
         return self.planned[mark]
 
+    def preview(self, msg: dict, timeout: float = START) -> dict:
+        """`sim preview`: the predicted flight the emulated world answers with (a throw's keys, or a drop's), as the server describes it."""
+        with self._cv:
+            mark = len(self.previews)
+        self.command(msg, lambda: len(self.previews) > mark, timeout)
+        return self.previews[mark].get("throw") or {}
+
     def finish_move(self, plan: dict, target, timeout: float = START, t_cmd: float | None = None) -> dict:
         """What a move did, after `move` returned its plan (see `arrival`): it ends when the host's move key goes null, `plan.T` s plus `timeout`."""
         return self.arrival(
@@ -364,6 +382,8 @@ class Client:
                 or h["cancelled"]
                 or h.get("limit")
                 or (None if h["power"]["state"] == "on" else f"the machine is {h['power']['state']}")
+                or late_reads(out["score"])
+                or f"no fault, loss, cancel or limit in the frames: the plate stopped {mm:.2f} mm, {deg:.2f} deg from the target"
             )
         return out
 

@@ -51,6 +51,10 @@ class Fake:
     def command(self, msg, until=None, timeout=5.0):
         self.sent.append(msg)
 
+    def preview(self, msg, timeout=5.0):
+        self.sent.append(msg)
+        return {"arc": [[0.0, 1.0, 2.0, 3.0]]}
+
     def ask(self, msg, timeout=10.0):
         self.sent.append(msg)
         return {"asked": msg["type"]}
@@ -378,3 +382,13 @@ def test_a_route_prints_the_same_envelope_as_a_verb(capsys, monkeypatch):
     cli.main(["--hub", "emu:1", "robot"])
     doc = json.loads(capsys.readouterr().out.splitlines()[-1])
     assert doc == {"ok": True, "verb": "robot", "result": {"runs": []}}
+
+
+def test_a_sim_preview_returns_the_predicted_flight_and_other_sim_verbs_the_state(fake, capsys):
+    capsys.readouterr()
+    cli.main(["sim", "preview", "aim=1,2"])
+    doc = json.loads(capsys.readouterr().out.splitlines()[-1])
+    assert doc["ok"] is True and doc["result"] == {"arc": [[0.0, 1.0, 2.0, 3.0]]} and fake.made[-1].sent[-1]["action"] == "preview"
+    cli.main(["sim", "place", "xy=1,2"])
+    doc = json.loads(capsys.readouterr().out.splitlines()[-1])
+    assert "result" not in doc and fake.made[-1].sent[-1]["action"] == "place"

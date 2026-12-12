@@ -18,10 +18,10 @@ ROWS: tuple[Verb, ...] = (
         paused_ok=True,
         data=True,  # a plan drives nothing: it is asked at each pause in editing, paused or not
         args=args("gen:str@ params:json req?:int"),
-        cli="routines compile GEN --params FILE",
-        summary="compile a generator's parameters (an object: --params FILE) to a routine and walk it once about home (the motion space, the crank's speed and acceleration) and stamp it with this machine's conditions: a compiled routine, with its own id (the table and the stamp; a recompile for another setup is another routine, never an edit); answered later, "
+        cli="routines compile GEN --params FILE",  # GEN: brown | excite | sweep | wave | waypoints (host/routines/generators/__init__.py; tests/test_routine_generators.py keeps this list)
+        summary="compile a generator's parameters (an object: --params FILE, `{}` takes the defaults) to a routine and walk it once about home (the motion space, the crank's speed and acceleration) and stamp it with this machine's conditions: a compiled routine, with its own id (the table and the stamp; a recompile for another setup is another routine, never an edit); answered later, "
         "to the asking page: {type: routines, action: compiled|superseded|interrupted, id, req, ok, data|error} (progress words come before, without id/ok). Not run, not saved. A newer compile of the "
-        "same page replaces one under way (the older is answered superseded)",
+        "same page replaces one under way (the older is answered superseded). GEN is one of brown, excite, sweep, wave, waypoints (a wrong name is refused with the list)",
     ),
     Verb(
         "routines",

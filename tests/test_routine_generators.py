@@ -223,3 +223,11 @@ def test_the_last_row_is_held_past_the_end_not_stretched():
     """A path whose length is not a whole number of rows: the last row is the held end value, the check reads the spline where it is, not clamped."""
     c = C.compile_routine("waypoints", {"points": [{"z": 2.0, "move": 1.0, "dwell": 0.505}]})
     assert c.routine.duration >= 1.505 and abs(c.routine.offsets[-1, 2] - 2.0) < 1e-6
+
+
+def test_the_compile_verb_names_every_generator_to_a_cold_agent():
+    """`routines compile --help` is where an agent learns GEN (cold-agent run: it learnt the names from a refusal): every generator is named in the row."""
+    from host.contract import verbs
+
+    row = next(v for v in verbs.rows() if (v.type, v.action) == ("routines", "compile"))
+    assert all(name in row.summary for name in generators.GENERATORS), (sorted(generators.GENERATORS), row.summary)

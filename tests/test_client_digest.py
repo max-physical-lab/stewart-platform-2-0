@@ -187,3 +187,14 @@ def test_a_digest_says_where_the_ball_is_only_while_there_is_one():
     assert "ball" not in digest(frame)
     assert "ball" not in digest({**frame, "sim": {"ball": None}})
     assert digest({**frame, "sim": {"ball": {"pos": [19.987, 10.023, 243.394], "quat": [1, 0, 0, 0]}}})["ball"] == [20.0, 10.0, 243.4]
+
+
+def test_a_move_short_with_no_fault_says_what_the_frames_do_show():
+    """#683: `why: null` left an agent guessing; the late reads, or the distance the plate stopped at, are said."""
+    from host.client.api import late_reads
+
+    out = _Seen([0, 0, 7.0, 0, 0, 0]).finish_move({"T": 1.0}, [0, 0, 10, 0, 0, 0], t_cmd=4.5)
+    assert out["outcome"] == "short" and "no fault, loss, cancel or limit" in out["why"] and "3.00 mm" in out["why"]
+    late = {"read": {"limit_ms": 100.0, "age_ms": {"max": 112.5, "p95": 110.0}, "stale_share": 1.0}}
+    assert "older than 100 ms for 100% of it" in (late_reads(late) or "") and "behind real time" in (late_reads(late) or "")
+    assert late_reads({"read": {"limit_ms": 100.0, "age_ms": None, "stale_share": 0.0}}) is None and late_reads({}) is None

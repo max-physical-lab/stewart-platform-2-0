@@ -317,7 +317,15 @@ def _stop_script(x: Ctx) -> object:
     x.c.stop_script()
 
 
+def _sim(x: Ctx) -> object:
+    if x.msg.get("action") == "preview":  # (its answer is the predicted flight: a document, not the state)
+        return x.c.preview(x.msg, x.timeout)
+    x.c.command(x.msg)
+    return None
+
+
 HANDLERS: dict[str, Callable[[Ctx], object]] = {
+    "sim": _sim,
     "claim": _claim,
     "power": _power,
     "move": _move,
