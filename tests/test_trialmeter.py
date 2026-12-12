@@ -69,7 +69,7 @@ def s2_run(off, tilt: float = 0.0) -> list[str]:
     return [c.name for c in verdict("S2", m.summary("done", 0.0))[1] if not c.ok]
 
 
-HELD = "ball held at its target"
+HELD = "ball held at its target (second half)"  # (not result.score.held_s, which is over the whole trial: #667)
 
 
 def test_s2_is_judged_by_the_ball_not_the_plate():
@@ -89,8 +89,8 @@ def test_s2s_limits_hold_at_the_limit_and_fail_just_past_it():
     m = Meter(trial("S2", secs=12.0), np.zeros(6))
     m.see(0.1, (0.0, 0.0))
     summary = m.summary("done", 0.0)
-    held = [c.ok for c in ladder.s2_checks({**summary, "held_s": ladder.S2_HOLD_S}) if c.name == "ball held at its target"]
-    short = [c.ok for c in ladder.s2_checks({**summary, "held_s": ladder.S2_HOLD_S - 0.001}) if c.name == "ball held at its target"]
+    held = [c.ok for c in ladder.s2_checks({**summary, "held_s": ladder.S2_HOLD_S}) if c.name == HELD]
+    short = [c.ok for c in ladder.s2_checks({**summary, "held_s": ladder.S2_HOLD_S - 0.001}) if c.name == HELD]
     assert held == [True] and short == [False]
 
 

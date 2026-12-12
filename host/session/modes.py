@@ -54,7 +54,8 @@ class Balance:
         self.frames = []  # every frame that reached the host, with its reading (if log)
         self.ball: tuple[float, np.ndarray] | None = None  # the last sighting the gate took: (exposure s, [x, y] mm on the plate)
         self.seen = None  # the last of them
-        self.on_sight: Callable[[float, np.ndarray], None] | None = None  # a trial's meter: each sighting the gate took, as (exposure s, offset)
+        # a trial's meter: each frame that saw a ball, as (exposure s, its offset; None: the gate did not take it)
+        self.on_sight: Callable[[float, np.ndarray | None], None] | None = None
 
     def pose(self, t: float, host) -> np.ndarray:
         if self.approach is not None:  # going to base first: the filter runs (the camera reads), nothing is balanced
@@ -104,10 +105,12 @@ class Balance:
             seen = self.gate.judge(f.t, xy, self.height(f, R, x, radius))
             if seen == "new":
                 self.est.restart()
-            if seen in ("track", "new"):
+            took = seen in ("track", "new")
+            if took:
                 self.ball = (f.t, np.asarray(xy, float))
-                if self.on_sight is not None:
-                    self.on_sight(f.t, self._off(f.t))
+            if self.on_sight is not None:
+                self.on_sight(f.t, self._off(f.t) if took else None)
+            if took:
                 f = replace(f, xy=xy)
                 self.est.correct(f.t, f.xy)
         self.seen = f

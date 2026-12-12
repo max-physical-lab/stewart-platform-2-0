@@ -32,7 +32,9 @@ import numpy as np
 from numpy.typing import ArrayLike
 
 MOVE_TOL_MM, MOVE_TOL_DEG = 1.0, 0.5  # a motion that ends farther than this from its target is `short`; the machine's tracking is far inside it
-BALL_GAP_S = 0.1  # s: a ball no camera frame has had for longer than this is unseen there
+# s: a ball no camera frame has had for longer than this is unseen there. A REAL frame reaches the host 2-4 ms after its exposure, 38 ms at
+# the most (33k frames of 8 tapes, 12-13), so the frames a trial's end loses in the pipeline are far inside this and BALL_END_S (#667).
+BALL_GAP_S = 0.1
 BALL_END_S = 0.5  # s: a ball last seen no longer than this before the window's end is still where it was last seen (a dropout); longer, it is lost
 
 
@@ -165,10 +167,11 @@ HELP = (
 )
 
 
-def ball_score(off: ArrayLike, secs: float, tol_mm: float, start: float = 0.0) -> dict[str, Any]:
+def ball_score(off: ArrayLike, secs: float, tol_mm: float, start: float = 0.0, unread: ArrayLike = ()) -> dict[str, Any]:
     """The score of a Balance trial's ball over [start, secs] s of the trial: `off` = [(t, dx, dy)], each camera frame that had the ball, its
     time from the trial's start and the ball's offset (mm) from where it was to rest. Only what the camera saw, never the estimate: a
-    stretch with no sighting longer than BALL_GAP_S is unseen (`unseen_s`), breaks a hold and is not filled in. Fields: `BALL_HELP`."""
+    stretch with no sighting longer than BALL_GAP_S breaks a hold and is not filled in. `unread`: the times of the frames that saw a ball
+    and whose sighting was not taken: of such a stretch, what they cover is `untracked_s`, the rest `unseen_s`. Fields: `BALL_HELP`."""
     a = np.asarray(off, float).reshape(-1, 3)
     a = a[(a[:, 0] >= start) & (a[:, 0] <= secs)]
     if len(a) < 2:
@@ -185,6 +188,9 @@ def ball_score(off: ArrayLike, secs: float, tol_mm: float, start: float = 0.0) -
         if since is None or cut[i]:
             since = float(t[i])
         held = max(held, float(t[i]) - since)
+    u = np.asarray(unread, float)
+    frames = np.diff(np.concatenate([[start], np.sort(np.r_[t, u[(u >= start) & (u <= secs)]]), [secs]]))  # (between any two that saw it)
+    unseen = float(frames[frames > BALL_GAP_S + 1e-9].sum())
     last_seen = float(gaps[-1])  # (s from the last sighting to the window's end)
     at_end = last_seen <= BALL_END_S + 1e-9
     first = int(inside.argmax()) if inside.any() else None
@@ -197,7 +203,8 @@ def ball_score(off: ArrayLike, secs: float, tol_mm: float, start: float = 0.0) -
         "reach_s": None if first is None else round(float(t[first]) - start, 3),
         "settle_s": round(since - start, 3) if since is not None and at_end else None,
         "held_s": round(held, 3),
-        "unseen_s": round(float(gaps[cut].sum()), 3),
+        "unseen_s": round(unseen, 3),
+        "untracked_s": round(float(gaps[cut].sum()) - unseen, 3),
         "last_seen_s": round(last_seen, 3),
     }
 
@@ -267,6 +274,6 @@ def step_score(t: ArrayLike, xy: ArrayLike, targets: list[tuple[float, float, fl
 BALL_HELP = (
     "result.score of `mode balance --secs` (host/base/tracking.py ball_score): the ball as the camera saw it, its distance from where it was to "
     "rest: track_mm = {max, rms, at_s: when the worst was}; reach_s = s until first within tol.mm; settle_s = s until within it to the end; held_s = longest unbroken stretch "
-    "seen within it; unseen_s = time with no sighting (not filled in); final_mm = where it stood at the trial's last sighting, last_seen_s before the end (null, as settle_s, when that is over BALL_END_S = 0.5 s: the ball was lost; the `state.ball` printed after the command is read later, once the plate is let go and the ball rolls on); tol.mm is the band reach_s, settle_s and held_s are judged in. Without "
-    'sightings: {"measured": false, "why"}. The recording keeps the sightings (meta.ball.off), so the score can be computed again from it.'
+    "seen within it; unseen_s = time no frame saw a ball (not filled in); untracked_s = further time frames saw one and the gate took none (in the air, sunk, far), which breaks a hold too; final_mm = where it stood at the trial's last sighting, last_seen_s before the end (null, as settle_s, when that is over BALL_END_S = 0.5 s: the ball was lost; the `state.ball` printed after the command is read later, once the plate is let go and the ball rolls on); tol.mm is the band reach_s, settle_s and held_s are judged in. Without "
+    'sightings: {"measured": false, "why"}. The recording keeps the sightings (meta.ball.off; the times of the untaken frames in meta.ball.unread), so the score can be computed again from it.'
 )

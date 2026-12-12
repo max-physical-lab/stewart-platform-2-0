@@ -59,11 +59,16 @@ class Meter:
         self.lost = False
         self.lost_resets = 0  # pose samples without a pose, after the ball was first seen
         self.off: list[tuple[float, float, float]] = []  # (s from t0, dx, dy mm from where the ball should rest) of every frame that had it
+        self.unread: list[float] = []  # (s from t0) of every frame that saw a ball the gate did not take
         self.end = trial.t0 + trial.secs  # link s the trial ended at (`close`: earlier when it was stopped)
         self._ball: dict[str, Any] | None = None
 
-    def see(self, t: float, off: ArrayLike) -> None:
-        """A camera frame exposed at link time t had the ball `off` (mm, [x, y] on the plate) from where it should rest."""
+    def see(self, t: float, off: ArrayLike | None) -> None:
+        """A camera frame exposed at link time t had the ball `off` (mm, [x, y] on the plate) from where it should rest; None: it saw
+        a ball, and the gate did not take the sighting (in the air, sunk, far)."""
+        if off is None:
+            self.unread.append(round(t - self.trial.t0, 4))
+            return
         o = np.asarray(off, float)
         self.off.append((round(t - self.trial.t0, 4), round(float(o[0]), 2), round(float(o[1]), 2)))
 
@@ -72,10 +77,11 @@ class Meter:
         self.end = min(t, self.trial.t0 + self.trial.secs)
 
     def ball(self) -> dict[str, Any]:
-        """What the recording keeps of the ball (`meta.ball`): {secs, off, score}; score is tracking.ball_score(off, secs, S2_BALL_MM)."""
+        """What the recording keeps of the ball (`meta.ball`): {secs, off, unread, score}; score is tracking.ball_score of them at S2_BALL_MM."""
         if self._ball is None:
             secs = round(self.end - self.trial.t0, 4)
-            self._ball = {"secs": secs, "off": self.off, "score": tracking.ball_score(self.off, secs, S2_BALL_MM)}
+            score = tracking.ball_score(self.off, secs, S2_BALL_MM, unread=self.unread)
+            self._ball = {"secs": secs, "off": self.off, "unread": self.unread, "score": score}
         return self._ball
 
     def sample(self, t: float, pose: ArrayLike, *, lost: bool = False) -> None:
@@ -100,7 +106,8 @@ class Meter:
 
     def seen_frac(self) -> float:
         """The share of the trial from the first sighting on that the camera had the ball, by the frames' own exposure times
-        (tracking.ball_score's `unseen_s`): not by when a tick looked, which a late frame reads as unseen (#652)."""
+        (tracking.ball_score's `unseen_s` without `unread`: a sighting the gate did not take is no sight of the ball here): not by when a tick
+        looked, which a late frame reads as unseen (#652)."""
         first = self._first_seen()
         score = {} if first is None else tracking.ball_score(self.off, self.end - self.trial.t0, S2_BALL_MM, start=first)
         return 1.0 - score["unseen_s"] / score["secs"] if score.get("secs") else 0.0

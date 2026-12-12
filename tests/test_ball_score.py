@@ -3,11 +3,15 @@
 from __future__ import annotations
 
 import json
+from types import SimpleNamespace
 
 import numpy as np
 
 from host.base import tracking
 from host.safety.trialmeter import Meter, Trial
+from host.session.modes import Balance
+from hw.ball import BALLS
+from hw.camera import Camera, Frame
 
 
 def seen(r_of, times) -> list[list[float]]:
@@ -55,9 +59,12 @@ def test_the_meters_record_gives_the_same_score_after_a_trip_through_a_file():
     m = Meter(Trial("balance", "S2", "bring-up", 0.25, 100.0, 12.0), np.zeros(6))
     for i in range(600):
         m.see(100.0 + i / 59.94, (30.0 * np.exp(-i / 100.0), 7.0 * np.sin(i / 9.0)))
+    for i in range(100):
+        m.see(110.5 - i / 10, None)  # (and frames the gate did not take, before and after the window's end)
     m.close(109.0)  # (stopped before its 12 s: the window ends there)
     ball = json.loads(json.dumps(m.ball()))
-    assert ball["secs"] == 9.0 and ball["score"] == tracking.ball_score(ball["off"], ball["secs"], ball["score"]["tol"]["mm"])
+    assert ball["secs"] == 9.0 and len(ball["unread"]) == 100
+    assert ball["score"] == tracking.ball_score(ball["off"], ball["secs"], ball["score"]["tol"]["mm"], unread=ball["unread"])
 
 
 def test_a_ball_exactly_at_the_tolerance_is_inside_it():
@@ -66,3 +73,41 @@ def test_a_ball_exactly_at_the_tolerance_is_inside_it():
     assert (s["reach_s"], s["settle_s"], s["held_s"]) == (0.0, 0.0, 0.2)
     out = tracking.ball_score([[0.0, 20.001, 0.0], [0.1, 20.001, 0.0], [0.2, 20.001, 0.0]], 0.2, 20.0)
     assert (out["reach_s"], out["settle_s"], out["held_s"]) == (None, None, 0.0)
+
+
+def test_a_ball_seen_and_not_taken_is_untracked_not_unseen():
+    """#667: a frame the gate called "air" was counted as no sighting at all. It still breaks a hold: nothing is filled in."""
+    taken = seen(lambda t: 10.0, [t for t in T if not 4.0 < t < 6.0])
+    unread = [t for t in T if 4.0 < t < 6.0]
+    s = tracking.ball_score(taken, 10.0, 20.0, unread=unread)
+    assert (s["unseen_s"], s["untracked_s"]) == (0.0, 2.0)
+    assert (s["held_s"], s["samples"]) == (4.0, len(taken))
+    half = tracking.ball_score(taken, 10.0, 20.0, unread=[t for t in unread if t < 5.0])  # (the second second: nothing saw it)
+    assert (half["unseen_s"], half["untracked_s"]) == (1.05, 0.95)
+    late = tracking.ball_score(taken, 10.0, 20.0, start=6.0, unread=unread)  # (frames before the window are not in it)
+    assert (late["unseen_s"], late["untracked_s"]) == (0.0, 0.0)
+    after = tracking.ball_score([row for row in taken if row[0] < 4.0], 10.0, 20.0, unread=[12.0])  # (nor one past the window's end)
+    assert (after["unseen_s"], after["untracked_s"]) == (6.05, 0.0)
+
+
+def test_the_meters_seen_share_is_of_the_sightings_taken():
+    """The ladder's "seen after first sight" asks for a tracked ball: untaken frames do not count as sight of it."""
+    m = Meter(Trial("balance", "S2", "bring-up", 0.25, 0.0, 10.0), np.zeros(6))
+    for i in range(1001):
+        m.see(i / 100, (0.0, 0.0) if i <= 500 else None)
+    assert m.summary("done", 0.0)["seen_frac"] == 0.5 and m.ball()["score"]["untracked_s"] == 5.0
+
+
+def test_a_balance_tells_the_meter_of_a_sighting_its_gate_did_not_take(rig_json):
+    cam, golf = Camera(rig_json), BALLS["golf"]
+    bal = Balance(lambda t, est: np.zeros(6), golf.k, golf.radius_mm, cam, base=np.array([0.0, 0, 30, 0, 0, 0]))
+    R, x = np.eye(3), cam.center + np.array([0.0, 0.0, 30.0])
+    host = SimpleNamespace(setpoint=np.array([0.0, 0, 30, 0, 0, 0]), belief=lambda t: (R, x))
+    told: list = []
+    bal.on_sight = lambda t, off: told.append((round(t, 3), off is not None))
+    bal.pose(0.0, host)
+    for i, up in enumerate([0.0] * 30 + [120.0, 0.0], start=1):  # (resting, one frame high over the plate, resting again)
+        p = x + np.array([20.0, -10.0, cam.plate_top + golf.radius_mm + up])
+        bal.frame(Frame(i * 0.01, i * 0.01, cam.project(p, R), np.zeros(2), d_px=cam.diameter(p, R, golf.radius_mm)), host)
+    bal.frame(Frame(0.33, 0.33, None, np.zeros(2)), host)  # (no ball in the frame: nothing to tell)
+    assert [took for _, took in told[-3:]] == [True, False, True] and len(told) == 32
