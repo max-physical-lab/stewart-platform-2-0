@@ -103,7 +103,11 @@ def _landing_zero(s, live):
 
 
 def _check_setup(s, live) -> None:
-    """A zero to check: the platform zero makes one unverified; the check must find it pending (else the measure proves nothing)."""
+    """A zero to check: a platform zero that changes the stored zero makes one unverified (one that writes it back unchanged keeps the verdict); the
+    check must find it pending (else the measure proves nothing)."""
+    CalStore(Path(os.environ["SP2_CALIBRATION"])).update(
+        "host:rezero", "a stored zero off by a little", lambda d: d["zero"].__setitem__(0, d["zero"][0] + 1e-3), create=True
+    )
     platform_zero(s, live)
     assert pending(CalStore(Path(os.environ["SP2_CALIBRATION"])).read()) is not None, "no zero pending its check"
 

@@ -8,6 +8,7 @@ log and CPU do not grow across looks."""
 from __future__ import annotations
 
 import math
+from pathlib import Path
 from types import SimpleNamespace
 
 import numpy as np
@@ -109,6 +110,8 @@ class _Rig:
             emulator=None,
             keeper=self.keeper,
             turns=Turns(),
+            calib_path=str(Path(path).with_name("calibration.json")),  # (vouch_at_rest reads the plate IMU's calibration: none here)
+            geom=None,
             start_keeper=lambda *a: self.started.append(a),
         )
         self.s.reprobe = lambda: realreprobe.reprobe(self.s, settle=0.5, off_wait=2.0, ping_wait=0.0)
