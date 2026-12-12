@@ -9,7 +9,8 @@ import pytest
 
 from host.base.refused import Refused
 from host.calrun import imuturn as T
-from host.calrun import rezero, slipflow, slipsolve
+from host.cal import imucal
+from host.calrun import rezero, slipflow
 from host.sense import imumount as IM
 from tests.calfixtures import seed_cal
 from tests.emufix import crude_session
@@ -109,7 +110,7 @@ def test_the_gyros_hops_name_two_legs_gravity_leaves_to_the_camera(tmp_path, mon
         def true_hop(lines, before, after, cal):
             now = np.asarray(s.machine.status().q, float) + np.asarray(s.calib.zero_error, float) - off
             prev, last["q"] = last["q"], now
-            return slipsolve._attitude(s.host.ik, prev).T @ slipsolve._attitude(s.host.ik, now)
+            return imucal.attitude(s.host.ik, prev).T @ imucal.attitude(s.host.ik, now)
 
         monkeypatch.setattr(T, "spin", true_hop)
         with pytest.raises(Refused) as e:

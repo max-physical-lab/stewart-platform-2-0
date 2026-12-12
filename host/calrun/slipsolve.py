@@ -101,19 +101,6 @@ class Verdict:
     survivors: tuple[Hyp, ...] = ()
 
 
-def _attitude(ik, q) -> np.ndarray:
-    """The plate's rotation matrix (plate to base) the FK of the reads `q` gives (ValueError: no pose closes)."""
-    from scipy.spatial.transform import Rotation  # lazy: scipy
-
-    pose = ik.forward(np.asarray(q, float), np.zeros(6))
-    return Rotation.from_euler("ZYX", pose[[5, 4, 3]], degrees=True).as_matrix()
-
-
-def _plate_vertical(ik, cal: imucal.Cal, q) -> np.ndarray:
-    """The unit vertical the FK of the reads `q` puts in the plate's frame (ValueError: no pose closes)."""
-    return _attitude(ik, q).T @ cal.up
-
-
 def _spin_error(Ra: np.ndarray, Rb: np.ndarray, measured: np.ndarray) -> np.ndarray:
     """deg (3): the rotation vector between the hop FK predicts (Raᵀ Rb) and the one the gyro measured."""
     from scipy.spatial.transform import Rotation  # lazy: scipy
@@ -138,7 +125,10 @@ def spin_chi(ik, obs: list[Obs], legs: tuple[int, ...], d) -> float:
             continue
         try:
             s += float(
-                ((_spin_error(_attitude(ik, _corrected(a.q, legs, d)), _attitude(ik, _corrected(b.q, legs, d)), b.spin) / _spin_sigma(b.spin)) ** 2).sum()
+                (
+                    (_spin_error(imucal.attitude(ik, _corrected(a.q, legs, d)), imucal.attitude(ik, _corrected(b.q, legs, d)), b.spin) / _spin_sigma(b.spin))
+                    ** 2
+                ).sum()
             )
         except ValueError:
             s += 1e4
@@ -157,10 +147,10 @@ def tilt_rms(ik, cal: imucal.Cal, obs: list[Obs], legs: tuple[int, ...] = (), d=
     acc = 0.0
     for o in obs:
         try:
-            v = _plate_vertical(ik, cal, _corrected(o.q, legs, d))
+            v = imucal.plate_vertical(ik, cal.up, _corrected(o.q, legs, d))
         except ValueError:
             return math.inf
-        acc += (math.degrees(math.acos(float(np.clip(v @ o.g, -1.0, 1.0)))) / o.weight) ** 2
+        acc += (imucal.angle_deg(v, o.g) / o.weight) ** 2
     return math.sqrt(acc / len(obs))
 
 
@@ -169,7 +159,7 @@ def _residual(ik, cal: imucal.Cal, obs: list[Obs], legs: tuple[int, ...], d: np.
     out, att = [], []
     for o in obs:
         try:
-            R = _attitude(ik, _corrected(o.q, legs, d))
+            R = imucal.attitude(ik, _corrected(o.q, legs, d))
         except ValueError:
             out.append(np.full(3, 90.0))  # (a pose that does not close: far off, the fit steps back)
             att.append(None)
@@ -254,8 +244,8 @@ def separation(ik, cal: imucal.Cal, q, survivors: tuple[Hyp, ...], q_from=None) 
     the pose the move starts at) their predicted hop rotation's distance in the gyro's terms, each pair capped at SEP_CAP_DEG; 0 when one cannot be
     asked (its pose does not close)."""
     try:
-        v = [_plate_vertical(ik, cal, h.corrected(q)) for h in survivors]
-        r = None if q_from is None else [(_attitude(ik, h.corrected(q_from)), _attitude(ik, h.corrected(q))) for h in survivors]
+        v = [imucal.plate_vertical(ik, cal.up, h.corrected(q)) for h in survivors]
+        r = None if q_from is None else [(imucal.attitude(ik, h.corrected(q_from)), imucal.attitude(ik, h.corrected(q))) for h in survivors]
     except ValueError:
         return 0.0
     total = 0.0
@@ -281,7 +271,11 @@ def plan_probe(
     seed: int = 0,
     allowed: Callable[[np.ndarray], bool] | None = None,
 ) -> tuple[np.ndarray, float]:
-    """(the relative move of the reads (crank rad, six legs), the separation it buys): of `tries` random poses within `max_deg` a leg of `home`
+    """The slip flow's probe planner (host/calrun/slipflow.py): the owner of probes that tell apart slip hypotheses, continuous offsets on up to three
+    legs. host/calrun/imuturn.py `plan` is the other planner, for another question (which whole turns a doubted leg's label is off: a discrete choice
+    per leg, one ±1 direction each): the two share the FK/vertical (host/cal/imucal.py), not the search. (#536)
+
+    (the relative move of the reads (crank rad, six legs), the separation it buys): of `tries` random poses within `max_deg` a leg of `home`
     (the first reads: the moves never wander off the workspace; default `q`), the one every survivor closes and whose survivors' predicted
     gravity is furthest apart. The move is relative in the encoder frame, so it is the same physical move whichever survivor is true
     (host/calrun/imuturn.py `Nudge`). `allowed(q)`: the reads a true pose may have (each survivor's, after the move: a slip puts the plate where
@@ -294,7 +288,7 @@ def plan_probe(
     for _ in range(tries):
         move = home + np.radians(rng.uniform(-max_deg, max_deg, 6)) - q
         try:
-            _plate_vertical(ik, cal, q + move)  # (the host's own IK must close on the reads it is asked to move to)
+            imucal.plate_vertical(ik, cal.up, q + move)  # (the host's own IK must close on the reads it is asked to move to)
         except ValueError:
             continue
         if allowed is not None and not all(allowed(h.corrected(q + move)) for h in survivors):

@@ -21,7 +21,7 @@ def slipped(ik, cal, legs, deg, q):
     """The encoders' reads (truth − delta on `legs`) and the gravity at the truth `q`."""
     d = np.zeros(6)
     d[list(legs)] = np.radians(deg)
-    return S.Obs(q - d, S._plate_vertical(ik, cal, q))
+    return S.Obs(q - d, imucal.plate_vertical(ik, cal.up, q))
 
 
 def find(ik, cal, legs, deg, rounds=S.ROUNDS):
@@ -119,7 +119,7 @@ def spun(ik, obs_true_q, obs):
     """`obs` with the gyro's hop between consecutive poses: the rotation of the plate's TRUE poses `obs_true_q` (noise-free)."""
     out = [obs[0]]
     for i in range(1, len(obs)):
-        out.append(S.Obs(obs[i].q, obs[i].g, S._attitude(ik, obs_true_q[i - 1]).T @ S._attitude(ik, obs_true_q[i])))
+        out.append(S.Obs(obs[i].q, obs[i].g, imucal.attitude(ik, obs_true_q[i - 1]).T @ imucal.attitude(ik, obs_true_q[i])))
     return out
 
 
@@ -144,7 +144,7 @@ def test_a_hop_that_is_not_the_plates_moves_the_hypotheses_away_from_the_truth(s
     legs, deg = (2,), [20.0]
     q1 = np.radians([8.0, -12.0, 15.0, 6.0, -9.0, 11.0])
     obs = [slipped(ik, cal, legs, deg, q) for q in (HOME, q1)]
-    wrong = S.Obs(obs[1].q, obs[1].g, S._attitude(ik, HOME).T @ S._attitude(ik, q1 + np.radians(4.0)))  # (a gyro that read 4° of crank too much)
+    wrong = S.Obs(obs[1].q, obs[1].g, imucal.attitude(ik, HOME).T @ imucal.attitude(ik, q1 + np.radians(4.0)))  # (a gyro that read 4° of crank too much)
     good = S.solve(ik, cal, spun(ik, [HOME, q1], obs)).best
     bad = S.solve(ik, cal, [obs[0], wrong]).best
     assert good is not None and good.spin_chi < 1.0

@@ -163,15 +163,11 @@ def _frame(axes: Axes) -> tuple[np.ndarray, np.ndarray]:
 
 def tilt(ik, q: np.ndarray, axes: Axes, f: np.ndarray) -> float:
     """deg between the vertical the FK of `q` (crank rad, calibrated) puts in the sensor's frame and the IMU's `f`; inf: no pose closes."""
-    from scipy.spatial.transform import Rotation  # lazy: scipy
-
+    A, up = _frame(axes)
     try:
-        pose = ik.forward(q, np.zeros(6))
+        return imucal.angle_deg(imucal.plate_vertical(ik, up, q), A @ f)
     except ValueError:
         return math.inf
-    R = Rotation.from_euler("ZYX", pose[[5, 4, 3]], degrees=True).as_matrix()
-    A, up = _frame(axes)
-    return float(np.degrees(np.arccos(np.clip((R.T @ up) @ A @ f, -1.0, 1.0))))
 
 
 def fits(ik, q: np.ndarray, legs: list[int], axes: Axes, f: np.ndarray) -> list[tuple[float, tuple[int, ...]]]:
@@ -211,12 +207,8 @@ def choose(ik, q: np.ndarray, legs: list[int], axes: Axes, f: np.ndarray) -> tup
 
 def vertical(ik, q: np.ndarray, axes: Axes, guess=None) -> np.ndarray:
     """The unit vertical the FK of `q` puts in the sensor's frame (what the IMU reads at rest). ValueError: no pose closes."""
-    from scipy.spatial.transform import Rotation  # lazy: scipy
-
-    pose = ik.forward(q, np.zeros(6) if guess is None else guess)
-    R = Rotation.from_euler("ZYX", pose[[5, 4, 3]], degrees=True).as_matrix()
     A, up = _frame(axes)
-    return A.T @ (R.T @ up)
+    return A.T @ imucal.plate_vertical(ik, up, q, guess)
 
 
 def candidates(table: list[tuple[float, tuple[int, ...]]]) -> list[tuple[int, ...]]:
@@ -245,7 +237,9 @@ def change(ik, q: np.ndarray, leg: int, d: int, axes: Axes) -> np.ndarray:
 
 
 def plan(ik, q: np.ndarray, legs: list[int], cands: list[tuple[int, ...]], axes: Axes) -> list[tuple[int, int]]:
-    """The probes: for each doubted leg the direction (±1) whose path closes for every choice and whose predicted changes are furthest
+    """The zero.apply imu probe planner, the owner of probes that tell apart whole-turn choices (host/calrun/slipsolve.py `plan_probe` is the other,
+    for slip hypotheses: continuous offsets, a six-leg random relative move; they share the FK/vertical in host/cal/imucal.py, #536).
+    The probes: for each doubted leg the direction (±1) whose path closes for every choice and whose predicted changes are furthest
     apart (the closest two choices' distance); a leg with no such direction is left out. Refused when none is left."""
     out = []
     for leg in legs:

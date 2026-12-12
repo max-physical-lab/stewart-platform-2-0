@@ -54,6 +54,26 @@ def ideal(rig: dict | None = None) -> Cal:
     return Cal(IM.sensor_axes(rig), np.ones(3), np.zeros(3), np.zeros(2))
 
 
+def attitude(ik, q, guess=None) -> np.ndarray:
+    """The plate's rotation matrix (plate to base) the FK of the crank angles `q` (rad, calibrated) gives. ValueError: no pose closes. The one place
+    the reads become an attitude for the IMU's checks (host/calrun/slipsolve.py, imuturn.py; imusearch.py is the same in a compiled loop)."""
+    from scipy.spatial.transform import Rotation  # lazy: scipy
+
+    pose = ik.forward(np.asarray(q, float), np.zeros(6) if guess is None else guess)
+    return Rotation.from_euler("ZYX", pose[[5, 4, 3]], degrees=True).as_matrix()
+
+
+def plate_vertical(ik, up, q, guess=None) -> np.ndarray:
+    """The unit vertical (`up`: the true one in the base's frame, `Cal.up`, or `EZ` for a level base) the FK of `q` puts in the plate's frame.
+    ValueError: no pose closes."""
+    return attitude(ik, q, guess).T @ up
+
+
+def angle_deg(a, b) -> float:
+    """deg between two unit vectors."""
+    return float(np.degrees(np.arccos(np.clip(np.asarray(a) @ np.asarray(b), -1.0, 1.0))))
+
+
 def of(doc: dict, rig: dict | None = None) -> Cal:
     """The stored calibration of the calibration file `doc`, else `ideal`."""
     s = doc.get(KEY)

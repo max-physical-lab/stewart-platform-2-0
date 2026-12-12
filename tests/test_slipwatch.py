@@ -34,7 +34,7 @@ def watcher(monkeypatch, tmp_path, rig, q, g, mode="idle", fault="", streaming=F
 
 def sensor_g(rig, q):
     ik, cal = rig
-    return np.linalg.inv(cal.A) @ slipsolve._plate_vertical(ik, cal, q)  # what the sensor feels at the truth `q`
+    return np.linalg.inv(cal.A) @ imucal.plate_vertical(ik, cal.up, q)  # what the sensor feels at the truth `q`
 
 
 def test_the_streak_makes_a_slip_only_after_k_holds():
@@ -150,7 +150,7 @@ def test_the_sentinels_floor_for_a_one_leg_slip_rises_with_the_plates_tilt(rig, 
     pose[3] = tilt
     truth, ok = ik.reach(pose)
     assert ok.all()
-    g = slipsolve._plate_vertical(ik, cal, truth)  # (the plate-frame vertical: what `Obs.of` makes from the sensor's reading)
+    g = imucal.plate_vertical(ik, cal.up, truth)  # (the plate-frame vertical: what `Obs.of` makes from the sensor's reading)
     resid = []
     for leg in range(6):
         reads = truth.copy()
