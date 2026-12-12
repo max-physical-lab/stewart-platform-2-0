@@ -50,7 +50,9 @@ from source.closure import code_fingerprint, imports
 # not another model: VERSION kept, the table of 12:00 kept (it is judged fresh by its terms; the publish step says so)
 # 12-12 (#594): the emulator's `--powered` is the switch closed at boot (host/emu/board.py, World.settle_supply): the drives end as the old powered start left
 # them (fed, answering, disabled), the firmware is switched in every build. The delivery measurement's start is the same: VERSION kept
-PIN = (1, "67e1cefe10e4959c")
+# 12-12: the IMU identification (host/cal/imuid.py, imucal.section_of_identity, calreads.status's `imu`) joins the closure by import only: a delivery run reads no IMU
+# calibration and sends nothing different. VERSION kept
+PIN = (1, "d1ac0631bb3bc890")
 
 
 def test_the_delivery_measurement_is_versioned_with_the_code_it_runs():
