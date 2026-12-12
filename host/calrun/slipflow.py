@@ -88,15 +88,16 @@ def _drive(s, cal: imucal.Cal, first: tuple[slipsolve.Obs, imuturn.Rest], legs: 
     state = {"driving": False, "rest": rest0}
 
     def probe(move: np.ndarray) -> slipsolve.Obs:
-        if not state["driving"]:
-            state["driving"] = True  # (before the Enable: whatever comes on is stopped below, a wait that timed out included)
-            imuturn.probe_enable(s)
-            if not s.wait("on", 10.0):
-                raise Refused("zero.apply slip: the drives did not come on for the probe")
-            with s.runner.lock:
-                s.host.trim_frozen = True
         lines: list[str] = []
-        imuturn.step(s, move, voided, SETTLE_S, capture=lines)
+        with imuturn.listening(s, lines):  # (from before the first Enable: the plate settling onto the drives is part of the hop)
+            if not state["driving"]:
+                state["driving"] = True  # (before the Enable: whatever comes on is stopped below, a wait that timed out included)
+                imuturn.probe_enable(s)
+                if not s.wait("on", 10.0):
+                    raise Refused("zero.apply slip: the drives did not come on for the probe")
+                with s.runner.lock:
+                    s.host.trim_frozen = True
+            imuturn.step(s, move, voided, SETTLE_S)
         o, now = _observe(s, cal)
         hop = imuturn.spin(lines, state["rest"], now, cal)
         _hop_evidence(s, move, lines, state["rest"], now, hop)

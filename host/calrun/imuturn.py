@@ -345,20 +345,18 @@ def probe_enable(s) -> None:
             m.zeros_unverified = why
 
 
-def step(s, dq, voided: Callable[[], bool], settle: float = SETTLE_S, capture: list[str] | None = None) -> None:
+def step(s, dq, voided: Callable[[], bool], settle: float = SETTLE_S) -> None:
     """One Nudge of the cranks by `dq` (rad, six legs), run to rest (T from the peak acceleration the 8° in 1 s step was proven at: ACC_DEG_S2);
-    Refused if the session stopped driving (a Stop, the host's death, the drives not on) or the move closes on no pose. `capture`: the IMU's
-    sample lines from the move's start to its end plus the settle are appended to it (the gyro's hop, `spin`)."""
+    Refused if the session stopped driving (a Stop, the host's death, the drives not on) or the move closes on no pose."""
     if voided() or s.runner.failed is not None or s.machine.status().state != "on":
         raise Refused(f"zero.apply imu: the probe ended (a Stop, or the drives not on: {s.machine.status().state}; host: {s.runner.failed})")
     T = max(NUDGE_S, math.pi * math.sqrt(float(np.abs(np.degrees(dq)).max()) / (2 * ACC_DEG_S2)))
-    with _listening(s, capture):
-        try:
-            with s.runner.lock:
-                s.host.mode = Nudge(s.host.ik, s.host.q, dq, T, s.host.setpoint)
-        except ValueError as e:
-            raise Refused(f"zero.apply imu: the move {np.round(np.degrees(dq), 1).tolist()}° closes on no pose ({e})") from e
-        s.clock.sleep(T + settle)
+    try:
+        with s.runner.lock:
+            s.host.mode = Nudge(s.host.ik, s.host.q, dq, T, s.host.setpoint)
+    except ValueError as e:
+        raise Refused(f"zero.apply imu: the move {np.round(np.degrees(dq), 1).tolist()}° closes on no pose ({e})") from e
+    s.clock.sleep(T + settle)
     if voided() or s.runner.failed is not None:
         raise Refused(f"zero.apply imu: the probe ended (a Stop, or the host: {s.runner.failed})")
 
@@ -367,13 +365,11 @@ LISTEN_START_S = 2.0  # the longest the stream is waited for before the move goe
 
 
 @contextmanager
-def _listening(s, capture: list[str] | None) -> Iterator[None]:
-    """The IMU's stream listened to on the side for the body's duration, into `capture` (None: not at all). The stream is flowing before the body
-    starts: a move begun first was already 1–2 s along when the first line came (REAL 12-12: the live hop 1.1° short of FK, the recorded ones
-    within 0.4°). A listen ends on 50 ms of quiet, so it is asked again until the body ends: the samples it misses leave a hole `spin` measures."""
-    if capture is None:
-        yield
-        return
+def listening(s, capture: list[str]) -> Iterator[None]:
+    """The IMU's stream listened to on the side for the body's duration, into `capture` (the gyro's hop, `spin`). The stream is flowing before the
+    body starts: whatever the body does (the Enable, the move) is then inside the hop (REAL 12-12: a hop that began at the move, after the
+    Enable, read 1.1° short of FK; the 273 recorded ones were within 0.4°). A listen ends on 50 ms of quiet, so it is asked again until the
+    body ends: the samples it misses leave a hole `spin` measures."""
     done = threading.Event()
 
     def pump() -> None:
