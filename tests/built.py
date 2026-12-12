@@ -88,4 +88,10 @@ def servo() -> tuple[dict, dict]:
 
 
 def ball_lag_path() -> Path:
-    return _built("ball_lag.json")
+    """The built ball lag product: a test that runs Balance fails at once with the command, not at its own timeout on a hub that refuses."""
+    path = _built("ball_lag.json")
+    try:
+        assetsfresh.lag_check(path)
+    except RuntimeError as e:
+        pytest.fail(str(e))
+    return path

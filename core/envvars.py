@@ -33,7 +33,7 @@ REGISTRY: dict[str, str] = {
     "SP2_ESTIMATE_DIR": "the time-estimate history (runs/, junit/): default <main checkout>/design/out/estimates (tools/estimate_history.py)",
     "SP2_ESTIMATE_IN_TESTS": "1 lets a unit test record into its own tmp history (tools/estimate_history.py); otherwise a test's own runs are not history",
     "SP2_ESTIMATE_NO_PULL": "1 keeps the time estimate from pulling the other Mac's history in the background (unit tests set it) (tools/estimate_history.py)",
-    "SP2_FELIX_ASSETS": "ship skips the felix run's asset freshness check: the job rebuilds them (tools/felix-run.sh)",
+    "SP2_FELIX_ASSETS": "ship: a felix run gets its own copy of this checkout's web/assets and cad/out instead of links to felix main's, for a job that rewrites them (tools/felix-run.sh)",
     "SP2_FELIX_HEARTBEAT_S": "seconds between the heartbeats of a live felix run (default 600) (tools/felix-run.sh)",
     "SP2_FELIX_SYNC_S": "time bound in seconds for the felix venv's uv sync (default 900) (tools/felix-venv.sh)",
     "SP2_IDENTIFIED": "identified legs file the simulated machine is built on (default <state>/identified.json) (core/paths.py)",

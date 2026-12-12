@@ -57,7 +57,7 @@ felix（M3 Air 常駐機，8 核 16 GB，`chenliangyu@100.118.39.104`）跑自�
 
 ## 雲端節點（jobdesk 自動開關，2026-12-13）
 
-佇列吃緊時 jobdesk 自己開 AWS spot 節點、建好環境（本 repo 的 `.jobdesk.toml` `[run] ready` 過了才派工）、閒置即關；`[run] shippable` 不過（建置產物過期）的 checkout 不為它開機。查狀態與花費：`jobdesk cloud status`；機制與花費守門在 jobdesk repo 的 `cloud.py`。下一節的 AWS Batch 是另一條手動路徑。
+佇列吃緊時 jobdesk 自己開 AWS spot 節點、建好環境（本 repo 的 `.jobdesk.toml` `[run] ready` 過了才派工）、閒置即關；建置產物過期的 checkout 一樣開機，由讀它的一方拒絕並說出重建指令（`tests/built.py`）。查狀態與花費：`jobdesk cloud status`；機制與花費守門在 jobdesk repo 的 `cloud.py`。下一節的 AWS Batch 是另一條手動路徑。
 
 ## 雲端（手動層，2026-12-02）
 

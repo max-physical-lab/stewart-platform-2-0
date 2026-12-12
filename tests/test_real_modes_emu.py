@@ -6,11 +6,19 @@ import json
 import threading
 from typing import Any, cast
 
+import pytest
+
 from host.served import realmodes
 from host.safety.ladder import Ladder
 from host.session import automodes, modegate
 from host.session.host import Hold
+from tests import built
 from tests.realws import emu_server, enable_on, next_msg, run, until
+
+
+@pytest.fixture(autouse=True)
+def _fresh_ball_lag():
+    built.ball_lag_path()  # Balance is refused without it: every trial here would wait out its own timeout
 
 
 async def _leader(c, hub):
