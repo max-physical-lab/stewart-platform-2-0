@@ -58,7 +58,9 @@ from source.closure import code_fingerprint, imports
 # 12-12 (#615, #616): renames of private names to public ones and attributes read directly (World._emit -> emit, host._trim_* -> trim_*, CMachine.link, claim_info on a hub with no session): no delivery rule or timing changed. VERSION kept
 # 12-12 (#626, #628, #629): the `lost` text names the legs with no read (host/session/host.py), the power rules gain `next_steps`, a restore adjusts the zeros marker: no delivery rule or timing changed. VERSION kept
 # 12-12 (hub startup): TORQUE_SHARE moved to host/base/rigdata.py, imudyn imports scipy.signal lazily: no delivery rule or timing changed. VERSION kept
-PIN = (1, "e46eb645777fdba5")
+# 12-13: the crank rest is read from cad/hardware.json (host/base/rigdata.py REST_DEG, still 16), the rig kinds have one owner there, the ball world records why the
+# ball left (plant/ballworld.py `gone`), a deploy re-fits the ball lag (source/assetsfresh.py): a delivery run places no ball and sends nothing different. VERSION kept
+PIN = (1, "48466c301dff01f2")
 
 
 def test_the_delivery_measurement_is_versioned_with_the_code_it_runs():
