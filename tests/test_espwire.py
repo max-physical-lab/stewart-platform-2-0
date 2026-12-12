@@ -223,7 +223,8 @@ def test_the_sensor_is_the_model_the_calibration_fits(quiet):
 
 def test_imu_avg_and_the_accelerometer_filter_answer_as_the_firmware_does(quiet):
     """firmware/esp32c3-link/src/imu.cpp: `imu avg <n>` (1-16, and rate x n at most 1000 reads a second), `imu cfg` with a fourth word (the
-    accelerometer's filter 0-7) adds ` adlpf=` to its answer, an unset filter leaves the answer as before, `imu 0` puts the average back to 1."""
+    accelerometer's filter 0-7) adds ` adlpf=` to its answer, an unset filter leaves the answer as before, `imu 0` puts the average back to the
+    default 5 (so a stream is 200 lines/s at most unless `imu avg 1` says every read is a line)."""
     _, w = moving(lambda t: [0, 0, 0, 0, 0, 0])
     assert w.answer("imu cfg 1 1 3") == "ok imu accel=4g gyro=500dps dlpf=3"  # (the three-word form: unchanged)
     assert w.answer("imu cfg 1 1 3 4") == "ok imu accel=4g gyro=500dps dlpf=3 adlpf=4"
@@ -233,4 +234,5 @@ def test_imu_avg_and_the_accelerometer_filter_answer_as_the_firmware_does(quiet)
     assert w.answer("imu avg 6").startswith("? imu avg")  # (1200 reads a second)
     assert w.answer("imu avg 0").startswith("? imu avg") and w.answer("imu avg 17").startswith("? imu avg")
     assert w.answer("imu 500") == "ok imu rate=200"  # (clamped to the reads a second the sensor gives)
-    assert w.answer("imu 0") == "ok imu rate=0" and w.answer("imu 500") == "ok imu rate=500"  # (the stop put the average back to 1)
+    assert w.answer("imu 0") == "ok imu rate=0" and w.answer("imu 500") == "ok imu rate=200"  # (the stop put the average back to the default 5)
+    assert w.answer("imu avg 1") == "ok imu avg=1" and w.answer("imu 500") == "ok imu rate=500"

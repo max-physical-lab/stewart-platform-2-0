@@ -21,6 +21,7 @@ from host.sense import imumount as IM
 HEARTBEAT_HZ = 50  # the ESP's `$ESP` lines (main.cpp)
 RATE_MAX = 1000  # imu.cpp RATE_MAX
 AVG_MAX = 16  # imu.cpp AVG_MAX
+AVG_DEFAULT = 5  # imu.cpp AVG_DEFAULT
 NOISE_G, NOISE_RAD = 0.002, math.radians(0.02)  # per sample, 1 σ: the 12-04 holds' at-rest spread (0.014 °/s gyro, ~2 mg accel)
 TEMP_C = 30.0
 EZ = np.array([0.0, 0.0, 1.0])
@@ -54,7 +55,7 @@ class EspWire:
         self.axes = IM.sensor_axes() if axes is None else axes
         self.r = IM.lever() if lever is None else np.asarray(lever, float)  # mm: the IMU's place on the plate (the rig's imu section)
         self.cfg, self.rate, self.seq = IM.Range(), 0, 0
-        self.avg, self.adlpf = 1, None  # imu avg <n>, imu cfg's accelerometer filter (None: not set)
+        self.avg, self.adlpf = AVG_DEFAULT, None  # imu avg <n>, imu cfg's accelerometer filter (None: not set)
         self.rx = bytearray()
         self.next_beat = self.next_sample = 0.0
         self.track: list[tuple[float, np.ndarray, Rotation]] = []  # the IMU's place (mm) and the plate's attitude at the last four samples (t s), oldest first
@@ -122,7 +123,7 @@ class EspWire:
     def _rate(self, hz: int) -> str:
         self.rate, self.next_sample, self.track = min(hz, RATE_MAX // self.avg), self.t, []
         if hz == 0:
-            self.avg = 1  # (imu.cpp imu_stop: the average is a stream's property)
+            self.avg = AVG_DEFAULT  # (imu.cpp imu_stop: the average is a stream's property)
         return f"ok imu rate={self.rate}"
 
     @staticmethod
