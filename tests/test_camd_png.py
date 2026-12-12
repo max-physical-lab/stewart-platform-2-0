@@ -44,7 +44,7 @@ def test_each_saved_image_is_the_frame_the_detector_saw_bit_for_bit(tmp_path):
         frames = [render(t, K, DIST, *_view(t, *v), seed=i) for i, v in enumerate([(0, 0, 0, 140), (6, -4, 20, 125), (-10, 8, -15, 160)])]
         for i, img in enumerate(frames):
             ids, px = detect(t, img, d.det)
-            d._log(img, 100.0 + i, ids, px)  # plate mode: one image a second apart
+            d.log_frame(img, 100.0 + i, ids, px)  # plate mode: one image a second apart
         assert holds_within(lambda: len(list(out.glob("*.png"))) == len(frames), 10.0)
         rows = [json.loads(ln) for ln in fh.getvalue().splitlines()]
         assert d.png_dropped == 0 and d.png_failed == 0
@@ -76,10 +76,10 @@ def test_a_full_queue_drops_the_image_counted_and_the_row_says_no_image(tmp_path
     try:
         out, fh = _recording(d, tmp_path)
         frame = np.zeros((960, 1280), np.uint8)
-        d._log(frame, 100.0, np.zeros(0, int), np.zeros((0, 2)))
+        d.log_frame(frame, 100.0, np.zeros(0, int), np.zeros((0, 2)))
         assert holds_within(lambda: d.png_q.empty(), 5.0)  # the writer took it: it is in the held write, the queue is empty
         for i in range(1, camd.PNG_QUEUE + 4):  # PNG_QUEUE queued, 3 more than that
-            d._log(frame, 100.0 + i, np.zeros(0, int), np.zeros((0, 2)))
+            d.log_frame(frame, 100.0 + i, np.zeros(0, int), np.zeros((0, 2)))
         rows = [json.loads(ln) for ln in fh.getvalue().splitlines()]
         assert len(rows) == camd.PNG_QUEUE + 4
         assert d.png_dropped == 3 and sum(r["img"] is None for r in rows) == 3

@@ -78,7 +78,7 @@ def gray(img: np.ndarray) -> np.ndarray:
 
 
 @contextlib.contextmanager
-def _stderr_quiet():
+def stderr_quiet():
     """fd 2 to /dev/null for the block: OpenCV prints its failed-open lines to the C-level stderr, which redirect_stderr does not reach."""
     sys.stderr.flush()
     saved = os.dup(2)
@@ -94,7 +94,7 @@ def _stderr_quiet():
 def open_camera_quiet(exposure_ms: float | None, fps: float = 30.0) -> UsbSource:
     """open_camera with OpenCV's per-try stderr lines silenced: a camera that is not there is retried every CAMERA_RETRY_S, and the
     reasons are said once, by wait_for_camera (the CameraError text)."""
-    with _stderr_quiet():
+    with stderr_quiet():
         return open_camera(exposure_ms, fps)
 
 
@@ -145,7 +145,7 @@ def _sha() -> str | None:
 class Camd:
     def __init__(self, open_src: Callable[[str], Source], target: Target, max_fps: float = MAX_FPS, profile: str = "board"):
         self.open_src, self.target, self.period, self.profile = open_src, target, 1.0 / max_fps, profile
-        self.det = detector(target)  # the board head's detector: used by _work only
+        self.det = detector(target)  # the board head's detector: used by work only
         self.snap_det, self.snap_lock = detector(target), threading.Lock()  # snap() has its own: never shared with the head
         self.lock = threading.Lock()  # guards everything below that is written by more than one thread
         self.src = open_src(profile)
@@ -169,7 +169,7 @@ class Camd:
         threading.Thread(target=self._png_writer, daemon=True, name="png").start()
         self.board_tap = self.tap()
         self._start_grab()
-        threading.Thread(target=self._work, args=(self.board_tap,), daemon=True, name="work").start()
+        threading.Thread(target=self.work, args=(self.board_tap,), daemon=True, name="work").start()
 
     def tap(self) -> TapSource:
         t = TapSource(self.src.info)
@@ -229,7 +229,7 @@ class Camd:
         for t in taps:
             t.close()
 
-    def _work(self, tap: TapSource) -> None:
+    def work(self, tap: TapSource) -> None:
         due = last = -math.inf
         while (g := tap.read()) is not None:
             now = time.monotonic()
@@ -250,7 +250,7 @@ class Camd:
                     self.seq += 1
                     self.dets.append({"seq": self.seq, "mono": g.t_recv, "wall": time.time() - (time.monotonic() - g.t_recv), "ids": ids, "px": px})
                     self.cv.notify_all()
-                self._log(img, g.t_recv, ids, px)
+                self.log_frame(img, g.t_recv, ids, px)
             except Exception:  # noqa: BLE001 a detector exception is counted; the head carries on
                 with self.lock:
                     self.errors += 1
@@ -268,7 +268,7 @@ class Camd:
                 with self.lock:
                     self.png_failed += 1
 
-    def _log(self, img: np.ndarray, t: float, ids: np.ndarray, px: np.ndarray) -> None:
+    def log_frame(self, img: np.ndarray, t: float, ids: np.ndarray, px: np.ndarray) -> None:
         with self.lock:
             r = self.rec
         if r is None:

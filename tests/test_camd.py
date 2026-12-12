@@ -107,7 +107,7 @@ def test_record_seconds_bounded(out):
 def test_rows_carry_mono_and_no_legs_state(out):
     d = camd.Camd(lambda p: FakeSrc(), Target())
     d.record("rows", "plate", 60)
-    d._log(np.zeros((960, 1280), np.uint8), 1.0, np.array([3, 4]), np.array([[1.0, 2.0], [3.0, 4.0]]))
+    d.log_frame(np.zeros((960, 1280), np.uint8), 1.0, np.array([3, 4]), np.array([[1.0, 2.0], [3.0, 4.0]]))
     d.stop()
     row = json.loads((out / "rows" / "rows.jsonl").read_text())
     assert "theta" not in row and row["mono"] == 1.0 and row["ids"] == [3, 4] and "wall" in row
@@ -313,7 +313,7 @@ def _detections_on_a_fake_clock(monkeypatch, cam_fps: int, max_fps: float, asks:
                 d.detections(d.seq, 0.0)
             return Grab(img, clock.now, None, self.k)
 
-    d._work(Camera())
+    d.work(Camera())
     d.src.close()
     return d.seq
 

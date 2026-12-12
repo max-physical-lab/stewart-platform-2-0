@@ -98,7 +98,7 @@ def test_camd_logs_rows_and_never_overwrites(tmp_path, monkeypatch):
     assert d.record("r1", "plate", 60)["ok"]
     with pytest.raises(camd.Busy):
         d.record("r2", "plate", 60)  # one at a time
-    d._log(np.zeros((960, 1280), np.uint8), 1.0, np.array([3, 4]), np.array([[1.0, 2.0], [3.0, 4.0]]))
+    d.log_frame(np.zeros((960, 1280), np.uint8), 1.0, np.array([3, 4]), np.array([[1.0, 2.0], [3.0, 4.0]]))
     assert d.stop()["ok"]
     row = json.loads((tmp_path / "board/r1/rows.jsonl").read_text())
     assert "theta" not in row and row["ids"] == [3, 4] and row["img"] == "000000.png" and "wall" in row

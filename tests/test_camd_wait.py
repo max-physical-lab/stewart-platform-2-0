@@ -49,7 +49,7 @@ def test_a_camera_that_dies_logs_its_reason_as_the_fatal_line_the_crash_report_q
 
 
 def test_the_failed_open_lines_of_opencv_do_not_reach_stderr_and_the_rest_does(capfd):
-    with camd._stderr_quiet():
+    with camd.stderr_quiet():
         os.write(2, b"OpenCV: camera failed to properly initialize!\n")
     os.write(2, b"after\n")
     assert capfd.readouterr().err == "after\n"
