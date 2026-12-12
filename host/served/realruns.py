@@ -1,7 +1,8 @@
 """The `runs` verb: the recorded runs' catalogue on the served machine (`{type: runs, action: list|delete}`). `list` is told to the asking page
 (`{type: runs, to, runs, routines}`: the routines' catalogue rides with it, host/served/routinebook.py); `delete` moves a bundle to the trash (host/served/runbundle.py: nothing is unlinked), has the replay page's list made again in
 the run-files child (hwc parses every document of the folder: not on this thread) and tells every page the new catalogue. A run being recorded or written
-is refused."""
+is refused.
+A delete asked with an `id` (host.client) is also answered to that page, `{type: runs, to, id, ok, data: {name}, runs, routines}`."""
 
 from __future__ import annotations
 
@@ -14,11 +15,13 @@ def verb(live, page, msg: dict) -> None:
     if msg.get("action") == "list":
         live._out(routinebook.message(page, msg.get("id") if isinstance(msg.get("id"), str) else None))
     else:  # (the verb table has these two rows)
-        delete(live, msg.get("name"))
+        delete(live, page, msg)
 
 
-def delete(live, name) -> None:
+def delete(live, page, msg: dict) -> None:
     from . import realrecord  # lazy: the run-files child's worker
+
+    name = msg.get("name")
 
     if not isinstance(name, str) or not paths.RECORD_NAME.fullmatch(name):
         raise ValueError(f"runs delete: name {name!r}: a recording's name (letters, digits, '_', '.', '-')")
@@ -28,6 +31,9 @@ def delete(live, name) -> None:
         runbundle.trash(name)
     except (FileNotFoundError, OSError) as e:
         raise ValueError(f"runs delete: {e}") from e
+    # (the asking command's own answer, at once: the move is the delete; the run-files child may be busy writing a recording for longer than its ask waits)
+    if isinstance(mid := msg.get("id"), str):
+        live._out({**routinebook.message(page, mid), "data": {"name": name}})
 
     def told(f) -> None:
         err = f.exception()

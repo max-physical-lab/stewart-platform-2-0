@@ -168,6 +168,13 @@ def test_the_runs_verbs_list_and_delete_through_the_hub_and_refuse_what_is_being
             got = await next_msg(ws, "runs", timeout=120)
             assert got["deleted"] == "a" and [r["name"] for r in got["runs"]] == ["b"]
             assert not (tapes / "a.tape.jsonl.gz").exists() and list((tmp_path / "trash").glob("*-a"))  # moved, not unlinked
-            await ws.close()
+            await ws.close()  # (the lease goes with its page)
+            await until(lambda: hub.lease.holder is None)
+            cl = await off_loop(hc.Client, client_url(c))  # the command line's ask (#739: the broadcast alone left it to time out)
+            try:
+                await off_loop(cl.claim)
+                assert await off_loop(cl.ask, {"type": "runs", "action": "delete", "name": "b"}) == {"name": "b"}
+            finally:
+                await off_loop(cl.close)
 
     run(go(), 300)
