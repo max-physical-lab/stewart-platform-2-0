@@ -9,7 +9,7 @@ import pytest
 
 from hw.ball import BALLS
 from plant.plant import Plant
-from plant.rolling import SLIDING, STATE, STUCK
+from plant.rolling import AX, AY, SLIDING, STATE, STUCK
 from tests.helpers import bits
 
 pytestmark = pytest.mark.usefixtures("single_rate")  # the Python plant's bits (tests/conftest.py)
@@ -90,3 +90,13 @@ def test_parking_the_ball_forgets_where_it_stuck():
     assert p.hits[STATE] == STUCK
     p.park_ball()
     assert p.hits[STATE] == 0
+
+
+def test_a_ball_that_leaves_the_plate_forgets_where_it_stuck():
+    """The off-plate branch of rolling.apply (the header: "the anchor is forgotten"), not park_ball's reset (#744)."""
+    p = resting()
+    assert p.hits[STATE] == STUCK
+    p.release_ball((0.0, 0.0, 600.0), (0.0, 0.0, 0.0))  # (in the air above the plate)
+    p.hits[STATE], p.hits[AX], p.hits[AY] = STUCK, 0.0, 0.0  # (its old anchor, as if the release had not cleared it)
+    p.advance(p.t + 0.01)
+    assert p.hits[STATE] == 0.0

@@ -345,6 +345,9 @@ def test_a_write_that_leaves_the_reads_keeps_their_verdict(tmp_path, monkeypatch
     assert doc["zeros"] == verdict
     zerocheck.after_restore({"turns": [1, -1, -1, -1, -1, -1], "zero": [0.1] * 6}, doc)
     assert doc["zeros"]["safe"] is False and doc["zeros"]["checked"] is False and "legs" not in doc["zeros"]
+    other = {"rev": 5, "turns": [-1] * 6, "zero": [0.1] * 6, "zeros": dict(verdict)}  # (the same whole turns, other zeros: #743)
+    zerocheck.after_restore({"turns": [-1] * 6, "zero": [0.1, 0.1, 0.1, 0.1, 0.1, 0.4]}, other)
+    assert other["zeros"]["safe"] is False and other["zeros"]["checked"] is False and "legs" not in other["zeros"]
     s, path = rezero_once(tmp_path, monkeypatch)
     try:
         assert _run(monkeypatch, s, _still(s, OFF_HOME_CORRECT, OFF_HOME, later_deg=5.0))["ok"]

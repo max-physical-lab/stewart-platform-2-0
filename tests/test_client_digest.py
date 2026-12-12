@@ -9,7 +9,8 @@ import pytest
 from host.client import cli, envelope
 from host.base.refused import Refused
 from host.client.api import Client
-from host.client.digest import digest
+from host.client.digest import STOPPED, digest
+from host.safety.boardstate import STATES
 from space.scene import home_pose
 
 
@@ -151,6 +152,26 @@ def test_drives_are_said_only_when_they_differ_and_what_holds_or_blocks_is_said_
     assert "zeros" not in digest(_frame(zeros={"unverified": False, "reason": None}))
 
 
+def test_a_digest_carries_a_stream_limit_and_what_the_drives_wait_for_only_while_they_hold():
+    assert digest(_frame(limit="the stream's budget at z 120"))["limit"] == "the stream's budget at z 120"
+    waiting = _frame()
+    waiting["host"]["power"] = {**waiting["host"]["power"], "waiting": "legs [2] have not answered"}
+    assert digest(waiting)["waiting"] == "legs [2] have not answered"
+    quiet = digest(_frame())
+    assert "limit" not in quiet and "waiting" not in quiet
+
+
+def test_a_stopped_or_tripped_machine_says_what_that_is_and_the_way_on():
+    """(#744: this test was deleted by 16d7ccefd without a word, and nothing else read the line an agent gets at a stop.) The stopped text names the
+    agent's verbs (`power enable`, `power release`), the page's words for the same state are host/safety/boardstate.py's."""
+    assert "stopped" not in digest({**_frame(), "board": {"state": "on", "why": None, "legs": []}})
+    stopped = digest({**_frame(), "board": {"state": "stopped", "why": None, "legs": []}})["stopped"]
+    assert stopped == STOPPED and "braked and holding" in stopped and "power enable" in stopped and "power release" in stopped
+    assert digest({**_frame(), "board": {"state": "tripped", "why": "acceleration cap at leg 2"}})["stopped"] == "acceleration cap at leg 2"
+    said = digest({**_frame(), "board": {"state": "tripped", "why": None}})["stopped"]
+    assert STATES["tripped"]["means"] in said and STATES["tripped"]["next"] in said  # (no reason given: what a trip is and the way on)
+
+
 class _Seen(_Moved):
     """_Moved whose host block has more (a limit, a stream) and whose waits answer what the frame shows."""
 
@@ -177,6 +198,22 @@ class _Seen(_Moved):
 def test_a_move_that_stops_short_names_the_first_of_lost_cancelled_limit_then_the_power_state(extra, state, why):
     m = _Seen([0, 0, 7.0, 0, 0, 0], extra=extra, state=state)
     assert m.finish_move({"T": 1.0}, [0, 0, 10, 0, 0, 0], t_cmd=4.5)["why"] == why
+
+
+def test_a_stream_waits_to_see_the_filter_move_then_for_it_to_stop():
+    """The two predicates follow_stream hands arrival(): began (the stream is moving) and ended (it is there and not moving)."""
+    seen: list = []
+
+    class Rec(_Seen):
+        def wait_for(self, pred, timeout=20.0):
+            seen.append(pred)
+            return True
+
+    Rec([0, 0, 10.0, 0, 0, 0], extra={"stream": {"moving": False}}).follow_stream([0, 0, 10, 0, 0, 0], timeout=0.1, t_cmd=4.5)
+    began, ended = seen[:2]
+    on, off, none = ({"host": {"stream": s}} for s in ({"moving": True}, {"moving": False}, None))
+    assert began(on) is True and began(off) is False and began(none) is False
+    assert ended(on) is False and ended(off) is True and ended(none) is False
 
 
 def test_a_stream_is_done_when_its_filter_has_stopped_and_a_moving_one_has_not_ended():
