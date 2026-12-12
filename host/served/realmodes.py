@@ -106,7 +106,10 @@ def start(live, page, msg: dict) -> None:
 
     rec = (
         realrecord.ServedRecording(
-            p.request.record, f"trial {p.request.mode}", {"mode": p.request.mode, "stage": p.stage, "scale": p.scale, "machine": str(live.spec)}
+            p.request.record,
+            f"trial {p.request.mode}",
+            {"mode": p.request.mode, "stage": p.stage, "scale": p.scale, "machine": str(live.spec)},
+            video_s=min(p.request.secs + 30.0, 600.0),  # a trial is filmed: the trial and a margin (camd ends a video at 600 s at most)
         )
         if p.request.record is not None
         else None
@@ -213,7 +216,8 @@ def finish_trial(live, tr, mt, ended: str, sig: str, kind: str, overrun: float, 
     except Exception as e:  # noqa: BLE001 an evidence that is not saved (a full disk) is said to the page, never lost in silence (round 7)
         ev = None
         live._out({"type": "error", "message": f"trial {tr.record or tr.mode}: its evidence was not saved ({type(e).__name__}: {e})"})
-    live._out({"type": "trial", "stage": tr.stage, "mode": tr.mode, "ended": ended, "ok": bool(ev and ev.ok), "run": tr.record})
+    checks = [] if ev is None else ev.checks
+    live._out({"type": "trial", "stage": tr.stage, "mode": tr.mode, "ended": ended, "ok": bool(ev and ev.ok), "run": tr.record, "checks": checks})
     if ht is not None and trial_done:  # the level hold's file, as ident/step_level.py reads it (calrecord.runs_dir)
         try:
             t_release = ht.release_time()  # the proposed release (host/session/holdtap.py); the trial's start when none is seen

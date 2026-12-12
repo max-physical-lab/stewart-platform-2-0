@@ -348,9 +348,12 @@ class Camd:
         self.video = Video(self, d, seconds)
         return {"ok": True, "msg": f"recording {d} for {seconds:g} s (video)"}
 
-    def stop(self) -> dict:
+    def stop(self, mode: str | None = None) -> dict:
+        """Ends the board recording and the video; mode "video": the video only."""
         video, self.video = self.video, None
         said = video.stop() if video else None
+        if mode == "video":
+            return {"ok": True, "msg": said or "no video"}
         with self.lock:
             r, self.rec = self.rec, None
         if r is None:

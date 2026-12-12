@@ -20,6 +20,7 @@
 7. **STEP 與生成物不准手改**：`cad/*.step` 只能由使用者從 Shapr3D 重匯（`simplified`、`arm`、`full_gearbox`；`608zz` 是供應商模型）；`web/assets/` 是 build 產物；幾何數字只取自 `rig.json`，JS 不寫死。
 8. **分階段 commit，每次 commit／合併立刻 `git push`**：可在分支或 worktree 上做（新 worktree 從 origin/main 切）；做完併進 main、push，再刪掉分支與 worktree（本機與遠端），main 是唯一長存的分支，oscar、felix、GitHub 保持同步（使用者 2026-11-30 要的是這個終態，不是禁止開分支）。共用 checkout 時用 `git commit --only -- <paths>`。**先整合、部署，再測試（使用者 2026-12-07）**：唯一的閘是 `npm run lint`（ruff 等靜態檢查）；過了就合併、push、部署，`npm run test:changed`、CI 與 review 在後面跑，找到的問題整理後往前修，不擋合併與部署，需要人或執行期狀態的閘一律視為 bug 拿掉（[細節](docs/workflow.md#推送閘claudemd-規則-8)；新命中修掉，不塞 baseline；檢查器誤報才用帶理由的 `# noqa`／`# pyright: ignore`；所有 .py 檔都要通過 `ruff format --check`（lint 查整個 repo，2026-12-07 已整個 repo 格式化一次；line-length 160 見 pyproject.toml、ADR-0017；#158））；行為不變的改寫另比軌跡雜湊；review（`phased`）在合併後背景跑，問題往前修，不回滾、不阻塞；不跑全套 `npm test`（除非使用者要求）。
 9. **數據說話**：結論附量測值或渲染圖；不確定就說不確定。
+10. **pose 控制只有三類入口**：即時（`stream`、`balance`）、`move`（含 `park`）、`script`（先編譯軌跡）。要讓機器動的新功能接到這三類的動詞上；不自寫驅動腳本、不直接改 `host.mode`。安裝點清單與唯一例外的理由在 `tests/test_one_implementation.py` `MOTION_INSTALLS`，守門會擋新繞道。
 
 ## 日常流程
 
@@ -32,6 +33,8 @@
 | `npm run lint`、`npm run test:changed` | lint 是唯一的閘；test:changed 在合併、部署後跑（規則 8）；`npm test` 全套不跑 |
 | `npm run serve [-- --machine emu\|real:<dev>]` | `host.server`：唯一擁有機器的行程（預設 emu）；頁面要先 `claim` 租約 |
 | `uv run python -m host.client [--hub dev\|sim\|real\|emu:<port>\|URL] <動詞>` | 腳本、代理與實機 bring-up 的客戶端（[bringup §1.2](docs/bringup.md)）；`verbs` 列出全部動詞（由 `host/contract/verbtable.py` 產生） |
+| `host.client --hub real power enable` → `mode balance --secs N --record NAME` → `park` | 一次實機平衡試驗：client 持租約到結束並印判定與檢查值；試驗自動錄影（`~/sp2-state/board/NAME/`）。不另寫 trial 腳本 |
+| `uv run python -m bench.ballrun NAME -o DIR` | 事後分析：球到中心距離、每次擾動與回正、偵測跳點、圖、逐幀標註影片（影片與 tape 由資料自動對時） |
 
 其餘指令（servo、delivery、balance 驗證、錄製、頂板圖、單跑 node 測試）與旗標：[`docs/workflow.md`](docs/workflow.md)。
 

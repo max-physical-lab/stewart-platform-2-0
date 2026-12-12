@@ -68,6 +68,7 @@ class Client:
         self._refused: list[dict] = []
         self.recorded: list[dict] = []  # the server's `recorded` messages: a recording written
         self.planned: list[dict] = []  # the server's `planned` messages: a move's plan (move's answer)
+        self.trials: list[dict] = []  # the server's `trial` messages: a timed trial's end and its evidence
         self.ready_doc: dict | None = None  # the latest `readiness` message (host/session/modegate.py)
         self.answers: dict[str, dict] = {}  # a verb's own reply by the id it was sent with (cal.*, calrun.*: host/calrun/calreads.py answer)
         self.stirred = (
@@ -128,6 +129,8 @@ class Client:
                 self._refused.append(m)
             elif kind == "recorded":
                 self.recorded.append(m)
+            elif kind == "trial":  # a timed trial's end: its verdict and checks
+                self.trials.append(m)
             elif kind == "planned":
                 self.planned.append(m)
             elif kind == "readiness":

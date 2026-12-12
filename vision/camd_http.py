@@ -140,7 +140,7 @@ def make_handler(camd: Camd, streams: threading.Semaphore) -> type[BaseHTTPReque
                 if u.path == "/record":
                     res = camd.record(q.get("name", ""), q.get("mode", "plate"), _num(q, "seconds", 120.0))
                 elif u.path == "/stop":
-                    res = camd.stop()
+                    res = camd.stop(q.get("mode"))
                 else:
                     res = camd.set_profile(q.get("name", ""))
                 return self._send(201 if u.path == "/record" else 200, res)

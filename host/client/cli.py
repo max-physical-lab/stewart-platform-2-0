@@ -267,6 +267,20 @@ def run_script(c: Client, msg: dict, timeout: float) -> None:
     )
 
 
+def _timed_trial(msg: dict) -> bool:
+    return msg["type"] == "mode" and msg.get("mode") == "balance" and "secs" in msg
+
+
+def run_trial(c: Client, msg: dict, timeout: float) -> None:
+    """A timed trial (`mode balance --secs`): holds the lease until it ends, prints its verdict and checks (and the recording, when asked)."""
+    mark, rec = len(c.trials), msg.get("record")
+    c.command(msg, lambda: len(c.trials) > mark, float(msg["secs"]) + max(timeout, 180.0))  # (the way home is certified first)
+    trial = c.trials[mark]
+    print(json.dumps({"trial": trial, **({"recorded": c.wait_recorded(rec, max(timeout, 60.0))} if rec else {})}))
+    if not trial["ok"]:
+        sys.exit(1)
+
+
 def _ask(c: Client, msg: dict, timeout: float) -> None:
     from tools.estimate import timed  # the verb's estimate before it runs, and its run recorded (tools/estimate.py)
 
@@ -294,6 +308,8 @@ def _verb(c: Client, msg: dict, timeout: float) -> None:
         print(json.dumps(c.park(msg.get("speed"), msg.get("dry") is True, timeout)))
     elif kind == "script":
         run_script(c, msg, timeout)
+    elif _timed_trial(msg):
+        run_trial(c, msg, timeout)
     elif kind == "stopScript":
         c.stop_script()
     elif kind == "readiness":

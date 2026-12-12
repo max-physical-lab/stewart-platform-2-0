@@ -318,3 +318,58 @@ def test_one_power_handler():
     the machine interface, not the verb."""
     found = {rel for rel, tree in _trees().items() if rel.startswith("host/") for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == "power"}
     assert found == {"host/session/powerverb.py"}, found
+
+
+# Pose control enters three ways only (CLAUDE.md 鐵律 10): real time (stream, balance), move (move, park), script (a compiled trajectory).
+# A new way to move the machine is a new verb of one of the three, installed here; never a script or a job writing the host's mode itself.
+MOTION_INSTALLS = {
+    "host/served/reallive.py": "Live.drive: stream, move, park, script",
+    "host/served/realmodes.py": "the balance trial",
+    "host/calrun/imuturn.py": "zero.apply's IMU probe: the one motion made while the zeros are unverified (a move is refused then)",
+}
+DRIVERS = {"host/session/streamverb.py", "host/served/realmove.py", "host/served/realscripts.py"}  # the callers of Live.drive: the three kinds
+ENGINE_STARTS = {"host/cranklevel/rigverbs.py", "host/calrun/boardrec.py"}  # the crank-level rig's engine: its verbs, and its board record
+STOPS = {"host/served/realhold.py", "host/served/realrun.py", "host/served/realsession.py", "host/served/realwall.py"}  # a Hold or a brake only
+SIMULATED = {
+    "evals/validate.py",
+    "host/session/simulate.py",
+    "host/session/simtrial.py",
+    "host/session/delivery.py",
+    "host/tools/busload.py",
+    "ident/sim.py",
+    "ident/step_can.py",
+}
+
+
+def _mode_installs() -> dict[str, list[ast.expr]]:
+    """file -> the values it assigns to a host's `mode` (`host.mode`, `s.host.mode`, `h.mode`; the Host's own `self.mode` is not one)."""
+    out: dict[str, list[ast.expr]] = {}
+    for rel, tree in _trees().items():
+        for n in (x for x in ast.walk(tree) if isinstance(x, ast.Assign)):
+            for t in n.targets:
+                pairs = (
+                    list(
+                        zip(t.elts, n.value.elts if isinstance(n.value, ast.Tuple) else [n.value] * len(t.elts), strict=False)
+                    )  # (a starred target takes several)
+                    if isinstance(t, ast.Tuple)
+                    else [(t, n.value)]
+                )
+                for target, value in pairs:
+                    if isinstance(target, ast.Attribute) and target.attr == "mode" and _callee(target.value) in ("host", "h"):
+                        out.setdefault(rel, []).append(value)
+    return out
+
+
+def _calls(attr: str) -> set[str]:
+    return {
+        rel for rel, tree in _trees().items() for n in ast.walk(tree) if isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute) and n.func.attr == attr
+    }
+
+
+def test_pose_control_enters_only_by_stream_balance_move_and_script():
+    found = _mode_installs()
+    assert set(found) == set(MOTION_INSTALLS) | STOPS | SIMULATED, sorted(found)
+    for rel in STOPS:
+        assert {_callee(v.func) if isinstance(v, ast.Call) else None for v in found[rel]} <= {"Hold", "stop_mode"}, f"{rel}: a stop installs a motion"
+    assert _calls("drive") == DRIVERS, sorted(_calls("drive"))
+    assert _calls("start_run") == ENGINE_STARTS, sorted(_calls("start_run"))

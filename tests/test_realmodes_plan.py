@@ -81,7 +81,7 @@ def test_the_ladder_status_the_hub_answers(tmp_path):
     passed_s1(tmp_path / "l.json", 0.25)
     doc: dict[str, Any] = status(Ladder(tmp_path / "l.json", "real"), SIG)
     assert doc["sig"] == SIG and doc["machine"] == "real" and set(doc["stages"]) == {"S1", "S2"}
-    assert doc["stages"]["S1"]["passed"] and not doc["stages"]["S2"]["passed"] and doc["stages"]["S2"]["allowed"] == pytest.approx(0.25)
+    assert doc["stages"]["S1"]["passed"] and not doc["stages"]["S2"]["passed"] and doc["stages"]["S2"]["allowed"] == pytest.approx(1.0)
 
 
 def test_finish_keeps_a_done_trial_and_no_other(tmp_path):

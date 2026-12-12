@@ -23,7 +23,7 @@ import numpy as np
 from core import paths
 from host.base.worker import MIN_IDLE_S, Worker
 from host.machine.realesp import is_beat
-from host.served import recimu
+from host.served import recimu, recvideo
 from host.sense.marker import N_IDS, pad
 from host.tapes import tape
 from host.tapes.tapeout import SCRIPT_CHANNELS, write_run
@@ -80,7 +80,7 @@ def stamp_name(machine: str, script: str) -> str:
 class ServedRecording:
     """The tap on the served machine's host while a script, a trial or a session recording runs (attach and detach under the tick's lock: host/served/realrun.py)."""
 
-    def __init__(self, name: str, label: str, meta: dict):
+    def __init__(self, name: str, label: str, meta: dict, video_s: float | None = None):
         if not paths.RECORD_NAME.match(name) or name in RESERVED:
             raise ValueError(f"record name {name!r}: letters, digits, _ - . (a file name), at most 64, not {sorted(RESERVED)}")
         if tape_path(name).exists() or doc_path(name).exists():
@@ -98,6 +98,7 @@ class ServedRecording:
         self._stream, self._at = None, None  # the vision stream (host/camera/visionstream.py: where camd's detections reach the hub) this recording taps, while
         # attached, and the link clock's monotonic -> link s (the runner's): camd's frames are on the host's monotonic clock, the tape's times are link s
         self.cam_frames = 0  # camd's detections kept (`cam_tap`)
+        self.video_s, self._video = video_s, None  # camd's video of the run while it is on, at most video_s long (host/served/recvideo.py); None: none
         self._runner, self._mark, self._log = None, None, None
         self._imu: recimu.ImuStream | None = None  # the ESP's IMU stream this recording holds: started at attach, stopped at detach (host/served/recimu.py)
         self._tee_lock = threading.Lock()  # the log's observer runs on whichever thread logged
@@ -188,6 +189,7 @@ class ServedRecording:
                     raise RuntimeError("another recording holds the camera's detections")
                 self.meta["camera"] = {"source": "camd", "tau_s": camera.tau, "tau_sd_s": None if math.isnan(camera.tau_sd) else camera.tau_sd}
                 self._stream, self._at, camera.tap = camera, runner.clock.at_monotonic, self.cam_tap
+                self._start_video()
             if runner is not None:
                 self._runner, self._mark = runner, runner.mark()
                 runner.sent_log = self.sent
@@ -228,7 +230,14 @@ class ServedRecording:
             self.meta["loop"] = self._runner.since(self._mark)  # the loop over this run: lateness (ms), overruns, skipped, ticks
         self._stop_imu()  # (off the tick's lock: the stop's send waits on a thread of its own, recimu.py)
 
+    def _start_video(self) -> None:
+        if self.video_s is not None:
+            self._video = recvideo.Video(self.name, self.video_s)
+
     def _untap_camera(self) -> None:
+        if self._video is not None:
+            self._video.stop()
+            self._video = None
         if self._stream is not None and self._stream.tap == self.cam_tap:  # (ours only)
             self._stream.tap = None
         self._stream = None
