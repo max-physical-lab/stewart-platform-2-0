@@ -1,5 +1,5 @@
-"""host/safety/recover.py on a stub machine (no emulator, no link): the ladder reboots only the legs without an angle, releases once every angle is
-known, refuses a drive that holds torque, and says why when a leg stays silent (the drive supply is absent)."""
+"""host/safety/recover.py on a stub machine (no emulator, no link): the ladder releases (a driven leg too: release is safe at any pose, #747),
+reboots only the legs without an angle, and says why when a leg stays silent (the drive supply is absent)."""
 
 from types import SimpleNamespace
 
@@ -20,7 +20,8 @@ class Clock:
 
 
 class Machine:
-    """A G474 whose drive supply just came back: fault, no angle; `reboot <leg>` gives that leg its angle (unless `silent`), release ends in off."""
+    """A G474 whose drive supply just came back: fault, no angle; `reboot <leg>` gives that leg its angle (unless `silent`; refused while its drive
+    holds), release lets every drive go and ends in off."""
 
     def __init__(self, qok=0, drives=("off",) * 6, state="fault", silent=()):
         self.qok, self.drives, self.state, self.silent, self.calls = qok, drives, state, set(silent), []
@@ -31,12 +32,14 @@ class Machine:
     def power(self, action, leg=0):
         self.calls.append((action, leg))
         if action == "reboot":
+            if self.drives[leg] != "off":
+                raise ValueError("the drive is enabled")
             if self.qok >> leg & 1:
                 raise ValueError("crank angle known")
             if leg not in self.silent:
                 self.qok |= 1 << leg
-        elif action == "release" and self.qok == wire.QOK_ALL:
-            self.state = "off"
+        elif action == "release":
+            self.state, self.drives = "off", ("off",) * 6
 
     def send(self, *_):
         pass
@@ -75,12 +78,13 @@ def test_legs_without_an_angle_are_rebooted_then_released_to_off():
     assert e.note.startswith("recovered: off") and e.recovering is None
 
 
-def test_a_drive_that_holds_torque_is_refused_and_nothing_is_sent():
-    m = Machine(drives=("on",) + ("off",) * 5)
+def test_a_drive_that_holds_torque_is_released_not_refused():
+    m = Machine(qok=0b111110, drives=("on",) + ("off",) * 5)  # leg 0 holds torque and has no angle
     e = engine(m)
-    with pytest.raises(Refused, match="hold torque"):
-        recover.begin(e)
-    assert e.recovering is None and m.calls == []
+    recover.begin(e)
+    run(e)
+    assert m.calls[0] == ("release", 0) and ("reboot", 0) in m.calls
+    assert m.state == "off" and m.qok == wire.QOK_ALL and e.note.startswith("recovered: off")
 
 
 def test_silent_legs_end_in_a_failure_that_names_them_and_the_supply():
@@ -89,7 +93,7 @@ def test_silent_legs_end_in_a_failure_that_names_them_and_the_supply():
     recover.begin(e)
     run(e, until=60.0)
     assert e.note.startswith("recover failed") and "legs [3]" in e.note and "supply" in e.note
-    assert e.recovering is None and m.state == "fault"
+    assert e.recovering is None and m.state == "off"
 
 
 def test_an_off_machine_with_every_angle_has_nothing_to_recover():

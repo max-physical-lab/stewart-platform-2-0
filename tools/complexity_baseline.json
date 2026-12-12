@@ -107,10 +107,6 @@
   "cc": 17,
   "stmts": 0
  },
- "host/safety/recover.py::step": {
-  "cc": 16,
-  "stmts": 0
- },
  "host/safety/wayout.py::Exit.feed": {
   "cc": 21,
   "stmts": 0
