@@ -102,7 +102,7 @@ class EspWire:
             "ping": lambda: f"pong {int(self.t * 1e6)}",
             "status": lambda: f"tx={self.seq} good=0 bad=0 g474=0",
             "imu": lambda: self.sample(self.t),
-            "imu id": lambda: "imu id 0x70 mpu6500",
+            "imu id": lambda: "imu id 0x72 mpu6500-family",  # (what the bench module answers: imu.cpp chip(), #481)
         }
         if c in fixed:
             return fixed[c]()

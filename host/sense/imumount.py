@@ -24,7 +24,10 @@ from core.rig import rig_of
 from twin import imu as IMU  # the mount's measurement and the rig's `imu` section (twin/imu.py)
 
 STEP = IMU.STEP
-TEMP_LSB, TEMP_0 = 333.87, 21.0  # MPU-6500 datasheet §4.17: counts per °C, °C at count 0
+# The die's temperature, the one place for it: the MPU-6500's transfer (datasheet §4.17: counts per °C, °C at count 0). The bench's chip is a
+# clone (WHO_AM_I 0x72) whose own transfer is not measured: its counts of 12-05..12-12 (63 records, 1792..3862) read 26..33 °C by this, indoor
+# air plus self-heating, and 42..48 °C by the MPU-6050's (340, 36.53), which would take some 20 °C of self-heating (#481). Nothing compensates by it.
+TEMP_LSB, TEMP_0 = 333.87, 21.0
 G0 = 9.80665  # m/s² per g
 
 

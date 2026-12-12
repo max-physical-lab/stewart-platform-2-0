@@ -11,7 +11,7 @@
 //   reboot         `rebooting`, then a restart
 //   counts         imu=<stream samples taken> skipped=<stream slots skipped> drop_imu=<samples not sent: no TX room> drop_ans=<answers not sent>
 //   info           elf=<the image's ELF SHA-256, 8 hex> slot=<app0|app1> probation=<0|1> reset=<esp_reset_reason> up=<ms>
-//   imu            one MPU6050 sample, raw counts: `imu ax ay az gx gy gz t ts` (t/340 + 36.53 = degC; the scales: imu cfg; ts: when it was read, the ESP clock in 10 µs units mod 100 s), or `imu none (…)`
+//   imu            one plate IMU sample, raw counts: `imu ax ay az gx gy gz t ts` (t: the die's temperature, its transfer in host/sense/imumount.py; the scales: imu cfg; ts: when it was read, the ESP clock in 10 µs units mod 100 s), or `imu none (…)`
 //   imu <hz>       a stream of those lines to the link (0 stops; at most 1000)
 //   imu cfg <a> <g> <dlpf> [<adlpf>]  ranges ±2/4/8/16 g (a 0-3: 16384 >> a counts/g), ±250/500/1000/2000 dps (g 0-3: 131 >> g counts/dps), gyro filter 0-6; adlpf: the accelerometer's own (A_DLPF_CFG 0-7: 460/184/92/41/20/10/5/460 Hz; not set: the sensor's reset)
 //   imu avg <n>    average n reads into each line (default 5; 1 = every read a line; the reads a second are rate x n, at most 1000, so `imu 200` reads at 1 kHz; `imu 0` puts it back to 5): stamped at the window's middle
