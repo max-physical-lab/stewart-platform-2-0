@@ -118,10 +118,31 @@ static void an_ambiguous_leg_is_named_in_the_health_field_the_host_reads(void) {
 }
 
 
+static void an_ambiguous_leg_is_named_after_the_fault_text_is_full_of_no_reply_causes(void) {
+    /* #513: the text is 192 bytes and a cause that does not fit used to be cut; the leg is named by HEALTH whatever the text holds, and the
+     * text keeps the ambiguous cause (the oldest of the others goes first) */
+    uint8_t b[FW_WIRE_OUT];
+    size_t n = 0;
+    double q = 0.0;
+    ua_start(FW_RESET_LOWPOWER, false);
+    for (int i = 0; i < 8; i++) fw_say(&r.a.core, "legs [0, 1, 3, 4, 5]: no reply to the boot's request (it is asked again), the drive may be without power");
+    const double turn = FW_TWO_PI / r.a.core.cfg.ratio;
+    r.a.core.leg[2].q_ref = 0.40 * turn;
+    CHECK(!fw_turn_pick(&r.a.core, 2, 0.0, &q) && r.a.core.leg[2].amb);
+    r.nout = 0;
+    for (int i = 0; i < FW_HEALTH_TICKS; i++) fw_app_report(&r.a);
+    int i = 0;
+    while (i < r.nout && !(ua_up(i, b, &n) && b[0] == WT_HEALTH)) i++;
+    CHECK(i < r.nout && n == HE_LEN && b[HE_AMB] == 0x04);
+    CHECK((int16_t)ua_rd16(b + HE_AMB + 1 + 2 * 2) == -90);
+    CHECK(strstr(r.a.core.fault, "ambiguous") != NULL); /* (the human text keeps it too) */
+}
+
 void ut_app_health(void) {
     health_goes_out_every_80_status_ticks_and_is_not_droppable();
     health_up_ms_counts_from_the_boot_on_the_core_clock();
     the_esp_link_counts_reach_health_and_the_g474_answers_once_a_second();
     a_frame_with_a_bad_crc_is_dropped_and_the_stream_goes_on();
     an_ambiguous_leg_is_named_in_the_health_field_the_host_reads();
+    an_ambiguous_leg_is_named_after_the_fault_text_is_full_of_no_reply_causes();
 }
