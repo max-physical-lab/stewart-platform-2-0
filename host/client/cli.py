@@ -28,9 +28,9 @@ from core import paths
 from host.contract import verbs
 from host.tools.routetable import ROUTES, Route
 import host.client.envelope as envelope  # (the module itself: `from host.client import` would make the package and this module import each other)
-from .argtypes import TYPES, bounded, json_arg, json_file, blob_file, params
+from .argtypes import TYPES, JsonOrPairs, bounded, json_file, blob_file, params
 from .api import Client, Refused
-from .asks import ask, run_brief
+from .asks import ask, help_with_generators, run_brief
 from host.base import tracking
 from .digest import digest
 from .envelope import Fail
@@ -72,8 +72,8 @@ def _add(sp: argparse.ArgumentParser, a: verbs.Arg) -> None:
         sp.add_argument(f"--{a.name.replace('_', '-')}", dest=a.name, action=argparse.BooleanOptionalAction, default=None)
     elif a.type == "blob":  # a file's bytes, base64 in the message (the hub's max_msg bounds it: host/server.py)
         sp.add_argument(a.name, metavar="FILE", type=blob_file)
-    elif a.type == "json":  # one JSON value, in place or read from a file: `--<name> JSON|FILE`
-        sp.add_argument(f"--{a.name}", dest=a.name, metavar="JSON|FILE", required=not a.optional, type=json_arg)
+    elif a.type == "json":  # one JSON value, in place or read from a file, or k=v pairs: `--<name> JSON|FILE|k=v …`
+        sp.add_argument(f"--{a.name}", dest=a.name, metavar="JSON|FILE|k=v", nargs="+", required=not a.optional, action=JsonOrPairs)
     elif a.type == "traj":
         sp.add_argument("--traj", dest=a.name, metavar="FILE", required=not a.optional, type=json_file)
     else:
@@ -141,6 +141,8 @@ def parser() -> argparse.ArgumentParser:
         sp.set_defaults(row=row)
         for a in row.args:
             _add(sp, a)
+        if isinstance(row, verbs.Verb) and (row.type, row.action) == ("routines", "compile"):
+            help_with_generators(sp)
         if isinstance(row, verbs.Verb) and row.type == "move":
             sp.add_argument("--no-wait", action="store_true", help="return with the plan, not when the plate has arrived")
         if isinstance(row, verbs.Verb) and row.type == "mode":  # (the client's own: it drives `target` while the trial runs)

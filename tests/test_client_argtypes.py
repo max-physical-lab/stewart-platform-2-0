@@ -4,8 +4,9 @@ import argparse
 
 import pytest
 
-from host.client import argtypes
+from host.client import argtypes, cli
 from host.contract import verbs
+from host.routines import generators
 
 
 def test_a_six_value_type_takes_exactly_six_numbers():
@@ -95,3 +96,19 @@ def test_a_json_argument_is_given_in_place_or_in_a_file(tmp_path):
 def test_a_json_list_is_given_in_place_too():
     """b62ef2322: a value that starts with [ is JSON in place (a list argument), not a file name."""
     assert argtypes.json_arg("[1, 2]") == [1, 2] and argtypes.json_arg(" []") == []
+
+
+def test_a_json_argument_also_takes_key_value_pairs_and_compile_help_lists_every_generators_defaults(capsys):
+    """#686: a cold agent needed a JSON file for any parameter and learnt the generators only from a refused compile."""
+    ns = cli.parser().parse_args(["routines", "compile", "wave", "--params", "hz=0.4", "secs=5", "amp=1,2,3,4,5,6"])
+    assert cli.message(ns)["params"] == {"hz": 0.4, "secs": 5.0, "amp": [1.0, 2.0, 3.0, 4.0, 5.0, 6.0]}
+    assert cli.message(cli.parser().parse_args(["routines", "compile", "wave", "--params", "{}"]))["params"] == {}
+    with pytest.raises(SystemExit):
+        cli.parser().parse_args(["routines", "compile", "wave", "--params", "hz=0.4", "junk"])
+    capsys.readouterr()
+    with pytest.raises(SystemExit):
+        cli.parser().parse_args(["routines", "compile", "--help"])
+    text = capsys.readouterr().out
+    for g in generators.catalogue():
+        assert f"  {g['name']}: " in text and all(f"{p['key']}=" in text for p in g["params"])
+    assert "secs=20.0 [1..600 s]" in text

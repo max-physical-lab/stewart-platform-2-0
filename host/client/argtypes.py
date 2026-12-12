@@ -6,6 +6,7 @@ import argparse
 import base64
 import json
 import math
+import re
 from typing import Any
 
 from host.contract import verbs
@@ -86,6 +87,28 @@ def params(pairs: list[str]) -> dict:
             raise argparse.ArgumentTypeError(f"{p!r}: key=value")
         out[k] = _value(v)
     return out
+
+
+_PAIR = re.compile(r"^[A-Za-z_]\w*=")  # (a k=v pair: a JSON text starts with a bracket, a parameter's name never does)
+
+
+def json_or_pairs(tokens: list[str]):
+    """What `--<name>` of a JSON argument takes: one JSON text or FILE, or k=v pairs (the flat parameters; a table's rows need JSON)."""
+    if all(_PAIR.match(t) for t in tokens):
+        return params(tokens)
+    if len(tokens) == 1:
+        return json_arg(tokens[0])
+    raise argparse.ArgumentTypeError(f"{' '.join(tokens)!r}: one JSON text or FILE, or k=v pairs (positional arguments go before the option)")
+
+
+class JsonOrPairs(argparse.Action):
+    """The argparse action of a JSON argument (`json_or_pairs`); what it cannot read is a usage error, as any argument's is."""
+
+    def __call__(self, parser, namespace, values, option_string=None):
+        try:
+            setattr(namespace, self.dest, json_or_pairs(list(values or [])))
+        except argparse.ArgumentTypeError as e:
+            parser.error(f"argument {option_string}: {e}")
 
 
 def json_file(path: str):

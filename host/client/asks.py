@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import argparse
+import json
 from typing import Any
 
 from .api import Client
@@ -30,6 +32,34 @@ def ask(c: Client, msg: dict, timeout: float) -> object:
             "note": "no routine is saved here: `routines compile GEN --params '{}'` (GEN: see its --help) answers an id, `routines save NAME --compiled ID` keeps it, `run --routine NAME` plays it",
         }
     return got
+
+
+def _parameter(p: dict) -> str:
+    """One line of a generator's parameter (host/routines/schema.py describe): key, what it takes, its default."""
+    default = json.dumps(p["default"], separators=(",", ":"))
+    if p["kind"] == "table":
+        takes = f"rows of {{{', '.join(_parameter(c) for c in p['columns'])}}} (JSON only)"
+    elif p["kind"] == "enum":
+        takes = "|".join(p["choices"])
+    else:
+        takes = f"{p['lo']:g}..{p['hi']:g}" + (f" {p['unit']}" if p["unit"] else "") + (" (one, or six)" if p["kind"] == "vec6" else "")
+    return f"{p['key']}={default} [{takes}]"
+
+
+def generators_help() -> str:
+    """Every generator and its parameters with their limits and defaults, from the one catalogue (host/routines/generators)."""
+    from host.routines.generators import catalogue  # lazy: scipy, ~2 s, only when this help is asked
+
+    lines = ["generators (GEN), each parameter as key=default [what it takes]:"]
+    for g in catalogue():
+        lines += [f"  {g['name']}: {g['doc']}", *(f"    {_parameter(p)}" for p in g["params"])]
+    return "\n".join(lines)
+
+
+def help_with_generators(sp: argparse.ArgumentParser) -> None:
+    """`routines compile --help` ends with `generators_help`."""
+    usage = sp.format_help
+    sp.format_help = lambda: f"{usage()}\n{generators_help()}\n"
 
 
 RUN_NOTE = (
