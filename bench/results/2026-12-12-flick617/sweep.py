@@ -1,6 +1,6 @@
 """#617: how long the balancer takes to settle a disturbed ball, and what the cranks pay, against its weights (simulation).
 
-    uv run python bench/results/2026-12-12-flick617/sweep.py VARIANT
+    PYTHONPATH=. uv run python bench/results/2026-12-12-flick617/sweep.py VARIANT
 
 evals.scenarios' flick, offset and push with both balls, seeds 1..8, 4 s each. One JSON line per trial, then one summary per case and ball.
 """
