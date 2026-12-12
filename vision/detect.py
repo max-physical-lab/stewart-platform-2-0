@@ -142,9 +142,7 @@ class Detector:
         ang = 2 * np.pi * np.arange(spec.rays) / spec.rays
         self._ang, self._cos, self._sin = ang, np.cos(ang).astype(np.float32), np.sin(ang).astype(np.float32)
 
-    def detect(
-        self, gray: np.ndarray, prior: tuple[float, float, float] | None = None, decoys: np.ndarray | None = None, spots=()
-    ) -> Detection | None:
+    def detect(self, gray: np.ndarray, prior: tuple[float, float, float] | None = None, decoys: np.ndarray | None = None, spots=()) -> Detection | None:
         """The ball in gray (uint8, h × w); `prior` (u, v, d px: the ball where it should be now) tracks instead of searching.
         `decoys` (k × 3: u, v, d px): things known not to be the ball (the plate's printed markers where the host believes
         the plate is): a candidate centered on one (within half its diameter) and of its size (within 30 %) is dropped,
