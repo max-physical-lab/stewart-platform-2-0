@@ -53,3 +53,11 @@ def test_the_meters_record_gives_the_same_score_after_a_trip_through_a_file():
     m.close(109.0)  # (stopped before its 12 s: the window ends there)
     ball = json.loads(json.dumps(m.ball()))
     assert ball["secs"] == 9.0 and ball["score"] == tracking.ball_score(ball["off"], ball["secs"], ball["score"]["tol"]["mm"])
+
+
+def test_a_ball_exactly_at_the_tolerance_is_inside_it():
+    """`r <= tol`, the same edge as the plate's (tracking.arrived): a ball resting at tol mm is held, not out."""
+    s = tracking.ball_score([[0.0, 20.0, 0.0], [0.1, 20.0, 0.0], [0.2, 20.0, 0.0]], 0.2, 20.0)
+    assert (s["reach_s"], s["settle_s"], s["held_s"]) == (0.0, 0.0, 0.2)
+    out = tracking.ball_score([[0.0, 20.001, 0.0], [0.1, 20.001, 0.0], [0.2, 20.001, 0.0]], 0.2, 20.0)
+    assert (out["reach_s"], out["settle_s"], out["held_s"]) == (None, None, 0.0)

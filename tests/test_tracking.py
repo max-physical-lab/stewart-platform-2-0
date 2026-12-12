@@ -75,3 +75,12 @@ def test_the_one_arrival_rule_is_inclusive_in_both_axes_and_takes_arrays():
     assert not tracking.arrived(tracking.MOVE_TOL_MM + 0.01, 0.0) and not tracking.arrived(0.0, tracking.MOVE_TOL_DEG + 0.01)
     assert tracking.arrived(np.array([0.0, 2.0]), np.array([0.0, 0.0])).tolist() == [True, False]
     assert tracking.residual([0, 0, 3, 0, 4, 0], [0, 0, 0, 0, 0, 0]) == (3.0, 4.0)
+
+
+def test_a_plate_exactly_at_the_tolerance_has_arrived():
+    """The edge of `arrived` (<=) as the score's reach and settle read it: 1 mm off is on the target, 1.001 mm is not."""
+    t = [0.0, 0.5, 1.0]
+    on = tracking.score(t, _z(9.0, 9.0, 9.0), _z(9.0, 9.0, 9.0), target=[0, 0, 10, 0, 0, 0], t_cmd=0.0)
+    assert on["reach_s"] == 0.0 and on["settle_s"] == 0.0 and on["final_mm"] == 1.0
+    off = tracking.score(t, _z(8.999, 8.999, 8.999), _z(8.999, 8.999, 8.999), target=[0, 0, 10, 0, 0, 0], t_cmd=0.0)
+    assert off["reach_s"] is None and off["settle_s"] is None

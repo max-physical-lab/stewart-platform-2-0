@@ -3,7 +3,7 @@
 is still the host's death. Pure: a fake sensor on a fake clock, a stub host and machine (no simulator, no assets)."""
 
 from types import SimpleNamespace
-from typing import Any
+from typing import Any, cast
 
 import numpy as np
 import pytest
@@ -216,3 +216,36 @@ def test_the_runner_shows_the_sensor_each_ticks_frames_and_the_hosts_belief():
     host, sensor = StubHost(FrameMode()), LookSensor()
     runner(host, sensor).tick(0.0)
     assert sensor.shown == [(["f1"], host.belief)] and host.frames == ["f1"]
+
+
+def test_a_crank_rig_with_no_setpoint_shows_the_sensor_no_frames_to_judge():
+    """The crank rig's Engine has no pose and no belief: `_look` must not hand the sensor a belief to ask (host.setpoint is None there)."""
+    host, sensor = StubHost(FrameMode()), LookSensor()
+    cast(Any, host).setpoint = None
+    runner(host, sensor).tick(0.0)
+    assert sensor.shown == [] and host.frames == ["f1"]
+
+
+class SpotSensor:
+    """A sensor that can be told a spot of the room, keeping the ones it was told."""
+
+    def __init__(self):
+        self.told = []
+
+    def spot(self, px, d_px):
+        self.told.append((px, d_px))
+
+    def stop(self):
+        pass
+
+
+def test_an_outline_with_no_diameter_is_no_spot_to_tell():
+    """A proven-still outline whose frame has no diameter (`d_px` None) is not told to the sensor: a spot is a px and a diameter."""
+    s = RealSensor(SpotSensor(), NO_CAM, Clock())
+    cast(Any, s).still = SimpleNamespace(look=lambda t, px, R, x: np.array([5.0, 6.0]))  # (everything is proven still: the diameter decides)
+
+    def belief(t):
+        return np.eye(3), np.zeros(3)
+
+    s.look(cast(Any, [SimpleNamespace(t=0.0, px=(1.0, 1.0), d_px=None), SimpleNamespace(t=0.1, px=(1.0, 1.0), d_px=12.0)]), belief)
+    assert [d for _, d in s.sensor.told] == [12.0]

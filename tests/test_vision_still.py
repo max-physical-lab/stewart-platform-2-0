@@ -105,3 +105,16 @@ def test_jitter_inside_STILL_PX_is_still_and_a_step_past_it_starts_over():
     assert run([plate(a) for a in angles], wobble)
     walking = [px0 + np.array([5.0 * (k // 3 % 2), 0.0]) for k in range(len(angles))]  # 5 px steps every 3 frames: never 1 s in one place
     assert run([plate(a) for a in angles], walking) == []
+
+
+def test_an_outline_is_the_rooms_at_exactly_still_s_and_not_a_moment_before():
+    """The edge of the second's wait (`t - t0 < STILL_S`): the ride is already past its bound (2.3° is 9.2 px), only the time decides."""
+    px = seen((0.0, 0.0), *plate(0.0))
+
+    def at(t: float):
+        still = Still(CAM, R_MM)
+        still.look(0.0, px, *plate(0.0))
+        return still.look(t, px, *plate(2.3))
+
+    assert at(STILL_S - 1e-3) is None
+    assert at(STILL_S) is not None

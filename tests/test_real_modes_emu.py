@@ -143,9 +143,10 @@ def test_a_trial_at_a_point_rests_the_ball_there_from_its_first_tick_and_one_out
             live.stage_max = "S2"
             a = await _enabled(c, hub, live)
             await until(lambda: live.session.report()["camera"]["state"] == "live", 60)
+            before = live.session.host.mode
             await a.send_str(json.dumps({"type": "mode", "mode": "balance", "secs": 10, "record": "far", "at": [200, 0]}))
             assert "the reach is" in (await next_msg(a, "refused", re="mode"))["message"]
-            assert live.trial is None  # nothing moved
+            assert live.trial is None and live.session.host.mode is before and live.session.mode == "idle"  # nothing moved: no Balance was installed on the way
             await a.send_str(
                 json.dumps({"type": "mode", "mode": "balance", "secs": 10, "record": "far", "at": [20, -10]})
             )  # (the name the refused one asked for is not taken)

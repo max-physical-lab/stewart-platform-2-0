@@ -1,7 +1,7 @@
 #!/bin/sh
-# npm run lint [-- --all]: the push gate (CLAUDE.md rule 8). Static checks only: none of them imports
-# the sim stack, so they run outside the lane (basedpyright peaks ~1.6 GB; the memory gate stops it if
-# the machine is short).
+# npm run lint [-- --all]: the push gate (CLAUDE.md rule 8). Static checks, and the repo-rule tests (source scans; their conftest and
+# a few imports load numba/space, ~0.5 GB each, which the memory gate sees): they run outside the lane (basedpyright peaks ~1.6 GB; the
+# memory gate stops it if the machine is short).
 #
 #   ruff check .            zero hits, whole repo, 0.1 s (pyproject.toml [tool.ruff]: E9, F, B, BLE, C901 at the ratchet max-complexity)
 #   ruff format --check .   zero files to reformat, whole repo, ~0.2 s (line-length: pyproject.toml; swept once 2026-12-07, #158)
@@ -102,7 +102,7 @@ step allowances uv run python -I tools/allowance_gate.py "$base"
 # every type suppression names its rule and states its reason on the same line (tools/suppression_gate.py, #160; PGH003 covers the blanket form)
 step suppression uv run python -I tools/suppression_gate.py
 # the repo-rule tests (see the header): source scans, run here so a push cannot skip them. One stage per slow file, so the lint takes the longest one.
-pt='uv run pytest -q -p no:cacheprovider'
+pt='env SP2_STAGED=1 uv run pytest -q -p no:cacheprovider'  # (SP2_STAGED: a gate's run is not an estimate sample, tests/conftest.py)
 step rules $pt tests/test_repo_rules.py
 step ratchets $pt tests/test_getattr_ratchet.py tests/test_handler_registry.py tests/test_private_reach_ratchet.py tests/test_session_stub_ratchet.py tests/test_import_cycles.py tests/test_entrypoints.py
 step guards $pt tests/test_lazy_imports.py tests/test_skip_rules.py tests/test_wallclock_rules.py tests/test_one_implementation.py tests/test_legs_retired.py tests/test_jitcache_guard.py tests/test_plan_ids.py tests/test_vendor_three.py tests/test_emu_child_imports.py

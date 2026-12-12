@@ -16,3 +16,15 @@ def test_one_unread_leg_does_not_hide_the_others_speed():
 def test_no_leg_reading_is_no_speed():
     assert powerview.fastest_crank(np.full(6, np.nan)) is None
     assert powerview.fastest_crank(np.array([-3.0, 1.0, 0, 0, 0, 0])) == 3.0
+
+
+def test_the_view_reads_the_speed_through_the_helper_not_through_a_bare_max():
+    """#649 was in the wiring: `view` took np.abs(qd).max(), which one NaN leg turned into NaN, so a moving drive read as no speed."""
+    from types import SimpleNamespace
+    from typing import Any, cast
+
+    st = SimpleNamespace(state="on", drives=("on",) * 6, clearable=False, q=np.zeros(6), t=np.zeros(6))
+    machine = SimpleNamespace(status=lambda: st, qok=0x3F, hold_enable=None)
+    host = SimpleNamespace(enc=SimpleNamespace(qd=np.array([np.nan, 0.0, 2.0, 0.0, 0.0, 0.0])), lost=None)
+    v = powerview.view(cast(Any, host), cast(Any, machine))
+    assert v.crank_speed == 2.0

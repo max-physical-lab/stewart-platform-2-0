@@ -84,3 +84,20 @@ def test_a_spike_is_a_late_read_when_the_command_moved_more_than_the_read_stood_
     off = run_of(follow_rad=0.5)  # the same tick, but the drives stood 0.5 rad off their commands: not followed
     (lost,) = score_tapes.spikes(doc, off, n=1)
     assert lost["cause"] == "not followed"
+
+
+def test_a_tape_that_cannot_be_read_is_a_row_that_says_so(tmp_path, monkeypatch):
+    """A legs-run's tick line has no theta/sent/stamp: reading it as a script's raises KeyError (it did, outside the try, and stopped the scan)."""
+    import gzip
+    import json
+
+    from host.served import tape_export
+
+    path = tmp_path / "legs.tape.jsonl.gz"
+    lines = [{"kind": "header", "name": "legs", "machine": "real", "run_kind": "legs-run"}, {"kind": "tick", "t": 0.0}, {"kind": "end"}]
+    path.write_bytes(gzip.compress("\n".join(json.dumps(x) for x in lines).encode()))
+    doc = tmp_path / "doc.json"
+    doc.write_text("{}")
+    monkeypatch.setattr(tape_export, "export", lambda *a, **k: {"path": str(doc), "samples": 1, "tracking": {}})
+    row = score_tapes.score_tape(path, tmp_path)
+    assert row["score"] is None and row["error"].startswith("KeyError") and row["name"] == "legs"
