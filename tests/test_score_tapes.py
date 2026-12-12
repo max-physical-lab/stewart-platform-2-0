@@ -1,0 +1,57 @@
+"""tools/score_tapes.py: the numbers its offline table is read from, by a hand-made document (not a recording)."""
+
+import numpy as np
+import pytest
+
+from tools import score_tapes
+
+
+def _doc(delay_s: float = 0.1, dt: float = 0.01, n: int = 200) -> dict:
+    """A setpoint that ramps in z (and rolls) and a pose that follows it `delay_s` late."""
+    t = np.arange(n) * dt
+    sp = np.zeros((n, 6))
+    sp[:, 2] = 100.0 * np.sin(2 * np.pi * t / 1.0)  # mm
+    sp[:, 3] = 5.0 * np.sin(2 * np.pi * t / 2.0)  # deg
+    k = round(delay_s / dt)
+    pose = np.vstack([np.zeros((k, 6)), sp[: n - k]]) if k else sp.copy()
+    return {"t": t.tolist(), "base": [{"pose": p.tolist()} for p in pose], "extra": {"setpoint": sp.tolist()}}
+
+
+def test_the_delay_that_best_follows_the_setpoint_is_found_and_leaves_nothing():
+    d = score_tapes.dynamics(_doc(0.1))
+    assert d["lag_ms"] == 100.0
+    assert d["left_mm"]["max"] == pytest.approx(0.0, abs=1e-6)  # (the first 0.1 s of the pose is the start: the shift leaves only the rest)
+
+
+def test_no_delay_is_zero_and_the_span_and_speed_are_the_setpoints_own():
+    d = score_tapes.dynamics(_doc(0.0))
+    assert d["lag_ms"] == 0.0 and d["left_mm"]["max"] == 0.0
+    assert d["sp_span_mm"] == pytest.approx(200.0, abs=1.0)  # +-100 mm in z
+    assert d["sp_span_deg"] == pytest.approx(10.0, abs=0.2)  # +-5 deg in roll: the rotation columns, not the translation's
+    assert d["sp_peak_mm_s"] == pytest.approx(2 * np.pi * 100.0, rel=0.02)
+
+
+def test_the_motion_type_is_the_mode_then_the_routine_then_the_script_then_the_run_kind():
+    assert score_tapes.kind_of({"meta": {"mode": "balance", "routine": "x", "script": "y"}, "run_kind": "z"}) == "mode balance"
+    assert score_tapes.kind_of({"meta": {"routine": "x", "script": "y"}, "run_kind": "z"}) == "routine"
+    assert score_tapes.kind_of({"meta": {"script": "y"}, "run_kind": "z"}) == "y"
+    assert score_tapes.kind_of({"run_kind": "z"}) == "z"
+    assert score_tapes.kind_of({}) == "unknown"
+
+
+def _row(mm: float, name: str) -> dict:
+    return {
+        "name": name,
+        "kind": "routine",
+        "score": {"track_mm": {"max": mm}, "track_deg": {"max": mm / 10}},
+        "dynamics": {"lag_ms": 10.0, "left_mm": {"max": mm / 2}},
+    }
+
+
+def test_the_table_reports_the_median_the_p90_the_worst_and_its_name():
+    rows = [_row(float(i), f"t{i}") for i in range(1, 11)]  # 1 .. 10 mm
+    line = score_tapes.table(rows).splitlines()[1].split()
+    assert line[0] == "routine" and line[1] == "10"
+    assert float(line[2]) == 5.5 and float(line[3]) == 10.0 and float(line[4]) == 10.0  # median, p90 (index int(0.9 * 10) = 9), max
+    assert float(line[5]) == 1.0 and line[-1] == "t10"  # the largest deg, the worst's name
+    assert float(line[7]) == 5.0  # the largest distance left after the delay

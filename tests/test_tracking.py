@@ -50,3 +50,19 @@ def test_samples_before_the_command_are_not_the_motion_and_no_samples_is_said_so
     assert s["samples"] == 2 and s["reach_s"] == 0.0 and s["settle_s"] == 0.0  # (it stood there when told)
     none = tracking.score([5.0], _z(1), _z(1))
     assert none["measured"] is False and "fewer than two" in none["why"]
+
+
+def test_a_rotation_outside_the_band_is_not_arrived_and_final_deg_is_the_rotation():
+    """z is on the target from the start; roll stays 0.6 deg off (the band is 0.5): never reached, final_deg says so, final_mm does not."""
+    t = [i / 10 for i in range(6)]
+    pose = [[0, 0, 10.0, 0.6, 0, 0]] * 6
+    s = tracking.score(t, pose, pose, target=[0, 0, 10, 0, 0, 0], t_cmd=0.0)
+    assert s["reach_s"] is None and s["settle_s"] is None
+    assert s["final_mm"] == 0.0 and s["final_deg"] == 0.6
+
+
+def test_lateness_is_measured_from_the_settle_not_from_the_first_reach():
+    t = [i / 10 for i in range(11)]
+    pose = _z(0, 2, 4, 6, 8, 10, 12, 11.5, 10.5, 10, 10)  # reaches at 0.5 s, settles at 0.8 s
+    s = tracking.score(t, pose, pose, target=[0, 0, 10, 0, 0, 0], t_cmd=0.0, planned_s=0.5)
+    assert s["reach_s"] == 0.5 and s["settle_s"] == 0.8 and s["late_s"] == 0.3
