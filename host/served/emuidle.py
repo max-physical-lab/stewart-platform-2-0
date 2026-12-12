@@ -23,12 +23,13 @@ _LOG = logging.getLogger("host.served.emuidle")
 
 
 def idle(live) -> bool:
-    """Nobody uses the emulated machine: no lease holder, no mode, no script or recording, no wait for the motor power, and it rests (a hub that
-    nobody touched sits enabled and held as often as released: the held machine is the SIM's normal idle, #589)."""
+    """Nobody uses the emulated machine: no lease holder, no mode, no script or recording, and it rests (a hub that
+    nobody touched sits enabled and held as often as released, or dark and waiting for `power motor on`: both are the SIM's normal idle, #589; a claim
+    brings the user's rate back at once, and the power-up's dwell then runs at it)."""
     s = live.session
     if s.emulator is None or live.lease.holder is not None or live.started_by is not None or live.recording is not None:
         return False
-    if s.waiting is not None or s.mode != "idle":
+    if s.mode != "idle":
         return False
     st = s.status()
     return st.state in RESTING

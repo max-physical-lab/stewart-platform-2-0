@@ -40,9 +40,8 @@ def test_an_unused_emulated_hub_slows_after_its_idle_time_and_is_restored_when_u
         lambda live: setattr(live.session, "mode", "script"),
         lambda live: setattr(live, "started_by", "page"),
         lambda live: setattr(live, "recording", object()),
-        lambda live: setattr(live.session, "waiting", object()),
     ],
-    ids=["claimed", "state enabling", "mode", "started_by", "recording", "waiting"],
+    ids=["claimed", "state enabling", "mode", "started_by", "recording"],
 )
 def test_anything_in_use_keeps_the_users_rate(use):
     clock = Clock(1.0)
