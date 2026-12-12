@@ -1,6 +1,6 @@
 """The ball detector on backgrounds it has never seen: real ball patches pasted over random scenes, and the scenes alone.
 
-    PYTHONPATH=. uv run python bench/results/2026-12-12-detect/bgswap.py CALIB CUTOUTS.npz [--det FILE.py] [--n 900] [--seed 1]
+    PYTHONPATH=. uv run python bench/results/2026-12-12-detect/bgswap.py CALIB CUTOUTS.npz [--det MODULE] [--n 900] [--seed 1]
 
 CUTOUTS.npz: p0.. (gray patches), a0.. (alpha), d (px) — cut from the rig's own video (not committed: they are camera frames).
 Every scene is random: flat, gradient, a light/dark split (a window's edge), stripes, polygons, texture, circles of other
