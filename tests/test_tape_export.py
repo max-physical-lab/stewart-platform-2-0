@@ -323,3 +323,17 @@ def test_the_reads_of_a_document_hold_no_nan_a_row_not_read_yet_is_the_nearest_t
     got = np.asarray(tape_export.crank_reads(q))
     assert got[:, 0].tolist() == [1.0, 1.0, 1.0, 2.0, 2.0] and np.isfinite(got).all()
     assert tape_export.crank_reads(np.full((3, 6), np.nan)) is None
+
+
+def test_the_score_is_over_the_scripts_own_stretch_not_the_way_home_before_it(tmp_path):
+    """meta.script_t (the script's start in the document's t) and meta.script_T (its length) are the window the tracking is scored over: a recording
+    that has them is scored inside [script_t, script_t + script_T], and the score says so (secs, samples)."""
+    header = {**LEGACY_HEADER, "meta": {"script": "excite", "params": {"secs": 5.0}, "machine": "emu", "script_t0": 52.5, "script_T": 1.0}}
+    p = write_run(tmp_path / "win1.tape.jsonl.gz", header, served_run(1000), trim=None, loop={"ticks": 1000}, ended="done")
+    res = tape_export.export(p, tmp_path / "runs")
+    doc = json.loads(Path(res["path"]).read_text())
+    m = doc["meta"]
+    assert m["script_t"] == 2.5 and m["script_T"] == 1.0
+    inside = [x for x in doc["t"] if 2.5 <= x <= 3.5]
+    assert 150 < len(inside) < len(doc["t"]) / 2  # (the window is a part of the run: 1 s of 5 s)
+    assert m["tracking"]["samples"] == len(inside) and m["tracking"]["secs"] == 1.0 and res["tracking"] == m["tracking"]

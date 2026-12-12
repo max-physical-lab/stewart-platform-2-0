@@ -170,7 +170,17 @@ def test_a_host_bug_in_a_frame_is_still_the_host_death():
         r.tick(0.0)
 
 
-@pytest.mark.parametrize("waited, worked, cause", [(0.0, 0.1, "wake"), (1.2, 0.2, "lock"), (0.1, 1.3, "work")])
+@pytest.mark.parametrize(
+    "waited, worked, cause",
+    [
+        (0.0, 0.1, "wake"),
+        (1.2, 0.2, "lock"),
+        (0.1, 1.3, "work"),
+        (0.9, 0.2, "wake"),  # (1.1 s of a 1.25 period: not an overrun of its own; a period of 1.0 would call it "lock")
+        (0.7, 0.7, "lock"),  # (the tie: waiting for the lock is named first)
+        (0.6, 0.65, "work"),
+    ],
+)
 def test_an_overrun_is_put_down_to_what_held_the_tick_before_it(waited, worked, cause):
     """#606: a period of 1.25 (the unit is the period's)."""
     assert RealRunner.late_cause(waited, worked, 1.25) == cause
@@ -181,3 +191,29 @@ def test_the_runs_loop_numbers_carry_the_causes():
     mark = r.mark()
     r.late_by["lock"] += 2
     assert r.since(mark)["late_by"] == {"lock": 2, "work": 0, "wake": 0}
+
+
+class TiltSensor:
+    """A sensor with no frames that keeps the tilt the runner tells it each tick."""
+
+    fault = None
+
+    def __init__(self):
+        self.told = []
+
+    def poll(self):
+        return []
+
+    def tilt(self, deg):
+        self.told.append(deg)
+
+
+@pytest.mark.parametrize("roll, pitch", [(8.0, 0.0), (0.0, 8.0), (3.0, 4.0)])
+def test_the_runner_tells_the_sensor_how_far_the_plate_is_tilted_in_degrees(roll, pitch):
+    """The tilt is the angle between the plate's normal and the vertical: acos(cos roll * cos pitch), the setpoint's own angles (deg), each tick."""
+    host = StubHost(NoFrames())
+    host.setpoint = np.array([0.0, 0.0, 10.0, roll, pitch, 0.0])
+    sensor = TiltSensor()
+    runner(host, sensor).tick(0.0)
+    want = float(np.degrees(np.arccos(np.cos(np.radians(roll)) * np.cos(np.radians(pitch)))))
+    assert sensor.told == [pytest.approx(want)] and 0.0 < want < 11.0

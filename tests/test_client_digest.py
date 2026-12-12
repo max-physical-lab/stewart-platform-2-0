@@ -109,3 +109,69 @@ def test_a_refused_routine_names_the_home_pose_and_move_takes_home_for_a_target(
     assert "home" not in other["error"]
     msg = cli.message(cli.parser().parse_args(["move", "--target", "home"]))
     assert msg["target"] == "home"
+
+
+@pytest.mark.parametrize(
+    "host, is_busy",
+    [
+        ({}, False),  # (quiet idle)
+        ({"move": {"progress": 0.1}}, True),
+        ({"script": {"name": "x"}}, True),
+        ({"stream": {"moving": True}}, True),
+        ({"stream": {"moving": False}}, False),  # (a stream at rest is not a motion under way)
+        ({"mode": "balance"}, True),  # (a trial has no key of its own: the mode alone)
+    ],
+)
+def test_busy_is_a_motion_under_way(host, is_busy):
+    d = digest(_frame(**host))
+    assert d["busy"] is is_busy
+
+
+def test_drives_are_said_only_when_they_differ_and_what_holds_or_blocks_is_said_when_it_does():
+    quiet = _frame()
+    quiet["host"]["power"] = {**quiet["host"]["power"], "state": "on", "drives": ["on"] * 6, "fault": None}
+    assert "drives" not in digest(quiet)  # (six alike say nothing the state does not)
+    loud = _frame(zeros={"unverified": True, "reason": "the zeros are not checked"})
+    loud["host"]["power"] = {**loud["host"]["power"], "held": "turn_doubt: leg 3"}
+    loud["lease"] = {"holder": "abc", "who": "agent-7", "ttl": 4.0}
+    d = digest(loud)
+    assert d["held"] == "turn_doubt: leg 3" and d["zeros"] == "the zeros are not checked" and d["lease_who"] == "agent-7"
+    assert "zeros" not in digest(_frame(zeros={"unverified": False, "reason": None}))
+
+
+class _Seen(_Moved):
+    """_Moved whose host block has more (a limit, a stream) and whose waits answer what the frame shows."""
+
+    def __init__(self, pose, extra=None, state="on", fault=None):
+        super().__init__(pose, fault=fault)
+        self.f["host"].update({"limit": None, "stream": None, **(extra or {})})
+        self.f["host"]["power"]["state"] = state
+
+    def wait_for(self, pred, timeout=20.0):
+        return bool(pred(self.f))
+
+    follow_stream = Client.follow_stream
+
+
+@pytest.mark.parametrize(
+    "extra, state, why",
+    [
+        ({"lost": "no encoder reads yet from legs [1]"}, "on", "no encoder reads yet from legs [1]"),
+        ({"cancelled": "a Stop"}, "on", "a Stop"),
+        ({"limit": "the stream's budget at z 120"}, "on", "the stream's budget at z 120"),
+        ({}, "off", "the machine is off"),
+    ],
+)
+def test_a_move_that_stops_short_names_the_first_of_lost_cancelled_limit_then_the_power_state(extra, state, why):
+    m = _Seen([0, 0, 7.0, 0, 0, 0], extra=extra, state=state)
+    assert m.finish_move({"T": 1.0}, [0, 0, 10, 0, 0, 0], t_cmd=4.5)["why"] == why
+
+
+def test_a_stream_is_done_when_its_filter_has_stopped_and_a_moving_one_has_not_ended():
+    arrived = _Seen([0, 0, 10.0, 0, 0, 0], extra={"stream": {"moving": False}})
+    assert arrived.follow_stream([0, 0, 10, 0, 0, 0], timeout=0.1, t_cmd=4.5)["outcome"] == "done"
+    short = _Seen([0, 0, 7.0, 0, 0, 0], extra={"stream": {"moving": False}, "limit": "the stream's budget"})
+    out = short.follow_stream([0, 0, 10, 0, 0, 0], timeout=0.1, t_cmd=4.5)
+    assert out["outcome"] == "short" and out["why"] == "the stream's budget"
+    with pytest.raises(TimeoutError, match="the stream did not end"):
+        _Seen([0, 0, 10.0, 0, 0, 0], extra={"stream": {"moving": True}}).follow_stream([0, 0, 10, 0, 0, 0], timeout=0.1, t_cmd=4.5)
