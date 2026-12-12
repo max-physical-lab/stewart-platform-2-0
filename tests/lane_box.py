@@ -1,5 +1,5 @@
 """The lane tests' sandbox (tests/test_lane_place.py, test_assets_pull*.py): a copy of tools/ with a stub felix-run.sh and a fake ssh,
-a pushed git checkout, this Mac's jobdesk faked (tests/fake_jobdesk.sh: its answers are files here)."""
+a pushed git checkout, this Mac's jobdesk faked (tests/fake_jobdesk.sh: its answers are files here: `place` is a name)."""
 
 import os
 import shutil
@@ -30,7 +30,6 @@ class Box:
             f"""
 {{ echo "REMOTE=$SP2_REMOTE"; for a in "$@"; do echo "ARG:$a"; done; }} > {tmp}/stub-args
 [ -e {tmp}/stub-nostart ] || : > "$SP2_RUN_STARTED"
-[ ! -e {tmp}/stub-heal ] || echo "1 0.00" > {tmp}/fit
 exit $(cat {tmp}/stub-rc 2>/dev/null || echo 0)
 """,
         )
@@ -40,12 +39,12 @@ exit $(cat {tmp}/stub-rc 2>/dev/null || echo 0)
 echo "$*" >> {tmp}/ssh-calls
 cat > /dev/null
 [ ! -e {tmp}/ssh-down ] || exit 255
-case "$*" in *"jobdesk fit"*) cat {tmp}/remote-fit ;; *"tar -cf"*) cat {tmp}/remote-assets.tar 2>/dev/null || exit 3 ;; esac  # 3: the peer has no built assets (tools/assets-pull.sh's remote check)
+case "$*" in *"tar -cf"*) cat {tmp}/remote-assets.tar 2>/dev/null || exit 3 ;; esac  # 3: the peer has no built assets (tools/assets-pull.sh's remote check)
 """,
         )
         # the judge of a built-assets directory (both steps of tools/assets-pull.sh): stale when its motion_space JSON reads STALE
         self.write(tmp / "judge.sh", 'grep -qx STALE "$1/motion_space.json" && { echo "judge: $1 is stale (test marker)" >&2; exit 1; }; exit 0' + "\n")
-        self.set_remote(1, 0)  # the other Mac has room unless a test says otherwise
+        self.set_place("felix" if me == "oscar" else "here")  # jobdesk says felix from oscar (felix first), here on felix, unless a test says otherwise
         self.env = {k: v for k, v in os.environ.items() if not k.startswith("SP2_")} | {
             "PATH": f"{tmp}/bin:{os.environ['PATH']}",
             "SP2_PLAT_MACHINE": me,
@@ -79,20 +78,14 @@ case "$*" in *"jobdesk fit"*) cat {tmp}/remote-fit ;; *"tar -cf"*) cat {tmp}/rem
     def git(self, *a: str) -> None:
         subprocess.run(["git", *a], cwd=self.repo, env=self.env, check=True, capture_output=True)
 
-    def set_here(self, fit: int, short: float = 0.0) -> None:
-        """What this Mac's jobdesk answers: fit 1 starts now, 0 would wait (short GB), 2 can never run it."""
-        (self.t / "fit").write_text(f"{fit} {short:.2f}\n")
-
-    def full(self, short: float = 1.0) -> None:
-        self.set_here(0, short)
+    def set_place(self, where: str) -> None:
+        """What this Mac's `jobdesk place` answers: a machine of its table, or here."""
+        (self.t / "place").write_text(f"{where}\n")
 
     def hold_lane(self, cwd: Path) -> None:
         """A job of this Mac's queue runs in `cwd`: jobdesk answers "busy" for that checkout."""
         with (self.t / "busy").open("a") as f:
             f.write(f"{cwd}\n")
-
-    def set_remote(self, fit: int, short: float) -> None:
-        (self.t / "remote-fit").write_text(f"{fit} {0.0 if fit == 1 else short:.2f}\n")
 
     def run(self, *args: str, **extra: str) -> subprocess.CompletedProcess[str]:
         return subprocess.run(["sh", str(self.t / "tools" / "run.sh"), *args], cwd=self.repo, env=self.env | extra, capture_output=True, text=True, timeout=60)

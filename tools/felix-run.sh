@@ -93,7 +93,9 @@ main() {
       && git merge -q --ff-only refs/remotes/origin/main 2>/dev/null; then :; \
       else echo 'felix-run: felix main not fast-forwarded (dirty, off main, or no news)' >&2; fi" || :
     fetch="git fetch -q --no-write-fetch-head oscar $ref:refs/runs/$id/ref || git fetch -q --no-write-fetch-head origin $ref:refs/runs/$id/ref"
-  else fetch="git fetch -q --no-write-fetch-head origin $ref:refs/runs/$id/ref"; fi
+  elif [ "$target_name" = oscar ]; then fetch="git fetch -q --no-write-fetch-head origin $ref:refs/runs/$id/ref"
+  else fetch=:  # a compute node (jobdesk's host table) holds no credential and no remote: this checkout pushes the commit, below
+  fi
   # Run worktrees a killed run left behind: felix-gc.sh sweeps them, with its one rule (a worktree goes only when no process holds it and its
   # job is neither running nor has uncollected outputs; tools/felix-gc.sh job_busy). The inline sweep this replaced deleted uncollected outputs.
   sh "$(dirname "$0")/felix-gc.sh" >/dev/null 2>&1 || :
@@ -102,6 +104,10 @@ main() {
   hold=
   if [ "$target_name" = felix ] && git update-ref "refs/runs/$id/out" "$ref" 2>/dev/null; then hold=refs/runs/$id/out; fi
   fetched=0  # (set -e: the status is taken, so the hold is dropped and the refusal named, whatever the fetch did)
+  case $target_name in felix | oscar) ;; *)
+    ssh_ "$target" "test -d $repo/.git" || { echo "felix-run: $target_name has no checkout at ~/$repo (jobdesk node add makes the machine, then: git push $target:$repo main)" >&2; exit 69; }
+    git push -q "$target:$repo" "$ref:refs/runs/$id/ref" || { echo "felix-run: could not push $short to $target_name" >&2; exit 69; } ;;
+  esac
   ssh_ "$target" "cd $repo && { git cat-file -e $ref 2>/dev/null && git update-ref refs/runs/$id/ref $ref \
     || $fetch; } \
     && git worktree add -q --detach $run $ref" || fetched=$?

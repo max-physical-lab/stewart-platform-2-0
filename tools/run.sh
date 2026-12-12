@@ -1,38 +1,22 @@
 #!/bin/bash
-# sh tools/run.sh [--dry] [-m GB] [-i path …] [-o path …] <n> <command …>: a heavy job on the Mac that has room, felix first. Heavy work
-# lives on felix (user, 2026-10-29: oscar is the laptop in use); oscar takes a job when felix is full (user, 2026-12-02: 「改盡量felix，滿了才oscar」).
-# The same arguments as `sh tools/lane.sh [-m GB] <n> <command …>`, which runs the job when it stays here. Placement reads what each
-# Mac's queue says (`jobdesk fit`, through `lane.sh --room`: free CPU and memory, and whether others already wait). Felix is the first
-# choice, so from oscar:
-#   1. felix fits now                          -> felix (tools/felix-run.sh: the pushed commit in a worktree, under felix's own lane)
-#   2. else oscar fits now                     -> here, exactly lane.sh (no output of its own)
-#   3. neither: queued on felix, unless felix's shortfall exceeds oscar's by more than SP2_PLACE_MARGIN_GB (2): then queued here
-# From felix the same order holds with the two Macs swapped: here first (fits -> lane.sh, no ssh), then the other Mac, then the queue here
-# unless the other Mac's shortfall is smaller by more than the margin. A job that can never run on a Mac (fit 2: not even with its lane empty)
-# goes to the other one; a job that can never run on either is refused by the lane here, with the numbers (exit 76).
-# Assets first: a job on a Mac ships or reads that Mac's built products (web/assets, cad/out; gitignored). Before anything is placed, this
-# checkout's are judged (tools/assets-pull.sh): stale ones are replaced by the other Mac's copy when it is fresh for this checkout's code;
-# when no fresh copy exists the job runs here (a remote run would refuse the stale assets), with the reason on the line. When the fresh copy
-# cannot be taken because a lane job of this checkout runs here (assets-pull exit 75), the job goes to the other Mac, never here on the
-# stale products; when the other Mac cannot take it either (not shippable, not answering ssh, can never run it, or its start fails before the
-# job began), the job is refused with the reason (exit 75, on stderr in a real run and a dry one alike). When the checkout's assets lock stays
-# held by another pull for the whole wait (assets-pull exit 74), the job is refused the same way (exit 74): the other Mac's copy was not
-# judged, and the job never runs on the stale products here. Exit 73 (the copy was not judged: a lock that could not be taken, a bad
-# SP2_ASSETS_PULL_WAIT_S, a transfer that failed) is refused the same way. Absent assets (never built here) are
-# neutral. A run where the other Mac is not answering ssh keeps its local assets as they are.
-# Pinned here, never moved (tools/lane-pin.sh): SP2_LOCAL=1 (an RTF measurement), a job inside a lane job (SP2_LANE_HELD), a Mac that is neither
-# oscar nor felix, and on felix a timing or serving command or pytest that may run timing tests. On oscar those last go to felix (forced: queued
-# there when it is full, never run on oscar). SP2_PLACE=local|felix|oscar forces a Mac (the other one refused: exit 69 where it would have fallen back).
-# Not shippable (a dirty tree from felix: the other Mac has the commit, not the files; HEAD on no remote, except oscar -> felix, which fetches it
-# from oscar by sha; a missing -i file): the job stays here and says why. A dirty tree on oscar goes as a snapshot commit (refs/sp2/snap/<pid>).
-# The other Mac not answering ssh in 4 s: asked once, and the job runs here (it queues when it does not fit), except when a lane job of this
-# checkout runs here (then refused, exit 75). A run that fails before the job started there runs here, with a line saying why, and is refused
-# (exit 75) in that same busy case; a forced one is refused (exit 69).
+# sh tools/run.sh [--dry] [-m GB] [-i path …] [-o path …] <n> <command …>: a heavy job on the machine jobdesk picks. The same arguments as
+# `sh tools/lane.sh [-m GB] <n> <command …>`, which runs the job when it stays here. Where it goes is decided once, by `jobdesk place`
+# (the host table `jobdesk node list`, each machine's measured CPU and memory; felix first, this laptop last: 2026-12-02). What stays
+# here is only what stewart knows and jobdesk does not:
+#   - the built products (web/assets, cad/out; tools/assets-pull.sh): stale here and fresh on the other Mac -> pulled, then placed; stale
+#     everywhere -> runs here; fresh there but a lane job of this checkout holds the swap (exit 75) -> felix/oscar, never here on the stale
+#     products; the copy not judged (exit 73, lock held 74) -> refused with that exit status. Absent products are neutral.
+#   - the pins (tools/lane-pin.sh): SP2_LOCAL=1, a job inside a lane job (SP2_LANE_HELD), and on felix a timing or serving command or pytest
+#     that may run timing tests. From oscar those last go to felix (forced).
+#   - what can be shipped: the pushed commit (a dirty tree on oscar goes as a snapshot commit, refs/sp2/snap/<pid>); a dirty tree from
+#     felix, a HEAD on no remote (except oscar -> felix) or a missing -i file stays here and says why.
+# SP2_PLACE=local|felix|oscar|<a jobdesk node> forces a machine (jobdesk sets it for the jobs it sends: the other one refused, exit 69).
 # Remote runs differ from local ones: the job runs on the HEAD commit in /tmp/sp2-run-* there (not the files here), from the same relative
-# directory; the caller's environment is NOT forwarded (`env FOO=1 cmd`); -i <path> ships a gitignored input of this checkout (law JSON (generated in design/out/rl/);
-# web/assets and cad/out go anyway), -o <path> (from the repo root, as for felix-run) comes back under design/out/<machine>/<short ref>/ (never
-# in place). --dry prints "place: <here|felix|oscar> — why" and runs nothing (an assets pull is judged, not done: a stale copy is fetched to
-# see whether it is fresh).
+# directory; the caller's environment is NOT forwarded (`env FOO=1 cmd`); -i <path> ships a gitignored input of this checkout (law JSON
+# (generated in design/out/rl/); web/assets and cad/out go anyway), -o <path> (from the repo root, as for felix-run) comes back under
+# design/out/<machine>/<short ref>/ (never in place). A run that fails before the job started there runs here, with a line saying why
+# (refused, exit 75, when the products are stale here; a forced one exit 69). --dry prints "place: <here|felix|oscar|node> — why" and runs
+# nothing (an assets pull is judged, not done).
 #   sh tools/run.sh 2 npm run space
 #   sh tools/run.sh -m 2 -o design/out/x 4 uv run python -m space limits
 [ -n "${BASH_VERSION:-}" ] || exec bash "$0" "$@"
@@ -70,11 +54,6 @@ go_to() {  # go_to <here|$peer> <why>: the job on the named Mac (the lane here, 
   if [ "$1" = here ]; then go_local "$2"; fi
   go_remote "$2"
 }
-room() {  # room <label> <outcome of lane.sh --room>: fit score gb into $<label>_fit, _score, _gb (empty when the line is not one)
-  local _ f s g
-  read -r _ f s _ g _ <<<"$2"
-  case $f in 0 | 1 | 2) eval "$1_fit=$f $1_score=$s $1_gb=$g" ;; *) eval "$1_fit= $1_score= $1_gb=" ;; esac
-}
 snapshot() {  # the working tree (tracked and untracked, not ignored) as a commit on HEAD, kept under refs/sp2/snap/$$ (the exit trap deletes it)
   local idx tree sha
   idx=$(mktemp -u "${TMPDIR:-/tmp}/sp2-snap.XXXXXX")
@@ -102,12 +81,6 @@ shippable() {  # 0, or 1 with $why_not: the other Mac can run what is committed 
   fi
   for f in ${ins[@]+"${ins[@]}"}; do [ -e "$top/$f" ] || { why_not="-i $f does not exist here"; return 1; }; done
   return 0
-}
-remote_room() {  # the other Mac's `lane.sh --room` line, answered by its jobdesk (the whole job's GB: processes × the resolved GB each)
-  local out total
-  total=$(awk -v p="$p" -v g="$gb" 'BEGIN { printf "%g", p * g }')
-  out=$(ssh -o BatchMode=yes -o ConnectTimeout=4 "$rhost" "~/.local/bin/jobdesk fit -c $p -m $total" 2>/dev/null) || return 0
-  echo "room $out $p $gb"
 }
 refuse() {  # refuse <why> [status]: the job runs on neither Mac; the reason on stderr (dry or not), exit status (default 75: busy, this checkout's
   # products are stale here; 74: the checkout's assets lock stayed held by another pull; 73: the other Mac's copy was not judged at all)
@@ -140,24 +113,15 @@ go_remote() {  # go_remote <why>: felix-run on the other Mac; if nothing was sta
   rm -f "$started"
   exit $rc
 }
-peerword() {  # peerword <fit>: why the other Mac cannot take the job now, for a refusal (the fit of its room line; empty: no answer)
-  case $1 in
-    2) echo "can never run it" ;;
-    "") echo "is not answering" ;;
-    *) echo "is full" ;;
-  esac
-}
-shortof() {  # shortof <fit> <score>: the phrase for a Mac that is not free now
-  case $1 in
-    2) echo "can never run it ($2 GB short even empty)" ;;
-    *) echo "full ($2 GB short)" ;;
-  esac
-}
-
 CMD=("$@")
 me=$(plat_machine) place=${SP2_PLACE:-auto} forced=0
-case $me in oscar) peer=felix rhost=$felix ;; felix) peer=oscar rhost=$oscar ;; *) peer= ;; esac
-case $place in local) go_local "SP2_PLACE=local" ;; auto) ;; felix | oscar) forced=1 ;; *) echo "run: SP2_PLACE is auto, local, felix or oscar" >&2; exit 2 ;; esac
+case $me in oscar) peer=felix ;; felix) peer=oscar ;; *) peer= ;; esac
+case $place in
+  local) go_local "SP2_PLACE=local" ;;
+  auto | felix | oscar) [ "$place" = auto ] || forced=1 ;;
+  *) "${SP2_JOBDESK:-$HOME/.local/bin/jobdesk}" node ssh "$place" >/dev/null || { echo "run: SP2_PLACE is auto, local, felix, oscar or a jobdesk node (jobdesk node list), not '$place'" >&2; exit 2; }
+     peer=$place forced=1 ;;  # a node: where jobdesk placed it; tools/felix-run.sh sends it there
+esac
 if [ -n "${SP2_LOCAL:-}${SP2_LANE_HELD:-}" ] || [ -z "$peer" ]; then go_local "pinned here (SP2_LOCAL / inside a lane job / an unknown Mac)"; fi
 why= pin=
 if timing_cmd; then pin="timing or serving command"; elif may_pin; then pin=$why; fi
@@ -169,7 +133,7 @@ if [ $forced = 1 ] && [ "$place" = "$me" ]; then go_local "SP2_PLACE=$me"; fi
 # the assets first (header): a stale copy here is replaced by the other Mac's when that is fresh for this checkout; the verdict line
 # (note) is said in the placement's reason. Status 0: fresh here, or absent with nothing fresh there; 75: the other Mac's copy is fresh but
 # a lane job of this checkout runs here (busy_peer); 71: fresh there, the move here failed (busy_peer); 1 / 69: stale here, nothing to take.
-av=$(sh "$here/assets-pull.sh" ${dry:+--dry} "$peer"); ap=$?
+case $peer in felix | oscar) av=$(sh "$here/assets-pull.sh" ${dry:+--dry} "$peer"); ap=$? ;; *) av= ap=0 ;; esac  # (a node holds no products of its own: felix-run ships them)
 [ -z "$av" ] || note=$av
 if [ $forced = 1 ]; then
   shippable || { echo "run: SP2_PLACE=$place: $why_not" >&2; exit 69; }
@@ -187,33 +151,16 @@ esac
 if [ -n "$busy_peer" ]; then  # the job goes to the other Mac or is refused: here it would run on the stale products while the swap waits for the job here
   why_busy="assets stale here, $peer's copy is fresh but $busy_peer"
   shippable || refuse "$why_busy, and $peer cannot take it: $why_not"
-  room r "$(remote_room)"
-  case $r_fit in
-    0 | 1) ;;
-    *) refuse "$why_busy, and $peer $(peerword "$r_fit")" ;;
-  esac
-  if [ "$r_fit" = 1 ]; then go_remote "$peer fits now (its copy is fresh; $busy_peer)"; fi
-  go_remote "$peer $(shortof "$r_fit" "$r_score"); queued there (its copy is fresh; $busy_peer)"
+  go_remote "$peer takes it, queued there if full (its copy is fresh; $busy_peer)"
 fi
 
-here_line=$(SP2_LANE_MAIN=1 sh "$here/lane.sh" --room ${gb:+-m "$gb"} "$p" 2>/dev/null)
-room l "$here_line"
-[ -n "$l_fit" ] || go_local "no room reading here"  # (lane.sh says what is wrong itself)
-[ "$me" = felix ] && [ "$l_fit" = 1 ] && go_local "fits now (felix first: this is felix)"  # (oscar asks felix first, below)
-gb=$l_gb
-st=$(shortof "$l_fit" "$l_score")
-shippable || go_local "$([ "$l_fit" = 1 ] && echo "fits now" || echo "$st"), and $peer cannot take it: $why_not" "$peer not asked: $why_not"
-room r "$(remote_room)"
-[ -n "$r_fit" ] || go_local "$([ "$l_fit" = 1 ] && echo "fits now" || echo "$st"), $peer not answering" "$peer did not answer in 4 s (asleep?): not asked again"
-# the order: felix first (a is the Mac to try first, b the other one; "here" is this Mac, $peer the other)
-if [ "$me" = oscar ]; then a=$peer b=here fa=$r_fit fb=$l_fit sa=$r_score sb=$l_score
-else a=here b=$peer fa=$l_fit fb=$r_fit sa=$l_score sb=$r_score; fi
-if [ "$fa" = 1 ]; then go_to "$a" "$a fits now (felix first)"; fi
-if [ "$fb" = 1 ]; then go_to "$b" "$b fits now; $a $(shortof "$fa" "$sa")"; fi
-if [ "$fa" = 2 ] && [ "$fb" = 2 ]; then go_local "never fits on either Mac: here $l_score GB short even empty, $peer $r_score" "refused by the lane"; fi
-if [ "$fa" = 2 ]; then go_to "$b" "$a can never run it ($sa GB short even empty); queued on $b"; fi
-if [ "$fb" = 2 ]; then go_to "$a" "$b can never run it ($sb GB short even empty); queued on $a"; fi
-if awk -v x="$sa" -v y="$sb" -v m="${SP2_PLACE_MARGIN_GB:-2}" 'BEGIN { exit !(x > y + m) }'; then
-  go_to "$b" "both full: $a $sa GB short, $b $sb; $a's shortfall exceeds $b's by more than SP2_PLACE_MARGIN_GB: queued on $b"
-fi
-go_to "$a" "both full: $a $sa GB short, $b $sb: queued on $a"
+# nothing above decided: jobdesk is the one placement (its table of machines, their tags and measured room); this script keeps only what
+# stewart knows and jobdesk cannot (the products, the pins). `jobdesk place` prints a machine of its table, or "here".
+total=$(awk -v p="$p" -v g="${gb:-1}" 'BEGIN { printf "%g", p * g }')
+said=$(mktemp "${TMPDIR:-/tmp}/sp2-place.XXXXXX")
+pick=$("${SP2_JOBDESK:-$HOME/.local/bin/jobdesk}" place -c "$p" -m "$total" 2>"$said") || pick=here
+reason=$(sed 's/^jobdesk place: //' "$said"); rm -f "$said"
+{ [ "$pick" != here ] && [ "$pick" != "$me" ]; } || go_local "${reason:-jobdesk placed it here}"
+peer=$pick
+shippable || go_local "$reason, and $peer cannot take it: $why_not" "$peer not asked: $why_not"
+go_remote "$reason"

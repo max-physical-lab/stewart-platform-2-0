@@ -25,19 +25,13 @@ sh tools/lane.sh --room [-m GB] <n>      # 一行判決 `room <fit> <缺 GB> <n>
 
 ## 放置：`tools/run.sh`
 
-`sh tools/run.sh [--dry] [-m GB] [-i 路徑]… [-o 路徑]… <n> <指令…>`（參數同 `lane.sh`，加輸入／輸出清單）在兩台之間放置，**felix 優先**（使用者 2026-12-02：「改盡量felix，滿了才oscar」）：
+`sh tools/run.sh [--dry] [-m GB] [-i 路徑]… [-o 路徑]… <n> <指令…>`（參數同 `lane.sh`，加輸入／輸出清單）**不自己選機器**：放哪台只有一個擁有者，`jobdesk place`（主機表 `jobdesk node list`、各機實測的 CPU／記憶體、標籤；felix 優先、筆電最後，使用者 2026-12-02）。它印出表內一台機器名或 `here`；run.sh 照辦：`here` → 本機 `lane.sh`（不多印一行）；其他 → `felix-run.sh`（已推的 commit 在 `/tmp/sp2-run-*` worktree，排在該機自己的 `jobdesk`；機器不必是 felix／oscar，`jobdesk node add` 加進表的 Linux 節點也行，產物由 felix-run 送過去）。沒有 jobdesk 就在本機跑。`SP2_PLACE=local|felix|oscar|<節點名>` 強制一台（jobdesk 送工作時用它；強制到對面失敗時不退回本機：退 69）；`SP2_PLACE_MARGIN_GB` 與 `lane.sh --room` 的比分已移除。
 
-1. **felix 現在放得下 → felix**（`felix-run.sh`：已推的 commit 在 `/tmp/sp2-run-*` worktree，排在 felix 自己的 `jobdesk`）。
-2. 否則**oscar 現在放得下 → oscar**（就是本機 `lane.sh`，不多印一行）。
-3. 兩台都滿 → 排在 felix；只有 felix 還要釋放的 GB 比 oscar 多出 `SP2_PLACE_MARGIN_GB`（2）以上，才排 oscar。排進去就不再搬。
-
-從 felix 起跑則兩台對調（本機先、再 oscar、再排本機）。`SP2_HEAVY_HERE` 已移除：felix 優先已取代它，設了也不影響放置。
+run.sh 只留 stewart 才知道、jobdesk 不知道的三件事（素材、釘住、送不送得出去）：
 
 **素材先於放置**（`tools/assets-pull.sh`）：任何放置前先判斷本 checkout 的 `web/assets`、`cad/out`（gitignored 建置產物）。過期時，felix 的副本若對本 checkout 的程式是新鮮的，就先拉過來：先只拉四個小檔判斷（leaf judge），過了才拉整份並跑 pair 檢查，暫存後才換入，本地新鮮的從不覆寫。本地新鮮就不取鎖直接返回；要拉的才在 `design/out/.assets-pull.lock` 下序列化（同一 checkout 一次只一個，等待最多 `SP2_ASSETS_PULL_WAIT_S` 秒，預設 600）；等待逾時 exit 74（對面的副本沒被判斷）。對面的副本「沒被判斷」還有另一類 exit 73：lockf 的其他錯誤（非忙碌，例如鎖檔開不了）、`$TMPDIR` 建不出標記檔（在取鎖前就檢查）、`SP2_ASSETS_PULL_WAIT_S` 不是非負整數（最先檢查，本地新鮮也拒絕）、`design/out` 或暫存目錄建不出、對面副本傳輸或解開失敗；run.sh 把 73 與 74 一樣拒絕（`--dry` 也一樣）。felix 沒有 `cad/out` 時，本機的 `cad/out` 連同 `web/assets` 一起換掉；被拿出的本機 `cad/out` 保存在 `design/out/cad-out.replaced`，較舊的一份改名為 `design/out/cad-out.replaced.<UTC 時戳>`（絕不刪除；判決行印出兩個路徑）。換入後若保存失敗，拉取不算失敗：exit 0、判決行的 WARNING 指出暫存目錄裡的 `cad/out`。兩邊都過期則本機跑，理由寫在 `--dry` 的 `place:` 行（`assets stale here`）。對面的副本新鮮、但本 checkout 有 lane 工作在跑、換不進來（exit 75）時，工作改放對面（felix 有空就跑、滿了排隊）；對面也接不了（不可送、沒回應、永遠放不下、起不來）就拒絕（exit 75，stderr 印原因），不在本機用過期素材跑。鎖等到逾時（exit 74）同樣拒絕（exit 74，`--dry` 也一樣），不跑、也不說對面沒有新鮮副本。
 
-**怎麼讀「放得下」**：`lane.sh --room`（＝`jobdesk fit`：空 CPU、可放行的記憶體、有沒有人已在排）；對面 ssh 問它的 `jobdesk fit`。
-
-**不搬**（本機 lane，不問對面）：`SP2_LOCAL=1`、既非 oscar 也非 felix 的機器（`plat_machine` 依 Tailscale IP）、計時／伺服指令與可能跑 `timing` 測試的 pytest（`tools/lane-pin.sh`）。**送不出去**（工作樹有未 commit 的變更——對面拿的是 commit 不是檔案；HEAD 不在任何 remote——oscar → felix 例外，felix 依 sha 向 oscar 取；`-i` 的檔案不存在）→ 排本機並說原因；對面起不來（`felix-run.sh` 在工作開始**前**失敗，以 `SP2_RUN_STARTED` 標記檔判斷）→ 本機跑一次，標記已在則絕不重跑。`SP2_PLACE=local|felix|oscar` 強制一台（對面時不退回本機：退 69）。
+**不搬**（本機 lane，不問 jobdesk）：`SP2_LOCAL=1`、lane 工作內（`SP2_LANE_HELD`）、計時／伺服指令與可能跑 `timing` 測試的 pytest（`tools/lane-pin.sh`）。**送不出去**（工作樹有未 commit 的變更——對面拿的是 commit 不是檔案；HEAD 不在任何 remote——oscar → felix 例外，felix 依 sha 向 oscar 取；`-i` 的檔案不存在）→ 排本機並說原因；對面起不來（`felix-run.sh` 在工作開始**前**失敗，以 `SP2_RUN_STARTED` 標記檔判斷）→ 本機跑一次，標記已在則絕不重跑。`SP2_PLACE=local|felix|oscar` 強制一台（對面時不退回本機：退 69）。
 
 **遠端跑與本機跑的差別**：跑的是 HEAD commit（不是本機檔案），在同一個相對目錄；呼叫者的環境變數**不轉發**（`env FOO=1 cmd`）；gitignored 的輸入要 `-i` 才會送，`web/assets`、`cad/out` 照舊（簽名同就連到對面 main 的）；`-o`（相對 repo 根）回到 `design/out/<felix|oscar>/<短 ref>/`，不在原處。從 felix 送到 oscar（`SP2_REMOTE=oscar`）不會快轉 oscar 的 main——那是人的工作 checkout。
 

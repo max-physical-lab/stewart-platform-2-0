@@ -1,7 +1,7 @@
-"""tools/run.sh: a heavy job goes to felix if it fits there now, else here if it fits now, else queued (biased to felix unless felix is short
-by more than SP2_PLACE_MARGIN_GB) — the pushed commit, under that Mac's own queue: tools/felix-run.sh. 2026-10-25: four times in one day agents
-queued on one Mac while the other idled. Here the other Mac is a fake ssh (what its `jobdesk fit` answers is a file), this Mac's jobdesk is
-tests/fake_jobdesk.sh and felix-run.sh is a stub in a copy of tools/ (no real ssh, no real remote)."""
+"""tools/run.sh: a heavy job goes where `jobdesk place` says (the one placement: its host table and each machine's measured room), as the pushed
+commit under that machine's own queue (tools/felix-run.sh); what stays here is stewart's: the pins, what can be shipped, the built products.
+The other Mac is a fake ssh, this Mac's jobdesk is tests/fake_jobdesk.sh (`place` answers a name from a file) and felix-run.sh is a stub in a
+copy of tools/ (no real ssh, no real remote)."""
 
 import subprocess
 
@@ -14,152 +14,77 @@ def place(r: subprocess.CompletedProcess[str]) -> str:
     return r.stdout.split("place: ")[1].split(" — ")[0]
 
 
-def test_felix_with_room_runs_the_job_here_and_asks_nothing(tmp_path):
-    """On felix (the first choice) a job that fits is exactly lane.sh: no ssh, no stub, no line of its own."""
+def test_where_jobdesk_says_here_the_job_runs_here_and_asks_nothing_else(tmp_path):
+    """On felix `jobdesk place` says here: exactly lane.sh, no ssh, no stub, no line of its own."""
     b = Box(tmp_path, me="felix")
     r = b.run("-m", "0.5", "2", "sh", "-c", "echo ran > ../ran")
     assert r.returncode == 0 and (tmp_path / "ran").read_text() == "ran\n", r.stderr
     assert "exec -c 2 -m 1 " in jobdesk_calls(tmp_path)[-1] and "run:" not in r.stderr
-    assert b.ssh_calls() == [] and b.stub_args() == []
+    assert b.ssh_calls() == [] and b.stub_args() == [] and "place -c 2 -m 1" in jobdesk_calls(tmp_path)[0]
 
 
-def test_from_oscar_felix_fits_the_job_goes_to_felix_even_when_here_fits(tmp_path):
-    """Felix first (user, 2026-12-02): oscar asks felix before it takes the job itself, so a free oscar does not pull work off felix."""
+def test_the_machine_jobdesk_names_gets_the_job_with_its_reason(tmp_path):
+    """The one placement is jobdesk's (felix first, the laptop last: its table and each machine's measured room); this script asks once."""
     b = Box(tmp_path)
     r = b.run("--dry", "-m", "0.5", "2", "true")
-    assert place(r) == "felix" and "felix fits now" in r.stdout, r.stdout
+    assert place(r) == "felix" and "fake answer" in r.stdout, r.stdout
     r = b.run("-m", "0.5", "2", "sh", "-c", "true")
     assert r.returncode == 0 and b.stub_args()[0] == "REMOTE=felix", (r.stderr, b.stub_args())
+    b.set_place("here")
+    assert place(b.run("--dry", "-m", "0.5", "2", "true")) == "here"
 
 
-def test_felix_full_and_oscar_fits_the_job_runs_here(tmp_path):
-    """The lane here, exactly, when felix is full: the reason says both facts."""
+def test_a_node_of_the_table_is_a_place_like_felix(tmp_path):
     b = Box(tmp_path)
-    b.set_remote(0, 2.0)
-    r = b.run("--dry", "-m", "0.5", "2", "true")
-    assert place(r) == "here" and "here fits now; felix full (2.00 GB short)" in r.stdout, r.stdout
-    r = b.run("-m", "0.5", "2", "sh", "-c", "echo ran > ../ran")
-    assert r.returncode == 0 and (tmp_path / "ran").exists() and "exec -c 2 -m 1 " in jobdesk_calls(tmp_path)[-1], r.stderr
-    assert b.stub_args() == []  # never sent to felix
+    b.set_place("aws1")
+    r = b.run("-m", "0.5", "2", "sh", "-c", "true")
+    assert r.returncode == 0 and b.stub_args()[0] == "REMOTE=aws1", (r.stderr, b.stub_args())
 
 
-def test_a_job_that_can_never_run_here_goes_to_felix(tmp_path):
-    """Fit 2 (not even with this lane empty): felix takes it; when neither can ever run it, the lane here refuses it (dry: says so)."""
+def test_the_whole_jobs_gb_is_what_jobdesk_is_asked(tmp_path):
     b = Box(tmp_path)
-    b.set_here(2, 1.0)
-    assert place(b.run("--dry", "-m", "0.5", "2", "true")) == "felix"
-    b.set_remote(2, 0)
-    r = b.run("--dry", "-m", "0.5", "2", "true")
-    assert place(r) == "here" and "never fits on either Mac" in r.stdout, r.stdout
+    b.run("--dry", "-m", "0.5", "4", "true")
+    assert any(c.startswith("place -c 4 -m 2") for c in jobdesk_calls(tmp_path)), jobdesk_calls(tmp_path)
 
 
-def test_here_full_and_the_other_mac_fits_the_job_runs_there_with_its_arguments(tmp_path):
+def test_without_jobdesk_the_job_runs_here(tmp_path):
     b = Box(tmp_path)
-    b.full()
-    (b.repo / "sub").mkdir()
-    (b.repo / "sub" / "x").write_text("x")
-    b.git("add", "sub/x")
-    b.git("commit", "-q", "-m", "sub")
-    b.git("push", "-q", "origin", "HEAD:main")
-    b.set_remote(1, 0)
-    (tmp_path / "stub-rc").write_text("7\n")
-    r = b.run("-m", "0.5", "-i", "a.txt", "-o", "out/x.json", "2", "sh", "-c", "echo hi there")
-    assert r.returncode == 7, r.stderr  # the job's own status
-    assert "run: felix" in r.stderr and "felix fits now" in r.stderr
-    args = b.stub_args()
-    assert args[0] == "REMOTE=felix"
-    assert args[1:] == ["ARG:-m", "ARG:0.5", "ARG:-i", "ARG:a.txt", "ARG:2", "ARG:HEAD", "ARG:'sh' '-c' 'echo hi there'", "ARG:out/x.json"], args
-    (call,) = b.ssh_calls()  # asked once: the whole job's GB
-    assert FELIX in call and "jobdesk fit -c 2 -m 1" in call
-
-
-def test_the_relative_directory_is_kept_on_the_other_mac(tmp_path):
-    b = Box(tmp_path)
-    b.full()
-    (b.repo / "sub").mkdir()
-    (b.repo / "sub" / "x").write_text("x")
-    b.git("add", "sub/x")
-    b.git("commit", "-q", "-m", "sub")
-    b.git("push", "-q", "origin", "HEAD:main")
-    r = subprocess.run(["sh", str(tmp_path / "tools" / "run.sh"), "-m", "0.5", "2", "ls"], cwd=b.repo / "sub", env=b.env, capture_output=True, text=True)
-    assert r.returncode == 0 and "ARG:cd 'sub/' && 'ls'" in b.stub_args(), b.stub_args()
-
-
-def test_both_full_from_oscar_the_queue_is_felix_unless_felix_is_short_by_the_margin(tmp_path):
-    """Felix first: the queue is on felix, and oscar takes it only when felix's shortfall exceeds oscar's by SP2_PLACE_MARGIN_GB."""
-    b = Box(tmp_path)
-    b.full(3.0)  # here: 3.0 GB short
-
-    def where(remote: float, **extra: str) -> str:
-        b.set_remote(0, remote)
-        return place(b.run("--dry", "-m", "0.5", "2", "true", **extra))
-
-    assert where(0.5) == "felix" and where(1.0) == "felix" and where(4.0) == "felix"  # 4.0 is not over 3.0 + the 2 GB margin
-    assert where(6.0) == "here"  # felix short by more than the margin: queue here
-    assert where(4.5, SP2_PLACE_MARGIN_GB="1") == "here"
-    assert where(4.5) == "felix"
-
-
-def test_both_full_from_felix_the_queue_is_here_unless_oscar_is_short_by_the_margin(tmp_path):
-    """The other side of the same rule: felix is the first choice, so a queue stays here unless oscar's is shorter by the margin."""
-    b = Box(tmp_path, me="felix")
-    b.full(3.0)  # here (felix)
-
-    def where(remote: float, **extra: str) -> str:
-        b.set_remote(0, remote)
-        return place(b.run("--dry", "-m", "0.5", "2", "true", **extra))
-
-    assert where(0.5) == "oscar"  # 3.0 > 0.5 + 2
-    assert where(1.0) == "here"  # not by the margin
-    assert where(9.0) == "here"
-    assert where(1.5, SP2_PLACE_MARGIN_GB="1") == "oscar"
-    assert where(1.5) == "here"
-
-
-def test_the_other_mac_not_answering_is_asked_once_and_the_job_queues_here(tmp_path):
-    b = Box(tmp_path)
-    b.full()
-    (tmp_path / "ssh-down").touch()
-    r = b.run("--dry", "-m", "0.5", "2", "true")
-    assert place(r) == "here" and "not answering" in r.stdout
-    assert len(b.ssh_calls()) == 1  # never a retry loop: one probe per run
-    b.set_here(1)
-    assert b.run("-m", "0.5", "2", "true").returncode == 0 and len(b.ssh_calls()) == 2  # felix first: asked once more, then the job fits here
+    r = b.run("--dry", "-m", "0.5", "2", "true", SP2_JOBDESK=str(tmp_path / "nojobdesk"))
+    assert place(r) == "here", r.stdout
 
 
 def test_it_ships_only_what_the_other_mac_can_have(tmp_path):
     """A dirty tree (the other Mac gets the commit, not the files) and a commit on no remote stay here without an ssh call; a missing -i too;
     sent from oscar to felix an unpushed commit is fine (felix fetches it from oscar by sha); sent from felix it is not."""
     b = Box(tmp_path)
-    b.full()
-    b.set_remote(1, 0)
     dry = ("--dry", "-m", "0.5", "2", "true")
     assert place(b.run(*dry)) == "felix"
     assert "does not exist here" in b.run("--dry", "-i", "design/out/nope.json", "-m", "0.5", "2", "true").stdout
     (b.repo / "a.txt").write_text("changed\n")
     assert place(b.run(*dry)) == "felix"  # from oscar a dirty tree goes as a snapshot commit (below)
+    b.set_place("oscar")
     r = b.run(*dry, SP2_PLAT_MACHINE="felix")  # from felix the other Mac gets the commit, not the files
     assert place(r) == "here" and "uncommitted changes" in r.stdout
     b.git("commit", "-q", "-am", "local only")  # not pushed
+    b.set_place("felix")
     assert place(b.run(*dry)) == "felix"
+    b.set_place("oscar")
     assert "is on no remote" in b.run(*dry, SP2_PLAT_MACHINE="felix").stdout
-    assert len(b.ssh_calls()) == 3  # the answers that went to the other Mac (felix's own placement asks oscar's room too); the refusals asked no one
 
 
-def test_from_felix_the_other_mac_is_oscar(tmp_path):
+def test_from_felix_a_job_goes_to_oscar_when_jobdesk_says_so(tmp_path):
     b = Box(tmp_path, me="felix")
-    b.full()
+    b.set_place("oscar")
     r = b.run("-m", "0.5", "2", "true")
-    assert r.returncode == 0 and b.stub_args()[0] == "REMOTE=oscar" and OSCAR in b.ssh_calls()[0], (r.stderr, b.ssh_calls())
+    assert r.returncode == 0 and b.stub_args()[0] == "REMOTE=oscar", (r.stderr, b.stub_args())
 
 
 def test_pinned_jobs_never_leave(tmp_path):
     """SP2_LOCAL (an RTF measurement), timing and serving commands, pytest that may run timing tests, and a Mac that is neither oscar nor
-    felix: here, with no ssh — even when here is full and the other Mac is empty. (On felix: a timing command stays on felix. From oscar it
-    goes to felix, test_timing_and_serving_from_oscar_go_to_felix.)"""
+    felix: here, with no ssh and no question to jobdesk. (On felix: a timing command stays on felix. From oscar it goes to felix,
+    test_timing_and_serving_from_oscar_go_to_felix.)"""
     b = Box(tmp_path, me="felix")
-    b.full()
-    b.set_remote(1, 0)
+    b.set_place("oscar")
     for extra, args in (
         ({"SP2_LOCAL": "1"}, ("true",)),
         ({}, ("uv", "run", "python", "-m", "host.server")),
@@ -170,36 +95,33 @@ def test_pinned_jobs_never_leave(tmp_path):
     ):
         assert place(b.run("--dry", "-m", "0.5", "2", *args, **extra)) == "here", (extra, args)
     assert place(b.run("--dry", "-m", "0.5", "2", "uv", "run", "pytest", "-q", "tests/x.py")) == "oscar"  # a named file, not marked timing: movable
-    assert len(b.ssh_calls()) == 1
+    assert not any(c.startswith("place ") for c in jobdesk_calls(tmp_path)[:-1])  # (only the last, movable one asked)
 
 
 def test_a_failure_before_the_job_started_there_runs_it_here_but_a_forced_place_refuses(tmp_path):
     b = Box(tmp_path)
-    b.full()
     (tmp_path / "stub-nostart").touch()
     (tmp_path / "stub-rc").write_text("1\n")
-    (tmp_path / "stub-heal").touch()  # the stub frees this Mac's memory, as another job ending would: the fallback then fits
     r = b.run("-m", "0.5", "2", "sh", "-c", "echo ran > ../ran")
     assert r.returncode == 0 and (tmp_path / "ran").exists(), r.stderr
     assert "could not start it" in r.stderr and "running here" in r.stderr
     (tmp_path / "ran").unlink()
-    b.full()
     r = b.run("-m", "0.5", "2", "sh", "-c", "echo ran > ../ran", SP2_PLACE="felix")
     assert r.returncode == 69 and not (tmp_path / "ran").exists() and "not running it here" in r.stderr, r.stderr
 
 
 def test_a_job_the_other_mac_started_is_never_run_again_here(tmp_path):
     b = Box(tmp_path)
-    b.full()
     (tmp_path / "stub-rc").write_text("1\n")  # started (the marker is touched), then failed
     r = b.run("-m", "0.5", "2", "sh", "-c", "echo ran > ../ran")
     assert r.returncode == 1 and not (tmp_path / "ran").exists()
 
 
-def test_a_forced_place_skips_the_reading(tmp_path):
+def test_a_forced_place_skips_the_asking(tmp_path):
     b = Box(tmp_path)
-    r = b.run("-m", "0.5", "2", "true", SP2_PLACE="felix")  # here has plenty of room: forced anyway
+    r = b.run("-m", "0.5", "2", "true", SP2_PLACE="felix")  # forced anyway
     assert r.returncode == 0 and b.stub_args()[0] == "REMOTE=felix" and b.ssh_calls() == []
+    assert not any(c.startswith("place ") for c in jobdesk_calls(tmp_path))
     (b.repo / "a.txt").write_text("changed\n")
     assert b.run("-m", "0.5", "2", "true", SP2_PLACE="felix").returncode == 0  # a dirty tree from oscar: a snapshot commit
     assert b.run("-m", "0.5", "2", "true", SP2_PLACE="oscar", SP2_PLAT_MACHINE="felix").returncode == 69  # from felix it cannot be sent

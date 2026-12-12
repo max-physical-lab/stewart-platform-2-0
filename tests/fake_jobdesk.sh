@@ -8,6 +8,8 @@ shift
 case $verb in
   room) printf '{"cpu": 8, "gb": 8, "max": %s, "waiting": 0, "idle": true}\n' "$(cat "$d/max" 2>/dev/null || echo 12)" ;;
   fit) cat "$d/fit" 2>/dev/null || echo "1 0.00" ;;
+  place) cat "$d/place" 2>/dev/null || echo here  # where `jobdesk place` says a job goes (a test writes the name)
+    echo "jobdesk place: fake answer" >&2 ;;
   busy)  # 0 when a job "runs" in that checkout (a line of $d/busy), 10 when free; $d/mute: no answer
     [ ! -e "$d/mute" ] || exit 1
     grep -qx "$1" "$d/busy" 2>/dev/null && exit 0
