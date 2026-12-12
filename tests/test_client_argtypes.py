@@ -79,3 +79,14 @@ def test_a_number_the_wire_cannot_carry_is_a_usage_error(text):
         with pytest.raises((argparse.ArgumentTypeError, ValueError)):
             parse(text)
     assert argtypes.params([f"x={text}"]) == {"x": text}  # (a pair that is no finite number stays the text; the host's type check names it)
+
+
+def test_a_json_argument_is_given_in_place_or_in_a_file(tmp_path):
+    f = tmp_path / "p.json"
+    f.write_text('{"amp": 5}')
+    assert argtypes.json_arg("{}") == {} and argtypes.json_arg(' {"amp": 3.5, "hz": 0.3}') == {"amp": 3.5, "hz": 0.3}
+    assert argtypes.json_arg(str(f)) == {"amp": 5}
+    with pytest.raises(argparse.ArgumentTypeError, match="not JSON"):
+        argtypes.json_arg("{amp:")
+    with pytest.raises(argparse.ArgumentTypeError, match="no.json"):
+        argtypes.json_arg(str(tmp_path / "no.json"))

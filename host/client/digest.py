@@ -37,8 +37,11 @@ def _facts(h: dict) -> dict[str, Any]:
 def _around(frame: dict) -> dict[str, Any]:
     """What is around the machine: where the emulated world's ball is (`sim place`/`drop`/`flick` say where, not a 5 KB frame), who holds the lease."""
     out: dict[str, Any] = {}
-    if pos := ((frame.get("sim") or {}).get("ball") or {}).get("pos"):
+    sim = frame.get("sim") or {}
+    if pos := (sim.get("ball") or {}).get("pos"):
         out["ball"] = [round(float(x), 1) for x in pos]  # world mm: x, y are the plate's mm while it is level, z is the ball's centre height
+    elif sim.get("gone"):
+        out["ball_gone"] = sim["gone"]  # {t, at, why}: the ball is not in the world, and when, where and why it left
     if holder := (frame.get("lease") or {}).get("who"):
         out["lease_who"] = holder
     return out

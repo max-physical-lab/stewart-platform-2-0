@@ -198,3 +198,18 @@ def test_a_move_short_with_no_fault_says_what_the_frames_do_show():
     late = {"read": {"limit_ms": 100.0, "age_ms": {"max": 112.5, "p95": 110.0}, "stale_share": 1.0}}
     assert "older than 100 ms for 100% of it" in (late_reads(late) or "") and "behind real time" in (late_reads(late) or "")
     assert late_reads({"read": {"limit_ms": 100.0, "age_ms": None, "stale_share": 0.0}}) is None and late_reads({}) is None
+
+
+def test_a_digest_says_when_where_and_why_the_ball_left_the_world():
+    gone = {"t": 12.5, "at": [171.5, -57.7, 177.4], "why": "left the plate and reached the table"}
+    d = digest({**_frame(), "sim": {"ball": None, "gone": gone}})
+    assert d["ball_gone"] == gone and "ball" not in d
+    assert "ball_gone" not in digest({**_frame(), "sim": {"ball": {"pos": [0, 0, 243.4]}, "gone": None}})
+
+
+def test_a_move_that_arrived_on_late_reads_says_so_beside_done():
+    """#683: `done` with every read older than the firmware's limit is the encoders' FK of a stale read: the result carries `warning`."""
+    m = _Seen([0, 0, 10.0, 0, 0, 0])
+    m.trace = [(t, p, s, 120.0) for t, p, s, _ in m.trace]  # (readAge in ms: 120 against the 100 ms limit)
+    out = m.finish_move({"T": 1.0}, [0, 0, 10, 0, 0, 0], t_cmd=4.5)
+    assert out["outcome"] == "done" and "behind real time" in out["warning"] and "why" not in out

@@ -15,8 +15,8 @@ Fields, one name and one unit each, present only when measured (a motion with fe
   late_s      settle_s less `planned_s` (a move's own T): how much slower than planned (null without a plan or a settle)
   and, when the samples say how old the encoders' reads were (`age`, the oldest leg's, per sample): `read`, because the measured pose is the
   encoders' FK, so a leg read late shows as an error of the plate that is the read's, not the plate's:
-  read        {limit_ms, age_ms{max,p95}, stale_share}: the age of the reads against the firmware's own limit (a read older than it is "not where
-              the leg is"); and, with the legs' cranks (`lag_deg`, `follow_deg`, the worst leg's, per sample), also
+  read        {limit_ms, age_ms{max,p95}, stale_share, legs_ms}: the age of the reads against the firmware's own limit (a read older than it is "not where
+              the leg is"); legs_ms: each leg's own {max, p95} (a recording only; null: never read); and, with the legs' cranks (`lag_deg`, `follow_deg`, the worst leg's, per sample), also
               lag_deg     {max,p95} how far the command moved while that read aged: what a leg that followed it exactly would still show
               follow_deg  {max,rms} how far the read stood from the command at the time it was taken (its age taken out): the legs' own following
               error. track_mm large with follow_deg small: the reads were late; both large: the legs did not follow
@@ -71,7 +71,16 @@ def _arrival(ts: np.ndarray, p: np.ndarray, target, lo: float, planned_s: float 
     }
 
 
-def _read(age: np.ndarray, fresh_s: float, cranks: tuple[np.ndarray, np.ndarray] | None) -> dict:
+def _legs(age: np.ndarray) -> list:
+    """Each leg's own read age over the samples, ms: [{max, p95}] (None: that leg was never read in the window). `age` (n, 6) s, NaN: not read yet."""
+    out = []
+    for leg in age.T:
+        known = leg[np.isfinite(leg)]
+        out.append({"max": round(float(known.max()) * 1000, 1), "p95": round(float(np.percentile(known, 95)) * 1000, 1)} if len(known) else None)
+    return out
+
+
+def _read(age: np.ndarray, fresh_s: float, cranks: tuple[np.ndarray, np.ndarray] | None, legs: np.ndarray | None = None) -> dict:
     """The score's `read` field: how old the reads were against `fresh_s`, and with the cranks' (lag, follow) deg: what that age cost, and the legs' own error."""
     known = age[np.isfinite(age)]
     out: dict = {
@@ -79,6 +88,8 @@ def _read(age: np.ndarray, fresh_s: float, cranks: tuple[np.ndarray, np.ndarray]
         "age_ms": {"max": round(float(known.max()) * 1000, 1), "p95": round(float(np.percentile(known, 95)) * 1000, 1)} if len(known) else None,
         "stale_share": round(float((~(age <= fresh_s)).mean()), 4),  # (a leg not read yet, NaN: past it)
     }
+    if legs is not None:
+        out["legs_ms"] = _legs(legs)
     if cranks is not None:
         lag, follow = (x[np.isfinite(x)] for x in cranks)
         if len(lag) and len(follow):
@@ -100,6 +111,7 @@ def score(
     fresh_s: float | None = None,
     lag_deg=None,
     follow_deg=None,
+    age_legs=None,
 ) -> dict:
     """The score of the samples (t s, pose, setpoint) taken from `t_cmd` (the first sample when None), or only those with t in [start, end] (a script's
     stretch of its recording): see the module's fields. `target`: the pose the motion was to end at (none: a script has no one end).
@@ -122,7 +134,7 @@ def score(
     }
     if age is not None and fresh_s is not None:
         cranks = None if lag_deg is None or follow_deg is None else (np.asarray(lag_deg, float)[keep], np.asarray(follow_deg, float)[keep])
-        out["read"] = _read(np.asarray(age, float)[keep], fresh_s, cranks)
+        out["read"] = _read(np.asarray(age, float)[keep], fresh_s, cranks, None if age_legs is None else np.asarray(age_legs, float)[keep])
     return out if target is None else {**out, **_arrival(ts, p, target, lo, planned_s)}
 
 

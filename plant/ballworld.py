@@ -62,6 +62,7 @@ class BallWorld:
         """table: m, the table's height (`place_table`). plate_top: mm above the plate body origin. drag: the ball's air
         (None: no ball). Its contact state is that of a parked ball (the parts out)."""
         self.m, self.d, self.ball, self.table, self.plate_top, self._drag = m, d, ball, table, plate_top, drag
+        self.gone: dict | None = None  # why and where the ball last left the world (park_ball); cleared when it is put back (unpark_ball)
         self.hits = np.zeros(impact.NH)  # no impact (plant/impact.py)
         self.hits[:4] = ball.contact_w if ball else CONTACT_W, 0.0, np.inf, 1.0  # compiled with the parts in
         self.consts = np.zeros(impact.NB), np.zeros(7, np.int64)
@@ -139,6 +140,7 @@ class BallWorld:
         if (ball := self.ball) is None:
             raise ValueError("this plant has no ball")  # unpark's, before it touches anything
         unpark(self.m, ball)
+        self.gone = None
         self._parts(True)
         self.hits[1], self.hits[2], self.hits[impact.LATCH :] = 0.0, np.inf, 0.0
         return ball
@@ -175,8 +177,11 @@ class BallWorld:
         k = mine[np.argmax(depth[mine])]
         return float(depth[k]), self.m.geom(int(pair[k, 1] if pair[k, 0] == g else pair[k, 0])).name
 
-    def park_ball(self) -> None:
-        """Take the ball out of the world again (plant/ballbody.py park), its parts with it."""
+    def park_ball(self, why: str = "removed") -> None:
+        """Take the ball out of the world again (plant/ballbody.py park), its parts with it. `gone` keeps when, where (world mm) and why."""
+        if self.placed and self.ball is not None:
+            j = self.m.joint("ball").qposadr[0]
+            self.gone = {"t": round(float(self.d.time), 3), "at": [round(float(x), 1) for x in self.d.qpos[j : j + 3] * 1e3], "why": why}
         park(self.m, self.d, self.ball)
         self.hits[impact.LATCH :] = 0.0
         self._parts(False)

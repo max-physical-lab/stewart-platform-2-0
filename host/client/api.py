@@ -385,6 +385,8 @@ class Client:
                 or late_reads(out["score"])
                 or f"no fault, loss, cancel or limit in the frames: the plate stopped {mm:.2f} mm, {deg:.2f} deg from the target"
             )
+        elif late := late_reads(out["score"]):  # (arrived by the encoders' word, which was late for most of it: said beside `done`)
+            out["warning"] = late
         return out
 
     def park(self, speed: float | None = None, dry: bool = False, timeout: float = START) -> dict:

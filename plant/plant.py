@@ -249,6 +249,11 @@ class Plant:
         """The ball is in play (place_ball), not parked."""
         return self.world.placed
 
+    @property
+    def gone(self) -> dict | None:
+        """When, where (world mm) and why the ball last left the world; None while it is in play or never was (BallWorld.gone)."""
+        return self.world.gone
+
     def contact(self) -> tuple:
         """The ball's contact state (BallWorld.contact): for `set_contact`."""
         return self.world.contact()
@@ -277,10 +282,10 @@ class Plant:
         self.world.release(p_mm, v_mm_s, spin)
         self._forward()
 
-    def park_ball(self) -> None:
-        """Take the ball out of the world again (BallWorld.park_ball)."""
+    def park_ball(self, why: str = "removed") -> None:
+        """Take the ball out of the world again (BallWorld.park_ball); `why`: what the world says of it afterwards (`gone`)."""
         self.flush()  # d at the clock before it is set
-        self.world.park_ball()
+        self.world.park_ball(why)
         self._forward()
 
     def kick(self, dv_mm_s) -> None:

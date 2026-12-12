@@ -28,7 +28,7 @@ from core import paths
 from host.contract import verbs
 from host.tools.routetable import ROUTES, Route
 import host.client.envelope as envelope  # (the module itself: `from host.client import` would make the package and this module import each other)
-from .argtypes import TYPES, bounded, json_file, blob_file, params
+from .argtypes import TYPES, bounded, json_arg, json_file, blob_file, params
 from .api import Client, Refused
 from host.base import tracking
 from .digest import digest
@@ -71,8 +71,8 @@ def _add(sp: argparse.ArgumentParser, a: verbs.Arg) -> None:
         sp.add_argument(f"--{a.name.replace('_', '-')}", dest=a.name, action=argparse.BooleanOptionalAction, default=None)
     elif a.type == "blob":  # a file's bytes, base64 in the message (the hub's max_msg bounds it: host/server.py)
         sp.add_argument(a.name, metavar="FILE", type=blob_file)
-    elif a.type == "json":  # one JSON value, read from a file: `--<name> FILE`
-        sp.add_argument(f"--{a.name}", dest=a.name, metavar="FILE", required=not a.optional, type=json_file)
+    elif a.type == "json":  # one JSON value, in place or read from a file: `--<name> JSON|FILE`
+        sp.add_argument(f"--{a.name}", dest=a.name, metavar="JSON|FILE", required=not a.optional, type=json_arg)
     elif a.type == "traj":
         sp.add_argument("--traj", dest=a.name, metavar="FILE", required=not a.optional, type=json_file)
     else:

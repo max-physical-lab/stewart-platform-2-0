@@ -406,7 +406,7 @@
     "lease": "free",
     "urgent": false,
     "widget": null,
-    "cli": "routines compile GEN --params FILE",
+    "cli": "routines compile GEN --params JSON|FILE",
     "drives": false,
     "pausedOk": true,
     "stopNow": false,
@@ -418,7 +418,7 @@
       "params": "json",
       "req?": "int"
     },
-    "summary": "compile a generator's parameters (an object: --params FILE, `{}` takes the defaults) to a routine and walk it once about home (the motion space, the crank's speed and acceleration) and stamp it with this machine's conditions: a compiled routine, with its own id (the table and the stamp; a recompile for another setup is another routine, never an edit); answered later, to the asking page: {type: routines, action: compiled|superseded|interrupted, id, req, ok, data|error} (progress words come before, without id/ok). Not run, not saved. A newer compile of the same page replaces one under way (the older is answered superseded). GEN is one of brown, excite, sweep, wave, waypoints (a wrong name is refused with the list)"
+    "summary": "compile a generator's parameters (an object: --params as JSON in place, or a FILE holding it; `{}` takes the defaults) to a routine and walk it once about home (the motion space, the crank's speed and acceleration) and stamp it with this machine's conditions: a compiled routine, with its own id (the table and the stamp; a recompile for another setup is another routine, never an edit); answered later, to the asking page: {type: routines, action: compiled|superseded|interrupted, id, req, ok, data|error} (progress words come before, without id/ok). Not run, not saved. A newer compile of the same page replaces one under way (the older is answered superseded). GEN is one of brown, excite, sweep, wave, waypoints (a wrong name is refused with the list)"
   },
   {
     "type": "routines",

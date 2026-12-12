@@ -97,6 +97,16 @@ def json_file(path: str):
         raise argparse.ArgumentTypeError(f"{path}: {e}") from e
 
 
+def json_arg(text: str):
+    """A JSON value given in place (it starts with { or [) or read from a file (`--params '{"amp": 5}'`, `--params '{}'`, or a path)."""
+    if text.lstrip()[:1] in ("{", "["):
+        try:
+            return json.loads(text)
+        except ValueError as e:
+            raise argparse.ArgumentTypeError(f"{text[:60]!r}: not JSON ({e})") from e
+    return json_file(text)
+
+
 def blob_file(path: str) -> str:
     try:
         with open(path, "rb") as f:

@@ -86,5 +86,5 @@ class WorldWire:
         if (sp := self.setpoint()) is not None:  # the next event's baseline window (host/world/disturb.py observe)
             d.note(p.t, Readout(p).read()[0] - sp)
         d.carry = max(d.carry, float(np.max(load))) if d.open() else 0.0
-        report = {"t": p.t, "ball": ball_block(p), "radius": p.ball.radius_mm, "load": load.tolist(), "disturb": d.frame(), **self.pace()}
+        report = {"t": p.t, "ball": ball_block(p), "gone": p.gone, "radius": p.ball.radius_mm, "load": load.tolist(), "disturb": d.frame(), **self.pace()}
         self.out(report)

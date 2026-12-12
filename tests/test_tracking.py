@@ -94,3 +94,13 @@ def test_the_worst_tracking_error_says_when_it_was_from_the_window_start():
     assert tracking.score(t, pose, [[0] * 6] * 3, t_cmd=1.25)["track_mm"]["at_s"] == 0.25
     ball = tracking.ball_score([(0.0, 0, 0), (0.05, 3, 4), (0.1, 0, 0)], 0.1, 20.0)
     assert ball["track_mm"]["at_s"] == 0.05
+
+
+def test_each_legs_own_read_age_is_in_the_read_block_and_a_never_read_leg_is_null():
+    t = [0.0, 0.1, 0.2]
+    pose = [[0] * 6] * 3
+    legs = np.array([[0.01, 0.2, np.nan], [0.02, 0.1, np.nan], [0.03, 0.05, np.nan]])  # (s; legs 2..5 never read: NaN)
+    legs = np.hstack([legs, np.full((3, 3), np.nan)])
+    s = tracking.score(t, pose, pose, age=np.nanmax(legs, axis=1), fresh_s=0.1, age_legs=legs)
+    assert s["read"]["legs_ms"][0] == {"max": 30.0, "p95": 29.0} and s["read"]["legs_ms"][1]["max"] == 200.0
+    assert s["read"]["legs_ms"][2] is None and len(s["read"]["legs_ms"]) == 6

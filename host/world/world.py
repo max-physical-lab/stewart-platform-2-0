@@ -106,7 +106,7 @@ def fell(plant) -> bool:
         return False
     low, plant.hits[2] = plant.hits[2], np.inf
     if low < plant.table + plant.ball.radius + TABLE_M:
-        plant.park_ball()
+        plant.park_ball("left the plate and reached the table")
         return True
     return False
 

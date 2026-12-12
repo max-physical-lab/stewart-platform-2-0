@@ -909,6 +909,13 @@
             "null"
           ]
         },
+        "gone": {
+          "description": "when (plant s), where (world mm) and why the ball last left the world (plant/ballworld.py gone); null while it is in play or never was.",
+          "type": [
+            "object",
+            "null"
+          ]
+        },
         "kind": {
           "type": "string"
         },

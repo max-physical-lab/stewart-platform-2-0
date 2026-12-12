@@ -105,6 +105,7 @@ def sim_block(live, time_: dict) -> dict | None:
         return None
     return {
         "ball": w["ball"],
+        "gone": w.get("gone"),
         "kind": live.session.emulator.ball_kind,
         "throw": live.throw and live.throw["id"],
         "radius": w["radius"],

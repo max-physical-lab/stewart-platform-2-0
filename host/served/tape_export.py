@@ -232,7 +232,9 @@ def _tracking(doc: dict, run, idx: np.ndarray, pose: list, sp: np.ndarray, start
     age = run.read_ages(idx)
     doc["extra"]["read_age"] = [[None if not np.isfinite(a) else round(float(a) * 1000, 1) for a in row] for row in age]
     lag, follow = run.read_cranks(idx)
-    return tracking.score(doc["t"], pose, sp, start=start, end=end, age=_worst(age), fresh_s=rd.READ_FRESH, lag_deg=_worst(lag), follow_deg=_worst(follow))
+    return tracking.score(
+        doc["t"], pose, sp, start=start, end=end, age=_worst(age), fresh_s=rd.READ_FRESH, lag_deg=_worst(lag), follow_deg=_worst(follow), age_legs=age
+    )
 
 
 def _worst(a: np.ndarray) -> np.ndarray:
