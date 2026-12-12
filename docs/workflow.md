@@ -1,6 +1,6 @@
 # 日常流程：指令與工具
 
-> 由 CLAUDE.md 的〈日常流程〉展開。每個指令在 CLAUDE.md 只有一行；這裡是完整說明（時間、旗標、輸入輸出、過期規則）。運算資源（lane、`tools/run.sh`、felix、RTF 量測）見 [`compute.md`](compute.md)。重的指令一律 `sh tools/run.sh …` 送 felix；oscar 只跑輕檢查。
+> 由 CLAUDE.md 的〈日常流程〉展開。每個指令在 CLAUDE.md 只有一行；這裡是完整說明（時間、旗標、輸入輸出、過期規則）。運算資源（`jobdesk` 佇列、`tools/run.sh`、felix、RTF 量測）見 [`compute.md`](compute.md)。重的指令一律 `sh tools/run.sh …` 送 felix；oscar 只跑輕檢查。
 
 ## 生成物
 

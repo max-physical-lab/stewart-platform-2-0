@@ -43,7 +43,7 @@
 ## 運算資源
 
 - **重運算預設在 felix**（使用者 2026-10-29；felix 滿了可在 oscar 跑，2026-11-30）：pytest、Monte Carlo、build／assets／space、韌體建置一律 `sh tools/run.sh [-m GB] <n> <指令>`（felix 優先：felix 有空就去 felix，否則 oscar 有空就在 oscar 跑，都滿才排 felix；不需任何環境變數，`--dry` 會說明原因）。雲端（使用者 2026-12-02，只用 AWS 抵免額、實付必須 0）：先用公開 repo 的 GitHub Actions 免費 runner；AWS Batch（`tools/cloud.py`、`deploy/cloud/`，spot、閒置 0 台、單工作 1 h 時限）只在 GitHub 不夠時手動用，開機前工作量要能填滿整台；見 [`docs/compute.md`](docs/compute.md)。
-- 槽數、記憶體閘、計時（`tools/rtf.sh`）：[`docs/compute.md`](docs/compute.md)。
+- **佇列是 `jobdesk`**（兩台各一，`lane.sh`／`run.sh` 進同一個）：直接交工作用 `jobdesk run --why "…" -- <指令>`（背景、切細），看狀態 `jobdesk board`。放置、計時（`tools/rtf.sh`）：[`docs/compute.md`](docs/compute.md)。
 
 ## 已踩過的坑
 
@@ -111,7 +111,7 @@
 - 頁面規則換狀態底色，同一條規則也寫字色：層疊會把這條的底配到套件那條的字（Components 選單被選的列曾是白字配近白底）（[#](docs/pitfalls.md#fill-and-ink-together)）。
 
 **[運算](docs/pitfalls.md#compute-group)**
-- `lane.sh -m` 要用量到的 RSS（`/usr/bin/time -l`）不要猜：lane 收 max(宣告, 實測 RSS)，看門狗會 SIGSTOP 最新工作；放行時的「可用記憶體」看不到事後成長（[#](docs/pitfalls.md#lane-underdeclared)）。
+- `lane.sh -m` 照量到的峰值給（`jobdesk wait` 結尾的 held）：放行看不到事後成長，記憶體不足時 `jobdesk` 會暫停最新的工作（[#](docs/pitfalls.md#lane-underdeclared)）。
 
 ## 待使用者決定（只有這類才問）
 
@@ -129,7 +129,7 @@ CAN 位址 ↔ 腿的對應與方向、任務工作空間的大小（假設 ±25
 | [`docs/balance-limits.md`](docs/balance-limits.md) | Balance 極限：指標、基準、試過沒進的、Monte Carlo 結果 |
 | [`docs/impulse-singularity.md`](docs/impulse-singularity.md) | 衝擊與 Type-2 奇異：條件邊際、stall、串流重力停止、扭擊上限 |
 | [`docs/workflow.md`](docs/workflow.md) | 指令全說明、推送閘、預覽、CAD 更新、git 規則 |
-| [`docs/compute.md`](docs/compute.md) | lane、run.sh、rtf.sh、felix |
+| [`docs/compute.md`](docs/compute.md) | jobdesk、lane.sh、run.sh、rtf.sh、felix |
 | [`docs/entrypoints.md`](docs/entrypoints.md) | 行程、埠、launchd、部署與 felix 現況 |
 | [`docs/pitfalls.md`](docs/pitfalls.md) | 坑的原因與數字（依主題分組） |
 | [`docs/bringup.md`](docs/bringup.md) | 實機 bring-up、校準、系統鑑別（`ident/`）與硬體需求 H2–H7 |

@@ -169,9 +169,8 @@
 ## 運算（lane 記憶體）
 
 <a id="lane-underdeclared"></a>
-- **`-m` 少報會讓 lane 的記憶體閘失靈**：4 個各宣告 5 槽（2.5 GB）的 Monte Carlo 工作實際約 3.3 GB，再加一個 `evals.montecarlo`，每次放行都過閘（`plat_availgb` 3.6 GB、`kern.memorystatus_vm_pressure_level` 1、換出率沒過 256 頁/s）——工作是放行**之後**才長大的，放行時刻的任何讀數都看不到——機器最後 load 115–128、swap 8.9 GB、壓縮區 5.7 GB、0 % idle（10-23 同型）。「可用記憶體」含 inactive，會高估；放行時的快照擋不住事後成長。修法在 `tools/lane-mem.sh`：記帳收 max(宣告, 量到的 RSS)、新工作收宣告＋ramp 餘裕、可用再扣「尚未長到宣告」的 GB；看門狗每 10 s 看可用／換出率／swap 成長，不夠就 SIGSTOP 最新工作的行程樹、有空間再 SIGCONT。新工作的 `-m` 仍要量（`/usr/bin/time -l`），少報的代價現在是排隊更久，不是機器爆掉。
+- **`-m` 少報，事後成長沒人擋得住放行**：2026-10-24 oscar 上 4 個各宣告 2.5 GB 的 Monte Carlo 實際約 3.3 GB，放行後才長大，load 128、swap 8.9 GB。`jobdesk` 記實測佔用、記憶體不足時暫停最新工作的行程樹；`-m` 照 `held` 給。
 
-<a id="real-host-group"></a>
 ## 實機主機（tick、卡死的回收）
 
 <a id="worker-cancel-watermark"></a>
