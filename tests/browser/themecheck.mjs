@@ -8,8 +8,8 @@
 import { mkdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { chromium } from 'playwright-core';
 import { sweep } from './contrastsweep.mjs';
+import { systemChrome } from './chrome.mjs';
 import { startHost } from './hostproc.mjs';
 import { powerStepInPage } from './powerstep.mjs';
 
@@ -20,13 +20,7 @@ const SHOTS = process.env.THEMECHECK_SHOTS ?? null;
 const PAGES = ['/control.html', '/script.html', '/index.html', '/replay.html'];
 const PRESSABLE = 'button, a[href], summary, [role="tab"], [role="switch"], select, input';
 
-let browser;
-try { browser = await chromium.launch({ channel: 'chrome', headless: true }); }
-catch (e) {
-  const msg = String(e?.message ?? e).split('\n')[0];
-  if (/Executable doesn't exist|Failed to launch|not found|channel/i.test(msg)) { console.log(`SKIP test:theme: no system Chrome (${msg})`); process.exit(0); }
-  console.error(`FAIL test:theme: Chrome failed to launch: ${msg}`); process.exit(1);
-}
+const browser = await systemChrome('test:theme');
 let host = null; // the check's own SIM host; THEMECHECK_BASE names one that already runs
 if (!process.env.THEMECHECK_BASE) {
   host = await startHost(ROOT, PORT).catch(async (e) => { console.error(`FAIL test:theme: ${e.message}`); await browser.close(); process.exit(2); });

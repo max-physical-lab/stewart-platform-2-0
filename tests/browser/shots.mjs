@@ -4,11 +4,11 @@
 // frame (host.rules undefined, web/control/panels/instruments.js), so every shot re-themes and resizes the same page (no reload).
 // Env: SHOTS_DIR (JPEG output dir), SHOTS_BASE (a running host, e.g. http://127.0.0.1:8720 or the SIM hub URL); unset: own emu host
 // on SHOTS_PORT (default 8797).
-import { spawn } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { chromium } from 'playwright-core';
+import { systemChrome } from './chrome.mjs';
+import { startHost } from './hostproc.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const OUT = process.env.SHOTS_DIR ?? join(ROOT, 'docs', 'process', 'shots-tmp');
@@ -16,32 +16,13 @@ const PORT = Number(process.env.SHOTS_PORT ?? 8797);
 const BASE = process.env.SHOTS_BASE ?? `http://127.0.0.1:${PORT}`;
 const OWN = !process.env.SHOTS_BASE;
 
-function skip(reason) { console.log(`SKIP shots: ${reason}`); process.exit(0); }
 function fail(code, msg) { console.error(`FAIL shots: ${msg}`); process.exit(code); }
 
-let browser;
-try { browser = await chromium.launch({ channel: 'chrome', headless: true }); }
-catch (e) {
-  const msg = String(e?.message ?? e).split('\n')[0];
-  if (/Executable doesn't exist|Failed to launch|not found|channel/i.test(msg)) skip(`no system Chrome (${msg})`);
-  fail(1, `Chrome failed to launch: ${msg}`);
-}
+const browser = await systemChrome('shots');
 
-let host = null, hostErr = '', hostDied = false;
-if (OWN) {
-  host = spawn('uv', ['run', 'python', '-m', 'host.server', String(PORT), '127.0.0.1', '--machine', 'emu'], { cwd: ROOT, stdio: ['ignore', 'pipe', 'pipe'] });
-  host.stderr.on('data', (d) => { hostErr += d; });
-  host.on('exit', () => { hostDied = true; });
-}
-const stop = async () => { if (host) host.kill('SIGTERM'); await browser.close(); };
-const up = async () => {
-  for (let i = 0; i < 240 && !hostDied; i += 1) {
-    try { if ((await fetch(`${BASE}/control.html`)).ok) return true; } catch { /* not yet */ }
-    await new Promise((r) => setTimeout(r, 1000));
-  }
-  return false;
-};
-if (!(await up())) { await stop(); console.error(hostErr.split('\n').slice(-6).join('\n')); process.exit(2); }
+const host = OWN ? await startHost(ROOT, PORT).catch((e) => fail(2, e.message)) : null; // its own SIM host; SHOTS_BASE names one that runs
+const stop = async () => { host?.kill(); await browser.close(); };
+if (host && !(await host.up())) { console.error(host.tail(6).join('\n')); await stop(); process.exit(2); }
 
 const pageErrors = [];
 const manifest = [];

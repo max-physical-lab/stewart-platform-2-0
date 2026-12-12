@@ -10,8 +10,8 @@
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { chromium } from 'playwright-core';
 import { defaultOf, layoutOf, WINDOW_IDS } from '../../web/control/window/registry.js';
+import { systemChrome } from './chrome.mjs';
 import { classifyDesk, summarize } from './deskcheck.mjs';
 import { startHost } from './hostproc.mjs';
 import { powerStepInPage } from './powerstep.mjs';
@@ -22,17 +22,10 @@ const PORT = Number(process.env.SMOKE_PORT ?? 8799);
 const BASE = `http://127.0.0.1:${PORT}`;
 const RECORD = process.env.SMOKE_RECORD ?? null;
 
-function skip(reason) { console.log(`SKIP test:smoke: ${reason}`); process.exit(0); }
 function fail(code, msg) { console.error(`FAIL test:smoke: ${msg}`); process.exit(code); }
 
-// 1. a Chrome to drive: the system install only (channel 'chrome'); none here is a skip, not a failure
-let browser;
-try { browser = await chromium.launch({ channel: 'chrome', headless: true }); }
-catch (e) {
-  const msg = String(e?.message ?? e).split('\n')[0];
-  if (/Executable doesn't exist|Failed to launch|not found|channel/i.test(msg)) skip(`no system Chrome (${msg})`);
-  fail(1, `Chrome failed to launch: ${msg}`);
-}
+// 1. a Chrome to drive (chrome.mjs)
+const browser = await systemChrome('test:smoke');
 
 // 2. the SIM host: the emulator, on the port the dev uses for it (tools/run.sh runs this same command on felix)
 const host = await startHost(ROOT, PORT).catch((e) => fail(2, e.message));
