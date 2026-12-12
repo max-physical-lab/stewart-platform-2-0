@@ -3,7 +3,7 @@
 # Needs are tags of a machine: felix (its ~/sp2-state, the deploys), hardware (the bench), darwin/linux, assets (built products).
 
 [task.test]
-cmd = "uv run pytest -q -p no:cacheprovider"
+cmd = "sh tools/test-one.sh"    # .py: pytest; tests/*.mjs: tools/node-test.sh
 each = true
 
 [task.lint]
