@@ -19,6 +19,8 @@ from typing import Any
 from hwc.robot import canonical
 from hwc.robot import robot_hash as _hash
 
+from core.rig import zero_placement_of
+
 ID = "stewart-platform-2-0"
 SCENE = "default"
 HOME_VIEW = [-60, 25, 900, [0, 0, 60]]
@@ -46,7 +48,7 @@ def robot_of(rig: dict[str, Any]) -> dict[str, Any]:
             bodies.append(body)
         for g in leg.get("drive", {}).get("groups", []):
             mimics.append({"ids": list(g["ids"]), "point": g["point"], "dir": g["dir"], "gain": g["gain"], "of": i * n})
-    home = rig["platform"]["zero_placement"]
+    home = zero_placement_of(rig)
     flat = [x for row in home["R"] for x in row]
     return {
         "schema": "hwc.robot/1",

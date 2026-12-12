@@ -18,6 +18,7 @@ from dataclasses import dataclass, field, replace
 
 import numpy as np
 
+from core.rig import zero_placement_of
 from twin.materials import materials  # not twin.mass: that loads OCCT (OCP), 6 s in every fresh worker
 
 KG_M3 = 1000  # per g/cm³
@@ -148,7 +149,7 @@ def mech_model(meshes: dict, catalog: dict, rig: dict, a: Assumed = ASSUMED) -> 
     legs = [[body_props(g["bodies"][b], meshes, by_id, a.density) for b in rig["bodies"]] for g in rig["legs"]]
     plate = body_props(rig["platform"]["ids"], meshes, by_id, a.density)
     # payload offset is given in the plate frame at home -> CAD frame (home = R·x_cad + t)
-    ctr, home = np.asarray(rig["platform"]["center"], float), rig["platform"]["zero_placement"]
+    ctr, home = np.asarray(rig["platform"]["center"], float), zero_placement_of(rig)
     R, t = np.asarray(home["R"], float).reshape(3, 3), np.asarray(home["t"], float)
     payload = Body(a.payload_m, R.T @ (ctr + np.asarray(a.payload_c) - t), np.zeros((3, 3)))
     gb = gearbox(rig, a)

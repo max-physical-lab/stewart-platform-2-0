@@ -16,6 +16,7 @@ from pathlib import Path
 
 import numpy as np
 
+from core.rig import zero_placement_of
 from kin.crank import pose_rotation
 
 from . import NotPlaceable
@@ -44,7 +45,7 @@ class PlateGap:
             raise ValueError(f"PlateGap: the catalog lacks {sorted({PLATE, TOP} - set(box))}")
         self.top = float(box[TOP][1][2])  # the top plate's upper face (mm, base frame)
         self.center = np.asarray(center, float)
-        under = float(box[PLATE][0][2]) + float(rig["platform"]["zero_placement"]["t"][2])  # the underside's z at pose 0
+        under = float(box[PLATE][0][2]) + float(zero_placement_of(rig)["t"][2])  # the underside's z at pose 0
         self.arm = np.array([0.0, 0.0, under - self.center[2]])  # centre -> the underside below it, in the plate's frame
 
     @classmethod

@@ -24,6 +24,7 @@ from . import ikpose, ikwalk, nbgeom
 from .legkin import MAX_DEPTH, MAX_JOINT_STEP, Legs, compose, mv, pose_T
 from kin.crank import ZERO
 from core.angle import wrap
+from core.rig import zero_placement_of
 
 I3 = np.eye(3)
 
@@ -67,7 +68,7 @@ class Platform:
         self.legs = Legs(rig)
         self.joints = [[j["name"] for j in g["joints"]] for g in rig["legs"]]  # A Rc R1 Rr R2 R3, each leg
         self.center = np.array(rig["platform"]["center"], float)
-        self.home = _T(rig["platform"]["zero_placement"])
+        self.home = _T(zero_placement_of(rig))
         M = [_T(g["mount"]) for g in rig["legs"]]
         self.mounts = np.ascontiguousarray([m[0] for m in M]), np.ascontiguousarray([m[1] for m in M])
         first = self._attempt(ZERO, np.zeros((6, 6)), None)

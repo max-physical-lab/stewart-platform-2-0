@@ -27,7 +27,9 @@ from twin.buildterms import VERSION, build_terms
 # VERSION 2 as fresh: the served GLB built before it was stale and nothing noticed (#488). The closure grew by twin/displayterms.py's
 # TERMS entry in source/provenance.py (the display model's record, #488): pinned with it.
 # 12-13: core/paths.py imu_dir (the IMU campaigns' folder, f9271fafe), which no build code calls: VERSION kept.
-PIN = (3, "cd9a312658e09c34")
+# 12-13: VERSION 4, the rig JSON's platform key is zero_placement (was home, #696; the rename shipped without this bump and the judge read
+# the old assets as fresh: #795). build_rig (twin/rig.py) writes both keys; the closure also grew by core/rig.py's zero_placement_of.
+PIN = (4, "7ba8d07f758ed172")
 
 
 def test_the_build_is_versioned_with_the_code_it_runs():

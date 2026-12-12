@@ -11,6 +11,7 @@ import subprocess
 import numpy as np
 from hwc import serve
 
+from core.rig import zero_placement_of
 from space.legkin import compose, pose_T
 from space.tracked_platform import Placement, Platform
 from tests.conftest import ROOT, _built
@@ -36,7 +37,7 @@ def test_the_pages_forward_chain_is_the_hosts(rig_json):
     )
     assert out.returncode == 0, out.stderr
     pages = json.loads(out.stdout)
-    home = np.array(rig_json["platform"]["zero_placement"]["R"], float), np.array(rig_json["platform"]["zero_placement"]["t"], float)
+    home = np.array(zero_placement_of(rig_json)["R"], float), np.array(zero_placement_of(rig_json)["t"], float)
     for (pose, q), page in zip(cases, pages, strict=True):
         s = place.state(compose(pose_T(pose, rig_json["platform"]["center"]), home), P.legs.forward(q), q)
         assert set(page) == set(place.slot)

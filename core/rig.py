@@ -20,3 +20,16 @@ def rig_bytes(path: Path | None = None) -> bytes:
 def rig_of(assets: Path | None = None) -> dict[str, Any]:
     """The served rig, or the rig JSON of the assets directory `assets` (a build being checked)."""
     return json.loads(rig_bytes(None if assets is None else assets / "rig.json"))
+
+
+def zero_placement_of(rig: dict[str, Any]) -> dict[str, Any]:
+    """The platform's zero placement (pose 0: the CAD export's placement of the platform, lifted), every reader's one way in (#696).
+
+    The key is `platform.zero_placement`. A rig JSON built before the rename (#795) still carries it as `platform.home`: read that
+    during the transition, so a checkout whose assets are not rebuilt yet still runs. Neither key: RuntimeError naming the rebuild;
+    the build's version term (twin/buildterms.py VERSION) makes such assets stale for the judge, so a deploy refuses them the same way."""
+    platform = rig.get("platform") or {}
+    for key in ("zero_placement", "home"):
+        if key in platform:
+            return platform[key]
+    raise RuntimeError("rig JSON has no platform.zero_placement (built before #696): run `npm run assets` to rebuild web/assets/rig.json")

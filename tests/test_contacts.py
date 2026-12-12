@@ -18,6 +18,7 @@ import numpy as np
 import pytest
 from scipy.spatial import ConvexHull
 
+from core.rig import zero_placement_of
 from evals import contacts
 from evals.collapse import fall, release
 from evals.contacts import MEET, enforced, survey
@@ -48,7 +49,7 @@ def model(mjcf_path):
 def home_transforms(rig) -> dict:
     """part id -> (R, t): CAD -> world with the machine at home."""
     out = {pid: (np.eye(3), np.zeros(3)) for pid in rig["frame"]}
-    h = rig["platform"]["zero_placement"]
+    h = zero_placement_of(rig)
     out |= {pid: (np.asarray(h["R"]), np.asarray(h["t"])) for pid in rig["platform"]["ids"]}
     for g in rig["legs"]:
         x = forward(g, home_q(g))

@@ -13,6 +13,7 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
+from core.rig import zero_placement_of
 from kin.crank import CrankIK, pose_of
 from space.tracked_platform import Platform
 
@@ -48,7 +49,7 @@ def test_tracked_platform_cranks_agree_with_crankik(pair, rig_json) -> None:
 def test_crankik_home_pose_is_the_rig_home(pair, rig_json) -> None:
     """The rig's platform home transform, as a pose, is the pose both solvers start from (cranks ±0.031 rad)."""
     ik, plat = pair
-    h = rig_json["platform"]["zero_placement"]
+    h = zero_placement_of(rig_json)
     p = pose_of(np.array(h["R"], float), np.array(h["t"], float))
     q_ref, ok = ik.reach(p)
     assert ok.all()
