@@ -1,10 +1,12 @@
 """host/client/digest.py and host/client/envelope.py: what an agent reads at the end of every command (one document, one digest, an exit code that says how it ended)."""
 
 import json
+from typing import cast
 
 import pytest
 
 from host.client import cli, envelope
+from host.base.refused import Refused
 from host.client.api import Client
 from host.client.digest import digest
 
@@ -86,3 +88,31 @@ def test_a_move_that_stops_short_says_so_and_why():
     assert done["outcome"] == "done" and done["error"] == {"mm": 0.0, "deg": 0.0}
     short = _Moved([0, 0, 7.0, 0, 0, 0], fault="stall trip (0x9D)").finish_move({"T": 1.0}, [0, 0, 10, 0, 0, 0])
     assert short["outcome"] == "short" and short["error"]["mm"] == 3.0 and short["why"] == "stall trip (0x9D)"
+
+
+def test_a_run_summary_says_how_far_the_plate_was_from_its_setpoint():
+    from host.client.digest import tracking
+
+    assert tracking([(0.0, [0] * 6, [0] * 6)]) is None  # (one frame says nothing)
+    rows = [(1.0, [0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0]), (1.5, [3, 4, 0, 0, 0, 0.2], [0, 0, 0, 0, 0, 0]), (2.0, [0] * 6, [0] * 6)]
+    s = tracking(rows)
+    assert s is not None and s["secs"] == 1.0 and s["frames"] == 3
+    assert s["track_mm"]["max"] == 5.0 and s["track_deg"]["max"] == 0.2
+    assert s["track_mm"]["rms"] == round((25 / 3) ** 0.5, 3)
+
+
+def test_a_refused_routine_names_the_home_pose_and_move_takes_home_for_a_target():
+    class Hub:
+        def hello(self):
+            return {"home": [0.0, 0.0, 32.5, 0.0, 0.0, 0.0]}
+
+        def frame(self, fresh=False, timeout=5.0):
+            return _frame()
+
+    refused = Refused("not at home: Move home first (a crank is 12.41° from its home)", re="script")
+    doc = cli._ended("run", refused, cast(Client, Hub()))
+    assert doc["error"]["home"] == [0.0, 0.0, 32.5, 0.0, 0.0, 0.0]
+    other = cli._ended("run", Refused("no lease", re="script"), cast(Client, Hub()))
+    assert "home" not in other["error"]
+    msg = cli.message(cli.parser().parse_args(["move", "--target", "home"]))
+    assert msg["target"] == "home"

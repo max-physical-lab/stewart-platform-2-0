@@ -31,7 +31,7 @@ from host.tools.routetable import ROUTES, Route
 from . import envelope
 from .argtypes import TYPES, bounded, json_file, blob_file, params
 from .api import SETTLE, Client, Refused
-from .digest import digest
+from .digest import digest, tracking
 from .envelope import Fail
 
 
@@ -187,6 +187,7 @@ def run_script(c: Client, msg: dict, timeout: float) -> dict:
     rec = msg.get("record")
     routine = msg.get("routine") is not None
     session = None  # the name of a session recording that holds an unnamed run (no bundle of its own)
+    c.watching = []  # (the frames while it runs: its summary)
     c.command(msg, lambda: c.frame()["host"]["script"] is not None, max(timeout, 30.0))
     while True:
         f = c.frame()
@@ -197,8 +198,10 @@ def run_script(c: Client, msg: dict, timeout: float) -> dict:
         print(json.dumps(f["host"]["script"]), flush=True)
         if c.wait_for(lambda f: f["host"]["script"] is None, 1.0):
             break
+    summary, c.watching = tracking(c.watching), None
     return {
         "done": msg.get("name") or msg.get("routine"),
+        **({"summary": summary} if summary else {}),
         **({"recorded": c.wait_recorded(rec, max(timeout, 60.0))} if rec else {}),
         **({"session_recording": session} if session else {}),
     }
@@ -353,6 +356,8 @@ HANDLERS: dict[str, Callable[[Ctx], object]] = {
 
 def _verb(c: Client, msg: dict, timeout: float, disturb: float | None = None, wait: bool = True) -> object:
     """Run one verb; what it returns is `result` of the command's document (None: its effect is in the state). A verb with no handler is sent as it is."""
+    if msg.get("target") == "home":  # (`move --target home`: the pose hello.home names)
+        msg = {**msg, "target": c.hello()["home"]}
     x = Ctx(c, msg, timeout, disturb, wait)
     if (handler := HANDLERS.get(msg["type"])) is not None:
         return handler(x)
@@ -453,7 +458,8 @@ def _ended(label: str, e: Exception, c: Client | None) -> dict:
     if isinstance(e, Fail):
         return envelope.failure(label, e.code, e.message, state, result=e.result, **e.extra)
     if isinstance(e, Refused):
-        return envelope.failure(label, "refused", str(e), state, re=e.re, cause=e.code)
+        home = c.hello().get("home") if c is not None and "Move home first" in str(e) else None  # (a routine starts at home: say where that is)
+        return envelope.failure(label, "refused", str(e), state, re=e.re, cause=e.code, home=home)
     if isinstance(e, TimeoutError):
         return envelope.failure(label, "timeout", str(e), state)
     return envelope.failure(label, "connection", f"{type(e).__name__}: {e}", state)

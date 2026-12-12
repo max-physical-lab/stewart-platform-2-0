@@ -31,9 +31,11 @@ def _ma6(text: str) -> list:
     return v * 6 if len(v) == 1 else v  # one value: the six legs' (a type rule, not a CLI special case)
 
 
-def _target(text: str) -> float | list[float]:
+def _target(text: str) -> float | list[float] | str:
     """A rig-typed target ("pose|deg6|num"): one number (the theta of every leg in --legs), or six comma-separated numbers (a pose on the
-    platform, six thetas on the crank-level rig: the rig says which)."""
+    platform, six thetas on the crank-level rig: the rig says which), or `home` (the hub's own home pose, which the client fills in)."""
+    if text == "home":
+        return text
     parts = text.split(",")
     if len(parts) == 1:
         return float(text)
