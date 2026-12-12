@@ -26,7 +26,6 @@ from typing import Callable
 import numpy as np
 
 from hw.camera import Camera
-from host.base import tracking
 from host.base.policyhooks import Goals, Sees
 from control.ballgate import BallGate, BallSize
 from control.estimator import BallKF, KFSpec, ball_accel
@@ -36,7 +35,6 @@ Policy = Callable[[float, dict], np.ndarray]  # (t, estimate) -> pose [mm, deg]
 
 
 LOST = 0.5  # s without a sighting
-SEEN = tracking.BALL_GAP_S  # s: the ball is "seen now" when a frame this recent had it (a trial's samples, `sighting`)
 
 
 class Balance:
@@ -84,14 +82,6 @@ class Balance:
         """The filter to the tick's time t. A frame polled inside a tick can have been exposed after the tick took
         its time (the camera reads on its own thread): the filter is then past t already and stays there."""
         self.est.predict(max(t, self.est.t), ball_accel(self.expected, self.k))
-
-    def sighting(self, t: float) -> np.ndarray | None:
-        """What a trial's meter samples (host/safety/trialmeter.py): the ball's offset (mm, [x, y] on the plate) from where the policy
-        rests it (its `goal`, else the centre), as a frame of the last SEEN s saw it: measured, never the estimate, which runs off the
-        plate while a hand hides the ball (#603). None: no such frame."""
-        if self.ball is None or t - self.ball[0] > SEEN:
-            return None
-        return self._off(t)
 
     def _off(self, t: float) -> np.ndarray:
         assert self.ball is not None

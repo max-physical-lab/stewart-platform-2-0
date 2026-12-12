@@ -1,16 +1,11 @@
 """host/safety/trialmeter.py: a trial's samples summarised and judged by its stage's checks. Pure: synthetic samples, no clock."""
 
 import math
-from types import SimpleNamespace
-from typing import cast
 
 import numpy as np
 import pytest
 
 from host.safety.ladder import Ladder
-from host.served import realhold
-from host.session.modes import SEEN, Balance, Policy
-from hw.camera import Camera
 from host.safety.trialmeter import TRIAL_MAX_S, Meter, Trial, judge, verdict
 
 
@@ -68,7 +63,7 @@ def s2_run(off, tilt: float = 0.0) -> list[str]:
     for i in range(120):
         t = i * 0.1
         seen = off(t)
-        m.sample(t, (0, 0, 0, tilt, 0, 0), off=seen)
+        m.sample(t, (0, 0, 0, tilt, 0, 0))
         if seen is not None:
             m.see(t, seen)
     return [c.name for c in verdict("S2", m.summary("done", 0.0))[1] if not c.ok]
@@ -101,7 +96,7 @@ def test_s2_without_a_sighting_fails_on_the_ball():
 
 def test_s2_counts_a_lost_reset_after_the_first_sight():
     m = Meter(trial("S2"), np.zeros(6))
-    m.sample(1.0, (0,) * 6, off=(0.0, 0.0))
+    m.see(1.0, (0.0, 0.0))
     m.sample(1.1, (0,) * 6, lost=True)
     assert m.summary("done", 0.0)["lost_resets"] == 1
 
@@ -122,19 +117,12 @@ def test_judge_writes_the_evidence_a_ladder_keeps(tmp_path):
     assert Ladder(tmp_path / "l.json", "real").passed("S1", "abc")
 
 
-def test_the_watchdogs_samples_carry_the_balances_ball():
-    """REAL and the emulator (12-12): the watchdog sampled the pose only, so S2 never saw the ball ("seen after first sight 0.0")."""
-    b = Balance(cast(Policy, None), 1.0, 33.0, cast(Camera, None))
-    assert b.sighting(1.0) is None
-    b.ball = (1.0, np.array([12.0, -5.0]))  # the measured ball, whatever the estimate says (#603)
-    b.est.x, b.est.seen = np.array([[170.0, 0.0, 0.0], [0.0, 0.0, 0.0]]), 1.0
-    off = b.sighting(1.05)
-    assert off is not None and off.tolist() == [12.0, -5.0] and b.sighting(1.0 + 2 * SEEN) is None
-    tr = trial("S2", secs=2.0)  # (its second half from 1 s)
-    live = SimpleNamespace(started_by=None, recording=None, trial=tr, meter=Meter(tr, np.zeros(6)))
-    for t in (1.05, 1.09):  # (the frame of 1.0 still counts as now)
-        realhold.mode_state(live, SimpleNamespace(mode=b, t=t, lost=None, measured=lambda: np.zeros(6)))
-    for t in (1.0, 1.04):  # (held_s is from the camera's frames, not the watchdog's samples)
-        live.meter.see(t, (12.0, -5.0))
-    s = live.meter.summary("done", 0.0)
-    assert s["seen_frac"] == 1.0 and s["held_s"] == 0.04
+def test_the_ball_seen_is_the_frames_coverage_not_when_a_tick_looked():
+    """#652: with the frames 120 ms old when a tick looked (an emulated camera behind the link clock), every watchdog sample read
+    "unseen" and the trial failed with the ball held throughout. The share is the frames' own coverage."""
+    m = Meter(trial("S2", secs=10.0), np.zeros(6))
+    m.see(-0.05, (0.0, 0.0))  # (exposed before the trial began: not where the window starts)
+    for k in range(1, 1000):  # a frame every 10 ms, none from 4 to 6 s
+        if not 400 <= k < 600:
+            m.see(k * 0.01, (0.0, 0.0))
+    assert m.summary("done", 0.0)["seen_frac"] == pytest.approx(1 - 2.01 / 9.99, abs=1e-3)

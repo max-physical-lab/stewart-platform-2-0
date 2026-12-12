@@ -57,10 +57,7 @@ class Meter:
         self.roll = self.pitch = 0.0  # max |roll|, |pitch| (deg) over the second half
         self.bad = False  # a non-finite pose: no check may pass on it
         self.lost = False
-        self.first_seen: float | None = None
-        self.seen = 0  # samples with the ball seen, after the first sighting
-        self.after = 0  # samples after the first sighting
-        self.lost_resets = 0
+        self.lost_resets = 0  # pose samples without a pose, after the ball was first seen
         self.off: list[tuple[float, float, float]] = []  # (s from t0, dx, dy mm from where the ball should rest) of every frame that had it
         self.end = trial.t0 + trial.secs  # link s the trial ended at (`close`: earlier when it was stopped)
         self._ball: dict[str, Any] | None = None
@@ -81,9 +78,8 @@ class Meter:
             self._ball = {"secs": secs, "off": self.off, "score": tracking.ball_score(self.off, secs, S2_BALL_MM)}
         return self._ball
 
-    def sample(self, t: float, pose: ArrayLike, *, lost: bool = False, off: ArrayLike | None = None) -> None:
-        """One watchdog sample at link time t: `pose` (x, y, z mm; roll, pitch, yaw deg). `off`: the seen ball's offset (mm, [x, y]
-        on the plate) from where it should rest (None: not seen now)."""
+    def sample(self, t: float, pose: ArrayLike, *, lost: bool = False) -> None:
+        """One watchdog sample at link time t: `pose` (x, y, z mm; roll, pitch, yaw deg). The ball is not sampled: `see` has every frame."""
         p = np.asarray(pose, float)
         second = t >= self.trial.t0 + self.trial.secs / 2
         self.n += 1
@@ -95,17 +91,18 @@ class Meter:
             self.pitch = max(self.pitch, abs(float(p[4])))
         if lost:
             self.lost = True
-            if self.first_seen is not None:
+            if self.off:
                 self.lost_resets += 1
-        if off is not None:
-            self.first_seen = self.first_seen if self.first_seen is not None else t
-        if self.first_seen is not None:
-            self.after += 1
-            self.seen += off is not None
+
+    def seen_frac(self) -> float:
+        """The share of the trial from the first sighting on that the camera had the ball, by the frames' own exposure times
+        (tracking.ball_score's `unseen_s`): not by when a tick looked, which a late frame reads as unseen (#652)."""
+        first = next((t for t, _, _ in self.off if t >= 0), None)
+        score = {} if first is None else tracking.ball_score(self.off, self.end - self.trial.t0, S2_BALL_MM, start=first)
+        return 1.0 - score["unseen_s"] / score["secs"] if score.get("secs") else 0.0
 
     def summary(self, ended: str, overrun: float) -> Summary:
         """What the stage's checks read. `ended`: "done" | "stop" | "lost" | ...; `overrun`: the tick's late fraction (0..1)."""
-        seen_frac = self.seen / self.after if self.after else 0.0
         worst = math.inf if self.bad else self.dev
         half = tracking.ball_score(self.off, self.trial.secs, S2_BALL_MM, start=self.trial.secs / 2)  # (the ladder judges the second half)
         return {
@@ -117,7 +114,7 @@ class Meter:
             "pitch_deg": math.inf if self.bad else self.pitch,
             "overrun": overrun,
             "lost": self.lost,
-            "seen_frac": seen_frac,
+            "seen_frac": self.seen_frac(),
             "lost_resets": self.lost_resets,
             "held_s": half.get("held_s", 0.0),
         }
