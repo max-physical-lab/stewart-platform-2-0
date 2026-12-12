@@ -67,6 +67,13 @@ def _c(name: str, value: float | str | bool | None, limit: str, ok: object) -> C
     return Check(name, value, limit, bool(ok))
 
 
+# The share of host ticks that started a whole period or more late (host/served/realrun.py `overruns`). It is a regression detector, not a control bound: the loop
+# tolerates far more (a late tick delays one command by its lateness, <= 15 ms in every REAL run against the firmware's 250 ms hold; the camera it acts on is itself
+# 10.6 +- 1.8 ms late), and the cost is not the lever (the balance law's frame() p50 0.07-0.10 ms, p99 0.3-0.45 ms, pose() p99 0.12-0.17 ms of the 1.25 ms period,
+# #606; the late ticks are the OS's wake and the lock the camera thread holds). So the ceiling is the healthy floor and its spread: four REAL runs on felix,
+# 0.487, 0.458, 0.605, 0.586 % (mean 0.534, sd 0.072), mean + 3 sd = 0.75 %. The former 0.5 % (no derivation, 7bc8e4657) failed two of the four.
+OVERRUN_MAX = 0.0075
+
 S1_MIN_SECS = 10.0  # s: the shortest trial that counts (its checks read the second half of a trial this long)
 
 
@@ -76,7 +83,7 @@ def _trial_checks(s: Summary) -> list[Check]:
         _c("ended", s["ended"], "done", s["ended"] == "done"),
         _c("secs", s["secs"], f">= {S1_MIN_SECS:g} s", s["secs"] >= S1_MIN_SECS),
         _c(
-            "overrun", round(s["overrun"] * 100, 4), "<= 0.5 %", s["overrun"] <= 0.005
+            "overrun", round(s["overrun"] * 100, 4), f"<= {OVERRUN_MAX * 100:g} %", s["overrun"] <= OVERRUN_MAX
         ),  # (the value in the limit's own unit: a fraction beside "%" read as passing)
         _c("lost", s["lost"], "none", not s["lost"]),
     ]

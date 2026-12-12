@@ -19,6 +19,7 @@ MODE_ENUM = "enum(host.contract.modereg:MODES)"
 BALANCE_MIN_S = (
     10.0  # s: the shortest trial that can pass (host/safety/ladder.py S1_MIN_SECS: tests/test_verbs.py pins it; ladder is not imported here, it pulls numpy)
 )
+BALANCE_OVERRUN_PCT = 0.75  # %: the trial's overrun ceiling (host/safety/ladder.py OVERRUN_MAX x 100: tests/test_ladder_overrun.py pins it)
 BALANCE_TRIAL_S = 20.0  # s: the trial a Balance press asks for (the page fills it; must be >= S1_MIN_SECS, host/safety/ladder.py: tests/test_verbs.py pins it)
 # secs has no row bound: a row bound is inclusive and cannot say (0, TRIAL_MAX_S]; realmodes.parse is the one check for it.
 
@@ -117,7 +118,7 @@ _ROWS: tuple[Verb, ...] = (
         widget="bar.modes",
         value_defaults=(("mode", "balance", "secs", BALANCE_TRIAL_S),),
         cli="mode NAME [--secs S] [--scale S] [--record NAME] [--base K] [--at X,Y]",
-        summary=f"switch the mode; balance on the real machine is a timed trial (secs, scale, record): one under {BALANCE_MIN_S:g} s runs but never passes, and ends at home (the stream target is dropped), at X,Y rests the ball there from the first tick (balance only, within the target's reach), its record name is taken even when it fails. A trial's checks include `overrun`, the share of host ticks that ran late (<= 0.5 %): a loaded machine fails it with the plate and ball held fine; the ball rests only where the plate is level. power is the strictest of its values: idle takes any state (host/served/realcmd.mode has no state check; the page reads mode:idle as any)",
+        summary=f"switch the mode; balance on the real machine is a timed trial (secs, scale, record): one under {BALANCE_MIN_S:g} s runs but never passes, and ends at home (the stream target is dropped), at X,Y rests the ball there from the first tick (balance only, within the target's reach), its record name is taken even when it fails. A trial's checks include `overrun`, the share of host ticks that ran late (<= {BALANCE_OVERRUN_PCT:g} %): a loaded machine fails it with the plate and ball held fine; the ball rests only where the plate is level. power is the strictest of its values: idle takes any state (host/served/realcmd.mode has no state check; the page reads mode:idle as any)",
     ),
     Verb(
         "target",

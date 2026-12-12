@@ -1,0 +1,47 @@
+"""host/link/turnjump.py `SETTLE` (#599): a leg's first reads after its first read, a gap or a reset are judged by the step alone."""
+
+import math
+
+import numpy as np
+
+from host.link.calmodel import TURN
+from host.link.turnjump import SETTLE, TurnJumps
+
+N = 6
+ALL = (1 << N) - 1
+
+
+def _judge(tj: TurnJumps, q0: float, t: float, qok: int = ALL) -> list[int]:
+    q = np.zeros(N)
+    q[0] = q0
+    return [i for i, _ in tj.judge(qok, q, np.full(N, t))]
+
+
+def test_a_turn_one_status_after_a_gap_is_a_relabel_though_the_crank_could_move_it():
+    tj = TurnJumps(N)
+    assert _judge(tj, 0.0, 1.0) == []
+    assert _judge(tj, 0.0, 1.1, qok=ALL & ~1) == []  # leg 0 unknown
+    assert _judge(tj, math.radians(-8.09), 4.0) == []  # its first angle back
+    assert _judge(tj, math.radians(-8.09) - TURN, 4.047) == [0]  # 47 ms on: 22.5 deg in 47 ms is under V_MAX x dt (52 deg), still a relabel
+
+
+def test_the_same_step_after_the_settle_is_motion_when_the_crank_could_make_it():
+    tj = TurnJumps(N)
+    _judge(tj, 0.0, 1.0)
+    _judge(tj, 0.0, 1.0 + SETTLE + 0.1)
+    assert _judge(tj, TURN, 1.0 + SETTLE + 0.147) == []  # 22.5 deg in 47 ms: motion
+
+
+def test_a_stamp_that_went_back_opens_a_new_settle():
+    tj = TurnJumps(N)
+    _judge(tj, 0.0, 50.0)
+    _judge(tj, 0.0, 51.0 + SETTLE)
+    assert _judge(tj, 0.0, 3.0) == []  # a G474 reset: stamps restart
+    assert _judge(tj, TURN, 3.047) == [0]
+
+
+def test_the_first_read_of_a_session_opens_the_settle_too():
+    tj = TurnJumps(N)
+    assert _judge(tj, 0.0, 0.0) == []
+    assert _judge(tj, TURN, 0.047) == [0]
+    assert _judge(tj, TURN + 0.001, SETTLE + 0.5) == []

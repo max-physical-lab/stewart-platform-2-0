@@ -35,6 +35,7 @@ int main(void) {
     ut_powerup_legs();
     ut_faulttext();
     ut_mpwr_hal();
+    ut_halt_hal();
     printf("%d checks, %d failed\n", ut_checks, ut_failures);
     return ut_failures ? 1 : 0;
 }

@@ -6,7 +6,12 @@ over the ratio 16: 1125 deg/s, half a turn in 10 ms). Between two STATUS 1.25 ms
 the host did not see (lost STATUS, or STATUS with another leg unknown, which the bench's 2026-12-04 IMU campaign had: a move of 16 deg
 judged across it froze the reference for the session, #334) a step the crank could have made is motion. A leg that was unknown in
 between, or whose stamp went back (a reset), is judged by the step alone: the firmware re-origins a silent drive's leg to the whole turn
-nearest its angle before (fw_q_forget), so only a CONFIG window can step it that far."""
+nearest its angle before (fw_q_forget), so only a CONFIG window can step it that far.
+
+That window can land after the first read, not only before it (#599: a switched G474 boots in FW_UP_READY of silence, then the host's CONFIG or the
+firmware's origin re-labels a leg one STATUS after its first angle, 22.5 deg in 47 ms, a step the crank could make). So a leg is `unsettled` for
+SETTLE after its first read, after a gap, and after a stamp that went back: in it a half-turn step is a relabel whatever the time, as the first
+read's is."""
 
 from __future__ import annotations
 
@@ -21,15 +26,17 @@ from hw.servo import F5_RPM_MAX
 from .calmodel import TURN
 from .wiremsg import RATIO
 
+SETTLE = 1.0  # s of G474 stamp: fw_turn.c PRE_KEEP, the time a leg that answered again needs to be "well again" (its q_pre is let go then)
 V_MAX = F5_RPM_MAX * 2 * math.pi / 60 / RATIO  # rad/s: the crank's fastest (the F5 speed field's range, through the gearbox)
 
 
 class TurnJumps:
-    """Per leg: its last known (q, G474 stamp), and whether a read came with its angle unknown since."""
+    """Per leg: its last known (q, G474 stamp), whether a read came with its angle unknown since, and the stamp its unsettled stretch ends at."""
 
     def __init__(self, n: int) -> None:
         self.last: list[tuple[float, float] | None] = [None] * n
         self.gap = [False] * n
+        self.until = [-math.inf] * n
 
     def judge(self, qok: int, q: Sequence[float] | NDArray[np.float64], t: Sequence[float] | NDArray[np.float64]) -> list[tuple[int, float]]:
         """One STATUS: the legs it relabelled, each with its read before (rad)."""
@@ -38,9 +45,13 @@ class TurnJumps:
             if not (qok >> i & 1 and math.isfinite(q[i]) and math.isfinite(t[i])):
                 self.gap[i] = prev is not None
                 continue
+            ti = float(t[i])
+            fresh = prev is None or self.gap[i] or ti <= prev[1]
             if prev is not None:
-                step, dt = abs(float(q[i]) - prev[0]), float(t[i]) - prev[1]
-                if step >= TURN / 2 and (self.gap[i] or dt <= 0 or step > V_MAX * dt):
+                step, dt = abs(float(q[i]) - prev[0]), ti - prev[1]
+                if step >= TURN / 2 and (fresh or ti < self.until[i] or step > V_MAX * dt):
                     out.append((i, prev[0]))
-            self.last[i], self.gap[i] = (float(q[i]), float(t[i])), False
+            if fresh:
+                self.until[i] = ti + SETTLE
+            self.last[i], self.gap[i] = (float(q[i]), ti), False
         return out

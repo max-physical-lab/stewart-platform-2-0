@@ -49,4 +49,5 @@ void ut_pwm_hal(void);
 void ut_dblops(void);
 void ut_mpwr(void);
 void ut_mpwr_hal(void);
+void ut_halt_hal(void);
 #endif

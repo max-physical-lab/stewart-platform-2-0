@@ -3,11 +3,7 @@
  * CRS against the host's SOF. */
 #include "hal_port.h"
 
-static void fail(void) {
-    __disable_irq();
-    for (;;) {
-    }
-}
+static void fail(void) { hal_halt(); } /* (the IWDG, not a spin: hal_halt.c) */
 
 void hal_clock_init(void) {
     if (HAL_PWREx_ControlVoltageScaling(PWR_REGULATOR_VOLTAGE_SCALE1_BOOST) != HAL_OK) fail();

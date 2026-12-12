@@ -61,12 +61,13 @@ class Board:
     app_kw: dict | None = None  # how the firmware is built (AppC's: fifo, lib), for a reboot
     powered: bool = False  # `build`'s: the supply's switch was closed at the boot
 
-    def reboot(self, reset: int) -> None:
+    def reboot(self, reset: int, switched: bool = False) -> None:
         """The firmware powers up again (reset cause `reset`: host/emu/applib.py), the drives and the shafts as they are. On a `powered` board that is the MCU
         reset under live drives of a fixture (the C core reads no switch: `drives_switched` False, as that fixture always had it, #594): the boot is as fast
         as the drives' state allows, and a `power motor off` after it is the no-op the build's own start no longer has; on the bench a reset darkens the
-        supply (#511), which the unpowered board's reboot does."""
-        kw = {**(self.app_kw or {}), **({"drives_switched": False} if self.powered else {})}
+        supply (#511), which the unpowered board's reboot does. `switched`: a `powered` board's core reads the switch as the bench's does (the boot's FW_UP_READY of
+        silence before the first angle, #599), the supply as it stood."""
+        kw = {**(self.app_kw or {}), **({"drives_switched": False} if self.powered and not switched else {})}
         self.app = self.world.fw = A.AppC(self.world.p.t, reset, fw_id=FW_ID, hardened=True, **kw)
         if self.powered:
             self.world._pin = self.world._pin_now()  # (the unswitched core's pin is no edge: the supply stays, as the fixture's reset always left it)

@@ -483,6 +483,7 @@ def test_a_move_across_a_stretch_the_host_did_not_judge_is_motion_not_a_relabel(
     """#334, the bench 2026-12-04: a move of 16 deg in 0.44 s on leg 0 while the host judged no STATUS of it (lost, or another leg's angle
     unknown) was counted a relabel: the continuity reference froze for the session, and after a fault Enable was held for a rezero."""
     core, step = _core(), math.radians(15.9)
+    core.track(_status([0.0] * 6, 8.0))  # (the leg's first read: it is unsettled for turnjump.SETTLE, and the bench's was long past that)
     core.track(_status([0.0] * 6, 10.0))
     core.track(_status([0.0] * 5 + [9.0], 10.1, qok=0x1F))  # leg 5 unknown: leg 0 still has a read (the others' stretch)
     core.track(_status([step] + [0.0] * 5, 10.44))

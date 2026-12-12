@@ -55,6 +55,10 @@ void hal_fan_pwm(void *ctx, int pm);
 void hal_light_init(void);
 void hal_light_pwm(void *ctx, int pm);
 
+/* a boot that cannot go on (hal_halt.c): irq off, the IWDG started and not fed: the chip resets itself in ~0.5 s and boots again (#651); hal_dog_arm is the start alone, for the test */
+void hal_dog_arm(void);
+void hal_halt(void) __attribute__((noreturn));
+
 /* the motor supply's switch (hal_mpwr.c): hal_mpwr_init is the first thing main() does (the gate low before anything else runs); the core gives the state through hal_mpwr_set */
 void hal_mpwr_init(void);
 void hal_mpwr_set(void *ctx, bool on);

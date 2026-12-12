@@ -23,6 +23,11 @@ extern TIM_TypeDef mock_tim20;
 #define TIM_CCER_CC2E 0x10UL
 #define TIM_BDTR_MOE 0x8000UL
 
+typedef struct { uint32_t KR; } IWDG_TypeDef; /* hal_halt.c: the watchdog's key register */
+extern IWDG_TypeDef mock_iwdg;
+#define IWDG (&mock_iwdg)
+#define __disable_irq() ((void)0)
+
 typedef struct { uint32_t ODR; } GPIO_TypeDef;
 extern GPIO_TypeDef mock_gpioc, mock_gpioe; /* PC7 (the fan) and PE4 (the motor supply's gate): one register each is all the drivers touch */
 #define GPIOC (&mock_gpioc)

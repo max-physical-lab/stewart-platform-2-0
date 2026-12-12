@@ -25,7 +25,7 @@ all: $(B)/fwtest $(B)/libg474sim.$(SHLIB)
 $(B)/%.o: core/%.c $(wildcard core/*.h) $(wildcard ../common/*.h) $(STAMP) | $(B)
 	$(CC) $(CFLAGS) -c $< -o $@
 
-$(B)/fwtest: $(UT) test/ut.h $(wildcard test/*.h) src/hal_pwm.c src/hal_mpwr.c include/board.h $(OBJ) $(STAMP) | $(B)
+$(B)/fwtest: $(UT) test/ut.h $(wildcard test/*.h) src/hal_pwm.c src/hal_mpwr.c src/hal_halt.c include/board.h $(OBJ) $(STAMP) | $(B)
 	$(CC) $(CFLAGS) $(UT) $(OBJ) -lm -o $@
 
 $(B)/libg474sim.$(SHLIB): $(SIM) $(OBJ) $(wildcard test/*.h) $(STAMP) | $(B)

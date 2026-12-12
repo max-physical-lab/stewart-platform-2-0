@@ -53,11 +53,7 @@ void HAL_FDCAN_MspInit(FDCAN_HandleTypeDef *h) {
     }
 }
 
-static void fail(void) {
-    __disable_irq();
-    for (;;) {
-    }
-}
+static void fail(void) { hal_halt(); } /* (the IWDG, not a spin: hal_halt.c) */
 
 static void init_bus(int k, const fw_bittime *bt) {
     FDCAN_HandleTypeDef *h = &g_can[k].h;
