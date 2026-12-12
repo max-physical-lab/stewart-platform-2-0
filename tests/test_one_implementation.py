@@ -333,6 +333,7 @@ DRIVERS = {"host/session/streamverb.py", "host/served/realmove.py", "host/served
 ENGINE_STARTS = {"host/cranklevel/rigverbs.py", "host/calrun/boardrec.py"}  # the crank-level rig's engine: its verbs, and its board record
 STOPS = {"host/served/realhold.py", "host/served/realrun.py", "host/served/realsession.py", "host/served/realwall.py"}  # a Hold or a brake only
 SIMULATED = {
+    "bench/simreplay.py",
     "evals/validate.py",
     "host/session/simulate.py",
     "host/session/simtrial.py",

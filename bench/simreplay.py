@@ -63,7 +63,7 @@ def apart(real: dict, sim: dict) -> dict:
     at = np.stack([np.interp(tr, ts, ps[:, k]) for k in range(6)], axis=1)
     cr, cs = (np.array(d["extra"]["setpoint"], float) for d in (real, sim))
     cmd = np.abs(cr - np.stack([np.interp(tr, ts, cs[:, k]) for k in range(6)], axis=1)).max(axis=1)
-    out = {"cmd_rms": round(float(np.sqrt((cmd**2).mean())), 4)}  # (mm or deg: how far the two commands were; 0 = the same)
+    out: dict = {"cmd_rms": round(float(np.sqrt((cmd**2).mean())), 4)}  # (mm or deg: how far the two commands were; 0 = the same)
     for unit, d in (("mm", np.linalg.norm(pr[:, :3] - at[:, :3], axis=1)), ("deg", np.abs(pr[:, 3:] - at[:, 3:]).max(axis=1))):
         out[unit] = {"max": round(float(d.max()), 3), "rms": round(float(np.sqrt((d**2).mean())), 3)}
     return out
