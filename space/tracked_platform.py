@@ -67,7 +67,7 @@ class Platform:
         self.legs = Legs(rig)
         self.joints = [[j["name"] for j in g["joints"]] for g in rig["legs"]]  # A Rc R1 Rr R2 R3, each leg
         self.center = np.array(rig["platform"]["center"], float)
-        self.home = _T(rig["platform"]["home"])
+        self.home = _T(rig["platform"]["zero_placement"])
         M = [_T(g["mount"]) for g in rig["legs"]]
         self.mounts = np.ascontiguousarray([m[0] for m in M]), np.ascontiguousarray([m[1] for m in M])
         first = self._attempt(ZERO, np.zeros((6, 6)), None)

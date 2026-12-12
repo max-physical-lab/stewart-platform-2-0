@@ -71,7 +71,7 @@ def layout(parts, rig: dict) -> dict:
     (a kin body of one leg, the platform, the frame) shares one transform."""
     by_id = {p.id: p for p in parts}
     plate = (np.eye(3), np.asarray(rig["platform"]["center"], float))
-    home = (np.asarray(rig["platform"]["home"]["R"]), np.asarray(rig["platform"]["home"]["t"]))
+    home = (np.asarray(rig["platform"]["zero_placement"]["R"]), np.asarray(rig["platform"]["zero_placement"]["t"]))
     on_plate = compose(inverse(plate), home)
     bodies = {
         "world": {"frame": I3, "solids": [(by_id[i], "frame", I3) for i in rig["frame"]]},
@@ -119,11 +119,11 @@ def mesh_groups(bodies: dict, catalog: dict) -> dict:
 def plate_collider(parts, catalog: dict, rig: dict, pad: float = 0.0) -> dict:
     """The moving plate as a cylinder (pos in the plate frame, size), m."""
     pid = next(i for i in rig["platform"]["ids"] if catalog["parts"][i]["name"] == "platform/moving_plate")
-    if not np.allclose(rig["platform"]["home"]["R"], np.eye(3)):
+    if not np.allclose(rig["platform"]["zero_placement"]["R"], np.eye(3)):
         raise ValueError("plate collider assumes a level home plate")
     bb = next(p for p in parts if p.id == pid).solid.bounding_box()
-    lo = np.array([bb.min.X, bb.min.Y, bb.min.Z]) + rig["platform"]["home"]["t"]
-    hi = np.array([bb.max.X, bb.max.Y, bb.max.Z]) + rig["platform"]["home"]["t"]
+    lo = np.array([bb.min.X, bb.min.Y, bb.min.Z]) + rig["platform"]["zero_placement"]["t"]
+    hi = np.array([bb.max.X, bb.max.Y, bb.max.Z]) + rig["platform"]["zero_placement"]["t"]
     r = (hi - lo)[:2] / 2
     if abs(r[0] - r[1]) > 0.5:
         raise ValueError(f"moving plate is not a disk: bbox half-extents {r}")

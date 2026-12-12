@@ -3,7 +3,7 @@
 the same reading): this machine's rig JSON is not regenerated as a robot JSON; it is adapted.
 
     rig.frame                  -> scenes.default.static
-    rig.platform               -> the root body "base" (attach "base"), kin.base.kind "euler6" (center, home as given)
+    rig.platform               -> the root body "base" (attach "base"), kin.base.kind "euler6" (center, and zero_placement as kin.base.home)
     rig.legs[i].joints[k]      -> one body per rig.bodies[k], a chain from a root with attach "world"; its joint is q index
                                   i * len(rig.bodies) + k (leg-major), named <joint><i> in lower case: a0 rc0 r10 rr0 r20 r30 a1 …
     rig.legs[i].drive.groups   -> kin.mimics, gain x the leg's first joint
@@ -46,7 +46,7 @@ def robot_of(rig: dict[str, Any]) -> dict[str, Any]:
             bodies.append(body)
         for g in leg.get("drive", {}).get("groups", []):
             mimics.append({"ids": list(g["ids"]), "point": g["point"], "dir": g["dir"], "gain": g["gain"], "of": i * n})
-    home = rig["platform"]["home"]
+    home = rig["platform"]["zero_placement"]
     flat = [x for row in home["R"] for x in row]
     return {
         "schema": "hwc.robot/1",

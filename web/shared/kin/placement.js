@@ -38,5 +38,5 @@ export const rigidSets = (rig) => setsOf(fromRigV1(rig));
 // these at once, the legs when the host answers: web/control/ghost.js).
 export function bolted(rig, pose) {
   const Tp = poseT(pose, rig.platform.center);
-  return { plate: compose(Tp, T(rig.platform.home)), mounts: rig.legs.map((g) => compose(Tp, T(g.mount))) };
+  return { plate: compose(Tp, T(rig.platform.zero_placement)), mounts: rig.legs.map((g) => compose(Tp, T(g.mount))) };
 }

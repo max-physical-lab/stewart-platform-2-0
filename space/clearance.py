@@ -68,7 +68,7 @@ def chain(place, rig, part, side) -> list[Factor] | None:
             return [("S", leg, j, 1) for j in range(k + 1)]
         return None
     if s == 1:
-        h = rig["platform"]["home"]
+        h = rig["platform"]["zero_placement"]
         return [("C", np.array(h["R"], float).reshape(3, 3), np.array(h["t"], float))]
     if 2 <= s < 38:
         leg, k = divmod(s - 2, 6)

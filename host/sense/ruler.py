@@ -6,7 +6,7 @@ pins what the camera cannot tell from the zeros: their common mode in z.
     gap(pose) = z of (the plate's underside below its centre, carried by the pose) - the top plate's upper face
 
 Both faces are CAD's (catalog JSON bboxes of `platform/moving_plate` and `frame/top_plate`), carried to pose 0 by rig JSON
-`platform.home`; the centre and the pose convention are the IK's (kin/crank.py: centre + pose[:3], rotation about it)."""
+`platform.zero_placement`; the centre and the pose convention are the IK's (kin/crank.py: centre + pose[:3], rotation about it)."""
 
 from __future__ import annotations
 
@@ -44,7 +44,7 @@ class PlateGap:
             raise ValueError(f"PlateGap: the catalog lacks {sorted({PLATE, TOP} - set(box))}")
         self.top = float(box[TOP][1][2])  # the top plate's upper face (mm, base frame)
         self.center = np.asarray(center, float)
-        under = float(box[PLATE][0][2]) + float(rig["platform"]["home"]["t"][2])  # the underside's z at pose 0
+        under = float(box[PLATE][0][2]) + float(rig["platform"]["zero_placement"]["t"][2])  # the underside's z at pose 0
         self.arm = np.array([0.0, 0.0, under - self.center[2]])  # centre -> the underside below it, in the plate's frame
 
     @classmethod

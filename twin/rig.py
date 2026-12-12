@@ -150,6 +150,7 @@ def build_rig(parts: list[Part], catalog: dict) -> dict:
         rod = g["mount"]["R"] @ g["upper"] + g["mount"]["t"] - g["lower"]
         g["check"]["home_Rr_vs_R3_deg"] = _deg(rod / np.linalg.norm(rod), b["R"] @ g["joints"][-1]["dir"])
     platform = sorted(pid for pid, n in names.items() if n.startswith("platform/"))
+    zero = {"R": np.eye(3), "t": np.array([0.0, 0.0, lift])}  # the platform at pose 0: the CAD export's placement, lifted
     return {
         "chain": CHAIN,
         "bodies": BODIES,
@@ -157,7 +158,8 @@ def build_rig(parts: list[Part], catalog: dict) -> dict:
         "frame": sorted(pid for pid in names if pid not in moving and pid not in platform),
         "platform": {
             "ids": platform,
-            "home": {"R": np.eye(3), "t": np.array([0.0, 0.0, lift])},
+            "zero_placement": zero,
+            "home": zero,  # the old name: kept until every reader and rig.json has moved (the next step deletes it)
             "center": np.mean([g["mount"]["R"] @ g["upper"] + g["mount"]["t"] for g in legs], axis=0),
         },
         "legs": legs,

@@ -48,7 +48,7 @@ def model(mjcf_path):
 def home_transforms(rig) -> dict:
     """part id -> (R, t): CAD -> world with the machine at home."""
     out = {pid: (np.eye(3), np.zeros(3)) for pid in rig["frame"]}
-    h = rig["platform"]["home"]
+    h = rig["platform"]["zero_placement"]
     out |= {pid: (np.asarray(h["R"]), np.asarray(h["t"])) for pid in rig["platform"]["ids"]}
     for g in rig["legs"]:
         x = forward(g, home_q(g))

@@ -28,7 +28,7 @@ def test_plate_top_is_the_built_plates_top_face():
     rig = rig_of()
     cat = json.loads((paths.ASSETS / "catalog.json").read_text())
     cad_top = max(p["bbox"][1][2] for p in cat["parts"] if p["name"] == "platform/moving_plate")  # CAD export frame
-    home_shift = rig["platform"]["home"]["t"][2]  # the plate at home sits this far below the CAD export
+    home_shift = rig["platform"]["zero_placement"]["t"][2]  # the plate at home sits this far below the CAD export
     assert O.plate_top() == pytest.approx(cad_top + home_shift - rig["platform"]["center"][2], abs=0.01)
     assert O.plate_top() == pytest.approx(43.0, abs=0.01)  # measured, mm above the platform center
 

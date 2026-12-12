@@ -16,7 +16,7 @@ def _poses(n: int, seed: int = 7) -> np.ndarray:
 def test_pose_zero_is_the_level_plate_with_every_crank_at_its_cad_angle(rig_json):
     r = Platform(rig_json).solve(np.zeros(6))
     assert r.ok and np.abs(r.crank_deg).max() < 1e-6
-    assert np.abs(r.plate[1] - rig_json["platform"]["home"]["t"]).max() < 1e-12
+    assert np.abs(r.plate[1] - rig_json["platform"]["zero_placement"]["t"]).max() < 1e-12
 
 
 def test_joint_centers_coincide_and_the_mounts_stay_bolted_to_the_plate(rig_json):
