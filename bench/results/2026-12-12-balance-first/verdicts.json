@@ -1,0 +1,130 @@
+[
+ {
+  "at": "2026-12-12T09:42:59Z",
+  "checks": [
+   {
+    "limit": "done",
+    "name": "ended",
+    "ok": true,
+    "value": "done"
+   },
+   {
+    "limit": ">= 10 s",
+    "name": "secs",
+    "ok": true,
+    "value": 30.0
+   },
+   {
+    "limit": "<= 0.5 %",
+    "name": "overrun",
+    "ok": false,
+    "value": 0.005455766325331543
+   },
+   {
+    "limit": "none",
+    "name": "lost",
+    "ok": true,
+    "value": false
+   },
+   {
+    "limit": ">= 0.80",
+    "name": "seen after first sight",
+    "ok": true,
+    "value": 0.9981718464351006
+   },
+   {
+    "limit": "0",
+    "name": "LOST resets after sight",
+    "ok": true,
+    "value": 0
+   },
+   {
+    "limit": ">= 20 mm",
+    "name": "estimate inside the plate",
+    "ok": true,
+    "value": 75.46706120167407
+   },
+   {
+    "limit": "<= 20 mm",
+    "name": "ball from target",
+    "ok": false,
+    "value": 64.53293879832593
+   }
+  ],
+  "ended": "done",
+  "git": null,
+  "machine": "real",
+  "mode": "balance",
+  "ok": false,
+  "rig_sha": null,
+  "run": "s2-1212-g",
+  "scale": 0.25,
+  "secs": 30.0,
+  "sig": "012299e3be2c439f",
+  "stage": "S2"
+ },
+ {
+  "at": "2026-12-12T09:58:34Z",
+  "checks": [
+   {
+    "limit": "done",
+    "name": "ended",
+    "ok": true,
+    "value": "done"
+   },
+   {
+    "limit": ">= 10 s",
+    "name": "secs",
+    "ok": true,
+    "value": 30.0
+   },
+   {
+    "limit": "<= 0.5 %",
+    "name": "overrun",
+    "ok": true,
+    "value": 0.004871697954726807
+   },
+   {
+    "limit": "none",
+    "name": "lost",
+    "ok": true,
+    "value": false
+   },
+   {
+    "limit": ">= 0.80",
+    "name": "seen after first sight",
+    "ok": true,
+    "value": 0.9762340036563071
+   },
+   {
+    "limit": "0",
+    "name": "LOST resets after sight",
+    "ok": true,
+    "value": 0
+   },
+   {
+    "limit": ">= 20 mm",
+    "name": "estimate inside the plate",
+    "ok": false,
+    "value": -28.637500644102744
+   },
+   {
+    "limit": "<= 20 mm",
+    "name": "ball from target",
+    "ok": false,
+    "value": 168.63750064410274
+   }
+  ],
+  "ended": "done",
+  "git": null,
+  "machine": "real",
+  "mode": "balance",
+  "ok": false,
+  "rig_sha": null,
+  "run": "s2-1212-h",
+  "scale": 1.0,
+  "secs": 30.0,
+  "sig": "012299e3be2c439f",
+  "stage": "S2"
+ }
+]

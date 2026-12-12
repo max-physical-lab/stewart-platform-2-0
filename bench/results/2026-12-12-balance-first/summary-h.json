@@ -1,0 +1,71 @@
+{
+ "tape": "s2-1212-h.tape.jsonl.gz",
+ "secs": 30.01,
+ "seen_pct": 87.5,
+ "start_r_mm": 63,
+ "centred_after_s": 2.19,
+ "quiet": {
+  "from_s": 3.2,
+  "to_s": 9.22,
+  "median_mm": 1.1,
+  "max_mm": 6.4
+ },
+ "max_tilt_deg": 11.76,
+ "detector_jumps": 16,
+ "pushes": [
+  {
+   "t_s": 9.3,
+   "peak_mm": 128,
+   "back_s": 1.64,
+   "max_tilt_deg": 10.6
+  },
+  {
+   "t_s": 12.58,
+   "peak_mm": 66,
+   "back_s": 0.89,
+   "max_tilt_deg": 11.1
+  },
+  {
+   "t_s": 13.83,
+   "peak_mm": 87,
+   "back_s": 1.06,
+   "max_tilt_deg": 10.3
+  },
+  {
+   "t_s": 15.64,
+   "peak_mm": 110,
+   "back_s": 1.06,
+   "max_tilt_deg": 11.8
+  },
+  {
+   "t_s": 17.75,
+   "peak_mm": 107,
+   "back_s": 1.26,
+   "max_tilt_deg": 10.8
+  },
+  {
+   "t_s": 19.91,
+   "peak_mm": 45,
+   "back_s": 0.47,
+   "max_tilt_deg": 10.7
+  },
+  {
+   "t_s": 21.12,
+   "peak_mm": 93,
+   "back_s": 0.82,
+   "max_tilt_deg": 11.5
+  },
+  {
+   "t_s": 22.31,
+   "peak_mm": 138,
+   "back_s": 1.37,
+   "max_tilt_deg": 11.6
+  },
+  {
+   "t_s": 24.04,
+   "peak_mm": 95,
+   "back_s": 1.5,
+   "max_tilt_deg": 10.2
+  }
+ ]
+}

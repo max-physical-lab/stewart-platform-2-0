@@ -1,0 +1,11 @@
+{
+ "tape": "s2-1212-g.tape.jsonl.gz",
+ "secs": 30.04,
+ "seen_pct": 99.5,
+ "start_r_mm": 95,
+ "centred_after_s": null,
+ "quiet": {},
+ "max_tilt_deg": 5.0,
+ "detector_jumps": 0,
+ "pushes": []
+}
