@@ -25,6 +25,7 @@
     "bench/results/2026-12-12-balance-first/ab_hand.py": {"role": "study", "hardware": false, "owner_check": "n/a"},
     "bench/results/2026-12-12-detect/ab_gate.py": {"role": "study", "hardware": false, "owner_check": "n/a"},
     "bench/results/2026-12-12-detect/bgswap.py": {"role": "study", "hardware": false, "owner_check": "n/a"},
+    "bench/results/2026-12-12-flick617/sweep.py": {"role": "study", "hardware": false, "owner_check": "n/a"},
     "bench/results/2026-12-04-lash/boot_flip.py": {"role": "study", "hardware": false, "owner_check": "n/a"},
     "bench/results/2026-12-04-lash/trace_flip.py": {"role": "study", "hardware": false, "owner_check": "n/a"},
     "bench/results/2026-12-04-lash/trace_leg.py": {"role": "study", "hardware": false, "owner_check": "n/a"},
