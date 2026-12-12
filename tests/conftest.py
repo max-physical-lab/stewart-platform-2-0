@@ -21,7 +21,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from tests.built import _built, model_path
+from tests.built import _built, missing_note, model_path
 from tools import estimate  # the time estimates (tools/estimate.py): a line per pytest run, the run recorded
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -148,6 +148,13 @@ def pytest_runtest_makereport(item, call):
     rep = yield
     setattr(item, f"rep_{rep.when}", rep)
     return rep
+
+
+def pytest_terminal_summary(terminalreporter, exitstatus) -> None:
+    """A fresh checkout has no web/assets: a failed run then names them and the command, after the FileNotFoundErrors and timeouts."""
+    if exitstatus and (note := missing_note()):
+        terminalreporter.write_sep("=", "missing build products", red=True)
+        terminalreporter.write_line(note)
 
 
 @pytest.fixture(autouse=True)

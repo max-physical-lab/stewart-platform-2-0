@@ -26,6 +26,14 @@ MADE_BY = {
 # the built model is stale, the refusal a Plant gives (its checks: the motion space, the build, the signature; not the delivery, which
 # a session judges), instead of loading the stale model.
 JUDGED = frozenset({"stewart.xml", "motion_space.json"})
+# The products `npm run assets` makes and tests read without going through _built() too (production code, hosts in a subprocess).
+CORE = ("rig.json", "stewart.xml", "motion_space.json", "servo.json")
+
+
+def missing_note() -> str | None:
+    """What a failed run says when this checkout lacks a core product: the files and the command (None when all are here)."""
+    gone = [name for name in CORE if not (ASSETS / name).is_file()]
+    return f"{ASSETS} lacks {', '.join(gone)}: run `npm run assets` first (the failures above may be from this alone)" if gone else None
 
 
 @cache
