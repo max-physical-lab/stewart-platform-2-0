@@ -12,7 +12,7 @@ static uint32_t rnd(uint32_t n) {
     return (uint32_t)((rng >> 33) % n);
 }
 
-static int bad;
+static int bad, capped;
 static void violated(int seed, long tick, const char *what) {
     if (bad++ < 8) fprintf(stderr, "fuzz seed %d tick %ld: %s\n", seed, tick, what);
 }
@@ -54,7 +54,10 @@ static void one_run(int seed, int *states_seen) {
                 if (w.f.leg[i].drive == DV_ON && !isfinite(w.f.leg[i].target)) violated(seed, tick, "ON with a leg of no finite target");
         for (int i = 0; i < FW_N; i++)
             if (!isfinite(w.f.leg[i].q)) violated(seed, tick, "a leg's position is not finite");
-        if (w.n == UW_MAX) break;
+        if (w.n == UW_MAX) {
+            capped++; /* (the frame log is full: the rest of the run is not looked at, said below) */
+            break;
+        }
     }
 }
 
@@ -65,4 +68,5 @@ void ut_fuzz(void) {
     for (int s = 0; s < 7; s++) visited += states[s] > 0;
     CHECK(visited >= 5); /* the fuzz reaches the states it is meant to */
     CHECK(bad == 0);
+    CHECK(capped == 0); /* no run ended at the frame log's cap: every seed was looked at to its end */
 }

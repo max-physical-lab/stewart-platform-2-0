@@ -29,9 +29,10 @@ static void on_refused_at_the_slot_of_leg(int leg, double seconds, double *worst
         }
         w.refuse = w.f.tim_k % w.f.every == w.f.slot0[leg]; /* the FIFO is full on this timer tick, as it was at that phase on the bench */
         ud_run(&w, &b, w.now + 1e-4);
+        CHECK(w.f.state == FW_ON); /* (the whole run is judged: a fault midway would end the starvation the age is looked for in) */
         for (int i = 0; i < FW_N; i++) {
             double age = w.now - w.f.leg[i].t_read;
-            if (w.now > warm && w.f.state == FW_ON && age > *worst_age) *worst_age = age;
+            if (w.now > warm && age > *worst_age) *worst_age = age; /* (in any state: a leg that faults at warm+0.1 s must not hide the starvation after it) */
         }
     }
 }
