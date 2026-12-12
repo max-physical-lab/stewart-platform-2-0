@@ -440,3 +440,27 @@ def test_an_empty_routine_list_says_how_to_make_one(fake, capsys):
     cli.main(["routines", "list"])
     doc = json.loads(capsys.readouterr().out.splitlines()[-1])
     assert "routines compile" in doc["result"]["note"] and "run --routine" in doc["result"]["note"]
+
+
+def test_a_stop_waits_for_the_frame_that_names_the_way_on():
+    """#714: the first stopped frame has `next: []`; the state a `power stop` prints must not."""
+    from host.client.api import Client
+
+    frames = [{"host": {"power": {"state": "stopped", "next": []}}}, {"host": {"power": {"state": "stopped", "next": ["power enable"]}}}]
+
+    class Waiting:
+        def __init__(self):
+            self._frame, self.sent, self.waited = frames[0], [], False
+
+        def command(self, msg, until=None, timeout=5.0):
+            self.sent.append(msg)
+            assert until is not None and until()  # (it is stopped already)
+
+        def wait_for(self, pred, timeout=20.0):
+            self._frame = frames[1]
+            self.waited = pred(frames[1]) and not pred(frames[0])
+            return self.waited
+
+    w = Waiting()
+    Client.power(cast(Client, w), "stop")
+    assert w.sent == [{"type": "power", "action": "stop"}] and w.waited

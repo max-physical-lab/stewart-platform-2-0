@@ -292,6 +292,8 @@ class Client:
         state = EXPECT.get(action)
         until = None if state is None else (lambda: self._frame is not None and self._frame["host"]["power"]["state"] == state)
         self.command({"type": "power", "action": action, **fields}, until, timeout)
+        if state == "stopped":  # (the frame that says stopped still carries an empty `next` for a moment, #714: the state printed after it names the way on)
+            self.wait_for(lambda f: bool(f["host"]["power"]["next"]), 3.0)
 
     def mode(self, name: str) -> None:
         self.command({"type": "mode", "mode": name})
