@@ -48,7 +48,7 @@ export function powerCard(desk, send, { clock = () => performance.now(), later =
   const enable = tag(button('Enable', () => act('enable'), { title: 'zero each drive where it stands, enable it, hold there' }), 'power.enable', 'power.enable');
   const clear = tag(button('Clear', () => act('clear')), 'power.clear', 'power.clear');
   const release = tag(button('Release', () => { if (!inflight.asking('power.release')) twice('release', () => act('release')); }, // a press while it asks is no press (no arming)
-    { title: 'disable the drives where the plate stands now: under load it may fall (Park first)' }), 'power.release', 'power.release');
+    { title: 'disable the drives at rest: the gearbox holds the plate (or it sinks a little)' }), 'power.release', 'power.release');
   const park = bindLock(tag(button('Park', () => { status.set(''); cmd.run(send, 'park', null, {}, (r) => status.set(r.message, 'bad')); },
     { title: 'move to the park pose, then disable the drives' }), 'park', 'power.park'), gate, 'park'); // a move: the gate's reasons (power on, lease, pause; absent: hidden)
   const stop = tag(button('E-stop', () => act('stop'), { variant: 'danger', title: 'brake and hold: every drive brakes to rest (F7) and holds' }),

@@ -28,9 +28,9 @@ MOVE_PEAK_MAX = 15.0  # deg/s: chosen, no derivation
 MOVE_SPEED = {"platform": 0.6, "crank-level": 7.0 / MOVE_PEAK_MAX}
 # A way home (a script's, a Balance trial's) is a move too: its share of the fastest move. 0.25: the user's, 2026-12-07 (0.5, then 0.4, felt abrupt on the real machine).
 WAY_SPEED = 0.25
-# Where the platform is left with its drives off: the one place it is said (`park` moves here, then releases). x, y, z mm, roll, pitch, yaw deg
-# from pose 0. z 135 (the user's, 2026-12-12): the cranks stand ~80 deg up, so the load's torque on them is near its least and the gearbox holds it
-# (released at home with the barrier and a ball on the plate it fell; released here it moved 0.4 mm in 20 s, one measurement each).
+# The park pose: the one place it is said (`park`, an optional verb, moves here then releases; release itself is safe anywhere, the user's).
+# x, y, z mm, roll, pitch, yaw deg from pose 0. z 135 (the user's, 2026-12-12): the cranks stand ~80 deg up, so the load's torque on them is
+# near its least (released here with the barrier and a ball it moved 0.4 mm in 20 s; at home it sank, which the user accepts).
 PARK_POSE = (0.0, 0.0, 135.0, 0.0, 0.0, 0.0)
 PARK_TOL = (1.0, 0.5)  # mm, deg: the measured pose this near PARK_POSE is parked (chosen)
 RUN_PEAK = 600.0  # deg/s: chosen, no derivation (the physical candidate is the drive's rpm_max x RPM / N, host/rules/plan.py; not applied)
