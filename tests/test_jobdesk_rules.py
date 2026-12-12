@@ -64,3 +64,12 @@ def test_the_tasks_that_judge_this_checkouts_products_run_here(name):
 )
 def test_a_command_that_only_reads_is_placed_freely(cmd):
     assert not stays(cmd)
+
+
+def test_rtf_around_the_timing_tests_needs_no_bench_machine_but_a_measured_number_does():
+    def needs(cmd):
+        return {n for r in RULES if re.search(r["match"], cmd) for n in r.get("needs", [])}
+
+    assert "hardware" not in needs("sh tools/rtf.sh uv run pytest -q -p no:cacheprovider -m timing tests/test_linkio.py")
+    for cmd in ("sh tools/rtf.sh uv run python -m evals.fidelity", "sh tools/rtf.sh uv run pytest -m 'not timing' tests/test_linkio.py"):
+        assert "hardware" in needs(cmd), cmd

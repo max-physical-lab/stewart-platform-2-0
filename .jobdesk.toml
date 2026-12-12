@@ -41,7 +41,9 @@ match = 'deploy/deploy-felix\.sh|sp2-state|/tmp/sp2_trial|deploy/(backup|install
 needs = ["felix"]
 
 [[rule]]
-match = 'host/server\.py|vision/camd|ident/camlatency|tools/(rtf|calrun)'
+# rtf.sh around the timing tests is a pass/fail verdict: a rented node taken whole (--alone) judged the tier as felix did (#507). Around anything
+# else it records a number, comparable only on one machine.
+match = 'host/server\.py|vision/camd|ident/camlatency|tools/calrun|tools/rtf\.sh(?!.*\bpytest\b.* -m \S*timing\b)'
 needs = ["hardware"]
 
 # These write their product into the checkout they run in: sent to another machine it stays there, and this checkout is as stale as before.
