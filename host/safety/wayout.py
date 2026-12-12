@@ -139,8 +139,7 @@ class Exit:
             if slow:
                 a, b = slow[0]
                 return f"{part(a)} × {part(b)} does not come off in {SEPARATE} samples (nor {FALL} mm less deep each)"
-        self.last, self.past = {k: d[k] for k in held}, past
-        self.deepest = {k: min(d[k], self.deepest.get(k, d[k])) for k in held}
+        self._remember(held, d, past)
         self.k += 1
         if self.best is None:
             self.best = now
@@ -148,6 +147,13 @@ class Exit:
             best = self.best
             self.best = {k: min(best[k], v) if k in best else v - CLOSING[k[0] == "joint"] for k, v in now.items()}
         return None
+
+    def _remember(self, held: set[tuple[str, str]], d: dict[tuple[str, str], float], past: dict[tuple[str, str], float]) -> None:
+        """This sample's clearance, depth and joint, kept for the next one. A joint that came back at this sample starts its pair's depth afresh:
+        the depth it had while the joint was past the range is not the bound the pair is judged by from here on (`_coming_off`)."""
+        back = {k for k in held if self.past.get(k) and not past[k]}
+        self.last, self.past = {k: d[k] for k in held}, past
+        self.deepest = {k: d[k] if k in back else min(d[k], self.deepest.get(k, d[k])) for k in held}
 
     def _coming_off(self, k: tuple[str, str], d: float, past: float) -> bool:
         """A pair still on past SEPARATE: measurably coming off since the last sample (the module's two measures)."""

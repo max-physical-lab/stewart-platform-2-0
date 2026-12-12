@@ -1,4 +1,4 @@
-"""12-07: a G474 present with no motor power recovers by itself when the power comes, over the emulated G474 (host/emu/emulator.py `--unpowered`: every
+"""12-07: a G474 present with no motor power recovers by itself when the power comes, over the emulated G474 (host/emu/emulator.py's default start, dark; `--powered` is the other: every
 drive gives no read until `fault <leg> mute off`). The session opens connected and waits (Session.open unpowered_ok), the Powerup companion looks
 again each PERIOD (host/served/realpowerup.py), and the look that finds every leg reading finishes the open: drivable with no reopen. Measured here:
 the session object, its link and its twin are the same across the whole wait (no reopen, no reconnect, nothing built again), what the wait costs in

@@ -149,6 +149,8 @@ def test_a_rest_on_a_joints_own_stop_leaves_as_the_joint_comes_back():
     back = Exit(1.5)  # the joint back in its range and the contact still deep: refused
     assert not any(back.feed(rest(*s)) for s in [(-0.9, 2.0), (-0.9, 1.0)])
     assert "does not come off" in (back.feed(rest(-0.5, 0)) or "")
+    late = Exit(1.5)  # the joint is back and the contact shallow: the depth is judged from there, not by the deepest it was past the range
+    assert not any(late.feed(rest(*s)) for s in [(-0.9, 2.0), (-0.9, 1.0), (-0.2, 0), (-0.15, 0), (-0.1, 0), (-0.05, 0), (0.3, 0)])
     other = Exit(1.5)  # another leg's joint vouches for nothing here
     assert not any(other.feed(rest(-0.9, p, leg=3)) for p in [2.0, 1.6])
     assert "does not come off" in (other.feed(rest(-0.9, 1.2, leg=3)) or "")
