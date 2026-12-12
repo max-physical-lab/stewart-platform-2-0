@@ -44,22 +44,6 @@ static bool refuse(fw_t *f, const char *what, unsigned mask, const char *tail) {
     return false;
 }
 
-/* A Release lets the platform fall. With a leg whose crank angle is unknown (found running at power-up: the machine may be
- * standing up there) it is asked twice: the first is refused and says so, the same command within FW_RELEASE_CONFIRM s is
- * the confirmation. There is no "force" on the wire, and none is guessed from a single frame. */
-static bool release_confirmed(fw_t *f, double now) {
-    if (f->release_ok_until > 0.0 && now <= f->release_ok_until) {
-        f->release_ok_until = 0.0;
-        return true;
-    }
-    f->release_ok_until = now + FW_RELEASE_CONFIRM;
-    char s[24];
-    fw_legs_str(s, sizeof s, FW_ALL_LEGS & ~f->qok_mask);
-    snprintf(f->err, sizeof f->err, "release: legs %s hold the platform at an unknown height (no crank angle, qok 0) and it falls when they let go: "
-             "Stop and support it, then Release again within %.0f s to confirm", s, FW_RELEASE_CONFIRM);
-    return false;
-}
-
 /* Which state each command is taken from (the wire's action table, controller-g474 §6). */
 static bool enable_from(fw_state s) { return s == FW_OFF || s == FW_STOPPED; }
 static bool release_from(fw_state s) { return s == FW_ON || s == FW_STOPPED || s == FW_FAULT; }
@@ -87,7 +71,7 @@ static void enable_drives(fw_t *f, double now) {
 // Enable from off (the drives are enabled) or from stopped (resume where the platform stands)
 static bool power_enable(fw_t *f, double now, fw_state s, unsigned tripped) {
     if (!at_rest(f, "enable")) return false; /* (also: every leg's position is a fresh read, the zero and the slew base are taken from it) */
-    if (f->qok_mask != FW_ALL_LEGS) return refuse(f, "enable: legs", FW_ALL_LEGS & ~f->qok_mask, "have no crank angle (qok 0): Release (twice), do not move the platform, reboot the legs");
+    if (f->qok_mask != FW_ALL_LEGS) return refuse(f, "enable: legs", FW_ALL_LEGS & ~f->qok_mask, "have no crank angle (qok 0): Release, then reboot the legs");
     if (tripped) return refuse(f, "enable: legs", tripped, "are tripped (0x3E): Clear first");
     if (s == FW_OFF) {
         enable_drives(f, now);
@@ -105,7 +89,8 @@ static bool power_enable(fw_t *f, double now, fw_state s, unsigned tripped) {
     return true;
 }
 
-// Release: the platform falls to the landing (F5 where each drive stands, then off)
+// Release: the platform falls to the landing (F5 where each drive stands, then off). Taken at any pose, known or not (user 2026-12-12: the gearbox holds
+// or the plate sinks a little, and a power-up recovers): no confirmation, no gate.
 static bool power_release(fw_t *f, double now, fw_state s) {
     if (s != FW_FAULT) {
         if (!at_rest(f, "release")) return false;
@@ -114,7 +99,6 @@ static bool power_release(fw_t *f, double now, fw_state s) {
                                                         : "release: the boot failed, there are no origins: power-cycle the machine"); /* (the unhardened text is the Python model's) */
         return false;
     }
-    if (f->qok_mask != FW_ALL_LEGS && !release_confirmed(f, now)) return false;
     fw_set_target_all(f); /* F5 where each stands: no lag for F3 0 to refuse (§4); an adopted leg gets none (fw_f5: its Δ is unknown, F7 rested it) */
     fw_f5_all(f);
     f->state = FW_OFF;

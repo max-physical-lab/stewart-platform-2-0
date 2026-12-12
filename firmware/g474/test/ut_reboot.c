@@ -34,12 +34,12 @@ static int frames_to(int n0, int leg, const uint8_t *codes) { /* frames of these
     return n;
 }
 
-/* every leg's drive is up at power-up (all running: all adopted), released after the confirmation: all off, no crank angle */
+/* every leg's drive is up at power-up (all running: all adopted), released: all off, no crank angle */
 static void released_machine(void) {
     boot(0x3F);
     ud_run(&w, &b, 1.0);
     CHECK(w.f.state == FW_FAULT && w.f.adopted_mask == 63 && w.f.qok_mask == 0);
-    CHECK(!fw_power(&w.f, w.now, FW_POWER_RELEASE) && fw_power(&w.f, w.now, FW_POWER_RELEASE));
+    CHECK(fw_power(&w.f, w.now, FW_POWER_RELEASE));
     ud_run(&w, &b, w.now + 0.4);
     CHECK(w.f.state == FW_OFF && fw_legs_where(&w.f, 2) == 0);
 }

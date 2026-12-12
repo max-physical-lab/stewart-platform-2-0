@@ -179,10 +179,7 @@ def test_a_drive_found_enabled_is_held_not_written_or_zeroed_and_the_boot_ends_i
     assert not [e for e in w.log if e[2] == "f5"]  # no F5 to any drive: leg 1's command coordinates are unknown (servo42d-model §5), the others are off
     assert [e for e in w.log if e[1] == 1 and e[2] == "f7"]  # leg 1 braked to rest where it stands
     assert not ad.power(w.p.t, 0)  # Enable: refused in fault
-    assert not ad.power(w.p.t, 1) and "unknown height" in ad.err  # Release: the platform may be standing up: asked twice
-    go(w, 0.2)
-    assert w.p.drives[1].enabled and ad.state == "fault"  # nothing let go by the first
-    assert ad.power(w.p.t, 1)  # the second confirms: disables
+    assert ad.power(w.p.t, 1)  # Release: taken at once, whatever the pose (#678)
     go(w, 1.0)
     assert ad.state == "off" and not w.p.drives[1].enabled
     assert not ad.power(w.p.t, 0) and "have no crank angle" in ad.err  # and still no Enable: leg 1 has no q

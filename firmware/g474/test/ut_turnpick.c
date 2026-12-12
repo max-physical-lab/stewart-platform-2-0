@@ -65,9 +65,7 @@ static void mute(unsigned mask, bool on) {
         if (mask >> i & 1) b.d[i].mute = on;
 }
 
-static void release_twice(void) { /* a leg has no angle: the first is refused (it says so), the second confirms */
-    CHECK(!fw_power(&w.f, w.now, FW_POWER_RELEASE) && strstr(w.f.err, "unknown height") != NULL);
-    run_to(w.now + 0.05);
+static void release(void) { /* a leg has no angle: the release is taken all the same, at once */
     CHECK(fw_power(&w.f, w.now, FW_POWER_RELEASE));
     run_to(w.now + 0.5);
     CHECK(w.f.state == FW_OFF);
@@ -103,8 +101,8 @@ static void only_the_silent_legs_lose_their_angle_and_the_reboot_keeps_the_turn(
     w.f.state = FW_ON; /* white box: a TARGET while a leg has no angle (Enable never gets here) */
     double q[FW_N] = {0};
     CHECK(!fw_usb(&w.f, w.now, q, 1.0, true) && w.f.state == FW_FAULT);
-    release_twice();
-    CHECK(!fw_power(&w.f, w.now, FW_POWER_ENABLE) && strstr(w.f.err, "have no crank angle (qok 0): Release (twice), do not move the platform") != NULL);
+    release();
+    CHECK(!fw_power(&w.f, w.now, FW_POWER_ENABLE) && strstr(w.f.err, "have no crank angle (qok 0): Release, then reboot the legs") != NULL);
     reboot(1);
     reboot(3);
     CHECK(w.f.qok_mask == 63 && fabs(q_deg(1) + 2.0) < 0.01 && fabs(q_deg(3) - 1.4) < 0.01); /* not -21.1 (the window), not -3.34 (the old 0x92) */
@@ -133,7 +131,7 @@ static void a_short_blip_that_restarts_the_drive_loses_the_angle_and_keeps_the_p
     run_to(w.now + 0.05);
     CHECK(!(w.f.qok_mask >> 2 & 1) && w.f.state == FW_FAULT && strstr(w.f.fault, "leg 2: its drive restarted") != NULL);
     CHECK(fabs(w.f.leg[2].q_ref * (180.0 / M_PI) - (LANDING[2] + 8.0)) < 0.01);
-    release_twice();
+    release();
     reboot(2);
     CHECK((w.f.qok_mask >> 2 & 1) && fabs(q_deg(2) - (LANDING[2] + 8.0)) < 0.01); /* back where it was before the blip, not the window's */
 }
@@ -224,7 +222,7 @@ static void two_no_reply_faults_in_a_row(void) {
     restart(0);
     restart(4);
     mute(1u << 4 | 1u << 0, false);
-    release_twice();
+    release();
     reboot(0);
     reboot(4);
     CHECK(w.f.qok_mask == 63 && fabs(q_deg(4) - (LANDING[4] + 8.0)) < 0.01 && fabs(q_deg(0) - (LANDING[0] - 3.0)) < 0.01);
@@ -253,7 +251,7 @@ static void the_quarter_turn_band(double frac) {
     place(3, now_deg);
     restart(3);
     mute(1u << 3, false);
-    release_twice();
+    release();
     int n0 = w.n;
     reboot(3);
     if (fabs(frac) <= 0.24) {
@@ -266,10 +264,10 @@ static void the_quarter_turn_band(double frac) {
     CHECK(w.f.leg[3].amb && isfinite(w.f.leg[3].q_ref));
     CHECK(strstr(w.f.fault, "(over 25% of a turn): no crank angle, CONFIG its q_ref, reboot it") != NULL); /* #469: the reason's tail is not cut */
     CHECK(!fw_power(&w.f, w.now, FW_POWER_ENABLE));
-    release_twice();
+    release();
     reboot(3);
     CHECK(!(w.f.qok_mask >> 3 & 1)); /* refused again: its own reference has not changed */
-    release_twice();
+    release();
     const float seen[FW_N] = {0, 0, 0, (float)(now_deg * M_PI / 180.0), 0, 0}; /* the host's (vision) */
     CHECK(fw_config_ref(&w.f, w.now, ADDR, SIGN, TURNS, CURRENT, 1u << 3, seen) && !w.f.leg[3].amb);
     reboot(3);

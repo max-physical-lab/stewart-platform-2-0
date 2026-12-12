@@ -27,7 +27,7 @@ STATES: dict[str, tuple[str, ...]] = {
 }  # stop: never refused by the host
 # No release guard on the pose (user, 12-01): released at any pose the machine reaches, 2.0's 16:1 gearbox holds the plate by its own
 # friction or lets it sink a little; the 5° tilt guard was 1.0's (no gearbox: it fell 65 mm from 23°), carried over by mistake. The
-# firmware still refuses a release while a crank moves (`moving`) and confirms one over unknown legs itself (FW_RELEASE_CONFIRM).
+# firmware asks no confirmation either, over legs of unknown height too (#678); outside a fault it still refuses a release while a crank moves (`moving`).
 
 
 @dataclass(frozen=True)
@@ -117,7 +117,7 @@ def _enable_no(v: View, platform: bool) -> Verdict | None:
         return _no(
             "qok_bad",
             f"enable: legs {_bad_legs(v.qok)} have no valid position after a reset (STATUS.qok {v.qok:#04x}): the "
-            "platform's pose is unknown; Stop, support it, Release, then `power reboot <leg>` for each of those legs",
+            "platform's pose is unknown; Stop, Release, then `power reboot <leg>` for each of those legs",
         )
     return None
 

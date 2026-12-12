@@ -1,8 +1,7 @@
 /* B4, a machine found running (an adopted drive) is held and can be brought down, and Stop / Release say only what is so:
  *  - no F5 ever reaches an adopted drive (its command coordinates are its reading's shifted by an unreadable Δ: an F5 "where it
  *    reads" moves it by Δ), it is braked to rest by one F7 once its position is read, and a Release then lets it go;
- *  - Release with a leg of unknown crank angle (the platform may be standing up) is asked twice: the first is refused with
- *    the reason, the same command within 10 s drops it;
+ *  - Release with a leg of unknown crank angle (the platform may be standing up) is taken at once (#678);
  *  - Stop is accepted while booting with a drive running, goes to every drive that is or may be enabled, and a frame its bus
  *    cannot take (bus-off recovery, a full TX FIFO) waits and goes, never lost, with the STATUS text saying so meanwhile;
  *  - an Enable that cannot reach its bus before a fault does not enable the drive after it. */
@@ -57,35 +56,21 @@ static void an_adopted_drive_gets_no_f5_ever_one_f7_once_read_and_a_release_lets
     CHECK(w.f.state == FW_FAULT && w.f.adopted_mask == 4 && w.f.leg[2].drive == DV_ON);
     CHECK(sent(2, 0xF7, 0) == 1); /* brought to rest where it stands: no coordinates needed */
     int at = w.n;
-    CHECK(!fw_power(&w.f, w.now, FW_POWER_RELEASE) && fw_power(&w.f, w.now, FW_POWER_RELEASE)); /* (asked twice: unknown height) */
+    CHECK(fw_power(&w.f, w.now, FW_POWER_RELEASE));
     ud_run(&w, &b, w.now + 0.3);
     CHECK(sent(2, 0xF3, at) == 1 && !b.d[2].enabled && w.f.state == FW_OFF);
     CHECK(sent(2, 0xF5, 0) == 0); /* not one F5, from power-up to off */
 }
 
-static void release_with_an_unknown_pose_needs_the_second_command(void) {
+static void a_release_with_an_unknown_pose_is_taken_at_once(void) { /* #678: no confirmation, any pose (user 2026-12-12) */
     boot(1u << 2);
     ud_run(&w, &b, 1.0);
     CHECK(w.f.state == FW_FAULT);
     int n0 = w.n;
-    CHECK(!fw_power(&w.f, w.now, FW_POWER_RELEASE));
-    CHECK(strstr(w.f.err, "release: legs [2] hold the platform at an unknown height") != NULL && strstr(w.f.err, "again within 10 s") != NULL);
-    ud_run(&w, &b, w.now + 0.5);
-    CHECK(sent(2, 0xF3, n0) == 0 && b.d[2].enabled && w.f.state == FW_FAULT); /* nothing moved, nothing let go */
-    CHECK(fw_power(&w.f, w.now, FW_POWER_RELEASE)); /* the confirmation */
+    CHECK(fw_power(&w.f, w.now, FW_POWER_RELEASE));
     ud_run(&w, &b, w.now + 0.3);
     CHECK(w.f.state == FW_OFF && !b.d[2].enabled && sent(2, 0xF3, n0) == 1);
     CHECK(!fw_power(&w.f, w.now, FW_POWER_ENABLE) && strstr(w.f.err, "have no crank angle") != NULL); /* and the pose is still unknown */
-}
-
-static void the_confirmation_expires(void) {
-    boot(1u << 2);
-    ud_run(&w, &b, 1.0);
-    CHECK(!fw_power(&w.f, w.now, FW_POWER_RELEASE));
-    ud_run(&w, &b, w.now + 10.5);
-    CHECK(w.f.state == FW_FAULT);
-    CHECK(!fw_power(&w.f, w.now, FW_POWER_RELEASE) && b.d[2].enabled); /* too late: a new first command, refused again */
-    CHECK(fw_power(&w.f, w.now, FW_POWER_RELEASE));
 }
 
 static void a_known_pose_releases_at_once(void) {
@@ -93,7 +78,7 @@ static void a_known_pose_releases_at_once(void) {
     ud_run(&w, &b, w.now + 0.01);
     double q[FW_N] = {0};
     fw_usb(&w.f, w.now, q, 10.0, true);
-    CHECK(fw_power(&w.f, w.now, FW_POWER_RELEASE)); /* every crank angle known: no confirmation asked */
+    CHECK(fw_power(&w.f, w.now, FW_POWER_RELEASE));
     CHECK(w.f.state == FW_OFF);
 }
 
@@ -199,8 +184,7 @@ static void a_lost_f3_1_is_asked_again_and_a_drive_that_never_takes_it_faults(vo
 
 void ut_stop(void) {
     RUN(an_adopted_drive_gets_no_f5_ever_one_f7_once_read_and_a_release_lets_it_go);
-    RUN(release_with_an_unknown_pose_needs_the_second_command);
-    RUN(the_confirmation_expires);
+    RUN(a_release_with_an_unknown_pose_is_taken_at_once);
     RUN(a_known_pose_releases_at_once);
     RUN(stop_is_taken_while_booting_with_a_drive_running_and_brakes_it);
     RUN(stop_is_refused_while_booting_with_nothing_running);

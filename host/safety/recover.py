@@ -5,7 +5,7 @@ the G474 faulted; it never retries by itself). Then the drives are off or silent
 legs again, releasing and rebooting cannot move it. The ladder, one rung per RETRY s on the loop, ends at state `off`, every leg's angle known
 (STATUS.qok all set; a drive that was silent takes its legs' angles away itself, and the reboot takes the whole turn nearest the last one):
   1. a leg without a valid angle (qok bit clear): `power reboot <leg>` (the G474 refuses it for a leg whose angle it knows)
-  2. every angle known: one release (the G474 confirms a release over unknown legs itself; a refusal is noted, the ladder goes on)
+  2. every angle known: one release (a refusal is noted, the ladder goes on)
 Refused up front: a drive that holds torque (state on, a drive `on`): the platform may be held at a height the legs do not know, and a
 release lets it fall; the operator supports the plate and releases. Not recovered, said in the note: legs that stay silent after reboot
 (TIMEOUT s): the supply or the CAN wiring is absent, which no command fixes."""

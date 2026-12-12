@@ -75,8 +75,8 @@ def test_enable_is_refused_until_every_leg_is_valid_and_reboot_carries_its_leg()
 
 
 def test_an_invalid_leg_does_not_hold_a_release():
-    """No pose guard on a release (2.0's gearbox holds the plate, 12-01): a leg with no valid position does not hold it (the G474 confirms
-    a release over unknown legs itself, FW_RELEASE_CONFIRM)."""
+    """No pose guard on a release (2.0's gearbox holds the plate, 12-01): a leg with no valid position does not hold it (nor does the
+    G474, #678)."""
     s = Session(StubMachine(), IDENTITY, Clock(), EventLog())
     _read(s, [0, 0, 0, 0, 0, 0])
     s.machine.qok = 0x2F

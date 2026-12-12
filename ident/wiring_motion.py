@@ -151,8 +151,8 @@ def _release_once(cl, log: Path, k: int) -> tuple[dict | None, str, bool]:
     is waited out first. Off, and still off OFF_HOLD later: released, nothing sent (UNTOUCHED, on the first try). On: Stop first, so the cranks come to rest; stopped or
     in fault: the firmware releases from there (a Stop is refused, or never leaves a trip fault). Off that turns into fault (a drive
     refused F3 0) is tried again: the firmware releases from fault. A release refused as moving (the hub's own words for it,
-    powerrules.WORDS) is tried again; another refusal is not: it may ask the person to confirm (legs with no crank angle,
-    FW_RELEASE_CONFIRM), which a retry would give for them."""
+    powerrules.WORDS) is tried again; another refusal is not: it may ask the person to confirm (a G474 flashed before #678, over
+    legs with no crank angle), which a retry would give for them."""
     cl.wait(SETTLED, 10.0)
     if (st := _state(cl)) == "off":  # (held OFF_HOLD too: an Enable the board took without a reply shows as enabling or on by then)
         time.sleep(OFF_HOLD)

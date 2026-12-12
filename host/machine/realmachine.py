@@ -250,7 +250,7 @@ class RealMachine:
 
     def power(self, action: str, leg: int | None = None) -> None:
         """enable, release, stop, clear, or reboot (`leg` 0-5: that drive; off or fault only). ValueError: refused (the G474's
-        reason, or here: enable while a leg's position is unknown; the G474 itself asks twice for a release over unknown legs);
+        reason, or here: enable while a leg's position is unknown);
         LinkError: no link, or no answer (the link is then declared lost: the supervisor reconnects and stops a machine it finds on; except a reboot's:
         it is Unanswered and the link stays up);
         Unanswered (a LinkError): no answer while STATUS flowed, with the G474's own ack note (processed, or never heard)."""

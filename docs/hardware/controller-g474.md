@@ -173,12 +173,12 @@ USB 送出（每 tick）：每顆最新的曲柄角（0x31 位置）與各自的
 **延遲抖動隨前面的 F5 數而變（16 份傾印合併，450 個 0x31 回覆；請求前 3 ms 同匯流排的 F5 數 → 請求到回覆的延遲）**：1 個 → 中位數 608 µs、std 272；2 個 → 832、312（p5 185 µs）；3 個 → 907、188；≥4 個 → 916、182。F5 少（驅動器較閒）時回覆偏早且散得更開（p5 只 185–289 µs），F5 多時穩定在 ≈ 900 µs、散 ≈ 185 µs：驅動器的回覆延遲跟它前面的處理負載有關，不是固定值加雜訊；兩種狀態下 std 都 ≥ 180 µs ≫ 20 µs 鎖定窗，所以 tick 取樣誤差靠放窄的門檻解不掉，只能放寬或把這些樣本當離群。（n 偏小的是 1 個 F5 的組，n=10。）
 
 **接管之後（`qok` 未滿的機器；`fw_stop`／`fw_reboot`，測試 `ut_stop.c`、`ut_reboot.c`、`test_g474c_safety.py`）**：
-- 接管腿的曲柄角在韌體裡是**不可知**的（驅動器的座標原點是舊韌體最後一次 `0x92` 的姿勢，已隨 RAM 消失；`0x35` 只給單圈）。所以沒有「韌體自己慢慢降下來」這條路：下降要有絕對參考，那是 wire 上沒有的訊息。可走的路是：**Stop**（F7 煞停並保持）→ **Release 要問兩次**（一般姿態都安全：齒輪箱摩擦撐住頂板，不需人托住）（見下）→ **reboot** 逐腿 → Enable。
+- 接管腿的曲柄角在韌體裡是**不可知**的（驅動器的座標原點是舊韌體最後一次 `0x92` 的姿勢，已隨 RAM 消失；`0x35` 只給單圈）。所以沒有「韌體自己慢慢降下來」這條路：下降要有絕對參考，那是 wire 上沒有的訊息。可走的路是：**Stop**（F7 煞停並保持）→ **Release**（任何姿態一次就生效，不需人托住）→ **reboot** 逐腿 → Enable。
 - **Stop**：booting 中有驅動器在跑（接管腿）也收；送給每一顆「是或可能致能」的腿（`DV_ON` 或接管）；它的 bus 當下收不下（bus-off 恢復的 53 ms、TX FIFO 滿）就排在核心的控制幀佇列等（`fw_ctl.c`：0x92／F3／F7／0x3D 一律不丟，每條 bus 內依序，F5 不超車同一顆待送的控制幀），STATUS 文字寫 `stop: F7 not yet on the wire for legs [..]` 直到真的送出；bus-off／取消時 FIFO 裡的 F7 由核心重送、0x92 遺失是 fault（`fw_tx_lost`）。fault 時佇列裡還沒送的 F3 1 一律丟掉（fault 之後什麼都不會自己致能）。
-- **Release**：有任何一腿 `qok` = 0（平台可能還架在上面）時，第一個 Release 被拒（ok=0，理由寫明高度未知、會落下），**`FW_RELEASE_CONFIRM`（10 s）內同一個指令再來一次才執行**；wire 沒有 force 旗標，也不從單一幀猜。boot 失敗（沒有原點）的 fault 仍拒絕 Release（先 reboot 那些腿或重新上電）。
+- **Release**：任何姿態、`qok` 是多少都一次執行（使用者 2026-12-12：下沉沒關係，上電就恢復；#678。此前的「未知高度要 10 s 內再按一次」已拿掉，2026-12-13 之前燒的 G474 仍會要兩次，主機 `_release_confirmed` 照樣處理）。boot 失敗（沒有原點）的 fault 仍拒絕 Release（先 reboot 那些腿或重新上電）。
 - **沒有位置就沒有 F5**：接管腿的 `target` = NaN、`drive` 到 `0x31` 回覆才是 ON；`fw_f5_all`／`fw_stream` 一律略過無目標的腿（不送 counts = 0），腿在 `0x3A` 之後失聲只會走到 boot 逾時 fault，一幀 F5 都不送（`ut_stop.c` `an_adopted_leg_that_goes_silent_after_0x3a_gets_no_f5_ever`）。
 - 主控台：`power reboot <leg 0-5>`（`host/served/realsession.py`）。
-- **reboot**（POWER action 5 + 腿號）：只在 off／fault；該腿必須失能（drive 非 ON、0x3A = 0）且 `qok` = 0（接管後放開的腿，或 boot 失敗的腿；已知的曲柄角不會被再從降落位取一次）；只對那一顆重跑 boot（0x3A → 設定 → 0x35 原點 → 0x92），不送任何幀給別的驅動器，其他接管腿照舊靠自己的參考保持；回覆 ok=1 只表示「開始」，證明是該腿的 `qok` 位元在 STATUS 升起、`ack` 是它的 seq。原點 = 0x35 殘差 + 整圈數：有 `q_ref`（該腿**第一次放棄讀值時**的 q——之後兩次放棄之間的回覆可能已是重啟後的 0x31，不覆寫；該腿 1 s 無放棄即放掉——在 no-reply fault 轉成 `q_ref`；或 CONFIG 尾巴給的）就取離它最近的整圈；殘差離每個整圈都超過 **¼ 圈**（5.6°）＝模糊：不給角度（qok 0、不送 0x92）、fault「leg i ambiguous: Δ… from the last angle」，再 reboot 仍拒，直到 CONFIG 尾巴給該腿 `q_ref`（主機以視覺背書，蓋掉它自己的）。連續性選的整圈與 CONFIG 視窗不同時，fault 文字說「leg i: turn k by continuity, window k′」，HEALTH 回報（見 §11.2）。`turns`／CONFIG CRC 不因此改（主機重送舊 CONFIG 才不會重開機回視窗）；主機要採用就送 ORIGIN。沒有參考（MCU 重啟、接管）才取 CONFIG 的圈數，只在離校準姿態不到半圈時正確。操作：Release 兩次（第二次確認）、**別動平台**、reboot 那幾腿。重跑中任何 fault 停掉它（同 boot）；找到它又致能（0x3A = 1）→ 重新接管並進 fault。
+- **reboot**（POWER action 5 + 腿號）：只在 off／fault；該腿必須失能（drive 非 ON、0x3A = 0）且 `qok` = 0（接管後放開的腿，或 boot 失敗的腿；已知的曲柄角不會被再從降落位取一次）；只對那一顆重跑 boot（0x3A → 設定 → 0x35 原點 → 0x92），不送任何幀給別的驅動器，其他接管腿照舊靠自己的參考保持；回覆 ok=1 只表示「開始」，證明是該腿的 `qok` 位元在 STATUS 升起、`ack` 是它的 seq。原點 = 0x35 殘差 + 整圈數：有 `q_ref`（該腿**第一次放棄讀值時**的 q——之後兩次放棄之間的回覆可能已是重啟後的 0x31，不覆寫；該腿 1 s 無放棄即放掉——在 no-reply fault 轉成 `q_ref`；或 CONFIG 尾巴給的）就取離它最近的整圈；殘差離每個整圈都超過 **¼ 圈**（5.6°）＝模糊：不給角度（qok 0、不送 0x92）、fault「leg i ambiguous: Δ… from the last angle」，再 reboot 仍拒，直到 CONFIG 尾巴給該腿 `q_ref`（主機以視覺背書，蓋掉它自己的）。連續性選的整圈與 CONFIG 視窗不同時，fault 文字說「leg i: turn k by continuity, window k′」，HEALTH 回報（見 §11.2）。`turns`／CONFIG CRC 不因此改（主機重送舊 CONFIG 才不會重開機回視窗）；主機要採用就送 ORIGIN。沒有參考（MCU 重啟、接管）才取 CONFIG 的圈數，只在離校準姿態不到半圈時正確。操作：Release、reboot 那幾腿（別動平台才能用連續性選整圈）。重跑中任何 fault 停掉它（同 boot）；找到它又致能（0x3A = 1）→ 重新接管並進 fault。
 - **讀數新鮮度**（`FW_READ_FRESH` 0.1 s，hardened）：Enable（含從 stopped 恢復）、Release／Enable 的「已靜止」判斷、Clear 後的 `0x92` 重同步都只用 0.1 s 內的位置讀數，否則拒絕並指名腿；**fault 的保持目標對有新讀數的腿用讀數、對不再回答的腿保留它手上的指令**（不是舊讀數）。沉默的腿 3×150 ms 後 fault（STATUS 文字），回來說話也不會自己 enable／release／resume。
 
 ## 7. 接線檢查（上電前）
@@ -231,7 +231,7 @@ FDCAN1 不用 PB8/PB9：LQFP100 的 PB8 是 BOOT0（J3 跳線，排針沒引出�
 | 16 | CAN 幀長（HAL 的 `DataLength` 是原始 DLC 碼 0–8，`hal_can.c` 有 `_Static_assert`；主機端只驗過語法） | 分析儀量一顆 8 位元組的 F5 與一顆 2 位元組的 `0x3A`；回覆全被核心收下（`bad_crc` 為 0，`stray` 為 0） |
 | 17 | TX FIFO 深度 3 vs 控制幀突發（Enable 每條 bus 6 幀） | 分析儀看 F3 1→（50 ms）→0x92→F5 的順序；`S` 行 `tx_failed` 非零時，控制幀仍全數送出（核心佇列），F5 少一個 tick 無妨 |
 | 18 | bus-off 時 FIFO 裡的控制幀 | 短接 CANH-CANL 時下 Stop：恢復後 F7 送出、STATUS 的 `stop: F7 not yet on the wire` 消失；FIFO 裡的 0x92 遺失 ⇒ fault |
-| 19 | 接管與 reboot（§6「接管之後」） | 故意讓 G474 在 on 時重啟：開機 fault、各腿 F7 停在原處（不跳、不送 F5）、Stop 煞停、Release 問兩次、逐腿 reboot（平台坐在降落位）、`qok` 全滿後 Enable |
+| 19 | 接管與 reboot（§6「接管之後」） | 故意讓 G474 在 on 時重啟：開機 fault、各腿 F7 停在原處（不跳、不送 F5）、Stop 煞停、Release、逐腿 reboot（平台坐在降落位）、`qok` 全滿後 Enable |
 
 **線上行為契約**（格式正本是 [`host/link/wire.py`](../../host/link/wire.py)，韌體與它逐位元組互比；USART2 另有文字 console：`A`／`X`／`S`／`E` 行）：
 - CONFIG（腿↔位址、方向、圈數）沒收到前不開機：核心不輪詢、不致能；開機原點用 CONFIG 的圈數。**只在 booting 或 off 接受（REPLY ok=1），其他狀態一律 ok=0**（含相同的內容）：通電時絕不重新對應。booting 中收到不同內容就重頭開機。

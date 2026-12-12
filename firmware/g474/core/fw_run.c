@@ -91,7 +91,6 @@ void fw_supply(fw_t *f, double now, bool on) {
     f->now = now;
     f->ndue = f->nctl = 0;
     f->booted_mask = f->adopted_mask = 0;
-    f->release_ok_until = 0.0;
     f->stop_settles = f->braked = f->relapse = f->trip_only = false;
     f->last_tag = f->last_arr = NAN;
     fw_q_forget(f, FW_ALL_LEGS);

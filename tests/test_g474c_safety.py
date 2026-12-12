@@ -1,5 +1,5 @@
 """The firmware's safety blocks B3-B7 over the wire (host/link/wire.py bytes, the real Drive models behind the C core):
-STATUS tgt counts the TARGETs taken, a Release over a platform of unknown height is asked twice and its reason fits the REPLY,
+STATUS tgt counts the TARGETs taken, a Release over a platform of unknown height is taken at once,
 POWER reboot brings one leg's crank angle back and its seq is the STATUS ack, and nothing else is touched by it. The same rules
 frame by frame against scripted drives: firmware/g474/test/ut_qok.c, ut_stop.c, ut_silent.c, ut_reboot.c, ut_admit.c."""
 
@@ -8,7 +8,6 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
-from host.link import wire
 from tests.test_g474c_admit import on_machine
 from tests.test_g474c_app import LEGMAP, SIGN, go, heard, machine
 
@@ -37,17 +36,18 @@ def test_status_tgt_counts_the_targets_taken_not_the_late_the_replayed_or_the_re
     assert heard(ad).tgt == (base + 6) & 0xFFFF
 
 
-def test_release_over_a_platform_of_unknown_height_is_refused_with_a_reason_that_fits_the_reply():
+def test_release_over_a_platform_of_unknown_height_is_taken_at_once():
+    """#678 (user 2026-12-12: released at any pose is safe): the G474 reset under a running machine, no leg has a crank angle, and the first
+    Release is taken, with no confirmation."""
     w, ad, calib, _ = machine(hardened=True)
     for i, d in enumerate(w.p.drives):
         d.found_enabled(w.p.theta[i])  # the G474 reset under a running machine: every drive still enabled
     ad.config(w.p.t, calib)
     go(w, 1.5)
     assert ad.state == "fault" and heard(ad).qok == 0
-    assert not ad.power(w.p.t, 1) and ad.err.endswith("to confirm") and len(ad.err.encode()) <= wire.MAX_TEXT  # all six legs named, not cut
-    go(w, 0.2)
-    assert all(d.enabled for d in w.p.drives) and ad.state == "fault"  # nothing let go by the refusal
-    # (the second command, frame by frame: ut_stop.c; here the drives of this world are not at rest, F3 0 would be the Drive model's to refuse)
+    assert ad.power(w.p.t, 1), ad.err
+    go(w, 0.6)
+    assert ad.state == "off"
 
 
 @pytest.mark.parametrize("delta", [0.0, 0.05, 0.5])
@@ -61,7 +61,7 @@ def test_a_drive_adopted_with_its_coordinates_shifted_releases_where_it_stands(d
     ad.config(w.p.t, calib)
     go(w, 1.5)
     th = w.p.theta[1]
-    assert ad.state == "fault" and not ad.power(w.p.t, 1) and ad.power(w.p.t, 1)  # Release, asked twice
+    assert ad.state == "fault" and ad.power(w.p.t, 1), ad.err
     go(w, 0.6)
     assert ad.state == "off" and heard(ad).status.drives == ("off",) * 6 and not w.p.drives[1].enabled
     assert abs(w.p.theta[1] - th) < 1e-3  # (motor rad: Δ 0.5 moved it 0.51 before)
@@ -76,7 +76,7 @@ def test_reboot_brings_one_legs_crank_angle_back_acks_in_status_and_touches_no_o
     assert ad.state == "fault" and heard(ad).qok == 0x3F & ~(1 << 1)
     assert not ad.power(w.p.t, REBOOT, 1) and "not disabled" in ad.err  # held and running: Release first
     assert not ad.power(w.p.t, REBOOT, 0) and "crank angle is known" in ad.err
-    assert not ad.power(w.p.t, 1) and ad.power(w.p.t, 1)  # Release, asked twice
+    assert ad.power(w.p.t, 1), ad.err  # Release, taken at once over the leg with no angle (#678)
     go(w, 0.6)
     assert ad.state == "off", ad.status(w.p.t)["fault"]
     assert heard(ad).qok == 0x3F & ~(1 << 1)

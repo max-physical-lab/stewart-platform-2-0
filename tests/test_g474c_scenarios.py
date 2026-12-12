@@ -143,18 +143,17 @@ def test_a_silent_host(golden):
     golden("silent_host", digest)
 
 
-MUTE_RELEASE = [(0.2, "power", "enable"), (0.45, "stream", 1), (0.8, "mute", 3), (1.6, "power", "release"), (1.7, "power", "release")]
+MUTE_RELEASE = [(0.2, "power", "enable"), (0.45, "stream", 1), (0.8, "mute", 3), (1.6, "power", "release")]
 
 
 def assert_mute_release(answers, seen) -> None:
     assert any("no reply" in f for f in seen)
-    c1, c2 = answers[-2:]
-    assert "legs [3]" in c1 and "unknown height (no crank angle, qok 0)" in c1 and c2 == "", (c1, c2)
+    assert answers[-1] == "", answers
 
 
-def test_a_mute_drive_faults_and_its_leg_needs_a_confirmed_release(golden):
+def test_a_mute_drive_faults_and_one_release_lets_its_leg_go(golden):
     """At a no-reply fault the core takes the silent leg's angle away (fw_q_forget: a drive that was silent may have restarted, its
-    0x31 at 0 again), so the first Release asks to be confirmed and the second does it (SD9)."""
+    0x31 at 0 again). The first Release is taken all the same (#678, user 2026-12-12: any pose)."""
     _, answers, seen, digest = run(MUTE_RELEASE, 2.0)
     assert_mute_release(answers, seen)
     golden("mute_release", digest)
@@ -205,14 +204,10 @@ def test_a_boot_with_a_mute_drive_fails(golden):
 
 
 def test_a_drive_that_loses_its_enable_is_a_fault(golden):
-    """ON: a fault, and the core forgets that leg's angle (fw_reads.c disabled: its 0x31 restarted): its first Release is refused
-    until a second one confirms (SD9)."""
-    _, answers, seen, digest = run(
-        [(0.2, "power", "enable"), (0.45, "stream", 1), (0.9, "disable", 4), (1.8, "power", "release"), (1.9, "power", "release")], 2.2
-    )
+    """ON: a fault, and the core forgets that leg's angle (fw_reads.c disabled: its 0x31 restarted). One Release lets go (#678)."""
+    _, answers, seen, digest = run([(0.2, "power", "enable"), (0.45, "stream", 1), (0.9, "disable", 4), (1.8, "power", "release")], 2.2)
     assert any("disabled (0x3A = 0)" in f for f in seen)
-    c1, c2 = answers[-2:]
-    assert "unknown height (no crank angle, qok 0)" in c1 and c2 == "", (c1, c2)
+    assert answers[-1] == "", answers
     golden("disable_on", digest)
 
 

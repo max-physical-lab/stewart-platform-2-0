@@ -82,7 +82,7 @@ def enable_refusal(qok: int, owed: tuple | None) -> str | None:
         bad = [i for i in range(int(const("N"))) if not qok >> i & 1]
         return (
             f"enable: legs {bad} have no valid position after a reset (STATUS.qok {qok:#04x}): "
-            "the platform's pose is unknown; Stop, support it, Release, then `power reboot <leg>` for each of those legs"
+            "the platform's pose is unknown; Stop, Release, then `power reboot <leg>` for each of those legs"
         )
     return None
 

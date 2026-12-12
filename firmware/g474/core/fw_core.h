@@ -149,7 +149,6 @@ typedef struct fw {
     fw_frame ctl[FW_CTL_MAX];          /* control frames not on the wire yet (a bus in bus-off recovery, a full TX FIFO): never dropped, sent in order per bus */
     uint8_t ctl_leg[FW_CTL_MAX];
     int nctl;
-    double release_ok_until;           /* a Release was refused for an unknown pose: the same command before this time confirms it (fw_power.c) */
     char err[256];            /* why the last power() was refused */
     uint32_t f5_deferred, f5_clipped, f5_sent, f5_dropped, stray, bad_crc, bus_fault_n, tx_refused;
     double now;              /* the time of the call in progress */

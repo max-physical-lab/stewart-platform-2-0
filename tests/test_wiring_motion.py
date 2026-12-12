@@ -256,7 +256,7 @@ def test_a_release_lost_on_the_link_is_asked_again(monkeypatch, tmp_path):
 
 
 def test_a_release_the_hub_refuses_is_not_asked_again(monkeypatch, tmp_path):
-    """A refusal may ask the person to confirm (legs with no crank angle: FW_RELEASE_CONFIRM); asking again would confirm it for them."""
+    """A refusal may ask for a confirmation (a G474 flashed before #678, over legs with no crank angle); asking again would confirm it."""
     hub = FakeHub(release_raises=[Refused("release: Stop and support it, then Release again within 10 s to confirm", re="power")])
     lines, code = _run(monkeypatch, tmp_path, hub)
     assert code == WM.FAIL and _failed(lines) == {"released"} and hub.calls.count("release") == 1
