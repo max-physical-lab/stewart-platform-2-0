@@ -55,7 +55,7 @@ def legs_tape0(path: Path) -> Path:
     return path
 
 
-def testlegs_tape0_exports_valid_doc(tmp_path):
+def test_legs_tape0_exports_valid_doc(tmp_path):
     src = legs_tape0(tmp_path / "legs.jsonl")
     res = tape_export.export(src, tmp_path / "runs")
     assert res["kind"] == "legs-run" and res["problems"] == [] and res["samples"] > 2000
