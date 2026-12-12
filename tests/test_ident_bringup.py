@@ -14,6 +14,7 @@ from host.rules.applied import Applied
 from ident.sim import world_of
 from host.cal.calfile import STEPS, CalFile, Check, NeedsData, Outcome
 from ident.ctx import Ctx
+from host.calrun.wiring import landing_of
 from host.tapes.runlog import Health, RunLog
 
 
@@ -80,6 +81,22 @@ def test_can_and_h5_gates_read_the_recordings(tmp_path):
     for land, want in ((drop(0.4), True), (drop(8.0), False), (home + 0.3, False)):  # tight blocks; loose blocks; it never fell
         c.path("h5.json").write_text(json.dumps({"home_deg": home.tolist(), "landing_deg": land.tolist(), "creep_deg_per_h": None}))
         assert analyse_h5(c).ok == want
+    tight = drop(0.4)  # the landing H5 writes is the one wiring reads back, in degrees
+    c.path("h5.json").write_text(json.dumps({"home_deg": home.tolist(), "landing_deg": tight.tolist(), "creep_deg_per_h": None}))
+    assert np.allclose(landing_of({"homing": analyse_h5(c).sections["homing"]})["deg"], tight.mean(0))
+
+
+def test_the_homing_step_writes_no_second_landing(tmp_path, rig_json):
+    from hw.camera import Camera
+    from host.sense.marker import pixels
+    from ident.step_homing import analyse_homing
+
+    c = ctx_of(tmp_path)
+    q = c.ik.solve(C.HOME, np.zeros(6))
+    px = pixels(C.HOME, Camera(rig_json))
+    c.path("homing.json").write_text(json.dumps({"q_read_rad": q.tolist(), "px": px.tolist(), "frames": 3}))
+    o = analyse_homing(c)
+    assert not [k for k in o.sections["homing"] if k.startswith("landing")]  # H5 owns the landing (landing_deg); this step only reads it
 
 
 def test_the_leg_table_comes_back_from_a_wired_machine_and_the_camera_checks_decide(tmp_path, rig_json):

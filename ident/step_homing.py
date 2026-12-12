@@ -200,6 +200,7 @@ def analyse_homing(ctx: Ctx) -> Outcome:
         off = float(np.abs(np.degrees(q) - np.array(old["landing_deg"])).max())
         o.under("boot cranks vs H5's landing (deg)", off, 0.5 * 11.25, warn_at=11.25, note="A's window is +-11.25 deg")
     o.values = {"k": k_c.tolist(), "margin": margin.tolist(), "q_deg": np.degrees(q).tolist()}
-    o.sections = {"homing": {**old, "option": "A+C", "turns": k_a.tolist(), "turn_margin": margin.tolist(), "landing_cranks_rad": q.tolist(), "turn_rad": turn}}
+    # the landing is H5's (homing.landing_deg, deg, the mean of its repeats): this step reads it (above) and writes no second landing; its reading stays in runs/homing.json
+    o.sections = {"homing": {**old, "option": "A+C", "turns": k_a.tolist(), "turn_margin": margin.tolist(), "turn_rad": turn}}
     o.next = ["Next: level (coarse, 7 Balance holds with a ball at the centre of the plate; ~2 min). Camera first if C was marginal."]
     return o
