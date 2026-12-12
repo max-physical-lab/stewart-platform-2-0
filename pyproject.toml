@@ -152,6 +152,7 @@ strict = [
     "host/rules/opening.py",
     "host/routines/__init__.py",
     "host/rules/playout.py",
+    "host/rules/robotjson.py",
     "host/safety",
     "host/sense/__init__.py",
     "host/served/__init__.py",

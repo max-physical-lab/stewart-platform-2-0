@@ -159,7 +159,7 @@ def build_rig(parts: list[Part], catalog: dict) -> dict:
         "platform": {
             "ids": platform,
             "zero_placement": zero,
-            "home": zero,  # the old name: kept until every reader and rig.json has moved (the next step deletes it)
+            "home": zero,  # the old name: kept until every reader and the built assets carry zero_placement (the next step deletes it)
             "center": np.mean([g["mount"]["R"] @ g["upper"] + g["mount"]["t"] for g in legs], axis=0),
         },
         "legs": legs,
