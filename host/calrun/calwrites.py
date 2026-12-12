@@ -425,6 +425,7 @@ def restore(live, msg: dict, origin: dict | None = None) -> dict:
             f"restore rev {msg['rev']}",
             expect_rev=int(msg["expect_rev"]),
             origin=origin or origin_of("restore", verb="calrun.restore"),
+            adjust=zerocheck.after_restore,
         )
         sess = live.session
         sess.calib = calibio.adopt(sess.calib, doc, sess.calib.zero)  # (the running zero stays; the rev and the host keys are the file's)

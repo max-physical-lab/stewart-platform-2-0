@@ -84,6 +84,16 @@ def owed(z: dict | None, legs) -> list[int]:
     return sorted(out)
 
 
+def after_restore(before: dict, doc: dict) -> None:
+    """The store's `adjust` of a restore: the restored file's whole turns or zeros that differ from the file it replaces were never read against
+    the machine as it is (the marker restored with them was another file's verdict, and a later re-zero of a few legs would owe only those), so
+    the zeros are unsafe and unchecked with every leg owed (no `legs`; the camera or the IMU proves them before Enable, #628). The same turns and
+    zeros keep the marker the restored file holds."""
+    if doc.get("turns") == before.get("turns") and doc.get("zero") == before.get("zero"):
+        return
+    doc["zeros"] = {"rev": int(doc.get("rev", 0)) + 1, "safe": False, "checked": False, "why": "restored turns or zeros: not read against the machine"}
+
+
 def flags(z: dict | None) -> tuple[str | None, str | None]:
     """The machine's two flags for the file's zeros marker: (safety refusal, accuracy flag); None each when there is nothing to check."""
     if not isinstance(z, dict) or z.get("checked") is not False:
@@ -216,9 +226,27 @@ def run_imu(vc, z: dict, why_not_camera: str) -> dict | None:
     return None
 
 
+def _plate_of(row: dict, e) -> tuple[np.ndarray | None, str | None]:
+    """The still's plate pose (mm, deg) and why there is none. The judge's own (the identified geometry's); the handheld board model gives none
+    (its pose is not the host's camera pose, host/calrun/skipwatch.py), so the pose is the FK of the cranks the camera implies (read + e): the
+    plate where the camera puts it, in the rig's own kinematics. None when those cranks reach no pose."""
+    if (plate := row.get("plate")) is not None:
+        return np.asarray(plate, float), None
+    from core.rig import rig_of  # lazy: the rig
+    from kin.crank import CrankIK  # lazy: numba
+
+    try:
+        return CrankIK(rig_of()).forward(np.radians(np.asarray(row["read_deg"], float) + np.asarray(e, float)), guess=home_pose()), None
+    except ValueError as err:
+        return None, str(err)
+
+
 def _accuracy_refusal(row: dict, z: dict, e) -> str | None:
     """Why this still does not verify the zero's accuracy, or None when it does."""
-    if not near_home(row.get("plate")):
+    plate, why = _plate_of(row, e)
+    if plate is None:
+        return f"the camera's cranks reach no plate pose ({why}), so the still cannot be placed near home"
+    if not near_home(plate):
         return "the still is not near home"
     if same_pose(row["read_deg"], z):
         return "the still is at the re-zero's own pose (it would agree with itself)"

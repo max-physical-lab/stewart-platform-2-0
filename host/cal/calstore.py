@@ -447,16 +447,22 @@ class CalStore:
 
         return self.update(actor, f"abort: {why}", fn, origin=org)
 
-    def restore(self, rev: int, actor: str, reason: str, *, expect_rev: int | None, origin: dict | None = None) -> dict:
+    def restore(
+        self, rev: int, actor: str, reason: str, *, expect_rev: int | None, origin: dict | None = None, adjust: Callable[[dict, dict], None] | None = None
+    ) -> dict:
         """The file as it was at `rev` (without the store's own keys), written as a new rev. Refused while an operation is pending.
-        `expect_rev` (the rev the caller read): Conflict if the file moved since, so a newer rev is never replaced unseen."""
+        `expect_rev` (the rev the caller read): Conflict if the file moved since, so a newer rev is never replaced unseen.
+        `adjust(before, doc)`: the caller's edit of the restored `doc` in the same write, given the file as it was just before it (a copy)."""
         old = {k: v for k, v in self.snapshot(rev).items() if k not in ("rev", "write", "host_writes", "pending")}  # (its geom too)
 
         def fn(doc: dict) -> None:
             if "pending" in doc:
                 raise Conflict("calibration has a pending operation: reconcile it before a restore", "journal", by=doc["pending"].get("actor"))
+            before = deepcopy(doc)
             for k in [k for k in doc if k not in ("rev", "write", "host_writes")]:
                 del doc[k]  # (the geometry stamp included: the rev's numbers come back with the geometry they were made for)
             doc.update(deepcopy(old))
+            if adjust is not None:
+                adjust(before, doc)
 
         return self.update(actor, reason, fn, expect_rev=expect_rev, origin=origin)

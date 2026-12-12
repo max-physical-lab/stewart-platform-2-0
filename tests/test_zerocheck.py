@@ -162,11 +162,33 @@ def test_a_leg_past_the_accuracy_threshold_near_home_keeps_the_zero_unverified_b
         s.close()
 
 
-def test_no_plate_is_not_near_home(tmp_path, monkeypatch):
+def test_a_still_with_no_plate_pose_is_placed_by_the_cranks_the_camera_implies(tmp_path, monkeypatch):
+    """#629: the handheld board model gives no plate pose, so `near_home` was false for every still and the accuracy flag could never clear (the
+    message said the still was not near home while the plate stood at home). The pose is the FK of read + e: near home, it verifies."""
     s, path = rezero_once(tmp_path, monkeypatch)
     try:
-        out = _run(monkeypatch, s, _still(s, [0.0] * 6, None, later_deg=5.0))
-        assert out["ok"] and out["accurate"] is False
+        from core.rig import rig_of
+        from kin.crank import CrankIK
+
+        row = _still(s, [0.0] * 6, None)
+        row["read_deg"] = list(
+            np.degrees(CrankIK(rig_of()).solve(NEAR_HOME))
+        )  # (the cranks the plate near home reads: the machine's own are a turn off on leg 0)
+        out = _run(monkeypatch, s, row)
+        assert out["ok"] and out["accurate"] is True and "verified against the camera" in out["msg"], out
+        assert CalStore(path).read()["zeros"]["checked"] is True
+    finally:
+        s.close()
+
+
+def test_a_still_off_home_with_no_plate_pose_says_so_and_cranks_that_reach_no_pose_say_that(tmp_path, monkeypatch):
+    s, path = rezero_once(tmp_path, monkeypatch)
+    try:
+        row = _still(s, [0.0] * 6, None, later_deg=5.0)
+        far = {**row, "read_deg": [x + (90.0 if i % 2 == 0 else -90.0) for i, x in enumerate(row["read_deg"])]}  # (cranks no plate fits)
+        out = _run(monkeypatch, s, far)
+        assert out["accurate"] is False and "not near home" in out["msg"] or "reach no plate pose" in out["msg"]
+        assert CalStore(path).read()["zeros"]["checked"] is False
     finally:
         s.close()
 
@@ -236,20 +258,44 @@ def test_a_slip_refused_in_memory_while_the_checks_still_is_taken_stands(tmp_pat
         s.close()
 
 
-def test_a_restore_takes_the_flags_from_the_restored_file_both_ways(tmp_path, monkeypatch):
-    """#586: `cal restore` rewrote the file but the hub kept the flags of the marker it replaced, so Enable stayed refused on a verified rev."""
+def _live(s):
+    return SimpleNamespace(session=s, stops=SimpleNamespace(commit=lambda _epoch, _lock, fn: fn()), admitted_epoch=lambda: 0)
+
+
+def test_a_restore_that_changes_the_turns_or_zeros_owes_every_leg_whatever_marker_it_brings_back(tmp_path, monkeypatch):
+    """#628: `cal restore` wrote an old file's `safe` marker back with its turns, so a later re-zero of two legs owed only those two and the other
+    four (a whole turn off) passed Enable. A restore whose turns or zeros differ from the file it replaces owes all six legs, unsafe."""
     s, path = rezero_once(tmp_path, monkeypatch)
     try:
         store = CalStore(path)
         marker_rev = store.rev()
-        assert s.machine.zeros_unverified and s.machine.zeros_accuracy  # the re-zero's marker: unsafe, unverified
-        live = SimpleNamespace(session=s, stops=SimpleNamespace(commit=lambda _epoch, _lock, fn: fn()), admitted_epoch=lambda: 0)
-        calwrites.restore(live, {"rev": 1, "expect_rev": marker_rev})  # the seed: no marker
-        assert (s.machine.zeros_unverified, s.machine.zeros_accuracy) == (None, None)
-        wait_booted(s)  # (a new CONFIG reboots the emulated G474)
-        calwrites.restore(live, {"rev": marker_rev, "expect_rev": store.rev()})  # the marker again
+        live = _live(s)
+        calwrites.restore(live, {"rev": 1, "expect_rev": marker_rev})  # the seed: no marker, other zeros than the re-zero's
+        z = store.read()["zeros"]
+        assert z["safe"] is False and z["checked"] is False and "legs" not in z and z["rev"] == store.rev()
+        assert zerocheck.owed(z, [1, 4]) == [0, 1, 2, 3, 4, 5]  # (a later re-zero of two legs still owes all)
         assert s.machine.zeros_unverified and s.machine.zeros_accuracy
+        wait_booted(s)  # (a new CONFIG reboots the emulated G474)
+        calwrites.restore(live, {"rev": marker_rev, "expect_rev": store.rev()})  # the re-zero's own file again: its turns differ from the seed's
         assert (s.machine.zeros_unverified, s.machine.zeros_accuracy) == zerocheck.flags(store.read()["zeros"])
+        assert s.machine.zeros_unverified and store.read()["zeros"]["safe"] is False
+    finally:
+        s.close()
+
+
+def test_a_restore_that_changes_nothing_takes_the_flags_from_the_restored_file(tmp_path, monkeypatch):
+    """#586: the hub kept the flags of the marker it replaced, so Enable stayed refused on a verified rev. Same turns and zeros: the file's marker
+    stands, and the machine's flags follow it."""
+    s, path = rezero_once(tmp_path, monkeypatch)
+    try:
+        assert _run(monkeypatch, s, _still(s, OFF_HOME_CORRECT, OFF_HOME, later_deg=5.0))["ok"]  # safe in the file, accuracy owed
+        store = CalStore(path)
+        s.machine.zeros_unverified = "zeros rev 2 unverified: stale"  # (what a restart left in memory)
+        calwrites.restore(_live(s), {"rev": store.rev(), "expect_rev": store.rev()})
+        z = store.read()["zeros"]
+        assert z["safe"] is True and z["checked"] is False
+        assert (s.machine.zeros_unverified, s.machine.zeros_accuracy) == zerocheck.flags(z)
+        assert s.machine.zeros_unverified is None and s.machine.zeros_accuracy is not None
     finally:
         s.close()
 
