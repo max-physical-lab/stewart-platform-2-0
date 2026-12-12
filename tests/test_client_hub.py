@@ -176,6 +176,22 @@ def test_a_run_that_was_stopped_is_a_failure_that_keeps_what_it_did():
     assert kept["score"] == {"secs": 1.9}  # (the score of the part it played stays)
 
 
+def test_a_trial_that_did_not_pass_is_a_failure_that_keeps_the_balls_score():
+    score = {"held_s": 1.2, "track_mm": {"max": 90.0, "rms": 40.0}}
+
+    class Trial:
+        trials: list = []
+
+        def command(self, msg, until=None, timeout=5.0):
+            checks = [{"name": "ball held at its target", "value": 1.2, "limit": 3.0, "ok": False}]
+            self.trials.append({"type": "trial", "ok": False, "checks": checks, "score": score})
+
+    with pytest.raises(Fail) as e:
+        trials.run_trial(cast(Client, Trial()), {"type": "mode", "mode": "balance", "secs": 10}, 5.0)
+    kept = cast(dict, e.value.result)
+    assert kept["score"] == score and "score" not in kept["trial"] and "ball held at its target" in e.value.message
+
+
 def test_disturbances_stay_inside_the_reach_and_are_the_same_every_run():
     from host.served.realtarget import APPROACH_MM
 
