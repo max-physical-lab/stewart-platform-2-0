@@ -313,3 +313,20 @@ def test_a_powered_emulator_is_fed_at_once_and_its_motor_off_darkens_the_drives_
     w._emit()
     emu_board.run_to(b, w.p.t + emu_world.UP_READY[1] + 0.2)
     assert all(dv.supplied for dv in w.p.drives)
+
+
+def test_frames_no_powered_drive_acknowledges_are_retransmitted_then_cancelled(machine):
+    """#522: for the first 0.79 s after the switch goes on no drive acknowledges (bench 12-11), so the G474's frames stay in its FIFO: the port
+    cancels them after 20 ms, the error counter stands at error-passive, and none reaches a drive. Once the drives answer, the counter falls
+    back to 0 and the power-up goes on."""
+    m = machine
+    w = m.world
+    _cycled(m)
+    n, seen = len(m.world.sent), len(w.log)
+    _run(m, emu_world.UP_ANSWER[0] - 0.05)
+    assert len(m.world.sent) > n  # the core asks
+    assert not [r for r in list(w.log)[seen:] if r[2] == "request"]  # and nobody hears it
+    assert w.tec == [emu_world.TEC_PASSIVE] * 2
+    _run(m, emu_world.UP_READY[1] + 1.0)
+    assert w.tec == [0, 0] and not any(w.stuck)
+    assert m.status().state == "off" and m.qok == 63

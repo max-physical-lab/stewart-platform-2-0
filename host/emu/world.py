@@ -36,6 +36,10 @@ UP_ENABLE = (1.015, 1.035)
 UP_GAP = (1.44, 1.46)  # s from "says enabled" to the power-up's end, drawn from the time it says enabled (bench 12-11: 1.46 s at most; #522)
 UP_READY = (UP_ENABLE[0] + UP_GAP[0], UP_ENABLE[1] + UP_GAP[1])  # s from the supply: the span in which a power-up ends (what a test waits past)
 UP_SEED = 0x5057  # (their draws are their own stream: the reply lateness's draws do not move)
+# A frame nobody acknowledges (no drive on its bus has its supply: the first 0.79 s after the switch goes on, #522) is retransmitted by the
+# controller and holds the FIFO behind it; the port cancels a FIFO stuck this long (firmware/g474/include/board.h BOARD_TX_STUCK_S, hal_can_irq.c).
+TX_STUCK_S = 0.020
+TEC_PASSIVE = 128  # an unacknowledged transmitter's error counter stops here: error-passive, never bus-off (ISO 11898-1)
 
 
 @runtime_checkable
@@ -81,6 +85,9 @@ class World:
         if cal is not None:
             self.fw.set_cal(cal.abs_zero, cal.land)
         self.now = 0.0
+        self.stuck: list[list[tuple[int, bytes]]] = [[] for _ in self.buses]  # per bus: (id, data) of the frames no drive has acknowledged
+        self.stuck_since = [math.inf] * len(self.buses)
+        self.tec = [0] * len(self.buses)  # the transmit error counter the port reports (the G474's ECR)
         self.jitter, self.rng = jitter, np.random.default_rng(seed)
         self._up, self._supply = np.random.default_rng([UP_SEED, seed]), 0  # the drives' power-up times (motor), and which switching they belong to
         self._pin = self._pin_now()  # the motor supply's pin as the firmware last drove it (None: a firmware with no pin, the bare core)
@@ -89,11 +96,7 @@ class World:
     def _emit(self) -> None:
         for bus, ident, data, t in self.fw.pop():
             self.sent.append((bus, ident, data[0]))
-            leg = self.addr.index(ident)
-            arrive = self._arrive(leg, data)
-            if self.fw.fifo:  # a bounded TX FIFO: its frame leaves it when the last bit is on the wire (the port reports it)
-                arrive = self._on_wire(bus, arrive)
-            self.buses[bus].send(t, ident, data, arrive)
+            self._send(bus, ident, data, t)
         if (pin := self._pin_now()) != self._pin:  # the gate follows the pin: an MPWR the firmware took, or its reset (the pin's boot level is OFF)
             self._pin = pin
             self.motor(bool(pin))
@@ -101,12 +104,48 @@ class World:
     def _pin_now(self) -> bool | None:
         return self.fw.motor_on() if isinstance(self.fw, SupplyPin) else None
 
-    def _on_wire(self, bus: int, arrive: Callable[[float], None]) -> Callable[[float], None]:
+    def _send(self, bus: int, ident: int, data: bytes, t: float) -> None:
+        arrive = self._arrive(self.addr.index(ident), data)
+        if self.fw.fifo:  # a bounded TX FIFO: its frame leaves it when the last bit is on the wire and acknowledged (the port reports it)
+            arrive = self._on_wire(bus, ident, data, arrive)
+        self.buses[bus].send(t, ident, data, arrive)
+
+    def _acked(self, bus: int) -> bool:
+        """A drive on `bus` has its supply: its controller acknowledges every frame, whoever it is addressed to."""
+        return any(self.p.drives[leg].supplied for leg in range(N) if (self.addr[leg] - 1) // 3 == bus)
+
+    def _set_tec(self, bus: int, tec: int) -> None:
+        self.tec[bus] = tec
+        self.fw.set_ec(bus, tec, 0)
+
+    def _on_wire(self, bus: int, ident: int, data: bytes, arrive: Callable[[float], None]) -> Callable[[float], None]:
         def done(ta: float) -> None:
+            if self.stuck[bus] or not self._acked(bus):
+                if not self.stuck[bus]:
+                    self.stuck_since[bus] = ta
+                    self._set_tec(bus, TEC_PASSIVE)
+                self.stuck[bus].append((ident, data))  # (retransmitted until acknowledged; the ones behind it wait: _retransmit)
+                return
             self.fw.tx_done(bus, ta)
+            if self.tec[bus]:
+                self._set_tec(bus, self.tec[bus] - 1)
             arrive(ta)
 
         return done
+
+    def _retransmit(self) -> None:
+        """The frames nobody acknowledged: on the wire again once a drive on their bus has its supply, or cancelled by the port after TX_STUCK_S."""
+        for bus, held in enumerate(self.stuck):
+            if not held:
+                continue
+            if self._acked(bus):
+                self.stuck[bus] = []
+                for ident, data in held:
+                    self._send(bus, ident, data, self.now)
+            elif self.now - self.stuck_since[bus] >= TX_STUCK_S:
+                self.stuck[bus] = []
+                self.fw.tx_cancel(self.now, bus, held)
+                self._emit()  # (an F7 lost this way goes again)
 
     def _late(self) -> float:
         """How late a drive's reply reaches the wire past its tick (docs/hardware/controller-g474.md §6, the tick fit's error histogram on the board:
@@ -223,12 +262,18 @@ class World:
 
     def step(self):
         t = self.now = self.p.t
-        for b in self.buses:
-            if t >= b.next:
-                b.step(t)
+        self.run_buses(t)
         self.fw.run(t)
         self._emit()
         self.p.step()
+
+    def run_buses(self, t: float) -> None:
+        """The frames due on the wire by `t`, and the unacknowledged ones: the one bus step of both loops (`step`, CMachine's)."""
+        for b in self.buses:
+            if t >= b.next:
+                b.step(t)
+        if any(self.stuck):
+            self._retransmit()
 
     def advance(self, t_end: float) -> None:
         """Steps until the plant's clock reaches t_end (`step`'s work only where something is due: a bus frame in flight, the

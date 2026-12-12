@@ -110,6 +110,8 @@ _SIG = {
     "sa_set_ec": (None, [vp, C.c_int, C.c_int, C.c_int]),
     "sa_next_wake": (C.c_double, [vp]),
     "sa_tx_done": (None, [vp, C.c_int, C.c_double]),
+    "sa_tx_lost": (None, [vp, C.c_double, C.c_int, C.c_int, C.c_char_p, C.c_int]),
+    "sa_tx_cancelled": (None, [vp, C.c_double, C.c_int]),
     "sa_pop": (C.c_int, [vp, C.POINTER(lib.Out)]),
     "sa_up": (C.c_size_t, [vp, u8p, C.c_size_t]),
     "sa_console": (C.c_size_t, [vp, u8p, C.c_size_t]),
@@ -357,6 +359,13 @@ class AppC:
 
     def bus_busy(self, bus: int, until: float) -> None:
         self.L.sa_bus_busy(self.h, bus, until)
+
+    def tx_cancel(self, now: float, bus: int, frames: list[tuple[int, bytes]]) -> None:
+        """The port cancelled `frames` (id, data), all of bus `bus`'s FIFO, stuck: every one is told lost, then each leaves the core's wire book."""
+        for ident, data in frames:
+            self.L.sa_tx_lost(self.h, now, bus, ident, data, len(data))
+        for _ in frames:
+            self.L.sa_tx_cancelled(self.h, now, bus)
 
     def set_busy(self, busy: bool) -> None:
         self.L.sa_set_busy(self.h, int(busy))

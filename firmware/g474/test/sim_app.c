@@ -271,6 +271,15 @@ void sa_tx_done(sa *s, int bus, double t_end) {
     if (s->fifo[bus] > 0) s->fifo[bus]--;
     fw_tx_done(&s->app.core, bus, t_end);
 }
+/* the port's stuck-frame watchdog cancelled what was in the FIFO (hal_can_irq.c lose_queued, then hal_can_watch): the caller reports every frame
+ * lost first (an F7 goes again into the emptied FIFO, a lost 0x92 faults), then takes each out of the core's wire book */
+void sa_tx_lost(sa *s, double now, int bus, int id, const uint8_t *d, int dlc) {
+    fw_frame fr = {.id = (uint16_t)id, .dlc = (uint8_t)dlc};
+    memcpy(fr.d, d, (size_t)dlc);
+    if (s->fifo[bus] > 0) s->fifo[bus]--;
+    fw_tx_lost(&s->app.core, now, bus, &fr);
+}
+void sa_tx_cancelled(sa *s, double now, int bus) { fw_tx_cancelled(&s->app.core, now, bus); }
 void sa_set_busy(sa *s, int busy) {
     s->busy = busy != 0;
     if (!s->busy) s->status_waits = false; /* the endpoint took what waited */

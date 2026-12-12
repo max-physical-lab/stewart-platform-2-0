@@ -194,6 +194,12 @@ class FwC:
 
     fifo = 0  # no bounded TX FIFO (host/emu/applib.py AppC has one): unbounded, no TX completion reported
 
+    def set_ec(self, bus: int, tec: int, rec: int) -> None:
+        raise NotImplementedError("the bare core reads no error counters (fifo 0: World never calls this)")
+
+    def tx_cancel(self, now: float, bus: int, frames: list[tuple[int, bytes]]) -> None:
+        raise NotImplementedError("the bare core queues no frame (fifo 0: World never calls this)")
+
     def __init__(
         self,
         now: float,

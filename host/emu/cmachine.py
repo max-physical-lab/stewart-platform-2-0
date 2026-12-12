@@ -370,9 +370,7 @@ class CMachine:
         if self.down is not None and t >= self.down.next:
             for frame in self.down.take(t):
                 self.app.rx(t, frame)
-        for b in w.buses:
-            if t >= b.next:
-                b.step(t)
+        w.run_buses(t)
         self.app.run(t)
         w._emit()
 
