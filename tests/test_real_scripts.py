@@ -75,6 +75,28 @@ def test_a_routine_is_refused_cold_and_out_of_range_then_runs_to_a_hold_at_home(
     run(go(), 300)
 
 
+def test_a_routine_started_from_a_setpoint_a_hair_off_home_eases_in_and_runs_to_its_end_untripped():
+    """#575: an Enable seeds the hold from the read (0.1 mm from home here); a routine that began at home's own pose from there stepped the command by 0.04
+    deg in one tick, past the acceleration guard (5,000 deg/s²), which stopped the machine 0.4 s into the run."""
+
+    async def go():
+        async with emu_server(booted=True) as (c, hub, live):
+            a, me = await _enabled(c, hub)
+            await enable_on(a, live, 30)
+            await home_on(a, live)
+            await a.send_str(json.dumps({"type": "power", "action": "stop"}))
+            await until(lambda: live.session.status().state == "stopped", 30)
+            await enable_on(a, live, 30)  # (the hold is re-seeded from the read: not exactly home)
+            assert not np.array_equal(live.session.host.setpoint, HOME)
+            await a.send_str(json.dumps(routine_cmd(params={"secs": 1.5, "taper": 0.5})))
+            await next_msg(a, "frame", timeout=60, mode="script")
+            await until(lambda: isinstance(live.session.host.mode, Hold) and live.started_by is None, 120)
+            assert live.session.runner.trips == 0 and live.session.status().state == "on"  # no guard trip: the run came to its end held, the drives on
+            await a.close()
+
+    run(go(), 300)
+
+
 def test_a_stop_ends_a_script_in_a_hold_and_a_page_that_leaves_has_it_run_to_its_end_held():
     async def go():
         async with emu_server(booted=True) as (c, hub, live):

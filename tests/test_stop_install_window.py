@@ -31,7 +31,7 @@ def test_a_stop_in_a_drives_install_window_holds_the_installed_mode(monkeypatch)
     stop_thread: list[threading.Thread] = []
 
     class Recording:  # attach runs inside drive's locked section, after its check and before its install
-        def attach(self, h, machine, _runner):
+        def attach(self, h, machine, _runner, camera=None):
             live.stops.admit("stop-key", "stop", True, {"type": "power", "action": "stop"}, frozenset())  # admitted now (the admission lock only)
 
             def stop_run():

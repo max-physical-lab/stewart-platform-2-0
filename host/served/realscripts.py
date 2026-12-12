@@ -19,12 +19,12 @@ from __future__ import annotations
 
 import numpy as np
 
-from host.base.rigdata import HOME_TOL
+from host.base.rigdata import HOME_TOL, WAY_SPEED
 from host.cal import zerogate
 from host.routines import compiled
 from host.session.host import Hold
 from host.session.policy import CERTIFY_S
-from host.session.scriptrun import ScriptRun
+from host.session.scriptrun import AtHome, ScriptRun
 
 from ..safety import certify
 from . import routinerun
@@ -77,6 +77,23 @@ def at_home(session) -> str | None:
     return None if off <= HOME_TOL else f"not at home: Move home first (a crank is {off:.2f}° from its home, the most is {HOME_TOL:g}°)"
 
 
+def _ease_in(s, p, since: np.ndarray):
+    """The plate's way from where it stands to home before the routine: nothing (T 0) when it stands at home, else a minimum-jerk move within the cranks' acceleration
+    cap (host/rules/plan.py, held by host/safety/admission.py as every plan is). `at_home` admits a setpoint up to HOME_TOL from home (a Hold seeded from the read after
+    an Enable stands where the plate reads, not where it was sent): a routine that began at home's own pose from there would step the command, and the runtime's
+    acceleration guard (host/safety/accel.py) stops a step of 0.04 deg in one tick (#575). The way is inside the tolerance of home, which is inside the motion space."""
+    from host.rules.dynamics import model_for  # lazy: the dynamics model
+    from host.rules.plan import plan_path  # lazy: the planner
+    from host.safety import admission  # lazy: the judge
+
+    home = np.asarray(p.home, float)
+    if np.array_equal(since, home):
+        return AtHome(home)
+    plan = plan_path(model_for(p.rig), s.runner.rate, [since, home], WAY_SPEED)
+    admission.move(p.rig, plan, s.runner.rate, "the routine's ease-in to home")
+    return plan
+
+
 def start(live, page, loaded: routinerun.Loaded, recording) -> None:
     """A routine's start, refused (ValueError) before anything changes: the machine on, its zeros checked, nothing running, the plate at home, the routine
     compiled for this machine and its stored verdict a pass (never slowed: routinerun.refuse). Then it is the host's from the next tick, under `page`'s lease,
@@ -98,11 +115,12 @@ def start(live, page, loaded: routinerun.Loaded, recording) -> None:
     epoch = live.admitted_epoch()  # (a Stop after this command was admitted voids this run, even after an Enable: `drive`)
     with s.runner.lock:
         since = s.host.setpoint.copy()  # (`drive` looks at it again: a setpoint that moved since voids the start)
+    ease = _ease_in(s, p, since)
     t0 = s.runner.next
     if recording is not None:
-        recording.meta["script_t0"] = t0  # the routine's own time 0, host s: the recording's windows are cut from it
+        recording.meta["script_t0"] = t0 + ease.T  # the routine's own time 0, host s: the recording's windows are cut from it (after the ease-in)
         recording.meta["script_T"] = loaded.script().duration  # its length, s (a playback's frames say how far into it they are)
-    live.drive(page, ScriptRun.at(ROUTINE, p.home, t0, script=loaded.script()), recording, since, epoch, label="script")
+    live.drive(page, ScriptRun(ROUTINE, ease, t0, script=loaded.script()), recording, since, epoch, label="script")
     assert loaded.stamp is not None  # (compiled.refusal refused a routine without one)
     check = loaded.stamp["check"]
     s.log.add("script", name=ROUTINE, **loaded.params, peak=round(check["peak"], 1), cap=round(check["cap"], 1), accel=round(check["accel"]))
