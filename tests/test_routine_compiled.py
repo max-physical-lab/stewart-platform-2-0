@@ -8,9 +8,10 @@ import pytest
 
 from host.routines import compiled, model, store
 from host.routines.model import RoutineError
+from space.scene import home_pose
 from tests.helpers import stamp
 
-HOME = [0.0, 0.0, 30.0, 0.0, 0.0, 0.0]
+HOME = home_pose().tolist()
 
 
 def routine(a=5.0, n=51):
@@ -38,7 +39,7 @@ def test_the_same_table_compiled_under_two_setups_is_two_routines_and_one_setup_
         (lambda c: {**c, "space": "x" * 16}, "space signature"),
         (lambda c: {**c, "rig": "x" * 64}, "rig or drive fit"),
         (lambda c: {**c, "rate": 400.0}, "tick rate"),
-        (lambda c: {**c, "home": [0.0, 0.0, 31.0, 0.0, 0.0, 0.0]}, "home pose"),
+        (lambda c: {**c, "home": [*HOME[:2], HOME[2] + 1.0, *HOME[3:]]}, "home pose"),
         (lambda c: {**c, "accel_cap": 4000.0}, "acceleration cap"),
         (lambda c: {**c, "judge": "x" * 64}, "judge"),
     ],
@@ -75,7 +76,8 @@ def test_a_routine_without_a_stamp_is_never_run_and_says_so():
 
 def test_the_brief_is_one_line_of_the_stamped_conditions():
     b = compiled.brief(stamp(space="3fa9c1d2" + "0" * 8, rate=800.0, cap=1370.4))
-    assert b.startswith("space 3fa9c1d2 · rig rrrrrrrr · 800 Hz · home (0, 0, 30, 0, 0, 0) · caps ") and "\n" not in b
+    home_text = "(" + ", ".join(f"{round(float(x), 2):g}" for x in HOME) + ")"  # (the brief's own rendering of a pose: the words are the page's)
+    assert b.startswith(f"space 3fa9c1d2 · rig rrrrrrrr · 800 Hz · home {home_text} · caps ") and "\n" not in b
 
 
 def test_a_stamp_is_checked_before_it_is_trusted():

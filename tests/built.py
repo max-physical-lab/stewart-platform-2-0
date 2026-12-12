@@ -64,8 +64,10 @@ def fresh_rig() -> dict:
 
 @cache
 def home() -> np.ndarray:
-    """The motion space's home pose (mm, deg): motion_space JSON."""
-    return np.array(_json("motion_space.json")["home"]["pose"], float)
+    """The motion space's home pose (mm, deg): motion_space JSON, read by space.scene.home_pose (its one reader)."""
+    from space.scene import home_pose
+
+    return home_pose()
 
 
 @cache

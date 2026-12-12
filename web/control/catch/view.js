@@ -90,7 +90,7 @@ export function makeCatch(app, { sim, desk, feed }) {
     thrown(t) {
       if (t.kind !== kind && kind !== null) return; // another plant's
       flight = t;
-      dropH = radius == null ? null : dropHeight(t.p, pose, center, world?.plateTop ?? 0, radius); // not from the plate at pose 0: Balance runs about home z 30
+      dropH = radius == null ? null : dropHeight(t.p, pose, center, world?.plateTop ?? 0, radius); // not from the plate at pose 0: Balance runs about home (space.scene.home_pose)
       if (t.landing?.onPlate && judge) { tracker.thrown(); state = { phase: 'falling' }; }
       trail.clear();
       sketch();

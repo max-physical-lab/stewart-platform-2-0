@@ -22,6 +22,7 @@ from pathlib import Path
 import numpy as np
 
 from kin.crank import CrankIK
+from host.base.rigdata import REST_DEG
 from host.rules.rigmap import to_target
 from core.profile import min_jerk_u
 from core.rig import rig_bytes
@@ -93,7 +94,9 @@ def main() -> None:
         print(f"{k:2d} pose {np.round(p, 1).tolist()}  theta {np.round(t, 2).tolist()}")
     segs = [segment(th[0], th[i : i + PER_RUN]) for i in range(0, len(th), PER_RUN)]
     v = max(np.abs(np.diff(s, axis=0)).max() / BOARD_DT for s in segs)
-    print(f"{len(segs)} runs, {sum(map(len, segs)) * BOARD_DT:.0f} s of motion, peak {v:.1f} deg/s, crank range {np.abs(th - 16).max():.1f} deg from pose 0")
+    print(
+        f"{len(segs)} runs, {sum(map(len, segs)) * BOARD_DT:.0f} s of motion, peak {v:.1f} deg/s, crank range {np.abs(th - REST_DEG).max():.1f} deg from pose 0"
+    )
 
 
 if __name__ == "__main__":

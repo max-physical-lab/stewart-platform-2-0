@@ -37,7 +37,7 @@ frame ─A(馬達,主動)→ crank ─Rc→ crank_yoke ─R1→ rod ─Rr→ rod
 | upper（球心，鎖上頂板後） | z=146.56（零位；rig.json，實作 hub e = −3 mm。設計值 e = 5 mm 時是 148.57） |
 | 平台中心（6 個 upper 的形心） | (0, 0, 146.56) |
 | 零位（pose 0） | 頂板水平、每支曲柄停在 CAD 角度（水平，lower z=20）；頂板比 CAD 匯出位置低 4.44 mm（rig.json `platform.home`；設計值 e = 5 mm 時是 2.43）。曲柄角 = 0，其他被動關節不是 0 |
-| home（停靠姿態） | (0, 0, 30, 0, 0, 0)：傾斜錐最寬的高度（見下方〈Home〉） |
+| home（停靠姿態） | (0, 0, z0, 0, 0, 0)：傾斜錐最寬的高度；z0 只看 `web/assets/motion_space.json` 的 `home.pose`（建置產物，本文不抄數字，見下方〈Home〉） |
 
 ## 慣例（程式依賴這些定義，改動必須同步改程式與測試）
 
@@ -91,7 +91,7 @@ CAD 檔裡的頂座只是順著連桿擺著，**沒有組裝到頂板**。真正
 | 運動學錐 °（IK 與表，E = 0） | 10.30 | 12.99 | 15.78 | 18.68 | 21.75 | 25.05 | 28.69 | 29.19 | 26.91 | 24.63 | 22.33 | 20.03 | 17.72 |
 
 - 綁住的：z0 ≤ 10 是 R1（L3，φ 315°，含 1.4° 誤差）；15–55 是跨腿夾板 L0 `rod_yoke/clamp_a` × L1 `rod_yoke/clamp_a`（φ 180°，需 1.6 mm）；60 是 L0 `crank_yoke/clamp_a` × `motor_block`（φ 345°）。只看 IK 與關節表時 z0 35 最好（29.2°，reach 擋），網格與誤差把 15 mm 以上壓平在 ~18°：**傾斜的瓶頸是跨腿夾板的間隙**（CAD 槓桿）。
-- **home = (0, 0, 30, 0, 0, 0)**：錐 17.89°、面積 2170 deg²（零位 9.41°、392 deg²；z0 30–40 的錐（17.89–17.98°，含 31.25、32.5 的細化）在平手容差內，面積都較小；28.75 的 2176 deg² 錐 17.85° 已出容差）。
+- **home = (0, 0, z0, 0, 0, 0)**：z0 由 `space/home.py` 搜出（傾斜錐最寬）；現值只看 `web/assets/motion_space.json` 的 `home.pose`。早期建置的錐與面積數字已不作現值，本文不再抄。
 - 代價：home 的平移比零位窄（`npm run reach -- 0,0,30,0,0,0` 與 `0,0,0,0,0,0`，認證、E = 1.5、單軸，8f4908f6；括號是零位）：x −43.8／+43.8 mm（−105.4／+104.9）、y −34.7／+80.7（−42.8／+84.6）；z 往下 48.6、往上 58.5 mm；roll −17.9／+29.2°（−9.5／+15.6）、pitch ±26.9°（±10.2）、yaw −53.1／+53.1°（L3、L4 曲柄叉 × 馬達座，含誤差需 8.4 mm）（−56.4／+55.6）。x 是夾板擋（L2 × L3、L4 × L5 需 1.8 mm）：設計幾何（E = 0）的 home x 到 ±90.8（reach），夾板間隙在 x 44–90 mm 一路停在 1.5–1.8 mm，誤差的 ~0.3 mm 閉合剛好把它切掉。
 - 24 個方向是取樣：最窄的方向可能落在取樣點之間（z0 30：45° 18.3°、60° 19.7°），錐是估計，不是保證。
 - 誰用 home：腳本與模擬情境是相對 home 的偏移（`host/session/scenarios.py`；`ScriptRun` 以回程的終點為中心）；剛體模型從 home 靜止起跑（`mech/rigid.py` `simulate(home=…)`）；agent 頁的模擬是主機的 Script（`host/session/simulate.py`）；主機的 Script 先回 home、Balance 先到 home 再繞它平衡（`Plant.home`，連同簽章讀 `motion_space.json`）。plant 開機仍在零位（R1 頂點的放手姿態），plant 對剛體模型的交叉驗證（`evals/validate.py`）兩邊都從零位起跑、走同一條 min-jerk 到 home 再跑情境。情境是原本的振幅（tilt 12°／−8°、sway 15 mm／8 mm／6°／10°、fast 3 Hz z 15 mm／roll 8°）：繞零位會越過 R1，繞 home 可行，`tests/test_space_assets.py` 在 home 認證（從零位走到 home，再直線走到情境的兩端，E = 1.5）。

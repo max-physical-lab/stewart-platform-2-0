@@ -17,8 +17,10 @@ from pathlib import Path
 import numpy as np
 import pytest
 
+from tests.built import home
+
 LOOP_TOL_MM = 0.01  # the closed pairs measured zero; anything near a millimetre is a mixed pair
-HOME = np.array([0.0, 0.0, 32.5, 0.0, 0.0, 0.0])  # the motion space's home (motion_space JSON)
+HOME = home()  # the motion space's home (motion_space JSON)
 
 
 @lru_cache(maxsize=1)

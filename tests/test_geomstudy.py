@@ -8,6 +8,7 @@ import pytest
 from ident.geomstudy import DATA, DOC
 from ident.geomstudy import data as D
 from ident.geomstudy.summary import parts, synced
+from space.scene import home_pose
 
 
 def test_the_docs_tables_are_the_study_files():
@@ -30,7 +31,7 @@ def test_only_the_marked_blocks_are_rewritten_and_every_key_is_marked_once():
 def test_a_capture_keeps_the_corners_most_frames_saw_at_their_median():
     frame = {"ids": list(range(20)), "px": [[float(i), 2.0 * i] for i in range(20)]}
     dets = [frame] * 4 + [{"ids": list(range(21)), "px": [[float(i) + 1, 2.0 * i] for i in range(21)]}]
-    r = {"k": 3, "dets": dets, "q1": [0.0] * 6, "q2": [0.2] * 6, "pose": [0, 0, 32.5, 0, 0, 0]}
+    r = {"k": 3, "dets": dets, "q1": [0.0] * 6, "q2": [0.2] * 6, "pose": home_pose().tolist()}
     row = D.capture_row(r, "test", "rep")
     assert row is not None and row["ids"] == list(range(20))  # (corner 20: one frame of five, under COVER)
     assert np.allclose(row["px"][5], [5.0, 10.0]) and np.allclose(row["q"], 0.1)

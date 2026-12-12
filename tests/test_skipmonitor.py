@@ -12,11 +12,12 @@ from types import SimpleNamespace
 import numpy as np
 
 from host.base import stopthread
+from host.base.rigdata import REST_DEG
 from host.calrun import skipmonitor as sm
 from host.rules.rigmap import to_target
 from host.calrun.skipmonitor import SkipMonitor, due
 
-HOME_TH = np.array([16.0] * 6)  # θ of pose 0
+HOME_TH = np.full(6, REST_DEG)  # θ of pose 0
 
 
 def th(*v):
@@ -54,7 +55,7 @@ def test_busy_or_not_at_rest_is_not_due():
 
 def test_theta_is_the_crank_map_inverse():
     theta = lambda q: to_target("crank", np.degrees(q))  # the monitor's expression
-    assert np.allclose(theta(np.zeros(6)), 16.0)  # calibrated zero is pose 0: θ 16 on every leg
+    assert np.allclose(theta(np.zeros(6)), REST_DEG)  # calibrated zero is pose 0: θ REST_DEG on every leg
     t = theta(np.radians([3.0, -2.0, 1.0, 0.0, 0.5, -0.5]))
     assert np.allclose(t[0], 16.0 - 3.0) and np.allclose(t[1], 16.0 - 2.0)  # even legs: 16 − q; odd legs: 16 + q
 

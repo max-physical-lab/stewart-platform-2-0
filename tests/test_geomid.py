@@ -31,7 +31,7 @@ def _board(rig_json):
 
 def test_approach_turns_every_crank_up_into_the_pose(rig_json):
     ik = CrankIK(rig_json)
-    for p in ([0, 0, 32.5, 0, 0, 0], [12, -8, 40, 5, -6, 10]):
+    for p in (GR.home_pose().tolist(), [12, -8, 40, 5, -6, 10]):
         q = ik.reach(np.array(p, float))[0]
         q_pre = ik.reach(GR.approach(ik, p))[0]
         assert np.allclose(np.degrees(q - q_pre), GR.APPROACH_DEG, atol=1e-6)

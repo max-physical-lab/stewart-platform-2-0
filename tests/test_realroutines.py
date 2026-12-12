@@ -17,6 +17,7 @@ from host.routines.model import Routine
 from host.safety.accel import A_PLAN
 from host.served import certjobs, realroutines
 from host.served.realroutines import Registry
+from space.scene import home_pose
 from tests.livestub import session_stub
 
 SINE = np.zeros((51, 6))
@@ -67,7 +68,7 @@ def reg(monkeypatch, tmp_path):
     w = FakeWorker()
     monkeypatch.setattr(realroutines.certify, "planner", lambda sig: w)
     out = []
-    session = session_stub(ready=lambda: (SimpleNamespace(signature="s", home=[0, 0, 100, 0, 0, 0]),))
+    session = session_stub(ready=lambda: (SimpleNamespace(signature="s", home=home_pose().tolist()),))
     session.runner.rate = 800.0  # (a compile is certified at the runner's rate)
     sink = [out.append]  # (the hub's send: a test swaps sink[0])
     live = SimpleNamespace(_out=lambda m: sink[0](m), session=session)
@@ -99,7 +100,7 @@ def test_a_compile_is_answered_later_to_its_page_with_the_routine_and_its_check(
     reg.compile(7, msg(1))
     until(lambda: reg.w.calls, "the worker is asked")
     f, name, args, _ = reg.w.calls[0]
-    assert name == "routine_compile" and args[0] == "sweep" and args[3] == 800.0 and args[2] == [0, 0, 100, 0, 0, 0]
+    assert name == "routine_compile" and args[0] == "sweep" and args[3] == 800.0 and args[2] == home_pose().tolist()
     assert answers(reg, "compiled") == []  # (the handler returned at once: nothing is answered before the worker is)
     reg.w.answer(0)
     idle(reg)

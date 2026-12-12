@@ -8,9 +8,10 @@ import pytest
 from host.rules.dynamics import Dynamics
 from host.rules.setpoint import StreamFilter
 from host.rules.streambudget import GravityLimit, StreamBudget
+from space.scene import home_pose
 
 RATE = 800
-HOME = np.array([0, 0, 30, 0, 0, 0], float)
+HOME = home_pose()
 NEAR = np.array([-72.1, 72.3, -10.0, 2.7, 15.4, -16.7])  # σ_min(Ã) 0.005: gravity needs 4.9× a drive's ceiling
 
 

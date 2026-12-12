@@ -13,10 +13,10 @@ import pytest
 from space.collide import Collider
 from space.error import ERR
 from space.limits import Limits
-from space.scene import ASSETS, load_scene
+from space.scene import ASSETS, home_pose, load_scene
 from space.space import Space
 
-HOME = [0, 0, 30, 0, 0, 0]
+HOME = home_pose().tolist()
 # chord inputs; test_the_chords_stop_on_mesh_pairs asserts that each stops on a mesh pair under the error (its validity check)
 CHORDS = [[0, 0, 30, -30, -30, 0], [0, 0, 30, 0, 0, 70], [-130, 0, 30, 0, 0, 0], [0, 120, 30, 0, 0, 0]]
 

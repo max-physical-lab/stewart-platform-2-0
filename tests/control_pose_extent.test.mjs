@@ -11,15 +11,15 @@ useVerbRows(); // the page's rows: a ranges message is built from them
 install();
 const { posePanel } = await import('../web/control/pose.js');
 
-const HOME = [0, 0, 0, 0, 0, 0];
+const ZERO = [0, 0, 0, 0, 0, 0];
 const FULL = [[-10, -5, -5, -5, -5, -5], [10, 5, 5, 5, 5, 5]];
 const WIDER = [[-9, -4, -4, -4, -4, -4], [9, 4, 4, 4, 4, 4]];
 const PARTIAL = [[-7, -3, -3, -3, -3], [7, 3, 3, 3, 3]]; // the sixth axis's extremes are missing from the hello
 
 test('a hello whose reach lacks an axis keeps the last reach: no throw, and the ranges box stays finite', () => {
   const asks = [];
-  const p = posePanel({ reason: laneFor(),  home: HOME, extent: FULL, host: () => new Promise(() => {}), onAsk: (pose, box) => asks.push(box) });
-  assert.doesNotThrow(() => p.home(HOME, PARTIAL));
+  const p = posePanel({ reason: laneFor(),  home: ZERO, extent: FULL, host: () => new Promise(() => {}), onAsk: (pose, box) => asks.push(box) });
+  assert.doesNotThrow(() => p.home(ZERO, PARTIAL));
   p.redraw();
   assert.equal(asks.length, 1);
   assert.ok(asks[0].flat().every(Number.isFinite), 'the box is finite');
@@ -28,9 +28,9 @@ test('a hello whose reach lacks an axis keeps the last reach: no throw, and the 
 
 test('a complete reach after a partial one moves the box', () => {
   const asks = [];
-  const p = posePanel({ reason: laneFor(),  home: HOME, extent: FULL, host: () => new Promise(() => {}), onAsk: (pose, box) => asks.push(box) });
-  p.home(HOME, PARTIAL);
-  p.home(HOME, WIDER);
+  const p = posePanel({ reason: laneFor(),  home: ZERO, extent: FULL, host: () => new Promise(() => {}), onAsk: (pose, box) => asks.push(box) });
+  p.home(ZERO, PARTIAL);
+  p.home(ZERO, WIDER);
   p.redraw();
   assert.deepEqual(asks.at(-1), [WIDER[0], WIDER[1]]);
 });
@@ -43,7 +43,7 @@ test('a first hello with a partial, null-entry or NaN-end reach constructs witho
   for (const reach of [PARTIAL, NULL_AXIS, NAN_END, undefined]) {
     const asks = [];
     let p = null;
-    assert.doesNotThrow(() => { p = posePanel({ reason: laneFor(),  home: HOME, extent: reach, host: () => new Promise(() => {}), onAsk: (pose, box) => asks.push(box) }); }, String(reach));
+    assert.doesNotThrow(() => { p = posePanel({ reason: laneFor(),  home: ZERO, extent: reach, host: () => new Promise(() => {}), onAsk: (pose, box) => asks.push(box) }); }, String(reach));
     p.redraw();
     assert.ok(asks.at(-1).flat().every(Number.isFinite), 'the box is finite');
   }
@@ -51,8 +51,8 @@ test('a first hello with a partial, null-entry or NaN-end reach constructs witho
 
 test('a usable reach after an unusable first one moves the box', () => {
   const asks = [];
-  const p = posePanel({ reason: laneFor(),  home: HOME, extent: PARTIAL, host: () => new Promise(() => {}), onAsk: (pose, box) => asks.push(box) });
-  p.home(HOME, FULL);
+  const p = posePanel({ reason: laneFor(),  home: ZERO, extent: PARTIAL, host: () => new Promise(() => {}), onAsk: (pose, box) => asks.push(box) });
+  p.home(ZERO, FULL);
   p.redraw();
   assert.deepEqual(asks.at(-1), [FULL[0], FULL[1]]);
 });
@@ -60,7 +60,7 @@ test('a usable reach after an unusable first one moves the box', () => {
 test('a changed home with a usable reach moves the box; the same home with a partial one keeps the last reach', () => {
   const asks = [];
   const H2 = [1, 2, 3, 0, 0, 0];
-  const p = posePanel({ reason: laneFor(),  home: HOME, extent: FULL, host: () => new Promise(() => {}), onAsk: (pose, box) => asks.push(box) });
+  const p = posePanel({ reason: laneFor(),  home: ZERO, extent: FULL, host: () => new Promise(() => {}), onAsk: (pose, box) => asks.push(box) });
   p.home(H2, WIDER);
   p.redraw();
   assert.deepEqual(asks.at(-1), [WIDER[0], WIDER[1]], 'a changed home with a complete reach takes the reach');
@@ -75,7 +75,7 @@ test('a changed home with a usable reach moves the box; the same home with a par
 const H_ODD = [0.005, 0, 0, 0, 0, 0]; // a home whose offset to the old zero-width track rounds lo above hi
 test('a home that moves before any usable reach rebuilds the zero-width track: no throw, the box stays finite', () => {
   const asks = [];
-  const p = posePanel({ reason: laneFor(),  home: HOME, extent: PARTIAL, host: () => new Promise(() => {}), onAsk: (pose, box) => asks.push(box) });
+  const p = posePanel({ reason: laneFor(),  home: ZERO, extent: PARTIAL, host: () => new Promise(() => {}), onAsk: (pose, box) => asks.push(box) });
   assert.doesNotThrow(() => p.home(H_ODD, PARTIAL));
   assert.doesNotThrow(() => p.home([0.02, 0, 0, 0, 0, 0], undefined));
   p.redraw();
@@ -85,8 +85,8 @@ test('a home that moves before any usable reach rebuilds the zero-width track: n
 
 test('boot without a usable reach says so on the panel, and a usable reach clears it', () => {
   const text = (p) => [...p.root.querySelectorAll("*")].map((n) => String(n.textContent ?? '')).join('|');
-  const p = posePanel({ reason: laneFor(),  home: HOME, extent: PARTIAL, host: () => new Promise(() => {}), onAsk: () => {} });
+  const p = posePanel({ reason: laneFor(),  home: ZERO, extent: PARTIAL, host: () => new Promise(() => {}), onAsk: () => {} });
   assert.match(text(p), /the machine reports no usable reach: the sliders wait for it/);
-  p.home(HOME, FULL);
+  p.home(ZERO, FULL);
   assert.doesNotMatch(text(p), /no usable reach/, 'a usable reach clears the message');
 });

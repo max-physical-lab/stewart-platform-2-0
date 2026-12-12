@@ -1,11 +1,13 @@
 import { laneFor } from './control_lane.mjs';
 // The Target window on happy-dom (tests/control_pose* share it).
 import { install } from './dom.mjs';
+import { HOME } from './home_pose.mjs';
 
 install();
 const { posePanel } = await import('../web/control/pose.js');
 
-export const HOME = [0, 0, 30, 0, 0, 0]; // motion_space JSON's rest pose, off pose 0
+export { HOME };
+export const Z = HOME[2]; // the home's z: the tests' poses are home plus an offset in z
 export const EXTENT = [[-125.008, -120.002, -50.75, -44.91, -39.184, -57.526],  // its extents (hello.space)
   [123.716, 134.924, 91.986, 33.535, 40.14, 56.122]];
 

@@ -6,6 +6,7 @@ import numpy as np
 import pytest
 
 from space.runtime import Space, SpaceError
+from space.scene import home_pose
 
 
 def test_a_walk_stops_at_the_first_violation_and_stays_there():
@@ -120,7 +121,7 @@ def test_a_script_runs_about_where_its_move_home_ends():
     from host.session.scenarios import SCENARIOS
     from host.session.scriptrun import ScriptRun
 
-    home = np.array([0, 0, 30.0, 0, 0, 0])
+    home = home_pose()
     plan = Plan(start=np.zeros(6), end=home, T=0.4, Tmin=0.4, binding=None)
     run = ScriptRun("tilt", plan, t0=1.0)
     assert np.allclose(run.pose(1.2, None), plan(0.2))

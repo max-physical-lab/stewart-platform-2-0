@@ -10,6 +10,7 @@ from host.client import cli, envelope
 from host.base.refused import Refused
 from host.client.api import Client
 from host.client.digest import digest
+from space.scene import home_pose
 
 
 def _frame(**host) -> dict:
@@ -102,14 +103,14 @@ def test_a_move_that_stops_short_says_so_and_why():
 def test_a_refused_routine_names_the_home_pose_and_move_takes_home_for_a_target():
     class Hub:
         def hello(self):
-            return {"home": [0.0, 0.0, 32.5, 0.0, 0.0, 0.0]}
+            return {"home": home_pose().tolist()}
 
         def frame(self, fresh=False, timeout=5.0):
             return _frame()
 
     refused = Refused("not at home: Move home first (a crank is 12.41° from its home)", re="script")
     doc = cli.failure_doc("run", refused, cast(Client, Hub()))
-    assert doc["error"]["home"] == [0.0, 0.0, 32.5, 0.0, 0.0, 0.0]
+    assert doc["error"]["home"] == home_pose().tolist()
     other = cli.failure_doc("run", Refused("no lease", re="script"), cast(Client, Hub()))
     assert "home" not in other["error"]
     msg = cli.message(cli.parser().parse_args(["move", "--target", "home"]))

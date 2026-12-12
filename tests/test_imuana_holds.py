@@ -6,11 +6,12 @@ from pathlib import Path
 import numpy as np
 
 from host.analysis.imuana import hold_data
+from space.scene import home_pose
 
 
 class _Ik:
     def forward(self, q, guess):
-        return np.array([0.0, 0.0, 32.5, 2.0, -1.0, 0.0])
+        return home_pose() + np.array([0.0, 0.0, 0.0, 2.0, -1.0, 0.0])
 
 
 def test_camera_hold_keeps_its_span(tmp_path: Path) -> None:

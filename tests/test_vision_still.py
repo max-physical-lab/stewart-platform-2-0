@@ -9,13 +9,14 @@ from host.served.realsensor import RealSensor
 from hw.ball import BALLS
 from hw.camera import Camera, Frame
 from kin.crank import pose_rotation
+from tests.built import home
 from vision.still import STILL_S, Still
 
 RIG = rig_of()
 CAM = Camera(RIG)
 BALL = BALLS["tennis"]
 R_MM = BALL.radius * 1000
-HOME = np.array([0.0, 0.0, 32.6])
+HOME = home()[:3]  # the built home's translation (x, y, z): the plate's centre is moved by it, never rotated
 PIVOT = (1 + BALL.k) * R_MM  # mm above the top: the balancer's
 HZ = 90
 

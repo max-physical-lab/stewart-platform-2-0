@@ -3,6 +3,7 @@
 // read the DOM and the app when they load. Stubs that are not browsers: rAF and the timers (see below), a 2D context with no pixels.
 import * as THREE from 'three';
 import { install, LISTENED } from './dom.mjs';
+import { HOME } from './home_pose.mjs';
 
 install();
 export { LISTENED };
@@ -84,7 +85,7 @@ export const RIG = {
   camera: { resolution: [640, 480], fov_v_deg: 40, position: [0, 0, 300], up: [0, 1, 0], right: [1, 0, 0], dir: [0, 0, -1] },
 };
 
-export const HOME = [0, 0, 30, 0, 0, 0];
+export { HOME };
 export const FIRST = { home: HOME, space: [[-125, -120, -50, -44, -39, -57], [123, 134, 91, 33, 40, 56]], rpmMax: 300, torqueShare: 1,
   ratio: 16, modes: [], verbs: [], readiness: {} };
 export const LINK = { send() {}, up: () => true, sim() {}, retarget() {} };

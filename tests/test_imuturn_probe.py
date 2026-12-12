@@ -86,7 +86,7 @@ def _short(ik, axes, k: float):
 def test_noise_and_a_model_off_from_the_machine_never_choose_a_wrong_turn(rig, where):
     """The IMU's noise (0.02° a reading: 100 samples' mean), the model's legs off from the machine's (rods or cranks 1% long), the step the
     drive made 10% short of the one asked (the fitted scale, GAIN). The search is ±MAX_DOUBT, so some candidates sit 0.2° apart in the
-    probes' prediction (home: (1,1,1) against (2,0,0)): a noisy or short probe may then refuse, never take the wrong one. Measured, 160 cases
+    probes' prediction (at home, (1,1,1) against (2,0,0)): a noisy or short probe may then refuse, never take the wrong one. Measured, 160 cases
     a pose: home noise 156 resolved (4 refused), home short step 432 of 480 (48 refused; three models), REAL 12-05's pose all resolved.
     Zero wrong in every trial."""
     r, ik, axes = rig

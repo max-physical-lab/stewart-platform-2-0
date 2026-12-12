@@ -75,10 +75,12 @@ def routine_cmd(gen: str = "excite", params: dict | None = None, label: str = "t
     return {"type": "script", "name": "routine", "routine": name, **extra}
 
 
-def stamp(space: str = "s" * 16, rate: float = 800.0, home=(0.0, 0.0, 30.0, 0.0, 0.0, 0.0), **check):
+def stamp(space: str = "s" * 16, rate: float = 800.0, home=None, **check):
     """A stamp (host/routines/compiled.py) made by hand, for the layers below a hub (the store, the catalogue, the run's checks): the conditions are what is
     given (the others are fixed), the check passes unless `check` says otherwise."""
     from host.routines import compiled
+    from space.scene import home_pose
 
+    home = [float(x) for x in home_pose()] if home is None else home  # the built home unless given
     cond = {"space": space, "rig": "r" * 64, "rate": rate, "home": list(home), "accel_cap": 4943.0, "judge": "j" * 64}
     return compiled.stamp_of(cond, {"bad": None, "peak": 50.0, "cap": 200.0, "k": 1.0, "accel": 100.0, **check})

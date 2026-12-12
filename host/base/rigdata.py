@@ -1,4 +1,4 @@
-"""The crank-level rig's limits, as data. Numbers only: each rig's safety layer reads them
+"""The crank-level rig's limits, as data. Numbers only (REST_DEG is read once from cad/hardware.json): each rig's safety layer reads them
 from here, so one definition per number. Theta is a leg's crank angle as the bench calls it (90 = vertical up, 0 = horizontal out).
 
   HOLD_ERR / RAMP_ERR   deg a leg may read from its command (held / ramped) before Stop
@@ -12,6 +12,10 @@ from here, so one definition per number. Theta is a leg's crank angle as the ben
   HOME_TOL              deg of theta a leg may sit from pose 0 and still be at home (the release check, the skip monitor's rest check)
   EASE                  s: the ramp a pause or a resume takes to reach full rate
 """
+
+import json
+
+from core.paths import hardware_json
 
 # Tracking-error stops, from the rig's own runs (196 runs, all on the real port /dev/cu.usbmodem101, read from felix, 2026-11-29).
 # Held (speed < 0.5 deg/s): per-run max |e| median 0.112, p99 0.228, max 0.276 deg; MAD sigma 0.037 deg. The derived bound
@@ -55,6 +59,9 @@ EASE = 0.8  # s: chosen, not derived (the ramp time v_peak / a_max, with a_max f
 ENABLE_TIMEOUT = 6.0
 
 # The crank-level rig's map (the one definition, host/rules/rigmap.py): a leg's crank angle q = MAP_SIGN·θ + MAP_OFFSET, θ the bench's theta
-# (90 = vertical up). Even legs are mirrored (16 − θ), odd legs are not (θ − 16); the map is its own inverse per leg.
+# (90 = vertical up). Even legs are mirrored (REST_DEG − θ), odd legs are not (θ − REST_DEG); the map is its own inverse per leg.
 MAP_SIGN = (-1.0, 1.0, -1.0, 1.0, -1.0, 1.0)
-MAP_OFFSET = (16.0, -16.0, 16.0, -16.0, 16.0, -16.0)
+# The crank angle of pose 0 above the CAD's horizontal: cad/hardware.json crank_rest_deg, the one number (twin/crank.py builds it; hello.restDeg,
+# host/session/hostframe.py, and the skip monitor's rest read it too). At q = 0 a leg reads θ = REST_DEG: that is the map's offset.
+REST_DEG = float(json.loads(hardware_json().read_text())["crank_rest_deg"])
+MAP_OFFSET = (REST_DEG, -REST_DEG, REST_DEG, -REST_DEG, REST_DEG, -REST_DEG)

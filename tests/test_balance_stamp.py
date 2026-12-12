@@ -10,6 +10,7 @@ from hw.camera import Camera
 from hw.camera import Frame
 from host.session.host import Host
 from host.session.modes import Balance
+from space.scene import home_pose
 
 
 def test_a_stamp_ahead_of_the_frames_arrival_is_clamped_to_it(rig_json):
@@ -36,7 +37,7 @@ def test_a_frame_exposed_after_the_ticks_time_leaves_the_filter_ahead_of_it(rig_
     cam, r = Camera(rig), BALLS["golf"].radius_mm
     R, x = np.eye(3), cam.center + np.array([0.0, 0, 30])
     p = x + np.array([40.0, 10.0, cam.plate_top + r])
-    home = np.array([0.0, 0, 30, 0, 0, 0])
+    home = home_pose()
     bal = Balance(lambda t, est: np.zeros(6), BALLS["golf"].k, r, cam, base=home)
     host = SimpleNamespace(setpoint=home.copy(), belief=lambda t: (R, x), reads=lambda t, base: None)
     bal.pose(0.000, host)

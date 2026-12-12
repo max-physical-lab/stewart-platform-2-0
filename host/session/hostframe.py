@@ -22,7 +22,6 @@ from hwc import wire
 
 from plant import joints
 from hw.drop import judge_table
-from core.paths import hardware_json
 
 from host.base.rigdata import PLATFORM
 from host.link.fwcfg import const
@@ -32,13 +31,12 @@ from host.safety import boardstate, powerrules, powerview
 from host.session.leasing import LEASE_RENEW_S
 from hw.servo import RPM_MAX
 from host.base.aim import Aim
-from host.base.rigdata import MOVE_PEAK_MAX, TH_MAX, TH_MIN, TORQUE_SHARE
+from host.base.rigdata import MOVE_PEAK_MAX, REST_DEG, TH_MAX, TH_MIN, TORQUE_SHARE
 
 CLEAR_WAIT, F5_TICK = const("CLEAR_WAIT"), const("TICK")  # the firmware's (fw_cfg.h): a cleared drive's wait, the F5 timer
 
 
-# the crank angle of pose 0 above the CAD's horizontal (cad/hardware.json): the pages' θ = restDeg − own-sense q (0° horizontal out, 90° up)
-REST_DEG = float(json.loads(hardware_json().read_text())["crank_rest_deg"])
+# REST_DEG (host/base/rigdata.py: the crank angle of pose 0, cad/hardware.json): the pages' θ = restDeg − own-sense q (0° horizontal out, 90° up)
 
 
 class Drawn(Aim):
