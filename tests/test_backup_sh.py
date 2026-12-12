@@ -103,7 +103,7 @@ def test_a_clean_run_mirrors_everything(tmp_path):
     r = run_backup(tmp_path, state, dest)
     assert r.returncode == 0, r.stdout + r.stderr
     log = read_log(state)
-    assert [e["step"] for e in log] == ["manifest", "mirrored", "done"]
+    assert [e["step"] for e in log] == ["manifest", "mirrored", "retain", "done"]  # (retain: deploy/ops.json backup.retain has rules; nothing here is old enough to go)
     assert log[1]["msg"] == f"{state} -> {dest}"
     assert (dest / "links" / "b.jsonl").read_text() == "b.jsonl"
     assert (dest / "MANIFEST.sha256").read_text() == (state / "MANIFEST.sha256").read_text()
@@ -121,7 +121,7 @@ def test_a_source_removed_after_the_listing_is_skipped_at_hashing(tmp_path):
     r = run_backup(tmp_path, state, dest, path=f"{shim}:")
     assert r.returncode == 0, r.stdout + r.stderr
     log = read_log(state)
-    assert [e["step"] for e in log] == ["manifest", "mirrored", "done"]
+    assert [e["step"] for e in log] == ["manifest", "mirrored", "retain", "done"]  # (retain: deploy/ops.json backup.retain has rules; nothing here is old enough to go)
     assert "1 vanished before hashing" in log[0]["msg"]
     manifest = (state / "MANIFEST.sha256").read_text()
     assert "doomed.jsonl" not in manifest and "kept.jsonl" in manifest and not (dest / "links" / "doomed.jsonl").exists()
@@ -138,7 +138,7 @@ def test_sources_removed_mid_copy_are_skipped_and_their_manifest_lines_go(tmp_pa
     for n in on_drive:  # what the drive has is what the source had
         assert (dest / "links" / n).read_bytes() == content[n]
     log = read_log(state)
-    assert [e["step"] for e in log] == ["manifest", "mirrored", "done"]
+    assert [e["step"] for e in log] == ["manifest", "mirrored", "retain", "done"]  # (retain: deploy/ops.json backup.retain has rules; nothing here is old enough to go)
     assert f"{len(missing)} file(s) vanished during the copy" in log[1]["msg"]
     assert sorted((state / "run" / "backup.vanished").read_text().split()) == sorted(f"links/{n}" for n in missing)
     manifest_paths = {line.split("  ", 1)[1] for line in (state / "MANIFEST.sha256").read_text().splitlines()}
@@ -169,7 +169,7 @@ def test_another_rsync_error_still_fails_even_with_vanished_sources(tmp_path):
     assert r.returncode == 1, r.stdout + r.stderr
     assert removed, "the copy never started: nothing was tested"
     last = read_log(state)[-1]
-    assert last["step"] == "failed" and re.fullmatch(r"rsync exited \d+: [1-9]\d* vanished source\(s\), [1-9]\d* other error line\(s\)", last["msg"]), last
+    assert last["step"] == "failed" and re.fullmatch(r"rsync exited \d+: [1-9]\d* vanished source\(s\), [1-9]\d* other error line\(s\), \d+ EINTR, \d+ end-of-file", last["msg"]), last
     assert "locked" in (state / "run" / "backup.rsync.err").read_text()
 
 
@@ -210,7 +210,7 @@ def test_closed_raw_link_records_leave_the_state_dir_only_once_their_drive_copy_
     assert (state / "links" / "link-a.jsonl").exists()  # not a raw record
     assert (dest / "links" / "link-a.jsonl.raw.0").read_bytes() == content["link-a.jsonl.raw.0"]
     assert "links/link-a.jsonl.raw.0" in (state / "links" / "ARCHIVED.sha256").read_text()
-    assert [e["step"] for e in read_log(state)][-2:] == ["archive", "done"]
+    assert [e["step"] for e in read_log(state)][-3:] == ["archive", "retain", "done"]
 
 
 def test_an_old_raw_record_whose_drive_copy_differs_stays(tmp_path):

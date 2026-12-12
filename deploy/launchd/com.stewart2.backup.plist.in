@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-<!-- Rendered by deploy/install.sh backup. ~/sp2-state -> the cold drive, daily 04:20 (deploy/backup.sh). Launched through uv:
+<!-- Rendered by deploy/install.sh backup. ~/sp2-state -> the cold drive, every 4 h at :20 (deploy/backup.sh; #492: a restart leaves up to 16 x 32 MiB of raw link segments and 12 h of them filled the volume, so a dead run's raw goes to the drive 4 h after its last write, not 24). Launched through uv:
      launchd's /bin/bash has no Full Disk Access and cannot write a removable volume; uv has it (as com.kg.backup). -->
 <plist version="1.0">
 <dict>
@@ -22,12 +22,44 @@
 		<string>@HOME@/sp2-state</string>
 	</dict>
 	<key>StartCalendarInterval</key>
-	<dict>
-		<key>Hour</key>
-		<integer>4</integer>
-		<key>Minute</key>
-		<integer>20</integer>
-	</dict>
+	<array>
+		<dict>
+			<key>Hour</key>
+			<integer>0</integer>
+			<key>Minute</key>
+			<integer>20</integer>
+		</dict>
+		<dict>
+			<key>Hour</key>
+			<integer>4</integer>
+			<key>Minute</key>
+			<integer>20</integer>
+		</dict>
+		<dict>
+			<key>Hour</key>
+			<integer>8</integer>
+			<key>Minute</key>
+			<integer>20</integer>
+		</dict>
+		<dict>
+			<key>Hour</key>
+			<integer>12</integer>
+			<key>Minute</key>
+			<integer>20</integer>
+		</dict>
+		<dict>
+			<key>Hour</key>
+			<integer>16</integer>
+			<key>Minute</key>
+			<integer>20</integer>
+		</dict>
+		<dict>
+			<key>Hour</key>
+			<integer>20</integer>
+			<key>Minute</key>
+			<integer>20</integer>
+		</dict>
+	</array>
 	<key>RunAtLoad</key>
 	<false/>
 	<key>StandardOutPath</key>

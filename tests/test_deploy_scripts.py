@@ -30,7 +30,7 @@ def test_plist_templates_render_and_lint(tmp_path):
         assert p["Label"] == f"com.stewart2.{svc}"
         if svc == "backup":
             assert p["ProgramArguments"][:4] == ["/Users/someone/.local/bin/uv", "run", "--no-project", "/bin/bash"] and not p["RunAtLoad"]
-            assert p["StartCalendarInterval"] == {"Hour": 4, "Minute": 20}
+            assert p["StartCalendarInterval"] == [{"Hour": h, "Minute": 20} for h in range(0, 24, 4)]  # every 4 h: a dead run's raw segments reach the drive within hours (#492)
         else:
             assert p["ProgramArguments"] == ["/bin/sh", f"/Users/someone/deploy/{svc}/deploy/sp2-host.sh", svc]
             assert p["KeepAlive"] == {"SuccessfulExit": False} and p["ExitTimeOut"] == 60 and p["RunAtLoad"]
