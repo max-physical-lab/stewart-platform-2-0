@@ -1,6 +1,7 @@
 """host/tools/footprint.py: the hub's process tree's memory (phys_footprint per pid), its roles, and the ceiling's log event."""
 
 import logging
+from collections.abc import Iterator
 import subprocess
 import sys
 
@@ -133,15 +134,15 @@ def test_the_start_up_climb_before_a_full_window_is_not_growth(caplog):
 
 def test_the_limit_is_for_the_two_trees_together_and_a_sibling_that_does_not_answer_is_named(caplog):
     caplog.set_level(logging.WARNING)
-    peers = iter([{"sim": 400.0}, {"sim": 400.0}, {"sim": None}])
-    w = Watch(ceiling_mb=1000, repeat_s=1000, take=_fake([500, 700, 700]), peers=lambda: next(peers))
+    peers: Iterator[dict[str, float | None]] = iter([{"sim": 400.0}, {"sim": 400.0}, {"sim": None}])
+    w = Watch(ceiling_mb=1000, repeat_s=5, take=_fake([500, 700, 1100]), peers=lambda: next(peers))
     w.step(now=0)  # 900 together
     assert _said(caplog) == [] and w.together_mb == 900
     w.step(now=10)  # 1100 together: neither tree is over half of 1000, the sum is over
     said = _said(caplog)
     assert len(said) == 1 and "1100 MB together" in said[0].getMessage() and "this hub 700, sim 400" in said[0].getMessage()
-    w.step(now=20)  # the sibling does not answer: the sum is this tree alone,
-    assert w.together_mb == 700 and w.over_since is None  # (700 < REARM x 1000: back under)
+    w.step(now=20)  # the sibling does not answer: the sum is this tree alone (1100, over), and the line says which one was not read
+    assert w.together_mb == 1100 and "sim not read" in _said(caplog)[-1].getMessage()
 
 
 def test_a_sibling_that_is_not_reachable_reads_none_and_the_peers_are_by_name():
