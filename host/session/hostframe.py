@@ -26,6 +26,7 @@ from hw.drop import judge_table
 from host.base.rigdata import PLATFORM
 from host.link.fwcfg import const
 from host.cal import calib
+from host.machine.absent import AbsentMachine
 from host.contract import verbs
 from host.safety import boardstate, powerrules, powerview
 from host.session.leasing import LEASE_RENEW_S
@@ -176,7 +177,10 @@ def can(host, machine, kind: str, rig: str = PLATFORM, failed=None) -> dict:
 
 def next_steps(host, machine, kind: str, rig: str = PLATFORM, failed=None, lock=None) -> list[str]:
     """frame.host.power.next now: the power verbs that take, in the order back to `on` (host/safety/powerrules.py next_steps), for an agent: the one
-    builder of the frame's and of Session.report's (`lock`: the caller does not hold the tick's, the view takes it for its reads)."""
+    builder of the frame's and of Session.report's (`lock`: the caller does not hold the tick's, the view takes it for its reads). No device:
+    none, every verb is refused until the hub has opened it, which it does by itself (host/served/relink.py)."""
+    if isinstance(machine, AbsentMachine):
+        return []
     return powerrules.next_steps(powerview.view(host, machine, failed=failed, lock=lock), powerrules.Ctx(kind, rig))
 
 

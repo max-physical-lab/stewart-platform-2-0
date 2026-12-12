@@ -60,6 +60,17 @@ READY_TIMEOUT = 15.0  # link s: what Session.open waits for the machine and its 
 # The mode this session takes itself: idle (a page's `mode idle`). The ball modes are trials (host/served/realmodes.py), built by host/session/automodes.py.
 
 
+def _last_pose(boot_truth: bool) -> str:
+    """The keeper's reference file. A simulated machine that boots with its reads as truth (#346) is a new machine each time it is opened: it
+    has a file of its own, never the real machine's, emptied here, before the boot CONFIG would name the last emulator's legs as where these
+    stand (the G474 then refuses them as ambiguous, and only a camera could pick: #684)."""
+    if not boot_truth:
+        return str(paths.state_dir() / "last_pose.json")
+    path = paths.state_dir() / "last_pose.emu.json"
+    path.unlink(missing_ok=True)
+    return str(path)
+
+
 class Session:
     def __init__(
         self,
@@ -198,7 +209,7 @@ class Session:
             if (ik := s.applied.legs_ik(rig_of())) is not None:  # the identified legs, from this session's start (a later fit: the next session)
                 s.host.use_ik(ik)
             if real if continuity is None else continuity:  # (the real machine by default; emu opts in)
-                s.keeper = Keeper(machine, str(paths.state_dir() / "last_pose.json"), log)
+                s.keeper = Keeper(machine, _last_pose(boot_truth), log)
             log.add("calibration", rev=calib.rev, warnings=list(calib.warnings))
             s.runner.start()
             s._attach(camera, r)
