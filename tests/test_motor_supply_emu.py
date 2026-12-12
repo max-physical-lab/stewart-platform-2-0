@@ -18,7 +18,6 @@ import pytest
 from host.emu import world as emu_world
 from host.emu.cmachine import CMachine
 from host.link import wire
-from host.link.fwcfg import const
 from host.machine import mpwr
 from host.served.realpowerup import Powerup
 from host.served.realsession import Session
@@ -27,8 +26,8 @@ from host.session import machsel
 from tests.emufix import SCALE
 from tests.realws import enable_at_rest
 
-UP_READY = const("UP_READY")  # s the G474 writes nothing to a drive after it first said enabled (fw_cfg.h FW_UP_READY: its power-up runs on)
-UP_MAX = emu_world.UP_ENABLE[1] + UP_READY + 0.25  # s after the switch-on by which every leg has booted (the last drive's saying enabled, the wait, the boot)
+UP_MAX = 3.5  # s after the switch-on by which every leg has its origin: a literal, not the firmware's own wait (#523: FW_UP_READY grown to 3.0 passed
+# a bound derived from it). Bench 12-11: 3.12-3.23 s after the command (drives enabled to 1.04 s, FW_UP_READY 2.0 more, the boot); 3.5 leaves the margin
 
 
 def _run(m: CMachine, seconds: float, each=None) -> None:
@@ -57,9 +56,21 @@ def _waited_out(m: CMachine, since: int) -> bool:
     return asked_only and in_power_up_state and m.status().state == "booting" and m.qok == 0
 
 
-@pytest.fixture(scope="module")
+@pytest.fixture
 def machine():
+    """One machine per test (#523): a failure in one test is that test's own, not a cascade through the next ones' state."""
     return CMachine(None, seed=1)  # (booted on at pose 0: its own supply switched on through the same path, cmachine._supply_on)
+
+
+def _cycled(m: CMachine) -> int:
+    """The machine released, its supply switched off for the dwell and on again, no time run after it. Returns the frames the firmware had sent by then."""
+    m.power("release")
+    _run(m, 0.4)
+    n = len(m.world.sent)
+    m.motor_power(wire.MPWR_OFF)
+    _run(m, mpwr.DWELL_S + 0.05)
+    m.motor_power(wire.MPWR_ON)
+    return n
 
 
 def test_off_asks_no_drive_anything_and_on_boots_every_leg_with_no_host_command(machine):
@@ -102,6 +113,9 @@ def test_off_asks_no_drive_anything_and_on_boots_every_leg_with_no_host_command(
 def test_the_origins_of_a_power_up_stand_and_the_machine_enables(machine):
     """The bench of 12-11: a drive booted before its power-up ended lost its origin 1.4 s later (its count went from its raw angle to 0 under it)."""
     m = machine
+    _cycled(m)
+    _run(m, UP_MAX + 0.1)  # (its own power-up; the origins must be there by UP_MAX and then stand while the drives' power-ups end)
+    assert m.status().state == "off" and m.qok == 0b111111
     _run(m, 3.0)
     st = m.status()
     assert st.state == "off" and st.fault is None and m.qok == 0b111111  # no drive's count moved under its origin
@@ -130,6 +144,8 @@ def test_an_off_under_enabled_drives_is_taken_and_the_next_on_boots_them(machine
 
 def test_an_off_in_the_middle_of_the_power_up_ends_it(machine):
     m = machine
+    m.power("release")
+    _run(m, 0.4)
     assert m.status().state == "off"
     m.motor_power(wire.MPWR_OFF)
     _run(m, mpwr.DWELL_S + 0.05)
@@ -146,6 +162,28 @@ def test_an_off_in_the_middle_of_the_power_up_ends_it(machine):
     m.motor_power(wire.MPWR_ON)
     _run(m, UP_MAX + 0.6)
     assert m.status().state == "off" and m.qok == 0b111111
+
+
+def test_an_off_after_a_drive_said_enabled_and_before_its_power_up_ended_is_recovered_by_the_next_on(machine):
+    """#523: the supply cut when some drive has already said enabled (its power-up still runs), then on again: nothing is left half done, the
+    second power-up boots every leg as the first would have."""
+    m = machine
+    _cycled(m)
+    n = len(m.world.sent)
+    _run(m, emu_world.UP_ENABLE[1] + 0.05)
+    assert any(dv.enabled and dv.powering for dv in m.world.p.drives)  # (a drive said enabled; its power-up has not ended)
+    m.motor_power(wire.MPWR_OFF)
+    _run(m, mpwr.DWELL_S + 0.05)
+    st = m.status()
+    assert st.state == "fault" and "motor power off" in (st.fault or "")
+    assert all(dv.mute and not dv.enabled for dv in m.world.p.drives)  # (no drive finished a power-up whose supply was cut)
+    for ident, sent in _frames(m, n).items():
+        assert not ({0xF5, 0xF7} & set(sent)), (ident, sent)  # (nothing written that moves or holds a drive)
+    m.motor_power(wire.MPWR_ON)
+    _run(m, UP_MAX + 0.1)
+    st = m.status()
+    assert st.state == "off" and st.fault is None and m.qok == 0b111111 and all(d == "off" for d in st.drives)
+    assert not any(dv.enabled for dv in m.world.p.drives)
 
 
 # ---- over the real link's code: the emulator process, a Session and the hub's power-up companion ----
