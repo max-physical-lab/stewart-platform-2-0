@@ -360,6 +360,8 @@ def test_runs_list_says_outright_whether_a_run_was_tripped():
 
     got = tripped({"runs": [{"name": "a", "ended": "done"}, {"name": "b", "ended": "guard: leg 3 past its limit"}], "routines": []})
     assert [r["trip"] for r in got["runs"]] == [None, "guard: leg 3 past its limit"]
+    cut = tripped({"runs": [{"name": "c", "ended": None, "legacy": True}, {"name": "d"}]})  # (#763: no end line is not "ran to its end")
+    assert all(r["trip"].startswith("unknown") for r in cut["runs"])
 
 
 def test_a_ball_is_at_rest_under_one_mm_per_second_and_wait_takes_only_known_states():
@@ -372,3 +374,16 @@ def test_a_ball_is_at_rest_under_one_mm_per_second_and_wait_takes_only_known_sta
     assert ap.parse_args(["wait", "ball_at_rest"]).state == "ball_at_rest"
     with pytest.raises(SystemExit):  # (an unknown state is a usage error that lists the valid ones, not a wait that never ends)
         ap.parse_args(["wait", "nonsense"])
+
+
+def test_a_leg_that_was_never_read_is_named_and_the_host_is_not_blamed():
+    """#765: a silent drive read `up to None ms: the host was behind real time`."""
+    from host.client.reasons import late_reads, stale_reads
+
+    ok = {"max": 12.0, "p95": 10.0}
+    silent = {"read": {"limit_ms": 100.0, "age_ms": None, "stale_share": 1.0, "legs_ms": [ok, ok, None, ok, ok, ok]}}
+    said = stale_reads(silent) or ""
+    assert "no encoder read from leg 3 " in said and "host" not in said and "None" not in said
+    assert late_reads(silent) == said
+    unknown = stale_reads({"read": {"limit_ms": 100.0, "age_ms": None, "stale_share": 1.0}}) or ""
+    assert "no encoder read yet" in unknown and "host" not in unknown and "None" not in unknown

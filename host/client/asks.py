@@ -37,9 +37,12 @@ BUILTIN_USAGE = (
 )  # (the commands that are not hub verbs: cli.py parser)
 
 
+NO_END = "unknown: the recording holds no end (cut off, or older than the field)"
+
+
 def tripped(got: dict) -> dict:
-    """`runs list` with each run's `trip`: null when it ran to its end, else `ended`'s words (a guard trip or a fault ends a run)."""
-    return {**got, "runs": [{**r, "trip": None if r.get("ended") == "done" else r.get("ended")} for r in got.get("runs", [])]}
+    """`runs list` with each run's `trip`: null when it ran to its end, else `ended`'s words (a guard trip or a fault ends a run); no end line: `NO_END`."""
+    return {**got, "runs": [{**r, "trip": None if r.get("ended") == "done" else r.get("ended") or NO_END} for r in got.get("runs", [])]}
 
 
 def ask(c: Client, msg: dict, timeout: float) -> object:
@@ -96,7 +99,7 @@ def help_with_generators(sp: argparse.ArgumentParser) -> None:
 
 RUN_NOTE = (
     "the recording's sample arrays are left out (`--out FILE` writes the whole document). meta.ended = `done`: it ran to its end; anything else is why it stopped "
-    "(a guard trip or fault says so there, and in meta.events, the session's event log lines it kept; both empty/done = nothing tripped). meta.tracking = its score (host/base/tracking.py; read.legs_ms[i] is leg i+1's own read age: the leg whose max equals read.age_ms.max had the oldest read, at read.age_ms.at_s); "
+    "(a guard trip or fault says so there, and in meta.events, the session's event log lines it kept; both empty/done = nothing tripped; no meta.ended at all: how it ended is unknown, the recording was cut off or is older than the field). meta.tracking = its score (host/base/tracking.py; read.legs_ms[i] is leg i+1's own read age, null = never read: the leg with the largest max had the oldest read; read.age_ms counts only the samples where all six had been read, at_s = when its max was); "
     "meta.loop = the 800 Hz loop: overruns = ticks that started over a period late, late_by = what held the tick before, lock (a command or plan held it), work (its own computing) or wake (the OS did not run it in time); skipped = ticks never run"
 )
 
