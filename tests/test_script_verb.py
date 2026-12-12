@@ -53,7 +53,7 @@ def test_a_platform_script_runs_a_saved_routine_recorded_and_names_nothing_else(
     cmd = routine_cmd(record="r1")
     realcmd.script(live, 3, cmd)
     assert seen == [(3, cmd["routine"], "r1")]
-    with pytest.raises(ValueError, match="saved routine"):
+    with pytest.raises(ValueError, match=r"saved routine.*`run --routine sway`"):
         realcmd.script(live, 3, {"type": "script", "name": "sway"})  # (a name that is not a routine is not a platform script)
     with pytest.raises(ValueError, match="saved routine"):
         realcmd.script(live, 3, {"type": "script"})  # (neither a name nor a routine)

@@ -1,7 +1,7 @@
 """The slip sentinel: the plate IMU's gravity against the encoders' reads, at rest, all the time (layer 1 of the slip pipeline; detect only).
 
 A slip leaves the plate where it was and the encoders reading wrong on some legs, so the vertical the FK of the reads gives parts from the
-vertical the IMU feels: the tilt residual. At rest it is 0.33° median, 0.88° at worst (370 holds, host/calrun/slipsolve.py CLEAN_DEG); a 5° slip
+vertical the IMU feels: the tilt residual. At rest it stays under CLEAN_DEG (host/calrun/slipsolve.py: the measured floor of the holds); a 5° slip
 of one leg is 2.2° with the plate level (≥1.7°) and falls as the plate tilts, because the tolerance grows with the tilt (`Obs.weight`): 1.4° at 5°,
 0.8° at 10°, 0.6° at 15°, 0.4° at 20°. The smallest single-leg slip over CLEAN_DEG is about 2.3° level, 6° at 10° of tilt, 9° at 15°, 12° at 20°
 (the task space is ±15°); a whole crank turn (22.5°) shows at every tilt it reaches. A hold counts when it is over CLEAN_DEG; K holds in a row are a `slip` (a blip, one gravity window disturbed, is only

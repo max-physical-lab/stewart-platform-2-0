@@ -46,10 +46,15 @@ def arrived(mm, deg):
     return (mm <= MOVE_TOL_MM) & (deg <= MOVE_TOL_DEG)
 
 
+def _when_max(x: np.ndarray, at: np.ndarray) -> float:
+    """When the largest of `x` was: `at` (the samples' times, s) at its argmax."""
+    return round(float(at[int(x.argmax())]), 3)
+
+
 def _stat(x: np.ndarray, at: np.ndarray | None = None) -> dict:
     """{max, rms} of `x`; with `at` (the samples' times from the window's start, s), `at_s`: when the largest was."""
     out = {"max": round(float(x.max()), 3), "rms": round(float(np.sqrt((x**2).mean())), 3)}
-    return out if at is None else {**out, "at_s": round(float(at[int(x.argmax())]), 3)}
+    return out if at is None else {**out, "at_s": _when_max(x, at)}
 
 
 def _arrival(ts: np.ndarray, p: np.ndarray, target, lo: float, planned_s: float | None) -> dict:
@@ -90,7 +95,7 @@ def _read(age: np.ndarray, fresh_s: float, cranks: tuple[np.ndarray, np.ndarray]
             {
                 "max": round(float(known.max()) * 1000, 1),
                 "p95": round(float(np.percentile(known, 95)) * 1000, 1),
-                "at_s": round(float(at[np.isfinite(age)][known.argmax()]), 3),  # (when the oldest read was, s from the window's start)
+                "at_s": _when_max(known, at[np.isfinite(age)]),  # (when the oldest read was, s from the window's start)
             }
             if len(known)
             else None

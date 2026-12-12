@@ -34,7 +34,7 @@ from host.cal.calstore import CalStore, Conflict
 # the step list is host/cal/bringup_steps.py (the one definition); STEPS is its id tuple under the name the callers know
 from host.cal.bringup_steps import DEPENDS, PRODUCES, STEP_IDS as STEPS
 from host.link.calmodel import CALIB_VERSION
-from host.link.calmodel import CalibrationError, validate
+from host.link.calmodel import FIELDS, CalibrationError, validate
 
 
 @dataclass
@@ -134,10 +134,10 @@ def derive_host(d: dict, sections: dict) -> str | None:
         _measured(d, "turns")
     if "zero" in sections:
         _measured(d, "zero")
-    if not all(k in d for k in ("legmap", "sign", "turns", "zero")):
+    if not all(k in d for k in FIELDS):
         return None
     try:
-        validate({k: d[k] for k in ("version", "legmap", "sign", "turns", "zero")})
+        validate({k: d[k] for k in ("version", *FIELDS)})
     except CalibrationError as e:
         return str(e)
     return None

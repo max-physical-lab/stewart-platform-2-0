@@ -111,3 +111,11 @@ def test_the_oldest_read_says_when_it_was():
     pose = [[0] * 6] * 4
     s = tracking.score(t, pose, pose, age=[0.01, 0.2, np.nan, 0.05], fresh_s=0.1)
     assert s["read"]["age_ms"]["max"] == 200.0 and s["read"]["age_ms"]["at_s"] == 0.1  # (a NaN sample, a leg not read yet, is not the oldest)
+
+
+def test_the_oldest_reads_time_is_from_the_windows_start_and_skips_reads_not_there_yet():
+    """f77c13814: `at_s` is s from the window's start (not the host clock), and a NaN age before the oldest does not shift which sample is named."""
+    t = [50.0, 50.1, 50.2, 50.3]
+    pose = [[0] * 6] * 4
+    s = tracking.score(t, pose, pose, age=[np.nan, 0.01, 0.2, 0.05], fresh_s=0.1)
+    assert s["read"]["age_ms"]["max"] == 200.0 and s["read"]["age_ms"]["at_s"] == 0.2

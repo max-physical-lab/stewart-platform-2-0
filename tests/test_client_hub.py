@@ -464,3 +464,13 @@ def test_a_stop_waits_for_the_frame_that_names_the_way_on():
     w = Waiting()
     Client.power(cast(Client, w), "stop")
     assert w.sent == [{"type": "power", "action": "stop"}] and w.waited
+
+
+def test_watch_prints_digests_that_name_the_home_the_hub_told(fake, capsys, monkeypatch):
+    """cli watch: each line is the digest read against the hub's own home (97e576c72), as `status` and a command's state say."""
+    monkeypatch.setattr(cli.time, "sleep", lambda s: None)
+    monkeypatch.setattr(fake, "hello", lambda self: {"machine": "emu", "build": "0123456789abcdef", "rig": "platform", "home": [1.0, 2.0, 3.0, 0, 0, 0]})
+    capsys.readouterr()
+    cli.main(["watch", "0.01"])
+    line = json.loads(capsys.readouterr().out.splitlines()[0])
+    assert line["home"] == [1.0, 2.0, 3.0, 0, 0, 0]

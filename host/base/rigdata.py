@@ -32,7 +32,7 @@ MOVE_PEAK_MAX = 15.0  # deg/s: chosen, no derivation
 PLATFORM, CRANK = (
     "platform",
     "crank-level",
-)  # the two rigs a machine is served as (the one definition; host/contract/verbs.py, host/safety/powerrules.py re-read it)
+)  # the two rigs a machine is served as (the one definition: every module imports it from here)
 MOVE_SPEED = {PLATFORM: 0.6, CRANK: 7.0 / MOVE_PEAK_MAX}
 # A way home (a script's, a Balance trial's) is a move too: its share of the fastest move. 0.25: the user's, 2026-12-07 (0.5, then 0.4, felt abrupt on the real machine).
 WAY_SPEED = 0.25

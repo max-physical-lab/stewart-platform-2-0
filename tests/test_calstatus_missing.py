@@ -52,3 +52,10 @@ def test_status_blocks_nothing_when_complete(monkeypatch) -> None:
     out = calreads.status()
     assert out["missing"] == []
     assert out["blocks"] == []
+
+
+def test_a_part_that_is_present_but_empty_is_not_missing() -> None:
+    """`missing` asks presence only (the file's validation judges content): an empty list, or a zero, is there."""
+    doc = full()
+    doc["sign"], doc["turns"] = [], 0
+    assert calreads.missing(doc) == []

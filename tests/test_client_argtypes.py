@@ -90,3 +90,8 @@ def test_a_json_argument_is_given_in_place_or_in_a_file(tmp_path):
         argtypes.json_arg("{amp:")
     with pytest.raises(argparse.ArgumentTypeError, match="no.json"):
         argtypes.json_arg(str(tmp_path / "no.json"))
+
+
+def test_a_json_list_is_given_in_place_too():
+    """b62ef2322: a value that starts with [ is JSON in place (a list argument), not a file name."""
+    assert argtypes.json_arg("[1, 2]") == [1, 2] and argtypes.json_arg(" []") == []
