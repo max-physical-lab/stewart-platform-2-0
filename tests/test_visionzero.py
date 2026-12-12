@@ -4,12 +4,15 @@ The stills and the re-zero are faked (no camera, no machine here)."""
 
 from types import SimpleNamespace
 
+import itertools
 import threading
 
+import numpy as np
 import pytest
 
 from host.calrun import trusted
 from host.camera import visionzero
+from host.served import realturn
 from host.cal.skiprule import LIMIT
 from tests.livestub import session_stub
 
@@ -41,7 +44,11 @@ class Fake:
     def __init__(self, rows, calib_path):
         self.rows, self.steps, self.recorded = list(rows), [], []
         # (the session's own calibration file, as realsession names it: the camera model reads it; nothing is written to it)
-        session = session_stub(calib=SimpleNamespace(rev=7), calib_path=str(calib_path), geom=None)
+        self.reads = [np.zeros(6)]  # the looks' reads in turn (the last one stays): all finite, no leg waits
+        machine = SimpleNamespace(status=lambda: SimpleNamespace(q=self.reads.pop(0) if len(self.reads) > 1 else self.reads[0]))
+        now = itertools.count()
+        clock = SimpleNamespace(now=lambda: float(next(now)), sleep=lambda s: None)  # (each look of the clock is 1 s on)
+        session = session_stub(calib=SimpleNamespace(rev=7), calib_path=str(calib_path), geom=None, turns=realturn.Turns(), machine=machine, clock=clock)
         session.runner.lock = OwnLock()
         self.live = SimpleNamespace(session=session, stops=None)  # (no Stop admission: no Stop can void it)
 
@@ -100,3 +107,26 @@ def test_disagreeing_stills_or_none_trusted_apply_nothing(monkeypatch, tmp_path)
     assert not r["ok"] and "no trusted still" in r["msg"]
     r = visionzero.calibrate(Fake([_row((0.1,) * 6), _row((0.1,) * 6)], calib))
     assert r["ok"] and r["legs"] == [] and str(LIMIT) in r["msg"]
+
+
+def test_it_lets_a_slipped_leg_be_read_waits_for_it_then_confirms_it(monkeypatch, tmp_path):
+    """A leg the camera disagrees with (a slipped gear) has no read until it is relabelled, and a still needs every read: the job allows the
+    relabel (Turns.rezeroing) while it waits, and confirms the legs its verify still agrees with."""
+    monkeypatch.setattr(visionzero.calwrites, "zero_from_truth", lambda *a, **k: {"rev": 8, "turns": {}})
+    off = (0.1, -9.7, 0.0, 0.3, 0.2, -0.1)
+    vc = Fake([_row(off), _row(off), _row((0.1,) * 6)], tmp_path / "calib.json")
+    turns, seen = vc.live.session.turns, []
+    turns.unconfirmed[1] = "leg 1: slipped"
+    unread = np.array([0.0, np.nan, 0.0, 0.0, 0.0, 0.0])
+    vc.reads = [unread, unread, np.zeros(6)]
+    vc.step = lambda step, k, n: seen.append(turns.rezeroing)
+    r = visionzero.calibrate(vc)
+    assert r["ok"] and seen and all(seen) and not turns.rezeroing and 1 in turns.verified and not turns.unconfirmed
+
+
+def test_a_leg_that_never_reads_refuses_the_job_naming_why(tmp_path):
+    vc = Fake([], tmp_path / "calib.json")
+    vc.reads = [np.array([0.0, np.nan, 0.0, 0.0, 0.0, 0.0])]
+    vc.live.session.turns.refused[1] = "leg 1: no fresh trusted camera pose"
+    r = visionzero.calibrate(vc)
+    assert not r["ok"] and "[1]" in r["msg"] and "no fresh trusted camera pose" in r["msg"] and not vc.live.session.turns.rezeroing

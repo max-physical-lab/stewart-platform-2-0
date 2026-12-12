@@ -71,13 +71,18 @@ class Turns:
         self.seen: tuple = ()
         self.gone: set[int] = set()  # the legs that gave no read at a look of this wait: a read again is checked against the camera (settle)
         self.unconfirmed: dict[int, str] = {}  # a read-again leg with no camera angle yet: kept (and said) until a fresh pose or a landing confirms it
+        self.slipped: dict[int, str] = {}  # a leg relabelled off the camera (turnres.Pick.slip): unconfirmed once it reads, until a re-zero
+        self.rezeroing = False  # a camera re-zero is under way (host/camera/visionzero.py): a disagreeing leg may be relabelled (turnres.pick)
 
     def confirm(self, legs) -> list[int]:
-        """A landing zero at home (host/calrun/calwrites.py platform_zero, at its publish): the reads of these unconfirmed legs are the plate's, so
-        they are verified and the wait ends for them. Returns the legs confirmed (none: the legs were not unconfirmed)."""
-        done = [leg for leg in sorted(legs) if leg in self.unconfirmed]
+        """A re-zero of what these legs read (a landing zero at home: host/calrun/calwrites.py platform_zero, at its publish; a camera re-zero:
+        host/camera/visionzero.py): their reads are the plate's, so they are verified and the wait ends for them. Returns the legs confirmed
+        (none: the legs were neither unconfirmed nor refused)."""
+        done = [leg for leg in sorted(legs) if leg in self.unconfirmed or leg in self.bad or leg in self.slipped]
         for leg in done:
-            del self.unconfirmed[leg]
+            self.unconfirmed.pop(leg, None)
+            self.bad.pop(leg, None)
+            self.slipped.pop(leg, None)
             self.verified.add(leg)
         return done
 
@@ -161,8 +166,26 @@ def decide(s, turns: Turns, delta: dict[int, float], legs: list[int], now: float
         if now - turns.attempts.get(leg, -math.inf) < turnres.RETRY_S:
             continue
         crank = None if cam is None or not math.isfinite(cam[leg]) else float(cam[leg])
-        out.append(turnres.pick(leg, basis(s, turns, leg), delta.get(leg), crank))
+        out.append(turnres.pick(leg, basis(s, turns, leg), delta.get(leg), crank, turns.rezeroing))
     return out
+
+
+def _gave(turns: Turns, took: list[tuple[int, float]], slips: dict[int, str]) -> None:
+    """The q_refs the G474 took: what each leg's read is checked against, and which were given off the camera (`slips`: leg -> why)."""
+    for leg, q in took:
+        turns.applied[leg] = turns.expect[leg] = q
+        turns.slipped.pop(leg, None)
+        if leg in slips:
+            turns.slipped[leg] = slips[leg]
+
+
+def _say_refused(turns: Turns, picks: list[Pick], refused: dict[int, str]) -> None:
+    """Each asked leg's refusal as of this attempt: kept while it stands, dropped once the leg's q_ref was taken."""
+    for p in picks:
+        if p.leg in refused:
+            turns.refused[p.leg] = refused[p.leg]
+        else:
+            turns.refused.pop(p.leg, None)
 
 
 def send(s, turns: Turns, picks: list[Pick], now: float) -> list[int]:
@@ -177,16 +200,10 @@ def send(s, turns: Turns, picks: list[Pick], now: float) -> list[int]:
             refused.update({leg: f"leg {leg}: the G474 refused its q_ref ({e})" for leg, _ in took})  # refused and paced: the next try waits RETRY_S
             took = []
         else:
-            for leg, q in took:
-                turns.applied[leg] = q
-                turns.expect[leg] = q
+            _gave(turns, took, {p.leg: p.why for p in picks if p.slip is not None})
     for leg in [leg for leg, _ in took] + list(refused):
         turns.attempts[leg] = now
-    for p in picks:
-        if p.leg in refused:
-            turns.refused[p.leg] = refused[p.leg]
-        else:
-            turns.refused.pop(p.leg, None)
+    _say_refused(turns, picks, refused)
     return [leg for leg, _ in took]
 
 
@@ -209,6 +226,12 @@ def settle(s, turns: Turns, st) -> None:
     need = _to_check(turns, st)
     cam = camera_crank(s) if any(leg not in turns.applied for leg in need) else None
     for leg in need:
+        if leg in turns.slipped:  # read on the encoder's turn, off the camera: only a re-zero (Turns.confirm) settles it
+            turns.applied.pop(leg, None)
+            turns.expect.pop(leg, None)
+            turns.attempts.pop(leg, None)
+            turns.unconfirmed[leg] = turns.slipped[leg]
+            continue
         ref = _reference(turns, leg, cam)
         if ref is None:
             if _gated(s):

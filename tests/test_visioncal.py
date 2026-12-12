@@ -11,6 +11,7 @@ import numpy as np
 import pytest
 
 from host.base import stopthread
+from host.served import realturn
 from host.calrun import zerocheck
 from host.camera import visioncal, visiondelay, visionwork, visionzero
 from host.cal.calstore import CalStore
@@ -309,7 +310,9 @@ def test_a_stop_during_the_stills_writes_no_re_zero(store, tmp_path, monkeypatch
     monkeypatch.setattr(visionzero, "trusted_still", lambda vc, label: dict(still))
     zeros = []
     monkeypatch.setattr(visionzero.calwrites, "zero_from_truth", lambda *a, **k: zeros.append(a))
-    live = SimpleNamespace(session=SimpleNamespace(calib=SimpleNamespace(rev=1)), stops=None)  # (no Stop admission)
+    machine = SimpleNamespace(status=lambda: SimpleNamespace(q=[0.0] * 6))  # (every leg reads: no wait before the stills)
+    session = SimpleNamespace(calib=SimpleNamespace(rev=1), turns=realturn.Turns(), machine=machine, clock=SimpleNamespace(now=lambda: 0.0))
+    live = SimpleNamespace(session=session, stops=None)  # (no Stop admission)
     vc = VisionCal(live, {}, store_path=str(store), log_dir=tmp_path, worker=Judge())
     assert vc.stop() is True  # (the thread never ran: the stop flag is set)
     out = visionzero.calibrate(vc)

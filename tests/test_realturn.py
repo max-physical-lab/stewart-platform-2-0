@@ -61,6 +61,17 @@ def test_settle_refuses_a_relabel_that_disagrees_with_its_camera():
     assert "+2.00°" in t.bad[2]  # the disagreement, in degrees, as the session says it
 
 
+def test_a_slipped_relabel_reads_unconfirmed_until_a_re_zero_confirms_it():
+    t = Turns()
+    s, _ = _session()
+    took = realturn.send(s, t, [Pick(2, 0.5, "leg 2: the gear slipped, or the camera", slip=0.1)], now=1.0)
+    assert took == [2]
+    for _ in range(2):  # (it stays unconfirmed at every look: it is never verified against the angle it was given)
+        realturn.settle(s, t, SimpleNamespace(q=[0.0, 0.0, 0.5, 0.0, 0.0, 0.0]))
+        assert 2 in t.unconfirmed and 2 not in t.verified and 2 not in t.bad
+    assert t.confirm(range(6)) == [2] and t.verified == {2} and not t.unconfirmed and not t.slipped
+
+
 def test_settle_leaves_a_leg_still_silent_as_it_was():
     t = Turns()
     t.applied, t.expect = {1: 0.5}, {1: 0.5}

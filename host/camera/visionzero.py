@@ -31,6 +31,7 @@ from host.cal import calhist
 from host.calrun.calreads import store
 
 AGREE = AGREE_DEG  # deg: two stills' errors differ by more than 4 sd of a difference (0.9°): the board or plate moved (camnoise.AGREE_DEG)
+READS_WAIT = 30.0  # s: a waiting session's looks relabel, reboot and read a leg within a few retry periods (turnres.RETRY_S)
 
 
 def calibrate(vc, issuer: tuple = (None, None), epoch: int | None = None) -> dict:
@@ -45,6 +46,26 @@ def calibrate(vc, issuer: tuple = (None, None), epoch: int | None = None) -> dic
 
 def _run(vc, issuer: tuple, epoch: int | None = None) -> dict:
     s = vc.live.session
+    s.turns.rezeroing = True  # (a leg the camera disagrees with, a slipped gear, may be read on its encoder's turn: this job re-zeros it)
+    try:
+        _wait_reads(vc, s, epoch)
+        return _rezero(vc, s, issuer, epoch)
+    finally:
+        s.turns.rezeroing = False
+
+
+def _wait_reads(vc, s, epoch: int | None) -> None:
+    """Every leg read, which a still needs: a waiting session's legs are relabelled and rebooted by its own looks (host/served/realturn.py)."""
+    end = s.clock.now() + READS_WAIT
+    while not np.isfinite(q := np.asarray(s.machine.status().q, float)).all():
+        _voided(vc, epoch)
+        if s.clock.now() > end:
+            why = "; ".join(s.turns.refused.values()) or "no drive answers, or the camera gives no pose (cal vision-live --on)"
+            raise ValueError(f"legs {np.flatnonzero(~np.isfinite(q)).tolist()} still have no read after {READS_WAIT:g} s: {why}")
+        s.clock.sleep(0.2)
+
+
+def _rezero(vc, s, issuer: tuple, epoch: int | None) -> dict:
     rev = s.calib.rev
     a = trusted_still(vc, "still 1 of 2")
     _voided(vc, epoch)  # (a Stop during the first still: the job ends here, nothing is written)
@@ -59,6 +80,7 @@ def _run(vc, issuer: tuple, epoch: int | None = None) -> dict:
     legs = [i for i in range(6) if abs(e[i]) >= LIMIT]
     before = [round(float(x), 3) for x in e]
     if not legs:
+        s.turns.confirm(range(6))  # (the camera agrees with every read)
         return {"ok": True, "msg": f"every leg within {LIMIT}°: nothing to calibrate", "legs": [], "before": before}
     truth = (np.asarray(a["read_deg"]) + np.asarray(b["read_deg"])) / 2 + e  # (model crank deg: the calibrated read plus its error)
     if vc.stopping():  # a stop that came during the stills: the re-zero is not written
@@ -81,6 +103,7 @@ def _run(vc, issuer: tuple, epoch: int | None = None) -> dict:
     )
     after = trusted_still(vc, "verify")
     off = [i for i in range(6) if abs(after["e_deg"][i]) >= LIMIT]
+    s.turns.confirm([i for i in range(6) if i not in off])  # (the legs the verify still agrees with: any turn doubt the wait holds ends)
     words = f"re-zeroed legs {legs} (rev {out['rev']}, turns {out['turns']})"
     return {
         "ok": not off,

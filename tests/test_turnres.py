@@ -93,3 +93,14 @@ def test_a_refusal_is_not_accepted_and_carries_its_reason():
 def test_the_margin_is_stated_in_degrees_for_the_message():
     p = pick(1, reference=0.20, delta=0.0, camera=0.20 + math.radians(2.0))
     assert not p.accepted and f"{AGREE_DEG:.2f}°" in p.why
+
+
+@pytest.mark.parametrize("off_deg", [6.0, -10.0])
+def test_under_a_re_zero_a_slipped_leg_is_read_on_the_encoders_turn_nearest_the_camera_never_on_the_camera(off_deg):
+    """A gear that slipped leaves the camera and the encoder apart for good (REAL 12-12: ±10° after the plate slumped unpowered). Only a camera
+    re-zero may read such a leg: on the encoder's own turn nearest the camera (the G474 accepts that reference), flagged as a slip."""
+    residue = 0.10
+    camera = residue + 2 * TURN + math.radians(off_deg)
+    assert not pick(1, reference=0.20, delta=residue - 0.20, camera=camera).accepted
+    p = pick(1, reference=0.20, delta=residue - 0.20, camera=camera, rezeroing=True)
+    assert p.q_ref == pytest.approx(residue + 2 * TURN) and p.slip == pytest.approx(math.radians(off_deg))

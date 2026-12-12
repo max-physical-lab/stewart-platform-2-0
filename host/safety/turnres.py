@@ -53,25 +53,30 @@ RETRY_S = 2 * const("MISSES") * const("NO_REPLY")  # link s between two attempts
 @dataclass(frozen=True)
 class Pick:
     """One leg's decision: `q_ref` (G474 frame, rad) the CONFIG names for it when accepted, else None with `why` (said once per reason). `z`: the
-    confidence, the camera's agreement with the residue's turn in sd of their difference (nan where no agreement was measured)."""
+    confidence, the camera's agreement with the residue's turn in sd of their difference (nan where no agreement was measured). `slip`: camera −
+    encoder (rad) past AGREE; q_ref is then the encoder's own turn nearest the camera, so the leg reads, but its angle is not trusted (the
+    gear slipped, or the camera is wrong: realturn holds the leg unconfirmed until a re-zero from the camera)."""
 
     leg: int
     q_ref: float | None
     why: str = ""
     z: float = math.nan
+    slip: float | None = None
 
     @property
     def accepted(self) -> bool:
         return self.q_ref is not None
 
 
-def pick(leg: int, reference: float | None, delta: float | None, camera: float | None) -> Pick:
+def pick(leg: int, reference: float | None, delta: float | None, camera: float | None, rezeroing: bool = False) -> Pick:
     """The q_ref for `leg`, or a refusal. All angles in the G474 frame (crank rad, the encoder's, whole turns included).
 
     reference: the angle the G474's refusal was measured from (the host's last CONFIG q_ref for the leg, else its pre-silence angle from the
                last-pose file); None when the host has neither.
     delta:     the G474's Δ for the leg (its HEALTH tail's ambiguity, realturn.named_legs), rad; None when the G474 does not name the leg.
     camera:    the camera's crank for the leg (the one IK of the camera's pose, minus the zero error), rad; None when no fresh trusted pose.
+    rezeroing: a camera re-zero is under way (host/camera/visionzero.py): a leg the camera disagrees with is read on the encoder's own turn
+               nearest the camera (Pick.slip), since the re-zero replaces its zero anyway. Never otherwise: a turn is not guessed.
     """
     if delta is None:
         return Pick(leg, None, f"leg {leg}: not named ambiguous by the G474 (its HEALTH tail): its residue is not known, not guessed")
@@ -80,10 +85,13 @@ def pick(leg: int, reference: float | None, delta: float | None, camera: float |
     if camera is None:
         return Pick(leg, None, f"leg {leg}: no fresh trusted camera pose")
     residue = reference + delta  # the encoder's residue, placed at its nearest whole turn to the reference (the G474's own candidate)
-    _, gap = whole_turn(residue, camera, TURN)  # the camera's distance to the residue's nearest whole turn (host/safety/continuity.py)
+    k, gap = whole_turn(residue, camera, TURN)  # the camera's distance to the residue's nearest whole turn (host/safety/continuity.py)
     z = abs(gap) / AGREE_SD
-    if abs(gap) > AGREE:
-        return Pick(leg, None, f"leg {leg}: camera and encoder disagree by {math.degrees(gap):+.2f}° (> {AGREE_DEG:.2f}°): not relabelled", z)
-    if abs(camera) > QREF_MAX:
-        return Pick(leg, None, f"leg {leg}: camera crank {math.degrees(camera):.1f}° is beyond what a CONFIG can name", z)
-    return Pick(leg, camera, "", z)
+    off = abs(gap) > AGREE
+    why = f"leg {leg}: camera and encoder disagree by {math.degrees(gap):+.2f}° (> {AGREE_DEG:.2f}°)" if off else ""
+    if off and not rezeroing:
+        return Pick(leg, None, f"{why}: not relabelled (cal vision-apply re-zeros from the camera: after a gear slip)", z)
+    q_ref = residue + k * TURN if off else camera
+    if abs(q_ref) > QREF_MAX:
+        return Pick(leg, None, f"leg {leg}: camera crank {math.degrees(q_ref):.1f}° is beyond what a CONFIG can name", z)
+    return Pick(leg, q_ref, why, z, gap if off else None)
