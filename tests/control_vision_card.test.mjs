@@ -9,6 +9,7 @@ import { install } from './dom.mjs';
 import './control_rows.mjs';
 import { noAsk } from './wire_ask.mjs';
 
+process.env.TZ = 'Asia/Taipei'; // the record's clock times (toLocaleTimeString) are this zone's: a node in UTC read 8 h off (#754)
 install();
 globalThis.ResizeObserver ??= class { observe() {} unobserve() {} disconnect() {} };
 globalThis.requestAnimationFrame ??= () => 0;
