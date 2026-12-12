@@ -159,13 +159,23 @@ if __name__ == "__main__":
         if len(rest) > (1 if cmd == "space" else 0) or any(a.startswith("-") for a in rest) or (budget and cmd != "space"):
             sys.exit(__doc__)
         if cmd == "clearance":
-            from .cleartables import build
-            from .clearstamp import ROOT as ROOT_CLEAR, clearance_terms
+            from source import kept
 
-            r = build(n or workers(), CLEAR)
+            from .cleartables import FILE, build, signature
+            from .clearstamp import ROOT as ROOT_CLEAR, clearance_terms
+            from .scene import ASSETS, load_scene
+
+            def made() -> str:
+                scene = load_scene()
+                return signature(scene.rig, scene.catalog, CLEAR)
+
+            r: dict = {}
+            copied = kept.make("clearance.npz", [ASSETS / FILE], made, lambda: r.update(build(n or workers(), CLEAR)))
             # the tables' record, built or kept: the freshness judge refuses them when their code changes (#216)
             provenance.record("clearance.npz", "space clearance", "npm run clearance", [ROOT_CLEAR], [], clearance_terms(CLEAR))
-            if r.get("skipped"):
+            if copied:
+                pass  # (kept.make said where from)
+            elif r.get("skipped"):
                 print(f"{r['tables']} tables up to date in {r['path']} (their inputs unchanged; delete it to remake them)")
             else:
                 print(f"{r['tables']} tables, {r['nodes']} nodes, {r['queries']} queries in {r['seconds']:.0f} s")

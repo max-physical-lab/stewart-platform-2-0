@@ -10,7 +10,7 @@ from core import durable
 from hw.ball import BALLS
 from host.machine.balllag import OUT, PROTOCOL, lag_terms
 from host.machine.timing import FILES
-from source import provenance
+from source import kept, provenance
 
 
 def measure() -> dict:
@@ -20,9 +20,19 @@ def measure() -> dict:
     return {b: fit_lag(b, **PROTOCOL)["tau"] for b in sorted(BALLS)}
 
 
-def main() -> None:
+def signature() -> list:
+    """What the fit's result is a function of: its terms, its input files, and its code (not a term of the judge's, but a deploy
+    fits again when it moves: source/assetsfresh.py lag_code_moved)."""
+    return [lag_terms(), provenance.digests(FILES), provenance.code(["host/session/balllag.py"])]
+
+
+def build() -> None:
     lags = measure()
     durable.replace_file(OUT, json.dumps(lags, indent=1, sort_keys=True).encode() + b"\n", fullsync=False)  # a product: `npm run lag` regenerates it
+
+
+def main() -> None:
+    kept.make("ball_lag.json", [OUT], signature, build)
     provenance.record("ball_lag.json", "host.session.balllag", "npm run lag", ["host/session/balllag.py"], FILES, lag_terms())
 
 

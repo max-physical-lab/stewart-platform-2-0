@@ -36,19 +36,13 @@ twin/materials.json: their hashes) — a change to any
 makes the stored one stale; the code that measured it is recorded in
 provenance JSON (generated in web/assets/) (source/provenance.py).
 
-One signature is measured once per machine (#737: each checkout otherwise spends 6-18 min on the same file): the result is kept in
-~/.cache/sp2-delivery (SP2_DELIVERY_CACHE) under the judge's terms, the measuring code and the float platform; `-o` elsewhere
-measures without the cache."""
+One signature of `timing()` is measured once per machine and copied by every other checkout (source/kept.py); `-o` elsewhere always
+measures."""
 
 from __future__ import annotations
 
 import argparse
-import fcntl
-import hashlib
 import json
-import os
-import sys
-import time
 from contextlib import contextmanager
 from pathlib import Path
 
@@ -60,8 +54,7 @@ from plant.plant import Plant
 from hw.drive import REPLY_LATE
 from hw.servo import load
 from source.terms import MACRO_DEFAULT
-from source import float_env, provenance
-from source.closure import code_fingerprint, imports
+from source import kept, provenance
 from space.cores import workers
 
 from host.emu.cmachine import CMachine
@@ -70,7 +63,7 @@ from host.link import usb
 from host.machine.machine import machine_clocks
 from host.session.runner import Runner
 from host.machine.machine import FW_TICK
-from host.machine.timing import DELIVERY, FILES, OUT, PHASES, RATE_INT, REST, SECONDS, SEEDS, SKIP, WINDOW, timing
+from host.machine.timing import FILES, OUT, PHASES, RATE_INT, REST, SECONDS, SEEDS, SKIP, WINDOW, timing
 
 STEADY = (REPLY_LATE[0], 0.0)  # the drives' reply timing without its rare late tails (left out: above)
 
@@ -154,35 +147,6 @@ def measure(n: int = 1) -> dict:
     }
 
 
-def signature() -> str:
-    """Everything the result is a function of: the judge's terms, the code that measures, the float platform."""
-    of = [timing(), code_fingerprint(sorted(imports([DELIVERY]))), float_env.key()]
-    return hashlib.sha256(json.dumps(of, sort_keys=True).encode()).hexdigest()
-
-
-def measured_once(n: int) -> dict:
-    """measure(n), or what this machine already measured for this signature; a second caller meanwhile waits for the first."""
-    cache = Path(os.environ.get("SP2_DELIVERY_CACHE") or Path.home() / ".cache/sp2-delivery")
-    cache.mkdir(parents=True, exist_ok=True)
-    key = signature()
-    kept = cache / f"{key}.json"
-    with open(cache / f"{key}.lock", "w") as lock:
-        while True:
-            try:
-                fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-                break
-            except BlockingIOError:  # (said each time: tools/stages.py kills a stage that is silent and idle)
-                print("delivery: another process is measuring this signature; waiting", file=sys.stderr, flush=True)
-                time.sleep(30)
-        if kept.exists():
-            print(f"delivery: the same signature was measured before: {kept}", file=sys.stderr)
-            return json.loads(kept.read_text())
-        js = measure(n)
-        if signature() == key:  # (nothing it reads changed while it ran)
-            durable.replace_file(kept, json.dumps(js).encode(), fullsync=False)
-    return js
-
-
 def main() -> None:
     ap = argparse.ArgumentParser(description=(__doc__ or "").split("\n\n")[0])
     ap.add_argument("-j", "--workers", type=int, default=None, help="default: space/cores.py")
@@ -191,8 +155,15 @@ def main() -> None:
     if a.workers is not None and a.workers < 1:
         ap.error("--workers: at least 1")
     n = a.workers or workers()
-    js = measured_once(n) if a.out == OUT else measure(n)
-    durable.replace_file(a.out, json.dumps(js, indent=1).encode(), fullsync=False)  # a product: `npm run delivery` regenerates it
+
+    def build() -> None:
+        durable.replace_file(a.out, json.dumps(measure(n), indent=1).encode(), fullsync=False)  # a product: `npm run delivery` regenerates it
+
+    if a.out != OUT:
+        build()
+    else:
+        kept.make("delivery.json", [OUT], timing, build)
+    js = json.loads(a.out.read_bytes())
     if a.out == OUT:  # the asset: who measured it
         provenance.record("delivery.json", "host.session.delivery", "npm run delivery", ["host/session/delivery.py"], FILES, js["timing"])
     print(json.dumps(js, indent=1))
