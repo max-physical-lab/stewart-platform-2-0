@@ -1,10 +1,26 @@
 #!/bin/sh
 # Installed by `npm ci` (package.json "prepare": core.hooksPath = tools/hooks). A push to origin's main goes only if `jobdesk lint` passed on
-# exactly the tree being pushed (#712: two red pushes in one night, an exit code hidden by `| tail` and one never read).
+# the tree being pushed, or on the commit it is a clean replay of (#712: two red pushes in one night, an exit code hidden by `| tail` and
+# one never read).
 # Bypass, written to <git common dir>/push-unlinted.log:  SP2_PUSH_UNLINTED="<why>" git push ...
 [ "$1" = origin ] || exit 0  # (tools/felix-run.sh pushes its snapshots to host:path, not to a named remote)
 zero=0000000000000000000000000000000000000000
-while read -r _ sha ref _; do
+
+# A linted commit of this checkout whose change the push replays unchanged onto the remote's main, printed (#741: main moves during a lint,
+# and linting again after each rebase lost the race): the merge of the two is the pushed tree, and main gained none of the files it changes.
+# (A clash across files, one side removing a name the other starts using, is not seen here: rule 8 fixes it forward.)
+replayed() { # replayed <remote main> <pushed>
+  want=$(git rev-parse "$2^{tree}") || return 1
+  for c in $(git log -g -n 30 --format=%H HEAD 2>/dev/null | awk '!seen[$0]++'); do
+    base=$(git merge-base "$1" "$c" 2>/dev/null) || continue
+    [ "$(git merge-tree --write-tree "$1" "$c" 2>/dev/null)" = "$want" ] || continue
+    [ -z "$( { git diff --name-only --no-renames "$base" "$1"; git diff --name-only --no-renames "$base" "$c"; } | sort | uniq -d)" ] || continue
+    if jobdesk passed lint "$c" >/dev/null 2>&1; then echo "$c"; return 0; fi
+  done
+  return 1
+}
+
+while read -r _ sha ref was; do
   [ "$ref" = refs/heads/main ] && [ "$sha" != "$zero" ] || continue
   if [ -n "${SP2_PUSH_UNLINTED:-}" ]; then
     echo "$(date -u +%Y-%m-%dT%H:%M:%SZ) $sha $SP2_PUSH_UNLINTED" >>"$(git rev-parse --git-common-dir)/push-unlinted.log"
@@ -12,6 +28,10 @@ while read -r _ sha ref _; do
     continue
   fi
   if ! said=$(jobdesk passed lint "$sha" 2>&1); then
+    if c=$(replayed "$was" "$sha"); then
+      echo "pre-push: lint passed on $(echo "$c" | cut -c1-9), and this is its change replayed onto main" >&2
+      continue
+    fi
     echo "pre-push: refused: $said" >&2
     echo "pre-push: commit, run \`jobdesk lint\`, then push. Lint judges the files of the checkout: with other uncommitted files in it the trees never" >&2
     echo "pre-push: match, so push from a worktree that holds only your commit. Bypass (logged): SP2_PUSH_UNLINTED=\"<why>\" git push" >&2
