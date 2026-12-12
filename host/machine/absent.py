@@ -88,6 +88,9 @@ class AbsentMachine:
     def fan(self, level: int):
         raise ValueError(f"no_device: {self.why}")
 
+    def light(self, level: int):
+        raise ValueError(f"no_device: {self.why}")
+
     def motor_power(self, level: int):
         raise ValueError(f"no_device: {self.why}")
 
