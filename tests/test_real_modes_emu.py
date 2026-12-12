@@ -80,6 +80,23 @@ def test_a_10_s_s1_trial_ends_done_and_its_evidence_is_in_the_emulators_ladder(t
     run(go(), 400)
 
 
+def test_a_camera_hub_with_no_evidence_starts_balance(tmp_path, monkeypatch):
+    """#623: an S2 trial once asked for an S1 pass, which only a hub without a camera could run, and each re-zero voided it."""
+    monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path))
+
+    async def go():
+        async with emu_server(booted=True, camera="emu") as (c, hub, live):
+            live.stage_max = "S2"
+            a = await _enabled(c, hub, live)
+            await until(lambda: live.session.report()["camera"]["state"] == "live", 60)
+            await a.send_str(json.dumps({"type": "mode", "mode": "balance", "secs": 10}))
+            t = await next_msg(a, "trial", timeout=120)
+            assert (t["ended"], t["stage"]) == ("done", "S2"), t
+            await a.close()
+
+    run(go(), 400)
+
+
 def test_a_stop_while_the_balance_trial_is_built_installs_no_trial(tmp_path, monkeypatch):
     """realmodes.start: the build takes seconds; a Stop that lands in it holds the machine, and the trial (its way home, clock, meter, record)
     is not installed over that Hold (the Stop count taken before the build, checked under the tick's lock: RealLive.check_stop)."""
