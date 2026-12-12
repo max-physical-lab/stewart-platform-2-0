@@ -44,16 +44,20 @@ class DetectorSpec:
     edge_sigma: float = 0.6  # px: smoothing along each ray before its edge is taken (on top of the lens' own blur)
     edge_bias: float = 0.0  # px, outward per edge: added to the fitted outline (what a bench measurement of a ball of known size gives)
     max_round: float = 1.2  # outline's axis ratio × cos θ (θ off the axis; 1 for a sphere): a hand's 1.4 was taken for the ball
+    d_expect: float = 0.0  # px: the apparent diameter of the ball most likely there (0: none): a ball about that size is taken first
 
 
 TRIPLES = np.random.default_rng(0).random((160, 3))  # the RANSAC's samples (fixed: a frame is read the same way every time)
 ALIGN = np.cos(np.radians(35))  # an edge of the outline has its gradient within this of the ray (the seed's offset bends it)
 GAP = np.radians(150)  # the widest arc of the outline that may be missing
 SURE = 0.85  # a seed refined to this confidence ends the acquisition
-HOUGH_D = 96.0  # px: a spec whose smallest ball is at least this acquires by Hough circles. The hat filters need a background that is
+HOUGH_D = 40.0  # px: a spec whose smallest ball is at least this acquires by Hough circles. The hat filters need a background that is
 # flat across a kernel wider than the ball; a tennis ball near the lens (300 px) against a ceiling panel and a wall gave no seed at all
 # (REAL 2026-12-12). Hough by gradient direction on the frame decimated to d_min ≈ 24 px: 98.5 % of balls on random backgrounds
-# get a seed (bench/results/2026-12-12-detect/bgswap.py; 95 % at ≈ 16 px).
+# get a seed (bench/results/2026-12-12-detect/bgswap.py; 95 % at ≈ 16 px). Under it, a ball is a few px across decimated: the hats.
+NEAR = (0.75, 1.3)  # × d_expect: the sizes searched first, at min_conf
+OTHER_CONF = 0.65  # a ball of another size needs this much: less like the one expected, more evidence. The room is full of
+# round things of any size (the rig's own center ring scored 0.45–0.55 REAL 2026-12-12; a ball in the open 0.75–1)
 
 
 @dataclass(frozen=True)
@@ -145,14 +149,25 @@ class Detector:
             det = self._refine(gray, prior[0] - 0.5, prior[1] - 0.5, prior[2], "track", self.spec.track_margin)
             if det is not None and det.conf >= self.spec.min_conf and not _decoy(det, decoys):
                 return det
+        passes = pols if self.spec.d_min < HOUGH_D else pols[:1]  # (Hough seeds take either polarity at once)
+        seeds = [seed for pol in passes for seed in self._seeds(gray, pol, decoys)]
+        e = self.spec.d_expect
+        near = [seed for seed in seeds if NEAR[0] * e <= seed[2] <= NEAR[1] * e]
+        best = self._best(gray, near, decoys, self.spec.min_conf)
+        if best is not None:
+            return best
+        floor = max(self.spec.min_conf, OTHER_CONF if e > 0 else 0.0)
+        return self._best(gray, [seed for seed in seeds if seed not in near], decoys, floor)
+
+    def _best(self, gray: np.ndarray, seeds: list[tuple[float, float, float]], decoys: np.ndarray | None, min_conf: float) -> Detection | None:
+        """The most confident ball the seeds refine to; the first sure one ends the search."""
         best: Detection | None = None
-        for pol in pols if self.spec.d_min < HOUGH_D else pols[:1]:  # (Hough seeds take either polarity at once)
-            for cx, cy, d in self._seeds(gray, pol, decoys):
-                det = self._refine(gray, cx, cy, d, "acquire", 0.5)
-                if det is not None and det.conf >= self.spec.min_conf and not _decoy(det, decoys) and (best is None or det.conf > best.conf):
-                    best = det
-                    if det.conf >= SURE:
-                        return best
+        for cx, cy, d in seeds:
+            det = self._refine(gray, cx, cy, d, "acquire", 0.5)
+            if det is not None and det.conf >= min_conf and not _decoy(det, decoys) and (best is None or det.conf > best.conf):
+                best = det
+                if det.conf >= SURE:
+                    break
         return best
 
     def _seeds(self, gray: np.ndarray, pol: str, decoys: np.ndarray | None = None) -> list[tuple[float, float, float]]:

@@ -1,5 +1,9 @@
-"""Is a sighting the ball on the plate? The one place that is decided (host/session/modes.py Balance.frame asks); vision/
-only finds sphere-like outlines of about the ball's size and says where they are and how big.
+"""Is a sighting the ball on the plate, and how big is that ball? The one place both are decided (host/session/modes.py
+Balance.frame asks); vision/ only finds sphere-like outlines of any ball's size and says where they are and how big.
+
+The size (BallSize): the configured ball, or another that shows itself. One view cannot tell a small near ball from a big
+far disc, so a sighting is read as the radius a ball resting on the plate would need to look so; another radius than the
+configured is a ball's once such sightings stay alike and move — a round thing of the room does not (the camera is fixed).
 
 The validation gate of a tracker, with the ball's own physics as the bound:
 
@@ -23,11 +27,42 @@ SLACK_MM = 15.0  # mm: the pixel reading and the pose belief; consecutive REAL s
 V_MAX = 2000.0  # mm/s: a ball faster than this has left the plate (REAL: 0.85 m/s at 99.9 %)
 GAP_S = 0.05  # s: past it the track is old (frames come every 8–10 ms)
 
+R_MM = (12.0, 50.0)  # mm: the balls read (vision/cli.py BALL_MM looks for the same)
+SAME = 0.08  # resting radii of one ball differ less (the detector's diameter |p95| 1.5 %, x 1.15 in the radius)
+HOLD_S = 0.3  # s: alike for this long, and moved, is a ball of that size
+MOVED_PX = 8.0  # px: the detector's noise on a still outline is under 1 px
+
 Sighting = tuple[float, float, float]  # (exposure s, x mm, y mm)
 
 
 def _reach(a: Sighting, b: Sighting) -> bool:
     return math.hypot(b[1] - a[1], b[2] - a[2]) <= SLACK_MM + V_MAX * (b[0] - a[0])
+
+
+class BallSize:
+    def __init__(self, radius_mm: float):
+        self.prior = self.other = float(radius_mm)  # the configured ball, and the last other one that showed itself
+        self._run: list | None = None  # sightings alike: [first t, last t, first u, v, mean radius, count, moved]
+
+    def radius(self, t: float, px, rest: float | None) -> float:
+        """The radius (mm) to read the sighting at pixel `px` with: of the two balls known, the one it looks more like.
+        `rest`: the radius a ball resting on the plate would need to look so (None: no apparent diameter to tell)."""
+        if rest is None:
+            return self.prior
+        if R_MM[0] <= rest <= R_MM[1]:
+            self._learn(t, float(px[0]), float(px[1]), rest)
+        return min((self.prior, self.other), key=lambda r: abs(r - rest))
+
+    def _learn(self, t: float, u: float, v: float, rest: float) -> None:
+        run = self._run
+        if run is None or t - run[1] > GAP_S or abs(rest - run[4]) > SAME * run[4]:
+            self._run = [t, t, u, v, rest, 1, False]
+            return
+        run[1], run[5] = t, min(run[5] + 1, 50)
+        run[4] += (rest - run[4]) / run[5]
+        run[6] = run[6] or math.hypot(u - run[2], v - run[3]) >= MOVED_PX
+        if run[6] and t - run[0] >= HOLD_S:
+            self.other = self.prior if abs(run[4] - self.prior) <= SAME * self.prior else run[4]  # (the same ball, read a bit off)
 
 
 class BallGate:

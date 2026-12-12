@@ -27,17 +27,32 @@ from .source import Source, UsbSource, VideoSource
 from core import paths
 
 DEFAULTS = dict(
-    width=1280, height=960, fps=120.0, fourcc="MJPG", exposure_ms=None, stamp_lag=0.0, polarity="bright", edge_bias=0.0, min_conf=0.5, d_min=8.0, d_max=260.0
+    width=1280,
+    height=960,
+    fps=120.0,
+    fourcc="MJPG",
+    exposure_ms=None,
+    stamp_lag=0.0,
+    polarity="bright",
+    edge_bias=0.0,
+    min_conf=0.5,
+    d_min=8.0,
+    d_max=260.0,
+    d_expect=0.0,
 )
-GATE = (0.5, 1.4)  # of the ball's apparent diameter resting at home: from a throw about 10 cm up to the plate 40 mm low, and nothing in the room
+GATE = (0.8, 1.2)  # of the apparent diameters resting at home of the smallest and largest ball looked for
+BALL_MM = (12.0, 50.0)  # mm: the radii looked for (any ball the plate takes: ping-pong 20, golf 21, tennis 33)
 
 
 def ball_gate(cam: Camera, radius_mm: float) -> dict:
-    """The detector options of a ball of `radius_mm` seen by `cam`: apparent-diameter limits about its size resting on the plate at home,
-    and either polarity (which side of its background a ball is on is the room's light, not the ball's)."""
-    center = cam.center + np.array([0.0, 0.0, cam.plate_top + radius_mm])
-    d = cam.diameter(center, np.eye(3), radius_mm)
-    return dict(d_min=GATE[0] * d, d_max=GATE[1] * d, polarity="either")
+    """The detector options of a plate with, most likely, a ball of `radius_mm` seen by `cam`: apparent-diameter limits about any
+    ball's size resting on the plate at home (BALL_MM), that ball's first, and either polarity (which side of its background a
+    ball is on is the room's light, not the ball's)."""
+
+    def seen(r: float) -> float:
+        return cam.diameter(cam.center + np.array([0.0, 0.0, cam.plate_top + r]), np.eye(3), r)
+
+    return dict(d_min=GATE[0] * seen(min(BALL_MM[0], radius_mm)), d_max=GATE[1] * seen(max(BALL_MM[1], radius_mm)), d_expect=seen(radius_mm), polarity="either")
 
 
 def parse(spec: str) -> tuple[str, str]:
@@ -91,7 +106,7 @@ def open_source(spec: str, clock: Callable[[], float] | None = None, **o) -> Sou
 
 
 def _spec(o: dict) -> DetectorSpec:
-    return DetectorSpec(polarity=o["polarity"], edge_bias=o["edge_bias"], min_conf=o["min_conf"], d_min=o["d_min"], d_max=o["d_max"])
+    return DetectorSpec(polarity=o["polarity"], edge_bias=o["edge_bias"], min_conf=o["min_conf"], d_min=o["d_min"], d_max=o["d_max"], d_expect=o["d_expect"])
 
 
 def sensor(spec: str, cam: Camera, clock: Callable[[], float] | None = None, decoys=None, px_map=None, **o) -> VisionSensor | RemoteSensor:

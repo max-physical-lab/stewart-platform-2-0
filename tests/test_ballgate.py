@@ -1,6 +1,13 @@
-"""control/ballgate.py: which sightings are the ball on the plate (size, reach, two that agree)."""
+"""control/ballgate.py: which sightings are the ball on the plate (size, reach, two that agree), and how big that ball is."""
 
-from control.ballgate import AIR_MM, GAP_S, SUNK_MM, V_MAX, BallGate
+from types import SimpleNamespace
+
+import numpy as np
+
+from control.ballgate import AIR_MM, GAP_S, HOLD_S, MOVED_PX, SUNK_MM, V_MAX, BallGate, BallSize
+from host.session.modes import Balance
+from hw.ball import BALLS
+from hw.camera import Camera, Frame
 
 DT = 0.008
 
@@ -50,3 +57,58 @@ def test_the_height_says_air_or_no_ball():
     assert g.judge(2 * DT, (12.0, 0.0), AIR_MM + 1) == "air"
     assert g.judge(3 * DT, (12.0, 0.0), -SUNK_MM - 1) == "sunk"
     assert g.judge(4 * DT, (12.0, 0.0), None) == "track"  # no diameter to tell: judged by its place
+
+
+def seen(size: BallSize, rest: float, seconds: float, speed: float, t0: float = 0.0) -> float:
+    """`seconds` of sightings needing a resting radius `rest`, moving `speed` px/s; the radius read at the end."""
+    return [size.radius(t0 + i * DT, (600.0 + speed * i * DT, 400.0), rest) for i in range(int(seconds / DT) + 1)][-1]
+
+
+def test_another_ball_is_adopted_once_it_shows_alike_and_moves():
+    size = BallSize(33.5)
+    assert seen(size, 20.0, HOLD_S / 2, 200.0) == 33.5  # not long enough yet
+    assert abs(seen(BallSize(33.5), 20.0, HOLD_S + 0.1, 200.0) - 20.0) < 0.1
+
+
+def test_a_round_thing_that_never_moves_is_no_new_ball():
+    assert seen(BallSize(33.5), 20.0, 3.0, 0.0) == 33.5
+    assert seen(BallSize(33.5), 20.0, 3.0, 0.9 * MOVED_PX / 3.0) == 33.5  # (drift under the threshold)
+
+
+def test_a_size_that_will_not_hold_still_is_no_ball():
+    size = BallSize(33.5)
+    got = [size.radius(i * DT, (600.0 + i, 400.0), 14.0 + 0.15 * i) for i in range(100)]  # growing: something coming down
+    assert got[-1] == 33.5
+
+
+def test_the_configured_ball_is_read_as_itself_after_another():
+    size = BallSize(33.5)
+    seen(size, 20.0, 1.0, 200.0)
+    assert size.radius(2.0, (600.0, 400.0), 33.0) == 33.5
+    assert abs(size.radius(2.01, (600.0, 400.0), 21.0) - 20.0) < 0.1
+    assert size.radius(2.02, (600.0, 400.0), None) == 33.5  # no diameter: the configured one
+
+
+def test_the_resting_radius_read_from_a_sighting_is_the_balls_own_whatever_is_configured(rig_json):
+    cam, tennis = Camera(rig_json), BALLS["tennis"]
+    bal = Balance(lambda t, est: np.zeros(6), tennis.k, tennis.radius_mm, cam)
+    c, s, x = np.cos(0.15), np.sin(0.15), cam.center + np.array([0.0, 0.0, 30.0])
+    R = np.array([[1.0, 0, 0], [0, c, -s], [0, s, c]])
+    for name in ("pingpong", "golf", "tennis"):
+        r = BALLS[name].radius_mm
+        p = x + R @ np.array([60.0, -35.0, cam.plate_top + r])
+        f = Frame(0.0, 0.0, cam.project(p, R), np.zeros(2), d_px=cam.diameter(p, R, r))
+        rest = bal.resting_radius(f, R, x)
+        assert rest is not None and abs(rest - r) < 0.5, name
+
+
+def test_a_balance_set_for_tennis_follows_a_rolling_ping_pong_ball(rig_json):
+    cam, tennis, r = Camera(rig_json), BALLS["tennis"], BALLS["pingpong"].radius_mm
+    R, x = np.eye(3), cam.center + np.array([0.0, 0.0, 30.0])
+    bal = Balance(lambda t, est: np.zeros(6), tennis.k, tennis.radius_mm, cam, base=np.array([0.0, 0, 30, 0, 0, 0]))
+    host = SimpleNamespace(setpoint=np.array([0.0, 0, 30, 0, 0, 0]), belief=lambda t: (R, x))
+    bal.pose(0.0, host)
+    for i in range(1, 101):
+        p = x + np.array([20.0 + 0.8 * i, -10.0, cam.plate_top + r])  # 100 mm/s
+        bal.frame(Frame(i * DT, i * DT, cam.project(p, R), np.zeros(2), d_px=cam.diameter(p, R, r)), host)
+    assert bal.est.x is not None and np.hypot(*(bal.est.x[:, 0] - [100.0, -10.0])) < 2.0

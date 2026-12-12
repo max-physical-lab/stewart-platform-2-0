@@ -27,7 +27,7 @@ import numpy as np
 
 from hw.camera import Camera
 from host.base.policyhooks import Goals, Sees
-from control.ballgate import BallGate
+from control.ballgate import BallGate, BallSize
 from control.estimator import BallKF, KFSpec, ball_accel
 from host.session.modectx import KF
 
@@ -49,7 +49,7 @@ class Balance:
         self.approach = approach
         self.kf = kf
         self.est = BallKF(k, kf)
-        self.gate = BallGate()
+        self.gate, self.size = BallGate(), BallSize(radius_mm)
         self.expected = np.zeros(6)  # pose the host expects (lagged setpoint)
         self.last = None
         self.frames = []  # every frame that reached the host, with its reading (if log)
@@ -103,8 +103,9 @@ class Balance:
             self.est.predict(f.t, ball_accel(host.setpoint, self.k))
         if f.px is not None:
             R, x = host.belief(f.t)
-            xy = self.cam.backproject(f.px, R, x, self.radius)[:2]
-            seen = self.gate.judge(f.t, xy, self.height(f, R, x))
+            radius = self.size.radius(f.t, f.px, self.resting_radius(f, R, x))
+            xy = self.cam.backproject(f.px, R, x, radius)[:2]
+            seen = self.gate.judge(f.t, xy, self.height(f, R, x, radius))
             if seen == "new":
                 self.est.restart()
             if seen in ("track", "new"):
@@ -114,11 +115,21 @@ class Balance:
         if self.log:
             self.frames.append(f)
 
-    def height(self, f, R: np.ndarray, x: np.ndarray) -> float | None:
-        """How far above a resting ball's center (mm) the sighting is, on the plate posed R, x, from its apparent
-        diameter's distance; None without a diameter to tell."""
+    def resting_radius(self, f, R: np.ndarray, x: np.ndarray) -> float | None:
+        """The radius (mm) a ball resting on the plate posed R, x would have to show as the sighting does (its distance
+        along the ray grows with its radius: the one that puts it that far above the top); None without a diameter."""
         d = f.d_px
         if d is None or not d > 0:
             return None
-        p = R.T @ (self.cam.point(f.px, d, self.radius, R) - x)
-        return float(p[2] - self.cam.plate_top - self.radius)
+        eye = self.cam.point(f.px, d, 0.0, R)
+        per_mm, n = self.cam.point(f.px, d, 1.0, R) - eye, R[:, 2]
+        return float((self.cam.plate_top - n @ (eye - x)) / (n @ per_mm - 1.0))
+
+    def height(self, f, R: np.ndarray, x: np.ndarray, radius: float) -> float | None:
+        """How far above a resting ball's center (mm) the sighting is, on the plate posed R, x, from its apparent
+        diameter's distance for a ball of `radius`; None without a diameter to tell."""
+        d = f.d_px
+        if d is None or not d > 0:
+            return None
+        p = R.T @ (self.cam.point(f.px, d, radius, R) - x)
+        return float(p[2] - self.cam.plate_top - radius)

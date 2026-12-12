@@ -111,6 +111,14 @@ def test_a_ball_as_big_as_a_tennis_ball_is_acquired_whatever_its_shade(cam, pola
     assert all(r is not None and np.hypot(*(r.px - px)) < 1.0 and abs(r.d_px - d) < 0.02 * d for r, px, d in res)
 
 
+@pytest.mark.parametrize("radius", [20.0, 21.34, 33.5, 37.0])
+def test_a_detector_expecting_a_tennis_ball_finds_any_balls_size(cam, radius):
+    """Ping-pong, golf, tennis, baseball: the size is read, not assumed (the host tells them apart, control/ballgate.py)."""
+    cs = [Case((0.0, 0.0), radius), Case((45.0, -30.0), radius)]
+    res = detect_all(cam, synth.Imaging(markers=False, glare=False), DetectorSpec(**ball_gate(cam, 33.5)), cases=cs, radius=radius)
+    assert all(r is not None and np.hypot(*(r.px - px)) < 1.0 and abs(r.d_px - d) < 0.03 * d for r, px, d in res)
+
+
 def test_no_ball_is_no_detection_even_with_glare_and_markers(cam):
     R, x = synth.level_plate(cam)
     rng = np.random.default_rng(1)
