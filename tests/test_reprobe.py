@@ -222,10 +222,10 @@ def test_an_open_waits_for_the_first_report_of_a_g474_whose_heartbeat_has_not_co
     assert Session.reprobe(s, ping_wait=0.5) == [] and g.sent == [] and 0.5 <= g.t[0] < 0.6
 
 
-def test_a_g474_with_the_heartbeat_whose_drives_came_up_enabled_is_released_first_as_before():
+def test_a_g474_with_the_heartbeat_whose_drives_came_up_enabled_is_released_once_first():
     g = FakeG474(_heartbeat(back=(0, 1, 3), drives=("on",) * 6))
     s, _ = _session(g)
-    assert Session.reprobe(s) == [0, 1, 3] and g.sent == [("release", None)] * 2 + [("reboot", 0), ("reboot", 1), ("reboot", 3)]
+    assert Session.reprobe(s) == [0, 1, 3] and g.sent == [("release", None), ("reboot", 0), ("reboot", 1), ("reboot", 3)]
 
 
 def test_a_g474_without_the_heartbeat_is_probed_the_old_way_even_after_an_open_waited_for_it():
