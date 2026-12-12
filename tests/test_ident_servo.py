@@ -34,7 +34,9 @@ GAIN_TOL = 0.01  # relative, kp and kv each: measured 12-04 |miss| ≤ 0.06 %; t
 STIFF_TOL = 0.01  # the stiffness kp·kv: measured 12-04 |miss| ≤ 0.1 %
 # #738: the noise draw run_stream hard-codes lands `light` on a second near-solution (J0 +3.9 %, kp −1.4 %, its residual below the stop's
 # tolerance and a tighter stop keeps it); draws 2 and 3 of the same case recover J0 within 0.1 % (12-13). A known limit of the estimator.
-SECOND_ROOT = pytest.mark.xfail(strict=True, reason="#738: this noise draw has a second near-solution the estimator does not tell from the truth")
+SECOND_ROOT = pytest.mark.xfail(
+    strict=True, raises=AssertionError, reason="#738: this noise draw has a second near-solution the estimator does not tell from the truth"
+)
 NAMES = [pytest.param(n, marks=[SECOND_ROOT] if n == "light" else []) for n in CASES]
 
 
