@@ -54,7 +54,7 @@ export function powerCard(desk, send, { clock = () => performance.now(), later =
     { title: 'move to the park pose, then disable the drives' }), 'park', 'power.park'), gate, 'park'); // a move: the gate's reasons (power on, lease, pause; absent: hidden)
   const stop = tag(button('E-stop', () => act('stop'), { variant: 'danger', title: 'brake and hold: every drive brakes to rest (F7) and holds' }),
     'power.stop', 'power.stop'); // never disabled (DV8, see the header)
-  const motor = makeMotor({ act, twice: (what, go) => twice(what, go), live: (what) => arm.live(what) }); // the motor supply's switch: power/motor.js
+  const motor = makeMotor({ act, twice: (what, go) => twice(what, go), live: (what) => arm.live(what), busy: (...a) => busyOr(...a) }); // the motor supply's switch: power/motor.js
   const reboot = tag(el('div', { class: 'cells reboot', hidden: '' }), 'power.reboot', 'power.reboot');
   const rebootRow = makeReboot({ cell: reboot, act }); // the Reboot row: power/reboot.js
   // the landing confirmation (Enable held while a leg may be a whole turn off: power_can.enable turn_doubt): power/landing.js
