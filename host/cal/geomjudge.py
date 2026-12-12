@@ -21,7 +21,7 @@ from host.cal.skiprule import TRUST_PX
 from host.emu import geomread
 from space.scene import home_pose
 from host.cal.stills import MIN_IDS
-from host.sense import NotPlaceable
+from host.sense import NotPlaceable, reached_angles
 
 
 class GeomModel:
@@ -63,9 +63,7 @@ class GeomModel:
         if best is None:
             raise NotPlaceable(f"{len(ids)} corners place no pose")
         pose, rms = best
-        angles, reached = self.ik.reach(pose)
-        if not reached.all():  # (skipwatch.Model.camera_pose's check: no leg reaches a plate on another flat of the board's turned pose, whatever its rms)
-            raise NotPlaceable(f"no leg reaches the pose the {len(ids)} corners give (leg {', '.join(map(str, np.flatnonzero(~reached)))})")
+        angles = reached_angles(self.ik, pose, len(ids))  # (the one reach rule, host/sense/__init__.py: a plate on another flat of a turned board is no pose)
         return np.degrees(angles - q), rms, np.asarray(pose, float)
 
     def _starts(self, q: np.ndarray):

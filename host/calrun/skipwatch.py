@@ -37,6 +37,7 @@ from host.calrun import boardcal as BC
 from host.cal.boardfit import BoardCal
 from host.sense.geometry import lens, pnp_pose
 from host.sense.geometry import moved
+from host.sense import reached_angles
 from host.sense.marker import BOARD, need_ids, pixels, pose_from_pixels
 from host.cal.calstore import CalStore, Conflict
 
@@ -98,13 +99,12 @@ class Model:
 
     def camera_pose(self, ids: np.ndarray, px_raw: np.ndarray, iters: int = 8) -> tuple[np.ndarray, float]:
         """The plate's pose (mm, deg) the corners alone give (no crank read enters: PnP, then fitted to this camera model, which refracts
-        through the cover) and its rms px. ValueError: no leg reaches that pose (a flat of the plate the board is not on: a board 120° off
+        through the cover) and its rms px. NotPlaceable (a ValueError): no leg reaches that pose (a flat of the plate the board is not on: a board 120° off
         reads as a plate 120° turned)."""
         need_ids(ids, len(self.L))
         px, L = to_model(self.intr, px_raw, self.cam0), self.L[ids]
         pose, _ = pose_from_pixels(px, self.cam, L, pnp_pose(self.cam, L, px), iters=iters)  # (the one Gauss-Newton: host/sense/marker.py)
-        if not self.ik.reach(pose)[1].all():
-            raise ValueError("no leg reaches the pose the corners give")
+        reached_angles(self.ik, pose, len(ids))  # (NotPlaceable, a ValueError: no leg reaches that pose)
         return pose, float(np.sqrt(np.mean((px.ravel() - pixels(pose, self.cam, L).ravel()) ** 2)))
 
     def judge(self, q: np.ndarray, ids: np.ndarray, px_raw: np.ndarray) -> tuple[np.ndarray, float, np.ndarray | None]:

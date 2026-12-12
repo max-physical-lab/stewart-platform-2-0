@@ -15,6 +15,18 @@ core then places it by the next source or the encoders. Any other error is a fau
 To come with the hardware: the IMUs' capture (a still's mean specific force, the gyros' live stream), manual references (a jig, a level).
 """
 
+import numpy as np
+
 
 class NotPlaceable(ValueError):
     """A source's observation that does not fix the plate's pose by itself."""
+
+
+def reached_angles(ik, pose, corners: int):
+    """The cranks' angles (rad) at `pose`, or NotPlaceable when a leg cannot close there (the one rule: a plate on another flat of the board's turned pose,
+    which no leg reaches, is no pose to judge or to follow, whatever the corners' rms; #672). `ik`: a kin.crank.CrankIK, `corners`: how many corners gave it."""
+    angles, reached = ik.reach(pose)
+    if not reached.all():
+        legs = ", ".join(str(i) for i in np.flatnonzero(~reached))
+        raise NotPlaceable(f"no leg reaches the pose the {corners} corners give (leg {legs})")
+    return angles
