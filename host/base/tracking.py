@@ -15,7 +15,7 @@ Fields, one name and one unit each, present only when measured (a motion with fe
   late_s      settle_s less `planned_s` (a move's own T): how much slower than planned (null without a plan or a settle)
   and, when the samples say how old the encoders' reads were (`age`, the oldest leg's, per sample): `read`, because the measured pose is the
   encoders' FK, so a leg read late shows as an error of the plate that is the read's, not the plate's:
-  read        {limit_ms, age_ms{max,p95}, stale_share, legs_ms}: the age of the reads against the firmware's own limit (a read older than it is "not where
+  read        {limit_ms, age_ms{max,p95,at_s}, stale_share, legs_ms}: the age of the reads against the firmware's own limit (a read older than it is "not where
               the leg is"); legs_ms: each leg's own {max, p95} (a recording only; null: never read); and, with the legs' cranks (`lag_deg`, `follow_deg`, the worst leg's, per sample), also
               lag_deg     {max,p95} how far the command moved while that read aged: what a leg that followed it exactly would still show
               follow_deg  {max,rms} how far the read stood from the command at the time it was taken (its age taken out): the legs' own following
@@ -81,12 +81,20 @@ def _legs(age: np.ndarray) -> list:
     return out
 
 
-def _read(age: np.ndarray, fresh_s: float, cranks: tuple[np.ndarray, np.ndarray] | None, legs: np.ndarray | None = None) -> dict:
+def _read(age: np.ndarray, fresh_s: float, cranks: tuple[np.ndarray, np.ndarray] | None, legs: np.ndarray | None, at: np.ndarray) -> dict:
     """The score's `read` field: how old the reads were against `fresh_s`, and with the cranks' (lag, follow) deg: what that age cost, and the legs' own error."""
     known = age[np.isfinite(age)]
     out: dict = {
         "limit_ms": round(fresh_s * 1000, 1),
-        "age_ms": {"max": round(float(known.max()) * 1000, 1), "p95": round(float(np.percentile(known, 95)) * 1000, 1)} if len(known) else None,
+        "age_ms": (
+            {
+                "max": round(float(known.max()) * 1000, 1),
+                "p95": round(float(np.percentile(known, 95)) * 1000, 1),
+                "at_s": round(float(at[np.isfinite(age)][known.argmax()]), 3),  # (when the oldest read was, s from the window's start)
+            }
+            if len(known)
+            else None
+        ),
         "stale_share": round(float((~(age <= fresh_s)).mean()), 4),  # (a leg not read yet, NaN: past it)
     }
     if legs is not None:
@@ -135,7 +143,7 @@ def score(
     }
     if age is not None and fresh_s is not None:
         cranks = None if lag_deg is None or follow_deg is None else (np.asarray(lag_deg, float)[keep], np.asarray(follow_deg, float)[keep])
-        out["read"] = _read(np.asarray(age, float)[keep], fresh_s, cranks, None if age_legs is None else np.asarray(age_legs, float)[keep])
+        out["read"] = _read(np.asarray(age, float)[keep], fresh_s, cranks, None if age_legs is None else np.asarray(age_legs, float)[keep], ts - t0)
     return out if target is None else {**out, **_arrival(ts, p, target, lo, planned_s)}
 
 
@@ -143,7 +151,7 @@ HELP = (
     "result.score (host/base/tracking.py): secs = the window from the command to the last sample; track_mm/track_deg = {max, rms} distance of the plate "
     "from the setpoint it was told each tick (track_mm.at_s = when the worst was, s from the start); final_mm/final_deg = from the target at the end; reach_s = s until first within tol; settle_s = s until within "
     "tol for good; planned_s = a move's planned T; late_s = settle_s - planned_s (null: never settled or no plan); read = how old the encoders' reads were (the measured pose is their FK): limit_ms = the firmware's own age past which a read is not where the leg is, "
-    "age_ms = {max, p95} of the oldest leg's read, stale_share = share of samples past the limit; lag_deg = {max, p95} how far the command moved while "
+    "age_ms = {max, p95, at_s} of the oldest leg's read (at_s: when the oldest was, s from the window's start), stale_share = share of samples past the limit; lag_deg = {max, p95} how far the command moved while "
     "that read aged, follow_deg = {max, rms} how far the legs' reads stood from the command at the time they were taken (the age taken out; crank deg): "
     "track_mm large with follow_deg small = late reads; both large = the legs did not follow. "
     "A score with too few samples is "

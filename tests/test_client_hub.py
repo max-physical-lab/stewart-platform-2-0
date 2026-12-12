@@ -433,3 +433,10 @@ def test_verbs_are_the_usage_lines_and_the_hello_leaves_them_out(fake, capsys, m
     cli.main(["hello"])
     said = json.loads(capsys.readouterr().out)
     assert "verbs" not in said and said["home"] == [0] * 6
+
+
+def test_an_empty_routine_list_says_how_to_make_one(fake, capsys):
+    capsys.readouterr()
+    cli.main(["routines", "list"])
+    doc = json.loads(capsys.readouterr().out.splitlines()[-1])
+    assert "routines compile" in doc["result"]["note"] and "run --routine" in doc["result"]["note"]

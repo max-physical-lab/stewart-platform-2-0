@@ -255,6 +255,11 @@ def _ask(c: Client, msg: dict, timeout: float) -> object:
         label == "routines compile" and isinstance(got, dict) and isinstance(got.get("plot"), dict)
     ):  # (the page's plot data is 9/10 of the answer: not an agent's)
         got = {**got, "plot": {"omitted": "the control page's plot data", "samples": len(got["plot"].get("t") or [])}}
+    if label == "routines list" and isinstance(got, dict) and not got.get("routines"):
+        got = {
+            **got,
+            "note": "no routine is saved here: `routines compile GEN --params '{}'` (GEN: see its --help) answers an id, `routines save NAME --compiled ID` keeps it, `run --routine NAME` plays it",
+        }
     return got
 
 

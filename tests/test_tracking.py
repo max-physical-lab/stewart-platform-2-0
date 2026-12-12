@@ -104,3 +104,10 @@ def test_each_legs_own_read_age_is_in_the_read_block_and_a_never_read_leg_is_nul
     s = tracking.score(t, pose, pose, age=np.nanmax(legs, axis=1), fresh_s=0.1, age_legs=legs)
     assert s["read"]["legs_ms"][0] == {"max": 30.0, "p95": 29.0} and s["read"]["legs_ms"][1]["max"] == 200.0
     assert s["read"]["legs_ms"][2] is None and len(s["read"]["legs_ms"]) == 6
+
+
+def test_the_oldest_read_says_when_it_was():
+    t = [0.0, 0.1, 0.2, 0.3]
+    pose = [[0] * 6] * 4
+    s = tracking.score(t, pose, pose, age=[0.01, 0.2, np.nan, 0.05], fresh_s=0.1)
+    assert s["read"]["age_ms"]["max"] == 200.0 and s["read"]["age_ms"]["at_s"] == 0.1  # (a NaN sample, a leg not read yet, is not the oldest)
