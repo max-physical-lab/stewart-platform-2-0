@@ -174,26 +174,35 @@ class VisionStream:
             return
         if not np.isfinite(q).all():
             self.counts["no_reads"] += 1
-            self._pending.append(({**meta, "why": f"no trusted encoder reads around the exposure ({self.reads.why(t_exp)})"}, None))
-            return
+            meta = {**meta, "why": f"no trusted encoder reads around the exposure ({self.reads.why(t_exp)})"}
+            if self.on_pose is None:
+                self._pending.append((meta, None))
+                return
+            # the plate's pose is from pixels only, so it is still judged: the whole-turn recovery needs it exactly when a leg has no read
         fut = self._worker.call("judge", self.store_path, {"q": q[0].tolist(), "ids": d["ids"], "px": d["px"], "mono": d["mono"]}, self.geom())
         self._pending.append((meta, fut))
 
     def collect(self) -> None:
         while self._pending and (self._pending[0][1] is None or self._pending[0][1].done()):
             meta, fut = self._pending.popleft()
-            if fut is None:
-                self._emit(self._not_judged(meta, meta["why"]))
-                self._seen(meta, None)
-                continue
-            try:
-                judged = fut.result()
-            except Exception as e:  # noqa: BLE001 the judge failed (the model, the FK): the row says so
-                self._emit(self._not_judged(meta, f"{type(e).__name__}: {e}"))
-                self._seen(meta, None)
-                continue
-            self._emit(self._row(meta, judged))
+            judged, why = None, meta.get("why")  # why: already known not judged (its crank is not read); the pose may still be judged
+            if fut is not None:
+                try:
+                    judged = fut.result()
+                except Exception as e:  # noqa: BLE001 the judge failed (the model, the FK): the row says so
+                    why = why or f"{type(e).__name__}: {e}"
+            if judged is None or why is not None:
+                if judged is not None:
+                    self._hand_pose(meta, judged)
+                self._emit(self._not_judged(meta, str(why)))
+            else:
+                self._emit(self._row(meta, judged))
             self._seen(meta, judged)
+
+    def _hand_pose(self, meta: dict, j: dict) -> None:
+        """A judged still's plate pose (pixels only: no read enters it) to `on_pose`, at its exposure's monotonic instant (arrival − τ)."""
+        if self.on_pose is not None and j.get("plate") is not None and float(j["rms_px"]) <= TRUST_PX:
+            self.on_pose(np.asarray(j["plate"], float), meta["t_exp"])
 
     def _seen(self, meta: dict, judged: dict | None) -> None:
         """The detection to the recording's tap (`tap`), after its row went out. A tap that raises is counted in `errors` and said in `error`: it never takes a row or the thread."""
@@ -237,8 +246,7 @@ class VisionStream:
         # the camera's crank angle at the exposure (its read plus its error): the offset's sample, whatever τ paired it
         with self._lock:
             self._samples.append((meta["mono"], meta["q"] + np.radians(np.asarray(j["e_deg"], float))))
-        if self.on_pose is not None and j.get("plate") is not None and rms_px <= TRUST_PX:  # the still's pose, not its crank: pixels only
-            self.on_pose(np.asarray(j["plate"], float), meta["t_exp"])  # (t_exp = arrival − τ: the exposure's own monotonic instant)
+        self._hand_pose(meta, j)
         return {
             "at": meta["at"],
             "mono": meta["mono"],

@@ -239,6 +239,19 @@ def test_a_judged_still_hands_its_plate_pose_and_exposure_instant_to_on_pose():
     assert len(got) == 1 and np.array_equal(got[0][0], PLATE) and abs(got[0][1] - 1.97) < 1e-12  # t = arrival − τ: the exposure
 
 
+def test_a_still_with_no_read_still_hands_its_plate_pose_to_on_pose():
+    """The whole-turn recovery needs the camera's pose exactly when a leg has no read (REAL 12-12: four legs refused as ambiguous, no pose ever
+    reached the host, so no reference could be chosen): the row stays not judged, the pose (pixels only) still goes out."""
+    rows, got, w = [], [], PlateWorker()
+    s = make(rows, w, tau=0.03)
+    s.on_pose = lambda pose, t: got.append(np.asarray(pose, float))
+    linear_reads(s, v=1.0, t0=1.0, t1=2.0)
+    s.submit(det(1, mono=0.5))  # before the first read kept
+    drain(s)
+    assert rows[0]["ok"] is False and "no trusted encoder reads" in rows[0]["why"]
+    assert len(w.calls) == 1 and len(got) == 1 and np.array_equal(got[0], PLATE)
+
+
 def test_a_still_whose_pixels_do_not_fit_gives_no_plate_pose():
     rows, got = [], []
     s = make(rows, PlateWorker(rms_px=1e3), tau=0.03)

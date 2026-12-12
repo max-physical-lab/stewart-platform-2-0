@@ -68,10 +68,11 @@ class GeomModel:
 
     def _starts(self, q: np.ndarray):
         """The pose estimate's starts, in order (the module): the reads' FK when it has a pose, home, None (a PnP from nothing)."""
-        try:
-            yield self.ik.forward(q, guess=self.home)  # (the identified IK reads encoder angles: kin/mech.py identified)
-        except ValueError:  # (no pose fits these reads: legs a turn off)
-            pass
+        if np.isfinite(q).all():  # (a leg with no read: the camera alone places the plate)
+            try:
+                yield self.ik.forward(q, guess=self.home)  # (the identified IK reads encoder angles: kin/mech.py identified)
+            except ValueError:  # (no pose fits these reads: legs a turn off)
+                pass
         yield self.home
         yield None
 
