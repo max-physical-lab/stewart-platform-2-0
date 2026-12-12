@@ -41,7 +41,8 @@ def refuse_while_waiting(w: Waiting | None, action: str, leg: int | None = None,
     that leg is not silent, so the operator's reboot of it is let through (the wait does not hold a drive that is there)."""
     if w is not None and not (action == "reboot" and leg is not None and back is not None and leg in back):
         raise Refused(
-            f"{action}: not while the drives give no encoder read (legs {w.legs}): the host is waiting for the motor power and asks them again by itself",
+            f"{action}: not while the wait holds legs {w.legs} (no encoder read, or no camera confirmation of their turn yet: {w.why}); "
+            "the host looks again by itself, `power stop` is taken",
             code="no_motor_power",
         )
 

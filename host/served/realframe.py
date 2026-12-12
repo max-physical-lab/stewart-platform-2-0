@@ -118,7 +118,7 @@ def frame(live) -> dict:
         tripped = run.tripped
         board = boardstate.classify(facts(s.machine, is_absent, st, lost, failed, mode, h.lost, tripped, motor))
     waiting = realturn.waiting_view(s)  # (off the tick's lock as the joints are: it solves the camera's pose; Session.report reads it the same way)
-    blk["power"]["next"] += [] if waiting is None else waiting["next"]
+    blk["power"]["next"] = realturn.next_commands(blk["power"]["next"], waiting, st.back)
     blk["power"]["waiting"] = waiting
     d = hostframe.drawn(plant)
     tj = d.target(blk["setpoint"])

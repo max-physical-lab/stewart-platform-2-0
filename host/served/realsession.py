@@ -396,7 +396,7 @@ class Session:
             "drives": list(st.drives),
             "fault": st.fault,
             "clearable": st.clearable,
-            "next": steps + ([] if waiting is None else waiting["next"]),
+            "next": realturn.next_commands(steps, waiting, st.back),
             "waiting": waiting,
             "mode": self.mode if self.runner.sensor_fault is None else "idle",
             "pose": np.round(pose, 3).tolist(),

@@ -137,6 +137,14 @@ def waiting_view(s) -> dict | None:
     return {"legs": list(w.legs), "why": w.why, "turns": legs, "next": [CAMERA_NEXT] if needs and camera_crank(s) is None else []}
 
 
+def next_commands(steps: list[str], waiting: dict | None, back: tuple | None) -> list[str]:
+    """The `next` of a frame or a report: the power steps, or, while a session waits (`waiting`: waiting_view), only the step the wait lets through
+    (a reboot of a leg whose drive is back, host/served/realreprobe.py refuse_while_waiting) and the wait's own ways out."""
+    if waiting is None:
+        return steps
+    return [x for x in steps if x.startswith("power reboot ") and int(x.split()[-1]) in (back or ())] + waiting["next"]
+
+
 def camera_crank(s) -> np.ndarray | None:
     """Every leg's crank angle (G474 frame, rad; NaN where the leg does not close) from the camera's fresh pose, or None with no fresh pose."""
     pose = s.host.camera.fresh(s.host.t)
