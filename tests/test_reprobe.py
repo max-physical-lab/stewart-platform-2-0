@@ -1,6 +1,6 @@
 """host/served/realsession.py Session.reprobe: at open, control is taken back with no person. The legs with no read while the G474 is in
-fault are released (twice: the G474 confirms a release over unknown legs) if a drive is on, then rebooted once each; anything else is left
-alone. Fakes only, no hardware."""
+fault are released if a drive is on (asked again if refused: a G474 flashed before #678 confirms a release over unknown legs), then
+rebooted once each; anything else is left alone. Fakes only, no hardware."""
 
 from __future__ import annotations
 
@@ -13,6 +13,7 @@ import pytest
 from host.link.linkio import LinkError, Unanswered
 from host.link.wiremsg import Status
 from host.served.realsession import Session
+from host.served.realturn import Turns
 from host.served.relink import cause_of
 from host.session.ready import NotReady
 
@@ -63,7 +64,8 @@ def _session(g: FakeG474):
     logged: list = []
     s = SimpleNamespace(
         clock=SimpleNamespace(now=lambda: t[0], sleep=sleep),
-        host=SimpleNamespace(enc=object()),
+        host=SimpleNamespace(enc=object(), camera=SimpleNamespace(fresh=lambda t: None), t=0.0),
+        turns=Turns(),
         machine=g,
         log=SimpleNamespace(add=lambda kind, **kw: logged.append((kind, kw))),
     )
@@ -94,6 +96,23 @@ def test_a_drive_that_refuses_f3_0_is_stopped_and_released_again_then_every_leg_
     assert Session.reprobe(s) == list(range(6))
     assert g.sent == [("release", None)] * 2 + [("stop", None)] + [("release", None)] * 2 + [("reboot", i) for i in range(6)]
     assert [k for k, _ in logged] == ["reprobe_stop", "reprobe"] and logged[0][1]["fault"] == STILL
+
+
+def test_a_look_that_reboots_nothing_is_logged_once_not_at_every_look():
+    """#657: the wait looks every 0.1 s; a leg the G474 names ambiguous, its retry not due, is rebooted at none of those looks, and each
+    used to add the same event, washing the 5,000 of the ring in 9 minutes. Logged again when what is found changes."""
+    st = Status(np.zeros(6), np.array([NAN, 0.0, 0.0, 0.0, 0.0, 0.0]), state="fault", drives=("off",) * 6, fault=FAULT)
+    g = FakeG474(st)
+    g.health = lambda: [(0.0, SimpleNamespace(ambiguous=(0.2, None, None, None, None, None)))]
+    s, logged = _session(g)
+    s.turns.attempts[0] = 0.0  # (asked just now: not due again)
+    for _ in range(50):
+        assert Session.reprobe(s) == []
+    assert [kind for kind, _ in logged] == ["reprobe"]
+    g.st = Status(st.t, st.q, state="fault", drives=st.drives, fault="another cause")
+    Session.reprobe(s)
+    Session.reprobe(s)
+    assert [kind for kind, _ in logged] == ["reprobe", "reprobe"] and logged[1][1]["fault"] == "another cause"
 
 
 def test_drives_that_do_not_go_off_end_the_open_with_why():

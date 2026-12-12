@@ -81,7 +81,11 @@ def reprobe(s, settle: float, off_wait: float, ping_wait: float = 0.0) -> list[i
     if st.state not in ("fault", "off") or not silent:
         return []
     rebooted = _recover_then_reboot(s, st, silent, off_wait)
-    s.log.add("reprobe", legs=rebooted, fault=st.fault, drives=list(st.drives))
+    found = (st.fault, tuple(st.drives), tuple(silent))
+    # (the wait looks every 0.1 s: a look that rebooted nothing and found what the last one logged is no event, or it washes the event ring, #657)
+    if rebooted or found != s.turns.looked:
+        s.turns.looked = found
+        s.log.add("reprobe", legs=rebooted, fault=st.fault, drives=list(st.drives))
     return rebooted
 
 
@@ -146,7 +150,7 @@ def _stop_if_on(machine) -> None:
 
 
 def _release_confirmed(machine) -> None:
-    """Release over legs of unknown height: the G474 refuses the first and takes the second within 10 s (controller-g474 §6)."""
+    """Release, taken at once (#678). A G474 flashed before that refuses the first over legs of unknown height and takes the second within 10 s."""
     for n in range(2):
         try:
             machine.power("release")

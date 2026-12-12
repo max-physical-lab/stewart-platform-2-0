@@ -70,6 +70,7 @@ class Turns:
         self.bad: dict[int, str] = {}  # a relabelled leg whose angle disagrees with its camera: kept until the session ends
         self.said: tuple[str, ...] = ()
         self.seen: tuple = ()
+        self.looked: tuple = ()  # what the last logged reprobe found: (fault, drives, silent legs) (host/served/realreprobe.py)
         self.gone: set[int] = set()  # the legs that gave no read at a look of this wait: a read again is checked against the camera (settle)
         self.unconfirmed: dict[int, str] = {}  # a read-again leg with no camera angle yet: kept (and said) until a fresh pose or a landing confirms it
         self.slipped: dict[int, str] = {}  # a leg relabelled off the camera (turnres.Pick.slip): unconfirmed once it reads, until a re-zero
