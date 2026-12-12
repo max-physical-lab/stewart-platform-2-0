@@ -104,7 +104,7 @@ def start(live, page, msg: dict) -> None:
         raise ValueError(f"mode {p.request.mode}: the real trials run {' and '.join(TRIAL_MODES)} for now (its stage's trial is not built yet)")
 
     rec = (
-        realrecord.ServedRecording(p.request.record, f"trial {p.request.mode}", {"mode": p.request.mode, "stage": p.stage, "scale": p.scale})
+        realrecord.ServedRecording(p.request.record, f"trial {p.request.mode}", {"mode": p.request.mode, "stage": p.stage, "scale": p.scale, "machine": str(live.spec)})
         if p.request.record is not None
         else None
     )  # (a bad or taken name is refused here, before the machine moves)

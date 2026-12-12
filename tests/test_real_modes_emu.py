@@ -63,9 +63,10 @@ def test_a_10_s_s1_trial_ends_done_and_its_evidence_is_in_the_emulators_ladder(t
         async with emu_server(booted=True) as (c, hub, live):
             live.stage_max = "S1"
             a = await _enabled(c, hub, live)
-            await a.send_str(json.dumps({"type": "mode", "mode": "balance", "secs": 10}))
+            await a.send_str(json.dumps({"type": "mode", "mode": "balance", "secs": 10, "record": "t1"}))
             t = await next_msg(a, "trial", timeout=120)
             assert t["ended"] == "done" and t["stage"] == "S1"
+            assert (await next_msg(a, "recorded", timeout=180))["name"] == "t1"  # the trial's run is written (12-12: REAL's was not, KeyError 'machine')
             entry = json.loads(realmodes.store_path("emu").read_text())["entries"][-1]
             checks = {c["name"]: c for c in entry["checks"]}
             # the loop's overrun is the box's the test runs on, not the emulated machine's (12-01: CI ran it beside the whole suite and
