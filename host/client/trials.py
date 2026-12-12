@@ -10,6 +10,7 @@ from collections.abc import Callable
 
 from .api import SETTLE, Client, Refused
 from .envelope import Fail
+from .reasons import stale_reads
 
 
 def _recording_of(f: dict) -> dict | None:
@@ -55,6 +56,8 @@ def _run_ended(c: Client, msg: dict, rec: str | None, session: str | None, timeo
     recorded = attach_recording(c, out, rec, timeout)
     if recorded and recorded.get("tracking"):
         out["score"] = recorded["tracking"]  # (the recording's own: host/base/tracking.py, once, at its export)
+        if mark := stale_reads(out["score"]):
+            out["warning"] = mark
     if recorded and recorded.get("ended") not in (None, "done"):
         raise Fail(
             "failed", f"the run ended {recorded['ended']}, not done: it stopped after {out.get('score', {}).get('secs', '?')} s of its script", result=out

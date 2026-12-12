@@ -7,6 +7,7 @@ import json
 from typing import Any
 
 from .api import Client
+from .reasons import stale_reads
 
 COMPILE_WAIT_S = 250.0  # s a `routines compile` may go without a word from the host (its walk's progress stirs the wait, Client.wait_until); the host answers one whose worker is silent COMPILE_S = CERTIFY_S = 120 s (host/served/realroutines.py), and that answer is the reason a compile fails
 ESP_FLASH_S = 120.0  # s an `esp flash` may take (espflash.flash: ~15 s to send, BOOT to answer; a resend costs STALL)
@@ -81,4 +82,5 @@ def run_brief(path: str, doc: Any) -> Any:
 
     brief = counted({k: v for k, v in doc.items() if k != "extra"})
     brief["extra"] = counted(doc.get("extra") or {})
-    return {**brief, "note": RUN_NOTE}
+    mark = stale_reads((doc.get("meta") or {}).get("tracking") or {})
+    return {**brief, **({"warning": mark} if mark else {}), "note": RUN_NOTE}

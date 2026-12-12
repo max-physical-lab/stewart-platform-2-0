@@ -32,7 +32,7 @@ from host.session.policy import CERTIFY_S
 from host.base import tracking  # the one score of a motion (host/base/tracking.py)
 from host.link import reads  # the firmware's age past which a read is not where the leg is
 from host.base.refused import Refused  # the one refusal (host/base/refused.py)
-from .reasons import late_reads, short_why
+from .reasons import short_why, stale_reads
 
 RENEW = 1.0  # s between claims that keep the lease, when the hello does not say (hello.leaseRenewS)
 TRACE = 4000  # frames kept for scoring (~2 min at the hub's ~30 a second: a motion is certified to take less)
@@ -374,8 +374,8 @@ class Client:
         }
         if out["outcome"] == "short":
             out["why"] = short_why(f["host"], out["score"], ticks, t_cmd, mm, deg)
-        elif late := late_reads(out["score"]):  # (arrived by the encoders' word, which was late for most of it: said beside `done`)
-            out["warning"] = late
+        if mark := stale_reads(out["score"]):  # (the numbers rest on the encoders' word, which was late: said beside `done` and `short` alike)
+            out["warning"] = mark
         return out
 
     def park(self, speed: float | None = None, dry: bool = False, timeout: float = START) -> dict:

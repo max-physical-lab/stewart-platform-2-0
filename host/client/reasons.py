@@ -16,12 +16,24 @@ def behind(h: dict, since: list) -> str | None:
     )
 
 
-def late_reads(score: dict) -> str | None:
-    """Why a motion ended short when the reads say it: most of its samples had a read older than the firmware's limit (the host behind real time)."""
+def stale_reads(score: dict) -> str | None:
+    """What a score cannot be trusted for when any of its samples had a read older than the firmware's limit (#683, #635): the newest read stands for
+    the plate whatever its age, so the pose and the track errors count an old read as plate error. Most of them stale: the host was behind real time."""
     r = score.get("read") or {}
-    if not r.get("stale_share", 0) > 0.5:
+    share = r.get("stale_share") or 0
+    if not share > 0:
         return None
-    return f"the encoders' reads were older than {r['limit_ms']:g} ms for {r['stale_share']:.0%} of it (up to {(r.get('age_ms') or {}).get('max')} ms): the host was behind real time"
+    said = f"{share:.0%}" if share >= 0.01 else "under 1%"
+    behind_host = ": the host was behind real time" if share > 0.5 else ""
+    return (
+        f"the encoders' reads were older than {r['limit_ms']:g} ms for {said} of it (up to {(r.get('age_ms') or {}).get('max')} ms){behind_host}; "
+        "the pose and the track errors count old reads as plate error"
+    )
+
+
+def late_reads(score: dict) -> str | None:
+    """Why a motion ended short when the reads say it: most of its samples were stale."""
+    return stale_reads(score) if ((score.get("read") or {}).get("stale_share") or 0) > 0.5 else None
 
 
 def short_why(h: dict, score: dict, ticks: list, t_cmd: float, mm: float, deg: float) -> str:

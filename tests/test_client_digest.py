@@ -226,6 +226,25 @@ def test_a_move_that_arrived_on_late_reads_says_so_beside_done():
     m.trace = [(t, p, s, 120.0) for t, p, s, _ in m.trace]  # (readAge in ms: 120 against the 100 ms limit)
     out = m.finish_move({"T": 1.0}, [0, 0, 10, 0, 0, 0], t_cmd=4.5)
     assert out["outcome"] == "done" and "behind real time" in out["warning"] and "why" not in out
+    m = _Seen([0, 0, 7.0, 0, 0, 0])
+    m.trace = [(t, p, s, 120.0) for t, p, s, _ in m.trace]
+    out = m.finish_move({"T": 1.0}, [0, 0, 10, 0, 0, 0], t_cmd=4.5)
+    assert out["outcome"] == "short" and "behind real time" in out["warning"] and "why" in out
+
+
+def test_any_stale_read_marks_the_score_and_only_a_mostly_stale_one_blames_the_host():
+    """#683, #635: a few old reads already count their age as plate error; `runs get` says so beside the score."""
+    from host.client.asks import run_brief
+    from host.client.reasons import late_reads, stale_reads
+
+    some = {"read": {"limit_ms": 100.0, "age_ms": {"max": 501.3}, "stale_share": 0.08}}
+    said = stale_reads(some) or ""
+    assert "older than 100 ms for 8% of it" in said and "501.3" in said and "behind real time" not in said
+    assert late_reads(some) is None
+    assert "under 1%" in (stale_reads({"read": {"limit_ms": 100.0, "stale_share": 0.002}}) or "")
+    assert stale_reads({"read": {"limit_ms": 100.0, "stale_share": 0.0}}) is None and stale_reads({}) is None
+    assert run_brief("/runs/{name}.json", {"meta": {"tracking": some}})["warning"] == said
+    assert "warning" not in run_brief("/runs/{name}.json", {"meta": {"tracking": None}})
 
 
 def test_the_frames_gone_block_is_an_age_not_the_plants_clock():
@@ -269,3 +288,20 @@ def test_a_recording_without_out_is_its_facts_and_score_not_its_megabytes():
         and "--out" in out["note"]
     )
     assert run_brief("/api/robot", doc) is doc
+
+
+def test_a_run_whose_score_rests_on_old_reads_is_marked():
+    """#683: `run` handed on the recording's score with no word that it cannot be judged."""
+    from typing import cast
+
+    from host.client import trials
+    from host.client.api import Client
+    from tests.test_client_hub import Runner
+
+    class Stale(Runner):
+        def wait_recorded(self, name, timeout=60.0):
+            read = {"limit_ms": 100.0, "age_ms": {"max": 501.3}, "stale_share": 0.08}
+            return {"name": name, "samples": 7, "ended": "done", "tracking": {"read": read}}
+
+    done = trials.run_script(cast(Client, Stale({"name": "w", "kind": "script", "t": 1.0})), {"type": "script", "routine": "wobble"}, 5.0)
+    assert "older than 100 ms for 8% of it" in done["warning"]
