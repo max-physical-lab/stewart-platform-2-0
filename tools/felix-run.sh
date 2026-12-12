@@ -17,8 +17,8 @@
 # run worktree links to felix main's two directories (SP2_FELIX_ASSETS=ship instead tars this checkout's
 # for a job that rewrites them — `npm run assets` — a link would write into felix main's);
 # otherwise the run gets its own copy: felix main's two cloned (APFS) and only the files that differ tarred over (tar | ssh: macOS
-# openrsync cannot push), and only when this checkout's are fresh (host/tools/assetspair.py: built from its current inputs, motion space
-# and pair); stale or unknown, the run is refused and says how to fix it. venv: the keyed venv for this
+# openrsync cannot push). Stale ones go too (#733): what reads a product judges it there as it would here (plant/fresh.py,
+# host/machine/timing.py), so a task that does not read it runs and one that does refuses as locally. venv: the keyed venv for this
 # checkout's uv.lock (tools/felix-venv.sh); node_modules: the one for its package-lock.json (the same tool, ensure-node: #367).
 # REBOOT: a job does not survive a reboot of its Mac (its group dies with the machine; no rc is written). Its record then reads
 # "lost (rerunnable)" in --jobs; `sh tools/felix-run.sh --rerun <id>` starts it again from the beginning (same commit and command, a new id).
@@ -368,23 +368,11 @@ assets_() {
     ssh_ "$target" "mkdir -p $run/web $run/cad && ln -sfn ~/$repo/web/assets $run/web/assets && ln -sfn ~/$repo/cad/out $run/cad/out"  # (-n: a link already there is replaced, never followed: a plain -s made main's web/assets/assets)
     echo "felix-run: web/assets, cad/out: felix main's (signature $mine)" >&2
   else
-    # Shipping: only assets built from this checkout's inputs (host/tools/assetspair.py: the leaf judge and the pair; the record is source/provenance.py's). A stale or
-    # unknown copy would compute on felix with another checkout's geometry. SP2_FELIX_ASSETS=ship skips the check: a job that rebuilds them.
-    fresh="freshness not checked (SP2_FELIX_ASSETS=ship)"
-    if [ "${SP2_FELIX_ASSETS:-}" != ship ]; then
-      rc=0
-      fresh=$(cd "$top" && [ -f host/tools/assetspair.py ] && uv run python -m host.tools.assetspair 2>&1) || rc=$?
-      [ -n "$fresh" ] || fresh="unknown: this checkout has no host/tools/assetspair.py (or it printed nothing)"
-      if [ "$rc" -ne 0 ]; then
-        echo "felix-run: web/assets not shipped to $target_name: $fresh. Fix: \`npm run assets\` in this checkout, or run from a checkout whose assets match felix main (signature $there)" >&2
-        exit 69
-      fi
-    fi
     have=$(cd "$top" && { ls -d web/assets cad/out 2>/dev/null || :; } | tr '\n' ' ')  # cad/out may be absent (a checkout that never built): ship what is here, say what is not
     ship_ || { echo "felix-run: could not ship ${have% }" >&2; exit 69; }
     [ -d "$top/cad/out" ] || echo "felix-run: this checkout has no cad/out: not shipped (a job that reads it fails there; npm run build makes it)" >&2
     same=same; [ -n "$sums_here" ] && [ "$sums_here" = "$sums_there" ] || same=differ
-    echo "felix-run: ${have% }: shipped $sent file(s) that differ from felix main's (signature here ${mine:-?}, felix main ${there:-?}; provenance and delivery records $same; $fresh)" >&2
+    echo "felix-run: ${have% }: shipped $sent file(s) that differ from felix main's (signature here ${mine:-?}, felix main ${there:-?}; provenance and delivery records $same)" >&2
   fi
 }
 # ship_: this checkout's $have into the run worktree, sending only what felix main does not already hold (#571: three records differed and
