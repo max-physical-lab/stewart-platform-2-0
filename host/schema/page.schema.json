@@ -541,6 +541,18 @@
                 "object",
                 "null"
               ]
+            },
+            "motor": {
+              "description": "the motor supply switch as the G474 reports it (host/session/hostframe.py block; the Power card's Motor button reads it): 'on' or 'off'; null: no switch to tell (a machine with none, or no report yet).",
+              "type": [
+                "string",
+                "null"
+              ],
+              "enum": [
+                "on",
+                "off",
+                null
+              ]
             }
           }
         },
