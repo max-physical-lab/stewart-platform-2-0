@@ -28,7 +28,7 @@ from host.cal import geomstore as GS
 from host.analysis import imuana
 from host.cal import imudyn as D
 from host.sense import imumount as IM
-from host.tapes import tape as TP
+from host.tapes import imutape
 from host.tapes.runlog import RunLog
 from ident import slipimu as S
 
@@ -68,24 +68,10 @@ SWEEP_RANGE = IM.Range(accel=1, gyro=1, dlpf=3)  # 4 g, 500 dps, DLPF 3: the swe
 
 
 def tape_imu(path: Path, cfg: IM.Range):
-    """(host times, rate rad/s, specific force g, stamps) of a tape's `imu` lines decoded at `cfg` (later range answers update it), as
-    host/tapes/imutape.py `of` does except for the starting range: that one is the reset unless the tape holds the answer."""
-    rec = TP.read(str(path))
-    rows, cur = [], cfg
-    for e in rec.events:
-        if e.get("type") != "aux":
-            continue
-        if (new := IM.parse_cfg(e["text"])) is not None:
-            cur = new
-            continue
-        s = IM.parse(e["text"], cur)
-        if s is not None:
-            rows.append((e["t"], e["seq"], *s))
-    t = np.array([r[0] for r in rows], float)
-    f = np.array([r[2] for r in rows], float).reshape(-1, 3)
-    w = np.array([r[3] for r in rows], float).reshape(-1, 3)
-    stamp = np.array([r[5] for r in rows], float)
-    return D.host_times(stamp, t), w, f
+    """(host times, rate rad/s, specific force g) of a tape's `imu` lines: host/tapes/imutape.py `read`, started at `cfg` when the tape holds no
+    range answer (its own answer wins)."""
+    im = imutape.read(path, cfg)
+    return D.host_times(im.stamp, im.t), im.w, im.f
 
 
 def load(name: str, path: Path, ik, c: S.Cal, record: Path | None = None, cfg: IM.Range | None = None) -> Sess:

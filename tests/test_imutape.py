@@ -143,3 +143,26 @@ def test_a_real_tape_from_an_existing_tape_plus_synthetic_imu_round_trips(monkey
     assert np.allclose(imu.w, np.rint(w_all / rpc) * rpc, atol=1e-12)
     assert np.abs(imu.f - f_all).max() <= gpc.max()  # (one count of 4 g: the text's own rounding)
     assert np.abs(imu.w - w_all).max() <= rpc.max()
+
+
+def test_a_real_tape_with_no_range_answer_is_marked_assumed_and_takes_the_given_range(monkeypatch, tmp_path):
+    """#490: the 12-07 and 12-11 sweep tapes hold no range answer (it preceded the recording; `ok imu rate=200` is not one). Decoded at the reset
+    ranges the scale is a guess (half, at 4 g / 500 dps): said (`assumed`), correctable by the range the recording began in (`cfg`), the tape's
+    own answer winning, and the emulated ESP's default (the reset ranges) its truth."""
+    monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path))
+    lines = [_aux(10.0 + 0.005 * k, 100 + k, "imu 1000 0 -2000 400 0 0 2345 0000000") for k in range(60)]
+
+    def read(machine: str, meta: dict, cfg=None, n=[0]):  # noqa: B006 (a counter for the file names)
+        n[0] += 1
+        path = tmp_path / f"{machine.split(':')[0]}-{n[0]}.tape.jsonl.gz"
+        _write(path, machine, {"kind": "script", "machine": machine, **meta}, lines, secs=1.0)
+        return imutape.read(path, cfg)
+
+    wide = IM.Range(1, 1, 3)  # 4 g / 500 dps, the sweeps' range
+    guess = read("real:/dev/x", {"imu_cfg": "ok imu rate=200"})
+    given = read("real:/dev/x", {"imu_cfg": "ok imu rate=200"}, wide)
+    own = read("real:/dev/x", {"imu_cfg": "ok imu accel=4g gyro=500dps dlpf=3"}, IM.RESET)
+    emu = read("emu:esp", {})
+    assert guess.assumed and not given.assumed and not own.assumed and not emu.assumed
+    assert np.allclose(given.f, 2 * guess.f) and np.allclose(given.w, 2 * guess.w)  # (4 g and 500 dps are twice the reset scale)
+    assert np.allclose(own.f, given.f) and np.allclose(emu.f, guess.f)

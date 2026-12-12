@@ -152,6 +152,8 @@ def imu_streams(rec: TapeFile, origin: float, end: float) -> dict:
     if not keep.any():
         return {}
     imu = {"t": t[keep].tolist(), "f": rows(im.f[keep], 4), "w": rows(im.w[keep], 5)}  # (g; rad/s)
+    if im.assumed:  # (no range answer in the tape: decoded at the reset ranges, a guess: said, not silently half scale, #490)
+        imu["range_assumed"] = True
     return {"streams": {"imu": imu}}
 
 
