@@ -34,6 +34,11 @@ match = 'npm run (build|assets|display|servo|delivery|lag|limits|clearance|space
 needs = []
 here = true
 
+# The real-browser checks skip (exit 0) where there is no system Chrome: on a Linux node that reads as a pass that checked nothing.
+[[rule]]
+match = 'tests/browser/'
+needs = ["darwin"]
+
 # 匿名抓不到的依賴（組織被 flag，GitHub 對匿名回 404）：節點上的 git 改讀這份本機 clone 的鏡像
 [[mirror]]
 url = "https://github.com/max-physical-lab/hw-console"
