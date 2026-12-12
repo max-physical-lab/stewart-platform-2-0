@@ -1,7 +1,6 @@
 """host/tools/footprint.py: the hub's process tree's memory (phys_footprint per pid), its roles, and the ceiling's log event."""
 
 import logging
-from collections.abc import Iterator
 import subprocess
 import sys
 
@@ -134,7 +133,8 @@ def test_the_start_up_climb_before_a_full_window_is_not_growth(caplog):
 
 def test_the_limit_is_for_the_two_trees_together_and_a_sibling_that_does_not_answer_is_named(caplog):
     caplog.set_level(logging.WARNING)
-    peers: Iterator[dict[str, float | None]] = iter([{"sim": 400.0}, {"sim": 400.0}, {"sim": None}])
+    seq: list[dict[str, float | None]] = [{"sim": 400.0}, {"sim": 400.0}, {"sim": None}]
+    peers = iter(seq)
     w = Watch(ceiling_mb=1000, repeat_s=5, take=_fake([500, 700, 1100]), peers=lambda: next(peers))
     w.step(now=0)  # 900 together
     assert _said(caplog) == [] and w.together_mb == 900
