@@ -156,10 +156,8 @@ def next_steps(v: View, c: Ctx) -> list[str]:
     verb mends it: the one step is the IMU's re-zero (#729; it takes a choice of turns only when it alone fits, and says why when it cannot).
     A platform still moving (the brake's settle after a Stop) comes to rest by itself, so it has the steps it will have at rest, those
     refused until then marked `once at rest` (#714: read as none, an agent had no way back)."""
-    if v.motor == "off" and "on" not in v.drives:
-        return ["power motor on"]
-    if (legs := _turns_to_fix(v, c)) is not None:
-        return [f"cal zero --source imu --legs {','.join(map(str, legs or range(N)))}"]
+    if one := _only_step(v, c):
+        return [one]
     at_rest = replace(v, crank_speed=None)
     can = can_all(at_rest, c)
     steps: list[str] = []
@@ -175,6 +173,15 @@ def next_steps(v: View, c: Ctx) -> list[str]:
     elif v.state == "fault" and verdict("enable", replace(at_rest, state="off", drives=("off",) * len(v.drives)), Ctx(c.kind, c.rig)).ok:
         steps.append("power enable (once off)")
     return [_when(x, v, c) for x in steps]
+
+
+def _only_step(v: View, c: Ctx) -> str | None:
+    """The one step while something no power verb mends stands in the way; None: the power verbs lead back."""
+    if v.motor == "off" and "on" not in v.drives:
+        return "power motor on"
+    if (legs := _turns_to_fix(v, c)) is not None:
+        return f"cal zero --source imu --legs {','.join(map(str, legs or range(N)))}"
+    return None
 
 
 def _turns_to_fix(v: View, c: Ctx) -> tuple[int, ...] | None:

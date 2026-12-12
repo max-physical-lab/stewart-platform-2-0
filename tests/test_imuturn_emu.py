@@ -32,7 +32,7 @@ def _read(s) -> np.ndarray:
     return s.machine.status().q + s.calib.zero_error
 
 
-def test_a_leg_a_turn_off_after_an_mcu_reset_is_put_back_by_the_imu_and_enable_runs_once_verified(emu):
+def test_a_leg_a_turn_off_after_an_mcu_reset_is_put_back_by_the_imu_and_enable_runs_once_verified(emu, monkeypatch):
     s = emu
     s.clock.sleep(5.0)
     truth = _read(s)
@@ -47,7 +47,9 @@ def test_a_leg_a_turn_off_after_an_mcu_reset_is_put_back_by_the_imu_and_enable_r
     assert abs(_read(s)[3] - (truth[3] - TURN)) < math.radians(0.05)
     with pytest.raises(ValueError, match="continuity leg 3 k=-1"):
         s.drive_power("enable")
-    assert s.report()["next"] == ["cal zero --source imu --legs 3"]  # #729: the doubted leg's re-zero, where `next` was empty
+    with monkeypatch.context() as m:  # (this fixture's drives are fed by another way than the switch the reset left off: `power motor on` else)
+        m.setattr(s.machine, "motor_supply", lambda: None)
+        assert s.report()["next"] == ["cal zero --source imu --legs 3"]  # #729: the doubted leg's re-zero, where `next` was empty
     assert hostframe.recal_legs(replace(s.calib, rev=None), s.keeper) is None  # (no file behind a session: every re-zero is refused)
     eng = SimpleNamespace(s=s, m=s.machine, zero=None, ramp_deg=None, log=lambda _m: None, lock=s.runner.lock)
     calwrites.zero_apply(eng, [3], None, None, source="imu")  # pyright: ignore[reportArgumentType] — a stand-in engine

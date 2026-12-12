@@ -201,7 +201,7 @@ def test_whole_turns_that_cannot_be_trusted_name_the_imu_re_zero():
     assert R.next_steps(v(state="off", pose_lost="no pose"), ctx) == []  # (no calibration file: the re-zero is refused)
     assert R.next_steps(v(state="off", held="cal_pending: rev 3", recal=()), ctx) == []  # (the journal's: restart the server)
     assert R.next_steps(v(state="fault", pose_lost="no pose", recal=()), ctx) == ["power release"]  # (a re-zero is off or stopped)
-    bad = v(state="off", qok=0b111101, pose_lost="no pose", recal=())  # (an angle missing is the reboot's, not a turn)
+    bad = v(state="off", drives=("off",) * 6, qok=0b111101, pose_lost="no pose", recal=())  # (an angle missing is the reboot's, not a turn)
     assert R.next_steps(bad, ctx) == ["power reboot 1"]
 
 
