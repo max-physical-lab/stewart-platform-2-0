@@ -129,9 +129,10 @@ class RemoteSensor:
     def spot(self, px, d_px: float) -> None:
         """An outline the host proved the room's (vision/sensor.py VisionSensor.spot, which runs in camd): `px` in the host's pixels, sent in
         camd's (the pixel map's own step undone)."""
-        raw = np.asarray(px, float)
+        px = raw = np.asarray(px, float)
         if self.px_map is not None:
-            raw = 2 * raw - np.asarray(self.px_map(raw), float)
+            for _ in range(4):  # (a lens has no closed inverse; each step leaves a few percent of the error: its local slope)
+                raw = raw + (px - np.asarray(self.px_map(raw), float))
         try:
             send(self.sock, {"op": "spot", "px": [round(float(x), 2) for x in raw], "d": round(float(d_px), 2)})
         except OSError:

@@ -33,6 +33,7 @@ from host.session.host import Hold, Host
 from host.session.switch import SourceSwitch
 from ..link.fwcfg import const
 from ..link.linkio import Clock, LinkError
+from .realsensor import measured_plate
 from host.base.rate import HOST_HZ
 from host.session.brake import stop_mode
 
@@ -339,8 +340,8 @@ class RealRunner:
         frames = sensor.poll()
         for f in frames:
             self.host.frame(f)
-        if self.host.setpoint is not None:  # (the crank rig's Engine has no pose, so no belief either)
-            sensor.look(frames, self.host.belief)
+        if self.host.setpoint is not None:  # (the crank rig's Engine has no pose)
+            sensor.look(frames, lambda: measured_plate(self.host))
         if sensor.fault is not None and self.sensor_fault is None:
             self.sensor_fault = sensor.fault
             if self.host.mode is not None and self.host.mode.frame is not None:  # (the crank rig's Engine has no mode: it takes no frames)

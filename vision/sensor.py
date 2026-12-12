@@ -151,6 +151,7 @@ class VisionSensor:
         if not spots or t - self.checked < CHECK_S:
             return
         self.checked, self.turn = t, (self.turn + 1) % len(spots)
+        self.misses = {s: n for s, n in self.misses.items() if s in spots}  # (a spot pushed out by SPOTS takes its count with it)
         s = spots[self.turn]
         det = self.detector.detect(gray, s, decoys)
         if det is not None and np.hypot(det.px[0] - s[0], det.px[1] - s[1]) <= STILL_PX:

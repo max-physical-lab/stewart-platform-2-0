@@ -14,7 +14,7 @@ are the caller's to refuse or hold on a fault (host/served/realrun.py, host/serv
 from __future__ import annotations
 
 from collections.abc import Callable
-from typing import TYPE_CHECKING, Protocol, runtime_checkable
+from typing import TYPE_CHECKING, Any, Protocol, runtime_checkable
 
 if TYPE_CHECKING:
     from hw.camera import Camera
@@ -23,6 +23,18 @@ if TYPE_CHECKING:
 
 STALE_S = 0.25  # link s without a frame: the camera has stopped (readiness `camera`)
 BALL_MM = 20.0  # the ball radius a sighting is judged to ride at (vision/still.py) when the session names none
+READ_OLD_S = 0.1  # s: a drive's read older than this says nothing about where the plate is now
+
+
+def measured_plate(host: Any) -> tuple | None:
+    """(R, origin mm) of the plate as the encoders last read it, or None (a drive not read, or not lately). Never what was commanded:
+    with a drive off or stalled the command moves and the plate does not, and a ball resting there would be taken for the room's (#666)."""
+    got = host.reads(host.t, (0.0,) * 6)
+    if got is None or not got[1].max() <= READ_OLD_S:
+        return None
+    from kin.crank import pose_rotation  # lazy: defers numba
+
+    return pose_rotation(*got[0][3:]), host.center + got[0][:3]
 
 
 @runtime_checkable
@@ -67,17 +79,20 @@ class RealSensor:
             self.frames += len(frames)
         return frames
 
-    def look(self, frames: list[Frame], belief: Callable[[float], tuple]) -> None:
-        """What stood still while the plate moved under it (vision/still.py; `belief(t)`: the plate's (R, origin) then) is the room's: the
-        sensor that searches leaves its spot out."""
-        if not isinstance(self.sensor, Spots):
+    def look(self, frames: list[Frame], plate: Callable[[], tuple | None]) -> None:
+        """What stood still while the plate moved under it (vision/still.py; `plate()`: measured_plate) is the room's: the sensor that
+        searches leaves its spot out. With the plate not known nothing is looked at (a long such stretch starts the wait over: Still's GAP_S)."""
+        if not frames or not isinstance(self.sensor, Spots):
+            return
+        at = plate()
+        if at is None:
             return
         if self.still is None:
             from vision.still import Still  # lazy: defers cv2 (a camera-less session loads none)
 
             self.still = Still(self.cam, self.radius)
         for f in frames:
-            if (px := self.still.look(f.t, f.px, *belief(f.t))) is not None and f.d_px is not None:
+            if (px := self.still.look(f.t, f.px, *at)) is not None and f.d_px is not None:
                 self.sensor.spot(px, f.d_px)
 
     def report(self) -> dict:

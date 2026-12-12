@@ -197,7 +197,7 @@ def test_the_runs_loop_numbers_carry_the_causes():
 
 
 class LookSensor:
-    """A sensor with one frame a tick that keeps what the runner shows it: the frames, and the belief it may ask."""
+    """A sensor with one frame a tick that keeps what the runner shows it: the frames, and the plate it may ask."""
 
     fault = None
 
@@ -207,19 +207,23 @@ class LookSensor:
     def poll(self):
         return ["f1"]
 
-    def look(self, frames, belief):
-        self.shown.append((frames, belief))
+    def look(self, frames, plate):
+        self.shown.append((frames, plate))
 
 
-def test_the_runner_shows_the_sensor_each_ticks_frames_and_the_hosts_belief():
-    """#630, #638: the room's spots are judged against where the host believes the plate was (vision/still.py)."""
+def test_the_runner_shows_the_sensor_each_ticks_frames_and_the_measured_plate():
+    """#630, #638, #666: the room's spots are judged against where the encoders say the plate is (vision/still.py)."""
     host, sensor = StubHost(FrameMode()), LookSensor()
+    at = np.array([1.0, 2.0, 3.0, 0.0, 0.0, 0.0])
+    cast(Any, host).__dict__.update(t=0.0, center=np.array([0.0, 0.0, 10.0]), reads=lambda t, base: (at - np.asarray(base), np.zeros(6)))
     runner(host, sensor).tick(0.0)
-    assert sensor.shown == [(["f1"], host.belief)] and host.frames == ["f1"]
+    ((frames, plate),) = sensor.shown
+    R, x = plate()
+    assert frames == ["f1"] and host.frames == ["f1"] and np.allclose(R, np.eye(3)) and np.allclose(x, [1.0, 2.0, 13.0])
 
 
 def test_a_crank_rig_with_no_setpoint_shows_the_sensor_no_frames_to_judge():
-    """The crank rig's Engine has no pose and no belief: `_look` must not hand the sensor a belief to ask (host.setpoint is None there)."""
+    """The crank rig's Engine has no pose: `_look` must not hand the sensor a plate to ask (host.setpoint is None there)."""
     host, sensor = StubHost(FrameMode()), LookSensor()
     cast(Any, host).setpoint = None
     runner(host, sensor).tick(0.0)
@@ -244,8 +248,6 @@ def test_an_outline_with_no_diameter_is_no_spot_to_tell():
     s = RealSensor(SpotSensor(), NO_CAM, Clock())
     cast(Any, s).still = SimpleNamespace(look=lambda t, px, R, x: np.array([5.0, 6.0]))  # (everything is proven still: the diameter decides)
 
-    def belief(t):
-        return np.eye(3), np.zeros(3)
-
-    s.look(cast(Any, [SimpleNamespace(t=0.0, px=(1.0, 1.0), d_px=None), SimpleNamespace(t=0.1, px=(1.0, 1.0), d_px=12.0)]), belief)
+    frames = [SimpleNamespace(t=0.0, px=(1.0, 1.0), d_px=None), SimpleNamespace(t=0.1, px=(1.0, 1.0), d_px=12.0)]
+    s.look(cast(Any, frames), lambda: (np.eye(3), np.zeros(3)))
     assert [d for _, d in s.sensor.told] == [12.0]

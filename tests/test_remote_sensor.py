@@ -130,3 +130,23 @@ def test_camd_is_told_a_spot_in_its_own_pixels():
     with b.makefile("rb") as rd:
         assert [json.loads(line) for line in rd] == [{"op": "spot", "px": [100.0, 50.0], "d": 40.0}]
     b.close()
+
+
+def test_a_spot_is_sent_where_the_lens_has_it_not_one_pixel_map_step_off():
+    """#666: `2 px - map(px)` undoes a translation only; a lens's radial map is off by pixels at the edge, past STILL_PX."""
+    a, b = socket.socketpair()
+    centre = np.array([640.0, 360.0])
+
+    def lens(raw):  # (camd's pixels to the host's: the measured lens's size of error at the edge)
+        d = raw - centre
+        return centre + d * (1 + 0.04 * float(d @ d) / 640.0**2)
+
+    s = RemoteSensor.__new__(RemoteSensor)
+    s.sock, s.px_map = a, lens
+    at = np.array([1200.0, 650.0])
+    s.spot(lens(at), 40.0)
+    a.close()
+    with b.makefile("rb") as rd:
+        (sent,) = [json.loads(line) for line in rd]
+    b.close()
+    assert np.hypot(*(np.array(sent["px"]) - at)) < 0.05

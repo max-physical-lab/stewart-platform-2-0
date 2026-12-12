@@ -139,6 +139,17 @@ def test_a_spot_is_forgotten_at_exactly_its_gone_th_look_without_an_outline(cam)
     assert {GONE - 1, GONE} <= seen_counts  # (the runs reach both sides of the edge)
 
 
+def test_a_spot_pushed_out_takes_its_miss_count_with_it(cam):
+    """#666: the counts of spots no longer kept were never deleted."""
+    s = VisionSensor(ListSource([Grab(blank(), 1.0, None, 0)]), cam, cast(Any, Gone()), queue_max=1, autostart=False)
+    s.spot((200.0, 100.0), 40.0)
+    s.misses[(1.0, 1.0, 1.0)] = 2  # (a spot that is in `spots` no longer)
+    s.start()
+    drain(s, 1)
+    s.stop()
+    assert set(s.misses) <= set(s.spots)
+
+
 def test_stamp_lag_moves_the_exposure_not_the_arrival(cam, clip):
     s = VisionSensor(VideoSource(str(clip[0])), cam, stamp_lag=0.015)
     f = drain(s, 3)
