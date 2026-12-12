@@ -63,7 +63,8 @@ from source.closure import code_fingerprint, imports
 # 12-13: the ball gets a breakaway angle (plant/rolling.py, hw/ball.py, #644); with it main's emu turn fault (host/emu/drivelink.py, #680) and a fault
 # message (host/machine/machine.py): a delivery run places no ball, injects no fault and sends nothing different. VERSION kept
 # 12-13 (#737): a measurement is kept per signature and copied instead of repeated: what measure() computes is untouched. VERSION kept
-PIN = (1, "a4119e88364f21c1")
+# 12-13 (#703): the compiled-model cache is bounded by size (plant/mjb.py gc): which model is compiled and measured is untouched. VERSION kept
+PIN = (1, "87200f3ec1d84761")
 
 
 def test_the_delivery_measurement_is_versioned_with_the_code_it_runs():
