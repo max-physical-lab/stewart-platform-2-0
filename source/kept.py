@@ -53,7 +53,7 @@ def make(product: str, files: Sequence[Path], signature: Callable[[], object], b
     k = key()
     entry = cache / k
     with _lock(cache / f"{k}.lock", product):
-        if entry.is_dir() and not os.environ.get("SP2_REMAKE"):
+        if all((entry / f.name).is_file() for f in files) and not os.environ.get("SP2_REMAKE"):  # (a maker that died left an incomplete entry)
             for f in files:
                 durable.replace_file(f, (entry / f.name).read_bytes(), fullsync=False)
             os.utime(entry)
@@ -61,11 +61,9 @@ def make(product: str, files: Sequence[Path], signature: Callable[[], object], b
             return True
         build()
         if key() == k:  # (nothing it reads changed while it ran)
-            new = cache / f".{k}.{os.getpid()}"
-            new.mkdir(exist_ok=True)
-            for f in files:
-                shutil.copyfile(f, new / f.name)
             shutil.rmtree(entry, ignore_errors=True)
-            new.rename(entry)
+            entry.mkdir()
+            for f in files:
+                durable.replace_file(entry / f.name, f.read_bytes(), fullsync=False)
             _prune(cache)
     return False

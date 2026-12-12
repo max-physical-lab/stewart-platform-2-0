@@ -58,6 +58,13 @@ def test_remake_makes_again_and_keeps_the_new_result(shared, monkeypatch):
     assert run("c") == (True, "made 2")
 
 
+def test_an_entry_a_dead_maker_left_incomplete_is_made_again(shared, tmp_path):
+    run, _, _ = shared
+    run("a")
+    next((tmp_path / "cache" / "p.bin").glob("*/p.bin")).unlink()
+    assert run("b") == (False, "made 2")
+
+
 def test_only_the_newest_used_signatures_stay(shared, tmp_path):
     run, _, terms = shared
     for rate in range(kept.KEEP + 2):
