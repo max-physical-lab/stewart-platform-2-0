@@ -181,9 +181,17 @@ if __name__ == "__main__":
                 print(f"{r['tables']} tables, {r['nodes']} nodes, {r['queries']} queries in {r['seconds']:.0f} s")
         else:
             out = {"out": Path(rest[0])} if rest else {}
-            if not rest and not budget and unchanged():
-                print("motion space up to date in web/assets/motion_space.json (its inputs unchanged; delete it to remake it)")
-            else:
+            if rest or budget:
                 motion_space(n or workers(), **out, explorers=trees, explore_n=steps)
+            elif unchanged():
+                print("motion space up to date in web/assets/motion_space.json (its inputs unchanged; delete it to remake it)")
+            else:  # the assets' own search: made once per signature on this machine (source/kept.py)
+                from source import kept
+
+                from .pipeline import tasks_path
+                from .scene import ASSETS
+                from .signature import assets_signature
+
+                kept.make("motion_space.json", [ASSETS / "motion_space.json", tasks_path()], assets_signature, lambda: motion_space(n or workers()))
     else:
         sys.exit(__doc__)

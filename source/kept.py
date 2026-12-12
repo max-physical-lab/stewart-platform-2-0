@@ -1,7 +1,7 @@
 """source/kept.py: a product made once per signature on this machine, for every checkout on it (#737).
 
-A producer names its files, what its result is a function of (`signature`) and how to make them; a later producer with the same
-signature takes the kept files instead of measuring again (each checkout otherwise spent minutes on the same file). The float
+A producer names its files (or directories), what its result is a function of (`signature`) and how to make them; a later producer
+with the same signature takes the kept ones instead of measuring again (each checkout otherwise spent minutes on the same file). The float
 platform is always part of the signature, and each checkout still records its own provenance. SP2_PRODUCT_CACHE moves the cache
 (default ~/.cache/sp2-products); SP2_REMAKE=1 makes again and keeps the new result."""
 
@@ -21,6 +21,7 @@ from core import durable
 from source import float_env
 
 KEEP = 8  # signatures kept per product, the newest used
+WHOLE = ".whole"  # written last: an entry without it was left by a maker that died
 
 
 def _lock(path: Path, product: str):
@@ -41,6 +42,14 @@ def _prune(cache: Path) -> None:
         old.with_name(f"{old.name}.lock").unlink(missing_ok=True)
 
 
+def _copy(src: Path, dst: Path) -> None:
+    if src.is_dir():
+        shutil.copytree(src, dst, dirs_exist_ok=True)
+    else:
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        durable.replace_file(dst, src.read_bytes(), fullsync=False)
+
+
 def make(product: str, files: Sequence[Path], signature: Callable[[], object], build: Callable[[], object]) -> bool:
     """`files`, copied from what this machine kept for this signature (True), else written by `build` (False) and kept, unless the
     signature changed while it ran."""
@@ -53,9 +62,9 @@ def make(product: str, files: Sequence[Path], signature: Callable[[], object], b
     k = key()
     entry = cache / k
     with _lock(cache / f"{k}.lock", product):
-        if all((entry / f.name).is_file() for f in files) and not os.environ.get("SP2_REMAKE"):  # (a maker that died left an incomplete entry)
+        if (entry / WHOLE).is_file() and not os.environ.get("SP2_REMAKE"):
             for f in files:
-                durable.replace_file(f, (entry / f.name).read_bytes(), fullsync=False)
+                _copy(entry / f.name, f)
             os.utime(entry)
             print(f"{product}: taken from {entry} (the same signature was made before; SP2_REMAKE=1 makes it again)", file=sys.stderr)
             return True
@@ -64,6 +73,7 @@ def make(product: str, files: Sequence[Path], signature: Callable[[], object], b
             shutil.rmtree(entry, ignore_errors=True)
             entry.mkdir()
             for f in files:
-                durable.replace_file(entry / f.name, f.read_bytes(), fullsync=False)
+                _copy(f, entry / f.name)
+            durable.replace_file(entry / WHOLE, b"", fullsync=False)
             _prune(cache)
     return False

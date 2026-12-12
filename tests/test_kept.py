@@ -61,8 +61,22 @@ def test_remake_makes_again_and_keeps_the_new_result(shared, monkeypatch):
 def test_an_entry_a_dead_maker_left_incomplete_is_made_again(shared, tmp_path):
     run, _, _ = shared
     run("a")
-    next((tmp_path / "cache" / "p.bin").glob("*/p.bin")).unlink()
+    next((tmp_path / "cache" / "p.bin").glob(f"*/{kept.WHOLE}")).unlink()
     assert run("b") == (False, "made 2")
+
+
+def test_a_directory_is_kept_with_everything_under_it(shared, tmp_path):
+    def make_in(out):
+        def build():
+            (out / "meshes").mkdir(parents=True)
+            (out / "meshes" / "m.stl").write_text("mesh")
+
+        return kept.make("tree", [out], lambda: 1, build)
+
+    for name, copied in (("a", False), ("b", True)):
+        out = tmp_path / name / "stage"
+        assert make_in(out) is copied
+        assert (out / "meshes" / "m.stl").read_text() == "mesh"
 
 
 def test_only_the_newest_used_signatures_stay(shared, tmp_path):

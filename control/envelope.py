@@ -49,6 +49,7 @@ from __future__ import annotations
 import argparse
 import json
 import math
+import tempfile
 import time
 from concurrent.futures import FIRST_EXCEPTION, Executor, wait
 from pathlib import Path
@@ -64,9 +65,11 @@ from hw.ball import BALLS
 from plant.ballbody import pivot
 from kin.tilt import lean, tilt_pose, toward
 from plant.plant import Plant
-from core import durable
+from core import durable, paths
+from source import kept, provenance
+from twin import materials
 
-ASSET = Path(__file__).resolve().parent.parent / "web" / "assets" / "motion_space.json"
+ASSET = paths.ASSETS / "motion_space.json"
 DIRECTIONS = 72  # 5° apart
 REFINE = 1.0  # deg between azimuths around the narrowest
 STEP = 0.25  # deg of θ per chord
@@ -195,8 +198,21 @@ def main() -> None:
     t0 = time.time()
     if current_signature() != signature:  # here first, cheaply: in a worker it only breaks the pool
         raise SystemExit(f"{ASSET.name} is of another motion space than the assets' ({signature} vs {current_signature()}): run `npm run space`")
-    with procpool.pool(a.workers, initializer=_start, initargs=(signature,)) as ex:
-        balls = caps(home, pivots, ex)
+
+    def made_of() -> list:  # the caps are a function of this: made once per signature on this machine (source/kept.py)
+        files = [paths.ASSETS / "stewart.xml", paths.rig_json(), paths.ASSETS / "servo.json", materials.PATH]  # the plant's
+        at = {name: [float(x) for x in c] for name, c in pivots.items()}
+        return [signature, home, at, provenance.digests(files), provenance.code(["control/envelope.py"])]
+
+    with tempfile.TemporaryDirectory() as tmp:
+        out = Path(tmp) / "balance_caps.json"
+
+        def walk() -> None:
+            with procpool.pool(a.workers, initializer=_start, initargs=(signature,)) as ex:
+                out.write_text(json.dumps(caps(home, pivots, ex)))
+
+        kept.make("balance_caps.json", [out], made_of, walk)
+        balls = json.loads(out.read_text())
     for name, r in balls.items():
         print(
             f"{name:8} pivot {r['pivot']:.2f} mm: cap {r['cap']:.2f}° covered, {r['sampled']:.2f}° sampled "

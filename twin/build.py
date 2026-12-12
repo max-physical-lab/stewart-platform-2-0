@@ -33,7 +33,7 @@ from pathlib import Path
 import numpy as np
 from build123d import export_step
 
-from source import provenance
+from source import kept, provenance
 
 from . import arm, bearings, crank, gearbox, housing, imu
 from .buildterms import build_terms
@@ -143,9 +143,21 @@ def assemble(step: Path = DEFAULT_STEP) -> tuple:
     return parts, catalog, design, pairs, gear, e, hub
 
 
-def main(argv: list[str]) -> None:
-    step = Path(argv[0]) if argv else DEFAULT_STEP
-    t0 = time.time()
+def _inputs(step: Path) -> list[Path]:
+    """The files a build reads: its provenance record's inputs, and its cache signature's."""
+    return [step, *ACCESSORIES.values(), PLATE_DESIGN, GEARBOX_STEP, ARM_STEP, HARDWARE, bearings.STEP, MATERIALS, imu.STEP]
+
+
+def _signature(step: Path) -> list:
+    """What the built files are a function of, for the machine's product cache (source/kept.py): the inputs, the build's code and
+    the locked libraries. Stricter than the judge's terms: any edit of the code builds again."""
+    return [build_terms(), provenance.digests(_inputs(step)), provenance.code(["twin/build.py"]), provenance.digests([ROOT / "uv.lock"])]
+
+
+def _produce(step: Path, stage: Path, plate_out: Path) -> None:
+    """Build from the CAD into `stage` (the assets) and `plate_out` (the designed plate's STEP and drawing, when there is a design)."""
+    stage.mkdir()
+    plate_out.mkdir()
     parts, catalog, design, pairs, gear, e, hub = assemble(step)
     # the collision meshes run in a thread beside the proxies (their own pools) and the mesh/export stages: on copies of the shapes
     # made now, before anything below meshes the parts (twin/deflection.py detached); the result is the same as in line
@@ -167,42 +179,44 @@ def main(argv: list[str]) -> None:
         "parts": sorted((describe(p, catalog["parts"][p.id]) for p in parts), key=lambda e: e["name"]),
     }
     xml, meshes = to_xml(parts, catalog, rig)
-    plate_tmp = {PLATE_STEP: PLATE_STEP.with_suffix(".step.tmp"), PLATE_PDF: PLATE_PDF.with_suffix(".pdf.tmp")}
-    ASSETS.mkdir(parents=True, exist_ok=True)
-    try:
-        if design:  # staged with the assets: a failure anywhere leaves nothing half-done
-            PLATE_STEP.parent.mkdir(parents=True, exist_ok=True)
-            plate_tmp[PLATE_PDF].write_bytes(pdf(drawing(plate_profile)))
-            if not export_step(plate.solid, str(plate_tmp[PLATE_STEP])):
-                raise RuntimeError(f"STEP export failed: {plate_tmp[PLATE_STEP]}")
-        # Stage next to ASSETS (same filesystem: os.replace is a rename), so the
-        # old assets are only touched after every output exists and checks out.
-        with tempfile.TemporaryDirectory(dir=ASSETS.parent, prefix=".assets-") as tmp:
-            stage = Path(tmp)
-            export_meshes(meshes, stage / "meshes")
-            (stage / "stewart.xml").write_text(xml)
-            check(stage / "stewart.xml")
-            write_glb(parts, stage / "model.glb")
-            coll = save_collision(coll_fut.result(), stage / "collision.npz", stage / "model.glb")  # space/'s
-            coll_job.shutdown()
-            (stage / "catalog.json").write_text(json.dumps(cat_json, ensure_ascii=False, indent=1))
-            (stage / "rig.json").write_text(json.dumps(_plain(rig), indent=1))
-            _swap_in(stage, ASSETS)
-        for dest, staged in plate_tmp.items():
-            if design:  # the cutting drawing and its STEP land together
-                durable.replace_path(staged, dest, fullsync=False)
-            else:  # no design: a plate STEP/drawing left from one would be stale
-                dest.unlink(missing_ok=True)
-    finally:
-        for staged in plate_tmp.values():
-            staged.unlink(missing_ok=True)
-    (ASSETS / "inventory.json").unlink(missing_ok=True)  # superseded by catalog JSON
+    if design:
+        (plate_out / PLATE_PDF.name).write_bytes(pdf(drawing(plate_profile)))
+        if not export_step(plate.solid, str(plate_out / PLATE_STEP.name)):
+            raise RuntimeError(f"STEP export failed: {plate_out / PLATE_STEP.name}")
+    export_meshes(meshes, stage / "meshes")
+    (stage / "stewart.xml").write_text(xml)
+    check(stage / "stewart.xml")
+    write_glb(parts, stage / "model.glb")
+    coll = save_collision(coll_fut.result(), stage / "collision.npz", stage / "model.glb")  # space/'s
+    coll_job.shutdown()
+    (stage / "catalog.json").write_text(json.dumps(cat_json, ensure_ascii=False, indent=1))
+    (stage / "rig.json").write_text(json.dumps(_plain(rig), indent=1))
     print(
         f"collision meshes: {coll['triangles']} triangles, {coll['zero']:.0%} slack-free, slack ≤ {coll['max']:.4f} mm, certificates within {coll['eps']:.4f} mm"
     )
-    inputs = [step, *ACCESSORIES.values(), PLATE_DESIGN, GEARBOX_STEP, ARM_STEP, HARDWARE, bearings.STEP, MATERIALS, imu.STEP]
-    provenance.record("build", "twin.build", "npm run build", ["twin/build.py"], inputs, build_terms())  # plant/plant.py checks it
-    print(f"{len(parts)} solids -> {ASSETS}, {time.time() - t0:.1f}s")
+    print(f"{len(parts)} solids built")
+
+
+def main(argv: list[str]) -> None:
+    step = Path(argv[0]) if argv else DEFAULT_STEP
+    t0 = time.time()
+    ASSETS.mkdir(parents=True, exist_ok=True)
+    # Stage next to ASSETS (same filesystem: os.replace is a rename), so the old assets are only touched after every output exists
+    # and checks out.
+    with tempfile.TemporaryDirectory(dir=ASSETS.parent, prefix=".assets-") as tmp:
+        stage, plate_out = Path(tmp) / "assets", Path(tmp) / "plate"
+        kept.make("build", [stage, plate_out], lambda: _signature(step), lambda: _produce(step, stage, plate_out))
+        _swap_in(stage, ASSETS)
+        for dest in (PLATE_STEP, PLATE_PDF):
+            made = plate_out / dest.name
+            if made.exists():  # the cutting drawing and its STEP land together
+                dest.parent.mkdir(parents=True, exist_ok=True)
+                durable.replace_path(made, dest, fullsync=False)
+            else:  # no design: a plate STEP/drawing left from one would be stale
+                dest.unlink(missing_ok=True)
+    (ASSETS / "inventory.json").unlink(missing_ok=True)  # superseded by catalog JSON
+    provenance.record("build", "twin.build", "npm run build", ["twin/build.py"], _inputs(step), build_terms())  # plant/plant.py checks it
+    print(f"-> {ASSETS}, {time.time() - t0:.1f}s")
 
 
 if __name__ == "__main__":

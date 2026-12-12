@@ -6,9 +6,10 @@
 #                              public release `products`, sha256-checked, judged here); then the judge again. Still not fresh:
 #                              tools/assets-pull.sh felix takes felix main's copy when it is fresh for this checkout (reachable, not
 #                              stale, the lane free here); then the judge again.
-#   4. still stale or absent   prints the judge's reasons and the one command that builds them (sh tools/run.sh 4 npm run assets: the
-#                              8 stages, ~101 min on felix; run it there, or here with npm run assets).
-# Exit 0: the suite is runnable on fresh products. 1: a step failed, or the products still need building (the command is printed).
+#   4. still stale or absent   builds them here (npm run assets, in this Mac's queue). A stage this machine already made from the same
+#                              inputs is copied, not made again (source/kept.py: build, motion space, balance caps, clearance, ball lag,
+#                              delivery); made from scratch the chain takes tens of minutes.
+# Exit 0: the suite is runnable on fresh products. 1: a step failed (the judge's reasons are printed).
 set -u
 cd "$(dirname "$0")/.." || exit 2
 
@@ -39,10 +40,13 @@ else
     if fresh; then
       echo "bootstrap: built products fetched from felix and fresh for this checkout"
     else
-      echo "bootstrap: felix's copy is not usable here (the reasons below); the products must be built:" >&2
-      judge_reasons
-      echo "bootstrap: build them with: sh tools/run.sh 4 npm run assets (about 101 min on felix)" >&2
-      exit 1
+      echo "bootstrap: felix's copy is not usable here either: building the products (stages made before on this machine are copied)"
+      sh tools/lane.sh -m 4.7 4 npm run assets || { echo "bootstrap: npm run assets failed" >&2; exit 1; }
+      if ! fresh; then
+        echo "bootstrap: the products are still not fresh after the build:" >&2
+        judge_reasons
+        exit 1
+      fi
     fi
   fi
 fi
