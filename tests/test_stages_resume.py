@@ -56,7 +56,17 @@ def _checkout(tmp: Path, cmds: list[str]) -> Path:
 
 
 def _env(state: Path, **extra: str) -> dict:
-    drop = ("SP2_STAGED", "SP2_LANE_REQUEST", "SP2_LANE_GRANT", "SP2_LANE_HELD", "SP2_WORKERS", "SP2_ALLOW_DUP", "UV_PROJECT_ENVIRONMENT")
+    drop = (
+        "SP2_STAGED",
+        "SP2_LANE_REQUEST",
+        "SP2_LANE_GRANT",
+        "SP2_LANE_HELD",
+        "SP2_WORKERS",
+        "SP2_ALLOW_DUP",
+        "UV_PROJECT_ENVIRONMENT",
+        "UV_FROZEN",
+        "UV_NO_SYNC",
+    )  # (the three the record carries: tools/jobrec.py; felix-run's job sets them)
     return {**{k: v for k, v in os.environ.items() if k not in drop}, "SP2_STATE_DIR": str(state), **extra}
 
 
