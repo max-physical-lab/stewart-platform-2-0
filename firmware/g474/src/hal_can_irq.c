@@ -82,6 +82,13 @@ void HAL_FDCAN_ErrorStatusCallback(FDCAN_HandleTypeDef *h, uint32_t its) {
     }
 }
 
+/* at one priority the NVIC takes pending interrupts lowest number first: FDCAN2 (86) waits while TIM2 (28, re-pended whenever
+ * work is due) or USB (20) are pending, so its TX events left the 3-deep FIFO booked full (reads and F5s refused, a leg unread for
+ * 500 ms) and its replies late. The tick event therefore takes both buses' events first (#755) */
+void hal_can_poll(void) {
+    for (int k = 0; k < CAN_N; k++) HAL_FDCAN_IRQHandler(&g_can[k].h);
+}
+
 /* protocol errors (the HAL calls this on every interrupt until ErrorCode is cleared): a frame collision or a bit error
  * in the arbitration phase is the same-id collision C2 exists to prevent, so it is a line of its own */
 void HAL_FDCAN_ErrorCallback(FDCAN_HandleTypeDef *h) {

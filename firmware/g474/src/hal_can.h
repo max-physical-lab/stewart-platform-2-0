@@ -16,4 +16,7 @@ typedef struct {
 } hbus;
 
 extern hbus g_can[CAN_N];
+
+/* both buses' waiting frames and TX events, handled here and now (from an interrupt of the core's priority) */
+void hal_can_poll(void);
 #endif

@@ -59,6 +59,7 @@ static void load_flush(void) {
 }
 
 void hal_tick_event(void) {
+    hal_can_poll(); /* what both buses have waiting, before the core decides anything (#755) */
     uint32_t t0 = DWT->CYCCNT;
     heartbeat++;
     double now = hal_now();
