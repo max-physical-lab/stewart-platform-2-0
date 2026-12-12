@@ -45,6 +45,17 @@ SETTLE = 0.7  # s a command waits for a refusal when nothing else says it went (
 EXPECT = {"enable": "on", "stop": "stopped"}  # the machine state a power action ends in (host/link/wire.py STATES)
 
 
+def behind(h: dict) -> str | None:
+    """The host block's own word on a tick that ran late (`tick`: host/served/realrun.py jitter, counted since the hub started); None: none did."""
+    t = h.get("tick") or {}
+    if not (t.get("overruns") or t.get("skipped")):
+        return None
+    return (
+        f"no fault, loss, cancel or limit, but the host's tick has run late: {t.get('overruns', 0)} overruns and {t.get('skipped', 0)} skipped ticks since the "
+        f"hub started, worst {t.get('max_ms', 0.0):.0f} ms late over its last ticks (the host behind real time drops late targets: `fw log`)"
+    )
+
+
 def late_reads(score: dict) -> str | None:
     """Why a motion ended short when the reads say it: most of its samples had a read older than the firmware's limit (the host behind real time)."""
     r = score.get("read") or {}
@@ -383,6 +394,7 @@ class Client:
                 or h.get("limit")
                 or (None if h["power"]["state"] == "on" else f"the machine is {h['power']['state']}")
                 or late_reads(out["score"])
+                or behind(h)
                 or f"no fault, loss, cancel or limit in the frames: the plate stopped {mm:.2f} mm, {deg:.2f} deg from the target"
             )
         elif late := late_reads(out["score"]):  # (arrived by the encoders' word, which was late for most of it: said beside `done`)

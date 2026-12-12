@@ -227,3 +227,14 @@ def test_the_frames_gone_block_is_an_age_not_the_plants_clock():
     w = {"t": 136.531, "gone": {"t": 130.141, "at": [1.0, 2.0, 3.0], "why": "removed"}}
     assert emuworld.gone_block(w) == {"ago_s": 6.39, "at": [1.0, 2.0, 3.0], "why": "removed"}
     assert emuworld.gone_block({"t": 5.0, "gone": None}) is None
+
+
+def test_a_late_tick_is_said_when_nothing_else_is():
+    """#683: the host behind real time drops late targets; the host block's tick says so."""
+    from host.client.api import behind
+
+    assert behind({}) is None and behind({"tick": {"n": 500, "overruns": 0, "skipped": 0, "max_ms": 3.0}}) is None
+    said = behind({"tick": {"n": 500, "overruns": 12, "skipped": 3, "max_ms": 240.4}}) or ""
+    assert "12 overruns" in said and "3 skipped" in said and "240 ms" in said
+    m = _Seen([0, 0, 7.0, 0, 0, 0], extra={"tick": {"n": 500, "overruns": 12, "skipped": 0, "max_ms": 80.0}})
+    assert "12 overruns" in m.finish_move({"T": 1.0}, [0, 0, 10, 0, 0, 0], t_cmd=4.5)["why"]
