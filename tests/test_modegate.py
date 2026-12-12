@@ -35,7 +35,7 @@ def test_every_code_a_document_carries_is_in_the_table(tmp_path):
         for mode in MODES:
             seen |= set(_codes(snap, mode))
     assert seen <= set(modegate.CODES), seen - set(modegate.CODES)
-    assert {"kind", "rig", "power", "pose", "busy", "camera", "tilt_cap", "planner", "stage_max", "ladder"} <= seen, seen
+    assert {"kind", "rig", "power", "pose", "busy", "camera", "tilt_cap", "planner", "stage_max"} <= seen, seen
     assert all(c in modegate.CODES for m in MODES.values() for c in m.needs)
 
 
@@ -69,7 +69,6 @@ def test_p1_rules():
 
 
 # ---- the rules over a snapshot (pure) ----
-from host.safety.ladder import Evidence
 
 
 def _ready(**kw):
@@ -86,11 +85,9 @@ def test_s1_balance_runs_on_a_real_machine_that_is_ready(tmp_path):
     assert _codes(_ready(), "balance") == []
 
 
-def test_s2_balance_with_a_camera_needs_it_live_and_the_s1_pass(tmp_path):
-    lad = Ladder(tmp_path / "l.json", "real")
-    snap = _ready(camera="stale", ladder=lad, stage_max="S2")
-    assert _codes(snap, "balance") == ["camera", "ladder"]  # (camera set: S2; S1 has not passed)
-    lad.add(Evidence(stage="S1", mode="balance", machine="real", scale=0.25, secs=12.0, ended="done", ok=True, checks=[], sig="abc", at="2026-11-29T00:00:00Z"))
+def test_s2_balance_with_a_camera_needs_it_live_and_no_earlier_pass(tmp_path):
+    lad = Ladder(tmp_path / "l.json", "real")  # (empty: no stage waits for another's trial, #623)
+    assert _codes(_ready(camera="stale", ladder=lad, stage_max="S2"), "balance") == ["camera"]  # (camera set: S2)
     assert _codes(_ready(camera="live", ladder=lad, stage_max="S2"), "balance") == []
 
 

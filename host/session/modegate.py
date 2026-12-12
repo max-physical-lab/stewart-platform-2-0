@@ -3,9 +3,9 @@
 `report(live, revs)` is hello.readiness and the `{type: readiness}` message (host/served/readypush.py sends it when its content changes; the request's reply adds `to`).
 `snapshot(live)` reads what the rules need off the live session (read-only, and it never raises: a session that is not up is refused everything); `missing(snap, mode)` is the rule table,
 pure, one list per mode. A machine whose kind is unknown (missing, or not emu or real) is refused every mode (`kind`). The real
-machine and its emulator run the rules: idle, move and script (the S0 modes) at once, the rest through the ladder
-(host/safety/ladder.py: a stage opens after the one before has passed on this machine, under this calibration's signature, and
-within the deploy's `stage_max`). Every `missing[].code` is a key of CODES.
+machine and its emulator run the rules: idle, move and script (the S0 modes) at once; a mode with a ladder stage
+(host/safety/ladder.py stage_of) also needs the deploy's `stage_max` to reach it, and no stage waits for another's trial (#623).
+Every `missing[].code` is a key of CODES.
 """
 
 from __future__ import annotations
@@ -38,7 +38,6 @@ CODES = {
     "camera": "no camera, or a stale, dead or slow one",
     "ball": "not this mode's ball",
     "tilt_cap": "motion_space.json has no Balance cone for this ball (npm run space)",
-    "ladder": "the stage before has not passed",
     "planner": "the planner process is not alive or not warm",
     "stage_max": "past the stage this deploy opens",
     "lag": "the ball's lag fit failed",
@@ -189,10 +188,6 @@ def missing(snap: Snapshot, mode: str) -> list[Missing]:
         out.append(_missing("stage_max", "no stage is open on this deploy"))
     elif _rank(stage) > _rank(snap.stage_max):
         out.append(_missing("stage_max", f"{stage} is past the stage this deploy opens ({snap.stage_max})"))
-    prev = f"S{_rank(stage) - 1}"
-    if _rank(stage) > 1 and not (snap.ladder is not None and snap.ladder.passed(prev, snap.sig)):
-        best = snap.ladder.done(prev, snap.sig) if snap.ladder is not None else 0.0
-        out.append(_missing("ladder", f"{prev} has not passed on this machine (best so far {best:g})"))
     return out
 
 

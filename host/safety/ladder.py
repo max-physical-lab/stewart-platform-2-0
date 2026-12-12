@@ -1,6 +1,6 @@
-"""The real machine's ladder: what each stage needs and what its trial must show, the scale each run may take, and
-the evidence of passed trials on disk (`ladder JSON`, sp2.ladder/1). A stage opens on the real machine only from evidence of a
-real machine's trial; emulator evidence lives in its own file, and an emulator run never opens a real stage. The thresholds are the
+"""The real machine's ladder: what each stage's trial must show, the scale each run may take, and the evidence of judged
+trials on disk (`ladder JSON`, sp2.ladder/1). The evidence is a record, not a gate: no stage waits for another's pass (#623); which
+stages a deploy runs is --stage-max (host/session/modegate.py). Emulator evidence lives in its own file. The thresholds are the
 bring-up proposal, not yet confirmed: this file is the one place the program reads them from.
 
 A graded stage runs at any scale of the certified tilt cap (a run that names none: 1) and passes at 1; the others run at

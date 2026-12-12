@@ -45,20 +45,13 @@ def test_secs_is_required_and_bounded(tmp_path):
 
 
 def test_a_scale_above_the_allowance_is_refused_with_the_allowance(tmp_path):
-    lad = tmp_path / "l.json"
-    passed_s1(lad, 0.25)
-    snap = ready(camera="none", ladder=Ladder(lad, "real"), stage_max="S2")
+    snap = ready(camera="none", ladder=Ladder(tmp_path / "l.json", "real"), stage_max="S2")
     with pytest.raises(ValueError, match="ladder allows at most"):
         realmodes.plan(snap, {"mode": "balance", "secs": 10.0, "scale": 0.64})
 
 
-def test_s2_needs_s1_passed_and_then_takes_any_scale(tmp_path):
-    lad = tmp_path / "l.json"
-    snap = ready(camera="live", ladder=Ladder(lad, "real"), stage_max="S2")
-    with pytest.raises(ValueError, match="ladder: S1 has not passed"):
-        realmodes.plan(snap, {"mode": "balance", "secs": 10.0})
-    passed_s1(lad, 0.25)
-    snap = ready(camera="live", ladder=Ladder(lad, "real"), stage_max="S2")
+def test_s2_needs_no_earlier_pass_and_takes_any_scale(tmp_path):
+    snap = ready(camera="live", ladder=Ladder(tmp_path / "l.json", "real"), stage_max="S2")  # (no evidence at all, #623)
     for msg, scale in (({}, 1.0), ({"scale": 0.4}, 0.4)):  # (none named: all of the certified cap)
         p = realmodes.plan(snap, {"mode": "balance", "secs": 10.0, **msg})
         assert p.stage == "S2" and p.scale == p.request.scale == pytest.approx(scale)
