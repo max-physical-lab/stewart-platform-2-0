@@ -83,6 +83,17 @@ def test_repair_measures_delivery_again_when_it_is_the_only_stale_product(ok, mo
     assert len(assetsfresh.repair()) == 2 and calls == []
 
 
+def test_repair_measures_both_cheap_products_when_both_are_stale(ok, monkeypatch):
+    """A firmware commit beside a ball-set commit (2026-12-13): delivery and ball lag are both stale, so both are measured, delivery first."""
+    calls = []
+    lines = ["ball_lag.json stale: term balls", "delivery.json stale: term firmware", "stale assets (check: delivery): delivery.json is stale"]
+    monkeypatch.setattr(assetsfresh.subprocess, "run", lambda cmd, **kw: calls.append(cmd))
+    monkeypatch.setattr(assetsfresh, "refusals", lambda assets=None: [] if len(calls) == 2 else lines)
+    monkeypatch.setattr(assetsfresh, "lag_code_moved", lambda: False)
+    assert assetsfresh.repair() == []
+    assert [c[-1] for c in calls] == ["host.session.delivery", "host.session.balllag"]
+
+
 def test_delivery_refusal_names_the_check_and_the_command(ok, monkeypatch):
     """A firmware commit makes delivery JSON stale: the gate says so once (before, every plant test errored)."""
 

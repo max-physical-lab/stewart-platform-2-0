@@ -214,11 +214,16 @@ def repair() -> list[str]:
     return refusals()
 
 
+# (what a refusal line says of it, lane slots, the module that measures it again)
+CHEAP = (("delivery.json", "4", "host.session.delivery"), ("ball_lag", "1", "host.session.balllag"))
+
+
 def _remedy() -> list[str]:
     """refusals(), after the one cheap remedy that fits: (1) the collision stamp is the only refusal: twin.restamp stamps collision.npz again with
     the current code (its key kept: the motion space's tables stay current); it refuses meshes that changed, which stay a refusal (`npm run build`).
-    (2) the delivery table (host/session/delivery.py's output) is the only stale product (a timing-model commit, nobody's meshes): `host.session.delivery` measures it again, ~3 min on a
-    lane, instead of the deploy's `--build-assets` (every one of the ten asset stages, ~1 h 40 min: the full rebuild is for stale meshes)."""
+    (2) every refusal is about a product one module measures again (CHEAP: the delivery table after a timing-model or firmware commit, ~3 min on a
+    lane; the ball lag after a ball-set or fit commit, ~1 min): each stale one is made again, instead of the deploy's `--build-assets` (every one of
+    the ten asset stages, ~1 h 40 min: the full rebuild is for stale meshes)."""
     lines = refusals()
     if len(lines) == 1 and STAMP_CHECK in lines[0]:
         from twin import restamp  # lazy: twin.restamp assembles the whole model (cadquery, MuJoCo, coal); only the stamp-only remedy needs it
@@ -228,8 +233,10 @@ def _remedy() -> list[str]:
         except ValueError as e:  # the meshes are not the file's: a rebuild, not a stamp
             return [*lines, str(e)]
         return refusals()
-    if lines and all("delivery.json" in line for line in lines):
-        subprocess.run(["sh", "tools/lane.sh", "4", sys.executable, "-m", "host.session.delivery"], cwd=paths.ROOT, check=True)
+    if lines and all(any(name in line for name, _, _ in CHEAP) for line in lines):
+        for name, lanes, module in CHEAP:  # delivery first: the lag fit runs Balance, which reads it
+            if any(name in line for line in lines):
+                subprocess.run(["sh", "tools/lane.sh", lanes, sys.executable, "-m", module], cwd=paths.ROOT, check=True)
         return refusals()
     return lines
 
