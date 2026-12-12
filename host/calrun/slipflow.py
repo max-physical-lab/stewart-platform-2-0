@@ -99,6 +99,7 @@ def _drive(s, cal: imucal.Cal, first: tuple[slipsolve.Obs, imuturn.Rest], legs: 
         imuturn.step(s, move, voided, SETTLE_S, capture=lines)
         o, now = _observe(s, cal)
         hop = imuturn.spin(lines, state["rest"], now, cal)
+        _hop_evidence(s, move, lines, state["rest"], now, hop)
         state["rest"] = now
         return replace(o, spin=hop)
 
@@ -113,6 +114,21 @@ def _drive(s, cal: imucal.Cal, first: tuple[slipsolve.Obs, imuturn.Rest], legs: 
         if state["driving"]:
             s.drive_power("stop")
             s.wait("stopped", 10.0)
+
+
+def _hop_evidence(s, move: np.ndarray, lines: list[str], before: imuturn.Rest, after: imuturn.Rest, hop: np.ndarray | None) -> None:
+    """The raw record of one probe hop (the sample lines the gyro was integrated from, both rest windows): a hop that disagrees with FK can be
+    replayed offline (REAL 12-12: one live hop was 1.05° off FK, the 273 recorded ones at most 0.38°)."""
+    if s.log is None:
+        return
+    s.log.add(
+        "slip_hop",
+        move=np.asarray(move, float).tolist(),
+        lines=lines,
+        before={"w": before.w.tolist(), "f": before.f.tolist(), "first": before.first, "last": before.last},
+        after={"w": after.w.tolist(), "f": after.f.tolist(), "first": after.first, "last": after.last},
+        spin_ok=hop is not None,
+    )
 
 
 def _evidence(s, cal: imucal.Cal, legs: list[int], v: slipsolve.Verdict, obs: list[slipsolve.Obs], took: float) -> None:
