@@ -112,7 +112,8 @@ def _about(row) -> dict:
     """A command's help: the verb row's summary (in the listing and at the top of its own --help), and the score's fields for the verbs that return one."""
     if not isinstance(row, verbs.Verb):
         return {}
-    return {"help": row.summary, "description": row.summary, **({"epilog": SCORED[row.type]} if row.type in SCORED else {})}
+    escaped = row.summary.replace("%", "%%")  # argparse %-formats a `help` string, not a `description`
+    return {"help": escaped, "description": row.summary, **({"epilog": SCORED[row.type]} if row.type in SCORED else {})}
 
 
 def parser() -> argparse.ArgumentParser:

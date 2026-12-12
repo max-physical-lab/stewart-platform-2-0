@@ -98,6 +98,15 @@ def test_a_json_list_is_given_in_place_too():
     assert argtypes.json_arg("[1, 2]") == [1, 2] and argtypes.json_arg(" []") == []
 
 
+def test_help_prints_at_the_top_and_for_every_command(capsys):
+    """A literal % in a verb row's summary made argparse raise instead of printing `--help`."""
+    for words in [[]] + [words for words, _row in cli.commands()]:
+        with pytest.raises(SystemExit) as stop:
+            cli.parser().parse_args([*words, "--help"])
+        assert stop.value.code == 0, words
+    capsys.readouterr()
+
+
 def test_a_json_argument_also_takes_key_value_pairs_and_compile_help_lists_every_generators_defaults(capsys):
     """#686: a cold agent needed a JSON file for any parameter and learnt the generators only from a refused compile."""
     ns = cli.parser().parse_args(["routines", "compile", "wave", "--params", "hz=0.4", "secs=5", "amp=1,2,3,4,5,6"])
