@@ -44,7 +44,7 @@ def test_processes_gb_and_priority_reach_jobdesk_with_the_command_as_asked(tmp_p
     gb = args[1] if args[0] == "-m" else extra["SP2_LANE_GB"]
     assert r.stdout.split("\n")[0] == f"{gb} {args[-1]}"
     call = handed(tmp_path)
-    assert call.startswith(f"exec {want} --as sh -c echo $SP2_LANE_REQUEST; exit 7 -- "), call
+    assert call.startswith(f"exec {want} --as=sh -c echo $SP2_LANE_REQUEST; exit 7 -- "), call
 
 
 def test_the_jobs_shell_carries_the_mark_lanewatch_looks_for(tmp_path):
