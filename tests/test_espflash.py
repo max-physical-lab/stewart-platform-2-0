@@ -149,6 +149,16 @@ def test_a_lost_line_is_sent_again_from_the_last_k(esp):
     assert e.flashed == img and got["resent"] == 2
 
 
+def test_many_lost_lines_far_apart_do_not_end_the_update_while_the_esp_keeps_advancing(esp):
+    """12-12 on the bench: 50 stalls spread over a third of the image ended an update that was advancing the whole time; only stalls with
+    no progress between them count."""
+    drops = {39 * 60 * i for i in range(1, 56)}  # (55 lines lost, each over a window (2048 B) from the next: more stalls than RESENDS, each followed by progress)
+    link, e = esp(drop=drops)
+    img = _image(39 * 60 * 57)
+    got = espflash.flash(link, img)
+    assert e.flashed == img and got["resent"] > espflash.RESENDS
+
+
 def test_nothing_is_sent_while_the_esp_writes_a_sector(esp):
     link, e = esp(deaf=0.03)  # (the ESP's flash write: 30 ms of a UART that drops what comes)
     img = _image(20000)

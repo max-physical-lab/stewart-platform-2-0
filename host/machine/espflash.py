@@ -29,7 +29,7 @@ SECTOR = 4096  # the ESP writes its buffer to flash at each multiple of this (Up
 # (bench 2026-12-04, through the G474: all 25 resends of a 341 kB image followed a line that crossed a sector, 22-103 bytes past it;
 # while the flash is written the ESP's UART receive interrupt does not run and its 128-byte FIFO overflows: bytes in flight are lost)
 STALL = 0.5  # s with no K advancing before the lines from the last K go again
-RESENDS = 50  # stalls before the update is given up (aborted on the ESP)
+RESENDS = 50  # stalls in a row, with the ESP's K not moving, before the update is given up (aborted on the ESP); a K that advances starts the count again
 FULL_WAIT = 0.002  # s before a line the G474 had no room for goes again
 BOOT = 15.0  # s for the new image to answer after the reboot
 RELINK = 10.0  # s a data line waits for a lost link to come back (the hub reconnects in ~1-2 s: #315); the ESP keeps its update meanwhile
@@ -86,13 +86,13 @@ def _relink(link: LinkCore, e: Exception) -> None:
 
 def stream(link: LinkCore, image: bytes, t0: float) -> int:
     """The image's data lines, windowed on the ESP's K; the number of times it went back (a stall, or a link that was lost and came back)."""
-    n, off, acked, resent = len(image), 0, 0, 0
+    n, off, acked, resent, still = len(image), 0, 0, 0, 0
     last = link.clock.now()
     while acked < n:
         k = _ack(link, t0)
         now = link.clock.now()
         if k is not None and k > acked:
-            acked, last = k, now
+            acked, last, still = k, now, 0
         if off < n and off - acked < WINDOW and (off // SECTOR) * SECTOR <= acked:  # (no sector boundary still unconfirmed)
             chunk = image[off : off + LINE_BYTES]
             try:
@@ -105,8 +105,9 @@ def stream(link: LinkCore, image: bytes, t0: float) -> int:
             off += len(chunk)
         elif now - last > STALL:
             resent += 1
-            if resent > RESENDS:
-                raise ValueError(f"esp flash: stuck at byte {acked} of {n} ({RESENDS} resends)")
+            still += 1
+            if still > RESENDS:
+                raise ValueError(f"esp flash: stuck at byte {acked} of {n} ({RESENDS} resends with no progress)")
             off, last = acked, now
         else:
             with link.cond:
