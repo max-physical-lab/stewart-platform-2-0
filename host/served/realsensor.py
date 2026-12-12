@@ -77,7 +77,7 @@ class RealSensor:
 
             self.still = Still(self.cam, self.radius)
         for f in frames:
-            if (px := self.still.look(f.t, f.px, *belief(f.t))) is not None:
+            if (px := self.still.look(f.t, f.px, *belief(f.t))) is not None and f.d_px is not None:
                 self.sensor.spot(px, f.d_px)
 
     def report(self) -> dict:
