@@ -252,6 +252,18 @@ def test_a_still_with_no_read_still_hands_its_plate_pose_to_on_pose():
     assert len(w.calls) == 1 and len(got) == 1 and np.array_equal(got[0], PLATE)
 
 
+def test_a_judge_that_fails_on_a_still_with_no_read_says_both_in_the_row():
+    """#672: the pose-only judge of a still with no read failing was reported as only "no trusted encoder reads": its error is said beside it."""
+    rows, w = [], FakeWorker(fail="FK did not converge")
+    s = make(rows, w, tau=0.03)
+    s.on_pose = lambda pose, t: None
+    linear_reads(s, v=1.0, t0=1.0, t1=2.0)
+    s.submit(det(1, mono=0.5))
+    drain(s)
+    why = rows[0]["why"]
+    assert rows[0]["ok"] is False and "no trusted encoder reads" in why and "the judge failed: RuntimeError: FK did not converge" in why
+
+
 def test_a_still_whose_pixels_do_not_fit_gives_no_plate_pose():
     rows, got = [], []
     s = make(rows, PlateWorker(rms_px=1e3), tau=0.03)

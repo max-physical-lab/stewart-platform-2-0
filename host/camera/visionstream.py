@@ -190,7 +190,10 @@ class VisionStream:
                 try:
                     judged = fut.result()
                 except Exception as e:  # noqa: BLE001 the judge failed (the model, the FK): the row says so
-                    why = why or f"{type(e).__name__}: {e}"
+                    failed = f"the judge failed: {type(e).__name__}: {e}"
+                    why = (
+                        failed if why is None else f"{why}; {failed}"
+                    )  # (a still with no read is judged for its pose: a failure there is said beside it, not under it)
             if judged is None or why is not None:
                 if judged is not None:
                     self._hand_pose(meta, judged)
