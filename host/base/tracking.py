@@ -25,6 +25,7 @@ A Balance trial's score is the ball's, not the plate's (`ball_score`, from the c
 
 from __future__ import annotations
 
+import math
 from typing import Any
 
 import numpy as np
@@ -183,6 +184,67 @@ def ball_score(off: ArrayLike, secs: float, tol_mm: float, start: float = 0.0) -
         "held_s": round(held, 3),
         "unseen_s": round(float(gaps[cut].sum()), 3),
     }
+
+
+STEP_TOL_MM = 10.0  # mm: a commanded point is reached inside half a golf ball's radius (proposed; the camera's noise at rest is under 1 mm)
+STEP_MIN_MM = 15.0  # a target change nearer than this is no step (the law's own noise)
+STEP_TAIL_S = 0.5  # s: where the ball stands at the end of a step (the median of its last samples)
+
+
+def _step(ts: np.ndarray, p: np.ndarray, goal: np.ndarray, tol_mm: float) -> dict[str, Any] | None:
+    """One step's fields (step_score's), from the samples from the change on (`ts`: s since it; `p`: n+1 positions, the first the one the ball
+    was at when told); None: the change is nearer than STEP_MIN_MM."""
+    start, p = p[0], p[1:]
+    way = goal - start
+    d = float(np.hypot(*way))
+    if d < STEP_MIN_MM:
+        return None
+    r = np.hypot(*(p - goal).T)
+    inside = r <= tol_mm
+    out = np.flatnonzero(~inside)
+    first = int(inside.argmax()) if inside.any() else None
+    settle = round(float(ts[0 if not len(out) else int(out[-1]) + 1]), 3) if inside[-1] else None
+    return {
+        "d_mm": round(d, 1),
+        "reach_s": None if first is None else round(float(ts[first]), 3),
+        "settle_s": settle,
+        "overshoot_mm": round(float(max(0.0, ((p - goal) @ (way / d)).max())), 1),
+        "exits": 0 if first is None else int((inside[first:-1] & ~inside[first + 1 :]).sum()),
+        "final_mm": round(float(np.median(r[ts >= ts[-1] - STEP_TAIL_S])), 1),
+    }
+
+
+def _totals(each: list[dict[str, Any]]) -> dict[str, Any]:
+    """The steps as one set: how many settled, the settle time's median, p90 and worst, the overshoot's and the final error's median and worst."""
+    done = [e["settle_s"] for e in each if e["settle_s"] is not None]
+
+    def worst(key: str) -> dict[str, float]:
+        v = [e[key] for e in each]
+        return {"median": round(float(np.median(v)), 3), "max": float(max(v))}
+
+    return {
+        "settled": len(done),
+        "settle_s": None if not done else {"median": round(float(np.median(done)), 3), "p90": round(float(np.percentile(done, 90)), 3), "max": max(done)},
+        "overshoot_mm": worst("overshoot_mm"),
+        "final_mm": worst("final_mm"),
+        "exits": sum(e["exits"] for e in each),
+    }
+
+
+def step_score(t: ArrayLike, xy: ArrayLike, targets: list[tuple[float, float, float]], tol_mm: float = STEP_TOL_MM) -> dict[str, Any]:
+    """How the ball went to each point it was told to (`targets`: [(t, x, y)], mm on the plate, t on the clock of `t`): per step, from the
+    first sample after the change to the next change (the end): `reach_s` first within tol, `settle_s` within it from then to the end of the
+    step, `overshoot_mm` past the target along the step, `exits` times it left tol again after reaching it, `final_mm` the median distance over
+    the last STEP_TAIL_S. `d_mm`: from where the ball was when told. Only sightings (`t`, `xy` of seen frames); a change under STEP_MIN_MM is
+    no step. The totals are over every step: `settled` of `n`, the median and worst of each."""
+    t, p = np.asarray(t, float), np.asarray(xy, float).reshape(-1, 2)
+    marks = sorted(targets)
+    each: list[dict[str, Any]] = []
+    for k, (when, x, y) in enumerate(marks):
+        a, b = int(np.searchsorted(t, when)), int(np.searchsorted(t, marks[k + 1][0] if k + 1 < len(marks) else math.inf))
+        if b - a >= 2 and (one := _step(t[a:b] - when, p[np.r_[max(a - 1, 0), a:b]], np.array([x, y], float), tol_mm)) is not None:
+            each.append({"t_s": round(float(when - t[0]), 2), **one})
+    return {"tol_mm": tol_mm, "n": len(each), "each": each, **(_totals(each) if each else {})}
 
 
 BALL_HELP = (

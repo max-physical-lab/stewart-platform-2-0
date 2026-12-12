@@ -78,16 +78,18 @@ def disturbance(n: int) -> tuple[float, float]:
     return round(r * math.cos(a), 1), round(r * math.sin(a), 1)
 
 
-def disturb_loop(c: Client, every: float, over: Callable[[], bool], home: tuple[float, float] = (0.0, 0.0)) -> None:
+def disturb_loop(c: Client, every: float, over: Callable[[], bool], home: tuple[float, float] = (0.0, 0.0), stay: bool = False) -> None:
     """Until the trial is over, every `every` s: `target` out to the next point, DISTURB_OUT s later back to `home` (the trial's own point, `at`; the centre when none). The law itself
-    takes the ball out and recovers it: nothing moves the plate but the running Balance."""
+    takes the ball out and recovers it: nothing moves the plate but the running Balance. `stay`: each point is held till the next one (the step
+    test: host/base/tracking.py step_score reads each), no way back."""
     n = 0
-    while not c.wait_until(over, every - DISTURB_OUT):
+    while not c.wait_until(over, every - (0.0 if stay else DISTURB_OUT)):
         try:
             x, y = disturbance(n)
             c.command({"type": "target", "x": x, "y": y})  # (returns after SETTLE s without a refusal)
-            c.wait_until(over, DISTURB_OUT - SETTLE)
-            c.command({"type": "target", "x": home[0], "y": home[1]})
+            if not stay:
+                c.wait_until(over, DISTURB_OUT - SETTLE)
+                c.command({"type": "target", "x": home[0], "y": home[1]})
         except Refused:
             if not over():  # (the trial ended between the wait and the send: nothing to push any more)
                 raise
@@ -97,10 +99,10 @@ def disturb_loop(c: Client, every: float, over: Callable[[], bool], home: tuple[
 SETTLE_S = 5.0  # s the hub may take to let go of the balance mode after it has said the verdict
 
 
-def run_trial(c: Client, msg: dict, timeout: float, disturb: float | None = None) -> dict:
+def run_trial(c: Client, msg: dict, timeout: float, disturb: float | None = None, stay: bool = False) -> dict:
     """A timed trial (`mode balance --secs`): holds the lease until it ends, prints its verdict and checks, the ball's score as the hub
     measured it (`score`: host/base/tracking.py ball_score) and the recording, when asked.
-    `disturb`: push the ball off and let the trial recover it, every `disturb` s (`disturb_loop`)."""
+    `disturb`: push the ball off and let the trial recover it, every `disturb` s (`disturb_loop`; `stay`: each point held, not brought back)."""
     mark, rec = len(c.trials), msg.get("record")
     wait = float(msg["secs"]) + max(timeout, 180.0)  # (the way home is certified first)
 
@@ -112,7 +114,7 @@ def run_trial(c: Client, msg: dict, timeout: float, disturb: float | None = None
     else:
         c.command(msg, lambda: over() or c.frame()["host"]["mode"] == "balance", wait)
         at = msg.get("at") or (0.0, 0.0)
-        disturb_loop(c, disturb, over, (float(at[0]), float(at[1])))
+        disturb_loop(c, disturb, over, (float(at[0]), float(at[1])), stay)
         if not c.wait_until(over, wait):
             raise TimeoutError(f"the trial did not end within {wait:g} s")
     c.wait_for(lambda f: f["host"]["mode"] != "balance", SETTLE_S)  # (the verdict comes a tick before the mode lets go: the state printed after it says busy)

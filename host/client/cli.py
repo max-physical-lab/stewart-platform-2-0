@@ -144,6 +144,7 @@ def parser() -> argparse.ArgumentParser:
             sp.add_argument("--no-wait", action="store_true", help="return with the plan, not when the plate has arrived")
         if isinstance(row, verbs.Verb) and row.type == "mode":  # (the client's own: it drives `target` while the trial runs)
             sp.add_argument("--disturb", type=float, metavar="S", help="timed balance trial: every S s push the ball off with `target`, then bring it back")
+            sp.add_argument("--steps", type=float, metavar="S", help="timed balance trial: every S s send the ball to the next point and hold it there")
     return ap
 
 
@@ -264,7 +265,7 @@ ANSWERED = ("cal", "calrun", "fw", "esp", "fan", "routines", "runs")  # (they an
 class Ctx:
     """What one verb run needs: the client, the message, the command line's own timeout, disturb period and wait."""
 
-    def __init__(self, c: Client, msg: dict, timeout: float, disturb: float | None = None, wait: bool = True):
+    def __init__(self, c: Client, msg: dict, timeout: float, disturb: tuple[float, bool] | None = None, wait: bool = True):
         self.c, self.msg, self.timeout, self.disturb, self.wait = c, msg, timeout, disturb, wait
 
 
@@ -316,7 +317,8 @@ def _readiness(x: Ctx) -> object:
 
 def _mode(x: Ctx) -> object:
     if timed_trial(x.msg):
-        return run_trial(x.c, x.msg, x.timeout, x.disturb)
+        every, stay = x.disturb or (None, False)
+        return run_trial(x.c, x.msg, x.timeout, every, stay)
     x.c.command(x.msg)
 
 
@@ -346,7 +348,7 @@ HANDLERS: dict[str, Callable[[Ctx], object]] = {
 }
 
 
-def _verb(c: Client, msg: dict, timeout: float, disturb: float | None = None, wait: bool = True) -> object:
+def _verb(c: Client, msg: dict, timeout: float, disturb: tuple[float, bool] | None = None, wait: bool = True) -> object:
     """Run one verb; what it returns is `result` of the command's document (None: its effect is in the state). A verb with no handler is sent as it is."""
     if msg.get("target") == "home":  # (`move --target home`: the pose hello.home names)
         msg = {**msg, "target": c.hello()["home"]}
@@ -392,12 +394,13 @@ def joined(argv: list[str]) -> list[str]:
     return out
 
 
-def _disturb_period(ns: argparse.Namespace, msg: dict) -> float | None:
-    """`--disturb S` (None: not given), refused unless it goes with a timed balance trial and leaves a way back to measure."""
-    every = vars(ns).get("disturb")  # `--disturb` exists on some subcommands only
-    if every is not None and not (timed_trial(msg) and every >= DISTURB_MIN):
-        raise Fail("refused", f"--disturb S goes with `mode balance --secs`, S >= {DISTURB_MIN:g}")
-    return every
+def _disturb_period(ns: argparse.Namespace, msg: dict) -> tuple[float, bool] | None:
+    """`--disturb S` or `--steps S` as (S, stay) (None: neither), refused unless it goes with a timed balance trial and leaves time to measure."""
+    out, back = vars(ns).get("disturb"), vars(ns).get("steps")  # (they exist on some subcommands only)
+    every = back if out is None else out
+    if every is not None and not (timed_trial(msg) and every >= DISTURB_MIN and (out is None or back is None)):
+        raise Fail("refused", f"--disturb S or --steps S (one of them) goes with `mode balance --secs`, S >= {DISTURB_MIN:g}")
+    return None if every is None else (every, out is None)
 
 
 def _label(ns: argparse.Namespace, row) -> str:

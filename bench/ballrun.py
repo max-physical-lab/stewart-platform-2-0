@@ -18,6 +18,7 @@ import numpy as np
 
 from core import paths
 from core.rig import rig_of
+from host.base import tracking
 from host.rules.applied import Applied
 from host.served.realrecord import tape_path
 from host.served.recvideo import camd_name
@@ -318,6 +319,8 @@ def main(argv: list[str] | None = None) -> None:
         doc = {"tape": file.name, **summary(t, xy, pose)}
         if _targets(document.events):
             doc["returns"] = returns(document.events, float(t[0]), t[ok] - t[0], np.hypot(*xy[ok].T))
+            marks = [(e["t"], e["fields"]["x"], e["fields"]["y"]) for e in _targets(document.events)]
+            doc["steps"] = tracking.step_score(t[ok], xy[ok], marks)
         docs.append(doc)
         seen.append((placed(t, xy), ok))
         print(json.dumps(doc, indent=1))

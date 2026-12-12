@@ -104,6 +104,10 @@ def _stage(trial, p: Plant, truth: Ball, case: dict, t0: float) -> float:
     elif kind == "track":
         p.place_ball((0, 0))
         trial.policy.set_reference(RefPath(case["shape"], case["radius"], case["period"], case["ramp"]), t0, case["ff"])
+    elif kind == "steps":  # (the step test, evals/steps.py: the ball told point after point, each held `every` s)
+        p.place_ball((0, 0))
+        for i, (x, y) in enumerate(case["to"]):
+            trial.runner.at(t0 + case["at"] + i * case["every"], lambda q, x=x, y=y: trial.policy.set_target((x, y)))
     elif kind == "retarget":
         trial.policy.set_target(case["xy"])
         p.place_ball(case["xy"])
