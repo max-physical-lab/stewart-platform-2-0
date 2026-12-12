@@ -1,5 +1,5 @@
 """The waypoints script (host/routines/generators/waypoints.py plays it; the recorders' camera and leg-mapping stages are waypoints routines): the plate taken
-through a list of poses about home (mm, deg), each reached by a min-jerk move of `move` s and held for `dwell` s, so a recording has a still stretch per pose.
+through a list of poses about home (mm, deg), each reached by a smoothstep move (3u²−2u³) of `move` s and held for `dwell` s, so a recording has a still stretch per pose.
 `windows` says where each dwell is in script time, so a recording can mark the frames of each hold."""
 
 from __future__ import annotations
@@ -13,7 +13,7 @@ MIN_MOVE = 0.5  # s: a move this short is a step to the drives
 
 
 def waypoints(poses, moves, dwells) -> Script:
-    """The script through `poses` ((n, 6) mm and deg about home): to pose k a min-jerk move of `moves[k]` s, then `dwells[k]` s held there
+    """The script through `poses` ((n, 6) mm and deg about home): to pose k a smoothstep move (3u²−2u³) of `moves[k]` s, then `dwells[k]` s held there
     (the last pose is held after the end too). It starts at home. ValueError: bad input."""
     P, mv, dw = np.asarray(poses, float), np.asarray(moves, float), np.asarray(dwells, float)
     if P.ndim != 2 or P.shape[1] != 6 or not len(P):
