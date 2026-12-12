@@ -1,0 +1,41 @@
+{
+ "tape": "s2-1212-i.tape.jsonl.gz",
+ "secs": 30.04,
+ "seen_pct": 81.2,
+ "start_r_mm": 118,
+ "centred_after_s": 2.15,
+ "quiet": {
+  "from_s": 11.66,
+  "to_s": 17.74,
+  "median_mm": 6.9,
+  "max_mm": 16.4
+ },
+ "max_tilt_deg": 11.86,
+ "detector_jumps": 1,
+ "pushes": [
+  {
+   "t_s": 6.6,
+   "peak_mm": 135,
+   "back_s": 4.06,
+   "max_tilt_deg": 11.9
+  },
+  {
+   "t_s": 17.86,
+   "peak_mm": 81,
+   "back_s": 0.78,
+   "max_tilt_deg": 10.4
+  },
+  {
+   "t_s": 24.9,
+   "peak_mm": 49,
+   "back_s": 0.95,
+   "max_tilt_deg": 11.5
+  },
+  {
+   "t_s": 27.57,
+   "peak_mm": 101,
+   "back_s": 0.72,
+   "max_tilt_deg": 10.1
+  }
+ ]
+}
