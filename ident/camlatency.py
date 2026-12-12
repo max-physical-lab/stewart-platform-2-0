@@ -5,6 +5,7 @@ lab: a second camera opener. It runs only while camd is stopped: usb: is refused
     uv run python -m ident.camlatency flash --camera usb:0 --serial <device> [--n 40]
     uv run python -m ident.camlatency flash --selftest [--tau-ms 24]       # a software camera and LED of known latency
     uv run python -m ident.camlatency shake DIR [DIR …]                    # the §4 method on recorded dossiers (ident/dossier.py)
+    uv run python -m ident.camlatency lamp [--hub real] [--n 40] [--save]  # on the camera's machine, camd and the hub running
 
 **flash**: an LED in the camera's view is switched on, `n` times at random times (never aligned with the frame clock), and the
 host clock says when it was commanded (`Flasher.set` returns it; the LED's own delay after the command, `delay` ± `delay_sd`,
@@ -19,8 +20,12 @@ the gate) and the headless OpenCV has no window; use an LED on a GPIO (the G474'
 **shake**: `ident/latency.py` on the dossier's `latency` run (markers on the plate shaken by the multisine against the encoders'
 prediction); several dossiers give the spread of repeats.
 
+**lamp**: flash's estimate on the served pipeline, the machine's own lamp (`light set`) as the LED and camd's video as the
+frames (their `mono` is the stamp the hub's ball head gets). `--save` writes the calibration's `latency` section, which the hub
+gives the ball head as its stamp lag at its next start (host/rules/applied.py `tau`).
+
 Verdict against the 30 ms Return needs (H7): τ̂ above it: **STOP** (exit 2), reported, nothing compensated; τ̂ + 2σ above:
-MARGINAL (3); else PASS (0). The tool never writes a latency into any configuration.
+MARGINAL (3); else PASS (0). Only `lamp --save` writes a latency, and never one that says STOP.
 """
 
 from __future__ import annotations
@@ -179,6 +184,70 @@ class Probe:
         return float(np.median(r[r[:, 0] >= since, 2]))
 
 
+def of_video(d: Path, marks: list[tuple[float, float]]) -> Result:
+    """`estimate` over camd's recording `d` (video.avi, rows.jsonl) of the lamp's switches to full, each (command sent, answered) on
+    the frames' clock. The lamp switches when the command arrives: half the round trip."""
+    import json
+
+    import cv2  # lazy: the recording's frames
+
+    mono = np.array([json.loads(x)["mono"] for x in (d / "rows.jsonl").read_text().splitlines()])
+    cap, level = cv2.VideoCapture(str(d / "video.avi")), []
+    while (got := cap.read())[0]:
+        level.append(float(got[1].mean()))
+    m = min(len(mono), len(level))
+    mono, lv = mono[:m], np.array(level[:m])
+    t_on = np.array([t0 for t0, _ in marks])
+    b0 = float(np.median(np.concatenate([lv[(mono > t - 0.08) & (mono < t)] for t in t_on])))
+    b1 = float(np.median(np.concatenate([lv[(mono > t + 0.1) & (mono < t + 0.18)] for t in t_on])))
+    if not b1 - b0 > 5:
+        raise RuntimeError(f"the lamp barely changes the picture ({b0:.0f} -> {b1:.0f} gray levels)")
+    rtt = float(np.median([t1 - t0 for t0, t1 in marks]))
+    return estimate(t_on, mono, mono, lv, b0, b1, float(np.median(np.diff(mono))), rtt / 2, 0.001)
+
+
+def lamp(hub: str, n: int, save: bool, dim: float = 0.2) -> Result:
+    """`of_video` with the machine's lamp switched `dim` -> full `n` times while camd records (the module docstring)."""
+    import urllib.request
+
+    from core import paths
+    from host.client.api import Client
+
+    def camd(query: str) -> None:
+        urllib.request.urlopen(urllib.request.Request(paths.url("camd") + query, method="POST"), timeout=10).close()
+
+    name, rng = f"lamp-{int(time.time())}", np.random.default_rng(0)
+    marks: list[tuple[float, float]] = []  # (command sent, answered) of each switch to full
+    with Client(paths.url(hub)) as c:
+
+        def light(level: float) -> tuple[float, float]:
+            t0 = time.monotonic()
+            c.ask({"type": "light", "action": "set", "level": level})
+            return t0, time.monotonic()
+
+        was = c.ask({"type": "light", "action": "get"})["level"]
+        camd(f"/record?name={name}&mode=video&seconds={min(n * 0.7 + 5, 120)}")
+        try:
+            time.sleep(1.0)
+            for _ in range(n):
+                light(dim)
+                time.sleep(float(rng.uniform(0.2, 0.3)))
+                marks.append(light(1.0))
+                time.sleep(0.2)
+        finally:
+            light(was)
+            camd("/stop?mode=video")
+    res = of_video(paths.board_dir() / name, marks)
+    if save and not res.verdict.startswith("STOP"):
+        from host.cal.calstore import CalStore  # lazy: the store's writer only
+
+        def fn(doc: dict) -> None:
+            doc["latency"] = {"tau": res.tau_stamp, "tau_use": res.tau_stamp, "sd": res.se, "n": res.n, "method": "lamp", "at": time.time()}
+
+        CalStore(paths.calibration_path()).update("ident:lamp", f"stamp lag {res.tau_stamp * 1e3:.1f} +- {res.se * 1e3:.1f} ms (lamp)", fn)
+    return res
+
+
 def shake(dirs: list[Path]) -> dict:
     """ident/latency.py on each dossier's `latency` run: τ̂ per dossier and across repeats."""
     from ident import latency  # lazy: defers numba
@@ -208,9 +277,17 @@ def main() -> int:
     f.add_argument("--roi", help="x0,y0,x1,y1 px of the LED's image (default: the middle half)")
     f.add_argument("--selftest", action="store_true")
     f.add_argument("--tau-ms", type=float, default=24.0)
+    lp = sub.add_parser("lamp")
+    lp.add_argument("--hub", default="real")
+    lp.add_argument("--n", type=int, default=40)
+    lp.add_argument("--save", action="store_true")
     s = sub.add_parser("shake")
     s.add_argument("dirs", nargs="+", type=Path)
     a = ap.parse_args()
+    if a.cmd == "lamp":
+        res = lamp(a.hub, a.n, a.save)
+        print("\n".join(res.lines()))
+        return 0 if res.verdict == "PASS" else 2 if res.verdict.startswith("STOP") else 3
     if a.cmd == "shake":
         r = shake(a.dirs)
         print(

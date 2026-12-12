@@ -156,3 +156,12 @@ def test_a_flat_calibration_applies_its_boards_camera_and_lens(tmp_path, rig_jso
     assert ap.model == model and np.hypot(*(ap.camera(cam0).project(pt, np.eye(3)) - cam0.project(pt, np.eye(3)))) > 100
     p.write_text(json.dumps({"version": 1, "board": {"model": {**model, "stale": "x"}}, "lens": lens}))
     assert Applied.load(p).model is None
+
+
+def test_a_flat_store_gives_the_cameras_stamp_lag(tmp_path):
+    """The hubs' store (no bring-up steps): the lag `ident.camlatency lamp --save` wrote is the ball head's (#783)."""
+    path = tmp_path / "calibration.json"
+    path.write_text(json.dumps({"latency": {"tau": 0.021, "tau_use": 0.021, "method": "lamp"}}))
+    assert Applied.load(path).tau == 0.021
+    path.write_text("{}")
+    assert Applied.load(path).tau is None

@@ -1,6 +1,9 @@
 """H7's measurement (ident/camlatency.py): the flash estimator against flashes drawn with a known latency, the verdicts, and the
 gate that stops at 30 ms. The wall-paced end to end (a software LED and camera) is `python -m ident.camlatency flash --selftest`."""
 
+import json
+
+import cv2
 import numpy as np
 import pytest
 
@@ -85,3 +88,19 @@ def test_the_probe_reads_the_roi():
     img[2:6, 2:6] = 100
     p(img, Frame(1.0, 1.02, None, np.zeros(2)), None)
     assert p.arrays()[2][0] == 100 and p.arrays()[0][0] == 1.02
+
+
+def test_the_lamps_recording_gives_the_stamp_lag(tmp_path):
+    """camd's video of the lamp switched at random times: a frame is stamped `lag` after its exposure (#783)."""
+    rng, lag, rtt = np.random.default_rng(0), 0.020, 0.003
+    t_cmd = np.cumsum(rng.uniform(0.45, 0.6, 30)) + 100.0
+    exposure = np.arange(99.8, t_cmd[-1] + 0.5, TF)
+    on = t_cmd + rtt / 2  # the lamp switches when the command arrives
+    lit = np.array([any(0 <= e - t < 0.25 for t in on) for e in exposure])
+    out = cv2.VideoWriter(str(tmp_path / "video.avi"), cv2.VideoWriter.fourcc(*"MJPG"), 90, (64, 48), False)
+    for up in lit:
+        out.write(np.full((48, 64), 180 if up else 60, np.uint8))
+    out.release()
+    (tmp_path / "rows.jsonl").write_text("".join(json.dumps({"mono": e + lag}) + "\n" for e in exposure))
+    res = latency.of_video(tmp_path, [(float(t), float(t) + rtt) for t in t_cmd])
+    assert res.n == 30 and abs(res.tau_stamp - lag) < 0.0015 and res.verdict == "PASS"

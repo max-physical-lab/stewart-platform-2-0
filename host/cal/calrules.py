@@ -27,6 +27,7 @@ ACTOR_KEYS: dict[str, frozenset[str] | None] = {
     "import:skip-baseline": frozenset({"lens", "board", "steps"}),
     "vision:tau": frozenset({"camera"}),  # the camera's time offset τ (host/camera/visioncal.py measure_tau): its own section
     "ident:geom": frozenset({"sense", "mech", "geomfit"}),  # the geometric identification (host/cal/geomfit.py, geomstore.py): its own sections
+    "ident:lamp": frozenset({"latency"}),  # the camera's stamp lag, measured by switching the lamp (ident/camlatency.py lamp): its own section
     "ident:imu": frozenset({"imu"}),  # the plate IMU's identified mount, gains, biases and the base's level (host/cal/imucal.py): its own section
 }
 _DENY = {"bringup:": frozenset({"pending", "trim_pending"})}  # bring-up writes its own sections, host keys and meta only
@@ -40,6 +41,7 @@ PARTIAL_OK = (
     "vision:",
     "ident:geom",
     "ident:imu",
+    "ident:lamp",
 )  # (a bring-up file lacks some of legmap/sign/turns/zero until its steps ran; the vision fits run before them too)
 
 

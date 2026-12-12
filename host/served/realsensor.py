@@ -164,5 +164,6 @@ def open_sensor(
             to_model = applied.pixel_map(cam)
             px_map = lambda px: to_model(px).reshape(-1)  # (one pixel in, one out)
     gate = {} if ball_radius_mm is None else cli.ball_gate(cam, ball_radius_mm)
-    sensor = cli.sensor(spec, cam, clock=clock, px_map=px_map, **{**gate, **(options or {})})
+    lag = {} if applied is None or applied.tau is None else {"stamp_lag": applied.tau}  # exposure -> the frame at the host, as measured (#783)
+    sensor = cli.sensor(spec, cam, clock=clock, px_map=px_map, **{**gate, **lag, **(options or {})})
     return RealSensor(sensor, cam, clock, ball_radius_mm or BALL_MM)

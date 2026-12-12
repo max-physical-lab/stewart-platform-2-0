@@ -86,7 +86,8 @@ class Applied:
         model = (doc.get("board") or {}).get("model")
         lens = doc.get("lens")
         ok = isinstance(model, dict) and isinstance(lens, dict) and not model.get("stale") and not model.get("twin_suspect")
-        return cls(geom=_geom_of(doc), model=model if ok else None, lens=lens if ok else None)
+        lat = doc.get("latency")  # (the camera's stamp lag, ident/camlatency.py lamp; else the frames are stamped at their arrival)
+        return cls(geom=_geom_of(doc), model=model if ok else None, lens=lens if ok else None, tau=None if lat is None else float(lat["tau_use"]))
 
     @classmethod
     def _from(cls, f) -> Applied:
