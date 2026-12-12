@@ -29,7 +29,7 @@ QUIET = 0.05  # s of silence after a line that ends an answer (the ESP's one-lin
 WAIT_MAX = 5.0  # s an answer may be listened for (the verb's `wait`)
 IMU_RATE_MAX = 200  # Hz an `imu <hz>` stream may ask (#333): the G474 forwards each ESP line as its own AUXLINE, and at 1 kHz that raised
 # its CAN tx_refused 5-9x and f5_deferred 1.8x while holding (A/B 2026-12-04; 200 Hz read as the stream off) and a drive's F5 went
-# unfollowed for 3.8 s. 200 Hz loses nothing the plate's motion has: the gyro filtered at 41 Hz (`imu cfg _ _ 3`) is sampled past Nyquist.
+# unfollowed for 3.8 s. 2026-12-12 A/B on REAL with the drives held (docs/hardware/controller-g474.md, bench/results/2026-12-12-imu-rate-ab): 200 Hz = off (tx_refused 141 vs 144/s), 500 Hz 245/s, 1000 Hz 598/s: the cap stays. 200 Hz loses nothing the plate's motion has: the gyro filtered at 41 Hz (`imu cfg _ _ 3`) is sampled past Nyquist.
 
 
 class Full(ValueError):

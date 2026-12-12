@@ -100,8 +100,9 @@ class Range:
 
     @property
     def gyro_bw_hz(self) -> float:
-        """The gyro's filter bandwidth (register 0x1A DLPF_CFG: the MPU-6500 register map). The accelerometer's filter is not set by
-        firmware/esp32c3-link/src/imu.cpp (0x1D left at reset: 460 Hz), so at a rate under ~1 kHz its noise above Nyquist folds in."""
+        """The gyro's filter bandwidth (register 0x1A DLPF_CFG: the MPU-6500 register map). The accelerometer's filter is set only when `imu cfg` gets
+        a fourth word (firmware/esp32c3-link/src/imu.cpp: 0x1D; otherwise the reset, 460 Hz), so at a rate under ~1 kHz its noise above Nyquist folds in
+        unless `imu avg` or that filter is used (12-12: the 50-100 Hz band falls 30 % with avg 5, 40-60 % with the filter at 41-92 Hz)."""
         return (250.0, 184.0, 92.0, 41.0, 20.0, 10.0, 5.0)[self.dlpf]
 
 
