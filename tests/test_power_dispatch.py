@@ -27,6 +27,9 @@ class Machine:
     def status(self):
         return self.st
 
+    def motor_supply(self):
+        return True
+
     def power(self, action, leg=None):
         self.calls.append((action, leg))
 
