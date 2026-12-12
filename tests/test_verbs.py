@@ -220,6 +220,7 @@ def test_balance_trial_seconds_are_published_by_the_mode_row_and_inside_the_host
     assert pub["valueDefaults"] == {"mode": {"balance": {"secs": 20.0}}}
     assert "secs" not in pub.get("bounds", {})  # the (0, TRIAL_MAX_S] bound is realmodes.parse's alone (an inclusive row bound cannot say it)
     assert "defaults" not in pub  # a value default is per mode: the stream mode's message does not carry it
+    assert verbtable.BALANCE_MIN_S == S1_MIN_SECS  # the help says how short a trial can still pass
     assert verbtable.BALANCE_TRIAL_S >= S1_MIN_SECS  # the default trial is one S1 can judge
     assert realmodes.parse({"mode": "balance", "secs": 20.0}).secs == 20.0
 

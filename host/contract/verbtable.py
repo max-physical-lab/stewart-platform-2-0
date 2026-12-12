@@ -15,6 +15,9 @@ from host.world.actions import BALL_ACTIONS  # the world's hand and its disturba
 
 SIMULATED = frozenset({EMU})  # the simulated machine: a time to stop (pause, timescale), a world to touch (the hand)
 MODE_ENUM = "enum(host.contract.modereg:MODES)"
+BALANCE_MIN_S = (
+    10.0  # s: the shortest trial that can pass (host/safety/ladder.py S1_MIN_SECS: tests/test_verbs.py pins it; ladder is not imported here, it pulls numpy)
+)
 BALANCE_TRIAL_S = 20.0  # s: the trial a Balance press asks for (the page fills it; must be >= S1_MIN_SECS, host/safety/ladder.py: tests/test_verbs.py pins it)
 # secs has no row bound: a row bound is inclusive and cannot say (0, TRIAL_MAX_S]; realmodes.parse is the one check for it.
 
@@ -106,7 +109,7 @@ _ROWS: tuple[Verb, ...] = (
         widget="bar.modes",
         value_defaults=(("mode", "balance", "secs", BALANCE_TRIAL_S),),
         cli="mode NAME [--secs S] [--scale S] [--record NAME] [--base K]",
-        summary="switch the mode; balance on the real machine is a timed trial (secs, scale, record). power is the strictest of its values: idle takes any state (host/served/realcmd.mode has no state check; the page reads mode:idle as any)",
+        summary=f"switch the mode; balance on the real machine is a timed trial (secs, scale, record): one under {BALANCE_MIN_S:g} s runs but never passes, and ends at home (the stream target is dropped), its record name is taken even when it fails. power is the strictest of its values: idle takes any state (host/served/realcmd.mode has no state check; the page reads mode:idle as any)",
     ),
     Verb(
         "target",
@@ -136,7 +139,7 @@ _ROWS: tuple[Verb, ...] = (
         rigs=BOTH,
         args=args(f"target:pose|deg6|num omega?:num[{OMEGA_MIN:g},{OMEGA_MAX:g}]={OMEGA:g}"),
         widget="target.sliders",
-        cli="stream --target x,y,z,r,p,w [--omega W]",
+        cli="stream --target x,y,z,roll,pitch,yaw [--omega W]",
         summary="the sliders' target, streamed (the platform's pose; the crank-level rig's theta, one or six); omega: the stream filter's bandwidth "
         "(rad/s) from this target on, left out: the filter keeps its own (host/rules/streamband.py: its range is the filter's integration). "
         "Crank rig: a stopped machine refuses it (its pose is dropped by the stopped tick; rigengine.stream_target); refused while a move or a run is under way (press-then-refuse, known gap)",
@@ -149,8 +152,8 @@ _ROWS: tuple[Verb, ...] = (
         rigs=BOTH,
         args=args("target:pose|deg6|num legs?:legs speed?:num[0,1] dry?:bool"),
         widget="move.go",
-        cli="move --target x,y,z,r,p,w [--legs L] [--speed S] [--dry]",
-        summary="Go: a certified move; the target is a pose (platform) or the crank-level rig's theta (one, or six); dry: planned only",
+        cli="move --target x,y,z,roll,pitch,yaw|home [--legs L] [--speed S] [--dry]",
+        summary="Go: a certified move; the target is a pose (platform: mm and deg, comma-separated in the order x,y,z,roll,pitch,yaw; `home`: the hub's home pose) or the crank-level rig's theta (one, or six); dry: planned only",
     ),
     Verb(
         "park",
