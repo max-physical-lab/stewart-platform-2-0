@@ -336,13 +336,15 @@ def test_a_slip_trip_whose_marker_never_reached_the_file_is_not_cleared_by_the_f
         s.close()
 
 
-def test_a_write_that_leaves_the_zeros_keeps_their_verdict(tmp_path, monkeypatch):
-    """#699: the reads are read + zero; `turns` is a cold boot's window, never added to them once the host names a reference. A restore that
-    changes `turns` alone, and a re-zero to the angles the legs already read, leave the verdict: it was read against these zeros."""
+def test_a_write_that_leaves_the_reads_keeps_their_verdict(tmp_path, monkeypatch):
+    """#699: a restore of the same zeros and whole turns, and a re-zero to the angles the legs already read, leave the verdict: it was read against
+    these reads. A restore of other whole turns relabels the running legs (ORIGIN), so it owes every leg again."""
     verdict = {"rev": 3, "safe": True, "checked": True}
     doc = {"rev": 5, "turns": [-1] * 6, "zero": [0.1] * 6, "zeros": dict(verdict)}
-    zerocheck.after_restore({"turns": [1] * 6, "zero": [0.1] * 6}, doc)
+    zerocheck.after_restore({"turns": [-1] * 6, "zero": [0.1] * 6}, doc)
     assert doc["zeros"] == verdict
+    zerocheck.after_restore({"turns": [1, -1, -1, -1, -1, -1], "zero": [0.1] * 6}, doc)
+    assert doc["zeros"]["safe"] is False and doc["zeros"]["checked"] is False and "legs" not in doc["zeros"]
     s, path = rezero_once(tmp_path, monkeypatch)
     try:
         assert _run(monkeypatch, s, _still(s, OFF_HOME_CORRECT, OFF_HOME, later_deg=5.0))["ok"]
