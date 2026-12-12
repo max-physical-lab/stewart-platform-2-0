@@ -1,0 +1,52 @@
+"""The one shape of a command's end, for a program that reads it (host/client/cli.py prints it; docs/bringup.md names it).
+
+stdout carries exactly one JSON document at the end of every command (progress lines of a long one come before it, one JSON per line):
+
+    {"ok": true,  "verb": "move", "result": {…}, "state": {…digest…}}
+    {"ok": false, "verb": "move", "error": {"code": "refused", "message": "…", "re": "move", "cause": "state_not_allowed"}, "state": {…}}
+
+`error.cause` is the hub's own stable code for a refusal when it gave one (host/safety/powerrules.py: tripped, not_clearable, qok_bad, …).
+
+`result` is what the verb returned (left out when it returns nothing: its effect is in `state`); `state` is host/client/digest.py's digest of
+the machine as the command left it (left out when no frame came). stderr carries the one-line banner and nothing else. The exit code says
+how it ended, so a caller can branch without reading: 0 ok, 1 the verb ran and failed (a trial that did not pass, a move that stopped short),
+2 refused (the hub or the client said no: the message says why), 3 timeout (the command was sent and did not take effect in time),
+4 no connection (the hub is not there, or went), 64 a usage error (argparse's own is 2: it exits before any of this)."""
+
+from __future__ import annotations
+
+import json
+import sys
+
+OK, FAILED, REFUSED, TIMEOUT, CONNECTION, USAGE = 0, 1, 2, 3, 4, 64
+CODES = {"failed": FAILED, "refused": REFUSED, "timeout": TIMEOUT, "connection": CONNECTION, "usage": USAGE}
+
+
+class Fail(Exception):
+    """A command that ended without its effect: `code` one of CODES, `message` the one line that says why, `extra` more keys of `error`."""
+
+    def __init__(self, code: str, message: str, result: object = None, **extra):
+        super().__init__(message)
+        self.code, self.message, self.result, self.extra = code, message, result, extra
+
+
+def success(verb: str, result: object, state: dict | None) -> dict:
+    return {"ok": True, "verb": verb, **({} if result is None else {"result": result}), **({} if state is None else {"state": state})}
+
+
+def failure(verb: str, code: str, message: str, state: dict | None, result: object = None, **extra) -> dict:
+    """`result`: what the verb had to show before it failed (a trial's checks)."""
+    return {
+        "ok": False,
+        "verb": verb,
+        "error": {"code": code, "message": message, **{k: v for k, v in extra.items() if v is not None}},
+        **({} if result is None else {"result": result}),
+        **({} if state is None else {"state": state}),
+    }
+
+
+def emit(doc: dict) -> None:
+    """The document, one line on stdout; a failed one also leaves the process with its code."""
+    print(json.dumps(doc), flush=True)
+    if not doc["ok"]:
+        sys.exit(CODES.get(doc["error"]["code"], FAILED))

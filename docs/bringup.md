@@ -105,7 +105,10 @@ Code: `host/machine/realmachine.py` (the `MachineView` over a serial/CDC device)
 uv run python -m host.server 8731 --machine emu            # the server owns the emulated link; --scale < 1 runs it slower than the wall clock
 uv run python -m host.client --hub emu:8731 verbs          # what this hub takes (type, action, lease, args)
 uv run python -m host.client --hub emu:8731 power enable   # then the hold / Balance verbs from `verbs`
+uv run python -m host.client --hub emu:8731 status         # the machine as an agent needs it: power and the verbs back to `on`, mode, pose, driver, what is under way
 ```
+
+What a command prints (`host/client/envelope.py`, `host/client/digest.py`): stderr the one-line banner, stdout one JSON document at the end, `{"ok", "verb", "result"?, "state"}` (`state`: the digest of the machine as the command left it) or `{"ok": false, "error": {"code", "message", …}}`, and the exit code says how it ended (0 ok, 1 ran and failed, 2 refused, 3 timeout, 4 no connection, 64 usage). `move`, `stream` and `park` return when the plate has arrived (`result.outcome` `done`, or `short` with `why`; `move --no-wait` returns with the plan); a timed trial returns its verdict, and a failure names the checks that did not pass. A fault's report carries `state.next`, the power verbs that take now in the order back to `on`. Every command claims the lease by itself and drops it when it ends: a `claim` alone leaves no holder.
 
 Tests: `tests/test_real_emu.py` (cold boot, enable, hold, stop, resume; Balance hold; a lost uplink; a dead G474), `tests/test_emu_stall.py` (SIGSTOP: a short stop is no loss; past `EMU_HANG` the loss and the reconnect), `tests/test_clock_cap.py` (the link clock's cap), `tests/test_emu_hang.py` (the silent F5 hang injected: fault, release, Enable), `tests/test_realmachine.py` (the supervision against a scripted G474), `tests/test_wire.py`.
 

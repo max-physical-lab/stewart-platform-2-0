@@ -21,6 +21,8 @@ import time
 from collections.abc import Callable
 from typing import Any
 
+import numpy as np
+
 from host import jsonlog
 import aiohttp
 
@@ -36,6 +38,7 @@ START = (
     2 * CERTIFY_S + 15.0
 )  # s a script's start may go without a word from the server (its certifications' progress stirs the wait: the server refuses a start whose worker is silent CERTIFY_S)
 SETTLE = 0.7  # s a command waits for a refusal when nothing else says it went (a power action's REPLY_TIMEOUT is 0.5)
+MOVE_TOL_MM, MOVE_TOL_DEG = 1.0, 0.5  # a move that ends farther than this from its target is `short` (finish_move); the machine's tracking is far inside it
 EXPECT = {"enable": "on", "stop": "stopped"}  # the machine state a power action ends in (host/link/wire.py STATES)
 
 
@@ -237,7 +240,7 @@ class Client:
         )
         with self._cv:
             if (r := refusal()) is not None:
-                raise Refused(r.get("message", "refused"), re=r.get("re"))
+                raise Refused(r.get("message", "refused"), re=r.get("re"), code=r.get("code"))
         if until is not None and not done:
             raise TimeoutError(f"{msg} did not take effect within {timeout:g} s")
 
@@ -272,6 +275,49 @@ class Client:
             {"type": "move", "target": [float(x) for x in target], "speed": speed, **({"dry": True} if dry else {})}, lambda: len(self.planned) > mark, timeout
         )
         return self.planned[mark]
+
+    def finish_move(self, plan: dict, target, timeout: float = START) -> dict:
+        """What a move did, after `move` returned its plan (see `_arrival`): it ends when the host's move key goes null, `plan.T` s plus `timeout`."""
+        return self._arrival(lambda f: f["host"]["move"] is not None, lambda f: f["host"]["move"] is None, float(plan["T"]) + timeout, target, "the move")
+
+    def follow_stream(self, target, timeout: float = START) -> dict:
+        """What a stream target did, after `stream` was sent: the filter is on its way (host.stream.moving) until the plate has arrived at what the walk
+        certified; a target past the stream's budget is stopped short, and `why` says where (`limit`)."""
+        return self._arrival(
+            lambda f: bool((f["host"]["stream"] or {}).get("moving")),
+            lambda f: f["host"]["stream"] is not None and not f["host"]["stream"]["moving"],
+            timeout,
+            target,
+            "the stream",
+        )
+
+    def _arrival(self, began: Callable[[dict], bool], ended: Callable[[dict], bool], limit: float, target, what: str) -> dict:
+        """Wait for a motion's end and say where the plate stands against `target` (mm, deg): {outcome: done | short, secs, pose, error: {mm, deg}, why}.
+        `began` is the frame that shows it under way (a motion shorter than a frame never shows, and `ended` ends the wait); `short` is farther than
+        MOVE_TOL from the target, and `why` the fault, loss, cancel or limit the frames say (host/client/digest.py)."""
+        t0 = self.frame()["t"]
+        self.wait_for(began, 1.5)
+        if not self.wait_for(ended, limit):
+            raise TimeoutError(f"{what} did not end within {limit:g} s (the frames' host block says how far it got)")
+        f = self.frame(fresh=True)
+        pose, goal = np.asarray(f["host"]["pose"], float), np.asarray(target, float)
+        err = {"mm": round(float(np.linalg.norm(pose[:3] - goal[:3])), 3), "deg": round(float(np.abs(pose[3:] - goal[3:]).max()), 3)}
+        out: dict = {
+            "outcome": "done" if err["mm"] <= MOVE_TOL_MM and err["deg"] <= MOVE_TOL_DEG else "short",
+            "secs": round(f["t"] - t0, 3),
+            "pose": [round(float(x), 3) for x in pose],
+            "error": err,
+        }
+        if out["outcome"] == "short":
+            h = f["host"]
+            out["why"] = (
+                h["power"]["fault"]
+                or h["lost"]
+                or h["cancelled"]
+                or h.get("limit")
+                or (None if h["power"]["state"] == "on" else f"the machine is {h['power']['state']}")
+            )
+        return out
 
     def park(self, speed: float | None = None, dry: bool = False, timeout: float = START) -> dict:
         """A certified move to the park pose (host/base/rigdata.py PARK_POSE), then the drives released; returns once they are off. The plan

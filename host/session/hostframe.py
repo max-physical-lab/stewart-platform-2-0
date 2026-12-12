@@ -183,6 +183,11 @@ def can(host, machine, kind: str, rig: str = "platform", failed=None) -> dict:
     return power_can(powerrules.can_all(powerview.view(host, machine, failed=failed), powerrules.Ctx(kind, rig)))
 
 
+def next_steps(host, machine, kind: str, rig: str = "platform", failed=None) -> list[str]:
+    """frame.host.power.next now: the power verbs that take, in the order back to `on` (host/safety/powerrules.py next_steps), for an agent. Same lock as `can`."""
+    return powerrules.next_steps(powerview.view(host, machine, failed=failed), powerrules.Ctx(kind, rig))
+
+
 def power_can(can: dict) -> dict:
     """frame.power_can: null = may; a code = may not (hello.powerWords[code]); reboot, when it may: {legs}."""
     return {a: (({"legs": v["legs"]} if a == "reboot" else None) if v["ok"] else v["code"]) for a, v in can.items()}

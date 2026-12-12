@@ -110,6 +110,7 @@ def frame(live) -> dict:
         keeper = s.keeper  # (the whole-turn continuity: host/safety/lastpose.py; a session without one holds no legs in doubt)
         blk = hostframe.block(h, st, s.machine.hold_enable, doubted=() if keeper is None else keeper.doubted)
         can = hostframe.can(h, s.machine, spec.kind, live.rig_kind, run.failed)  # (under the tick's lock)
+        blk["power"]["next"] = hostframe.next_steps(h, s.machine, spec.kind, live.rig_kind, run.failed)  # (an agent's: the verbs back to `on`)
         t, mode, link, failed = run.clock.now(), mode_of(s), dict(s.machine.stats), run.failed
         time_ = emutime.state(run.clock)  # (an emulator's pause and timescale; a real machine's: never paused, k 1)
         lost = s.machine.lost  # (host/machine/realmachine.py: why the link is down, None while it is up)

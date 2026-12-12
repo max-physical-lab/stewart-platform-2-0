@@ -1,0 +1,102 @@
+"""The command line's argument types: what a verb row's `type` strings (host/contract/verbs.py Arg) parse to, and the bounds checked at the prompt."""
+
+from __future__ import annotations
+
+import argparse
+import base64
+import json
+from typing import Any
+
+from host.contract import verbs
+
+
+def floats(n: int | None):
+    def parse(text: str) -> list:
+        v = [float(x) for x in text.split(",")]
+        if n is not None and len(v) != n:
+            raise argparse.ArgumentTypeError(f"{text!r}: {n} comma-separated numbers")
+        return v
+
+    return parse
+
+
+def legs_arg(text: str):
+    return "all" if text == "all" else [int(x) for x in text.split(",")]
+
+
+def _ma6(text: str) -> list:
+    v = [int(x) for x in text.split(",")]
+    if len(v) not in (1, 6):
+        raise argparse.ArgumentTypeError(f"{text!r}: 6 comma-separated integers, or one (every leg's)")
+    return v * 6 if len(v) == 1 else v  # one value: the six legs' (a type rule, not a CLI special case)
+
+
+def _target(text: str) -> float | list[float]:
+    """A rig-typed target ("pose|deg6|num"): one number (the theta of every leg in --legs), or six comma-separated numbers (a pose on the
+    platform, six thetas on the crank-level rig: the rig says which)."""
+    parts = text.split(",")
+    if len(parts) == 1:
+        return float(text)
+    if len(parts) != 6:
+        raise argparse.ArgumentTypeError(f"{text!r}: one number, or six comma-separated numbers")
+    return [float(p) for p in parts]
+
+
+TYPES: dict[str, Any] = {
+    "num": float,
+    "int": int,
+    "leg": int,
+    "str": str,
+    "slug": str,
+    "pose": floats(6),
+    "deg6": floats(6),
+    "ma6": _ma6,
+    "legs": legs_arg,
+    "pose|deg6|num": _target,
+}
+
+
+def params(pairs: list[str]) -> dict:
+    """k=v … -> {k: num|str}; a pair without `=` is a usage error."""
+    out = {}
+    for p in pairs:
+        k, eq, v = p.partition("=")
+        if not eq or not k:
+            raise argparse.ArgumentTypeError(f"{p!r}: key=value")
+        try:
+            out[k] = float(v)
+        except ValueError:
+            out[k] = v
+    return out
+
+
+def json_file(path: str):
+    """A JSON value from a file; a file that is not there, or not JSON, is a usage error with its path (not a traceback)."""
+    try:
+        with open(path) as f:
+            return json.load(f)
+    except (OSError, ValueError) as e:
+        raise argparse.ArgumentTypeError(f"{path}: {e}") from e
+
+
+def blob_file(path: str) -> str:
+    try:
+        with open(path, "rb") as f:
+            return base64.b64encode(f.read()).decode()
+    except OSError as e:
+        raise argparse.ArgumentTypeError(f"{path}: {e}") from e
+
+
+def bounded(conv, a: verbs.Arg):
+    """The converter of a bounded argument: the host's bounds (verbs.Arg lo, hi) checked at the command line, a list (six values) too."""
+    if a.lo is None:
+        return conv
+
+    def checked(x: str):
+        v = conv(x)
+        for y in v if isinstance(v, list) else [v]:
+            if not a.lo <= y <= a.hi:
+                raise argparse.ArgumentTypeError(f"{a.name} {a.lo:g}..{a.hi:g}, not {y:g}")
+        return v
+
+    return checked

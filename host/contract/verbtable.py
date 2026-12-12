@@ -17,7 +17,6 @@ SIMULATED = frozenset({EMU})  # the simulated machine: a time to stop (pause, ti
 MODE_ENUM = "enum(host.contract.modereg:MODES)"
 BALANCE_TRIAL_S = 20.0  # s: the trial a Balance press asks for (the page fills it; must be >= S1_MIN_SECS, host/safety/ladder.py: tests/test_verbs.py pins it)
 # secs has no row bound: a row bound is inclusive and cannot say (0, TRIAL_MAX_S]; realmodes.parse is the one check for it.
-GESTURE = "a continuous gesture of the page's; an agent uses move or run"
 
 
 def _power(action: str, **kw) -> Verb:
@@ -137,7 +136,7 @@ _ROWS: tuple[Verb, ...] = (
         rigs=BOTH,
         args=args(f"target:pose|deg6|num omega?:num[{OMEGA_MIN:g},{OMEGA_MAX:g}]={OMEGA:g}"),
         widget="target.sliders",
-        cli_why=GESTURE,
+        cli="stream --target x,y,z,r,p,w [--omega W]",
         summary="the sliders' target, streamed (the platform's pose; the crank-level rig's theta, one or six); omega: the stream filter's bandwidth "
         "(rad/s) from this target on, left out: the filter keeps its own (host/rules/streamband.py: its range is the filter's integration). "
         "Crank rig: a stopped machine refuses it (its pose is dropped by the stopped tick; rigengine.stream_target); refused while a move or a run is under way (press-then-refuse, known gap)",

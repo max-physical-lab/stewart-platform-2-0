@@ -12,7 +12,6 @@ line says `--hub real` literally. Each command first prints `[KIND device rig=R 
 from __future__ import annotations
 
 import argparse
-import base64
 import json
 import math
 import re
@@ -29,7 +28,11 @@ from core import paths
 from host.contract import verbs
 from host.base.rigdata import MOVE_SPEED
 from host.tools.routetable import ROUTES, Route
+from . import envelope
+from .argtypes import TYPES, bounded, json_file, blob_file, params
 from .api import SETTLE, Client, Refused
+from .digest import digest
+from .envelope import Fail
 
 
 def words(cli: str) -> list[str]:
@@ -42,84 +45,19 @@ def words(cli: str) -> list[str]:
     return out
 
 
-def _floats(n: int | None):
-    def parse(text: str) -> list:
-        v = [float(x) for x in text.split(",")]
-        if n is not None and len(v) != n:
-            raise argparse.ArgumentTypeError(f"{text!r}: {n} comma-separated numbers")
-        return v
-
-    return parse
-
-
-def _legs(text: str):
-    return "all" if text == "all" else [int(x) for x in text.split(",")]
-
-
-def _ma6(text: str) -> list:
-    v = [int(x) for x in text.split(",")]
-    if len(v) not in (1, 6):
-        raise argparse.ArgumentTypeError(f"{text!r}: 6 comma-separated integers, or one (every leg's)")
-    return v * 6 if len(v) == 1 else v  # one value: the six legs' (a type rule, not a CLI special case)
-
-
-def _target(text: str) -> float | list[float]:
-    """A rig-typed target ("pose|deg6|num"): one number (the theta of every leg in --legs), or six comma-separated numbers (a pose on the
-    platform, six thetas on the crank-level rig: the rig says which)."""
-    parts = text.split(",")
-    if len(parts) == 1:
-        return float(text)
-    if len(parts) != 6:
-        raise argparse.ArgumentTypeError(f"{text!r}: one number, or six comma-separated numbers")
-    return [float(p) for p in parts]
-
-
-TYPES: dict[str, Any] = {
-    "num": float,
-    "int": int,
-    "leg": int,
-    "str": str,
-    "slug": str,
-    "pose": _floats(6),
-    "deg6": _floats(6),
-    "ma6": _ma6,
-    "legs": _legs,
-    "pose|deg6|num": _target,
-}
-
-
-def params(pairs: list[str]) -> dict:
-    """k=v … -> {k: num|str}; a pair without `=` is a usage error."""
-    out = {}
-    for p in pairs:
-        k, eq, v = p.partition("=")
-        if not eq or not k:
-            raise argparse.ArgumentTypeError(f"{p!r}: key=value")
-        try:
-            out[k] = float(v)
-        except ValueError:
-            out[k] = v
-    return out
-
-
-def _json_file(path: str):
-    with open(path) as f:
-        return json.load(f)
-
-
 def _add(sp: argparse.ArgumentParser, a: verbs.Arg) -> None:
     if a.type == "params":
         sp.add_argument("params", nargs="*", metavar="k=v", default=[])
     elif a.type == "bool":
         sp.add_argument(f"--{a.name.replace('_', '-')}", dest=a.name, action=argparse.BooleanOptionalAction, default=None)
     elif a.type == "blob":  # a file's bytes, base64 in the message (the hub's max_msg bounds it: host/server.py)
-        sp.add_argument(a.name, metavar="FILE", type=lambda f: base64.b64encode(open(f, "rb").read()).decode())
+        sp.add_argument(a.name, metavar="FILE", type=blob_file)
     elif a.type == "json":  # one JSON value, read from a file: `--<name> FILE`
-        sp.add_argument(f"--{a.name}", dest=a.name, metavar="FILE", required=not a.optional, type=_json_file)
+        sp.add_argument(f"--{a.name}", dest=a.name, metavar="FILE", required=not a.optional, type=json_file)
     elif a.type == "traj":
-        sp.add_argument("--traj", dest=a.name, metavar="FILE", required=not a.optional, type=lambda f: json.loads(open(f).read()))
+        sp.add_argument("--traj", dest=a.name, metavar="FILE", required=not a.optional, type=json_file)
     else:
-        kw: dict[str, Any] = {"choices": a.choices()} if a.type == "enum" else {"type": _bounded(TYPES[a.type], a)}
+        kw: dict[str, Any] = {"choices": a.choices()} if a.type == "enum" else {"type": bounded(TYPES[a.type], a)}
         if a.default is not None:  # a verb's pre-fill (verbs.Arg.default): the CLI sends it when none is given
             kw["default"] = a.default
         if a.pos:
@@ -128,29 +66,23 @@ def _add(sp: argparse.ArgumentParser, a: verbs.Arg) -> None:
             sp.add_argument(f"--{a.name.replace('_', '-')}", dest=a.name, required=not a.optional and a.default is None, **kw)
 
 
-def _bounded(conv, a: verbs.Arg):
-    """The converter of a bounded argument: the host's bounds (verbs.Arg lo, hi) checked at the command line, a list (six values) too."""
-    if a.lo is None:
-        return conv
-
-    def checked(x: str):
-        v = conv(x)
-        for y in v if isinstance(v, list) else [v]:
-            if not a.lo <= y <= a.hi:
-                raise argparse.ArgumentTypeError(f"{a.name} {a.lo:g}..{a.hi:g}, not {y:g}")
-        return v
-
-    return checked
-
-
 def commands() -> list[tuple[list[str], verbs.Verb | Route]]:
     """Every generated command: (its words, its row). A row without `cli`, or a person's alone (gui_only "*"), has none."""
     out: list[tuple[list[str], verbs.Verb | Route]] = [(words(v.cli), v) for v in verbs.rows() if v.cli and "*" not in v.gui_only]
     return out + [(words(r.cli), r) for r in ROUTES if r.cli]
 
 
+class AgentParser(argparse.ArgumentParser):
+    """argparse whose usage error ends as the one document of the module (host/client/envelope.py: code `usage`), after its usage on stderr."""
+
+    def error(self, message: str):
+        self.print_usage(sys.stderr)
+        envelope.emit(envelope.failure(self.prog.removeprefix("host.client").strip() or "usage", "usage", message, None))
+        raise SystemExit(envelope.USAGE)  # (emit exits on a failure; this is for the type checker)
+
+
 def parser() -> argparse.ArgumentParser:
-    ap = argparse.ArgumentParser(prog="host.client", description=(__doc__ or "").splitlines()[0])
+    ap = AgentParser(prog="host.client", description=(__doc__ or "").splitlines()[0])
     ap.add_argument("--hub", default="dev", help="dev (default) | sim | real | emu:<port> | URL")
     ap.add_argument("--timeout", type=float, default=30.0, help="s to connect, and for a command to take effect")
     ap.add_argument("--who", help="what a claim calls this client (shown to the pages)")
@@ -159,6 +91,7 @@ def parser() -> argparse.ArgumentParser:
     sub.add_parser("frame")
     sub.add_parser("watch").add_argument("secs", nargs="?", type=float, default=10.0)
     sub.add_parser("wait").add_argument("state")
+    sub.add_parser("status", help="the machine as an agent needs it: power and its way back, mode, pose, who drives, what is under way")
     sub.add_parser("verbs")
     groups: dict[str, Any] = {}
     for ws, row in commands():
@@ -172,6 +105,8 @@ def parser() -> argparse.ArgumentParser:
         sp.set_defaults(row=row)
         for a in row.args:
             _add(sp, a)
+        if isinstance(row, verbs.Verb) and row.type == "move":
+            sp.add_argument("--no-wait", action="store_true", help="return with the plan, not when the plate has arrived")
         if isinstance(row, verbs.Verb) and row.type == "mode":  # (the client's own: it drives `target` while the trial runs)
             sp.add_argument("--disturb", type=float, metavar="S", help="timed balance trial: every S s push the ball off with `target`, then bring it back")
     return ap
@@ -202,7 +137,7 @@ def hub_url(hub: str) -> str:
         return f"http://127.0.0.1:{int(hub[4:])}"
     if hub.startswith(("http://", "https://")):
         return hub
-    raise SystemExit(f"--hub {hub!r}: dev | sim | real | emu:<port> | URL")
+    raise ValueError(f"--hub {hub!r}: dev | sim | real | emu:<port> | URL")
 
 
 def kind_of(hello: dict) -> tuple[str, str]:
@@ -233,7 +168,7 @@ def _route(url: str, r: Route, ns: argparse.Namespace, timeout: float) -> None:
             why = json.loads(e.read()).get("message")
         except (ValueError, AttributeError):
             why = None
-        raise SystemExit(f"Refused: {why or e}") from e
+        raise Fail("refused", why or str(e)) from e
     if (out := a.get("out")) is not None:
         with open(out, "wb") as f:
             f.write(data)
@@ -246,7 +181,7 @@ def _recording_of(f: dict) -> dict | None:
     return f["host"].get("recording")  # {name, kind: script | session, t}: what the host says it is recording now
 
 
-def run_script(c: Client, msg: dict, timeout: float) -> None:
+def run_script(c: Client, msg: dict, timeout: float) -> dict:
     """Start the script and print its state until it ends; a recorded one (a routine always is) is waited for until its file is written, and its name
     printed (`recorded.name`, the stamped one when `--record` gave none): the run is then read back exactly (`runs get NAME`)."""
     rec = msg.get("record")
@@ -262,15 +197,11 @@ def run_script(c: Client, msg: dict, timeout: float) -> None:
         print(json.dumps(f["host"]["script"]), flush=True)
         if c.wait_for(lambda f: f["host"]["script"] is None, 1.0):
             break
-    print(
-        json.dumps(
-            {
-                "done": msg.get("name") or msg.get("routine"),
-                **({"recorded": c.wait_recorded(rec, max(timeout, 60.0))} if rec else {}),
-                **({"session_recording": session} if session else {}),
-            }
-        )
-    )
+    return {
+        "done": msg.get("name") or msg.get("routine"),
+        **({"recorded": c.wait_recorded(rec, max(timeout, 60.0))} if rec else {}),
+        **({"session_recording": session} if session else {}),
+    }
 
 
 def _timed_trial(msg: dict) -> bool:
@@ -305,7 +236,7 @@ def disturb_loop(c: Client, every: float, over: Callable[[], bool]) -> None:
         n += 1
 
 
-def run_trial(c: Client, msg: dict, timeout: float, disturb: float | None = None) -> None:
+def run_trial(c: Client, msg: dict, timeout: float, disturb: float | None = None) -> dict:
     """A timed trial (`mode balance --secs`): holds the lease until it ends, prints its verdict and checks (and the recording, when asked).
     `disturb`: push the ball off and let the trial recover it, every `disturb` s (`disturb_loop`)."""
     mark, rec = len(c.trials), msg.get("record")
@@ -322,12 +253,14 @@ def run_trial(c: Client, msg: dict, timeout: float, disturb: float | None = None
         if not c.wait_until(over, wait):
             raise TimeoutError(f"the trial did not end within {wait:g} s")
     trial = c.trials[mark]
-    print(json.dumps({"trial": trial, **({"recorded": c.wait_recorded(rec, max(timeout, 60.0))} if rec else {})}))
+    out = {"trial": trial, **({"recorded": c.wait_recorded(rec, max(timeout, 60.0))} if rec else {})}
     if not trial["ok"]:
-        sys.exit(1)
+        bad = "; ".join(f"{k['name']} {k['value']} (needs {k['limit']})" for k in trial["checks"] if not k["ok"])
+        raise Fail("failed", f"the trial did not pass: {bad or 'no check says why'}", result=out)
+    return out
 
 
-def _ask(c: Client, msg: dict, timeout: float) -> None:
+def _ask(c: Client, msg: dict, timeout: float) -> object:
     from tools.estimate import timed  # the verb's estimate before it runs, and its run recorded (tools/estimate.py)
 
     label = " ".join(str(msg[k]) for k in ("type", "action") if msg.get(k))
@@ -336,38 +269,99 @@ def _ask(c: Client, msg: dict, timeout: float) -> None:
         wait = max(timeout, ESP_FLASH_S)
     elif (msg["type"], msg.get("action")) == ("routines", "compile"):
         wait = max(timeout, COMPILE_WAIT_S)
-    print(json.dumps(timed(f"client {label}", lambda: c.ask(msg, wait))))
+    return timed(f"client {label}", lambda: c.ask(msg, wait))
 
 
-def _verb(c: Client, msg: dict, timeout: float, disturb: float | None = None) -> None:
-    kind = msg["type"]
-    if kind == "claim":
-        c.claim(timeout)
-        print(json.dumps({"driver": c.you}))
-    elif kind == "power":
-        c.power(msg["action"], timeout, **{k: v for k, v in msg.items() if k not in ("type", "action")})
-    elif kind == "move" and rig_kind_of(c.hello()) == "crank-level":  # (no plan comes back: the engine's note does)
-        print(json.dumps({"note": c.move_legs(msg)}))
-    elif kind == "move":  # (no --speed: the server's own default, MOVE_SPEED)
-        print(json.dumps(c.move(msg["target"], msg.get("speed", MOVE_SPEED["platform"]), msg.get("dry") is True, timeout)))
-    elif kind == "park":
-        print(json.dumps(c.park(msg.get("speed"), msg.get("dry") is True, timeout)))
-    elif kind == "script":
-        run_script(c, msg, timeout)
-    elif _timed_trial(msg):
-        run_trial(c, msg, timeout, disturb)
-    elif kind == "stopScript":
-        c.stop_script()
-    elif kind == "readiness":
-        doc = c.readiness(timeout)
-        print(json.dumps(doc["modes"][msg["mode"]] if msg.get("mode") else doc))
-    elif kind in ("cal", "calrun", "fw", "esp", "fan", "routines", "runs"):  # (they answer: the reply's data is the command's output; fw log: the console text)
-        _ask(c, msg, timeout)
-    else:
-        c.command(msg)
+CLAIM_NOTE = "held while this command runs: every command claims by itself, so a claim alone leaves no holder"
+ANSWERED = ("cal", "calrun", "fw", "esp", "fan", "routines", "runs")  # (they answer: the reply's data is the command's output; fw log: the console text)
 
 
-def _builtin(c: Client, ns: argparse.Namespace) -> None:
+class Ctx:
+    """What one verb run needs: the client, the message, the command line's own timeout, disturb period and wait."""
+
+    def __init__(self, c: Client, msg: dict, timeout: float, disturb: float | None = None, wait: bool = True):
+        self.c, self.msg, self.timeout, self.disturb, self.wait = c, msg, timeout, disturb, wait
+
+
+def _claim(x: Ctx) -> object:
+    x.c.claim(x.timeout)
+    return {"driver": x.c.you, "note": CLAIM_NOTE}
+
+
+def _power(x: Ctx) -> object:
+    x.c.power(x.msg["action"], x.timeout, **{k: v for k, v in x.msg.items() if k not in ("type", "action")})
+
+
+def _arrived(out: dict, what: str) -> dict:
+    """A motion's end as the command's result: `short` is a failure that still shows what happened (where it stopped and why)."""
+    if out["outcome"] != "done":
+        raise Fail("failed", f"{what} stopped short of its target: {out.get('why') or 'no reason in the frames'}", result=out)
+    return out
+
+
+def _move(x: Ctx) -> object:
+    if rig_kind_of(x.c.hello()) == "crank-level":  # (no plan comes back: the engine's note does)
+        return {"note": x.c.move_legs(x.msg)}
+    dry = x.msg.get("dry") is True  # (no --speed: the server's own default, MOVE_SPEED)
+    plan = x.c.move(x.msg["target"], x.msg.get("speed", MOVE_SPEED["platform"]), dry, x.timeout)
+    if dry or not x.wait:
+        return plan
+    return _arrived({**plan, **x.c.finish_move(plan, x.msg["target"], x.timeout)}, "the move")
+
+
+def _stream(x: Ctx) -> object:
+    x.c.command(x.msg)
+    if rig_kind_of(x.c.hello()) != "platform":  # (the crank-level rig answers in its note, as its move does)
+        return {"note": str(x.c.frame(fresh=True).get("legs", {}).get("note", ""))}
+    return _arrived(x.c.follow_stream(x.msg["target"], x.timeout), "the stream")
+
+
+def _park(x: Ctx) -> object:
+    dry = x.msg.get("dry") is True
+    plan = x.c.park(x.msg.get("speed"), dry, x.timeout)
+    return plan if dry else {**plan, "outcome": "done"}  # (park returns once the drives are off)
+
+
+def _readiness(x: Ctx) -> object:
+    doc = x.c.readiness(x.timeout)
+    return doc["modes"][x.msg["mode"]] if x.msg.get("mode") else doc
+
+
+def _mode(x: Ctx) -> object:
+    if _timed_trial(x.msg):
+        return run_trial(x.c, x.msg, x.timeout, x.disturb)
+    x.c.command(x.msg)
+
+
+def _stop_script(x: Ctx) -> object:
+    x.c.stop_script()
+
+
+HANDLERS: dict[str, Callable[[Ctx], object]] = {
+    "claim": _claim,
+    "power": _power,
+    "move": _move,
+    "stream": _stream,
+    "park": _park,
+    "readiness": _readiness,
+    "mode": _mode,
+    "stopScript": _stop_script,
+    "script": lambda x: run_script(x.c, x.msg, x.timeout),
+    **{k: (lambda x: _ask(x.c, x.msg, x.timeout)) for k in ANSWERED},
+}
+
+
+def _verb(c: Client, msg: dict, timeout: float, disturb: float | None = None, wait: bool = True) -> object:
+    """Run one verb; what it returns is `result` of the command's document (None: its effect is in the state). A verb with no handler is sent as it is."""
+    x = Ctx(c, msg, timeout, disturb, wait)
+    if (handler := HANDLERS.get(msg["type"])) is not None:
+        return handler(x)
+    c.command(msg)
+    return None
+
+
+def _builtin(c: Client, ns: argparse.Namespace) -> object:
+    """hello, frame and verbs print the hub's own document (a wire dump, nothing to wrap); status, watch and wait end as every command does."""
     if ns.cmd == "hello":
         print(json.dumps(c.hello()))
     elif ns.cmd == "frame":
@@ -378,11 +372,11 @@ def _builtin(c: Client, ns: argparse.Namespace) -> None:
     elif ns.cmd == "watch":
         end = time.monotonic() + ns.secs
         while time.monotonic() < end:
-            f = c.frame(fresh=True)
-            print(json.dumps({"t": f["t"], "power": f["host"]["power"]["state"], "pose": f["host"]["pose"], "driver": f.get("driver")}))
+            print(json.dumps(digest(c.frame(fresh=True))), flush=True)  # (one digest a second: the same keys `status` and every command's state say)
             time.sleep(1.0)
-    elif not c.wait(ns.state, ns.timeout):
-        sys.exit(f"not {ns.state} within {ns.timeout:g} s")
+    elif ns.cmd == "wait" and not c.wait(ns.state, ns.timeout):
+        raise Fail("timeout", f"not {ns.state} within {ns.timeout:g} s")
+    return None
 
 
 # a list that starts with a minus (`--target -12,12,5,0,-8,10`): argparse takes it for an option (only a lone negative number passes)
@@ -409,34 +403,81 @@ def _disturb_period(ns: argparse.Namespace, msg: dict) -> float | None:
     """`--disturb S` (None: not given), refused unless it goes with a timed balance trial and leaves a way back to measure."""
     every = vars(ns).get("disturb")  # `--disturb` exists on some subcommands only
     if every is not None and not (_timed_trial(msg) and every >= DISTURB_MIN):
-        sys.exit(f"Refused: --disturb S goes with `mode balance --secs`, S >= {DISTURB_MIN:g}")
+        raise Fail("refused", f"--disturb S goes with `mode balance --secs`, S >= {DISTURB_MIN:g}")
     return every
+
+
+def _label(ns: argparse.Namespace, row) -> str:
+    """The verb's name in the document: its command words (`power enable`, `mode`), or the built-in's."""
+    if isinstance(row, (verbs.Verb, Route)) and row.cli:
+        return " ".join(words(row.cli))
+    return ns.cmd
+
+
+def _state(c: Client | None) -> dict | None:
+    """The digest of the machine as the command left it: a fresh frame, or the latest when none comes, or None with no connection."""
+    if c is None:
+        return None
+    try:
+        return digest(c.frame(fresh=True, timeout=2.0))
+    except (TimeoutError, RuntimeError, ConnectionError, KeyError):
+        try:
+            return digest(c.frame(timeout=0.1))
+        except (TimeoutError, RuntimeError, ConnectionError, KeyError):
+            return None
+
+
+def _run(c: Client, ns: argparse.Namespace, row, msg: dict | None, label: str) -> None:
+    """One command on a connected client: the claim a lease verb needs, the verb, and its document."""
+    print(banner(c.hello()), file=sys.stderr, flush=True)
+    if msg is None or not isinstance(row, verbs.Verb):
+        result = _builtin(c, ns)
+        if ns.cmd not in ("hello", "frame", "verbs"):
+            envelope.emit(envelope.success(label, result, _state(c)))
+        return
+    kind = kind_of(c.hello())[0]
+    if why := verbs.allowed(row, kind, rig_kind_of(c.hello())):
+        raise Fail("refused", why)
+    if row.lease == "lease":
+        if kind == "real" and ns.hub != "real":  # (the default is dev: only a literal `--hub real` says real)
+            raise Fail("refused", "this hub is the real machine: say `--hub real` to command it")
+        if msg["type"] != "claim":
+            c.claim(min(ns.timeout, 5.0))
+    result = _verb(c, msg, ns.timeout, _disturb_period(ns, msg), wait=not vars(ns).get("no_wait", False))
+    envelope.emit(envelope.success(label, result, _state(c)))
+
+
+def _ended(label: str, e: Exception, c: Client | None) -> dict:
+    """The failed document of an exception that ended a command (host/client/envelope.py says which code)."""
+    state = _state(c)
+    if isinstance(e, Fail):
+        return envelope.failure(label, e.code, e.message, state, result=e.result, **e.extra)
+    if isinstance(e, Refused):
+        return envelope.failure(label, "refused", str(e), state, re=e.re, cause=e.code)
+    if isinstance(e, TimeoutError):
+        return envelope.failure(label, "timeout", str(e), state)
+    return envelope.failure(label, "connection", f"{type(e).__name__}: {e}", state)
 
 
 def main(argv=None) -> None:
     argv = joined(sys.argv[1:] if argv is None else list(argv))
     ap = parser()
     ns = ap.parse_args(argv)
-    url, row = hub_url(ns.hub), vars(ns).get("row")  # watch and wait are subcommands without a verb row
+    row = vars(ns).get("row")  # watch and wait are subcommands without a verb row
+    try:
+        url = hub_url(ns.hub)
+    except ValueError as e:
+        ap.error(str(e))
+    label = _label(ns, row)
     try:
         msg = message(ns) if isinstance(row, verbs.Verb) else None
     except (argparse.ArgumentTypeError, ValueError) as e:
         ap.error(str(e))
+    c: Client | None = None
     try:
         if isinstance(row, Route):
             return _route(url, row, ns, ns.timeout)
         with Client(url, ns.timeout, who=ns.who) as c:
-            print(banner(c.hello()), file=sys.stderr, flush=True)
-            if msg is None or not isinstance(row, verbs.Verb):
-                return _builtin(c, ns)
-            kind = kind_of(c.hello())[0]
-            if why := verbs.allowed(row, kind, rig_kind_of(c.hello())):
-                sys.exit(f"Refused: {why}")
-            if row.lease == "lease":
-                if kind == "real" and ns.hub != "real":  # (the default is dev: only a literal `--hub real` says real)
-                    sys.exit("Refused: this hub is the real machine: say `--hub real` to command it")
-                if msg["type"] != "claim":
-                    c.claim(min(ns.timeout, 5.0))
-            _verb(c, msg, ns.timeout, _disturb_period(ns, msg))
-    except (Refused, TimeoutError, ConnectionError, RuntimeError, OSError, aiohttp.ClientError) as e:
-        sys.exit(f"{type(e).__name__}: {e}")
+            _run(c, ns, row, msg, label)
+    except (Fail, Refused, TimeoutError, ConnectionError, RuntimeError, OSError, aiohttp.ClientError) as e:
+        envelope.emit(_ended(label, e, c))

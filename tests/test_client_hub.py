@@ -38,6 +38,14 @@ class Fake:
     def stop_script(self):
         self.sent.append({"type": "stopScript"})
 
+    def frame(self, fresh=False, timeout=5.0):
+        return {
+            "t": 1.0,
+            "driver": self.you,
+            "lease": {},
+            "host": {"mode": "idle", "pose": [0.0] * 6, "power": {"state": "off", "drives": ["off"] * 6, "fault": None, "next": ["power enable"]}},
+        }
+
     def command(self, msg, until=None, timeout=5.0):
         self.sent.append(msg)
 
@@ -53,16 +61,24 @@ def fake(monkeypatch):
     return Fake
 
 
+def _refused(capsys, argv: list[str]) -> str:
+    """The command's end as a program reads it: exit code 2 (refused) and one failed document on stdout; -> its message."""
+    capsys.readouterr()
+    with pytest.raises(SystemExit) as e:
+        cli.main(argv)
+    assert e.value.code == 2
+    doc = json.loads(capsys.readouterr().out.splitlines()[-1])
+    assert doc["ok"] is False and doc["error"]["code"] == "refused"
+    return doc["error"]["message"]
+
+
 def test_client_never_defaults_to_real(fake, monkeypatch, capsys):
     monkeypatch.setenv("SP2_HUB", "real")  # not a default: only --hub says where
     cli.main(["power", "enable"])
     assert fake.made[-1].url == cli.hub_url("dev") == "http://127.0.0.1:8710"
     fake.machine = "real:/dev/ttyACM0"  # a dev port that turns out to be the real machine
-    with pytest.raises(SystemExit, match="--hub real"):
-        cli.main(["power", "enable"])
-    assert fake.made[-1].sent == [] and fake.made[-1].claims == 0
-    with pytest.raises(SystemExit, match="--hub real"):
-        cli.main(["--hub", "http://127.0.0.1:8731", "mode", "idle"])
+    assert _refused(capsys, ["power", "enable"]) and fake.made[-1].sent == [] and fake.made[-1].claims == 0
+    assert "--hub real" in _refused(capsys, ["--hub", "http://127.0.0.1:8731", "mode", "idle"])
     cli.main(["--hub", "real", "power", "stop"])  # Stop: free, every page's
     cli.main(["power", "stop"])  # free verbs need no literal --hub real either
     cli.main(["--hub", "real", "power", "enable"])
@@ -81,7 +97,7 @@ def test_stop_and_stop_script_never_claim(fake):
 def test_hubs_and_usage_errors(fake):
     assert cli.hub_url("emu:8799") == "http://127.0.0.1:8799" and cli.hub_url("http://h:1") == "http://h:1"
     assert cli.hub_url("sim").endswith(":8730") and cli.hub_url("real").endswith(":8731")
-    with pytest.raises(SystemExit):
+    with pytest.raises(ValueError, match="--hub"):
         cli.hub_url("felix")
     with pytest.raises(SystemExit):  # a k=v pair without `=`: argparse's usage error, not a crash
         cli.main(["run", "excite", "scale"])
@@ -135,12 +151,11 @@ class Runner:
 
 def test_a_routine_run_waits_for_its_recording_and_prints_the_name_the_host_gave_it(capsys):
     c = Runner({"name": "wobble-1207120000", "kind": "script", "t": 1.0})
-    cli.run_script(cast(Client, c), {"type": "script", "routine": "wobble"}, 5.0)  # (no --record: the host stamped the name)
-    out = capsys.readouterr().out.splitlines()
-    assert c.waited == ["wobble-1207120000"] and json.loads(out[-1])["recorded"]["name"] == "wobble-1207120000"
+    done = cli.run_script(cast(Client, c), {"type": "script", "routine": "wobble"}, 5.0)  # (no --record: the host stamped the name)
+    assert c.waited == ["wobble-1207120000"] and done["recorded"]["name"] == "wobble-1207120000"
+    assert json.loads(capsys.readouterr().out.splitlines()[0])["elapsed"] == 1.0  # (the progress lines come as they are: the document is the command's)
     c = Runner({"name": "morning", "kind": "session", "t": 9.0})  # a session recording holds the run: no bundle of its own to wait for
-    cli.run_script(cast(Client, c), {"type": "script", "routine": "wobble"}, 5.0)
-    done = json.loads(capsys.readouterr().out.splitlines()[-1])
+    done = cli.run_script(cast(Client, c), {"type": "script", "routine": "wobble"}, 5.0)
     assert c.waited == [] and done["session_recording"] == "morning" and "recorded" not in done
     c = Runner(None)
     cli.run_script(cast(Client, c), {"type": "script", "routine": "wobble", "record": "mine"}, 5.0)  # `--record ID`: that name
@@ -173,6 +188,5 @@ def test_disturb_sends_the_target_out_and_back_until_the_trial_ends():
     assert c.sent == [cli.disturbance(0), (0.0, 0.0), cli.disturbance(1), (0.0, 0.0)]
 
 
-def test_disturb_is_only_for_a_timed_balance_trial(fake):
-    with pytest.raises(SystemExit, match="--disturb"):
-        cli.main(["mode", "idle", "--disturb", "8"])
+def test_disturb_is_only_for_a_timed_balance_trial(fake, capsys):
+    assert "--disturb" in _refused(capsys, ["mode", "idle", "--disturb", "8"])
