@@ -402,7 +402,10 @@ cd "$1"; main=$2; key=$3; shift 3
 store=$HOME/.cache/sp2-assets
 [ ! -d "$main/$1" ] || exit 0
 [ ! -d "$store/$key" ] || exit 0
-mkdir -p "$store"; t=$store/.new-$key.$$; rm -rf "$t"; mkdir "$t"
+mkdir -p "$store"
+mkdir "$store/.lock-$key" 2>/dev/null || exit 0  # a run of the same bytes is saving them (a rename onto a directory would nest it)
+t=$store/.new-$key.$$; trap "rm -rf \"\$t\"; rmdir \"\$store/.lock-\$key\"" EXIT
+mkdir "$t"
 for d; do if [ -d "$d" ]; then mkdir -p "$t/$d"; cp -R "$d/." "$t/$d"; fi; done
 mv "$t" "$store/$key"
 ls -dt "$store"/*/ | tail -n +4 | while read -r o; do rm -rf "${o:?}"; done'
