@@ -86,7 +86,8 @@ def disturb_loop(c: Client, every: float, over: Callable[[], bool]) -> None:
 
 
 def run_trial(c: Client, msg: dict, timeout: float, disturb: float | None = None) -> dict:
-    """A timed trial (`mode balance --secs`): holds the lease until it ends, prints its verdict and checks (and the recording, when asked).
+    """A timed trial (`mode balance --secs`): holds the lease until it ends, prints its verdict and checks, the ball's score as the hub
+    measured it (`score`: host/base/tracking.py ball_score) and the recording, when asked.
     `disturb`: push the ball off and let the trial recover it, every `disturb` s (`disturb_loop`)."""
     mark, rec = len(c.trials), msg.get("record")
     wait = float(msg["secs"]) + max(timeout, 180.0)  # (the way home is certified first)
@@ -101,8 +102,8 @@ def run_trial(c: Client, msg: dict, timeout: float, disturb: float | None = None
         disturb_loop(c, disturb, over)
         if not c.wait_until(over, wait):
             raise TimeoutError(f"the trial did not end within {wait:g} s")
-    trial = c.trials[mark]
-    out = {"trial": trial, **({"recorded": c.wait_recorded(rec, max(timeout, 60.0))} if rec else {})}
+    trial = dict(c.trials[mark])
+    out = {"trial": trial, "score": trial.pop("score", None), **({"recorded": c.wait_recorded(rec, max(timeout, 60.0))} if rec else {})}
     if not trial["ok"]:
         bad = "; ".join(f"{k['name']} {k['value']} (needs {k['limit']})" for k in trial["checks"] if not k["ok"])
         raise Fail("failed", f"the trial did not pass: {bad or 'no check says why'}", result=out)

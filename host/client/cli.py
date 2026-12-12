@@ -99,14 +99,17 @@ class AgentParser(argparse.ArgumentParser):
         raise SystemExit(envelope.USAGE)  # (emit exits on a failure; this is for the type checker)
 
 
-SCORED = ("move", "stream", "script")  # the verbs whose result carries the motion's score (host/base/tracking.py)
+SCORED = {  # the verbs whose result carries a score, and its fields (host/base/tracking.py): a motion's, or a Balance trial's ball
+    **dict.fromkeys(("move", "stream", "script"), tracking.HELP),
+    "mode": tracking.BALL_HELP,
+}
 
 
 def _about(row) -> dict:
     """A command's help: the verb row's summary (in the listing and at the top of its own --help), and the score's fields for the verbs that return one."""
     if not isinstance(row, verbs.Verb):
         return {}
-    return {"help": row.summary, "description": row.summary, **({"epilog": tracking.HELP} if row.type in SCORED else {})}
+    return {"help": row.summary, "description": row.summary, **({"epilog": SCORED[row.type]} if row.type in SCORED else {})}
 
 
 def parser() -> argparse.ArgumentParser:
