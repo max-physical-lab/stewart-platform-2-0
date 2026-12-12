@@ -22,7 +22,7 @@ import logging
 import traceback
 
 from . import wire
-from .linkcore import CONFIG_STATES, REPLY_TIMEOUT, LinkCore
+from .linkcore import CONFIG_STATES, NO_CONFIG, REPLY_TIMEOUT, LinkCore
 from .linkio import EMU_HANG, HOLD_MAX, LinkClosed, LinkError, PortOpenError, PortUnavailable
 
 CONNECT_TIMEOUT = 3.0  # s the handshake waits for each of its steps
@@ -107,6 +107,31 @@ class Supervisor:
             raise LinkError(f"the G474 answered {what} with a {type(rep).__name__}")
         return rep
 
+    def _motor_on(self) -> bool | None:
+        """The motor supply's own answer (an MPWR query, MPWRST) as the handshake pumps for it; None: no answer (a firmware without the switch)."""
+        link = self.link
+        seq = link._next()
+        link._mark_waiting(seq)
+        link.write(wire.MpwrCmd(seq, wire.MPWR_QUERY))
+        deadline = link.clock.now() + REPLY_TIMEOUT
+        while seq not in link.replies and link.clock.now() < deadline:
+            link.pump(link.clock.wall(0.01))
+        link._unmark_waiting(seq)
+        rep = link.replies.pop(seq, None)
+        return rep.on if isinstance(rep, wire.MpwrState) else None
+
+    def _dark_unconfigured(self, msg: wire.StatusMsg) -> bool:
+        """A G474 that boots with its motor supply off (the switch's pull-down, #512) holds no config (cfg NO_CONFIG) and no drive is powered:
+        its firmware takes a CONFIG only while off or booting (fw_config), so the handshake does not refuse it. The config waits for the switch;
+        the session waits for power. Any other config held is a wiring the G474 has: refused as before, whatever the switch says."""
+        st = msg.status
+        return msg.cfg == NO_CONFIG and st.state == "fault" and "on" not in st.drives and self._motor_on() is False
+
+    def _foreign(self, msg: wire.StatusMsg) -> bool:
+        """A config held that is neither ours, nor one the G474 keeps (adoptable), nor a dark start's (_dark_unconfigured)."""
+        link = self.link
+        return msg.cfg != link.expect and msg.cfg not in link.adoptable and not self._dark_unconfigured(msg)
+
     def _handshake(self) -> None:
         link = self.link
         self._wait(
@@ -118,7 +143,7 @@ class Supervisor:
         st = msg.status
         if link.expect_fw is not None and msg.fw != link.expect_fw:
             raise LinkError(f"the G474 runs firmware {msg.fw:#010x}, the calibration expects {link.expect_fw:#010x}: not driven")
-        if msg.cfg != link.expect and msg.cfg not in link.adoptable:  # (an adoptable CRC is the G474 keeps: no CONFIG over an unsettled ORIGIN)
+        if self._foreign(msg):  # (an adoptable CRC is the G474 keeps: no CONFIG over an unsettled ORIGIN)
             if st.state not in CONFIG_STATES or "on" in st.drives:  # (booting with drives it found on is powered too: 04 P1.1 Q2)
                 raise LinkError(
                     f"the G474 is {st.state} (drives {list(st.drives)}) and holds config {msg.cfg:#010x}, ours is "

@@ -18,6 +18,7 @@ import pytest
 from host.emu.process import launch
 from host.link.linkio import EventLog, SerialTransport
 from host.machine.realmachine import RealMachine
+from tests.emufix import powered
 
 SCALE = float(os.environ.get("SP2_EMU_SCALE", "0.1"))  # link seconds per wall second: the C world is Python-stepped
 TIMEOUT = 0.5  # link s without a STATUS that is a loss
@@ -25,7 +26,7 @@ TIMEOUT = 0.5  # link s without a STATUS that is a loss
 
 class Rig:
     def __init__(self):
-        self.emu = launch(plant="crude", timescale=SCALE)
+        self.emu = launch(timescale=SCALE, **powered({"plant": "crude"}))
         assert self.emu.clock is not None  # launch() made it: the emulator's link time, the one its world follows
         self.clock = self.emu.clock
         self.m = RealMachine(lambda: SerialTransport(self.emu.device), self.emu.calib, self.clock, EventLog(clock=self.clock), link_timeout=TIMEOUT).open()

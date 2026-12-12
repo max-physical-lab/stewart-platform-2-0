@@ -146,7 +146,9 @@ def test_a_repeat_changes_nothing_a_change_is_taken_only_while_off():
     other = Calib(calib.legmap, calib.sign, tuple(k + 1 for k in calib.turns), calib.zero)
     assert ad.config(w.p.t, other).ok and ad.cfg_crc == other.config().crc and ad.state == "booting"
     go(w, 1.5)
-    assert ad.state == "off" and np.allclose([ad.get(2, i) for i in range(6)], want + TURN, atol=2.5e-5, rtol=0)
+    # #524 (fw_config.c): a CONFIG that changes only the turn counts, taken while off, keeps every leg's known angle: the new turns are
+    # the window for a boot without a reference, not a relabel of a leg that has one. (This line expected `want + TURN` before #524.)
+    assert ad.state == "off" and np.allclose([ad.get(2, i) for i in range(6)], want, atol=2.5e-5, rtol=0)
     assert ad.power(w.p.t, 0)
     go(w, 0.3)
     r = ad.config(w.p.t, calib)

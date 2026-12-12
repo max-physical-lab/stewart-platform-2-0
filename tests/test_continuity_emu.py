@@ -17,7 +17,7 @@ from host.calrun import rezero
 from host.served.realsession import Session
 from host.calrun.rezero import TURN
 from tests.calfixtures import verify_zeros
-from tests.emufix import wait_booted
+from tests.emufix import wait_booted, powered
 from tests.waiting import holds_within
 
 ALL = 0x3F  # == host.link.wire.QOK_ALL
@@ -28,7 +28,7 @@ SEED_TRUTH_LEG3 = math.radians(1.4)  # the leg the bench read at +1.4 deg, the c
 def emu(tmp_path, monkeypatch):
     monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path / "state"))
     monkeypatch.setenv("SP2_CALIBRATION", str(tmp_path / "cal.json"))
-    s = Session.open(machsel.parse("emu"), scale=0.25, emu={"plant": "crude", "seed": 3}, prepare=False, continuity=True)
+    s = Session.open(machsel.parse("emu"), scale=0.25, emu=powered({"plant": "crude", "seed": 3}), prepare=False, continuity=True)
     try:
         yield s
     finally:

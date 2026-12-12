@@ -10,7 +10,7 @@ from core import paths
 from host.calrun import wiring as W
 from host.session import machsel
 from host.served.realsession import Session
-from tests.emufix import SCALE
+from tests.emufix import SCALE, powered
 
 
 def _check(s):
@@ -19,7 +19,7 @@ def _check(s):
 
 @pytest.fixture(scope="module")
 def sess():
-    s = Session.open(machsel.parse("emu"), scale=SCALE, emu={"booted": True, "seed": 3})
+    s = Session.open(machsel.parse("emu"), scale=SCALE, emu=powered({"booted": True, "seed": 3}))
     yield s
     s.close()
 
@@ -60,7 +60,7 @@ def test_a_swap_of_two_ids_on_the_emulator_fails_their_landing_lines(tmp_path, m
     from host.cal import calstore  # noqa: F401  (the file's reader is calreads.store; the test writes the file it reads)
 
     def landing_of(addr):
-        s = Session.open(machsel.parse("emu"), scale=SCALE, emu={"seed": 3, **({"addr": addr} if addr else {})})
+        s = Session.open(machsel.parse("emu"), scale=SCALE, emu=powered({"seed": 3, **({"addr": addr} if addr else {})}))
         try:
             return s, np.degrees(s.machine.status().q).tolist(), s.calib
         except Exception:

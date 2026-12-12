@@ -26,6 +26,7 @@ from host.session import machsel
 from host.served.stopadmission import StopAdmission, TrimFreeze
 from tests.calfixtures import cal_file, write_cal_file  # noqa: F401 (cal_file: the fixture the crank test uses)
 from tests.test_calwrites import Machine, engine
+from tests.emufix import powered
 
 HOLD_MAX_S = 0.050  # one R hold of a writer, the tick's stall bound (docs/pitfalls.md: a tick stall over ~50 ms faults the G474)
 TICKS = 200
@@ -114,7 +115,7 @@ def make_live(s) -> SimpleNamespace:
 def emu(tmp_path, monkeypatch):
     monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path / "state"))
     write_cal_file(tmp_path, monkeypatch)
-    s = Session.open(machsel.parse("emu"), scale=0.25, emu={"plant": "crude", "seed": 3}, prepare=False, continuity=True)
+    s = Session.open(machsel.parse("emu"), scale=0.25, emu=powered({"plant": "crude", "seed": 3}), prepare=False, continuity=True)
     try:
         assert s.wait(("off", "stopped"), 30), s.status()
         s.clock.sleep(2.0)

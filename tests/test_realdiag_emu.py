@@ -10,20 +10,21 @@ from host.link.fwdiag import parse_log
 from host.machine.realmachine import DiagRefused
 from host.served.realsession import Session
 from tests.realws import on_again
+from tests.emufix import powered
 
 SCALE = float(os.environ.get("SP2_EMU_SCALE", "0.25"))
 
 
 @pytest.fixture(scope="module")
 def cold():
-    s = Session.open(machsel.parse("emu"), scale=SCALE, prepare=False)
+    s = Session.open(machsel.parse("emu"), scale=SCALE, prepare=False, emu=powered({}))
     yield s
     s.close()
 
 
 @pytest.fixture(scope="module")
 def booted():
-    s = Session.open(machsel.parse("emu"), scale=SCALE, emu={"booted": True, "seed": 3})
+    s = Session.open(machsel.parse("emu"), scale=SCALE, emu=powered({"booted": True, "seed": 3}))
     on_again(s)  # (braked at connect: on again)
     yield s
     s.close()

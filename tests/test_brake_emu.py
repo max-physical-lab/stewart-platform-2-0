@@ -12,13 +12,14 @@ from host.served.realsession import Session
 from host.session import machsel
 from host.session.brake import Brake, stop_mode
 from host.session.host import Follow, Hold
+from tests.emufix import powered
 
 
 @pytest.fixture
 def emu(tmp_path, monkeypatch):
     monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path / "state"))
     monkeypatch.setenv("SP2_CALIBRATION", str(tmp_path / "cal.json"))
-    s = Session.open(machsel.parse("emu"), scale=0.25, emu={"seed": 3}, prepare=False)
+    s = Session.open(machsel.parse("emu"), scale=0.25, emu=powered({"seed": 3}), prepare=False)
     try:
         yield s
     finally:

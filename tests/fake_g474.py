@@ -25,6 +25,7 @@ class FakeG474:
         usb_fault: float | None = None,
         qok: int = 0x3F,
         adopted: bool = False,
+        supply_on: bool = True,  # the motor supply's switch (MPWR): off is the dark start (#512): a fault with no drive powered
     ):
         self.master, self.slave = os.openpty()
         tty.setraw(self.slave)
@@ -36,6 +37,7 @@ class FakeG474:
         self.tgt = self.ack = 0
         self.qok = qok  # STATUS.qok
         self.adopted = adopted  # booting with drives it found enabled at power-up (they report on)
+        self.supply_on = supply_on
         self.reboots: list[int | None] = []
         self.rx_t = time.monotonic()  # the last valid frame applied (the firmware's USB_FAULT clock)
         self.refuse: dict[str, str] = {}  # action -> reason
@@ -90,7 +92,8 @@ class FakeG474:
             np.full(6, now),
             self.q.copy(),
             self.state,
-            ("on" if self.state in ("on", "stopped", "fault") or self.adopted and self.state == "booting" else "off",) * 6,
+            ("on" if self.state in ("on", "stopped") or (self.state == "fault" and self.supply_on) or (self.adopted and self.state == "booting") else "off",)
+            * 6,
             self.fault,
             False,
             now,
@@ -144,6 +147,10 @@ class FakeG474:
                     self._config(m)
                 elif isinstance(m, wire.OriginCmd):
                     self._origin(m)
+                elif isinstance(m, wire.MpwrCmd):  # the motor supply's switch: a query, or an on/off (the dark start, #512)
+                    if m.level in (wire.MPWR_ON, wire.MPWR_OFF):
+                        self.supply_on = m.level == wire.MPWR_ON
+                    self._put(wire.MpwrState(on=self.supply_on, ms=0, dwell_ms=0, seq=m.seq))
                 elif isinstance(m, wire.PowerCmd):
                     self.powers.append(m.action)
                     self.ack = m.seq

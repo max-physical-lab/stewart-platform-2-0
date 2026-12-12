@@ -135,7 +135,7 @@ def _child_args(ball, seed, booted, timescale, plant, camera_fd, camera_truth, c
     cmd = [sys.executable, "-m", "host.emu.emulator", "--ball", ball, "--seed", str(seed), "--timescale", str(timescale), "--plant", plant]
     cmd += ["--clock", clock] if clock else []
     cmd += ["--booted"] if booted else []
-    cmd += ["--unpowered"] if unpowered else []
+    cmd += [] if unpowered else ["--powered"]  # (the bench starts dark: the emulator's default, #511)
     cmd += [] if addr is None else ["--addr", ",".join(str(x) for x in addr)]
     if camera_fd is not None:
         cmd += ["--camera-fd", str(camera_fd)] + (["--camera-truth"] if camera_truth else []) + (["--camera-marks"] if camera_marks else [])
@@ -153,7 +153,7 @@ def launch(
     camera_marks: bool = False,
     clock: str | None = None,
     addr: list | None = None,
-    unpowered: bool = False,
+    unpowered: bool = True,
 ) -> EmuProcess:
     """The emulator as a child process (its own plant), once it has printed its device and calibration; RuntimeError if it does not come up.
     camera_fd: a pipe's write end the child inherits (the same number there) for its camera's frames (host/emu/camwire.py). clock: the

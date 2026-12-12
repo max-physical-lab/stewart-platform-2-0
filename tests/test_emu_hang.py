@@ -13,6 +13,7 @@ from host.served.realsession import Session
 from host.rules.excite import excite
 from host.cal.calibrate import HOME
 from tests.realws import enable_at_rest
+from tests.emufix import powered
 
 AMP = 0.25  # the dry-run multiplier the bring-up recorders run the excite multisine at (host/calrun/calrecord.py)
 
@@ -22,7 +23,7 @@ LEG = 4
 
 @pytest.mark.parametrize("seed", [5, 7])
 def test_a_frozen_drive_is_faulted_by_the_firmware_and_the_flow_recovers(seed):
-    s = Session.open(machsel.parse("emu"), scale=SCALE, emu={"booted": True, "seed": seed})
+    s = Session.open(machsel.parse("emu"), scale=SCALE, emu=powered({"booted": True, "seed": seed}))
     emu = s.emulator
     assert emu is not None
     try:

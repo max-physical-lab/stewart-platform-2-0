@@ -1,6 +1,6 @@
 """The emulated G474 on a pty: the real link's code tested end to end without hardware.
 
-    uv run python -m host.emu.emulator [--plant mujoco|crude] [--ball golf] [--seed 0] [--booted] [--unpowered] [--timescale 1] [--camera-fd N]
+    uv run python -m host.emu.emulator [--plant mujoco|crude] [--ball golf] [--seed 0] [--booted] [--powered] [--timescale 1] [--camera-fd N]
         EMU_DEVICE=/dev/ttys012      (printed once the machine is built: connect a host to it)
         EMU_CALIB={"turns": [...]}   (the CONFIG's homing turns of where its cranks landed: the host's calibration for it)
 
@@ -319,9 +319,9 @@ def _parse(argv) -> argparse.Namespace:
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--booted", action="store_true", help="on at pose 0 instead of cold")
     ap.add_argument(
-        "--unpowered",
+        "--powered",
         action="store_true",
-        help="the motor supply is off, as the bench starts: every drive gives no read until the host's `power motor on` (the firmware's pin: host/emu/world.py motor)",
+        help="the drives are fed while the supply pin is off (the emulator's old start, past the switch); the default is the bench's: dark until the host's `power motor on` (#511)",
     )
     ap.add_argument("--addr", default=None, help="the drive ID on each leg, comma-separated (default 1..6): a wiring other than the identity one, by ID")
     ap.add_argument("--timescale", type=float, default=1.0, help="link seconds per wall second (the host must use the same)")
@@ -347,14 +347,6 @@ def esp_wires(plant: str, board: B.Board, seed: int) -> list:
     return [EspWire(board, seed)]
 
 
-def _mute_drives(board, unpowered: bool) -> None:
-    """`--unpowered`: the motor supply is off, so every drive gives no read and answers no setting, as the real drives with no supply (the G474 is
-    up and talking). The host's `power motor on` powers them up (the world follows the firmware's pin: host/emu/world.py `_emit`, `motor`); a
-    `fault <leg> mute off` brings one drive back at once, disabled (a supply that came by another way)."""
-    for leg in range(len(board.world.p.drives)) if unpowered else ():
-        board.world.fault(leg, "mute")
-
-
 def main(argv=None) -> None:
     jsonlog.configure()  # the host's one log format (host/jsonlog.py): the emulator's stderr lines are JSON too
     args = _parse(argv)
@@ -376,6 +368,7 @@ def main(argv=None) -> None:
         lash=lash,
         keep=KEEP,
         addr=None if args.addr is None else [int(x) for x in args.addr.split(",")],
+        powered=args.powered,
     )  # runs for days: bounded records
     clock = Clock(args.timescale, args.clock)
     cam = None
@@ -392,7 +385,6 @@ def main(argv=None) -> None:
         assert isinstance(board.world.p, MujocoPlant)
         inner = board.world.p.plant  # plant/plant.py's Plant
         world = WorldWire(board.world, inner, inner.host_ik, board.err)  # (the host's frame: the machine's own IK)
-    _mute_drives(board, args.unpowered)
     tp, device, slave = open_pty()
     emu = Emulator(board, clock, cam, world, pty_room(slave))
     emu.wires += esp_wires(args.plant, board, args.seed)

@@ -12,9 +12,15 @@ from host.session import machsel
 SCALE = float(os.environ.get("SP2_EMU_SCALE", "0.25"))  # 1.0: the wall clock itself (a timing run; the emulator must keep up)
 
 
+def powered(emu: dict) -> dict:
+    """The emulator's launch arguments for a machine whose motor supply is on from the start (`unpowered: False`, the emulator's `--powered`).
+    The bench starts dark (launch's default, #511): only a test that is not about power-up asks for a fed machine, through this one owner."""
+    return {**emu, "unpowered": False}
+
+
 def crude_session() -> Session:
-    """A cold emulator with the crude plant at scale 0.25, not prepared: the caller closes it."""
-    return Session.open(machsel.parse("emu"), scale=0.25, emu={"plant": "crude", "seed": 3}, prepare=False)
+    """A cold emulator with the crude plant at scale 0.25, powered, not prepared: the caller closes it."""
+    return Session.open(machsel.parse("emu"), scale=0.25, emu=powered({"plant": "crude", "seed": 3}), prepare=False)
 
 
 def wait_booted(session: Session, timeout: float = 15.0) -> None:
@@ -32,5 +38,5 @@ def wait_booted(session: Session, timeout: float = 15.0) -> None:
 
 
 def booted_session(scale: float = SCALE) -> Session:
-    """An emulator already booted (seed 3): the caller closes it."""
-    return Session.open(machsel.parse("emu"), scale=scale, emu={"booted": True, "seed": 3})
+    """An emulator already booted and powered (seed 3): the caller closes it."""
+    return Session.open(machsel.parse("emu"), scale=scale, emu=powered({"booted": True, "seed": 3}))

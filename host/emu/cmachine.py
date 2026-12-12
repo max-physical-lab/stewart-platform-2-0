@@ -98,7 +98,7 @@ class CMachine:
         self.zero = np.zeros(6)  # the one it does not (set_zero)
         self.calib = self.config_calib()
         self.t_app = mp.t  # the G474's boot: its motor supply is off from here, and the off-dwell counts from it (_supply_on)
-        self.app = A.AppC(mp.t, 0, fw_id=B.FW_ID, tim=tim, hardened=True, fifo=B.FIFO, lib=None)
+        self.app = A.AppC(mp.t, 0, fw_id=B.FW_ID, tim=tim, hardened=True, fifo=B.FIFO, lib=None, drives_switched=True)  # (dark: _supply_on)
         self.world = SettingsWorld(
             abs0, None, None, clocks, fw=self.app, addr=addr, believed=IDENTITY.legmap, plant=lambda _: mp, log=self.log, jitter=jitter, seed=seed, keep=keep
         )

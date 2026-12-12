@@ -33,6 +33,7 @@ REPLY_TIMEOUT = 0.5  # s a POWER or CONFIG waits for its REPLY. Measured POWER-t
 # 0.5 s has no derivation (0.1 s was proposed, not applied).
 Q_MAX = 3.0  # rad: a crank angle beyond this is a bug, not a pose (the crank swings -2.5..+1.5 over the full space)
 CONFIG_RESEND = 0.2  # s between CONFIGs to a G474 that reset (reports another CRC while off/booting)
+NO_CONFIG = 0  # the CRC a G474 reports until it is given a config (a dark start, #512)
 CONFIG_STATES = ("off", "booting")  # the G474 takes a CONFIG only here (host/link/wire.py: the CONFIG rule)
 DRAIN = 64  # reads one `pump` takes at most while the pipe still has bytes (a backlog of a stalled host)
 DEAF_STALL = 0.04  # link s the G474's applied-TARGET count may stand still while we send before it is deaf
@@ -425,7 +426,9 @@ class LinkCore:
         """Runtime rules on a STATUS (the supervisor adds the loss): the CONFIG resend of a G474 that reset, the firmware it runs."""
         st = m.status
         if not self.holds(m.cfg):
-            if st.state in CONFIG_STATES and "on" not in st.drives:  # (booting with drives it found on is powered: never under power, Q2)
+            # a dark start (#512): no wiring is held, so nothing is re-mapped under the drives' power-up (fw_config takes it while booting)
+            unconfigured = m.cfg == NO_CONFIG
+            if st.state in CONFIG_STATES and ("on" not in st.drives or unconfigured):  # (booting with drives it found on is powered: never under power, Q2)
                 if now - self.cfg_sent > CONFIG_RESEND:  # it reset (booting/off, another CRC): it takes ours now
                     try:
                         self._send_config(wait=False)

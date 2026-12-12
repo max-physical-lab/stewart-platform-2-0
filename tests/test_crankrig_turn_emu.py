@@ -14,6 +14,7 @@ from host.calrun import rezero
 from host.cranklevel.rigengine import Engine
 from host.served.realsession import Session
 from tests.calfixtures import verify_zeros
+from tests.emufix import powered
 
 SCALE = float(os.environ.get("SP2_EMU_SCALE", "0.25"))
 
@@ -51,7 +52,7 @@ def booted(tmp_path, monkeypatch):
     # its own state tree: the rezero below writes the calibration (and its journal), and a shared one (design/out, or another worker's)
     # held a pending rezero from another run ('reconcile or discard it first') or a calibration not this emulator's
     monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path))
-    s = Session.open(machsel.parse("emu"), scale=SCALE, emu={"booted": True, "seed": 3}, continuity=True)
+    s = Session.open(machsel.parse("emu"), scale=SCALE, emu=powered({"booted": True, "seed": 3}), continuity=True)
     s.clock.sleep(5.0)
     # braked at connect (stopped) before the rezero; a loaded box can lose the emulated link for a moment (fault until the reconnect: 12-01,
     # the whole suite on felix found it in fault at 5 s), so the wait rides through a reconnect rather than reading the state once

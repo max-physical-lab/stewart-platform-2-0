@@ -15,6 +15,7 @@ from host.served import emuadmit
 from host.link.linkio import MAX_K, Clock
 from host.session.policy import ACTED
 from host.served.realsession import Session
+from tests.emufix import powered
 
 
 def _live(k=1.0):
@@ -52,7 +53,7 @@ def test_the_row_is_on_the_emulator_and_not_on_the_real_machine():
 
 
 def test_the_emulators_world_stops_with_the_hosts_clock():
-    s = Session.open(machsel.parse("emu"), scale=0.5, emu={"booted": True, "seed": 3})
+    s = Session.open(machsel.parse("emu"), scale=0.5, emu=powered({"booted": True, "seed": 3}))
     try:
         assert s.wait("stopped", 60), s.status()
         s.clock.sleep(0.5)

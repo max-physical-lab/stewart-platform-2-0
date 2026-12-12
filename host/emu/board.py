@@ -17,6 +17,8 @@ import numpy as np
 
 from hw.drive import REPLY_LATE
 from host.link import wire
+from host.link.fwcfg import const
+from host.machine.mpwr import DWELL_S
 from host.link.wiremsg import RATIO
 from host.link.calmodel import IDENTITY, TURN, Calib
 from host.machine.machine import machine_clocks
@@ -25,6 +27,7 @@ from . import applib as A
 from .plants import CrudePlant, MujocoPlant
 from .settings import SettingsWorld
 from .record import record
+from . import world as emu_world
 
 LANDING = 1.5  # s a cold machine is left to fall onto its stops
 FIFO = 3  # the G474's CAN TX FIFO depth per bus (hal_can.c TXQ)
@@ -75,6 +78,7 @@ def build(
     lash: np.ndarray | None = None,
     keep: int | None = None,
     addr: list | None = None,
+    powered: bool = False,
 ) -> Board:
     """A cold machine (or, `booted`, one left on at pose 0) on the plant adapter `plant` ('mujoco' | 'crude'), drawn from `seed`. `fifo`: the
     port's TX FIFO depth (the G474's 3; 0: unbounded); `lib`: another build of the core (None: host/emu/lib.py's); `jitter`: the drives' reply
@@ -101,11 +105,14 @@ def build(
     calib = Calib(
         IDENTITY.legmap, IDENTITY.sign, tuple(int(k) for k in homing_turns(abs0, land)), tuple(float(z - e) for z, e in zip(enc0, err, strict=True))
     )  # (zero: crank = q + zero)
-    kw = {"fifo": fifo, "lib": lib}
+    kw = {"fifo": fifo, "lib": lib, "drives_switched": not powered}  # (the bench's start: dark until the host's MPWR ON, #511)
     app = A.AppC(p.t, 0, fw_id=FW_ID, hardened=True, **kw)  # (no calibration: the boot waits for the host's CONFIG)
     world = SettingsWorld(
         abs0, None, None, clocks, fw=app, plant=lambda _: p, log=log, jitter=jitter, seed=seed, keep=keep, addr=addr, believed=IDENTITY.legmap
     )  # (the CONFIG the host sends is the identity legmap, whatever the wiring)
+    if not powered:  # the bench's start: every drive is dark until the host's `power motor on` (its supply is off, the core told so: kw), #511
+        for leg in range(len(world.p.drives)):
+            world.fault(leg, "mute")  # a `fault <leg> mute off` brings one back at once, disabled (a supply that came by another way)
     board = Board(world, app, calib, err, None, kw)
     if booted:
         bring_up(board)
@@ -146,9 +153,21 @@ def _wait(board: Board, state: str, limit: float, ghost: Ghost | None = None) ->
         run_to(board, board.world.p.t + 0.01, ghost)
 
 
+def switch_on(board: Board) -> None:
+    """The host's `power motor on`, as the bench's host gives it: MPWR ON, then the drives power up by themselves (each in its own time, host/emu/world.py
+    motor), and the run waits for the last one to be over (UP_MAX: the last enable, the wait, the boot's reads)."""
+    w, app = board.world, board.app
+    run_to(board, w.p.t + DWELL_S)  # the off-dwell first: the core refuses an ON inside it (host/machine/mpwr.py)
+    app.rx(w.p.t, wire.encode(wire.MpwrCmd(1, wire.MPWR_ON)))
+    w._emit()
+    run_to(board, w.p.t + emu_world.UP_ENABLE[1] + const("UP_READY") + 0.25)
+
+
 def bring_up(board: Board) -> Ghost:
     """CONFIG, Enable and a walk to pose 0 (crank 0), by a stand-in host; the ghost that keeps holding it is left on `board.ghost`."""
     w, app = board.world, board.app
+    if not app.motor_on():  # the bench's start is dark: the supply goes on first, the drives power up, then the CONFIG
+        switch_on(board)
     app.rx(w.p.t, wire.encode(board.calib.config(1)))
     w._emit()
     _wait(board, "off", 10)

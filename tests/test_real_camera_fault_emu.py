@@ -15,6 +15,7 @@ from host.session.host import Hold
 from host.served.realsession import Session
 from tests.waiting import holds_within
 from tests.realws import on_again
+from tests.emufix import powered
 
 SCALE = float(os.environ.get("SP2_EMU_SCALE", "0.25"))
 SETTLE = 0.5  # link s of frames before the fault is injected
@@ -22,7 +23,7 @@ SETTLE = 0.5  # link s of frames before the fault is injected
 
 @pytest.fixture(scope="module")
 def cam():
-    s = Session.open(machsel.parse("emu"), scale=SCALE, emu={"booted": True, "seed": 3}, camera="emu")
+    s = Session.open(machsel.parse("emu"), scale=SCALE, emu=powered({"booted": True, "seed": 3}), camera="emu")
     yield s
     s.close()
 

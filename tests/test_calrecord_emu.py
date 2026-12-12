@@ -18,6 +18,7 @@ from ident.step_can import analyse_can, analyse_h5
 from tests.realws import enable_at_rest, on_again
 from core.profile import smoothstep
 from host.session.host import Follow
+from tests.emufix import powered
 
 H5_MOVE = 1.5  # link s: ident/step_can.py's move to home
 SCALE = float(os.environ.get("SP2_EMU_SCALE", "0.25"))
@@ -25,7 +26,7 @@ SCALE = float(os.environ.get("SP2_EMU_SCALE", "0.25"))
 
 @pytest.fixture(scope="module")
 def sess():
-    s = Session.open(machsel.parse("emu"), scale=SCALE, emu={"booted": True, "seed": 3})
+    s = Session.open(machsel.parse("emu"), scale=SCALE, emu=powered({"booted": True, "seed": 3}))
     on_again(s)  # (braked at connect: on again)
     yield s
     s.close()

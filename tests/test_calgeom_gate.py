@@ -14,6 +14,7 @@ from host.session import machsel
 from host.cal.calstore import CalStore
 from host.served.realsession import Session
 from host.cal.calfile import CalFile, Outcome
+from tests.emufix import powered
 from core.rig import rig_of
 
 PERM, SIGN = [2, 0, 1, 5, 3, 4], [1, -1, 1, 1, -1, -1]  # address a drives leg PERM[a], +q turns it by SIGN[a]
@@ -100,7 +101,7 @@ def test_geom_detects_crank_rest_deg(tmp_path):
 
 def test_rezero_stamps_geom(tmp_path, monkeypatch):
     monkeypatch.setenv("SP2_CALIBRATION", str(tmp_path / "cal.json"))
-    s = Session.open(machsel.parse("emu"), scale=0.25, emu={"plant": "crude", "seed": 3}, prepare=False)
+    s = Session.open(machsel.parse("emu"), scale=0.25, emu=powered({"plant": "crude", "seed": 3}), prepare=False)
     try:
         s.clock.sleep(5.0)  # booted: off
         s.geom = calgeom.geom_of(rig_of())

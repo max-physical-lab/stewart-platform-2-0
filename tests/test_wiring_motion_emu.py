@@ -9,7 +9,7 @@ from core import paths
 from host.session import machsel
 from host.served.realsession import Session
 from ident import wiring_motion as WM
-from tests.emufix import SCALE
+from tests.emufix import SCALE, powered
 from tests.realws import emu_server, run
 from tests.test_real_client import client_url, off_loop
 
@@ -17,7 +17,7 @@ pytestmark = pytest.mark.slow  # two emulator starts, each a full probe recordin
 
 
 def _identity_calibration(path):
-    s = Session.open(machsel.parse("emu"), scale=SCALE, emu={"booted": True, "seed": 3})
+    s = Session.open(machsel.parse("emu"), scale=SCALE, emu=powered({"booted": True, "seed": 3}))
     try:
         calib = s.calib
     finally:
