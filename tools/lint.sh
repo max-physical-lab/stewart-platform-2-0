@@ -97,8 +97,13 @@ step suppression uv run python -I tools/suppression_gate.py
 # basedpyright (one stage: the scope is computed in it, so the scope's own run is inside the parallel part too). --all: the whole repo.
 # Else the changed files and their importers (tools/pyright_scope.py): a name removed from a module is an error in the files that
 # import it (--no-renames: a moved module's old path comes as deleted, so the files still importing it are checked).
+# basedpyright's environment is the interpreter `uv run` uses: pyproject [tool.basedpyright] venvPath/venv name `.venv` beside it, and a lane copy of
+# the tree (felix: /tmp/sp2-run-*) has none, which pyright reports as an error (#574). `.venv` there is a link to the interpreter's own prefix
+# (gitignored; the lane copy is removed after the job).
+[ -e .venv ] || ln -s "$(uv run python -I -c 'import sys; print(sys.prefix)')" .venv
+pyright() { uv run basedpyright "$@"; }
 stage_basedpyright() {
-  if [ -n "$all" ]; then uv run basedpyright; return; fi
+  if [ -n "$all" ]; then pyright; return; fi
   changed=$( { git diff --name-only --no-renames --diff-filter=ACMRD "$base" -- '*.py'; git ls-files --others --exclude-standard -- '*.py'; } | sort -u)
   rc=0
   if [ -n "$changed" ]; then
@@ -115,7 +120,7 @@ stage_basedpyright() {
     return $rc
   fi
   # shellcheck disable=SC2086 — paths in this repo have no spaces
-  uv run basedpyright $changed || rc=1
+  pyright $changed || rc=1
   return $rc
 }
 step basedpyright stage_basedpyright
