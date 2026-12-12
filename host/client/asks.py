@@ -85,8 +85,6 @@ def run_brief(path: str, doc: Any) -> Any:
     mark = stale_reads((doc.get("meta") or {}).get("tracking") or {})
     return {**brief, **({"warning": mark} if mark else {}), "note": RUN_NOTE}
 
-    return {**brief, "note": RUN_NOTE}
-
 
 def readiness_power(out: Any, power: str, nxt: list) -> Any:
     """`readiness`'s answer with the drives' state beside it: it lists move, stream and script as ok at any power (they are offered whatever it is),
