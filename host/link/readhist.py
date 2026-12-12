@@ -18,11 +18,13 @@ row ever found a read (every still "the plate moved", every streamed row "no tru
 
 from __future__ import annotations
 
+import bisect
 import math
 import threading
 import time
 from collections import deque
 from collections.abc import Callable
+from itertools import islice
 from typing import Any
 
 import numpy as np
@@ -67,7 +69,7 @@ class ReadHistory:
         for i in range(self.legs):
             if len(self.t[i]) < 2:
                 continue
-            tt, qq = np.asarray(self.t[i]), np.asarray(self.q[i])
+            tt, qq = self._around(i, ts)
             j = np.searchsorted(tt, ts, side="right")  # tt[j-1] <= ts < tt[j]
             k = np.clip(j, 1, len(tt) - 1)
             t0, t1, q0, q1 = tt[k - 1], tt[k], qq[k - 1], qq[k]
@@ -78,6 +80,17 @@ class ReadHistory:
                 q[:, i] = np.where(good, q0 + w * (q1 - q0), np.nan)
                 v[:, i] = np.where(good, (q1 - q0) / span, np.nan)
         return q, v
+
+    def _around(self, i: int, ts: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+        """Drive i's reads that can bracket an instant of ts, one more on each side, as arrays (the same pairs as the whole history's).
+        Only those are converted: the whole 4000 reads per drive held the interpreter 1.1 ms at each camera row (10 Hz), and the host's
+        tick ran late (REAL, 2026-12-12: overruns 0.2 % at a hub's start, 1.2 % a minute later)."""
+        t, q, n = self.t[i], self.q[i], len(self.t[i])
+        lo, hi = 0, n
+        if ts.size and np.isfinite(ts).all():
+            lo = max(min(bisect.bisect_right(t, float(ts.min())) - 1, n - 2), 0)
+            hi = min(max(bisect.bisect_right(t, float(ts.max())) + 1, lo + 2), n)
+        return np.fromiter(islice(t, lo, hi), float, hi - lo), np.fromiter(islice(q, lo, hi), float, hi - lo)
 
     def why(self, t: float) -> str:
         """Why `at(t)` has no trusted pair, in numbers: the instant against each drive's kept reads (span, count) and the pair around it."""

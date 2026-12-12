@@ -74,3 +74,22 @@ def test_the_reads_of_a_g474_that_restarted_are_kept_and_those_of_its_clock_befo
     assert hist.feed(status(270.04, 14.0)) == 0  # a status seen again is still not a read
     assert hist.feed(status(270.04 - BACK / 2, 99.0)) == 0  # and a stamp a little behind is an old read, not a restart
     np.testing.assert_allclose(hist.at([270.035])[0][0], 13.5, atol=1e-9)
+
+
+def test_at_reads_only_around_the_instant_and_says_what_the_whole_history_would():
+    """`at` converts only the reads near its instants (the whole history held the tick: 12-12): the same answer as over all of them."""
+    rng = np.random.default_rng(0)
+    h = ReadHistory(keep=300)
+    t = np.zeros(6)
+    for _ in range(500):  # past `keep`, each drive on its own stamps, with gaps past GAP_MAX
+        t = t + rng.choice([0.015, 0.02, 0.09], 6, p=[0.6, 0.35, 0.05])
+        h.feed(SimpleNamespace(t=t.copy(), q=rng.normal(size=6)))
+    whole = ReadHistory(keep=300)
+    whole.t, whole.q = h.t, h.q
+    whole._around = lambda i, ts: (np.asarray(whole.t[i]), np.asarray(whole.q[i]))
+    first, last = min(x[0] for x in h.t), max(x[-1] for x in h.t)
+    asks = [[first - 1], [last + 1], [h.t[0][0]], [h.t[0][-1]], [np.nan], [first + 0.5, np.nan], rng.uniform(first - 0.1, last + 0.1, 40)]
+    asks += [[x] for x in rng.uniform(first - 0.1, last + 0.1, 200)]
+    for ts in asks:
+        for got, want in zip(h.at(ts), whole.at(ts), strict=True):
+            np.testing.assert_array_equal(got, want)
