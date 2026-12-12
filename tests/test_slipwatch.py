@@ -140,6 +140,25 @@ def test_claim_tilts_hold_the_reads_and_the_claimed_pose_against_gravity(monkeyp
     assert busy.claim_tilts(claim) is None  # (anything driving owns the plate: the claim stands unjudged)
 
 
+def test_a_second_claim_is_answered_from_the_window_while_its_stream_still_reads_as_running(monkeypatch, tmp_path, rig):
+    """REAL 12-13: a board lifted off the plate claimed by legs [0, 1], was denied, and claimed by legs [0, 1, 4, 5] within the second in which
+    the sentinel's own stream still read as running: no hold, so it tripped. The window stands while the reads do and for REUSE_S."""
+    q = np.zeros(6)
+    w = watcher(monkeypatch, tmp_path, rig, q, sensor_g(rig, q))
+    now = [100.0]
+    monkeypatch.setattr(slipwatch, "time", SimpleNamespace(monotonic=lambda: now[0], time=lambda: now[0]))
+    claim = np.array([0, 0, 15.0, 0, 0, 0])
+    first = w.claim_tilts(claim)
+    monkeypatch.setattr(slipwatch.realesp, "streaming", lambda m: True)
+    assert w.claim_tilts(claim) == pytest.approx(first)
+    status = w.live.session.machine.status()
+    status.q = q + np.radians(1.0)  # (the reads moved: the window says nothing about this pose)
+    assert w.claim_tilts(claim) is None
+    status.q = q
+    now[0] += slipwatch.REUSE_S + 0.1
+    assert w.claim_tilts(claim) is None
+
+
 @pytest.mark.parametrize("tilt,slip,seen", [(0, 5.0, True), (5, 5.0, True), (10, 5.0, False), (15, 5.0, False), (20, 5.0, False), (20, 22.5, True)])
 def test_the_sentinels_floor_for_a_one_leg_slip_rises_with_the_plates_tilt(rig, tilt, slip, seen):
     """#543: the tolerance grows with the measured tilt (Obs.weight), so the same slip shows less: 5° is 2.2° level and 0.4° at 20° (the docstring's numbers)."""

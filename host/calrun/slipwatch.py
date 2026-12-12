@@ -31,6 +31,9 @@ from host.machine import realesp
 POLL_S = 30.0  # s between samples (1 s of the IMU stream each: 3 % of the ESP's time; the REAL smoke measures what it costs the CAN)
 STILL_DEG = 0.1  # crank deg: the reads may not move more than this across the gravity window
 K = 3  # holds over CLEAN_DEG in a row make a slip (slipguard's K)
+# s: one gravity window also answers claims made just after it at the same reads. Its own stream still reads as running for STREAM_LIVE_S (no
+# second hold can be taken then), and a board lifted off the plate claims again, by other legs, inside that (REAL 12-13: tripped on it).
+REUSE_S = 2 * realesp.STREAM_LIVE_S
 LOG = "slipwatch.jsonl"
 
 
@@ -62,6 +65,7 @@ class SlipWatch:
         self.status, self.streak = "ok", 0
         self.last: dict | None = None
         self.error: str | None = None
+        self._window: tuple | None = None  # (monotonic s, hold): the last gravity window taken (_recent)
         self._stop = threading.Event()
         self._thread = threading.Thread(target=self._run, name="real-slip", daemon=True)
 
@@ -121,13 +125,29 @@ class SlipWatch:
         if np.degrees(np.abs(np.array(qs) - q0)).max() > STILL_DEG:  # (every look in the window, not only its ends: a move and back is seen)
             self.last = {"at": time.time(), "skipped": "moved"}
             return None
+        self._window = (time.monotonic(), (st, cal, q1, f))
         return st, cal, q1, f
+
+    def _recent(self):
+        """The last hold, while it still speaks for the plate: no older than REUSE_S, idle and without a fault, and the reads where they were."""
+        if self._window is None:
+            return None
+        at, held = self._window
+        s = self.live.session
+        st = s.machine.status()
+        moved = np.degrees(np.abs(np.asarray(st.q, float) + s.calib.zero_error - held[2])).max()
+        if time.monotonic() - at > REUSE_S or s.mode != "idle" or st.fault or not moved <= STILL_DEG:
+            return None
+        return held
 
     def claim_tilts(self, e_deg) -> tuple[float, float] | None:
         """The plate IMU against a camera's claim (host/calrun/slipguard.py): one hold now, then the tilt residual (deg) of the reads and of the reads
-        plus `e_deg` (the camera's per-leg offsets), inf where the claimed pose does not close. None: no hold could be taken (the plate or the ESP's
-        stream is someone else's): the claim stands unjudged. Not a sample: the streak and the log are the sentinel's own."""
+        plus `e_deg` (the camera's per-leg offsets), inf where the claimed pose does not close. The stream reading as running: the last window while
+        it still speaks (_recent). None: no hold to be had (the plate or the ESP's stream is someone else's): the claim stands unjudged. Not a
+        sample: the streak and the log are the sentinel's own."""
         held = self._hold()
+        if held is None and (self.last or {}).get("skipped") == "stream":
+            held = self._recent()
         if held is None:
             return None
         _, cal, q1, f = held
