@@ -1,0 +1,42 @@
+{"summary": "now", "case": "flick", "ball": "golf", "n": 8, "fail": 0, "settle_med": 1.359, "settle_max": 1.366, "crank_a_peak": 762, "crank_a_over": 0, "rms_med": 0.06}
+{"summary": "now", "case": "flick", "ball": "pingpong", "n": 8, "fail": 0, "settle_med": 0.969, "settle_max": 0.971, "crank_a_peak": 823, "crank_a_over": 0, "rms_med": 0.06}
+{"summary": "now", "case": "offset", "ball": "golf", "n": 8, "fail": 0, "settle_med": 0.761, "settle_max": 0.766, "crank_a_peak": 733, "crank_a_over": 0, "rms_med": 0.06}
+{"summary": "now", "case": "offset", "ball": "pingpong", "n": 8, "fail": 0, "settle_med": 0.771, "settle_max": 0.776, "crank_a_peak": 811, "crank_a_over": 0, "rms_med": 0.06}
+{"summary": "now", "case": "push", "ball": "golf", "n": 8, "fail": 0, "settle_med": 1.451, "settle_max": 1.456, "crank_a_peak": 762, "crank_a_over": 0, "rms_med": 0.06}
+{"summary": "now", "case": "push", "ball": "pingpong", "n": 8, "fail": 0, "settle_med": 1.504, "settle_max": 1.516, "crank_a_peak": 823, "crank_a_over": 0, "rms_med": 0.06}
+{"summary": "u150", "case": "flick", "ball": "golf", "n": 2, "fail": 0, "settle_med": 1.289, "settle_max": 1.291, "crank_a_peak": 812, "crank_a_over": 0, "hop_max": 0.0, "rms_med": 0.05}
+{"summary": "u150", "case": "flick", "ball": "pingpong", "n": 2, "fail": 0, "settle_med": 1.246, "settle_max": 1.246, "crank_a_peak": 824, "crank_a_over": 0, "hop_max": 0.0, "rms_med": 0.05}
+{"summary": "u150", "case": "offset", "ball": "golf", "n": 2, "fail": 0, "settle_med": 0.681, "settle_max": 0.681, "crank_a_peak": 824, "crank_a_over": 0, "hop_max": 0.0, "rms_med": 0.05}
+{"summary": "u150", "case": "offset", "ball": "pingpong", "n": 2, "fail": 0, "settle_med": 0.691, "settle_max": 0.696, "crank_a_peak": 912, "crank_a_over": 0, "hop_max": 0.01, "rms_med": 0.05}
+{"summary": "u150", "case": "push", "ball": "golf", "n": 2, "fail": 0, "settle_med": 1.321, "settle_max": 1.321, "crank_a_peak": 812, "crank_a_over": 0, "hop_max": 0.0, "rms_med": 0.05}
+{"summary": "u150", "case": "push", "ball": "pingpong", "n": 2, "fail": 0, "settle_med": 1.409, "settle_max": 1.411, "crank_a_peak": 824, "crank_a_over": 0, "hop_max": 0.0, "rms_med": 0.05}
+{"summary": "u250", "case": "flick", "ball": "golf", "n": 2, "fail": 0, "settle_med": 1.329, "settle_max": 1.331, "crank_a_peak": 883, "crank_a_over": 0, "hop_max": 0.0, "rms_med": 0.06}
+{"summary": "u250", "case": "flick", "ball": "pingpong", "n": 2, "fail": 0, "settle_med": 1.321, "settle_max": 1.326, "crank_a_peak": 873, "crank_a_over": 0, "hop_max": 0.0, "rms_med": 0.06}
+{"summary": "u250", "case": "offset", "ball": "golf", "n": 2, "fail": 0, "settle_med": 1.026, "settle_max": 1.031, "crank_a_peak": 1041, "crank_a_over": 0, "hop_max": 0.0, "rms_med": 0.06}
+{"summary": "u250", "case": "offset", "ball": "pingpong", "n": 2, "fail": 0, "settle_med": 1.104, "settle_max": 1.106, "crank_a_peak": 1102, "crank_a_over": 0, "hop_max": 0.02, "rms_med": 0.06}
+{"summary": "u250", "case": "push", "ball": "golf", "n": 2, "fail": 0, "settle_med": 1.196, "settle_max": 1.196, "crank_a_peak": 939, "crank_a_over": 0, "hop_max": 0.0, "rms_med": 0.06}
+{"summary": "u250", "case": "push", "ball": "pingpong", "n": 2, "fail": 0, "settle_med": 1.666, "settle_max": 1.686, "crank_a_peak": 882, "crank_a_over": 0, "hop_max": 0.0, "rms_med": 0.06}
+{"summary": "e2", "case": "flick", "ball": "golf", "n": 2, "fail": 0, "settle_med": 1.306, "settle_max": 1.306, "crank_a_peak": 813, "crank_a_over": 0, "hop_max": 0.0, "rms_med": 0.05}
+{"summary": "e2", "case": "flick", "ball": "pingpong", "n": 2, "fail": 0, "settle_med": 1.289, "settle_max": 1.291, "crank_a_peak": 824, "crank_a_over": 0, "hop_max": 0.0, "rms_med": 0.05}
+{"summary": "e2", "case": "offset", "ball": "golf", "n": 2, "fail": 0, "settle_med": 0.986, "settle_max": 0.991, "crank_a_peak": 978, "crank_a_over": 0, "hop_max": 0.0, "rms_med": 0.05}
+{"summary": "e2", "case": "offset", "ball": "pingpong", "n": 2, "fail": 0, "settle_med": 1.059, "settle_max": 1.061, "crank_a_peak": 1038, "crank_a_over": 0, "hop_max": 0.01, "rms_med": 0.05}
+{"summary": "e2", "case": "push", "ball": "golf", "n": 2, "fail": 0, "settle_med": 1.249, "settle_max": 1.251, "crank_a_peak": 837, "crank_a_over": 0, "hop_max": 0.0, "rms_med": 0.05}
+{"summary": "e2", "case": "push", "ball": "pingpong", "n": 2, "fail": 0, "settle_med": 1.359, "settle_max": 1.361, "crank_a_peak": 854, "crank_a_over": 0, "hop_max": 0.0, "rms_med": 0.05}
+{"summary": "v150", "case": "flick", "ball": "golf", "n": 2, "fail": 0, "settle_med": 1.374, "settle_max": 1.376, "crank_a_peak": 759, "crank_a_over": 0, "hop_max": 0.0, "rms_med": 0.05}
+{"summary": "v150", "case": "flick", "ball": "pingpong", "n": 2, "fail": 0, "settle_med": 0.966, "settle_max": 0.966, "crank_a_peak": 823, "crank_a_over": 0, "hop_max": 0.0, "rms_med": 0.05}
+{"summary": "v150", "case": "offset", "ball": "golf", "n": 2, "fail": 0, "settle_med": 0.759, "settle_max": 0.761, "crank_a_peak": 733, "crank_a_over": 0, "hop_max": 0.0, "rms_med": 0.05}
+{"summary": "v150", "case": "offset", "ball": "pingpong", "n": 2, "fail": 0, "settle_med": 0.769, "settle_max": 0.771, "crank_a_peak": 751, "crank_a_over": 0, "hop_max": 0.0, "rms_med": 0.05}
+{"summary": "v150", "case": "push", "ball": "golf", "n": 2, "fail": 0, "settle_med": 1.451, "settle_max": 1.451, "crank_a_peak": 759, "crank_a_over": 0, "hop_max": 0.0, "rms_med": 0.06}
+{"summary": "v150", "case": "push", "ball": "pingpong", "n": 2, "fail": 0, "settle_med": 1.504, "settle_max": 1.506, "crank_a_peak": 823, "crank_a_over": 0, "hop_max": 0.0, "rms_med": 0.06}
+{"summary": "w20s50", "case": "flick", "ball": "golf", "n": 2, "fail": 0, "settle_med": 1.426, "settle_max": 1.431, "crank_a_peak": 821, "crank_a_over": 0, "hop_max": 0.0, "rms_med": 0.05}
+{"summary": "w20s50", "case": "flick", "ball": "pingpong", "n": 2, "fail": 0, "settle_med": 1.384, "settle_max": 1.386, "crank_a_peak": 833, "crank_a_over": 0, "hop_max": 0.0, "rms_med": 0.05}
+{"summary": "w20s50", "case": "offset", "ball": "golf", "n": 2, "fail": 0, "settle_med": 0.759, "settle_max": 0.761, "crank_a_peak": 768, "crank_a_over": 0, "hop_max": 0.0, "rms_med": 0.05}
+{"summary": "w20s50", "case": "offset", "ball": "pingpong", "n": 2, "fail": 0, "settle_med": 0.764, "settle_max": 0.766, "crank_a_peak": 858, "crank_a_over": 0, "hop_max": 0.0, "rms_med": 0.05}
+{"summary": "w20s50", "case": "push", "ball": "golf", "n": 2, "fail": 0, "settle_med": 1.456, "settle_max": 1.456, "crank_a_peak": 821, "crank_a_over": 0, "hop_max": 0.0, "rms_med": 0.06}
+{"summary": "w20s50", "case": "push", "ball": "pingpong", "n": 2, "fail": 0, "settle_med": 1.546, "settle_max": 1.551, "crank_a_peak": 873, "crank_a_over": 0, "hop_max": 0.0, "rms_med": 0.07}
+{"summary": "w12s80", "case": "flick", "ball": "golf", "n": 2, "fail": 0, "settle_med": 1.414, "settle_max": 1.416, "crank_a_peak": 712, "crank_a_over": 0, "hop_max": 0.0, "rms_med": 0.06}
+{"summary": "w12s80", "case": "flick", "ball": "pingpong", "n": 2, "fail": 0, "settle_med": 0.981, "settle_max": 0.981, "crank_a_peak": 727, "crank_a_over": 0, "hop_max": 0.0, "rms_med": 0.05}
+{"summary": "w12s80", "case": "offset", "ball": "golf", "n": 2, "fail": 0, "settle_med": 0.769, "settle_max": 0.771, "crank_a_peak": 740, "crank_a_over": 0, "hop_max": 0.0, "rms_med": 0.05}
+{"summary": "w12s80", "case": "offset", "ball": "pingpong", "n": 2, "fail": 0, "settle_med": 0.779, "settle_max": 0.781, "crank_a_peak": 759, "crank_a_over": 0, "hop_max": 0.0, "rms_med": 0.05}
+{"summary": "w12s80", "case": "push", "ball": "golf", "n": 2, "fail": 0, "settle_med": 1.481, "settle_max": 1.481, "crank_a_peak": 558, "crank_a_over": 0, "hop_max": 0.0, "rms_med": 0.07}
+{"summary": "w12s80", "case": "push", "ball": "pingpong", "n": 2, "fail": 0, "settle_med": 1.514, "settle_max": 1.516, "crank_a_peak": 663, "crank_a_over": 0, "hop_max": 0.0, "rms_med": 0.07}
