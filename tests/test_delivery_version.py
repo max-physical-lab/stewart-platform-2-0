@@ -38,7 +38,12 @@ from source.closure import code_fingerprint, imports
 # regenerated with the new firmware term. (origin/main b88a20a81 already fails this pin at 3346a933fff7defe, before this change: another change's, not pinned here.)
 # 12-07: ops split, phases 1-3 (hwc.ops delegates: core/{durable,proc,owner,paths}.py, host/jsonlog.py; the ops.json table in core/paths.py; source/provenance.py's parse of `git describe` is hwc's (#465); twin/tessellation.py stamp_problem and space/scene.py's refusal text (#467)): no computation changed: VERSION kept. Also, by their own commits' words, no delivery run reads: plant/loads.py without the base-acceleration machinery no host verb drives (5837d2701), the plants' cycles collected (3d7c19e60), host/safety/accel.py and the evals' accessors (c9cf459e5, a8c20289d), twin/tessellation.py (#410): not re-measured here.
 # 12-07: the runtime's mesh queries are compiled instead of coal's (space/nbmesh.py, nbobb.py, collide.py), same verdicts on 100 000 seeded poses; a delivery run asks no collider: VERSION kept
-PIN = (1, "a387fc57e99d4bec")
+# 12-12 (#582): the motor supply's switch and the dark start (#511/#512: host/emu/board.py, cmachine, host/link/linkcore.py, linksup.py), every CONFIG
+# carrying q_ref (#517), the downlink counters (#519), the emulator's launch keyframe (94ddc7e44), a frozen trim following the zero (#563), and linkcore's
+# non-STATUS receivers moved to host/link/linkrx.py (#578): a delivery run has the drives powered and its link answering, so none of it changes
+# what it sends. Measured to prove it: `npm run delivery` on the code of this pin gives the same spread, peak, kvkp, even and every run, bit for bit,
+# as the table of 12:00 the same day. VERSION kept
+PIN = (1, "5e18fe4988530662")
 
 
 def test_the_delivery_measurement_is_versioned_with_the_code_it_runs():
