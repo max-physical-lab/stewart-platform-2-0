@@ -65,7 +65,6 @@ class Client:
         self.fatal: str | None = None
         self.lost: str | None = None  # why the lease is gone (renewal refused), once it is
         self._frame: dict | None = None
-        self.watching: list | None = None  # a list asks for (t, pose, setpoint) of every frame that comes (host/client/digest.py tracking), None: nothing kept
         self._session: Any = None  # the aiohttp session, opened by connect
         self._ws: Any = None  # the websocket, opened by connect
         self._seq = 0
@@ -129,8 +128,6 @@ class Client:
                 self.hello_msg, self.you = m, m.get("you")
             elif kind == "frame":
                 self._frame, self._seq = m, self._seq + 1
-                if self.watching is not None:
-                    self.watching.append((m["t"], m["host"]["pose"], m["host"]["setpoint"]))
             elif kind == "refused":
                 self._refused.append(m)
             elif kind == "recorded":

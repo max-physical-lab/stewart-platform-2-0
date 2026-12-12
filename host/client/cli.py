@@ -31,7 +31,7 @@ from host.tools.routetable import ROUTES, Route
 from . import envelope
 from .argtypes import TYPES, bounded, json_file, blob_file, params
 from .api import SETTLE, Client, Refused
-from .digest import digest, tracking
+from .digest import digest
 from .envelope import Fail
 
 
@@ -187,7 +187,6 @@ def run_script(c: Client, msg: dict, timeout: float) -> dict:
     rec = msg.get("record")
     routine = msg.get("routine") is not None
     session = None  # the name of a session recording that holds an unnamed run (no bundle of its own)
-    c.watching = []  # (the frames while it runs: its summary)
     c.command(msg, lambda: c.frame()["host"]["script"] is not None, max(timeout, 30.0))
     while True:
         f = c.frame()
@@ -198,11 +197,13 @@ def run_script(c: Client, msg: dict, timeout: float) -> dict:
         print(json.dumps(f["host"]["script"]), flush=True)
         if c.wait_for(lambda f: f["host"]["script"] is None, 1.0):
             break
-    summary, c.watching = tracking(c.watching), None
+    recorded = c.wait_recorded(rec, max(timeout, 60.0)) if rec else None
     return {
         "done": msg.get("name") or msg.get("routine"),
-        **({"summary": summary} if summary else {}),
-        **({"recorded": c.wait_recorded(rec, max(timeout, 60.0))} if rec else {}),
+        **(
+            {"summary": recorded["tracking"]} if recorded and recorded.get("tracking") else {}
+        ),  # (the recording's own: host/base/tracking.py, once, at its export)
+        **({"recorded": recorded} if recorded else {}),
         **({"session_recording": session} if session else {}),
     }
 

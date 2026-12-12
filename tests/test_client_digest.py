@@ -91,14 +91,17 @@ def test_a_move_that_stops_short_says_so_and_why():
 
 
 def test_a_run_summary_says_how_far_the_plate_was_from_its_setpoint():
-    from host.client.digest import tracking
+    from host.base.tracking import summary
 
-    assert tracking([(0.0, [0] * 6, [0] * 6)]) is None  # (one frame says nothing)
-    rows = [(1.0, [0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0]), (1.5, [3, 4, 0, 0, 0, 0.2], [0, 0, 0, 0, 0, 0]), (2.0, [0] * 6, [0] * 6)]
-    s = tracking(rows)
-    assert s is not None and s["secs"] == 1.0 and s["frames"] == 3
+    assert summary([0.0], [[0] * 6], [[0] * 6]) is None  # (one sample says nothing)
+    t = [1.0, 1.5, 2.0]
+    pose = [[0] * 6, [3, 4, 0, 0, 0, 0.2], [0] * 6]
+    s = summary(t, pose, [[0] * 6] * 3)
+    assert s is not None and s["secs"] == 1.0 and s["samples"] == 3
     assert s["track_mm"]["max"] == 5.0 and s["track_deg"]["max"] == 0.2
     assert s["track_mm"]["rms"] == round((25 / 3) ** 0.5, 3)
+    inside = summary(t, pose, [[0] * 6] * 3, 1.5, 2.0)  # (only the samples inside the window: the script's own stretch)
+    assert inside is not None and inside["samples"] == 2 and inside["secs"] == 0.5
 
 
 def test_a_refused_routine_names_the_home_pose_and_move_takes_home_for_a_target():

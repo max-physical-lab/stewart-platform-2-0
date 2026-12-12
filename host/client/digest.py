@@ -8,8 +8,6 @@ from __future__ import annotations
 
 from typing import Any
 
-import numpy as np
-
 POSE_DIGITS = 3  # mm and deg: the machine's own resolution is far coarser
 SHOWN = ("move", "script", "stream", "limit", "recording")  # the host block's keys an agent sees while they are not null
 
@@ -45,19 +43,3 @@ def digest(frame: dict) -> dict:
     if holder := (frame.get("lease") or {}).get("who"):
         out["lease_who"] = holder
     return out
-
-
-def tracking(rows: list[tuple[float, list, list]]) -> dict | None:
-    """What a run did, from the frames that came while it ran ((t, pose, setpoint) each, mm and deg): its length and how far the plate was from the
-    setpoint it was told (translation mm, rotation deg; the worst and the rms). None with fewer than two frames."""
-    if len(rows) < 2:
-        return None
-    t = [r[0] for r in rows]
-    d = np.array([np.asarray(r[1], float) - np.asarray(r[2], float) for r in rows])
-    mm, deg = np.linalg.norm(d[:, :3], axis=1), np.abs(d[:, 3:]).max(axis=1)
-    return {
-        "secs": round(t[-1] - t[0], 3),
-        "frames": len(rows),
-        "track_mm": {"max": round(float(mm.max()), 3), "rms": round(float(np.sqrt((mm**2).mean())), 3)},
-        "track_deg": {"max": round(float(deg.max()), 3), "rms": round(float(np.sqrt((deg**2).mean())), 3)},
-    }

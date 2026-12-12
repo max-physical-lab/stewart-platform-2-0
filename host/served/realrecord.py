@@ -320,7 +320,7 @@ def make(
     )
     write_run(tpath, hdr, run, trim=trim, loop=json_safe(meta.get("loop")), ended=meta.get("ended"), sent=sent, events=events, events_dropped=events_dropped)
     res = export(tpath, out_dir, name)
-    return {"name": name, "path": res["path"], "samples": res["samples"]}
+    return {"name": name, "path": res["path"], "samples": res["samples"], "tracking": res["tracking"]}
 
 
 # The run-files child (#486): a save and a replay-list remake run in a child process of their own, not on the hub's heap. Lazy: no child until a save.

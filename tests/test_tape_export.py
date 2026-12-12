@@ -208,7 +208,14 @@ def test_a_tape_without_meta_exports_the_meta_the_pre_meta_exporter_gave(tmp_pat
 
     p = write_run(tmp_path / "old1.tape.jsonl.gz", LEGACY_HEADER, served_run(1000), trim=None, loop={"ticks": 1000}, ended="done")
     res = tape_export.export(p, tmp_path / "runs")
-    m = json.loads(Path(res["path"]).read_text())["meta"]
+    doc = json.loads(Path(res["path"]).read_text())
+    m = doc["meta"]
+    from host.base.tracking import summary
+
+    # the tracking is the summary of the document's own samples (a reader of the file gets the same number: #633), and the export says it too
+    assert (
+        m.pop("tracking") == res["tracking"] == summary(doc["t"], [b["pose"] for b in doc["base"]], doc["extra"]["setpoint"])
+    )  # (no script_T in this old header: the whole run)
     assert m == {
         "calibration_sha": "cafe",
         "cfg": 2,

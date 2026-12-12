@@ -27,6 +27,7 @@ from hwc import run as hwcrun
 
 from core import paths
 from core.rig import rig_of
+from host.base import tracking
 from host.rules import robotjson
 from host.served import runbundle
 from host.rules.rigmap import to_target
@@ -270,6 +271,9 @@ def script_document(rig: dict, run, trim, name: str, label: str, meta: dict, sen
     if (st0 := meta.get("script_t0")) is not None:  # the script's start (host s, after the way home) in the document's own t (#416)
         doc["meta"]["script_t"] = round(float(st0) - float(run.tick_t[0]), 5)
     _put_reads(doc, run, idx, trim)
+    window = (doc["meta"].get("script_t"), doc["meta"].get("script_T"))  # (the script's own stretch of the run, not the way home before it)
+    start, end = (None, None) if None in window else (window[0], window[0] + window[1])
+    doc["meta"]["tracking"] = tracking.summary(doc["t"], pose, sp, start, end)
     if sent is not None:
         st, sq = sent.arrays()
         if len(st) == len(run.tick_t) and np.array_equal(st, run.tick_t):
@@ -304,7 +308,7 @@ def script_doc(rec: TapeFile, run: RunLog, path: Path, rig: dict, name: str, lab
 
 
 def export(path: str | Path, out_dir: str | Path | None = None, name: str | None = None) -> dict:
-    """Write the tape's document into out_dir (default: the runs dir) and return {name, path, samples, kind, problems}. The tape is read once
+    """Write the tape's document into out_dir (default: the runs dir) and return {name, path, samples, kind, tracking, problems}. The tape is read once
     (a script's by RunLog.read_tape, without its camera frames: the document has none). `problems` is always [] here: write_doc refuses a
     document hwc.run/1 does not accept (ConfigError), and nothing is written then."""
     from host.tapes.runlog import RunLog  # lazy: defers cv2/numba
@@ -328,7 +332,7 @@ def export(path: str | Path, out_dir: str | Path | None = None, name: str | None
     out.mkdir(parents=True, exist_ok=True)
     written = write_doc(out, doc, rig)
     runbundle.write_manifest(p, written, doc, rec.end)
-    return {"name": stem, "path": str(written), "samples": len(doc["t"]), "kind": kind, "problems": []}
+    return {"name": stem, "path": str(written), "samples": len(doc["t"]), "kind": kind, "tracking": doc["meta"].get("tracking"), "problems": []}
 
 
 def main(argv=None) -> int:

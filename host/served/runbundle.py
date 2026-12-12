@@ -58,6 +58,7 @@ def write_manifest(tape: Path, doc_path: Path, doc: dict, end: dict | None) -> P
         "samples": len(t),
         "ticks": (end or {}).get("ticks"),
         "events": len(meta.get("events") or ()),
+        "tracking": meta.get("tracking"),  # how far the plate was from its setpoint over the script (host/base/tracking.py), else null
         "routine": meta.get("routine"),  # {name, id} of the saved routine this run played (host/served/routinerun.py), else null
         "amp": meta.get("amp"),  # a run recorded before a routine lost its `amp` (12-07) says its dry-run multiplier here, else null
         "tape": {"file": tape.name, "bytes": tape.stat().st_size, "sha256": _sha256(tape)},
