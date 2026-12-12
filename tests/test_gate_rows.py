@@ -281,7 +281,8 @@ def test_the_unprobed_rows_are_the_state_machine_or_stop_an_on_machine_themselve
 
 
 def test_every_row_with_a_machine_state_need_is_probed_or_named_as_unprobed():
-    named = {(t, a) for (t, a, _r) in PROBES} | {("mode", None)}  # (the mode row: test_the_mode_row_is_the_strictest_of_its_values)
+    # (the mode row: test_the_mode_row_is_the_strictest_of_its_values; the target row: its handler refuses unless a Balance runs, which is `on`, host/served/realtarget.py; the park row: realpark.start is realmove.start with park=True, so it is the move row's probe)
+    named = {(t, a) for (t, a, _r) in PROBES} | {("mode", None), ("target", None), ("park", None)}
     for v in verbs.rows():
         if v.power != "any" or v.crank_power is not None:
             assert (v.type, v.action) in named, f"{v.name}: power {v.power} not probed"

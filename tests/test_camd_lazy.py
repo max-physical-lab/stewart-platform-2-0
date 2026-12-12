@@ -12,6 +12,7 @@ from collections.abc import Callable
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import cv2
+import pytest
 import numpy as np
 
 from host.camera import camproxy
@@ -74,6 +75,7 @@ def test_idle_the_head_detects_a_second_and_decodes_only_the_frames_that_are_due
     assert src.decoded <= 0.2 * src.read_n + 3  # the frames of its due times, not all of them (#491)
 
 
+@pytest.mark.timing  # a latency claim: a snap while idle decodes a frame in about a frame time (a speed)
 def test_a_snap_while_idle_gets_a_frame_decoded_for_it():
     src = CountingSrc()
     c = camd.Camd(lambda p: src, Target())

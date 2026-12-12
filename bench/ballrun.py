@@ -150,7 +150,7 @@ def figure(t: np.ndarray, xy: np.ndarray, pose: np.ndarray, doc: dict, path: Pat
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
 
-    from bench.plot_style import apply_common_style
+    from bench.plot_style import apply_common_style  # lazy: matplotlib (the plot only)
 
     apply_common_style()
     ts, r = t - t[0], np.hypot(xy[:, 0], xy[:, 1])

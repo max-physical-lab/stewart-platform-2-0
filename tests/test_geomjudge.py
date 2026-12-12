@@ -52,6 +52,7 @@ def judge_doc(rig_json):
     return cam, json.loads(json.dumps(GS.sections(vb, vb.zeros(), np.zeros(66), {"accepted": True}, np.zeros(6))))
 
 
+@pytest.mark.timing  # a latency claim: the judge answers in a fraction of a second (a speed)
 @pytest.mark.parametrize("pose_name", list(POSES))
 def test_six_legs_a_turn_off_are_named_by_the_camera_though_their_reads_have_no_fk_pose(rig_json, judge_doc, pose_name):
     cam, doc = judge_doc

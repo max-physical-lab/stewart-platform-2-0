@@ -42,8 +42,7 @@ def _gltf(path):
 
 @pytest.fixture
 def assets(tmp_path):
-    if shutil.which("node") is None:
-        pytest.skip("node is not installed")
+    assert shutil.which("node") is not None, "node is not installed (the display bake runs it): install it (brew install node)"
     glb.write_glb(_parts(), tmp_path / "model.glb")
     stats = display.bake(tmp_path)
     return tmp_path, stats

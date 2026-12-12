@@ -8,6 +8,7 @@ from types import SimpleNamespace
 from typing import Any, cast
 
 import numpy as np
+import pytest
 
 from host.emu import espwire as E
 from host.machine import realesp
@@ -183,6 +184,7 @@ def test_a_machine_with_no_esp_link_starts_nothing(monkeypatch, tmp_path):
     assert "imu_stream" not in rec.meta and sent == []
 
 
+@pytest.mark.timing  # a latency claim: attach does not wait for the sentinel's gate on the tick (a speed)
 def test_a_recording_that_begins_inside_a_sentinel_read_starts_the_stream_after_it(monkeypatch, tmp_path):
     """#541: the slip sentinel's gravity read holds the stream's gate. A recording attaching meanwhile does not block the tick, reads the stream
     as off (it is the sentinel's), and starts its own once the sentinel is done, so the sentinel's `imu 0` cannot land after the start."""

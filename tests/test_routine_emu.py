@@ -29,6 +29,7 @@ def compile_msg(gen, params):
     return {"type": "routines", "action": "compile", "gen": gen, "params": params, "req": 1}
 
 
+@pytest.mark.timing  # a latency claim: a run walks and plans nothing, a refusal walks nothing (a speed)
 def test_a_routine_is_compiled_saved_run_recorded_and_filed_under_one_id(tmp_path, monkeypatch):
     monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path / "state"))
     monkeypatch.setenv("SP2_ROUTINES_DIR", str(tmp_path / "routines"))
@@ -117,6 +118,7 @@ def _ticks_are_the_compile_walks(tmp_path, home):
     assert np.abs(log.sent[on] - (q - log.trim)).max() < 1e-12
 
 
+@pytest.mark.timing  # a latency claim: a run walks and plans nothing, a refusal walks nothing (a speed)
 def test_a_routine_compiled_for_another_machine_is_refused_at_once_and_a_recompile_is_a_new_routine_beside_it(tmp_path, monkeypatch):
     """The stamp is the whole check at a Run: a machine whose stamped conditions differ (here the rig and drive fit) is refused in words, at once, with no walk
     (the certify worker is not asked: it would raise) and nothing changed; compiling again on that machine makes a new routine (another id, the same table)

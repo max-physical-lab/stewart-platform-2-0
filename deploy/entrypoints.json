@@ -19,6 +19,7 @@
   },
   "files": {
     "design/motion/2026-12-05-stream/kinks.py": {"role": "study", "hardware": false, "owner_check": "n/a"},
+    "bench/ballrun.py": {"role": "analysis", "hardware": false, "owner_check": "n/a"},
     "bench/load_inertia.py": {"role": "analysis", "hardware": false, "owner_check": "n/a"},
     "bench/load_report.py": {"role": "analysis", "hardware": false, "owner_check": "n/a"},
     "bench/results/2026-12-04-lash/boot_flip.py": {"role": "study", "hardware": false, "owner_check": "n/a"},
@@ -61,6 +62,7 @@
     "ident/wiring_motion.py": {"role": "client", "hardware": false, "owner_check": "n/a"},
     "ident/validate.py": {"role": "analysis", "hardware": false, "owner_check": "n/a"},
     "source/affected.py": {"role": "tool", "hardware": false, "owner_check": "n/a"},
+    "source/publish.py": {"role": "tool", "hardware": false, "owner_check": "n/a"},
     "source/assetsfresh.py": {"role": "tool", "hardware": false, "owner_check": "n/a"},
     "source/jitdir.py": {"role": "tool", "hardware": false, "owner_check": "n/a"},
     "source/float_env.py": {"role": "tool", "hardware": false, "owner_check": "n/a"},

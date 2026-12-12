@@ -17,15 +17,14 @@ from __future__ import annotations
 
 import hashlib
 import json
-import os
 import sys
-import tempfile
 from importlib import metadata
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
+from core import durable
 from source import closure
 from source.closure import imports
 
@@ -108,15 +107,8 @@ def _load() -> dict[str, str]:
 
 
 def _save(passes: dict[str, str]) -> None:
-    """Atomic: a reader sees the old file or the new one, never a half-written one."""
-    fd, tmp = tempfile.mkstemp(dir=ROOT, prefix=".strict-gate-cache.", suffix=".tmp")
-    try:
-        with os.fdopen(fd, "w", encoding="utf-8") as f:
-            json.dump({"version": VERSION, "passes": passes}, f, indent=1, sort_keys=True)
-        os.replace(tmp, CACHE)
-    except BaseException:
-        Path(tmp).unlink(missing_ok=True)
-        raise
+    """Atomic: a reader sees the old file or the new one, never a half-written one (core/durable.py, the one writer; a cache needs no fsync)."""
+    durable.write_file(CACHE, lambda f: f.write(json.dumps({"version": VERSION, "passes": passes}, indent=1, sort_keys=True).encode()), fullsync=False)
 
 
 def stale(current: dict[str, str | None]) -> list[str]:

@@ -25,7 +25,8 @@ ROOT = Path(__file__).resolve().parent.parent
 # beside the code hash (#352 drops the hash; the tables are the same: one rebuild for the signature's new formula); 12-05: space/tracked_platform.py Platform keeps its rig (#337, an attribute no computation reads) and ruff-format reflows: VERSION kept; 12-06: core/paths.py routines_dir (the routines store), read by no clearance code: VERSION kept; 12-07: twin/tessellation.py collision_stamp streams the GLB's hash (#410; the clearance tables never read the stamp) and the tree had drifted since the last pin (6444a262bd458849 at 2cd7248bf): VERSION kept.
 # 12-07: space/clearance.py loads coal only inside build() (the tables are still made on coal's OBBRSS distances; the runtime holds none) and space/cleartables.py gains Tables.lane: the same tables, VERSION kept
 # 12-07: ops split, phases 1-3 (hwc.ops delegates: core/{durable,proc,owner,paths}.py, host/jsonlog.py; the ops.json table in core/paths.py; source/provenance.py's parse of `git describe` is hwc's (#465); twin/tessellation.py stamp_problem and space/scene.py's refusal text (#467)): no computation changed: VERSION kept.
-PIN = (1, "54db1d785fbb6847")
+# 12-12: kin/crank.py gains CrankIK.newton_args (an accessor for a caller's own compiled loop) and core/paths.py imports its CLI inside main() (#482): no computation of the tables changed: VERSION kept.
+PIN = (1, "babca62f5dc71c75")
 
 
 def test_the_tables_are_versioned_with_the_code_that_makes_them():
