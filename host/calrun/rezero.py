@@ -120,8 +120,8 @@ def _landed(store: CalStore, op_id: str) -> tuple[str, dict | None]:
 
 def _set_legs(legs, new: Calib, raw):
     """The store's apply: the named legs' whole turn and zero from `new`; the other legs of the file are not touched. The zeros it makes
-    are unverified until a still checks them (`zeros`: the rev this write will be, and `raw`: the crank read every leg showed right after ORIGIN,
-    the pose the re-zero's own still is at, host/calrun/zerocheck.py)."""
+    are unverified until a still checks them (`zeros`: the rev this write will be, `legs`: whose safety that check has to prove (zerocheck.owed),
+    and `raw`: the crank read every leg showed right after ORIGIN, the pose the re-zero's own still is at, host/calrun/zerocheck.py)."""
 
     def apply(doc: dict) -> None:
         turns, zero = list(doc["turns"]), list(doc["zero"])
@@ -131,6 +131,7 @@ def _set_legs(legs, new: Calib, raw):
         doc["zeros"] = {
             "rev": int(doc.get("rev", 0)) + 1,
             "checked": False,
+            "legs": zerocheck.owed(doc.get("zeros"), legs),
             "pose_deg": None if raw is None else [round(math.degrees(float(x)), 4) for x in raw],
         }
 

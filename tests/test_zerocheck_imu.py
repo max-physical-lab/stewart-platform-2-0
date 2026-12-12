@@ -33,7 +33,9 @@ def test_the_imu_marks_the_zeros_safe_and_leaves_accuracy_to_the_camera(tmp_path
         seen = {}
         monkeypatch.setattr(imuturn, "truth", lambda sess, legs, voided: seen.setdefault("legs", legs) and _reads(sess))
         out = zerocheck.run(check_vc(s))
-        assert out["ok"] and out["by"] == "imu" and out["accurate"] is False and seen["legs"] == list(range(6))
+        owed = CalStore(path).read()["zeros"]
+        assert out["ok"] and out["by"] == "imu" and out["accurate"] is False and "legs" not in owed
+        assert seen["legs"] == [0]  # (the re-zero's leg: the others keep their verdict)
         z = CalStore(path).read()["zeros"]
         assert z["safe"] is True and z["checked"] is False and z["by"] == "imu"
         assert s.machine.zeros_unverified is None and s.machine.zeros_accuracy is not None
@@ -46,9 +48,9 @@ def test_a_leg_the_imu_puts_a_turn_off_keeps_the_zeros_unverified(tmp_path, monk
     try:
         _dark(monkeypatch)
         before = CalStore(path).read()["zeros"]
-        monkeypatch.setattr(imuturn, "truth", lambda sess, legs, voided: _reads(sess) + np.array([0, 0, 0, -1, 0, 0]) * TURN)
+        monkeypatch.setattr(imuturn, "truth", lambda sess, legs, voided: _reads(sess) + np.array([-1, 0, 0, 0, 0, 0]) * TURN)
         out = zerocheck.run(check_vc(s))
-        assert not out["ok"] and out["legs"] == [3] and out["turns"][3] == -1
+        assert not out["ok"] and out["legs"] == [0] and out["turns"][0] == -1
         assert CalStore(path).read()["zeros"] == before and s.machine.zeros_unverified is not None
     finally:
         s.close()
@@ -87,3 +89,10 @@ def test_no_imu_after_a_stop_or_for_accuracy_alone(tmp_path, monkeypatch, case):
         assert not out["ok"] and "by" not in out
     finally:
         s.close()
+
+
+def test_a_rezero_owes_the_legs_it_set_and_whatever_was_still_owed():
+    assert zerocheck.owed(None, [4, 1]) == [1, 4]
+    assert zerocheck.owed({"safe": True, "checked": False}, [1]) == [1]  # (safe: the other legs keep their verdict)
+    assert zerocheck.owed({"checked": False, "legs": [3]}, [1]) == [1, 3]
+    assert zerocheck.owed({"safe": False, "why": "slipped"}, [1]) == list(range(6))  # (which legs is not known: all)

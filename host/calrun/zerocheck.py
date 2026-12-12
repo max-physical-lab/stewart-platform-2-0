@@ -14,7 +14,10 @@ gravity cannot tell, by a relative probe of each leg (host/calrun/imuturn.py `tr
 The reads' own turns chosen alone mark the zeros safe, `by: "imu"`. Accuracy stays the camera's: the IMU's fine estimate of a zero is 1-1.5°
 off (gyro, sweep6-1207) or loose (gravity: the yaw and height modes, 2026-12-07 study), so `checked` stays false until a still near home.
 
-The state is in the calibration file (`zeros`: the rev the re-zero made, `pose_deg` (the raw crank read at its truth), `safe`, `checked`, `by`),
+A re-zero of some legs owes the safety proof for those legs (and any still owed: `owed`); the others keep the verdict they had.
+
+The state is in the calibration file (`zeros`: the rev the re-zero made, `legs` (whose safety is owed), `pose_deg` (the raw crank read at its
+truth), `safe`, `checked`, `by`),
 so a hub restart reads it back (realsession open). The store is the session's own calibration file (realsession `calib_path`)."""
 
 from __future__ import annotations
@@ -31,6 +34,7 @@ from host.calrun.trusted import trusted_still
 from host.cal.camnoise import SIGMA_STILL_DEG, STILL
 from host.calrun import calreads
 from host.link.calmodel import TURN
+from host.link.wire import N
 from space.scene import home_pose
 
 ACTOR = "host:zerocheck"
@@ -69,6 +73,15 @@ def same_pose(read_deg, z: dict) -> bool:
     if pose is None:
         return True
     return bool(np.abs(np.asarray(read_deg, float) - np.asarray(pose, float)).max() < math.degrees(STILL))
+
+
+def owed(z: dict | None, legs) -> list[int]:
+    """The legs whose safety a re-zero of `legs` leaves to prove, over the marker `z` it replaces: those, plus what `z` still owed (a marker not
+    safe that names no legs, or one a slip guard marked, owes all)."""
+    out = {int(i) for i in legs}
+    if z is not None and not z.get("safe"):
+        out |= {int(i) for i in z["legs"]} if "legs" in z else set(range(N))
+    return sorted(out)
 
 
 def flags(z: dict | None) -> tuple[str | None, str | None]:
@@ -178,15 +191,15 @@ def _no_still(vc, z: dict, e: ValueError, why_not_camera: str, before) -> dict |
 
 
 def run_imu(vc, z: dict, why_not_camera: str) -> dict | None:
-    """The safety half of the check by the plate IMU (see the module): never raises. A refusal, or None when every leg's own whole turn is the
-    IMU's one choice (the caller marks the zeros safe)."""
+    """The safety half of the check by the plate IMU (see the module): never raises. A refusal, or None when the own whole turn of every leg the
+    marker owes is the IMU's one choice (the caller marks the zeros safe)."""
     from host.calrun import imuturn  # lazy: scipy
 
     live = vc.live
     s, epoch = live.session, live.stops.epoch
     q = np.asarray(s.machine.status().q, float) + s.calib.zero_error
     try:
-        out = imuturn.truth(s, list(range(len(q))), lambda: vc.stopping() or live.stops.came_since(epoch))
+        out = imuturn.truth(s, list(z.get("legs", range(len(q)))), lambda: vc.stopping() or live.stops.came_since(epoch))
     except (Refused, ValueError) as e:  # (ValueError: the machine's own refusals, e.g. a power command)
         return {"ok": False, "rev": z["rev"], "by": "imu", "msg": f"zero check: {why_not_camera}; the IMU: {e}"}
     now = np.asarray(s.machine.status().q, float) + s.calib.zero_error  # (the probes put the legs back: the reads after them)
@@ -230,7 +243,7 @@ def mark_unsafe(store: CalStore, e, why: str) -> dict:
     is none), `safe` and `checked` false, so a restart refuses Enable too and `run` checks them again."""
 
     def fn(doc: dict) -> None:
-        z = doc.get("zeros") or {}
+        z = {k: v for k, v in (doc.get("zeros") or {}).items() if k != "legs"}  # (a slip owes every leg's proof again)
         doc["zeros"] = {**z, "rev": z.get("rev", doc.get("rev")), "safe": False, "checked": False, "e_deg": [round(float(x), 4) for x in e], "why": why}
 
     return store.update(ACTOR, f"zeros unsafe: {why}", fn, origin=origin_of("slipguard"))
@@ -244,7 +257,7 @@ def _mark(store: CalStore, z: dict, e, accurate: bool, by: str = "camera") -> di
     def fn(doc: dict) -> None:
         if doc.get("zeros") != z:
             raise Conflict(f"the file's zeros marker changed since the check began (rev {rev})", "zeros")
-        kept = {k: v for k, v in z.items() if k != "why"}  # (a slip guard's reason is cleared with it)
+        kept = {k: v for k, v in z.items() if k not in ("why", "legs")}  # (safe: nothing owed; a slip guard's reason is cleared with it)
         doc["zeros"] = {**kept, "safe": True, "checked": accurate, "e_deg": [round(float(x), 4) for x in e], "by": by}
 
     what = "verified by a still" if accurate else f"safe by the {by}: no whole turn is wrong (accuracy still unverified)"
