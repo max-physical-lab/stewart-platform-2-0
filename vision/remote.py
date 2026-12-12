@@ -26,6 +26,7 @@ from hw.camera import Frame
 
 from .clockmap import Anchor
 from .detect import DetectorSpec
+from .lines import send
 from .sensor import NO_TRUTH
 from core import paths
 
@@ -59,21 +60,9 @@ class RemoteSensor:
         self.sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
         self.sock.settimeout(5.0)
         self.sock.connect(sock)
-        self.sock.sendall(
-            (
-                json.dumps(
-                    {
-                        "op": "subscribe",
-                        "head": "ball",
-                        "spec": dataclasses.asdict(spec),
-                        "f": f,
-                        "center": [w / 2, h / 2],
-                        "stamp_lag": stamp_lag,
-                        "queue": queue_max,
-                    }
-                )
-                + "\n"
-            ).encode()
+        send(
+            self.sock,
+            {"op": "subscribe", "head": "ball", "spec": dataclasses.asdict(spec), "f": f, "center": [w / 2, h / 2], "stamp_lag": stamp_lag, "queue": queue_max},
         )
         self.rd = self.sock.makefile("rb")
         ok = json.loads(self.rd.readline() or b"{}")
@@ -144,7 +133,7 @@ class RemoteSensor:
         if self.px_map is not None:
             raw = 2 * raw - np.asarray(self.px_map(raw), float)
         try:
-            self.sock.sendall((json.dumps({"op": "spot", "px": [round(float(x), 2) for x in raw], "d": round(float(d_px), 2)}) + "\n").encode())
+            send(self.sock, {"op": "spot", "px": [round(float(x), 2) for x in raw], "d": round(float(d_px), 2)})
         except OSError:
             pass  # (a dead socket is the reader thread's to report)
 

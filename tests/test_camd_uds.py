@@ -103,3 +103,39 @@ def test_the_hosts_spot_reaches_the_sensor(sock, monkeypatch):
     assert holds_within(lambda: heard == [([12.5, 40.0], 80.0)], 5.0), heard
     rd.close()
     s.close()
+
+
+def test_a_line_that_arrives_in_pieces_is_whole_when_read_and_two_in_one_chunk_are_two():
+    """camd_uds.incoming: the client's lines without waiting; the part of a line stays in `got` for the next call."""
+    a, b = socket.socketpair()
+    try:
+        got = bytearray()
+        b.sendall(b'{"op":"spot","px":[1,2]}\n{"op":"sp')
+        assert holds_within(lambda: select_readable(a))
+        assert list(camd_uds.incoming(a, got)) == [{"op": "spot", "px": [1, 2]}] and bytes(got) == b'{"op":"sp'
+        assert list(camd_uds.incoming(a, got)) == []  # nothing new: the piece waits
+        b.sendall(b'ot","px":[3,4]}\n')
+        assert holds_within(lambda: select_readable(a))
+        assert list(camd_uds.incoming(a, got)) == [{"op": "spot", "px": [3, 4]}] and not got
+    finally:
+        a.close()
+        b.close()
+
+
+def select_readable(conn: socket.socket) -> bool:
+    import select
+
+    return bool(select.select([conn], [], [], 0)[0])
+
+
+def test_the_hosts_lines_are_the_servers_lines():
+    """vision/lines.py is the one writer: what remote.py and the server send is one JSON object and a newline."""
+    from vision import lines
+
+    a, b = socket.socketpair()
+    try:
+        lines.send(a, {"op": "hb", "mono": 1.5})
+        assert b.recv(100) == b'{"op": "hb", "mono": 1.5}\n'
+    finally:
+        a.close()
+        b.close()

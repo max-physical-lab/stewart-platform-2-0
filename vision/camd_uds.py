@@ -24,6 +24,7 @@ from core import paths
 
 from .camd import Busy, Camd
 from .detect import Detector, DetectorSpec
+from .lines import send
 from .sensor import VisionSensor
 
 if TYPE_CHECKING:
@@ -58,28 +59,28 @@ class UdsServer:
                 with conn.makefile("rb") as rd:
                     req = json.loads(rd.readline() or b"{}")
             except ValueError:
-                return _send(conn, {"op": "error", "why": "not JSON"})
+                return send(conn, {"op": "error", "why": "not JSON"})
             if req.get("op") != "subscribe" or req.get("head") != "ball":
-                return _send(conn, {"op": "error", "why": "subscribe to head ball"})
+                return send(conn, {"op": "error", "why": "subscribe to head ball"})
             with self.camd.lock:
                 recording = self.camd.rec is not None
             if recording:
-                return _send(conn, {"op": "error", "why": "recording"})
+                return send(conn, {"op": "error", "why": "recording"})
             with self.lock:
                 if self.subs == 0:
                     try:
                         self.camd.set_profile("ball")
                     except Busy:
-                        return _send(conn, {"op": "error", "why": "recording"})
+                        return send(conn, {"op": "error", "why": "recording"})
                 self.subs += 1
             tap = self.camd.tap()
             sensor = None
             try:
                 sensor = self._sensor(req, tap)
-                _send(conn, {"op": "ok", "info": self.camd.src.info, "clock": "monotonic"})
+                send(conn, {"op": "ok", "info": self.camd.src.info, "clock": "monotonic"})
                 self._pump(conn, sensor)
             except (OSError, ValueError, KeyError, TypeError) as e:
-                _send(conn, {"op": "error", "why": repr(e)})
+                send(conn, {"op": "error", "why": repr(e)})
             finally:
                 if sensor is not None:
                     sensor.stop()
@@ -104,16 +105,16 @@ class UdsServer:
     def _pump(self, conn: socket.socket, sensor: VisionSensor) -> None:
         k, last, got = 0, time.monotonic(), bytearray()
         while True:
-            for msg in _incoming(conn, got):
+            for msg in incoming(conn, got):
                 if msg.get("op") == "spot":
                     sensor.spot(msg["px"], float(msg["d"]))
             try:
                 frames = sensor.update()
             except RuntimeError as e:  # the camera died: the client is told, then the socket closes
-                return _send(conn, {"op": "error", "why": str(e)})
+                return send(conn, {"op": "error", "why": str(e)})
             if not frames:
                 if time.monotonic() - last >= HB_S:
-                    _send(conn, {"op": "hb", "mono": time.monotonic()})
+                    send(conn, {"op": "hb", "mono": time.monotonic()})
                     last = time.monotonic()
                 sensor.wait(1, timeout=HB_S)
                 continue
@@ -121,7 +122,7 @@ class UdsServer:
             by_frame = {id(f): d for f, d in list(sensor.log)}
             for f in frames:
                 d = by_frame.get(id(f))
-                _send(
+                send(
                     conn,
                     {
                         "k": k,
@@ -138,7 +139,7 @@ class UdsServer:
                 k += 1
 
 
-def _incoming(conn: socket.socket, got: bytearray):
+def incoming(conn: socket.socket, got: bytearray):
     """The whole lines the client has sent since the last call, without waiting; `got` keeps a part of one."""
     while select.select([conn], [], [], 0)[0]:
         if not (chunk := conn.recv(4096)):
@@ -147,10 +148,6 @@ def _incoming(conn: socket.socket, got: bytearray):
     while (end := got.find(b"\n")) >= 0:
         line, got[: end + 1] = bytes(got[:end]), b""
         yield json.loads(line)
-
-
-def _send(conn: socket.socket, msg: dict) -> None:
-    conn.sendall((json.dumps(msg) + "\n").encode())
 
 
 def start(camd: Camd) -> None:

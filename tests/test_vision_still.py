@@ -86,3 +86,22 @@ def test_the_sensor_is_told_the_spot_once_it_is_proven():
     for k, pose in enumerate(poses):
         s.look([Frame(k / HZ, k / HZ, px, np.full(2, np.nan), d_px=40.0)], lambda t, pose=pose: pose)
     assert told and told[0] == (tuple(px), 40.0)
+
+
+def test_a_spot_waits_for_the_outline_to_have_stood_still_for_STILL_S():
+    """The lower bound: the plate rides (ball would have moved past RIDE_PX) within the first 0.5 s, and still no spot before STILL_S since it was first seen."""
+    px = seen((0.0, 0.0), *plate(0.0))
+    angles = list(np.linspace(0, 10, HZ // 2)) + [10.0] * (4 * HZ)
+    still = Still(CAM, R_MM)
+    first = next((k / HZ for k, a in enumerate(angles) if still.look(k / HZ, px, *plate(a)) is not None), None)
+    assert first is not None and STILL_S <= first < STILL_S + 2 / HZ
+
+
+def test_jitter_inside_STILL_PX_is_still_and_a_step_past_it_starts_over():
+    """The detector's noise on a still outline (under 1 px) keeps it still; an outline that steps 5 px each few frames is a different outline every time."""
+    angles = [0.0] * 5 + list(np.linspace(0, 10, HZ // 2)) + [10.0] * (4 * HZ)
+    px0 = seen((0.0, 0.0), *plate(0.0))
+    wobble = [px0 + np.array([2.0 * (k % 2), 0.0]) for k in range(len(angles))]  # 0 or 2 px from the first: within STILL_PX of it
+    assert run([plate(a) for a in angles], wobble)
+    walking = [px0 + np.array([5.0 * (k // 3 % 2), 0.0]) for k in range(len(angles))]  # 5 px steps every 3 frames: never 1 s in one place
+    assert run([plate(a) for a in angles], walking) == []
