@@ -4,7 +4,7 @@ one JSON line per frame. Lines are newline-separated JSON; the socket is 0600 (r
     -> {"op":"subscribe","head":"ball","spec":{DetectorSpec fields},"f":…,"center":[cx,cy],"stamp_lag":s,"queue":16}
     <- {"op":"ok","info":{…the camera},"clock":"monotonic"}   or {"op":"error","why":…} (recording: the ball head is refused)
     <- {"k","t","ready","px":[u,v]|null,"d_px","conf","mode","drop_q","drop_drv"} per frame; {"op":"hb","mono"} every 0.2 s
-    -> {"op":"tilt","deg"} when the plate's tilt crosses vision/sensor.py TILTED_DEG
+    -> {"op":"spot","px":[u,v],"d"} an outline the host proved the room's (vision/still.py): left out from then on
 
 Closing the socket unsubscribes. The first subscriber switches camd to the ball profile; the last one leaving switches it back.
 """
@@ -105,8 +105,8 @@ class UdsServer:
         k, last, got = 0, time.monotonic(), bytearray()
         while True:
             for msg in _incoming(conn, got):
-                if msg.get("op") == "tilt":
-                    sensor.tilt(float(msg["deg"]))
+                if msg.get("op") == "spot":
+                    sensor.spot(msg["px"], float(msg["d"]))
             try:
                 frames = sensor.update()
             except RuntimeError as e:  # the camera died: the client is told, then the socket closes

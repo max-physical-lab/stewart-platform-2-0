@@ -127,7 +127,7 @@ def _ransac_circle(pts: np.ndarray, strength: np.ndarray, cx: float, cy: float, 
 
 
 def _decoy(det: Detection, decoys: np.ndarray | None, spots=()) -> bool:
-    if any(np.hypot(det.px[0] - u, det.px[1] - v) <= STILL_PX for u, v in spots):
+    if any(np.hypot(det.px[0] - u, det.px[1] - v) <= STILL_PX for u, v, *_ in spots):
         return True
     if decoys is None or len(decoys) == 0:
         return False
@@ -146,8 +146,8 @@ class Detector:
         """The ball in gray (uint8, h × w); `prior` (u, v, d px: the ball where it should be now) tracks instead of searching.
         `decoys` (k × 3: u, v, d px): things known not to be the ball (the plate's printed markers where the host believes
         the plate is): a candidate centered on one (within half its diameter) and of its size (within 30 %) is dropped,
-        which a dark ball against a lit ceiling needs (a marker is as round and as dark as it). `spots` ((u, v) px): where the
-        room shows something ball-like (vision/sensor.py): only a candidate within STILL_PX of one is dropped."""
+        which a dark ball against a lit ceiling needs (a marker is as round and as dark as it). `spots` ((u, v, …) px): where the
+        room shows something ball-like (vision/still.py): only a candidate within STILL_PX of one is dropped."""
         pols = ("bright", "dark") if self.spec.polarity == "either" else (self.spec.polarity,)
         if prior is not None:
             det = self._refine(gray, prior[0] - 0.5, prior[1] - 0.5, prior[2], "track", self.spec.track_margin)

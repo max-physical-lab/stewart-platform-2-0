@@ -22,12 +22,15 @@ if TYPE_CHECKING:
     from host.rules.applied import Applied
 
 STALE_S = 0.25  # link s without a frame: the camera has stopped (readiness `camera`)
+BALL_MM = 20.0  # the ball radius a sighting is judged to ride at (vision/still.py) when the session names none
 
 
 class RealSensor:
-    def __init__(self, sensor, cam: Camera, clock: Callable[[], float]):
+    def __init__(self, sensor, cam: Camera, clock: Callable[[], float], radius_mm: float = BALL_MM):
         """sensor: the source (update() -> list[Frame], stop()); cam: the host's model of the camera; clock: the host's (link s)."""
         self.sensor, self.cam, self.clock = sensor, cam, clock
+        self.still = None  # vision/still.py, made at the first look (a sensor that leaves spots out: the real camera's)
+        self.radius = radius_mm
         self.fault: str | None = None  # the first error (kept)
         self.frames = 0
         self.last: float = clock()  # host time of the last frame (or of the open, before the first)
@@ -56,10 +59,18 @@ class RealSensor:
             self.frames += len(frames)
         return frames
 
-    def tilt(self, deg: float) -> None:
-        """The plate's tilt, for a sensor that reads it (vision/sensor.py: what stays put on a tilted plate is no ball)."""
-        if tell := getattr(self.sensor, "tilt", None):
-            tell(deg)
+    def look(self, frames: list[Frame], belief: Callable[[float], tuple]) -> None:
+        """What stood still while the plate moved under it (vision/still.py; `belief(t)`: the plate's (R, origin) then) is the room's: the
+        sensor that searches leaves its spot out."""
+        if (tell := getattr(self.sensor, "spot", None)) is None:
+            return
+        if self.still is None:
+            from vision.still import Still  # lazy: defers cv2 (a camera-less session loads none)
+
+            self.still = Still(self.cam, self.radius)
+        for f in frames:
+            if (px := self.still.look(f.t, f.px, *belief(f.t))) is not None:
+                tell(px, f.d_px)
 
     def report(self) -> dict:
         inner = self.sensor.report() if hasattr(self.sensor, "report") else {}
@@ -130,4 +141,5 @@ def open_sensor(
             to_model = applied.pixel_map(cam)
             px_map = lambda px: to_model(px).reshape(-1)  # (one pixel in, one out)
     gate = {} if ball_radius_mm is None else cli.ball_gate(cam, ball_radius_mm)
-    return RealSensor(cli.sensor(spec, cam, clock=clock, px_map=px_map, **{**gate, **(options or {})}), cam, clock)
+    sensor = cli.sensor(spec, cam, clock=clock, px_map=px_map, **{**gate, **(options or {})})
+    return RealSensor(sensor, cam, clock, ball_radius_mm or BALL_MM)

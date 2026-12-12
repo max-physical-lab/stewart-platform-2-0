@@ -90,16 +90,16 @@ def test_a_subscription_is_refused_while_recording(sock, tmp_path):
     d.stop()
 
 
-def test_the_hosts_tilt_reaches_the_sensor(sock, monkeypatch):
-    """#630: `{"op":"tilt"}` sent after the subscription, in two pieces."""
-    heard: list[float] = []
-    monkeypatch.setattr(VisionSensor, "tilt", lambda self, deg: heard.append(deg))
+def test_the_hosts_spot_reaches_the_sensor(sock, monkeypatch):
+    """#630: `{"op":"spot"}` sent after the subscription, in two pieces."""
+    heard: list[tuple] = []
+    monkeypatch.setattr(VisionSensor, "spot", lambda self, px, d: heard.append((px, d)))
     _, path = sock
     s, rd = subscribe(path)
     json.loads(rd.readline())
-    line = json.dumps({"op": "tilt", "deg": 7.5}).encode() + b"\n"
+    line = json.dumps({"op": "spot", "px": [12.5, 40.0], "d": 80.0}).encode() + b"\n"
     s.sendall(line[:9])
     s.sendall(line[9:])
-    assert holds_within(lambda: heard == [7.5], 5.0), heard
+    assert holds_within(lambda: heard == [([12.5, 40.0], 80.0)], 5.0), heard
     rd.close()
     s.close()

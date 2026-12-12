@@ -229,6 +229,7 @@ strict = [
     "vision/clockmap.py",
     "vision/fakes.py",
     "vision/platemask.py",
+    "vision/still.py",
 ]
 pythonVersion = "3.13"
 venvPath = "."

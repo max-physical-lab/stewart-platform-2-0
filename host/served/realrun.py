@@ -34,7 +34,6 @@ from host.session.switch import SourceSwitch
 from ..link.fwcfg import const
 from ..link.linkio import Clock, LinkError
 from host.base.rate import HOST_HZ
-from kin.tilt import lean
 from host.session.brake import stop_mode
 
 if TYPE_CHECKING:
@@ -337,10 +336,11 @@ class RealRunner:
         """The camera's frames in, under the lock, before the tick. A camera that fails is not the host's death: its first fault is
         kept, and a mode that takes frames is put in Hold where the platform stands, so nothing is driven on a view that is gone.
         A frame that breaks the host (a mode's bug) is the tick's death (`_died`), as before."""
-        for f in sensor.poll():
+        frames = sensor.poll()
+        for f in frames:
             self.host.frame(f)
-        if (at := self.host.setpoint) is not None:  # (the crank rig's Engine has no pose)
-            sensor.tilt(lean(at))
+        if (belief := getattr(self.host, "belief", None)) is not None:  # (the crank rig's Engine has no pose)
+            sensor.look(frames, belief)
         if sensor.fault is not None and self.sensor_fault is None:
             self.sensor_fault = sensor.fault
             if self.host.mode is not None and self.host.mode.frame is not None:  # (the crank rig's Engine has no mode: it takes no frames)

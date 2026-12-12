@@ -193,27 +193,28 @@ def test_the_runs_loop_numbers_carry_the_causes():
     assert r.since(mark)["late_by"] == {"lock": 2, "work": 0, "wake": 0}
 
 
-class TiltSensor:
-    """A sensor with no frames that keeps the tilt the runner tells it each tick."""
+class LookSensor:
+    """A sensor with one frame a tick that keeps what the runner shows it: the frames, and the belief it may ask."""
 
     fault = None
 
     def __init__(self):
-        self.told = []
+        self.shown = []
 
     def poll(self):
-        return []
+        return ["f1"]
 
-    def tilt(self, deg):
-        self.told.append(deg)
+    def look(self, frames, belief):
+        self.shown.append((frames, belief))
 
 
-@pytest.mark.parametrize("roll, pitch", [(8.0, 0.0), (0.0, 8.0), (3.0, 4.0)])
-def test_the_runner_tells_the_sensor_how_far_the_plate_is_tilted_in_degrees(roll, pitch):
-    """The tilt is the angle between the plate's normal and the vertical: acos(cos roll * cos pitch), the setpoint's own angles (deg), each tick."""
-    host = StubHost(NoFrames())
-    host.setpoint = np.array([0.0, 0.0, 10.0, roll, pitch, 0.0])
-    sensor = TiltSensor()
+class BelievingHost(StubHost):
+    def belief(self, t):
+        return np.eye(3), np.zeros(3)
+
+
+def test_the_runner_shows_the_sensor_each_ticks_frames_and_the_hosts_belief():
+    """#630, #638: the room's spots are judged against where the host believes the plate was (vision/still.py)."""
+    host, sensor = BelievingHost(FrameMode()), LookSensor()
     runner(host, sensor).tick(0.0)
-    want = float(np.degrees(np.arccos(np.cos(np.radians(roll)) * np.cos(np.radians(pitch)))))
-    assert sensor.told == [pytest.approx(want)] and 0.0 < want < 11.0
+    assert sensor.shown == [(["f1"], host.belief)] and host.frames == ["f1"]

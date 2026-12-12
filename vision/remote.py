@@ -26,7 +26,7 @@ from hw.camera import Frame
 
 from .clockmap import Anchor
 from .detect import DetectorSpec
-from .sensor import NO_TRUTH, TILTED_DEG
+from .sensor import NO_TRUTH
 from core import paths
 
 
@@ -53,7 +53,6 @@ class RemoteSensor:
         self.queue: deque[Frame] = deque(maxlen=queue_max)
         self.lock = threading.Lock()
         self.error: str | None = None
-        self.tilted = False  # the last word camd got (tilt)
         self.stopped = False
         self.n = dict(frames=0, found=0, reanchored=0, heartbeats=0, dropped_queue=0)
         self.lat: deque[float] = deque(maxlen=1000)  # ready − t, s
@@ -138,13 +137,14 @@ class RemoteSensor:
             self.queue.clear()
         return out
 
-    def tilt(self, deg: float) -> None:
-        """The plate's tilt (vision/sensor.py VisionSensor.tilt, which runs in camd): camd is told when it crosses TILTED_DEG."""
-        if (on := deg >= TILTED_DEG) == self.tilted:
-            return
-        self.tilted = on
+    def spot(self, px, d_px: float) -> None:
+        """An outline the host proved the room's (vision/sensor.py VisionSensor.spot, which runs in camd): `px` in the host's pixels, sent in
+        camd's (the pixel map's own step undone)."""
+        raw = np.asarray(px, float)
+        if self.px_map is not None:
+            raw = 2 * raw - np.asarray(self.px_map(raw), float)
         try:
-            self.sock.sendall((json.dumps({"op": "tilt", "deg": round(deg, 2)}) + "\n").encode())
+            self.sock.sendall((json.dumps({"op": "spot", "px": [round(float(x), 2) for x in raw], "d": round(float(d_px), 2)}) + "\n").encode())
         except OSError:
             pass  # (a dead socket is the reader thread's to report)
 

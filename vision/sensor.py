@@ -33,8 +33,9 @@ from .source import Grab, Source
 
 NO_TRUTH = np.full(2, np.nan)  # Frame.truth: the real machine has none
 MAX_GAP = 0.06  # s: a ball last seen longer ago than this is searched for, not tracked
-TILTED_DEG = 5.0  # a plate tilted this much rolls any ball on it (REAL 2026-12-12, 3 runs: never still for 1 s above 3.2 deg)
-STILL_S = 1.0  # s: an outline still this long on a tilted plate is not on it (#630)
+SPOTS = 16  # the room's outlines kept, the newest
+CHECK_S = 1.0  # s between looks at one spot: is its outline still there
+GONE = 3  # looks without it: the spot is forgotten
 
 
 def _gray(g: Grab) -> np.ndarray:
@@ -75,9 +76,9 @@ class VisionSensor:
         self.last_cap: float | None = None
         self.last_image: np.ndarray | None = None  # the newest gray frame (a reference: tools draw on it)
         self.hist: deque[tuple[float, float, float, float]] = deque(maxlen=2)  # (t, u, v, d) of the last detections
-        self.tilted = False  # the plate, as the host last said (tilt)
-        self.still: tuple[float, float, float] | None = None  # (t, u, v): where the outline found now has stood still since
-        self.spots: deque[tuple[float, float]] = deque(maxlen=16)  # px: what stood still on a tilted plate, not looked at again
+        self.spots: tuple[tuple[float, float, float], ...] = ()  # (u, v, d px) the host proved the room's (`spot`): left out of the search
+        self.misses: dict[tuple[float, float, float], int] = {}  # looks in a row a spot had no outline
+        self.checked, self.turn = -np.inf, 0  # source s of the last look at a spot, and which is next
         self.n = dict(frames=0, found=0, acquire=0, track=0, dropped_queue=0, dropped_driver=0, reanchored=0)
         self.ms: deque[float] = deque(maxlen=1000)  # detection wall ms
         self.lat: deque[float] = deque(maxlen=1000)  # ready − t, s
@@ -138,22 +139,28 @@ class VisionSensor:
             with self.lock:
                 self.arrived.notify_all()
 
-    def tilt(self, deg: float) -> None:
-        """The host's word, each tick: how far the plate is tilted."""
-        self.tilted = deg >= TILTED_DEG
+    def spot(self, px, d_px: float) -> None:
+        """An outline the host proved the room's (vision/still.py): a lamp, a ring behind the see-through plate. Left out from now on, until
+        its outline is gone."""
+        with self.lock:
+            self.spots = (*self.spots, (float(px[0]), float(px[1]), float(d_px)))[-SPOTS:]
 
-    def _still_on_a_tilted_plate(self, t: float, det: Detection | None) -> None:
-        """A ball on a tilted plate rolls: an outline that stays put for STILL_S while it is tilted is the room's (a lamp, a ring behind
-        the see-through plate), so its spot is left out from now on and the track on it dropped. A ball the loop holds still has the
-        plate level."""
-        if det is None or not self.tilted:
-            self.still = None
-        elif self.still is None or np.hypot(det.px[0] - self.still[1], det.px[1] - self.still[2]) > STILL_PX:
-            self.still = (t, float(det.px[0]), float(det.px[1]))
-        elif t - self.still[0] >= STILL_S:
-            self.spots.append(self.still[1:])
-            self.still = None
-            self.hist.clear()
+    def _forget_gone(self, t: float, gray: np.ndarray, decoys: np.ndarray | None) -> None:
+        """One spot a CHECK_S looked at again: one with no outline for GONE looks is forgotten (the room changed, or it never was the room's)."""
+        spots = self.spots
+        if not spots or t - self.checked < CHECK_S:
+            return
+        self.checked, self.turn = t, (self.turn + 1) % len(spots)
+        s = spots[self.turn]
+        det = self.detector.detect(gray, s, decoys)
+        if det is not None and np.hypot(det.px[0] - s[0], det.px[1] - s[1]) <= STILL_PX:
+            self.misses.pop(s, None)
+            return
+        self.misses[s] = self.misses.get(s, 0) + 1
+        if self.misses[s] >= GONE:
+            del self.misses[s]
+            with self.lock:
+                self.spots = tuple(x for x in self.spots if x != s)
 
     def _prior(self, t: float) -> tuple[float, float, float] | None:
         if not self.hist or t - self.hist[-1][0] > MAX_GAP:
@@ -209,7 +216,7 @@ class VisionSensor:
             self.hist.append((t, float(det.px[0]), float(det.px[1]), det.d_px))
         elif self.hist and t - self.hist[-1][0] > MAX_GAP:
             self.hist.clear()
-        self._still_on_a_tilted_plate(t_src, det)
+        self._forget_gone(t_src, gray, dec)
         with self.lock:
             self.n["frames"] += 1
             self.lat.append(ready - t)

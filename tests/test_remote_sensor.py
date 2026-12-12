@@ -14,7 +14,6 @@ import pytest
 
 from vision.detect import DetectorSpec
 from vision.remote import RemoteSensor
-from vision.sensor import TILTED_DEG
 
 
 class FakeCamd:
@@ -121,14 +120,13 @@ def test_clock_jump_reanchors():
     s.stop()
 
 
-def test_camd_is_told_the_tilt_only_when_it_crosses_the_threshold():
-    """#630."""
+def test_camd_is_told_a_spot_in_its_own_pixels():
+    """#630: the host's pixels are camd's through the pixel map; the spot goes back in camd's."""
     a, b = socket.socketpair()
     s = RemoteSensor.__new__(RemoteSensor)  # (the send alone: no subscription, no reader thread)
-    s.sock, s.tilted = a, False
-    for deg in (0.0, 1.0, TILTED_DEG + 1, TILTED_DEG + 2, 0.5, 0.0):
-        s.tilt(deg)
+    s.sock, s.px_map = a, lambda px: px + np.array([2.0, -1.0])
+    s.spot(np.array([102.0, 49.0]), 40.0)
     a.close()
     with b.makefile("rb") as rd:
-        assert [json.loads(line)["deg"] for line in rd] == [TILTED_DEG + 1, 0.5]
+        assert [json.loads(line) for line in rd] == [{"op": "spot", "px": [100.0, 50.0], "d": 40.0}]
     b.close()
