@@ -417,7 +417,7 @@ def test_a_leg_that_was_never_read_is_named_and_the_host_is_not_blamed():
     ok = {"max": 12.0, "p95": 10.0}
     silent = {"read": {"limit_ms": 100.0, "age_ms": None, "stale_share": 1.0, "legs_ms": [ok, ok, None, ok, ok, ok]}}
     said = stale_reads(silent) or ""
-    assert "no encoder read from leg 3 " in said and "host" not in said and "None" not in said
+    assert "no encoder read from leg 2 " in said and "host" not in said and "None" not in said
     assert late_reads(silent) == said
     unknown = stale_reads({"read": {"limit_ms": 100.0, "age_ms": None, "stale_share": 1.0}}) or ""
     assert "no encoder read yet" in unknown and "host" not in unknown and "None" not in unknown

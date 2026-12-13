@@ -152,7 +152,7 @@
     "args": {
       "leg": "leg"
     },
-    "summary": "boot one leg's drive again (its crank angle unknown, its drive off)"
+    "summary": "boot one leg's drive again (LEG 0-5: legs are numbered 0-5 everywhere; its crank angle unknown, its drive off)"
   },
   {
     "type": "power",
@@ -238,7 +238,7 @@
       "speed?": "num",
       "dry?": "bool"
     },
-    "summary": "Go: a certified move; the target is a pose (platform: mm and deg, comma-separated in the order x,y,z,roll,pitch,yaw; `home`: the hub's home pose) or the crank-level rig's theta (one, or six); speed: the share (0, 1] of the rig's own budget the plan uses, default 0.6 on the platform; dry: planned only. A platform target is absolute, not an offset: z too (home is `hello.home`, z about 32.5), so a few mm from home is home's z plus them. The reply's `T` is the planned seconds, `Tmin` the shortest at full speed and `binding` the limit that sets it (speed|torque, which leg). A plate that tilts rolls a ball on it off (its reply does not say: `state.ball_gone` does)",
+    "summary": "Go: a certified move; the target is a pose (platform: mm and deg, comma-separated in the order x,y,z,roll,pitch,yaw; `home`: the hub's home pose) or the crank-level rig's theta (one, or six); speed: the share (0, 1] of the rig's own budget the plan uses, default 0.6 on the platform; dry: planned only. A platform target is absolute, not an offset: z too (home is `hello.home`, z about 32.5), so a few mm from home is home's z plus them. The reply's `T` is the planned seconds, `Tmin` the shortest at full speed and `binding` the limit that sets it ({kind: speed|torque|accel, leg: 0-5, tau: 0-1, how far along the motion the limit bites}). A plate that tilts rolls a ball on it off (its reply does not say: `state.ball_gone` does)",
     "bounds": {
       "speed": [
         0.0,
@@ -316,7 +316,7 @@
     "data": true,
     "power": "any",
     "args": {},
-    "summary": "the recorded runs, newest first (name, label, kind, how it ended, duration, sizes) and the saved routines, told to this page: {type: runs, runs, routines}; the CLI waits for and prints it. Per run: `ended` (how it finished: done, stopped, lost, ...) and `trip` (null when it ran to its end, else the same words: a guard trip or fault ends a run; `unknown: ...` when the recording holds no end), `tracking` (its score: host/base/tracking.py; `track_mm.at_s` and `read.age_ms.at_s` say when the worst was; `read.legs_ms[i]` is leg i+1's own read age and `read.oldest_legs` the leg numbers (1-6) whose reads were oldest, a tie listing all), `events` (how many lines of the session's event log it kept: commands sent and what the machine said, not only faults); the whole recording is `runs get NAME`"
+    "summary": "the recorded runs, newest first (name, label, kind, how it ended, duration, sizes) and the saved routines, told to this page: {type: runs, runs, routines}; the CLI waits for and prints it. Per run: `ended` (how it finished: done, stopped, lost, ...) and `trip` (null when it ran to its end, else the same words: a guard trip or fault ends a run; `unknown: ...` when the recording holds no end), `tracking` (its score: host/base/tracking.py; `track_mm.at_s` and `read.age_ms.at_s` say when the worst was; `read.legs_ms[i]` is leg i's own read age (legs are numbered 0-5 everywhere) and `read.oldest_legs` the leg numbers whose reads were oldest, a tie listing all); `at` is the recording file's time in epoch seconds, and the digits after the routine's name are its local MMDDHHMMSS, not the run's start, `events` (how many lines of the session's event log it kept: commands sent and what the machine said, not only faults); the whole recording is `runs get NAME`"
   },
   {
     "type": "runs",
@@ -1353,7 +1353,7 @@
     "args": {
       "params?": "params"
     },
-    "summary": "kick the ball on the plate 400 mm/s sideways in a random direction (the first read after it shows about 5/7 of that, 284 mm/s: the ball starts without spin and grips into a roll). No keys; refused with no ball. A ball that rolls off ends up in `state.ball_gone` (ago_s, at: world mm where it reached the table, z below the plate, why). Under balance the plate then tilts to bring the ball back: its pose moves on its own, that is the controller answering",
+    "summary": "kick the ball on the plate 400 mm/s sideways in a random direction (the first read after it shows about 5/7 of that, 284 mm/s: the ball starts without spin and grips into a roll). No keys; refused with no ball. A ball that rolls off ends up in `state.ball_gone` (ago_s: machine-clock seconds from when it left to the frame that reports it; at: world mm where it reached the table, z below the plate; why). Under balance the plate then tilts to bring the ball back: its pose moves on its own, that is the controller answering",
     "open": true
   },
   {

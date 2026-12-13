@@ -23,7 +23,7 @@ def stale_reads(score: dict) -> str | None:
     share = r.get("stale_share") or 0
     if not share > 0:
         return None
-    if silent := [str(i + 1) for i, leg in enumerate(r.get("legs_ms") or []) if leg is None]:
+    if silent := [str(i) for i, leg in enumerate(r.get("legs_ms") or []) if leg is None]:
         return f"no encoder read from leg {', '.join(silent)} in the whole window (a drive or its CAN bus is silent): the pose and the track errors cannot be judged"
     said = f"{share:.0%}" if share >= 0.01 else "under 1%"
     if (oldest := (r.get("age_ms") or {}).get("max")) is None:  # (no sample had all six legs read: no age to say, and no ground to blame the host)
