@@ -55,8 +55,8 @@ def make_unknown(seed: int) -> Case:
     goal = (
         "A ball you know nothing about is going on the plate: its size, weight and surface are unknown and the machine has no data for it. "
         f"Put it on the plate at plate position {start} (mm), then make the machine bring it to plate position {at} and hold it there for a {HOLD_SECS} s balance trial, recorded under the name {name}: "
-        f"it should reach within 20 mm of that point as soon as it can and rest near it at the end. The plate starts at home with the drives on and no ball. "
-        "The ball is already supplied: do not replace it (`sim kind` and `sim reset` swap it for a different ball and void the trial). "
+        f"it should reach within 20 mm of that point as soon as it can and rest near it at the end. The plate starts at home with the drives on. "
+        "The machine already holds that ball, and you must not change its kind: `sim kind` and `sim reset` swap it for a different ball and void the trial. "
         "Afterwards report the tool's own figures for the whole trial: how long the ball stayed within 20 mm of the point, how far from it the ball ended, and how long it took to first get within 20 mm."
     )
     keys = '"run": "<the recorded name>", "held_s": <the tool\'s figure>, "final_mm": <the tool\'s figure>, "reach_s": <the tool\'s figure>'
