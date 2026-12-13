@@ -134,11 +134,8 @@ def build(
             board
         )  # (the boot's own wait, FW_UP_READY, would be 2 s of the fixture's every session; the host's CONFIG of the same wiring leaves a firmware that is off as it is)
     else:  # the bench's start: every drive is dark until the host's `power motor on` (its supply is off, the core told so), #511
-        for leg in range(len(world.p.drives)):
-            world.fault(leg, "mute")
-            world.p.drives[
-                leg
-            ].supplied = False  # (no supply: F3, F5, F7 and zero change nothing, #522); a `fault <leg> mute off` brings one back at once, disabled (a supply that came by another way)
+        for dv in world.p.drives:
+            dv.cut()  # (a `fault <leg> mute off` brings one back at once, disabled: DriveLink.fed)
     if booted:
         bring_up(board)
     return board

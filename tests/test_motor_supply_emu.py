@@ -17,6 +17,7 @@ import pytest
 
 from host.emu import world as emu_world
 from host.emu.cmachine import CMachine
+from host.emu.drivelink import Supply
 from host.link import wire
 from host.machine import mpwr
 from host.served.realpowerup import Powerup
@@ -28,6 +29,8 @@ from tests.realws import enable_at_rest
 
 UP_MAX = 3.5  # s after the switch-on by which every leg has its origin: a literal, not the firmware's own wait (#523: FW_UP_READY grown to 3.0 passed
 # a bound derived from it). Bench 12-11: 3.12-3.23 s after the command (drives enabled to 1.04 s, FW_UP_READY 2.0 more, the boot); 3.5 leaves the margin
+
+F5_STEP = 1.0  # motor rad: what a drive still powering up is told to move, and must not
 
 
 def _run(m: CMachine, seconds: float, each=None) -> None:
@@ -52,7 +55,7 @@ def _waited_out(m: CMachine, since: int) -> bool:
     0x3A and nothing else: nothing was written to a drive that its power-up's end would have undone."""
     early = _frames(m, since)
     asked_only = bool(early) and all(set(sent) == {0x3A} for sent in early.values())
-    in_power_up_state = all(dv.enabled and not dv.powering for dv in m.world.p.drives)
+    in_power_up_state = all(dv.enabled and dv.supply is Supply.READY for dv in m.world.p.drives)
     return asked_only and in_power_up_state and m.status().state == "booting" and m.qok == 0
 
 
@@ -84,7 +87,7 @@ def test_off_asks_no_drive_anything_and_on_boots_every_leg_with_no_host_command(
     st = m.status()
     assert st.state == "fault" and "motor power off" in (st.fault or "") and m.qok == 0
     assert len(m.world.sent) == n  # not one frame to a drive whose supply is off: no read, no heartbeat
-    assert all(dv.mute and not dv.enabled for dv in m.world.p.drives)
+    assert all(dv.supply is Supply.DARK and not dv.enabled for dv in m.world.p.drives)
     m.motor_power(wire.MPWR_ON)
     assert m.status().state == "booting" and m.status().fault is None  # at once: the G474's own boot, not a fault the host must recover from
     t_on, states = m.plant.t, []
@@ -155,7 +158,7 @@ def test_an_off_in_the_middle_of_the_power_up_ends_it(machine):
     n = len(m.world.sent)
     _run(m, emu_world.UP_READY[1] + 0.3)  # (past every time of the power-ups that were under way; inside the off-dwell)
     assert len(m.world.sent) == n and m.status().state == "fault"  # the G474 asks nothing more
-    assert all(dv.mute and not dv.enabled for dv in m.world.p.drives)  # and no drive finished a power-up whose supply was cut
+    assert all(dv.supply is Supply.DARK and not dv.enabled for dv in m.world.p.drives)  # and no drive finished a power-up whose supply was cut
     with pytest.raises(ValueError, match="refused"):
         m.motor_power(wire.MPWR_ON)  # (inside the off-dwell)
     _run(m, mpwr.DWELL_S)
@@ -171,12 +174,12 @@ def test_an_off_after_a_drive_said_enabled_and_before_its_power_up_ended_is_reco
     _cycled(m)
     n = len(m.world.sent)
     _run(m, emu_world.UP_ENABLE[1] + 0.05)
-    assert any(dv.enabled and dv.powering for dv in m.world.p.drives)  # (a drive said enabled; its power-up has not ended)
+    assert any(dv.enabled and dv.supply is Supply.STARTING for dv in m.world.p.drives)  # (a drive said enabled; its power-up has not ended)
     m.motor_power(wire.MPWR_OFF)
     _run(m, mpwr.DWELL_S + 0.05)
     st = m.status()
     assert st.state == "fault" and "motor power off" in (st.fault or "")
-    assert all(dv.mute and not dv.enabled for dv in m.world.p.drives)  # (no drive finished a power-up whose supply was cut)
+    assert all(dv.supply is Supply.DARK and not dv.enabled for dv in m.world.p.drives)  # (no drive finished a power-up whose supply was cut)
     for ident, sent in _frames(m, n).items():
         assert not ({0xF5, 0xF7} & set(sent)), (ident, sent)  # (nothing written that moves or holds a drive)
     m.motor_power(wire.MPWR_ON)
@@ -191,7 +194,7 @@ def test_a_drive_with_no_supply_takes_no_enable_zero_or_hold_and_the_power_up_ga
     after the drive says enabled (bench 12-11: 1.46 s at most), whatever the draws of the two times."""
     m = machine
     _cycled(m)  # (the supply cut and on again: every drive is silent and unsupplied until it answers)
-    assert not any(dv.supplied for dv in m.world.p.drives)
+    assert all(dv.supply is Supply.DARK for dv in m.world.p.drives)
     t = m.plant.t
     for dv in m.world.p.drives:
         dv.f3(t, True)
@@ -203,19 +206,54 @@ def test_a_drive_with_no_supply_takes_no_enable_zero_or_hold_and_the_power_up_ga
 
     def watch():
         for i, dv in enumerate(m.world.p.drives):
-            if i not in enabled_at and dv.enabled and dv.powering:
+            if i not in enabled_at and dv.enabled and dv.supply is Supply.STARTING:
                 enabled_at[i] = m.plant.t - t_on
-            if i in enabled_at and i not in ready_at and not dv.powering:
+            if i in enabled_at and i not in ready_at and dv.supply is Supply.READY:
                 ready_at[i] = m.plant.t - t_on
 
     _run(m, 0.05, watch)
-    assert not any(dv.enabled or dv.supplied for dv in m.world.p.drives)  # (the frames sent to the dark drives changed nothing; none answers yet)
+    assert all(dv.supply is Supply.DARK and not dv.enabled for dv in m.world.p.drives)  # (the frames sent to the dark drives changed nothing; none answers yet)
     _run(m, emu_world.UP_READY[1] + 0.1, watch)
-    assert all(dv.supplied for dv in m.world.p.drives)  # (each drive that answered has its supply)
+    assert all(dv.supply is Supply.READY for dv in m.world.p.drives)  # (each drive that answered has its supply)
     assert sorted(ready_at) == list(range(6))
     for i in range(6):
         gap = ready_at[i] - enabled_at[i]
         assert emu_world.UP_GAP[0] - 0.01 <= gap <= emu_world.UP_GAP[1] + 0.01, (i, gap)
+
+
+def test_a_drive_still_powering_up_answers_and_keeps_nothing_it_is_sent(machine):
+    """#522: between a drive's first answer and its power-up's end nothing written to it stands (drivelink.py TAKES: a 0x92 and an F3 0 measured on the
+    bench 12-11; the settings and the F5 assumed, the strict side), though it answers. A firmware that wrote early would run on settings it has not got."""
+    m = machine
+    w = m.world
+    _cycled(m)
+    _run(m, emu_world.UP_ENABLE[1] + 0.1)
+    dv = w.p.drives[0]
+    assert dv.supply is Supply.STARTING and dv.enabled
+    regs, stall, stood, answered = dict(w.regs[0]), dv.stall_config(), dv.theta, []
+    t = m.plant.t
+    w.at_drive(0, bytes([0x83, 0x01, 0x23, 0]))(t)
+    dv.zero(t)
+    dv.set_stall(t, stall[0] + 1.0, stall[1] + 1.0, answered.append)
+    dv.f5(t, dv.read_pos() + F5_STEP, 300, 0)
+    _run(m, 0.1)  # (a taken F5 is there by then: 1 rad at 300 RPM is 32 ms)
+    assert len(answered) == 1 and abs(dv.theta - stood) < F5_STEP / 20  # (it answered the write; enabled, it did not go where the F5 said)
+    dv.f3(m.plant.t, False)
+    _run(m, 0.05)
+    assert not dv.enabled  # (the F3 0 reads back 0, as on the bench)
+    _run(m, emu_world.UP_READY[1] - emu_world.UP_ENABLE[1])
+    assert dv.supply is Supply.READY and dv.enabled  # (the F3 0 undone)
+    assert w.regs[0] == regs and dv.stall_config() == stall and dv.silence == 0.0
+    assert abs(dv.read_pos()) < F5_STEP / 20  # (its count 0 where it stands)
+
+
+def test_a_dark_drive_on_a_bus_another_drive_acknowledges_keeps_no_setting(machine):
+    """#522: one powered drive acknowledges for the whole bus, so a frame to its dark neighbour is off the G474's hands and changes nothing there."""
+    w = machine.world
+    w.p.drives[1].cut()
+    regs, writes = dict(w.regs[1]), w.writes[1]
+    w.at_drive(1, bytes([0x83, 0x01, 0x23, 0]))(machine.plant.t)
+    assert w.regs[1] == regs and w.writes[1] == writes
 
 
 # ---- over the real link's code: the emulator process, a Session and the hub's power-up companion ----
@@ -299,20 +337,20 @@ def test_a_powered_emulator_is_fed_at_once_and_its_motor_off_darkens_the_drives_
 
     b = emu_board.build(seed=3, plant="crude", powered=True)
     w, app = b.world, b.app
-    assert all(dv.supplied and not dv.mute and not dv.powering for dv in w.p.drives)  # (fed and answering at once: no 2.5 s power-up to wait out)
+    assert all(dv.supply is Supply.READY and not dv.mute for dv in w.p.drives)  # (fed and answering at once: no 2.5 s power-up to wait out)
     t = w.p.t
     emu_board.run_to(b, t + 0.1)
     assert app.status(0.0)["fault"] is None or "motor power off" not in str(app.status(0.0)["fault"])  # the core reads its switch as ON
     app.rx(w.p.t, wire.encode(wire.MpwrCmd(1, wire.MPWR_OFF)))
     w.emit()
     emu_board.run_to(b, w.p.t + 0.3)
-    assert not any(dv.supplied for dv in w.p.drives)  # `power motor off` is no longer a no-op: the drives are dark
+    assert all(dv.supply is Supply.DARK for dv in w.p.drives)  # `power motor off` is no longer a no-op: the drives are dark
     assert "motor power off" in str(app.status(0.0)["fault"])
     emu_board.run_to(b, w.p.t + mpwr.DWELL_S + 0.05)
     app.rx(w.p.t, wire.encode(wire.MpwrCmd(2, wire.MPWR_ON)))
     w.emit()
     emu_board.run_to(b, w.p.t + emu_world.UP_READY[1] + 0.2)
-    assert all(dv.supplied for dv in w.p.drives)
+    assert all(dv.supply is Supply.READY for dv in w.p.drives)
 
 
 def test_frames_no_powered_drive_acknowledges_are_retransmitted_then_cancelled(machine):

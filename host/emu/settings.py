@@ -33,7 +33,7 @@ class SettingsWorld(CWorld):
     def _ack_mode(self, leg: int) -> bool:
         return self.regs[leg][(0x8C, None)] != b"\x00\x00"
 
-    def _arrive(self, leg: int, d: bytes):
+    def at_drive(self, leg: int, d: bytes):
         code, dv = d[0], self.p.drives[leg]
         if code == 0x40:
             return lambda ta: dv.request(ta, self.reply(leg, b"\x40\x12\x01\x00\x09"))  # a real drive's: 40 12 01 00 09 + crc
@@ -44,24 +44,24 @@ class SettingsWorld(CWorld):
         if code in WRITES or code == 0x01:
 
             def write(ta, code=code):
-                ok = (leg, code) not in self.refuse
+                ok = (leg, code) not in self.refuse  # (what it answers; a drive still powering up, or with no supply, keeps nothing: drivelink.py TAKES)
                 if code == 0x01:
                     dv.request(ta, self.reply(leg, bytes([0x01, d[1], int(ok)])))
                     return
-                if ok:
+                if ok and dv.takes("setting"):
                     a, b = WRITES[code]
                     self.regs[leg][(code, d[1] if code == 0x96 else None)] = bytes(d[a:b])
                     self.writes[leg] += 1
                 dv.request(ta, self.reply(leg, bytes([code, 2 if code == 0x83 and ok else int(ok)])))
 
             return write
-        inner = super()._arrive(leg, d)
+        inner = super().at_drive(leg, d)
         if code != 0xF5:
             return inner
 
         def f5(ta):
             inner(ta)
-            if self._ack_mode(leg):  # "run started" and "run done" the firmware never asked for
+            if self._ack_mode(leg) and dv.takes("f5"):  # "run started" and "run done" the firmware never asked for
                 self.unsolicited[leg] += 2
                 self.reply(leg, b"\xf5\x01")(ta + 2e-4)
                 self.reply(leg, b"\xf5\x02")(ta + 5e-3)

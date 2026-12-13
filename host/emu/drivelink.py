@@ -1,10 +1,9 @@
 """A SERVO42D (hw/drive.py Drive, or a view of a bank's arrays: the MuJoCo plant's) as the firmware's CAN bus meets it: every
 command it is sent is noted, its reads are whole encoder counts (the real 0x31/0x35 quantize; the C core can only see counts),
-and it can be given the faults the real drives have shown. A fault is an attribute (the pty emulator sets them by name, host/emu/emulator.py):
+it is in one supply state (`supply`, below: what it takes in each is TAKES), and it can be given the faults the real drives have shown. A fault is an
+attribute (the pty emulator sets them by name, host/emu/emulator.py):
 
     mute      a request (read, settings) is not answered; F5 and the power frames still act: a drive whose replies stopped
-    supplied  False: its supply is off, or has not come up yet (the bench's dark start, a motor supply cut): F3, F5, F7, zero and clear change nothing
-              (hw/drive.py is a drive that has power; here none has). `fault <leg> mute off` is "a supply that came by another way": it sets it
     frozen_f5 an F5 does not move it: on, untripped, deaf to F5, reads still answered (the silent hang of bench 2026-11-25,
               recoverable only by Release + Enable)
     trip()    the stall guard fired: disabled, shaft free, 0x39 frozen, latched until 0x3D
@@ -15,16 +14,36 @@ and it can be given the faults the real drives have shown. A fault is an attribu
                taking the wrong turn at boot (the CONFIG window's error). Put on an enabled drive it is a relabel of the live count, gone at its next
                0x92 as on a real drive (else the G474, which takes its count for 0 then, drives the leg a whole turn into the linkage)
 
+The supply state goes DARK (`cut`) -> STARTING (`answers`) -> READY (`powered`), at the bench's times (host/emu/world.py motor); `fed` is READY at once.
+
 Everything else is forwarded to the drive, so code written for the drive can use a link in its place."""
 
 from __future__ import annotations
 
 import math
-
+from enum import Enum
 
 from .record import Record
 
 Q = 16384 / (2 * math.pi)  # absAxis counts per motor rad
+
+
+class Supply(Enum):
+    DARK = "dark"  # no supply, or one that came on less than UP_ANSWER ago: it acknowledges no frame and answers none
+    STARTING = "starting"  # it acknowledges and answers; its power-up has not ended
+    READY = "ready"  # its power-up has ended
+
+
+# What a drive takes in each state: the one table of it (#522). Outside it a frame is noted and changes nothing.
+#   measured (bench 2026-12-11, docs/hardware/controller-g474.md, the SERVO42D's power-up): STARTING answers 0x3A, reads its raw single-turn angle, does not
+#     take a 0x92, and an F3 0 reads back 0 until the power-up's end enables it again.
+#   ASSUMED (not measured): STARTING takes no F5, F7, 0x3D and keeps no setting, though it answers the write as if it did. That is the strict side: the
+#     firmware writes nothing before a power-up ends, and one that does must not come out right here.
+TAKES: dict[Supply, frozenset[str]] = {
+    Supply.DARK: frozenset(),
+    Supply.STARTING: frozenset({"request", "f3"}),
+    Supply.READY: frozenset({"request", "f3", "f5", "f7", "zero", "clear", "setting"}),
+}
 
 
 def qz(x: float) -> float:
@@ -35,8 +54,7 @@ class DriveLink:
     def __init__(self, leg: int, log: Record, drive):
         object.__setattr__(self, "_d", drive)
         self.leg, self.log, self.mute, self.frozen_f5 = leg, log, False, False
-        self.supplied = True  # False: no supply reaches it (world.motor, the dark start): the frames it is sent are noted and change nothing (#522)
-        self.powering = False  # between its supply coming on and its power-up's end (power_up, powered)
+        self.supply = Supply.READY
         self.count_off = 0.0  # rad: the 0x31 read's offset from the shaft that a 0x92 does not take away (turn on a drive that is off)
         self.live_off = 0.0  # rad: the same, put on an enabled drive: a 0x92 (or a restart) takes it away
 
@@ -49,13 +67,16 @@ class DriveLink:
         self.__dict__.update(d)
 
     def __setattr__(self, name, value) -> None:
-        if name in ("leg", "log", "mute", "frozen_f5", "supplied", "count_off", "live_off", "powering") or name.startswith("_"):
+        if name in ("leg", "log", "mute", "frozen_f5", "supply", "count_off", "live_off") or name.startswith("_"):
             object.__setattr__(self, name, value)
         else:
             setattr(self._d, name, value)
 
+    def takes(self, what: str) -> bool:
+        return what in TAKES[self.supply]
+
     def read_pos(self) -> float:
-        if self.powering:  # (its raw single-turn angle, whatever 0x92 it was sent: bench 12-11)
+        if self.supply is not Supply.READY:  # (its raw single-turn angle, whatever 0x92 it was sent: bench 12-11)
             return qz(self._d.read_abs())
         return qz(self._d.read_pos() + self.count_off + self.live_off)
 
@@ -64,44 +85,77 @@ class DriveLink:
 
     def f5(self, t, target, speed_rpm, acc):
         self.log.append((t, self.leg, "f5", target, speed_rpm, acc))
-        if self.supplied and not self.frozen_f5:
+        if self.takes("f5") and not self.frozen_f5:
             self._d.f5(t, target - self.count_off - self.live_off, speed_rpm, acc)  # (the target is in the count the reads are: turn)
 
     def f3(self, t, on):
         self.log.append((t, self.leg, "f3", on))
-        if self.supplied:
+        if self.takes("f3"):
             self._d.f3(t, on)
 
     def f7(self, t):
         self.log.append((t, self.leg, "f7"))
-        if self.supplied:
+        if self.takes("f7"):
             self._d.f7(t)
 
     def zero(self, t):
         self.log.append((t, self.leg, "zero"))
-        if self.supplied:
+        if self.takes("zero"):
             self.live_off = 0.0
             self._d.zero(t)
 
     def clear(self, t):
         self.log.append((t, self.leg, "clear"))
-        if self.supplied:
+        if self.takes("clear"):
             self._d.clear(t)
 
     def request(self, t, fn):
         self.log.append((t, self.leg, "request"))
-        if not self.mute:
+        if self._answering():
             self._d.request(t, fn)
+
+    def _answering(self) -> bool:
+        return not self.mute and self.takes("request")
 
     def set_stall(self, t, err, time, fn=None):
         self.log.append((t, self.leg, "set_stall", err, time))
-        if not self.mute:
-            self._d.set_stall(t, err, time, fn)
+        if self._answering():
+            if self.takes("setting"):
+                self._d.set_stall(t, err, time, fn)
+            else:
+                self._d.request(t, fn or (lambda ts: None))  # (answered, not kept)
 
     def set_silence(self, t, silence, fn=None):
         self.log.append((t, self.leg, "set_silence", silence))
-        if not self.mute:
-            self._d.set_silence(t, silence, fn)
+        if self._answering():
+            if self.takes("setting"):
+                self._d.set_silence(t, silence, fn)
+            else:
+                self._d.request(t, fn or (lambda ts: None))
+
+    # ---- the supply (host/emu/world.py motor) ----
+    def cut(self) -> None:
+        """Its supply is gone: not enabled, not tripped, no re-enable due (0x3D), and a `mute` (a drive whose replies stopped) is over: it starts anew."""
+        self.supply, self.mute = Supply.DARK, False
+        self._d.enabled = self._d.tripped = False
+        self._d.reenable_at = None
+
+    def answers(self) -> None:
+        """Its supply has been on for UP_ANSWER: it is on the bus, its power-up under way."""
+        self.supply = Supply.STARTING
+
+    def powered(self, th: float) -> None:
+        """Its power-up ends (bench 2026-12-11: 2.48 s after the supply, 1.45 s after it first said enabled): its power-up state is loaded over
+        whatever it was sent meanwhile: its count 0 where the shaft stands, enabled, holding there (an F3 0 it took before is undone), and its 0x98 off (the
+        manual's default; not kept over a supply cut: firmware/g474/core/fw_boot.c writes it every boot)."""
+        self.supply = Supply.READY
+        self.restart()
+        self._d.silence = 0.0
+        self._d.found_enabled(th)
+
+    def fed(self) -> None:
+        """A supply that came by another way (`fault <leg> mute off` on a dark drive): ready at once, disabled."""
+        self.supply = Supply.READY
 
     # ---- faults ----
     def trip(self) -> None:
@@ -112,17 +166,6 @@ class DriveLink:
 
     def lose_enable(self) -> None:
         self._d.enabled = False
-
-    def power_up(self) -> None:
-        """Its supply came on: until its power-up ends (`powered`) its 0x31 reads its raw single-turn angle and a 0x92 changes nothing it reads."""
-        self.powering = True
-
-    def powered(self, th: float) -> None:
-        """Its power-up ends (bench 2026-12-11: 2.48 s after the supply, 1.45 s after it first said enabled): its power-up state is loaded over
-        whatever it was sent meanwhile: its count 0 where the shaft stands, and enabled, holding there (an F3 0 it took before is undone)."""
-        self.powering = False
-        self.restart()
-        self._d.found_enabled(th)
 
     def restart(self) -> None:
         """The drive restarted where its shaft stands: its 0x31 reads 0 there (bench 2026-11-28: a supply cut). The shaft does not move."""

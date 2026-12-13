@@ -2,7 +2,7 @@
 one simulated G474. What it sits on is an adapter (host/emu/plants.py: a crude unit-inertia shaft under each drive, or the MuJoCo
 machine); what a drive does wrong is another (host/emu/drivelink.py: mute, frozen, trip, lose_enable, set by `fault`).
 
-A frame the firmware sends reaches its drive when its last bit is on the wire (`_arrive` is the drive's side: the commands the
+A frame the firmware sends reaches its drive when its last bit is on the wire (`at_drive` is the drive's side: the commands the
 model answers, including the follow-fault diagnosis 0x39 and 0x32); what the drive answers goes back over the same wire. `step`
 is one plant step (buses due, the firmware, the plant); `advance(t)` is the same steps with the idle ones left to the plant's own
 kernel (nothing due on a bus, no firmware wake: the firmware is event-driven, host/emu/lib.py `next_wake`)."""
@@ -19,7 +19,7 @@ from hw.can import buses
 
 from . import lib as c
 from ..link.wiremsg import POWER_STATES
-from .drivelink import Q
+from .drivelink import Q, DriveLink, Supply
 from .plants import N, CrudePlant, Plant
 from .record import Record, record
 
@@ -40,6 +40,22 @@ UP_SEED = 0x5057  # (their draws are their own stream: the reply lateness's draw
 # controller and holds the FIFO behind it; the port cancels a FIFO stuck this long (firmware/g474/include/board.h BOARD_TX_STUCK_S, hal_can_irq.c).
 TX_STUCK_S = 0.020
 TEC_PASSIVE = 128  # an unacknowledged transmitter's error counter stops here: error-passive, never bus-off (ISO 11898-1)
+
+
+def _counts(x: float) -> bytes:
+    return (round(x * Q) & 0xFFFFFFFFFFFF).to_bytes(6, "big")
+
+
+# What a drive's read answers after its code, read when it serves the request.
+READS: dict[int, Callable[[DriveLink], bytes]] = {
+    0x31: lambda dv: _counts(dv.read_pos()),
+    0x35: lambda dv: _counts(dv.read_abs()),
+    # the position error, 51200 per motor turn (frozen while tripped: Drive.read_err)
+    0x39: lambda dv: round(dv.read_err() / (2 * math.pi) * 51200).to_bytes(4, "big", signed=True),
+    0x32: lambda dv: round(dv.omega * 60 / (2 * math.pi)).to_bytes(2, "big", signed=True),  # RPM of the motor
+    0x3A: lambda dv: bytes([int(dv.enabled)]),
+    0x3E: lambda dv: bytes([int(dv.tripped)]),
+}
 
 
 @runtime_checkable
@@ -105,14 +121,14 @@ class World:
         return self.fw.motor_on() if isinstance(self.fw, SupplyPin) else None
 
     def _send(self, bus: int, ident: int, data: bytes, t: float) -> None:
-        arrive = self._arrive(self.addr.index(ident), data)
+        arrive = self.at_drive(self.addr.index(ident), data)
         if self.fw.fifo:  # a bounded TX FIFO: its frame leaves it when the last bit is on the wire and acknowledged (the port reports it)
             arrive = self._on_wire(bus, ident, data, arrive)
         self.buses[bus].send(t, ident, data, arrive)
 
     def _acked(self, bus: int) -> bool:
         """A drive on `bus` has its supply: its controller acknowledges every frame, whoever it is addressed to."""
-        return any(self.p.drives[leg].supplied for leg in range(N) if (self.addr[leg] - 1) // 3 == bus)
+        return any(self.p.drives[leg].supply is not Supply.DARK for leg in range(N) if (self.addr[leg] - 1) // 3 == bus)
 
     def _set_tec(self, bus: int, tec: int) -> None:
         self.tec[bus] = tec
@@ -169,12 +185,9 @@ class World:
 
         return served
 
-    def _arrive(self, leg: int, d: bytes):
+    def at_drive(self, leg: int, d: bytes):
         dv = self.p.drives[leg]
         code = d[0]
-
-        def counts(x: float) -> bytes:
-            return (round(x * Q) & 0xFFFFFFFFFFFF).to_bytes(6, "big")
 
         def fn(ta: float) -> None:
             if code == 0xF5:
@@ -188,16 +201,8 @@ class World:
                 dv.zero(ta)
             elif code == 0x3D:
                 dv.clear(ta)
-            elif code == 0x31:
-                dv.request(ta, self.reply(leg, lambda: bytes([0x31]) + counts(dv.read_pos())))
-            elif code == 0x35:
-                dv.request(ta, self.reply(leg, lambda: bytes([0x35]) + counts(dv.read_abs())))
-            elif code == 0x39:  # the position error, 51200 per turn of the motor (frozen while tripped: Drive.read_err)
-                dv.request(ta, self.reply(leg, lambda: bytes([0x39]) + round(dv.read_err() / (2 * math.pi) * 51200).to_bytes(4, "big", signed=True)))
-            elif code == 0x32:  # the speed, RPM of the motor
-                dv.request(ta, self.reply(leg, lambda: bytes([0x32]) + round(dv.omega * 60 / (2 * math.pi)).to_bytes(2, "big", signed=True)))
-            elif code in (0x3A, 0x3E):
-                dv.request(ta, self.reply(leg, lambda: bytes([code, int(dv.enabled if code == 0x3A else dv.tripped)])))
+            elif code in READS:
+                dv.request(ta, self.reply(leg, lambda: bytes([code]) + READS[code](dv)))
             elif code == 0x00 and d[1] == 0x9D:
 
                 def cfg():
@@ -223,8 +228,8 @@ class World:
         dv = self.p.drives[leg]
         if kind in FAULTS:
             setattr(dv, kind, on)
-            if kind == "mute" and not on:
-                dv.supplied = True  # (a drive that answers again has its supply: one that came by another way, as the dark start's tests bring it)
+            if kind == "mute" and not on and dv.supply is Supply.DARK:
+                dv.fed()  # (a drive that answers again has its supply: one that came by another way, as the dark start's tests bring it)
         elif kind in ("trip", "lose_enable", "restart"):
             getattr(dv, kind)()
         elif kind == "turn":
@@ -244,19 +249,17 @@ class World:
     def motor(self, on: bool) -> None:
         """The motor supply switched: the firmware's pin changed (`emit`). Off: every drive is unpowered, not enabled, its reads unanswered. On: each
         powers up as a SERVO42D does (UP_ANSWER, UP_ENABLE, UP_GAP: the bench of 12-11), each drive at its own times: silent, then answering, then
-        saying enabled, and at its power-up's end in its power-up state (DriveLink.power_up, powered) whatever it was sent before. A supply switched
+        saying enabled, and at its power-up's end in its power-up state (DriveLink.cut, answers, powered) whatever it was sent before. A supply switched
         off again meanwhile ends the power-ups under way."""
         self._supply += 1
         gen = self._supply
         for dv in self.p.drives:
-            dv.lose_enable()
-            dv.mute, dv.supplied = True, False  # (no supply reaches it until it answers: UP_ANSWER)
+            dv.cut()
             if not on:
                 continue
-            dv.power_up()
             t = self.p.t
             t_enabled = t + self._up.uniform(*UP_ENABLE)
-            dv._at(t + self._up.uniform(*UP_ANSWER), lambda th, dv=dv: gen == self._supply and (setattr(dv, "mute", False), setattr(dv, "supplied", True)))
+            dv._at(t + self._up.uniform(*UP_ANSWER), lambda th, dv=dv: gen == self._supply and dv.answers())
             dv._at(t_enabled, lambda th, dv=dv: gen == self._supply and dv.found_enabled(th))
             dv._at(t_enabled + self._up.uniform(*UP_GAP), lambda th, dv=dv: gen == self._supply and dv.powered(th))
 
