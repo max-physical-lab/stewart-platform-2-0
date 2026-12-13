@@ -76,6 +76,7 @@ class VisionStream:
         # order, once it is judged: {seq, mono, t_exp (monotonic s), ids, px (raw, as camd gave them), pose (the judged plate pose, mm and deg; None: not
         # placed or a poor fit), rms_px}. The one place the hub reads camd's detections: a recording takes them here, never from a reader of its own (#423)
         self.counts = {"detections": 0, "rows": 0, "gap": 0, "few": 0, "no_reads": 0, "dropped": 0, "errors": 0, "restarts": 0}
+        self.sighting: dict | None = None  # {mono, corners}: the latest detection's (None until the camera has made one)
         self._worker = worker  # the judge child: its owner (VisionCal, or the session through realbuild) closes it, never this stream
         self._pending: deque[tuple[dict, Future | None]] = deque()  # (meta, the judge's future; None: already known not judged)
         self._samples: deque[tuple[float, np.ndarray]] = deque(maxlen=SAMPLES)  # (arrival, the camera's crank angles, rad) of the ok rows
@@ -152,6 +153,7 @@ class VisionStream:
         return head
 
     def submit(self, d: dict) -> None:
+        self.sighting = {"mono": d["mono"], "corners": len(d["ids"])}  # the latest detection, judged or not: what `cal status` reads as board in view
         t_exp = d["mono"] - self.tau
         q, v = self.reads.at([t_exp])
         meta = {

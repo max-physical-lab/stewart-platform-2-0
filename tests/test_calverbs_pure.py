@@ -23,7 +23,7 @@ cal_file = calfixtures.cal_file  # the shared calibration-file fixture (tests/ca
 def live_in(state: str, out: list, cal=None):
     """A live for the verbs: the session's machine in `state`, and `cal` (the calibration the session holds: restore adopts into it)."""
     machine = SimpleNamespace(status=lambda: SimpleNamespace(state=state))
-    live = SimpleNamespace(spec=SimpleNamespace(kind="real"), session=session_stub(machine=machine, calib=cal), _out=out.append, crank=None)
+    live = SimpleNamespace(spec=SimpleNamespace(kind="real"), session=session_stub(machine=machine, calib=cal), _out=out.append, crank=None, vision=None)
     live.stops = stops_for(live)  # the Stop admission the restore's commit reads (a real one, as RealLive builds it)
     live.admitted_epoch = lambda: live.stops.epoch
     return live

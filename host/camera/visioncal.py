@@ -45,6 +45,7 @@ from host.base.stopthread import join as join_thread
 from host.camera.visiontrim import VisionTrim
 from host.camera.visionwork import applied_geom, judge_worker
 from host.base.worker import Worker
+from host.cal.stills import MIN_IDS
 from host.cal.visionlimits import LIMIT, TRUST_PX
 from host.rules.applied import TAU_NOMINAL, latency_of
 
@@ -423,3 +424,23 @@ def verb(live, msg: dict) -> dict:
         vc.measure_tau()
     since = msg.get("since")
     return vc.snapshot(None if since is None else float(since))
+
+
+BOARD_FRESH_S = 2.0  # s: a latest detection older than this does not say the board is in view now
+
+
+def board_view(live) -> dict:
+    """cal.status's `board`: whether the camera sees the board now, read off the vision stream's latest detection (read-only: no lease, no
+    camera opened; the stream runs from the hub's start). `in_view` is None when no detection has come, and `why` says so."""
+    st = live.vision.stream if live.vision is not None else None
+    last = None if st is None else st.sighting
+    if last is None:
+        return {"in_view": None, "corners": None, "need": MIN_IDS, "age_s": None, "why": "the camera has made no detection (no camera, or not streaming)"}
+    age = time.monotonic() - last["mono"]
+    return {
+        "in_view": last["corners"] >= MIN_IDS and age <= BOARD_FRESH_S,
+        "corners": last["corners"],
+        "need": MIN_IDS,
+        "age_s": round(age, 2),
+        "why": None if age <= BOARD_FRESH_S else f"the last detection is {age:.1f} s old",
+    }

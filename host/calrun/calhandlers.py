@@ -32,8 +32,15 @@ def read(live, page, msg: dict) -> None:
     else:
         out = calreads.read(msg, kind=None if live.spec is None else live.spec.kind)
         if isinstance(out, dict) and msg.get("action") == "status":  # (what the drives are booted with: a trial is not in the file)
+            from host.camera import visioncal  # lazy: the camera's module (the board's sighting, read-only)
+
             s = live.crank.s if live.crank is not None else live.session
-            out = {**out, "current_live_ma": list(s.calib.current_ma), **calreads.applied_view(out["rev"], s.applied.rev)}
+            out = {
+                **out,
+                "current_live_ma": list(s.calib.current_ma),
+                **calreads.applied_view(out["rev"], s.applied.rev),
+                "board": visioncal.board_view(live),  # (whether the camera sees the board now: read-only, no lease)
+            }
         calreads.answer(live, page, msg, out)
 
 
