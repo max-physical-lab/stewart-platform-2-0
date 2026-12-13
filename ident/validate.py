@@ -187,16 +187,19 @@ def main() -> None:
     ap.add_argument("--out", type=Path, default=paths.out_dir("validate"))
     ap.add_argument("--store", type=Path, default=None, help="the calibration store: the verdict goes into its validate section (calrun.step.run)")
     a = ap.parse_args()
+    perturb = {k: float(v) for k, v in (x.split("=") for x in a.perturb)}
+    if unknown := sorted(set(perturb) - {"kp", "kv", "j0", "td"}):  # (refit_world reads no other: a typo would run unperturbed, #988)
+        ap.error(f"--perturb: no such parameter {unknown} (kp, kv, j0, td)")
     ik = _env()[1]
     with procpool.pool(workers()) as pool:
         kept = a.reuse and (a.out / "machine" / "servo.npz").exists()
         real = Dossier(a.real) if a.real else Dossier(a.out / "machine") if kept else record(hidden(a.case), a.out / "machine", pool, ik)
         est = analyse(real)
         print("estimates:", json.dumps({k: round(v, 6) for k, v in est.items()}))
-        sim = record(refit_world(est, {k: float(v) for k, v in (x.split("=") for x in a.perturb)}), a.out / "sim", pool, ik, calibrated=False)
+        sim = record(refit_world(est, perturb), a.out / "sim", pool, ik, calibrated=False)
     from .sim import tap_trace  # lazy: defers coal/mujoco/numba/scipy
 
-    trace = tap_trace(refit_world(est, {k: float(v) for k, v in (x.split("=") for x in a.perturb)}), **HOLDOUT)
+    trace = tap_trace(refit_world(est, perturb), **HOLDOUT)
     rep, ok = report(measure(sim, est["td_fit"], est["tau"], trace), measure(real, est["td_fit"], est["tau"], trace))
     durable.replace_file(a.out / "report.json", json.dumps({"estimates": est, "compare": rep, "ok": ok}, default=float, indent=1).encode())
     print(show(rep))

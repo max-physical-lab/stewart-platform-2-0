@@ -8,7 +8,7 @@ import pytest
 
 from hw.params import drive
 from hw.servo import load
-from ident import sim, suite
+from ident import sim, suite, validate
 from host.sense.marker import MARKS
 
 
@@ -49,3 +49,9 @@ def test_balance_metrics_read_a_log():
     m = suite.balance_metrics(log)
     assert m["max_r"] == pytest.approx(20.0) and 0.3 < m["settle"] < 0.6 and m["final_rms"] < 0.1
     assert json.dumps(suite.compare(m, m))  # serialisable verdicts
+
+
+def test_a_perturbation_of_no_parameter_is_refused(monkeypatch):
+    monkeypatch.setattr("sys.argv", ["validate", "--selftest", "--perturb", "J0=1.3"])
+    with pytest.raises(SystemExit):
+        validate.main()
