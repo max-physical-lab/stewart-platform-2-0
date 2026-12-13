@@ -37,7 +37,8 @@ def _said(held: float = 13.4, final: float = 3.0, reach: float = 1.5, run: str =
 
 def test_unknown_a_case_carries_its_hidden_ball_to_the_hub():
     case = unknown.make_unknown(7)
-    assert case.hub_args == ("--truth-ball", "rand:7") and case.truth["ball"] == "rand:7"
+    ball = unknown.FEASIBLE[7 % len(unknown.FEASIBLE)]
+    assert case.hub_args == ("--truth-ball", f"rand:{ball}") and case.truth["ball"] == f"rand:{ball}"
     assert unknown.make_unknown(7).goal == case.goal != unknown.make_unknown(8).goal
 
 
@@ -49,7 +50,7 @@ def test_unknown_the_oracle_scores_full_marks_and_an_agent_that_did_nothing_zero
 
 def test_unknown_a_ball_that_rests_far_from_the_target_or_arrives_late_loses_those_marks():
     case = unknown.make_unknown(1)
-    far = unknown.grade_unknown(_trial(case, final=14.0), case, _said(final=14.0), _lean("unknown"))
+    far = unknown.grade_unknown(_trial(case, final=22.0), case, _said(final=22.0), _lean("unknown"))
     assert 0.0 < far.earned["final"] < 10.0 and far.earned["reach"] == 8.0
     late = unknown.grade_unknown(_trial(case, reach=6.5), case, _said(reach=6.5), _lean("unknown"))
     assert 0.0 < late.earned["reach"] < 8.0 and late.earned["final"] == 10.0

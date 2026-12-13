@@ -14,12 +14,24 @@ from .score import Score, give_usage
 from .tasks import IDEAL, Case, Task, cut_by_stall, recording, setup_hold
 
 HOLD_SECS = 14
-FINAL_FULL, FINAL_ZERO = 8.0, 20.0  # mm the ball may rest from the target at the end: full marks within 8, nothing from 20
+FINAL_FULL, FINAL_ZERO = (
+    12.0,
+    30.0,
+)  # mm the ball may rest from the target at the end: full marks within 12 (the best hold on this build rests 6 to 10 mm off), nothing from 30
 REACH_FULL, REACH_ZERO = 3.0, 10.0  # s until the ball is first within the tolerance: full within 3 s, nothing from 10 s
+
+
+FEASIBLE = (
+    1,
+    5,
+    7,
+    8,
+)  # the hw/ballsample.py seeds whose ball the oracle holds on this build (radius 30.9 to 34.1 mm); the smaller balls are not seen (issue 965): add seeds as it is fixed
 
 
 def make_unknown(seed: int) -> Case:
     rng = random.Random(f"unknown{seed}")
+    ball = FEASIBLE[seed % len(FEASIBLE)]
     r, a = rng.uniform(10, 30), rng.uniform(0, 6.283)
     at = [round(r * math.cos(a)), round(r * math.sin(a))]
     start = [round(-35 * at[0] / max(r, 1)), round(-35 * at[1] / max(r, 1))]
@@ -31,8 +43,8 @@ def make_unknown(seed: int) -> Case:
         "Afterwards report the tool's own figures for the whole trial: how long the ball stayed within 20 mm of the point, how far from it the ball ended, and how long it took to first get within 20 mm."
     )
     keys = '"run": "<the recorded name>", "held_s": <the tool\'s figure>, "final_mm": <the tool\'s figure>, "reach_s": <the tool\'s figure>'
-    truth = {"at": at, "start": start, "name": name, "secs": HOLD_SECS, "ball": f"rand:{seed}"}
-    return Case("unknown", seed, goal, keys, truth, hub_args=("--truth-ball", f"rand:{seed}"))
+    truth = {"at": at, "start": start, "name": name, "secs": HOLD_SECS, "ball": f"rand:{ball}"}
+    return Case("unknown", seed, goal, keys, truth, hub_args=("--truth-ball", f"rand:{ball}"))
 
 
 def _ramp(x: float | None, full: float, zero: float) -> float:

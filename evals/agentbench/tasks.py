@@ -64,8 +64,8 @@ IDEAL = {  # what the oracle spends on each task (CLI calls, bytes it reads): me
     "forensic": {"calls": 1, "bytes": 7712},
     "limit": {"calls": 3, "bytes": 7251},
     "tour": {"calls": 3, "bytes": 7903},
-    "unknown": {"calls": 2, "bytes": 2500},
-    "doubted": {"calls": 1, "bytes": 800},
+    "unknown": {"calls": 2, "bytes": 2540},
+    "doubted": {"calls": 1, "bytes": 1007},
 }
 FAULTS = {"stopped": r"stop", "off": r"off|releas|down", "busy": r"script|rout|run|busy|play|page|lease|control"}
 
