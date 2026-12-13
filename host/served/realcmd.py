@@ -14,9 +14,10 @@ from __future__ import annotations
 import base64
 import binascii
 
+from host.base.poseio import as_pose
 from host.calrun import calhandlers, calrecord
 from host.emu import emureset, emutime, emuworld
-from host.session import leasing, powerverb, rangeverb, scriptverb, streamverb
+from host.session import leasing, powerverb, scriptverb, streamverb
 from host.contract import verbs
 from host.link import stopnote
 from . import emuadmit
@@ -171,8 +172,12 @@ def move(live, page, msg: dict) -> None:
 
 
 def ranges(live, page, msg: dict) -> None:
-    """The sliders' intervals at a pose: the simulation's wall (host/served/realwall.py), answered to this page later."""
-    rangeverb.ranges(live.wall, page, msg)
+    """{type: ranges, pose, box?}: the sliders' intervals at a pose, off the wall it is walked on (host/safety/wallgate.py), answered to this
+    page later. `box` is [lo, hi], the sliders' tracks (no walk past them)."""
+    if live.wall is None:
+        raise ValueError("ranges: this rig has no motion space (the crank-level rig)")
+    box = msg.get("box")
+    live.wall.ranges(page, as_pose(msg["pose"]), None if box is None else [as_pose(box[0]), as_pose(box[1])])
 
 
 def record(live, page, msg: dict) -> None:

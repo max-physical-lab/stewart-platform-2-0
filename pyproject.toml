@@ -335,7 +335,6 @@ source_modules = [
     "host.calrun.calwrites",
     "host.calrun.calreads",
     "host.calrun.calhandlers",
-    "host.session.rangeverb",
     "host.machine.realdiag",
     "host.machine.absent",
     "host.served.relink",

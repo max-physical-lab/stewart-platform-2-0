@@ -2,11 +2,7 @@
 
 from __future__ import annotations
 
-import argparse
-import json
 from typing import Any
-
-from host.tools.routetable import ROUTES
 
 from .api import Client
 from .digest import ball_speed
@@ -23,11 +19,6 @@ QUICK = frozenset(
 WAIT_STATES = ("on", "off", "stopped", "fault", "ball_at_rest")  # what `wait` takes: the power states, and the ball's rest (Client.wait)
 
 
-def route_usage() -> list[str]:
-    """The usage lines of the commands that are HTTP routes, not hub verbs (`runs get NAME`, `runs frames ...`: host/tools/routetable.py)."""
-    return [r.cli for r in ROUTES if r.cli]
-
-
 def wait_late(c: Client, state: str, timeout: float) -> str:
     """Why `wait STATE` timed out, in what the last frame says (the machine's own clock runs slower than wall time under load, so it is only one of the causes)."""
     f = c.frame()
@@ -35,18 +26,6 @@ def wait_late(c: Client, state: str, timeout: float) -> str:
     what = f"the ball was still moving ({speed:.1f} mm/s)" if speed is not None else f"not {state}"
     return f"{what} after {timeout:g} s of wall clock (state.t runs at the machine's own pace, slower than wall time under load; it stands still while the world is paused)"
 
-
-BUILTIN_USAGE = (
-    "status",
-    "watch [SECS]",
-    "wait on|off|stopped|fault|ball_at_rest",
-    "frame",
-    "hello",
-    "verbs [--full]",
-)  # (the commands that are not hub verbs: cli.py parser)
-
-
-STATUS_HELP = "the machine as an agent needs it: t (the machine's own clock, s; slower than wall time under load), power and its way back, mode, pose [x y z mm, roll pitch yaw deg], driver (the lease holder's session number, null = nobody), lease (only while another page holds it: who it is, what it runs and the way past it), drives (only when they differ: one per leg 0-5), what is under way"
 
 NO_END = "unknown: the recording holds no end (cut off, or older than the field)"
 
@@ -78,34 +57,6 @@ def ask(c: Client, msg: dict, timeout: float) -> object:
             "note": "no routine is saved here: `routines compile GEN --params '{}'` (GEN: see its --help) answers an id, `routines save NAME --compiled ID` keeps it, `run --routine NAME` plays it",
         }
     return got
-
-
-def _parameter(p: dict) -> str:
-    """One line of a generator's parameter (host/routines/schema.py describe): key, what it takes, its default."""
-    default = json.dumps(p["default"], separators=(",", ":"))
-    if p["kind"] == "table":
-        takes = f"rows of {{{', '.join(_parameter(c) for c in p['columns'])}}} (JSON only)"
-    elif p["kind"] == "enum":
-        takes = "|".join(p["choices"])
-    else:
-        takes = f"{p['lo']:g}..{p['hi']:g}" + (f" {p['unit']}" if p["unit"] else "") + (" (one, or six)" if p["kind"] == "vec6" else "")
-    return f"{p['key']}={default} [{takes}]"
-
-
-def generators_help() -> str:
-    """Every generator and its parameters with their limits and defaults, from the one catalogue (host/routines/generators)."""
-    from host.routines.generators import catalogue  # lazy: scipy, ~2 s, only when this help is asked
-
-    lines = ["generators (GEN), each parameter as key=default [what it takes]:"]
-    for g in catalogue():
-        lines += [f"  {g['name']}: {g['doc']}", *(f"    {_parameter(p)}" for p in g["params"])]
-    return "\n".join(lines)
-
-
-def help_with_generators(sp: argparse.ArgumentParser) -> None:
-    """`routines compile --help` ends with `generators_help`."""
-    usage = sp.format_help
-    sp.format_help = lambda: f"{usage()}\n{generators_help()}\n"
 
 
 RUN_NOTE = (

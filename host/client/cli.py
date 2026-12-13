@@ -30,10 +30,11 @@ from host.tools.routetable import ROUTES, Route
 import host.client.envelope as envelope  # (the module itself: `from host.client import` would make the package and this module import each other)
 from .argtypes import TYPES, JsonOrPairs, bounded, json_file, blob_file, params
 from .api import Client, Refused
-from .asks import BUILTIN_USAGE, STATUS_HELP, wait_late, WAIT_STATES, route_usage, ask, help_with_generators, readiness_power, run_brief
+from .asks import wait_late, WAIT_STATES, ask, readiness_power, run_brief
 from host.base import tracking
 from .digest import digest
 from .envelope import Fail
+from .help import STATUS_HELP, help_with_generators, usage_lines
 from .trials import DISTURB_MIN, claim_for, run_script, run_trial, timed_trial
 
 
@@ -359,9 +360,8 @@ def _builtin(c: Client, ns: argparse.Namespace) -> object:
     elif ns.cmd == "frame":
         print(json.dumps(c.frame()))
     elif ns.cmd == "verbs":
-        kind = kind_of(c.hello())[0]
-        rows = c.hello().get("verbs") or verbs.hello_verbs(kind, verbs.rig_of_hello(c.hello()))
-        print(json.dumps(rows if ns.full else [*(r["cli"] for r in rows if r.get("cli")), *route_usage(), *BUILTIN_USAGE], indent=1))
+        rows = c.hello().get("verbs") or verbs.hello_verbs(kind_of(c.hello())[0], verbs.rig_of_hello(c.hello()))
+        print(json.dumps(rows if ns.full else usage_lines(rows), indent=1))
     elif ns.cmd == "watch":
         end = time.monotonic() + ns.secs
         while time.monotonic() < end:
