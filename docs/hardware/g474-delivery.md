@@ -111,7 +111,7 @@ q̇(h) = d12 + c·(2h − t1 − t2)
 |---|---|
 | **TIM2**（32 bit，170 MHz 或預除到 10 MHz） | 唯一時基：USB 到達戳、所有排程比較值、樣本。10 MHz 時 0.1 µs、溢位 429 s（用差值運算，不怕溢位） |
 | TIM2 CCR1 | 下一個送出事件（6 顆的 send_at、計時器、等回覆的釋放取最早者）：比較中斷 = 派送 ISR |
-| TIM2 CCR2 | 800 Hz 計時器（未鎖定的驅動器、USB 狀態回報、IDLE/SETTLED 檔位）：每次 +1250 µs |
+| TIM2 CCR2 | 800 Hz 計時器（未鎖定的驅動器、USB 狀態回報）：每次 +1250 µs |
 | TIM3 | FDCAN 外部時間戳來源（`TSCC.TSS = 10`），與 TIM2 同源同頻、同時啟動。時間戳只有 16 bit（10 MHz 下 6.55 ms 溢位）：在 RX ISR 裡展開成 TIM2 時間，t = TIM2.CNT − ((TIM3.CNT − ts) mod 2¹⁶)（ISR 延遲 ≪ 6.55 ms）；⚠️ 確認 G474 的 FDCAN 外部時間戳確實接 TIM3、在 SOF 擷取（B6）|
 
 ### 4.2 FDCAN 設定（在 controller-g474.md §4 之上）

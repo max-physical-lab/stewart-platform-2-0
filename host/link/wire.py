@@ -81,8 +81,8 @@ Up (G474 -> PC), one STATUS every F5 timer tick (800 Hz) whether or not the PC t
                did when each earlier tail came: host and firmware are shipped together.
   0x86 MPWRST  seq u16 (of the MPWR), on u8, ms u32 (since it last changed), dwell_ms u16 (the off-dwell left). HEALTH carries the same fields as a tail after the
                fan's (on, ms, dwell_ms; no seq); a firmware without the motor supply sends neither (mpwr: None). Wire rev 3: then host/link/wireamb.py.
-STATUS is a FIXED 800 Hz in every state and every scheduling tier (controller-g474.md §5: the ACTIVE/SETTLED/IDLE
-tiers govern only the CAN F5 traffic to the motors): the host reads 50 ms (40 reports) of STATUS silence as a lost link.
+STATUS is a FIXED 800 Hz in every state (controller-g474.md §5; the CAN side has no rate tiers): the host reads
+50 ms (40 reports) of STATUS silence as a lost link.
 The PC's silence is the G474's to watch: no valid frame from the PC for 250 ms while `on` -> fault, the drives hold.
 Times are integer microseconds (int64: the G474's TIM2 extended in software, the host's monotonic clock);
 NONE_US stands for "none yet" (Status NaN). Angles are float32 (NaN: the drive is not read yet).
