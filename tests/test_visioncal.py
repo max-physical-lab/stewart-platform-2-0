@@ -208,6 +208,11 @@ def test_a_measured_offset_is_kept_in_the_store_and_read_by_the_next_hub(tmp_pat
     assert Applied.load(store).tau == 0.0412  # (the sensor's stamp lag and the vision's offset read the same store)
 
 
+def _opened_tau(store, tmp_path):
+    """The τ a hub opening on this store starts with."""
+    return VisionCal(_live(), {}, store_path=str(store), log_dir=tmp_path).tau
+
+
 def _seed_camera(store, cam: dict) -> None:
     """The file with a `camera` section as an earlier step or an earlier hub left it (no calibration actor may write another's section)."""
     doc = json.loads(store.read_text())
@@ -238,7 +243,7 @@ def test_measuring_the_latency_keeps_the_camera_steps_values_and_both_readers_ag
         vc.stop()
     doc = CalStore(store).read()
     assert doc["camera"] == cam  # (the camera step's own section stands)
-    assert visioncal._stored_tau(str(store)) == (0.0412, 0.0008) and Applied.load(store).tau == 0.0412
+    assert _opened_tau(store, tmp_path) == (0.0412, 0.0008) and Applied.load(store).tau == 0.0412
 
 
 def test_a_store_from_before_keeps_its_vision_tau_and_moves_it_to_latency_at_the_next_measurement(tmp_path, store, monkeypatch):
@@ -246,7 +251,7 @@ def test_a_store_from_before_keeps_its_vision_tau_and_moves_it_to_latency_at_the
 
     old = {"tau_s": 0.031, "tau_sd_s": 0.0005, "at": 1.0, "rows": 90, "rms_rad": 0.1, "excitation_rad_s": 0.4, "delta": [0.0] * 9}
     _seed_camera(store, old)
-    assert visioncal._stored_tau(str(store)) == (0.031, 0.0005) and Applied.load(store).tau == 0.031  # (read as the same latency)
+    assert _opened_tau(store, tmp_path) == (0.031, 0.0005) and Applied.load(store).tau == 0.031  # (read as the same latency)
 
     class Measured(FakeStream):
         def estimate_tau(self):
@@ -261,7 +266,7 @@ def test_a_store_from_before_keeps_its_vision_tau_and_moves_it_to_latency_at_the
         vc.stop()
     doc = CalStore(store).read()
     assert doc["camera"] == {"delta": [0.0] * 9} and doc["latency"]["tau_use"] == 0.0412
-    assert visioncal._stored_tau(str(store)) == (0.0412, 0.0008)
+    assert _opened_tau(store, tmp_path) == (0.0412, 0.0008)
 
 
 class _CountingJudge(Judge):
