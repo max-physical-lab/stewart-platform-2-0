@@ -81,7 +81,7 @@ ROUTES: tuple[Route, ...] = (
     Route(
         "/api/runs/{name}/frames",
         ("GET",),
-        cli="runs frames NAME [--t T] [--t0 A] [--t1 B] [--full] [--out F]",
+        cli="runs frames NAME [--t T] [--t0 A] [--t1 B] [--full|--no-full] [--out F]",
         args=args("name:str@ t?:num t0?:num t1?:num full?:bool out?:str"),
         query=("t", "t0", "t1"),
         mount="runsframes",
