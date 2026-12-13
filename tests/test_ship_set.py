@@ -4,7 +4,10 @@ nothing. The remote side is a shim of ssh that runs the command under another HO
 import json
 import os
 import subprocess
+import tomllib
 from pathlib import Path
+
+import pytest
 
 from tests.deploy_harness import DEPLOY, ROOT, shims
 
@@ -92,3 +95,17 @@ def test_the_deploy_build_task_builds_on_oscar_and_ships():
     """The declaration: the build needs a Mac (any: Linux meshes differ, jobdesk picks one with room) and runs the shipping build, sized for its measured peak."""
     block = (ROOT / ".jobdesk.toml").read_text().split("[task.deploy-build]")[1].split("\n[")[0]
     assert 'needs = ["darwin"]' in block and "gb = 3 " in block and "deploy/build-assets.sh --ship" in block and os.path.exists(ROOT / "deploy/ship-set.sh")
+
+
+DECLARED = tomllib.loads((ROOT / ".jobdesk.toml").read_text())["task"]["deploy-build"]
+
+
+@pytest.mark.parametrize(
+    ("half_gb", "workers", "refused"),
+    [(2 * DECLARED["gb"], DECLARED["cpu"], False), (4, 2, False), (3, 2, True), (8, 1, True)],
+)
+def test_build_assets_is_refused_only_where_it_would_build_with_one_process(half_gb, workers, refused):
+    """The declared deploy-build size passes; no sha is given, so a run that passes the check stops at the usage line."""
+    env = os.environ | {"SP2_LANE_HELD": str(half_gb), "SP2_WORKERS": str(workers)}
+    r = subprocess.run(["sh", "deploy/deploy-felix.sh", "--prepare-only", "", "--build-assets"], cwd=ROOT, env=env, capture_output=True, text=True)
+    assert r.returncode == 64 and ("with one process" in r.stderr) == refused and ("usage:" in r.stderr) != refused, r.stderr

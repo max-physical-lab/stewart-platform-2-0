@@ -6,10 +6,11 @@
 # The build is not the prepare's: deploy/build-assets.sh makes the set under no deploy lock, then the prepare takes it from the cache (#830).
 if [ "${1:-}" = --build-assets ]; then ref=${2:-}; shift $(($# < 2 ? $# : 2)); set -- --prepare-only "$ref" --build-assets "$@"; fi
 # The asset build runs inside this job's grant (tools/lane.sh: processes = what the job holds / 1 GB). A job sized for a plain prepare (0.6 GB)
-# ran the whole build with one process, space alone over 55 min (12-13): refused, with the command that sizes it.
+# ran the whole build with one process, space alone over 55 min (12-13): refused exactly there (under 4 half-GB, or one core: the lane
+# then fits one process, #900), with the command that sizes it as .jobdesk.toml's deploy-build does.
 case " $* " in *" --build-assets "*)
-  if [ -n "${SP2_LANE_HELD:-}" ] && [ "$SP2_LANE_HELD" -lt 8 ]; then
-    echo "deploy: --build-assets in a job that holds $SP2_LANE_HELD half-GB would build with one process. The products are built on a Mac with room and shipped to felix's cache by \`jobdesk deploy-build <sha>\`, then \`jobdesk deploy-prepare <sha>\` takes them (#836); this form builds on felix itself, the last resort: jobdesk run -c 4 -m 4" >&2
+  if { [ -n "${SP2_LANE_HELD:-}" ] && [ "$SP2_LANE_HELD" -lt 4 ]; } || [ "${SP2_WORKERS:-2}" -lt 2 ]; then
+    echo "deploy: --build-assets in a job that holds ${SP2_LANE_HELD:-no} half-GB and ${SP2_WORKERS:-2} processes would build with one process. The products are built on a Mac with room and shipped to felix's cache by \`jobdesk deploy-build <sha>\`, then \`jobdesk deploy-prepare <sha>\` takes them (#836); this form builds on felix itself, the last resort: jobdesk run -c 2 -m 3" >&2
     exit 64
   fi ;;
 esac
