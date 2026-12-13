@@ -102,6 +102,12 @@ def test_stop_and_stop_script_never_claim(fake):
     assert [f.sent for f in fake.made] == [[{"type": "power", "action": "stop"}], [{"type": "stopScript"}], [{"type": "mode", "mode": "idle"}]]
 
 
+def test_power_motor_prints_the_supply_state_the_hub_answers(fake, capsys):
+    cli.main(["power", "motor", "ask"])
+    assert json.loads(capsys.readouterr().out)["result"] == {"asked": "power"}
+    assert fake.made[-1].sent == [{"type": "power", "action": "motor", "state": "ask"}] and fake.made[-1].claims == 1
+
+
 def test_hubs_and_usage_errors(fake):
     assert cli.hub_url("emu:8799") == "http://127.0.0.1:8799" and cli.hub_url("http://h:1") == "http://h:1"
     assert cli.hub_url("sim").endswith(":8730") and cli.hub_url("real").endswith(":8731")

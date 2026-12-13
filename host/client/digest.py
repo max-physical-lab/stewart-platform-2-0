@@ -119,6 +119,8 @@ def digest(frame: dict, home: list | None = None) -> dict:
         out["home"] = [round(float(x), POSE_DIGITS) for x in home]
     if len(set(drives)) > 1:  # (six alike say nothing the state does not)
         out["drives"] = drives
+    if p.get("motor") is not None:  # (the drives' supply switch as the G474 last said it; absent: a firmware without one)
+        out["motor"] = p["motor"]
     out["fault"] = p["fault"]
     out["next"] = list(p.get("next", []))  # the power verbs that take now, in the order back to `on` (host/safety/powerrules.py next_steps)
     if p.get("waiting"):

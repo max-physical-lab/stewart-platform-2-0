@@ -45,6 +45,12 @@ def test_a_digest_says_what_is_wrong_and_the_way_back():
     assert not {"move", "script", "lost", "held", "cancelled"} & d.keys()  # (a quiet machine is a short line)
 
 
+def test_a_digest_says_how_the_motor_supply_stands_where_the_board_has_a_switch():
+    power = _frame()["host"]["power"]
+    assert digest(_frame(power={**power, "motor": "off"}))["motor"] == "off"
+    assert "motor" not in digest(_frame(power={**power, "motor": None})) and "motor" not in digest(_frame())
+
+
 def test_a_digest_names_the_home_its_pose_is_read_against_when_hello_gives_one():
     assert "home" not in digest(_frame())  # (no hello, no reference: nothing is said)
     assert digest(_frame(), home_pose().tolist())["home"] == [round(float(x), 3) for x in home_pose()]  # (the built home, from the space, not copied)

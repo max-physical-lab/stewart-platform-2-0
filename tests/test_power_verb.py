@@ -6,6 +6,8 @@ from types import SimpleNamespace
 
 import pytest
 
+from host.link import wire
+from host.served import realcmd
 from host.session import powerverb
 from tests.livestub import live_stub, session_stub, stops_for
 
@@ -58,11 +60,16 @@ def test_recover_is_the_crank_rigs_ladder_and_refused_elsewhere(monkeypatch):
     assert live.crank.note == "recover begun"
 
 
-def motor_live(*, drives, supply, mode="idle"):
+def motor_live(*, drives, supply, mode="idle", **fields):
     sent = []
-    machine = SimpleNamespace(motor_power=lambda level: sent.append(level), motor_supply=lambda: supply)
+
+    def motor_power(level):
+        sent.append(level)
+        return wire.MpwrState(on=level == powerverb.mpwr.LEVEL["on"], ms=40, dwell_ms=900)
+
+    machine = SimpleNamespace(motor_power=motor_power, motor_supply=lambda: supply)
     session = session_stub(machine=machine, mode=mode, status=lambda: SimpleNamespace(drives=drives))
-    live = live_stub(rig_kind="platform", crank=None, session=session, hold=lambda: None, lease=SimpleNamespace(holder="t"))
+    live = live_stub(rig_kind="platform", crank=None, session=session, hold=lambda: None, lease=SimpleNamespace(holder="t"), **fields)
     live.stops = stops_for(live)
     return live, sent
 
@@ -79,3 +86,10 @@ def test_motor_on_is_taken_when_the_supply_is_off_whatever_the_last_read_of_a_dr
     live, sent = motor_live(drives=["off"] * 5 + ["on"], supply="off")
     powerverb.power(live, {"type": "power", "action": "motor", "state": "on"})
     assert sent == [powerverb.mpwr.LEVEL["on"]]
+
+
+def test_power_motor_answers_the_asking_page_with_the_state_the_board_said():
+    said = []
+    live, _ = motor_live(drives=["off"] * 6, supply="off", _out=said.append)
+    realcmd.REAL_HANDLERS["power"](live, "p1", {"type": "power", "action": "motor", "state": "ask", "id": "cli-1"})
+    assert said == [{"type": "power", "action": "motor", "to": "p1", "id": "cli-1", "ok": True, "data": {"on": False, "ms": 40, "dwell_ms": 900}}]

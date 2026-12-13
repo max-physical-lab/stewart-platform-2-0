@@ -108,6 +108,13 @@ def esp(live, page, msg: dict) -> None:
     live._out({"type": "esp", "to": page, "id": msg.get("id"), "ok": True, "data": got})
 
 
+def power_verb(live, page, msg: dict) -> None:
+    """power.*: host/session/powerverb.py, the one handler (the recover ladder included); `motor` is answered to the asking page with the state the G474 answers."""
+    got = powerverb.power(live, msg)
+    if msg.get("action") == "motor":
+        live._out({"type": "power", "action": "motor", "to": page, "id": msg.get("id"), "ok": True, "data": got})
+
+
 def fan(live, page, msg: dict) -> None:
     """fan.set / fan.get: the cooling fan on the G474 (host/machine/fan.py); answered to the asking page with the board's state; a refusal is a ValueError."""
     m = live.session.machine
@@ -199,7 +206,7 @@ RECORD_HUB = calrecord.Hub(script=record, mode=realmodes.start, tape_path=realre
 # the real machine's handlers, one per verb row (or per type, where the type's rows share one): host/verbs.handler_for finds them;
 # a verb with no handler here is refused ("not on the real machine yet"), and tests/test_verbs.py pins that every row has one
 REAL_HANDLERS = {
-    "power": lambda live, page, msg: powerverb.power(live, msg),  # host/session/powerverb.py: the one handler (the recover ladder included)
+    "power": power_verb,
     "mode": mode_verb,
     "target": realtarget.target,
     "ladder": ladder,
