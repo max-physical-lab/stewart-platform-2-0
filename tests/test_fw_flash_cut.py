@@ -29,7 +29,11 @@ def _until(cond, timeout: float = 40.0) -> bool:
 def _rig(tmp_path: Path, flasher_body: str, loaded: bool = True):
     bindir, log = tmp_path / "bin", tmp_path / "calls.log"
     bindir.mkdir()
-    _stub(bindir, "uv", f'echo "uv $*" >> {log}\necho \'{{"motor": "on", "fault": null, "power": "off"}}\'\n')
+    _stub(
+        bindir,
+        "uv",
+        f'echo "uv $*" >> {log}\ncase "$*" in *--full*) echo \'{{"motor": "on", "fault": null, "power": "off"}}\' ;; *) echo \'{{"state": {{"power": "off"}}}}\' ;; esac\n',
+    )
     _stub(bindir, "launchctl", f'echo "launchctl $*" >> {log}\n[ "$1" != print ] || {"exit 0" if loaded else "exit 1"}\n')
     _stub(bindir, "pgrep", "exit 1\n")
     flasher = tmp_path / "flasher.sh"

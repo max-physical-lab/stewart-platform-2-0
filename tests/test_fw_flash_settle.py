@@ -27,7 +27,8 @@ def _run(tmp_path: Path, settle_answer: str, flasher_rc: int = 0, loaded: bool =
         bindir,
         "uv",
         f'echo "uv $*" >> {log}\ncase "$*" in *"fw settle"*) {settle_answer} ;; *"move --target home"*) echo \'{{"ok": true}}\' ;; '
-        f'*status*) echo \'{{"motor": "on", "fault": null, "power": "{power}"}}\' ;; esac\n',
+        f'*status*--full*) echo \'{{"motor": "on", "fault": null, "power": "{power}"}}\' ;; '
+        f'*status*) echo \'{{"state": {{"power": "{power}", "mode": "idle"}}}}\' ;; esac\n',  # (the client's answer is the brief one: motor and fault only with --full, #996)
     )
     _stub(bindir, "launchctl", f'echo "launchctl $*" >> {log}\n[ "$1" != print ] || {"exit 0" if loaded else "exit 1"}\n')
     _stub(bindir, "pgrep", "exit 1\n")
@@ -71,6 +72,10 @@ def test_a_settled_plate_is_said_and_the_hub_stops_for_the_flash_and_starts_agai
     p, calls = _run(tmp_path, 'echo \'{"settled": true, "after_deg": [1.0]}\'')
     assert p.stdout.startswith("settled:") and "NOT SETTLED" not in p.stdout
     assert _kinds(calls) == ["bootout", "flash", "bootstrap"] and "hub after the flash" in p.stdout
+    # #996: the hub's coming up is read from the full status (motor, fault); the brief one has neither, and a loop that cannot match polls all 40 times
+    after = [c for c in calls[calls.index("flash fw.bin") :] if c.startswith("uv") and "status" in c]
+    assert after == ["uv run --frozen --no-sync python -m host.client --hub real status --full"], after
+    assert '"motor": "on"' in p.stdout
 
 
 def test_a_failed_flash_still_starts_the_hub_and_keeps_its_exit_status(tmp_path):

@@ -91,7 +91,7 @@ flash_and_restart() {
         while [ $i -lt 40 ]; do
             i=$((i + 1))
             sleep "$poll"
-            s=$(C status)
+            s=$(C status --full) # (the brief status has neither motor nor fault: #996)
             case "$s" in *'"motor": "on"'*'"fault": null'*) break ;; esac
         done
         echo "hub after the flash: $(echo "$s" | cut -c1-300)"
