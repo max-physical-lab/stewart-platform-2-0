@@ -25,7 +25,7 @@ from typing import Any
 DECXIN = "0x1bcf:0x2d4f"  # the board camera (idVendor 7119, idProduct 11599 in ioreg): uvc-util's -V selector
 UNIT_S = 1e-4  # exposure-time-abs: the UVC unit, 100 us
 MANUAL = 1  # auto-exposure-mode: a bitmask, 1 = manual exposure time and iris
-TIMEOUT_S = 5.0
+TIMEOUT_S = 5.0  # also the bound on uvc-util's one known hang: its descriptor walk (UVCController.m:887-915 at the pinned commit) never ends on a device that reports bLength=0 (full source read 2026-12-13: no other finding)
 
 
 class UvcError(RuntimeError):
