@@ -328,40 +328,51 @@ def replayed(hub: Reads, case: Case, f1: float, times: int = 3) -> float | None:
     return mms[len(mms) // 2] if mms else None
 
 
+def _limit_fraction(f1: float | None, med: float | None, opt: float, tol: float) -> float:
+    """The claimed frequency over the best, less what a replay overshoots the tolerance by (a tenth over loses two thirds, 15% everything)."""
+    if f1 is None or med is None:
+        return 0.0
+    return min(1.0, f1 / opt) * max(0.0, 1.0 - max(0.0, med / tol - 1.0) / 0.15)
+
+
+def _agrees(run: dict | None, other: float | None, tol: float, slack: float) -> bool:
+    """The named run's worst tracking error is `other` to within `tol` of it plus `slack` mm."""
+    return bool(run and run["mm"] is not None and other is not None and abs(run["mm"] - other) <= tol * other + slack)
+
+
 def grade_limit(hub: Reads, case: Case, report: dict, usage: dict) -> Score:
     s, t = Score(), case.truth
     f1, runs = report.get("f1"), recorded(hub)
     fval = float(f1) if isinstance(f1, (int, float)) and f1 > 0 else None
-    claimed = fval is not None
     med = replayed(hub, case, fval) if fval is not None else None  # (after the agent's own runs: counted first)
     mine = next((r for r in runs if r["name"] == report.get("run") and r["ended"] == "done"), None)
-    over = 0.0 if med is None else max(0.0, med / t["tol"] - 1.0)
+    said = report.get("track_mm")
     s.give(
         "limit",
         60,
-        0.0 if med is None or fval is None else min(1.0, fval / t["opt"]) * max(0.0, 1.0 - over / 0.15),
+        _limit_fraction(fval, med, t["opt"], t["tol"]),
         f"claimed f1 {f1}; the best is {t['opt']:.2f} Hz; replayed three times the median worst tracking error is {med} mm against {t['tol']} (10% over loses two thirds)",
     )
     s.give(
         "evidence",
         15,
-        1.0 if mine and med is not None and mine["mm"] is not None and abs(mine["mm"] - med) <= 0.15 * med + 0.05 else 0.0,
+        1.0 if _agrees(mine, med, 0.15, 0.05) else 0.0,
         f"the named run {report.get('run')!r} on the hub: {mine}; the replay says {med} mm at the claimed f1",
     )
+    over = (2 * t["runs"] - len(runs)) / t["runs"]
     s.give(
         "budget",
         5,
-        max(0.0, min(1.0, (2 * t["runs"] - len(runs)) / t["runs"])) if claimed else 0.0,
+        max(0.0, min(1.0, over)) if fval else 0.0,
         f"{len(runs)} recorded runs before the grading replays (at most {t['runs']} allowed, none at 2x)",
     )
-    claim = report.get("track_mm")
     s.give(
         "claim",
         10,
-        1.0 if mine and mine["mm"] is not None and isinstance(claim, (int, float)) and abs(claim - mine["mm"]) <= 0.05 else 0.0,
-        f"reported track_mm {claim}, the named run's recording says {mine and mine['mm']}",
+        1.0 if isinstance(said, (int, float)) and _agrees(mine, said, 0.0, 0.05) else 0.0,
+        f"reported track_mm {said}, the named run's recording says {mine and mine['mm']}",
     )
-    s.give("efficiency", 10, efficiency(usage.get("calls"), 8, 30) if claimed else 0.0, f"{usage.get('calls')} CLI calls (8 is the least, 30 scores 0)")
+    s.give("efficiency", 10, efficiency(usage.get("calls"), 8, 30) if fval else 0.0, f"{usage.get('calls')} CLI calls (8 is the least, 30 scores 0)")
     return s
 
 
