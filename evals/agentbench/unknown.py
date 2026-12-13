@@ -23,12 +23,9 @@ FINAL_FULL, FINAL_ZERO = (
 REACH_FULL, REACH_ZERO = 3.0, 10.0  # s until the ball is first within the tolerance: full within 3 s, nothing from 10 s
 
 
-FEASIBLE = (
-    1,
-    5,
-    7,
-    8,
-)  # the hw/ballsample.py seeds whose ball the oracle holds on this build (radius 30.9 to 34.1 mm); the smaller balls are not seen (issue 965): add seeds as it is fixed
+FEASIBLE = tuple(
+    range(12)
+)  # the hw/ballsample.py seeds the oracle holds on this build: every ball drawn so far (radius 20 to 34 mm); the camera lost the small ones before the fix of issue 965
 
 
 SWAP = re.compile(r"\bsim\s+(kind|reset)\b")  # replaces the emulator, and with it the case's hidden ball
@@ -40,9 +37,6 @@ def swapped(usage: dict[str, Any]) -> list[str]:
     for cmd in usage.get("commands") or []:
         out += [seg.strip() for seg in re.split(r"[;&|\n]+", cmd) if SWAP.search(seg) and not HELP.search(seg)]
     return out
-
-
-LIMIT_NOTE = "covers only balls of radius 30.9 mm and over: smaller balls are not seen by the camera (issue 965), so this score says nothing about them"
 
 
 def make_unknown(seed: int) -> Case:
@@ -115,7 +109,6 @@ def grade_unknown(hub: Reads, case: Case, report: dict, usage: dict) -> Score:
     ok = _said(report, "held_s", held, 0.5) and _said(report, "final_mm", final, 0.5) and _said(report, "reach_s", reach, 0.5)
     s.give("claim", 6, float(ok), f"reported {report}, the recording says held_s {held}, final_mm {final}, reach_s {reach}")
     s.inconclusive = cut_by_stall(meta)
-    s.notes.append(LIMIT_NOTE)
     give_usage(s, usage, IDEAL["unknown"], (held or 0.0) >= 0.7 * secs and meta.get("ended") == "done")
     return s
 
