@@ -15,11 +15,19 @@ import time
 
 from host.link.linkio import LinkError
 
+OFF_WAIT_S = 2.0  # s the release gets to show in STATUS before the rest is waited for (REAL 2026-12-13: flush saw `on` 0.01 s after release and gave up, #951)
 SETTLE_WAIT_S = 12.0  # s the reads get to come to rest after the release (the 2.0's heaviest sag took > 1.3 s, #938)
 
 
 def _deg(st) -> list[float]:
     return [round(math.degrees(x), 3) for x in st.q]
+
+
+def _until_not_on(machine, wait_s: float) -> None:
+    """STATUS still says `on` for a moment after the release went out, and Keeper.flush takes `on` for 'held where it is' and ends: wait for the drives to leave it."""
+    end = time.monotonic() + wait_s
+    while machine.status().state == "on" and time.monotonic() < end:
+        time.sleep(0.01)
 
 
 def settle(live, release, wait_s: float = SETTLE_WAIT_S) -> dict:
@@ -37,6 +45,7 @@ def settle(live, release, wait_s: float = SETTLE_WAIT_S) -> dict:
         if st.state != "off":  # (off: the drives hold nothing already; a sag still in progress is waited for below)
             release()
             out["released"] = True
+            _until_not_on(s.machine, OFF_WAIT_S)
         t0 = time.monotonic()
         rested = keeper.flush(wait_s)
         out["waited_s"] = round(time.monotonic() - t0, 2)

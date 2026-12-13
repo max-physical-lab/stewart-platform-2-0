@@ -108,6 +108,24 @@ def test_settle_releases_what_holds_waits_for_rest_and_reports_before_and_after(
     assert got["before_deg"] == got["after_deg"] and len(got["before_deg"]) == 6
 
 
+def test_the_rest_is_waited_for_only_once_status_leaves_on_after_the_release():
+    """#951: STATUS lags the release by a few polls; a flush that began while it still said `on` ended at once (settled false after 0.01 s)."""
+    polls, seen = [0], []
+
+    class _K:
+        def flush(self, wait_s):
+            seen.append(polls[0])
+            return True
+
+    def status():
+        polls[0] += 1
+        return SimpleNamespace(state="on" if polls[0] <= 4 else "off", q=[0.0] * 6)
+
+    live = SimpleNamespace(session=SimpleNamespace(keeper=_K(), machine=SimpleNamespace(status=status)))
+    got = settle.settle(live, lambda: None)
+    assert got["settled"] and got["released"] and seen and seen[0] > 4, seen  # flushed after STATUS read `off`
+
+
 def test_settle_does_not_release_drives_that_are_already_off():
     released = []
     got = settle.settle(_live("off", _Keeper(True)), lambda: released.append(1))
