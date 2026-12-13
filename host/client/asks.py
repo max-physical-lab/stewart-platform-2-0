@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 from typing import Any
 
 from host.base.refused import Refused
@@ -24,26 +25,42 @@ DRIVES_ON = ("move", "stream", "script")  # modes whose verbs need the drives on
 WAIT_STATES = ("on", "off", "stopped", "fault", "ball_at_rest", "idle")  # what `wait` takes: the power states, the ball's rest, no motion (Client.wait)
 
 
-def wait_late(c: Client, state: str, timeout: float) -> str:
-    """Why `wait STATE` timed out, in what the last frame says (the machine's own clock runs slower than wall time under load, so it is only one of the causes)."""
+def wait_late(c: Client, state: str, timeout: float, t0: float | None = None) -> str:
+    """Why `wait STATE` timed out, in what the last frame says, and the command that gets there. `t0`: state.t when the wait began, which gives the
+    machine's pace against wall time, so a running script's time left becomes a --timeout."""
     f = c.frame()
     speed = ball_speed(f) if state == "ball_at_rest" else None
     what = f"the ball was still moving ({speed:.1f} mm/s)" if speed is not None else "still moving" if state == "idle" else f"not {state}"
     said = [
         f"{what} after {timeout:g} s of wall clock (state.t runs at the machine's own pace, slower than wall time under load; it stands still while the world is paused)"
     ]
-    said.append("`--timeout S` waits longer")
-    if state != "idle" and busy(f["host"]):
-        said.append(f"a {f['host']['mode']} is still under way: `wait idle` waits for its end")
+    h = f["host"]
+    said.append(_longer(h.get("script"), f.get("t"), t0, timeout) if state != "ball_at_rest" else "`--timeout S` waits longer")
+    if state == "stopped":
+        power = (h.get("power") or {}).get("state")
+        said.append(f"`stopped` is the drives' power state (now {power}; `power stop` makes it), not the end of a motion: `wait idle` waits for that")
+    elif state != "idle" and busy(h):
+        said.append(f"a {h['mode']} is still under way: `wait idle` waits for its end")
     if holder := way_out(f, c.you):
         said.append(holder)
     return "; ".join(said)
 
 
+def _longer(script: dict | None, t: float | None, t0: float | None, timeout: float) -> str:
+    """What to give --timeout: the running script's time left, at the pace state.t ran while we waited."""
+    left = script["T"] - script["elapsed"] if script and "T" in script and "elapsed" in script else 0.0
+    if left <= 0:
+        return "`--timeout S` waits longer"
+    pace = (t - t0) / timeout if t is not None and t0 is not None else 0.0
+    said = f"the script has {left:.0f} s of state.t left"
+    return f"{said}: `--timeout {math.ceil(1.2 * left / pace)}` covers it" if pace > 0 else f"{said}: `--timeout S` waits longer"
+
+
 def wait_answer(c: Client, ns: Any) -> object:
     """`wait STATE`: until the machine is; for the ball's rest, the answer says when (state.t) it came to rest, BALL_REST_HOLD_S before `wait` returned."""
+    t0 = c.frame().get("t")
     if not c.wait(ns.state, ns.timeout):
-        raise Fail("timeout", wait_late(c, ns.state, ns.timeout))
+        raise Fail("timeout", wait_late(c, ns.state, ns.timeout, t0))
     return {"ball_at_rest_since_t": c.rest_since, "seen_moving": c.rest_moving} if ns.state == "ball_at_rest" else None
 
 

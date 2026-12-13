@@ -111,7 +111,7 @@ def parser() -> argparse.ArgumentParser:
     sub.add_parser("frame")
     sub.add_parser("watch").add_argument("secs", nargs="?", type=float, default=10.0)
     wait = sub.add_parser("wait", help="until the power state is STATE (ball_at_rest: the ball rests; idle: nothing moves), within --timeout")
-    wait.add_argument("state", choices=WAIT_STATES)
+    wait.add_argument("state", choices=WAIT_STATES, help="on/off/stopped/fault: the drives' power state; idle: no motion (a script has ended); ball_at_rest")
     wait.add_argument("--timeout", type=float, default=argparse.SUPPRESS, help="s to wait (default 30)")
     sub.add_parser("status", help=STATUS_HELP)
     sub.add_parser("verbs", help="what this hub takes: each command's usage line (`<command> --help`: its summary; --full: the wire rows)").add_argument(
