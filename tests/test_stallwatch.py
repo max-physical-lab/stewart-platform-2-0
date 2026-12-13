@@ -13,6 +13,7 @@ from pathlib import Path
 
 import pytest
 
+from host.base import stallctx
 from host.base.stallctx import Snapshot
 from host.base.stallwatch import LoopWatch, StallWatch
 
@@ -204,7 +205,7 @@ def test_a_silence_with_no_beat_after_it_is_still_reported_with_the_counters_and
     finally:
         w.stop()
     r = next(r for r in got if r.get("thread") == "target")
-    assert r["ms"] >= 200 and {"majflt", "csw", "blind_ms", "stacks"} <= set(r), r
+    assert r["ms"] >= 200 and {"majflt", "csw", "core_wait_ms", "blind_ms", "stacks"} <= set(r), r
     assert asked.count("target") == 1, asked
 
 
@@ -232,3 +233,15 @@ def test_a_snapshot_says_our_threads_the_busiest_processes_and_the_pager_once_in
     time.sleep(0.2)
     assert len(got) == 1 and got[0]["context"] == "target", got
     assert all(len(got[0][k]) > 1 for k in ("threads", "processes", "vm")), got
+
+
+@pytest.mark.timing
+@pytest.mark.skipif(sys.platform != "darwin", reason="the kernel's runnable time is read from macOS's proc_pid_rusage")
+def test_a_spinning_thread_alone_has_not_waited_for_a_core():
+    """`core_wait_ms` is the wait, not the runnable time the kernel counts, which includes running: a layout or unit slip shows as the
+    spin's own time (or as garbage)."""
+    wait = stallctx.core_wait()
+    a, end = wait(), time.perf_counter() + 0.2
+    while time.perf_counter() < end:
+        pass
+    assert -0.01 <= wait() - a < 0.15, wait() - a

@@ -2,6 +2,8 @@
 
 `Usage`: this process's page faults and context switches over a span (getrusage, microseconds, every wake of the watch): `majflt` sets a stall of
 page-ins apart. `csw` is every switch, slept or preempted: macOS counts both as nivcsw (measured 12-14: 1000 sleeps gave nvcsw 0, nivcsw 1031).
+`core_wait_ms` (macOS) is the time our threads stood ready to run with no core for them, summed over the threads: a stall with it near
+zero and little CPU was blocked (a lock, the kernel), not crowded out.
 `Snapshot`: what only another program can say (each of our threads' scheduler state and priority, the busiest processes, the pager's counters),
 read by `ps` and `vm_stat` on a thread of its own, at most once per EVERY_S."""
 
@@ -9,6 +11,7 @@ from __future__ import annotations
 
 import _thread
 import collections
+import ctypes
 import math
 import os
 import resource
@@ -22,23 +25,37 @@ KEEP = 4096  # usage readings kept (the watch wakes every 5 ms: 20 s)
 ROWS = {"threads": 60, "processes": 15, "vm": 30}  # of each program's output (the busiest processes are its first)
 
 
+def core_wait() -> Callable[[], float]:
+    """Seconds this process's threads have waited for a core, since it started. 0 where the kernel does not say. macOS: proc_pid_rusage's
+    rusage_info_v4 (a struct of the macOS SDK), mach time units; ri_runnable_time counts running too (12-14: a spinner beside 16 busy loops, 1.00 s
+    runnable, 0.40 s CPU; alone 1.00 and 1.00), so the wait is that less ri_user_time and ri_system_time."""
+    if sys.platform != "darwin":
+        return lambda: 0.0
+    lib = ctypes.CDLL(None)
+    base = (ctypes.c_uint32 * 2)()
+    lib.mach_timebase_info(base)
+    info, pid = (ctypes.c_uint64 * 37)(), os.getpid()  # uuid (2 words) and 35 counters
+    return lambda: 0.0 if lib.proc_pid_rusage(pid, 4, info) else (info[36] - info[2] - info[3]) * base[0] / base[1] / 1e9
+
+
 class Usage:
     """The process's counters as the watch read them, and their growth since a time."""
 
     def __init__(self) -> None:
-        self.seen: collections.deque[tuple[float, int, int]] = collections.deque(maxlen=KEEP)
+        self.seen: collections.deque[tuple[float, int, int, float]] = collections.deque(maxlen=KEEP)
+        self._core_wait = core_wait()
 
     def note(self, now: float) -> None:
         r = resource.getrusage(resource.RUSAGE_SELF)
-        self.seen.append((now, r.ru_majflt, r.ru_nvcsw + r.ru_nivcsw))
+        self.seen.append((now, r.ru_majflt, r.ru_nvcsw + r.ru_nivcsw, self._core_wait()))
 
-    def since(self, t: float) -> dict[str, int]:
+    def since(self, t: float) -> dict[str, float]:
         """The counts' growth from the last reading at or before `t` (the oldest kept, when `t` is older) to the last one; {} before any."""
         if not self.seen:
             return {}
         base = next((row for row in reversed(self.seen) if row[0] <= t), self.seen[0])
         end = self.seen[-1]
-        return {"majflt": end[1] - base[1], "csw": end[2] - base[2]}
+        return {"majflt": end[1] - base[1], "csw": end[2] - base[2], "core_wait_ms": round((end[3] - base[3]) * 1e3, 1)}
 
 
 def _programs() -> dict[str, list[str]]:
