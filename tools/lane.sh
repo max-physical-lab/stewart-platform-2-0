@@ -66,6 +66,8 @@ fi
 # wait for the outer job's own memory to come free (11-30: test:changed under a lane job waited 35 min beside its parent).
 held=${SP2_LANE_HELD:-}
 if [ -n "$held" ]; then
+  # the job's cores bound it too (SP2_WORKERS, set by what admitted the job): asking for more raises nothing (#877: `lane.sh 4` in a 2-core job)
+  case ${SP2_WORKERS:-} in '' | *[!0-9]* | 0*) ;; *) [ "$p" -le "$SP2_WORKERS" ] || p=$SP2_WORKERS ;; esac
   if [ "$(slots "$p")" -gt "$held" ]; then p=$(fit_processes "$(awk -v h="$held" 'BEGIN { print h / 2 }')"); fi
   n=$(slots "$p"); [ "$n" -le "$held" ] || n=$held
   echo "lane: inside a lane job's grant ($held half-GB): $p × $gb GB here, no second admission" >&2

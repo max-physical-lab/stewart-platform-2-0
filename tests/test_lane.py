@@ -78,6 +78,14 @@ def test_a_lane_inside_a_lane_job_runs_in_its_grant_with_no_second_admission(tmp
     assert "inside a lane job's grant" in r.stderr and jobdesk_calls(tmp_path) == []
 
 
+def test_a_lane_inside_a_job_runs_no_more_processes_than_the_job_has_cores(tmp_path):
+    """#877, 12-13: a job granted 2 cores built with 4 workers (build_cmd's `lane.sh 4`), and REAL balance trials beside it overran.
+    Both pool sizings read what the lane hands down."""
+    sizes = "from core import procpool; from space import cores; print(procpool.size(8), cores.workers())"
+    r = lane(tmp_path, "-m", "0.5", "4", sys.executable, "-c", sizes, SP2_LANE_HELD="8", SP2_WORKERS="2", PYTHONPATH=str(ROOT))
+    assert r.returncode == 0 and r.stdout.split() == ["2", "2"], (r.stdout, r.stderr)
+
+
 @pytest.mark.parametrize(("fit", "line"), [("1 0.00", "room 1 0.00 2 0.5"), ("0 3.50", "room 0 3.50 2 0.5")])
 def test_room_is_one_line_from_jobdesk_and_starts_nothing(tmp_path, fit, line):
     (tmp_path / "fit").write_text(fit + "\n")
