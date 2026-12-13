@@ -65,7 +65,7 @@ def timing(assets: Path | None = None) -> dict:
         "protocol": [PHASES, list(SEEDS), SECONDS, SKIP, F5_RPM, WINDOW],
         "servo": {k: p[k] for k in sorted(p)},
         "vdc": MACHINE_VDC,
-        "files": {f"web/assets/{n}": provenance.sha(a / n) for n in BUILT} | provenance.digests(FILES[-1:]),
+        "files": {f"web/assets/{n}": (provenance.content if n == "rig.json" else provenance.sha)(a / n) for n in BUILT} | provenance.digests(FILES[-1:]),
         "plant": {"macro": MACRO_DEFAULT, **MULTIRATE_DEFAULTS},
     }
 

@@ -48,6 +48,7 @@ from typing import Any
 from . import closure
 from . import float_env
 from core import durable, paths
+from core.rig import physics
 from hwc.ops.describe import parse_describe  # noqa: F401  the one parse of `git describe` (hwc's, stdlib only): /api/deploy and camd's /status read the same
 
 ROOT = closure.ROOT
@@ -84,7 +85,10 @@ def _strip(x):
 
 @cache
 def _data(path: str, raw: str) -> str:  # (raw: the bytes' hash, the cache key that follows an edit)
-    doc = json.dumps(_strip(json.loads(Path(path).read_text())), sort_keys=True, separators=(",", ":"))
+    data = json.loads(Path(path).read_text())
+    if Path(path).name == "rig.json":
+        data = physics(data)  # (#948)
+    doc = json.dumps(_strip(data), sort_keys=True, separators=(",", ":"))
     return SEMANTIC + hashlib.sha256(doc.encode()).hexdigest()[:16]
 
 
@@ -105,8 +109,8 @@ def _code(path: str, raw: str) -> str:  # (raw: the bytes' hash, the cache key t
 
 
 def content(path: Path) -> str | None:
-    """What a producer depends on in an input (None: missing): a JSON file's data without its prose, a C source without
-    its comments, else its bytes."""
+    """What a producer depends on in an input (None: missing): a JSON file's data without its prose (the rig's: as the
+    physics reads it, core/rig.py), a C source without its comments, else its bytes."""
     raw = sha(path)
     suffix = Path(path).suffix
     if raw is None or suffix not in (".json", ".c", ".h"):

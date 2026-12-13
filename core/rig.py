@@ -22,6 +22,16 @@ def rig_of(assets: Path | None = None) -> dict[str, Any]:
     return json.loads(rig_bytes(None if assets is None else assets / "rig.json"))
 
 
+def physics(rig: dict[str, Any]) -> dict[str, Any]:
+    """The rig as the physics reads it, which is what a computed product is keyed on (#948): without its prose (`note`) and its
+    wiring (legs[i].motor_id, the drive's CAN address). Everything else stays, a field added later included: a product may then be
+    made again needlessly, never kept wrongly."""
+    out = {k: v for k, v in rig.items() if k != "note"}
+    if "legs" in out:
+        out["legs"] = [{k: v for k, v in leg.items() if k != "motor_id"} for leg in out["legs"]]
+    return out
+
+
 def zero_placement_of(rig: dict[str, Any]) -> dict[str, Any]:
     """The platform's zero placement (pose 0: the CAD export's placement of the platform, lifted), every reader's one way in (#696).
 

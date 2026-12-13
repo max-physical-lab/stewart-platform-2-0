@@ -23,6 +23,7 @@ from typing import TYPE_CHECKING
 import numpy as np
 
 from core import procpool
+from core.rig import physics
 from . import clearance as cl
 from .clearstamp import VERSION
 from .jsjson import stringify
@@ -37,12 +38,13 @@ _work: tuple[Collider, list[cl.Spec], tuple[np.ndarray, np.ndarray]] | None = No
 
 
 def signature(rig, catalog, margin) -> str:
-    """What the tables are made of, so that equal signatures mean equal tables: the rig and the catalog as read (the
+    """What the tables are made of, so that equal signatures mean equal tables: the rig as the physics reads it (core/rig.py
+    physics) and the catalog as read (the
     geometry of every part and joint, the placement, the names the pairs are keyed by), the collision meshes (mesh_key:
     their vertices, faces, slack and certificates), the margin, the tables' rules (space/clearstamp.py VERSION,
     space/clearance.py DEPTH and OUTER; tests/test_clearstamp.py pins VERSION to what the build computes, #352, #752) and the versions of the libraries that compute the
     distances (coal) and the frames (numpy)."""
-    return fnv(stringify([rig, catalog, mesh_key(), margin, VERSION, cl.DEPTH, cl.OUTER, version("coal"), version("numpy")]))
+    return fnv(stringify([physics(rig), catalog, mesh_key(), margin, VERSION, cl.DEPTH, cl.OUTER, version("coal"), version("numpy")]))
 
 
 def _stored(path) -> tuple[str, float, int] | None:

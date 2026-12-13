@@ -39,7 +39,8 @@ from twin.buildterms import VERSION, build_terms
 # 12-13: VERSION kept (#832, #914, #886): source/kept.py takes a kept result the caller's judge accepts, core/procpool.py shares a job's cores
 # among its workers; neither changes what is built.
 # 12-13: VERSION 6, the rig JSON's legs[i].motor_id is i + 1 (ADR-0009, #906; was null): assets built at 5 carry null. The closure is 56 files.
-PIN = (6, "4c806c9ebaf74649")  # (VERSION 6: the rig JSON's legs carry their CAN address; the rebuild is the deploy's prepare)
+# 12-14: provenance hashes the rig as core/rig.py physics reads it (#948): records change, nothing built does.
+PIN = (6, "afea33f01a5d5786")  # (VERSION 6: the rig JSON's legs carry their CAN address; the rebuild is the deploy's prepare)
 
 
 def test_the_build_is_versioned_with_the_code_it_runs():

@@ -27,7 +27,7 @@ from space.terms import CLEAR
 ROOT = Path(__file__).resolve().parent.parent
 
 # (VERSION, the digest of the tables built from the scene below)
-PIN = (1, "d96f0d02cac1fcea")
+PIN = (2, "d96f0d02cac1fcea")
 
 
 def _scene():

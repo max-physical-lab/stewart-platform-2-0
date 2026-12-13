@@ -12,7 +12,8 @@ from __future__ import annotations
 from space.terms import CLEAR
 
 ROOT = "space/cleartables.py"
-VERSION = 1  # the tables' rules: space/cleartables.py signs the tables with it (a change re-derives them); SEARCH does not read it, so a change that moves the motion space bumps SEARCH too
+# 2: the signature reads the rig as core/rig.py physics does (#948): tables signed at 1 are refused by it, so the judge must too.
+VERSION = 2  # the tables' rules: space/cleartables.py signs the tables with it (a change re-derives them); SEARCH does not read it, so a change that moves the motion space bumps SEARCH too
 
 
 def clearance_terms(margin: float = CLEAR) -> dict:
