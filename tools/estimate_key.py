@@ -22,6 +22,7 @@ UV_VALUE_OPTS = frozenset(
 NOISE = frozenset({"-q", "-v", "-vv", "-s", "-x", "--no-header", "-rs", "-rfE", "-rfEs", "--no-warnings"})
 PYTEST_NOISE_WITH_VALUE = frozenset({"-n", "--numprocesses", "--dist", "-p", "-W", "--maxfail", "--durations"})  # workers, dist mode, plugins: not the work
 PYTEST_ATTACHED = re.compile(r"-n(\d+|auto)|--(numprocesses|dist|maxfail|durations)=\S+")  # the attached forms of those: -n2, -nauto, --dist=load
+OUTPUT_STYLE = re.compile(r"--(tb|color)=\S+")  # how a failure is printed, not how long it takes
 PY_VALUE_OPTS = frozenset({"-W", "-X"})  # python's options that take a value, before -m
 OPERATOR_CHARS = frozenset("();<>|&")  # a word made of these alone is a shell operator: a compound runs more than one command
 _JOINED_JOB = re.compile(r"sh -c ('[^']*'(?: '[^']*')+)")  # tools/felix-run.sh quotes every word of a job inside `sh -c`; the lane records the
@@ -174,7 +175,7 @@ def _drop_noise(toks: list[str], pytest: bool) -> list[str]:
     for i, t in enumerate(toks):
         if skip:
             skip = False
-        elif t in NOISE or t == "":
+        elif t in NOISE or OUTPUT_STYLE.fullmatch(t) or t == "":
             continue
         elif pytest and PYTEST_ATTACHED.fullmatch(t):
             continue
@@ -223,7 +224,17 @@ def signature(cmd: str) -> str:
     at = _pytest_at(toks)
     if at is not None:
         toks = ["pytest", *toks[at + 1 :]]
-    return " ".join(_relative(t) for t in _drop_noise(toks, at is not None))
+    out = _drop_noise(toks, at is not None)
+    script = _script(out)
+    return " ".join(t if i == script else _relative(t) for i, t in enumerate(out))
+
+
+def _script(toks: list[str]) -> int | None:
+    """Where the script a python or shell line runs is, when it is a scratch file: two of them are two commands, not one `<tmp>` (#39)."""
+    if not toks or not re.fullmatch(r"(python[\d.]*|sh|bash)", os.path.basename(toks[0])):
+        return None
+    i = next((i for i, t in enumerate(toks[1:], 1) if not t.startswith("-")), None)
+    return i if i is not None and _relative(toks[i]) == "<tmp>" else None
 
 
 def family(sig: str) -> str:
