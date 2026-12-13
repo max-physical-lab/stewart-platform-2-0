@@ -95,3 +95,12 @@ def test_saving_a_routine_answers_without_the_pages_drawing_of_it():
     """A cold agent's save answered with 4 KB of preview points."""
     got = _ask({"type": "routines", "action": "save"}, {"name": "a", "id": "c1", "routine": {"peak": [1], "preview": {"t": [0.0]}}})
     assert got == {"name": "a", "id": "c1", "routine": {"peak": [1]}}
+
+
+def test_runs_frames_prints_each_frames_time_and_poses_and_the_whole_frame_only_when_asked():
+    """A cold agent cut a frame's joint vectors with `head`, then asked again with `grep` for the two poses."""
+    frame = {"t": 1.0, "q": [0.1] * 60, "host": {"setpoint": [1.0], "pose": [2.0], "q": [3.0], "script": {"name": "w", "elapsed": 0.5, "T": 2.0}}}
+    doc = {"name": "r", "T": 2.0, "frames": [frame]}
+    got = asks.route_brief("/api/runs/{name}/frames", doc, False)
+    assert got["frames"] == [{"t": 1.0, "setpoint": [1.0], "pose": [2.0], "script_s": 0.5}] and got["T"] == 2.0 and "--full" in got["note"]
+    assert asks.route_brief("/api/runs/{name}/frames", doc, True) is doc

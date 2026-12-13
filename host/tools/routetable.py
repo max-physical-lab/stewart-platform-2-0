@@ -81,8 +81,8 @@ ROUTES: tuple[Route, ...] = (
     Route(
         "/api/runs/{name}/frames",
         ("GET",),
-        cli="runs frames NAME [--t T] [--t0 A] [--t1 B] [--out F]",
-        args=args("name:str@ t?:num t0?:num t1?:num out?:str"),
+        cli="runs frames NAME [--t T] [--t0 A] [--t1 B] [--full] [--out F]",
+        args=args("name:str@ t?:num t0?:num t1?:num full?:bool out?:str"),
         query=("t", "t0", "t1"),
         mount="runsframes",
     ),  # the frames the Recorder's playback shows (host/served/playframe.py): the run at --t, or the frames of [t0, t1] (default: the whole run); another machine's run is refused

@@ -30,7 +30,7 @@ from host.tools.routetable import ROUTES, Route
 import host.client.envelope as envelope  # (the module itself: `from host.client import` would make the package and this module import each other)
 from .argtypes import TYPES, JsonOrPairs, bounded, json_file, blob_file, params
 from .api import Client, Refused
-from .asks import WAIT_STATES, ask, hello_said, readiness_holder, readiness_power, run_brief, wait_answer
+from .asks import WAIT_STATES, ask, hello_said, readiness_holder, readiness_power, route_brief, wait_answer
 from .digest import digest, way_out
 from .envelope import Fail
 from .help import BUILTIN_USAGE, STATUS_HELP, ZSH_NOTE, about, grouped_usage, help_with_generators, unsplit, usage_hint
@@ -223,7 +223,7 @@ def _route(url: str, r: Route, ns: argparse.Namespace, timeout: float) -> None:
             result: object = json.loads(data)
         except ValueError:  # (a route that answers text)
             result = {"text": data.decode(errors="replace")}
-        envelope.emit(envelope.success(_label(ns, r), run_brief(r.path, result), None))
+        envelope.emit(envelope.success(_label(ns, r), route_brief(r.path, result, bool(a.get("full"))), None))
 
 
 CLAIM_NOTE = "held while this command runs: every command claims by itself, so a claim alone leaves no holder"

@@ -1,7 +1,7 @@
 """A recorded run as the frames the control page's pipeline takes: GET /api/runs/{name}/frames (sp2.playframes/1), the one source of a playback.
 
 The page's Recorder plays a run ("4D video") by feeding these frames through the same bus a live frame goes through (web/control/playback/), and
-`host.client runs frames NAME [--t T | --t0 A --t1 B]` reads the same frames: an agent sees exactly the state the page shows at t. The frames are built
+`host.client runs frames NAME [--t T | --t0 A --t1 B]` reads the same frames (`--full` for the whole of each, else its time and poses). The frames are built
 here, from the run's replay document (host/served/runbundle.py: t, q, base.pose, extra.setpoint, setpoint_joints, sent, read; meta.script_t/script_T), with
 the envelope of a live frame (host/session/hostframe.py `envelope`, its host block's keys): `t` is the run's own time (s from its first tick), `q` the
 joints at the pose the encoders read (the document's, drawn without IK), `host.setpoint`/`target`/`targetJoints` what the host commanded, `host.q` the crank

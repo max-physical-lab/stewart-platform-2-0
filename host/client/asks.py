@@ -169,6 +169,19 @@ RUN_NOTE = (
 )
 
 
+def route_brief(path: str, doc: Any, full: bool) -> Any:
+    """What of a route's answer is printed: all of it with `--full`, else a recording without its sample arrays, frames without what only the page draws."""
+    if full:
+        return doc
+    if not (path.endswith("/frames") and isinstance(doc, dict) and isinstance(doc.get("frames"), list)):
+        return run_brief(path, doc)
+    rows = [
+        {"t": f["t"], "setpoint": f["host"]["setpoint"], "pose": f["host"]["pose"], **({"script_s": s["elapsed"]} if (s := f["host"].get("script")) else {})}
+        for f in doc["frames"]
+    ]
+    return {**doc, "frames": rows, "note": "`--full` prints each frame whole, as the page gets it (joint vectors, power, lease: KB each)"}
+
+
 def run_brief(path: str, doc: Any) -> Any:
     """`runs get NAME` without `--out`: the recording's own facts and its score; its sample arrays (megabytes) as counts."""
     if not (path.startswith("/runs/") and path.endswith(".json") and isinstance(doc, dict)):
