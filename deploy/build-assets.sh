@@ -34,6 +34,9 @@ git -C "$repo" worktree prune
 mkdir -p "${dir%/*}" && git -C "$repo" worktree add -q --detach "$dir" "$sha" && cd "$dir" || { say "could not make the build worktree $dir"; exit 1; }
 venv=$(sh tools/felix-venv.sh ensure "$HOME/.cache/sp2-venv") || { say "the environment for this uv.lock is not ready"; exit 1; }
 export UV_PROJECT_ENVIRONMENT="$venv" UV_FROZEN=1 UV_NO_SYNC=1
+# A deploy takes what the judge takes (#832): when no whole set is fresh (a stale delivery table, say), a kept search the judge accepts is not
+# searched again for 100 minutes because the search's code has since changed (space/__main__.py; a developer's `npm run space` still matches code).
+export SP2_KEPT_BY_JUDGE=1
 judge() {  # 0 fresh, 1 stale; a judge that gave no verdict ends the run: a crash is not a stale product (#827)
   said=$(uv run python -m source.assetsfresh 2>&1); rc=$?
   case $rc in 0 | 1) return "$rc" ;; esac

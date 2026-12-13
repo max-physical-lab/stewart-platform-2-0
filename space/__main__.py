@@ -23,7 +23,9 @@ from __future__ import annotations
 
 
 from core.paths import joint_limits_json
+import json
 import math
+import os
 import sys
 import time
 from pathlib import Path
@@ -193,12 +195,20 @@ if __name__ == "__main__":
                 from .signature import assets_signature
                 from .space import search_code
 
-                # the shared cache's key carries the search's code (#832: the judge above does not): an entry is never reused across code
+                def judged(entry: Path) -> bool:  # the judge's own test of a stored search (space/signature.py): not the code that made it
+                    try:
+                        return json.loads((entry / "motion_space.json").read_text()).get("signature") == assets_signature()
+                    except (OSError, ValueError):
+                        return False
+
+                # the shared cache's key carries the search's code (#832: the judge above does not): an entry is never reused across code,
+                # except by a deploy's build (deploy/build-assets.sh), which takes what the judge takes, as its harvest of a kept set does
                 kept.make(
                     "motion_space.json",
                     [ASSETS / "motion_space.json", tasks_path()],
                     lambda: [assets_signature(), search_code()],
                     lambda: motion_space(n or workers()),
+                    accept=judged if os.environ.get("SP2_KEPT_BY_JUDGE") else None,
                 )
     else:
         sys.exit(__doc__)

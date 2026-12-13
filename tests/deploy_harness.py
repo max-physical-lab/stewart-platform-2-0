@@ -150,7 +150,14 @@ def felix_deploy(
         'echo "{\\"sha\\": \\"$s\\"}"'
     )
     env = {
-        **shims(tmp, uv=uv, launchctl=lc, curl=curl, npm="touch built.marker", **({"lsof": f"echo {camd_pid}"} if camd_pid else {})),
+        **shims(
+            tmp,
+            uv=uv,
+            launchctl=lc,
+            curl=curl,
+            npm=f'touch built.marker; echo "kept-by-judge=$SP2_KEPT_BY_JUDGE" >> {tmp}/calls',
+            **({"lsof": f"echo {camd_pid}"} if camd_pid else {}),
+        ),
         "HOME": str(tmp),
         "SP2_STATE_DIR": str(tmp / "state"),
         "SP2_DEPLOY_DIR": str(deploys),
@@ -163,7 +170,8 @@ def felix_deploy(
         "GIT_COMMITTER_NAME": "t",
         "GIT_COMMITTER_EMAIL": "t@t",
     }
-    env.pop("SP2_LANE_HELD", None)  # the test's own job grant is not the deploy's
+    for grant in ("SP2_LANE_HELD", "SP2_WORKERS"):  # the test's own job grant is not the deploy's
+        env.pop(grant, None)
     return _run_halves(tmp, env, repo, deploys, svc, sha12, prepare, only_prepare, prepare_args, args)
 
 

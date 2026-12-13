@@ -51,9 +51,18 @@ def _copy(src: Path, dst: Path) -> None:
         durable.replace_file(dst, src.read_bytes(), fullsync=False)
 
 
-def make(product: str, files: Sequence[Path], signature: Callable[[], object], build: Callable[[], object]) -> bool:
+def newest_accepted(cache: Path, accept: Callable[[Path], bool]) -> Path | None:
+    """The newest used whole entry `accept` takes, or None."""
+    whole = sorted((p for p in cache.iterdir() if (p / WHOLE).is_file()), key=lambda p: p.stat().st_mtime, reverse=True)
+    return next((p for p in whole if accept(p)), None)
+
+
+def make(
+    product: str, files: Sequence[Path], signature: Callable[[], object], build: Callable[[], object], accept: Callable[[Path], bool] | None = None
+) -> bool:
     """`files`, copied from what this machine kept for this signature (True), else written by `build` (False) and kept, unless the
-    signature changed while it ran."""
+    signature changed while it ran. `accept(entry)`: a caller's own judge of a kept result: with none for this signature, the newest entry
+    it takes is copied instead of building, and stays kept under its maker's signature alone."""
     cache = Path(os.environ.get("SP2_PRODUCT_CACHE") or Path.home() / ".cache/sp2-products") / product
     cache.mkdir(parents=True, exist_ok=True)
 
@@ -63,12 +72,16 @@ def make(product: str, files: Sequence[Path], signature: Callable[[], object], b
     k = key()
     entry = cache / k
     with lock(cache / f"{k}.lock", product):
-        if (entry / WHOLE).is_file() and not os.environ.get("SP2_REMAKE"):
-            for f in files:
-                _copy(entry / f.name, f)
-            os.utime(entry)
-            print(f"{product}: taken from {entry} (the same signature was made before; SP2_REMAKE=1 makes it again)", file=sys.stderr)
-            return True
+        if not os.environ.get("SP2_REMAKE"):
+            found, why = (entry, "the same signature was made before") if (entry / WHOLE).is_file() else (None, "")
+            if found is None and accept is not None:
+                found, why = newest_accepted(cache, accept), "another signature's result, which the caller's judge takes"
+            if found is not None:
+                for f in files:
+                    _copy(found / f.name, f)
+                os.utime(found)
+                print(f"{product}: taken from {found} ({why}; SP2_REMAKE=1 makes it again)", file=sys.stderr)
+                return True
         build()
         if key() == k:  # (nothing it reads changed while it ran)
             shutil.rmtree(entry, ignore_errors=True)

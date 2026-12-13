@@ -218,6 +218,7 @@ def test_build_assets_builds_outside_the_prepare_and_switches_nothing(tmp_path):
     assert r.returncode == 0 and "prepared" in r.stdout, r.stdout + r.stderr
     assert not (deploys / "sim").exists() and "kickstart" not in (tmp_path / "calls").read_text()
     assert "npm run assets" in (tmp_path / "calls").read_text()
+    assert "kept-by-judge=1" in (tmp_path / "calls").read_text()  # #832: the build takes a kept search the judge accepts
     assert [x["phase"] for x in log_lines(tmp_path)] == ["preparing", "prepared"]  # no `building` phase inside the locked prepare
     assert not (deploys / f"sp2-{sha12}" / "built.marker").exists() and (tmp_path / "state/logs" / f"assets-{sha12}.log").exists()
     assert not (tmp_path / ".cache/sp2-build" / sha12).exists()  # the build worktree goes once the set is kept
