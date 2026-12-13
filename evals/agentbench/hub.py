@@ -1,0 +1,102 @@
+"""One emulated hub for one trial: started on its own port with its own state directory, driven for setup through the same CLI the agent gets, stopped after."""
+
+from __future__ import annotations
+
+import json
+import os
+import shutil
+import signal
+import subprocess
+import tempfile
+import time
+from pathlib import Path
+
+ROOT = Path(
+    os.environ.get("AGENTBENCH_TREE") or Path(__file__).resolve().parents[2]
+)  # the tree the hub and the agent's CLI run from: one with its built products (its generated assets), fixed for a whole round
+START_S = 120.0  # s a hub may take to answer its first `status` (30 s on a quiet machine, the host boots its world)
+
+
+class Hub:
+    def __init__(self, port: int, scale: float = 0.5):
+        self.port, self.scale = port, scale
+        self.state_dir = Path(tempfile.mkdtemp(prefix="sp2bench."))
+        self.proc: subprocess.Popen | None = None
+        self.later: list[subprocess.Popen] = []  # (commands setup left running: stopped with the hub)
+
+    @property
+    def url(self) -> str:
+        return f"emu:{self.port}"
+
+    def start(self) -> Hub:
+        env = {**os.environ, "SP2_STATE_DIR": str(self.state_dir)}
+        argv = [
+            "uv",
+            "run",
+            "python",
+            "-m",
+            "host.server",
+            "--booted",
+            "--stage-max",
+            "S2",
+            "--camera",
+            "emu",
+            "--scale",
+            f"{self.scale:g}",
+            str(self.port),
+            "127.0.0.1",
+        ]
+        self.proc = subprocess.Popen(argv, cwd=ROOT, env=env, stdout=(self.state_dir / "hub.log").open("w"), stderr=subprocess.STDOUT, start_new_session=True)
+        try:
+            self._wait_up()
+        except BaseException:
+            self.stop()
+            raise
+        return self
+
+    def _wait_up(self) -> None:
+        assert self.proc is not None
+        end = time.monotonic() + START_S
+        while time.monotonic() < end:
+            if self.proc.poll() is not None:
+                raise RuntimeError(f"the hub exited ({self.proc.returncode}): {(self.state_dir / 'hub.log').read_text()[-400:]}")
+            if self.cli("status", timeout=20).get("ok"):
+                return
+            time.sleep(2)
+        raise TimeoutError(f"no answer from the hub within {START_S:g} s")
+
+    def argv(self, *args: str) -> list[str]:
+        return ["uv", "run", "python", "-m", "host.client", "--hub", self.url, *args]
+
+    def cli(self, *args: str, timeout: float = 300.0) -> dict:
+        """The CLI's own closing JSON document ({ok: false, error} when it printed none)."""
+        try:
+            out = subprocess.run(self.argv(*args), cwd=ROOT, capture_output=True, text=True, timeout=timeout).stdout.strip().splitlines()
+        except subprocess.TimeoutExpired:
+            return {"ok": False, "error": {"code": "bench_timeout"}}
+        try:
+            return json.loads(out[-1])
+        except (IndexError, ValueError):
+            return {"ok": False, "error": {"code": "no_json", "message": "\n".join(out[-3:])}}
+
+    def background(self, *args: str) -> None:
+        """A command left running (a script playing): the machine is busy when the agent arrives."""
+        self.later.append(subprocess.Popen(self.argv(*args), cwd=ROOT, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True))
+
+    def state(self) -> dict:
+        return self.cli("status", timeout=30).get("state", {})
+
+    def stop(self) -> None:
+        for p in [*self.later, self.proc]:
+            if p is not None and p.poll() is None:
+                try:
+                    os.killpg(p.pid, signal.SIGTERM)
+                except ProcessLookupError:
+                    pass
+        shutil.rmtree(self.state_dir, ignore_errors=True)
+
+    def __enter__(self) -> Hub:
+        return self.start()
+
+    def __exit__(self, *exc: object) -> None:
+        self.stop()

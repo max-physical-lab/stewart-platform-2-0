@@ -1,0 +1,77 @@
+"""`prepare`: start a hub for a seeded case and print the agent's prompt; `grade`: read the hub and the agent's report; `calibrate`: oracle (must be 100) and null (must be 0).
+
+uv run python -m evals.agentbench prepare recover --seed 3 --port 8801     (prints {prompt, truth}; leaves the hub running until `stop`)
+uv run python -m evals.agentbench grade recover --seed 3 --port 8801 --report FILE --usage calls=9,failed=1,bytes=20000
+uv run python -m evals.agentbench calibrate recover --seed 3 --port 8801
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import shutil
+import signal
+import sys
+from pathlib import Path
+
+from .hub import ROOT, Hub
+from .tasks import TASKS
+
+
+def _usage(text: str) -> dict:
+    return {k: int(v) for k, v in (kv.split("=") for kv in text.split(",") if kv)} if text else {}
+
+
+def _report(path: str | None) -> dict:
+    try:
+        return json.loads(open(path).read()) if path else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(prog="evals.agentbench")
+    ap.add_argument("cmd", choices=["prepare", "grade", "calibrate"])
+    ap.add_argument("task", choices=sorted(TASKS))
+    ap.add_argument("--seed", type=int, default=1)
+    ap.add_argument("--port", type=int, default=8801)
+    ap.add_argument("--scale", type=float, default=0.5)
+    ap.add_argument("--report")
+    ap.add_argument("--usage", default="")
+    ns = ap.parse_args(argv)
+    task = TASKS[ns.task]
+    case = task.make(ns.seed)
+    pidfile = Path(f"/tmp/sp2bench-{ns.port}.json")
+    if ns.cmd == "calibrate":
+        out = {}
+        for who in ("oracle", "null"):
+            with Hub(ns.port, ns.scale) as hub:
+                task.setup(hub, case)
+                report = task.oracle(hub, case) if who == "oracle" else {}
+                out[who] = task.grade(hub, case, report, {"calls": 0 if who == "oracle" else None}).as_dict()
+        print(json.dumps(out, indent=1))
+        return 0 if out["oracle"]["total"] >= 95 and out["null"]["total"] <= 5 else 1
+    if ns.cmd == "prepare":
+        hub = Hub(ns.port, ns.scale).start()
+        task.setup(hub, case)
+        pidfile.write_text(json.dumps({"pid": hub.proc.pid if hub.proc else None, "state_dir": str(hub.state_dir)}))
+        print(json.dumps({"prompt": case.prompt(hub, str(ROOT)), "truth": case.truth}))
+        sys.stdout.flush()
+        os._exit(0)  # the hub stays up for the agent; `grade` reads it and then stops it
+    hub = Hub(ns.port, ns.scale)
+    saved = json.loads(pidfile.read_text())
+    out = task.grade(hub, case, _report(ns.report), _usage(ns.usage)).as_dict()
+    print(json.dumps(out, indent=1))
+    if saved.get("pid"):
+        try:
+            os.killpg(saved["pid"], signal.SIGTERM)
+        except ProcessLookupError:
+            pass
+    shutil.rmtree(saved.get("state_dir", ""), ignore_errors=True)
+    pidfile.unlink(missing_ok=True)
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

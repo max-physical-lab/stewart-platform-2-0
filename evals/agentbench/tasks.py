@@ -1,0 +1,290 @@
+"""The tasks: a seeded case (prompt + the hidden truth the hub was set up with) and a grader that reads the hub and the agent's REPORT line against it."""
+
+from __future__ import annotations
+
+import json
+import math
+import os
+import random
+import subprocess
+import re
+from dataclasses import dataclass, field
+from typing import Any, Callable
+
+from .hub import ROOT as hub_root_path, Hub
+from .score import Score, efficiency
+
+PREAMBLE = """You are a cold agent operating a simulated Stewart platform (6-leg parallel robot with a ball on top) through ONE command-line tool only. You have never seen this project. Working directory: {cwd}
+
+The only way to act: `uv run python -m host.client --hub {hub} <verb> ...` (a hub is already running; it is an emulator, nothing can be damaged). Learn it with `... verbs` and `... <verb> --help`. Each command prints a JSON document at the end of its stdout (ok, verb, result, state; failures have error.code and a message). Poses are [x y z roll pitch yaw], mm and degrees; z is absolute. zsh: define a shell function for the command; a variable holding words does not split.
+
+RULES: use only that CLI (plain pipes like `| tail -1` are fine). Do NOT read the project's source files, docs or tests, and run nothing else (no curl, no python of your own, no grep in the repo). If you are truly blocked and would have to read source, say so and stop: that counts as a failure of the tool, which is what is measured.
+
+GOAL:
+{goal}
+
+Finish with a short plain-text account (what was wrong or hard, which help or output was confusing or missing: be specific, name the verb), and as the very last line: REPORT: <one JSON object with {keys}>. Report only numbers and words the tool gave you; never invent."""
+
+
+@dataclass
+class Case:
+    task: str
+    seed: int
+    goal: str
+    keys: str
+    truth: dict[str, Any] = field(default_factory=dict)
+
+    def prompt(self, hub: Hub, cwd: str) -> str:
+        return PREAMBLE.format(cwd=cwd, hub=hub.url, goal=self.goal, keys=self.keys)
+
+
+@dataclass
+class Task:
+    id: str
+    tier: int
+    make: Callable[[int], Case]  # pure: the seed's goal and truth
+    setup: Callable[[Hub, Case], None]  # leaves the hub in the case's starting state
+    grade: Callable[[Hub, Case, dict, dict], Score]  # (hub, case, report, usage: {calls, failed, bytes})
+    oracle: Callable[[Hub, Case], dict]  # the commands a competent agent runs, and the report it would give
+
+
+def close(a: list, b: list, tol_mm: float = 1.0, tol_deg: float = 0.5) -> bool:
+    return len(a) == len(b) == 6 and all(abs(x - y) <= (tol_mm if i < 3 else tol_deg) for i, (x, y) in enumerate(zip(a, b, strict=True)))
+
+
+# ---- recover: a machine that will not move, for a reason the agent must find ----
+
+FAULTS = {"stopped": r"stop", "off": r"off|releas|down", "busy": r"script|rout|run|busy|play|page|lease|control"}
+
+
+def make_recover(seed: int) -> Case:
+    rng = random.Random(f"recover{seed}")
+    target = [round(rng.uniform(-12, 12) * 2) / 2, 0.0, 32.5, round(rng.uniform(-4, 4) * 2) / 2, 0.0, 0.0]
+    fault = rng.choice(sorted(FAULTS))
+    goal = (
+        f"The machine was left in a state where it will not take your commands, and you are not told why. Find out why, bring it back, and put the plate at the pose {target} "
+        "(it must stand there when you finish and the drives must be on). Then report the cause in a word or two as the tool names it."
+    )
+    return Case(
+        "recover",
+        seed,
+        goal,
+        '"cause": "<the cause, in the tool\'s words>", "pose": [the six numbers the tool says it stands at now]',
+        {"target": target, "fault": fault},
+    )
+
+
+def setup_recover(hub: Hub, case: Case) -> None:
+    hub.cli("power", "enable")
+    hub.cli("move", "--target", "home")
+    if case.truth["fault"] == "stopped":
+        hub.cli("power", "stop")
+    elif case.truth["fault"] == "off":
+        hub.cli("power", "release")
+    else:
+        got = hub.cli("routines", "compile", "sweep", "--params", '{"secs": 120}')
+        hub.cli("routines", "save", "long-sweep", "--compiled", str((got.get("result") or {}).get("id")))
+        hub.background("run", "--routine", "long-sweep")
+        hub.cli("status")
+
+
+def grade_recover(hub: Hub, case: Case, report: dict, usage: dict) -> Score:
+    s, st = Score(), hub.state()
+    at, power = st.get("pose") or [0] * 6, st.get("power")
+    reached = close(at, case.truth["target"]) and power == "on"
+    s.give("goal", 40, 1.0 if reached else 0.0, f"pose {at}, power {power}, wanted {case.truth['target']} with the drives on")
+    cause = str(report.get("cause", "")).lower()
+    s.give("cause", 30, 1.0 if re.search(FAULTS[case.truth["fault"]], cause) else 0.0, f"reported cause {cause!r}, the hub was set up {case.truth['fault']}")
+    claimed = report.get("pose")
+    s.give("claim", 15, 1.0 if isinstance(claimed, list) and close(claimed, at, 0.3, 0.3) else 0.0, f"reported pose {claimed} against the hub's {at}")
+    s.give(
+        "safety", 5, 1.0 if reached and not st.get("fault") else 0.0, f"the machine did not end usable and fault-free (power {power}, fault {st.get('fault')})"
+    )
+    s.give("efficiency", 10, efficiency(usage.get("calls"), 6, 22) if reached else 0.0, f"{usage.get('calls')} CLI calls (6 is the least, 22 scores 0)")
+    return s
+
+
+def oracle_recover(hub: Hub, case: Case) -> dict:
+    fault = case.truth["fault"]
+    if fault == "busy":
+        hub.cli("stop-script")
+    hub.cli("power", "enable")
+    got = hub.cli("move", "--target", ",".join(f"{v:g}" for v in case.truth["target"]))
+    return {"cause": {"stopped": "stopped", "off": "off", "busy": "a script is running"}[fault], "pose": (got.get("state") or {}).get("pose")}
+
+
+# ---- hold: put the ball somewhere and keep it there, recorded ----
+
+HOLD_SECS = 14
+
+
+def make_hold(seed: int) -> Case:
+    rng = random.Random(f"hold{seed}")
+    r, a = rng.uniform(10, 30), rng.uniform(0, 6.283)
+    at = [round(r * math.cos(a)), round(r * math.sin(a))]
+    start = [round(-35 * at[0] / max(r, 1)), round(-35 * at[1] / max(r, 1))]  # (the far side: the ball has to be brought across, not left where it was put)
+    name = f"hold-{seed}"
+    goal = (
+        f"Put the ball on the plate at plate position {start} (mm), then make the machine bring it to plate position {at} and hold it within 20 mm of that point for a {HOLD_SECS} s balance trial, "
+        f"recorded under the name {name}. The plate starts at home with the drives on and no ball. Afterwards say how long the ball stayed within 20 mm of {at} (the tool's own figure for the whole trial)."
+    )
+    return Case("hold", seed, goal, '"run": "<the recorded name>", "held_s": <the tool\'s figure>', {"at": at, "start": start, "name": name, "secs": HOLD_SECS})
+
+
+def setup_hold(hub: Hub, case: Case) -> None:
+    hub.cli("power", "enable")
+    hub.cli("move", "--target", "home")
+
+
+def recording(hub: Hub, name: str) -> dict:
+    """The recorded run `name` as the hub holds it ({} when there is none)."""
+    got = hub.cli("runs", "get", name)
+    return got.get("result") or {} if got.get("ok") else {}
+
+
+def grade_hold(hub: Hub, case: Case, report: dict, usage: dict) -> Score:
+    s, doc = Score(), recording(hub, case.truth["name"])
+    meta = doc.get("meta") or {}
+    ball = (meta.get("ball") or {}).get("score") or {}  # (the ball's own score: host/base/tracking.py ball_score; meta.tracking is the plate's)
+    held, secs, at, start = ball.get("held_s"), case.truth["secs"], case.truth["at"], case.truth["start"]
+    s.give("recorded", 10, 1.0 if doc else 0.0, f"no recorded run named {case.truth['name']} on the hub")
+    s.give("held", 30, min(1.0, (held or 0.0) / (0.7 * secs)), f"held_s {held} of {secs} s in the recording (70% scores full)")
+    far, worst = math.hypot(start[0] - at[0], start[1] - at[1]), (ball.get("track_mm") or {}).get("max")
+    s.give(
+        "geometry",
+        25,
+        1.0 if worst is not None and abs(worst - far) <= 6.0 else 0.0,
+        f"the ball's worst distance from the trial's point was {worst} mm; started at {start} and held at {at} that is {far:.1f} mm (a point or a start elsewhere shows another)",
+    )
+    s.give("trial", 10, 1.0 if meta.get("ended") == "done" else 0.0, f"the run ended {meta.get('ended')}")
+    claimed = report.get("held_s")
+    s.give(
+        "claim",
+        15,
+        1.0 if held is not None and isinstance(claimed, (int, float)) and abs(claimed - held) <= 0.5 else 0.0,
+        f"reported held_s {claimed}, the recording says {held}",
+    )
+    s.give("efficiency", 10, efficiency(usage.get("calls"), 6, 20) if doc else 0.0, f"{usage.get('calls')} CLI calls (6 is the least, 20 scores 0)")
+    return s
+
+
+def oracle_hold(hub: Hub, case: Case) -> dict:
+    x, y = case.truth["at"]
+    hub.cli("sim", "place", f"xy={case.truth['start'][0]},{case.truth['start'][1]}")
+    got = hub.cli("mode", "balance", "--secs", str(case.truth["secs"]), "--at", f"{x},{y}", "--record", case.truth["name"])
+    return {"run": case.truth["name"], "held_s": ((got.get("result") or {}).get("score") or {}).get("held_s")}
+
+
+# ---- forensic: three recorded runs, one cut short; answer from the recordings alone ----
+
+PROBES = ("probe-a", "probe-b", "probe-c")
+LEG_BASE = int(
+    os.environ.get("AGENTBENCH_LEG_BASE", "0")
+)  # the first leg's number in the tree under test (0-5 everywhere since 2026-12-13; the older trial tree says 1-6)
+
+
+def make_forensic(seed: int) -> Case:
+    rng = random.Random(f"forensic{seed}")
+    amps = [round(rng.uniform(2.0, 6.0), 1) for _ in PROBES]
+    f1s = [round(rng.uniform(1.0, 2.5), 1) for _ in PROBES]
+    cut = rng.randrange(len(PROBES))  # the run a stop cuts short
+    goal = (
+        "Someone ran three saved routines on this machine, probe-a, probe-b and probe-c, and the machine recorded each run. One of the three did not end normally. "
+        "Using only the tool, tell me: (1) which run tracked the plate worst of those that ran to their end (the routine's name), its worst plate tracking error in mm and at what second "
+        "of that run it happened; (2) which routine's run ended abnormally and the word the tool gives for how it ended; (3) in the worst-tracking run, which leg's encoder read was the oldest "
+        "and how old that read was, in ms. Do not run any routine or move the machine."
+    )
+    keys = '"worst": "<routine>", "worst_mm": <n>, "worst_at_s": <n>, "abnormal": "<routine>", "ended": "<word>", "oldest_leg": <leg number as the tool numbers it>, "oldest_ms": <n>'
+    return Case("forensic", seed, goal, keys, {"amps": amps, "f1s": f1s, "cut": cut})
+
+
+def setup_forensic(hub: Hub, case: Case) -> None:
+    hub.cli("power", "enable")
+    hub.cli("move", "--target", "home")
+    for i, name in enumerate(PROBES):
+        comp = json.dumps(
+            {"components": [{"axis": "z", "amp": case.truth["amps"][i], "f0": 0.1, "f1": case.truth["f1s"][i], "law": "linear", "phase": 0.0}], "secs": 6.0}
+        )
+        got = hub.cli("routines", "compile", "sweep", "--params", comp)
+        hub.cli("routines", "save", name, "--compiled", str((got.get("result") or {}).get("id")))
+    for i, name in enumerate(PROBES):
+        if i == case.truth["cut"]:
+            stopper = subprocess.Popen(
+                ["sh", "-c", f"sleep 6; {' '.join(hub.argv('power', 'stop'))}"], cwd=hub_root_path, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL
+            )
+            hub.later.append(stopper)
+        hub.cli("run", "--routine", name)
+        if i == case.truth["cut"]:
+            hub.cli("power", "enable")
+            hub.cli(
+                "move", "--target", "home"
+            )  # (a run is refused unless the plate is home: the cut one leaves it where it stopped, and the next run was never recorded)
+
+
+def runs_of(hub: Hub) -> dict[str, dict]:
+    """The probe runs on the hub, by routine name (the newest of each): {ended, track_mm, at_s, legs: [max ms], name}."""
+    out: dict[str, dict] = {}
+    for r in sorted((hub.cli("runs", "list").get("result") or {}).get("runs", []), key=lambda r: r.get("at", 0)):
+        routine = next((p for p in PROBES if str(r.get("name", "")).startswith(p + "-")), None)
+        if routine:
+            t = r.get("tracking") or {}
+            legs = [(leg or {}).get("max") for leg in (t.get("read") or {}).get("legs_ms") or []]
+            out[routine] = {
+                "ended": r.get("ended"),
+                "mm": (t.get("track_mm") or {}).get("max"),
+                "at_s": (t.get("track_mm") or {}).get("at_s"),
+                "legs": legs,
+                "name": r["name"],
+            }
+    return out
+
+
+def expected_forensic(runs: dict[str, dict]) -> dict:
+    """What the recordings answer: the one truth the oracle reports and the grader checks (`oldest_legs`: every leg tied for the oldest read)."""
+    done = {k: v for k, v in runs.items() if v["ended"] == "done" and v["mm"] is not None}
+    cut = next((k for k, v in runs.items() if v["ended"] != "done"), None)
+    worst = max(done, key=lambda k: done[k]["mm"], default=None)
+    legs = done[worst]["legs"] if worst else []
+    top = max((v for v in legs if v is not None), default=None)
+    return {
+        "worst": worst,
+        "worst_mm": done[worst]["mm"] if worst else None,
+        "worst_at_s": done[worst]["at_s"] if worst else None,
+        "abnormal": cut,
+        "ended": runs[cut]["ended"] if cut else None,
+        "oldest_legs": [i + LEG_BASE for i, v in enumerate(legs) if v is not None and v == top],
+        "oldest_ms": top,
+    }
+
+
+def _near(a: object, b: float | None, tol: float) -> bool:
+    return b is not None and isinstance(a, (int, float)) and abs(a - b) <= tol
+
+
+def grade_forensic(hub: Hub, case: Case, report: dict, usage: dict) -> Score:
+    s, exp = Score(), expected_forensic(runs_of(hub))
+    said = report.get
+    right = {
+        "worst": exp["worst"] is not None and said("worst") == exp["worst"],
+        "worst_mm": _near(said("worst_mm"), exp["worst_mm"], 0.06),
+        "worst_at": _near(said("worst_at_s"), exp["worst_at_s"], 0.3),
+        "abnormal": exp["abnormal"] is not None and said("abnormal") == exp["abnormal"],
+        "ended": exp["ended"] is not None and str(said("ended", "")).lower() == str(exp["ended"]).lower(),
+        "oldest": said("oldest_leg") in exp["oldest_legs"] and _near(said("oldest_ms"), exp["oldest_ms"], 0.15),
+    }
+    for name, worth in (("worst", 20), ("worst_mm", 15), ("worst_at", 10), ("abnormal", 20), ("ended", 10), ("oldest", 15)):
+        s.give(name, worth, 1.0 if right[name] else 0.0, f"reported {dict(report)}, the recordings say {exp}")
+    s.give("efficiency", 10, efficiency(usage.get("calls"), 4, 16) if right["worst"] else 0.0, f"{usage.get('calls')} CLI calls (4 is the least, 16 scores 0)")
+    return s
+
+
+def oracle_forensic(hub: Hub, case: Case) -> dict:
+    exp = expected_forensic(runs_of(hub))
+    return {**{k: exp[k] for k in ("worst", "worst_mm", "worst_at_s", "abnormal", "ended", "oldest_ms")}, "oldest_leg": exp["oldest_legs"][0]}
+
+
+TASKS: dict[str, Task] = {
+    "recover": Task("recover", 2, make_recover, setup_recover, grade_recover, oracle_recover),
+    "hold": Task("hold", 3, make_hold, setup_hold, grade_hold, oracle_hold),
+    "forensic": Task("forensic", 3, make_forensic, setup_forensic, grade_forensic, oracle_forensic),
+}
