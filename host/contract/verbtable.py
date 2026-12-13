@@ -211,7 +211,7 @@ _ROWS: tuple[Verb, ...] = (
         args=args("speed?:num[0,1] dry?:bool"),
         widget="power.park",
         cli="park [--speed S] [--dry|--no-dry]",
-        summary="Park: a certified move to the park pose (host/base/rigdata.py PARK_POSE: not home), then the drives released: the machine ends off, there is nothing more to release (`power release` answers `not while off`); to use it again `power enable`, then `move --target home`; dry: planned only",
+        summary="Park, to put the machine away: a certified move to the park pose (x y z 0 0 135 mm, far above home, where the load barely turns the cranks; NOT home: `move --target home` goes home), then the drives released: the machine ends off, there is nothing more to release (`power release` answers `not while off`); to use it again `power enable`, then `move --target home`; dry: planned only",
     ),
     Verb(
         "script",
