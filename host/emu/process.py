@@ -16,6 +16,7 @@ from pathlib import Path
 
 from host.link.calmodel import Calib
 from host.link.linkio import Clock, shared_clock
+from hw.ball import BENCH
 
 READY_TIMEOUT = 300.0  # s launch() waits for the build (a cold one is 5-20 s; a loaded computer more); an asked line, a dead child
 
@@ -25,7 +26,7 @@ class EmuProcess:
     proc: subprocess.Popen
     device: str
     calib: Calib
-    ball_kind: str = "golf"  # its ball (hw/ball.py BALLS: launch's `ball`)
+    ball_kind: str = BENCH  # its ball (hw/ball.py BALLS: launch's `ball`)
     replies: queue.SimpleQueue = field(default_factory=queue.SimpleQueue)  # its stdout's answers (EMU_BALL, EMU_DISTURB: dict), in order
     lock: threading.Lock = field(default_factory=threading.Lock)  # one asked command and its answer at a time
     world: dict | None = None  # its latest EMU_WORLD (host/emu/worldwire.py: the ball, the load, the disturbances); None: none yet
@@ -143,7 +144,7 @@ def _child_args(ball, seed, booted, timescale, plant, camera_fd, camera_truth, c
 
 
 def launch(
-    ball: str = "golf",
+    ball: str = BENCH,
     seed: int = 0,
     booted: bool = False,
     timescale: float = 1.0,

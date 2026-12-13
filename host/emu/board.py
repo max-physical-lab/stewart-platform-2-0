@@ -15,6 +15,7 @@ from dataclasses import dataclass
 
 import numpy as np
 
+from hw.ball import BENCH
 from hw.drive import REPLY_LATE
 from host.base.rigdata import HOME_TOL
 from host.link import wire
@@ -78,7 +79,7 @@ def build(
     seed: int = 0,
     plant: str = "mujoco",
     booted: bool = False,
-    ball: str = "golf",
+    ball: str = BENCH,
     fifo: int = FIFO,
     lib=None,
     jitter: tuple[float, float] | None = REPLY_LATE,

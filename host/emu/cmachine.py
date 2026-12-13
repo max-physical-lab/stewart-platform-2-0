@@ -32,6 +32,7 @@ from host.link.wiremsg import HealthMsg, Status, StatusMsg
 from host.machine import mpwr
 from host.machine.machine import BootReference, check_enable, machine_clocks
 
+from hw.ball import BENCH
 from hw.drive import REPLY_LATE
 from . import applib as A
 from . import board as B
@@ -65,7 +66,7 @@ class CMachine:
 
     def __init__(
         self,
-        ball: str | None = "golf",
+        ball: str | None = BENCH,
         seed: int = 0,
         booted: bool = True,
         jitter=REPLY_LATE,

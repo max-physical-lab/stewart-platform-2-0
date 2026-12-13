@@ -3,7 +3,7 @@ with the crank angles at ITS exposure, judged, and kept as one row carrying its 
 
 Computes what the judge does not: every detection as a timed row (crank at its τ-shifted exposure, σ from crank speed), streamed.
 
-    t_exp   = t_recv − τ           τ: host/camera/visiondelay.py's estimate (tau_s, tau_sd_s); until one is measured 0 (the row's tau_known)
+    t_exp   = t_recv − τ           τ: host/camera/visiondelay.py's estimate (tau_s, tau_sd_s); until one is measured the nominal latency (the row's tau_known)
     q, v    = ReadHistory.at(t_exp) the G474's stamped reads around the exposure (host/link/readhist.py); NaN: no trusted pair → not ok
     e       = judge(q, ids, px)     host/camera/visionwork.py in its child: e = true − q (deg), rms_px (the board model's reprojection)
     σ_row   = |v|max · sqrt(τ_sd² + (E/2)²)   the crank's speed times the time's uncertainty; E: the exposure (its bound: 1/fps);
@@ -60,7 +60,7 @@ class VisionStream:
         on_pose: Callable[[np.ndarray, float], None] | None = None,
     ):
         """reads: the machine's stamped reads (host/link/readhist.py ReadFeed, started with the stream); on_row(row): each row, in detection
-        order. tau_s, tau_sd_s: the camera's offset (none measured: 0, unknown: every row says so); exposure_s: the exposure's bound (s).
+        order. tau_s, tau_sd_s: the camera's offset (none measured: unknown, every row says so); exposure_s: the exposure's bound (s).
         on_pose(pose, t_mono): the plate's pose a judged still gives (the judge's `plate`), at its exposure's monotonic instant.
         full(): whether camd's full rate is needed now, asked before each call; False: the call is `fetch(since, IDLE_WAIT, False)`."""
         self.reads, self.store_path, self.on_row = reads, store_path, on_row

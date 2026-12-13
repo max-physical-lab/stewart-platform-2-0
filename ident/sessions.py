@@ -6,7 +6,7 @@ from __future__ import annotations
 
 from dataclasses import replace
 
-from host.rules.applied import TAU_NOMINAL, Applied
+from host.rules.applied import Applied
 from .sim import World, balance_at
 from core.rig import rig_of
 
@@ -17,7 +17,7 @@ def balance_run(world: World, ap: Applied | None, xy=(60.0, -40.0), seconds: flo
     from host.cal.calibrate import HOME  # lazy: defers numba
     from host.sense.geometry import moved  # lazy: defers cv2/numba
 
-    known = TAU_NOMINAL if ap is None or ap.tau is None else ap.tau
+    known = (Applied() if ap is None else ap).latency
     w = replace(world, camera=replace(world.camera, stamp=world.camera.latency - known))
     base = HOME if base is None else base
     if ap is None:

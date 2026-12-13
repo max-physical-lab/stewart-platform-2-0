@@ -28,6 +28,7 @@ from host.machine.timing import BUILT, FILES, FIRMWARE
 from source.assetsfresh import delivery_check
 from host.link.wiremsg import Status
 from host.contract.modereg import MODES, RUNS, TILT_MODES
+from hw.ball import BENCH
 
 # code -> what it means (the `why` a missing entry carries unless it says more).
 CODES = {
@@ -133,7 +134,7 @@ class Snapshot:
     busy: bool = False  # a script is running
     steps: dict[str, str] = field(default_factory=dict)  # step -> todo | done | failed | stale
     camera: str = "none"  # none | live | stale | dead | slow
-    ball: str = "golf"
+    ball: str = BENCH
     stage_max: str | None = None  # the furthest stage the deploy opens: --stage-max (SP2_STAGE_MAX), None when the hub was started without one
     tilt_cap: float | None = None  # deg, the Balance cone of this ball (the twin's), None: not known
     tilt_why: str | None = None  # why the cap cannot be read (modectx.tilt_cap's reason), when it cannot

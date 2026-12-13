@@ -21,7 +21,7 @@ from pathlib import Path
 from core import paths
 from host.base.rigdata import CRANK, PLATFORM
 from host.safety.ladder import STAGES
-from hw.ball import BALLS
+from hw.ball import BALLS, BENCH
 from host.emu.process import launch  # (the host's side of the emulator's process: nothing of the simulator loads here)
 from host.cal import calib as calibration
 from host.link import calmodel
@@ -114,7 +114,7 @@ def add_argument(ap) -> None:
 def add_real_arguments(ap) -> None:
     ap.add_argument("--scale", type=float, default=1.0, help="link seconds per wall second (emu only; real is 1)")
     ap.add_argument("--log", default=None, help="event log (JSON lines; the raw wire bytes go beside it as <log>.raw.<n>)")
-    ap.add_argument("--ball", default="golf", choices=sorted(BALLS), help="Balance's ball: the emulator's, or the one laid on the real plate")
+    ap.add_argument("--ball", default=BENCH, choices=sorted(BALLS), help="Balance's ball: the emulator's, or the one laid on the real plate")
     ap.add_argument("--booted", action="store_true", help="the emulator on at pose 0, not cold on its stops (emu only)")
     ap.add_argument("--powered", action="store_true", help="the emulator's motor supply on from its launch, the drives cold (emu only; default: off, #511)")
 

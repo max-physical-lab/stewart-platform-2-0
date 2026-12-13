@@ -90,6 +90,7 @@ BALLS = {
     # 23) and soft below that: its own spring, not CONTACT_W, at low speed (contact_w 400 rad/s ≈ π/τ(1 m/s)); rolling C_rr ~0.02.
     "tennis": Ball("tennis", 0.0335, 0.0577, 0.55, 0.75, mu=0.5, ex=0.0, mu_s=0.6, roll=6e-4, roll_s=1.4e-3, cd=0.55, tau=5.0e-3, tau_v=10.0, contact_w=400.0),
 }
+BENCH = "tennis"  # the ball on the bench (#781, #816): the one default of the hubs, ident and the replays
 
 
 def damping_ratio(e: float) -> float:

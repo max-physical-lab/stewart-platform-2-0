@@ -20,6 +20,7 @@ from host.machine.machine import machine_clocks
 from host.base.rate import HOST_HZ
 from host.safety.lastpose import Keeper
 from host.session.runner import Runner
+from hw.ball import BENCH
 from ..emu.cmachine import CMachine, machine_around, wired
 from ..emu.record import KEEP
 
@@ -60,7 +61,7 @@ def make_plant(ball, fit: dict | None, **kw):
 
 def assemble(
     rng: np.random.Generator,
-    ball: str = "golf",
+    ball: str = BENCH,
     fit: dict | None = None,
     booted: bool = True,
     rate: float = HOST_HZ,

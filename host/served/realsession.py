@@ -47,7 +47,7 @@ from . import realreprobe, realturn
 from .realreprobe import Waiting
 from .realtwin import Twin
 from core.rig import rig_of  # (core/rig.py: the same read the deploy check gates with, host/tools/preflight.py)
-from hw.ball import BALLS
+from hw.ball import BALLS, BENCH
 from .realsensor import open_sensor
 from host.session.brake import stop_mode
 from host import jsonlog
@@ -80,7 +80,7 @@ class Session:
         log: EventLog,
         emulator: EmuProcess | None = None,
         rate: float = HOST_HZ,
-        ball: str = "golf",
+        ball: str = BENCH,
         twin: Twin | None = None,
     ):
         self.machine, self.calib, self.clock, self.log, self.emulator, self.ball = machine, calib, clock, log, emulator, ball
@@ -130,7 +130,7 @@ class Session:
         log_path=None,
         emu: dict | None = None,
         rate: float = HOST_HZ,
-        ball: str = "golf",
+        ball: str = BENCH,
         prepare: bool = True,
         twin: Twin | None = None,
         link_timeout: float | None = None,

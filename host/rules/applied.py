@@ -23,7 +23,7 @@ from host.cal.calfile import STEPS
 from host.emu import geomread
 
 
-TAU_NOMINAL = 0.020  # s: the camera latency a host assumes before step 7 (plant/sensor.py CameraSpec)
+TAU_NOMINAL = 0.020  # s: the camera latency assumed until one is measured (plant/sensor.py CameraSpec). Applied.latency applies it
 # placeholder -> (the step that replaces it, what it stands for). `None`: nothing built replaces it yet (an open item).
 PLACEHOLDERS = {
     "encoder zero error": ("level-final", "0 (an uncalibrated plate stands 0.5-1 deg off level)"),
@@ -161,9 +161,14 @@ class Applied:
             return lambda px: px
         return lambda px: to_model(intr, px, cam)
 
+    @property
+    def latency(self) -> float:
+        """s: what the host takes the camera's latency to be: the measured one, else TAU_NOMINAL. REAL and SIM read it here (#816)."""
+        return TAU_NOMINAL if self.tau is None else self.tau
+
     def stamp(self, true_latency: float) -> float:
         """The exposure stamps are off by this much (s): the camera's true latency less what the host takes it to be."""
-        return true_latency - (TAU_NOMINAL if self.tau is None else self.tau)
+        return true_latency - self.latency
 
     def kf_noise(self, cam):
         """control.estimator.KFSpec with the camera step's noise, px → mm at the plate by the pinhole (mm per px = distance / f),

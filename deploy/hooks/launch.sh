@@ -7,7 +7,7 @@ if [ "$svc" = camd ]; then
 else
   set -- "$port" "$ip" --machine "$machine"
   [ -z "${SP2_CAMERA:-}" ] || set -- "$@" --camera "$SP2_CAMERA"
-  set -- "$@" --ball "${SP2_BALL:-tennis}" # the ball on the bench, for both hubs: a SIM balance run predicts the REAL one (#781)
+  [ -z "${SP2_BALL:-}" ] || set -- "$@" --ball "$SP2_BALL" # unset: the bench's ball (hw/ball.py BENCH), for both hubs
   [ -z "${SP2_STAGE_MAX:-}" ] || set -- "$@" --stage-max "$SP2_STAGE_MAX"
   case $machine in
   real*)

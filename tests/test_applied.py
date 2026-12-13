@@ -9,8 +9,9 @@ from pathlib import Path
 import numpy as np
 import pytest
 
+from hw.ball import BENCH
 from hw.camera import Camera
-from host.rules.applied import Applied
+from host.rules.applied import TAU_NOMINAL, Applied
 from host.calrun import skipwatch as SW
 from host.cal.calfile import STEPS, CalFile, Outcome
 from vision.intrinsics import Intrinsics, to_model
@@ -165,3 +166,13 @@ def test_a_flat_store_gives_the_cameras_stamp_lag(tmp_path):
     assert Applied.load(path).tau == 0.021
     path.write_text("{}")
     assert Applied.load(path).tau is None
+
+
+def test_the_hubs_and_ident_share_the_bench_ball_and_the_unmeasured_latency():
+    """#816: one owner each, so a SIM run predicts the REAL one."""
+    from host.rules.opening import Opening
+    from ident.sim import World, world_of
+
+    assert Opening().ball == World().ball == world_of(Applied()).ball == BENCH
+    assert Applied().latency == world_of(Applied()).camera.latency == TAU_NOMINAL
+    assert Applied(tau=0.0).latency == 0.0

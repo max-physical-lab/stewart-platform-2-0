@@ -16,6 +16,7 @@ from host.calrun import zerocheck
 from host.camera import visioncal, visiondelay, visionwork, visionzero
 from host.cal.calstore import CalStore
 from host.camera.visioncal import VisionCal
+from host.rules.applied import TAU_NOMINAL
 
 
 def _live() -> SimpleNamespace:
@@ -171,7 +172,7 @@ def test_the_offset_is_refused_with_live_off_and_reported_with_it_on(tmp_path, s
     try:
         snap = visioncal.verb(SimpleNamespace(vision=vc), {"type": "cal", "action": "vision.tau"})
         assert snap["tau"]["lag"]["ok"] is False  # the fake stream judged no motion: not an estimate, and the reason is kept
-        assert snap["tau"]["s"] == 0.0 and snap["tau"]["sd_s"] is None
+        assert snap["tau"]["s"] == TAU_NOMINAL and snap["tau"]["sd_s"] is None  # unmeasured: nominal, and said to be unknown
     finally:
         vc.stop()
 

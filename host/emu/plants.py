@@ -13,6 +13,7 @@ from types import SimpleNamespace
 
 import numpy as np
 
+from hw.ball import BENCH
 from hw.drive import Drive
 from hw.servo import MACHINE_VDC, load, with_vdc
 from host.link.wiremsg import N, RATIO
@@ -60,7 +61,7 @@ class CrudePlant:
 class MujocoPlant:
     """plant/plant.py's Plant, unpowered (a cold machine falls onto its stops), its drives wrapped as links."""
 
-    def __init__(self, abs0, clocks, log: Record, ball: str | None = "golf", powered: bool = False, **plant_kw):
+    def __init__(self, abs0, clocks, log: Record, ball: str | None = BENCH, powered: bool = False, **plant_kw):
         from plant.plant import Plant  # the simulator loads only here  # lazy: defers coal/mujoco/numba/scipy
 
         self._wrap(Plant(ball, clocks=clocks, powered=powered, abs0=abs0, **plant_kw), log)  # (plant_kw: Plant's own, e.g. vdc)

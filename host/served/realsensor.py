@@ -15,11 +15,11 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from typing import TYPE_CHECKING, Any, Protocol, runtime_checkable
+from host.rules.applied import Applied
 
 if TYPE_CHECKING:
     from hw.camera import Camera
     from hw.camera import Frame
-    from host.rules.applied import Applied
 
 STALE_S = 0.25  # link s without a frame: the camera has stopped (readiness `camera`)
 BALL_MM = 20.0  # the ball radius a sighting is judged to ride at (vision/still.py) when the session names none
@@ -164,6 +164,6 @@ def open_sensor(
             to_model = applied.pixel_map(cam)
             px_map = lambda px: to_model(px).reshape(-1)  # (one pixel in, one out)
     gate = {} if ball_radius_mm is None else cli.ball_gate(cam, ball_radius_mm)
-    lag = {} if applied is None or applied.tau is None else {"stamp_lag": applied.tau}  # exposure -> the frame at the host, as measured (#783)
-    sensor = cli.sensor(spec, cam, clock=clock, px_map=px_map, **{**gate, **lag, **(options or {})})
+    lag = (Applied() if applied is None else applied).latency  # exposure -> the frame at the host (#783, #816)
+    sensor = cli.sensor(spec, cam, clock=clock, px_map=px_map, **{**gate, "stamp_lag": lag, **(options or {})})
     return RealSensor(sensor, cam, clock, ball_radius_mm or BALL_MM)

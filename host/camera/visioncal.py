@@ -46,6 +46,7 @@ from host.camera.visiontrim import VisionTrim
 from host.camera.visionwork import applied_geom, judge_worker
 from host.base.worker import Worker
 from host.cal.skiprule import LIMIT, TRUST_PX
+from host.rules.applied import TAU_NOMINAL
 
 ROWS = 20000  # rows kept for the page: Live streams at camd's detection rate (15 Hz: ~22 min); every row is also in the log
 LOG = "visionlog.jsonl"
@@ -63,7 +64,7 @@ class VisionCal:
         self.on = False
         self.slip = SlipGuard(live)  # every recorded row judged for a crank slipped past its encoder (#374)
         self.stream: VisionStream | None = None  # Live's rows (set_live)
-        self.tau: tuple[float, float] = _stored_tau(self.store_path)  # the camera's offset (s, 1σ): the store's, else 0 and unknown
+        self.tau: tuple[float, float] = _stored_tau(self.store_path)  # the camera's offset (s, 1σ): the store's, else nominal and unknown
         self.lag = None  # the last measure_tau's answer (host/camera/visiondelay.py Lag)
         self.tau_error: str | None = None  # a measured τ the store did not take (it is used anyway, until the hub restarts)
         self.busy = False  # a measurement is being taken
@@ -359,12 +360,13 @@ class VisionCal:
 
 
 def _stored_tau(store_path: str) -> tuple[float, float]:
-    """The τ the store holds (camera.tau_s, tau_sd_s: measured on this camera and machine, kept across hub restarts), else (0, NaN)."""
+    """The τ the store holds (camera.tau_s, tau_sd_s: measured on this camera and machine, kept across hub restarts), else the nominal
+    latency with sd NaN (not measured)."""
     try:
         cam = CalStore(Path(store_path)).read().get("camera") or {}
         return float(cam["tau_s"]), float(cam["tau_sd_s"])
     except (KeyError, TypeError, ValueError, OSError):
-        return 0.0, math.nan
+        return TAU_NOMINAL, math.nan
 
 
 def _store_tau(store_path: str, lag) -> str | None:

@@ -21,10 +21,10 @@ from plant.ballbody import pivot
 from host.session.simtrial import Trial
 from plant.plant import Plant
 from evals.scenarios import WARMUP, lag
+from hw.ball import BENCH
 from hw.camera import CameraSpec
 from host.session.siminproc import make_plant
 from host.emu.record import KEEP
-from host.rules.applied import TAU_NOMINAL
 from host.session.host import Follow
 from core.profile import smoothstep
 
@@ -36,7 +36,7 @@ SETTLE = 1.0  # s a hold is given to reach its pose before it is read
 
 @dataclass
 class World:
-    ball: str = "golf"
+    ball: str = BENCH
     zero: np.ndarray = field(default_factory=lambda: np.zeros(6))  # rad per crank: the hidden encoder zero error
     seed: int = 0
     camera: CameraSpec = field(default_factory=CameraSpec)
@@ -231,9 +231,9 @@ def tap_trace(
     return t - t0, q - q[before].mean(0)
 
 
-def world_of(ap, ball: str = "golf", seed: int = 1) -> World:
+def world_of(ap, ball: str = BENCH, seed: int = 1) -> World:
     """The refit simulated machine of an Applied (host/rules/applied.py): the drive, the late camera at its place; no zero error (the host
     trims it away: validate.refit_world). Was Applied.world."""
-    lat = ap.tau or TAU_NOMINAL
+    lat = ap.latency
     cam = CameraSpec(latency=lat) if ap.noise_px is None else CameraSpec(latency=lat, noise_px=ap.noise_px, noise_d_px=ap.noise_px * 5 / 3)
     return World(ball=ball, servo=ap.servo, j0=ap.j0, camera=cam, cam=ap.cam_delta, seed=seed)

@@ -1,6 +1,6 @@
 """The emulated G474 on a pty: the real link's code tested end to end without hardware.
 
-    uv run python -m host.emu.emulator [--plant mujoco|crude] [--ball golf] [--seed 0] [--booted] [--powered] [--timescale 1] [--camera-fd N]
+    uv run python -m host.emu.emulator [--plant mujoco|crude] [--ball tennis] [--seed 0] [--booted] [--powered] [--timescale 1] [--camera-fd N]
         EMU_DEVICE=/dev/ttys012      (printed once the machine is built: connect a host to it)
         EMU_CALIB={"turns": [...]}   (the CONFIG's homing turns of where its cranks landed: the host's calibration for it)
 
@@ -54,6 +54,7 @@ from host.link.linkio import Clock, FdTransport, LinkClosed
 from core.rig import rig_of
 from host.emu.camwire import CamWire
 from host.emu.camwire import parse_ball
+from hw.ball import BENCH
 
 CHUNK = (
     1 / HOST_HZ
@@ -332,7 +333,7 @@ def open_pty() -> tuple[FdTransport, str, int]:
 def _parse(argv) -> argparse.Namespace:
     """The emulator's command line."""
     ap = argparse.ArgumentParser(description=(__doc__ or "").split("\n")[0])
-    ap.add_argument("--ball", default="golf")
+    ap.add_argument("--ball", default=BENCH)
     ap.add_argument("--plant", default="mujoco", choices=("mujoco", "crude"))
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--booted", action="store_true", help="on at pose 0 instead of cold")
