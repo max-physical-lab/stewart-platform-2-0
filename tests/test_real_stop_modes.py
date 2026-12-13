@@ -10,7 +10,7 @@ from typing import Any
 import pytest
 
 from host.served import realmodes
-from tests.livestub import CommandEpoch, double_live
+from tests.livestub import CommandEpoch, double_live, session_stub
 from host.rules import streambudget
 from host.session import streamverb
 from host.session.host import Hold
@@ -147,7 +147,6 @@ def test_a_stop_while_the_balance_mode_is_built_cancels_its_start(monkeypatch):
 
 def test_a_stream_retarget_admitted_before_a_stop_is_voided_even_while_the_stream_runs(monkeypatch):
     """A re-target of the running stream is a command too: admitted before a Stop, it is refused under the lock (the Stop wins)."""
-    import threading
 
     from host.session.streammode import Stream
 
@@ -157,7 +156,7 @@ def test_a_stream_retarget_admitted_before_a_stop_is_voided_even_while_the_strea
     host = SimpleNamespace(ticks=(), mode=stream_mode, setpoint=None)
     cmd = CommandEpoch()
     live: Any = double_live(lambda msg: None, cmd=cmd)
-    live.wall, live.session = wall, SimpleNamespace(host=host, runner=SimpleNamespace(lock=threading.RLock()))
+    live.wall, live.session = wall, session_stub(host=host)
     live.stops.epoch = 0
     cmd.epoch = 0  # the re-target was admitted at epoch 0
     live.stops.epoch = 1  # a Stop was admitted after it

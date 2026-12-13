@@ -12,6 +12,7 @@ import pytest
 from host.session.host import Hold
 from host.served.realwall import RealWall
 from host.safety.guard import wire_of
+from tests.livestub import session_stub
 
 
 class FakeSafety:
@@ -53,7 +54,7 @@ class Mode:
 def _live(safety):
     out = []
     host = SimpleNamespace(ticks=(), mode=None, setpoint=np.zeros(6))
-    session = SimpleNamespace(host=host, runner=SimpleNamespace(lock=threading.Lock()), machine=object(), _twin=(None, safety), ready=lambda: (None, safety))
+    session = session_stub(host=host, machine=object(), _twin=(None, safety), ready=lambda: (None, safety))
     return SimpleNamespace(session=session, _out=out.append), out
 
 

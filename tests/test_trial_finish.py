@@ -12,14 +12,14 @@ from typing import Any, cast
 import pytest
 
 from host.served import realmodes, reallive
-from tests.livestub import real_live
+from tests.livestub import real_live, session_stub
 
 
 def _live(emitted: list, since=None) -> Any:
     host = SimpleNamespace(ticks=(), mode=None, setpoint=None, t=1.0, trim=None)
     runner = SimpleNamespace(lock=threading.RLock(), since=since or (lambda mark: {"overruns": 0, "ticks": 1}), mark=lambda: 0)
     live: Any = real_live(None, emitted.append)
-    live.session = SimpleNamespace(host=host, runner=runner, mode="trial", log=SimpleNamespace(add=lambda *a, **k: None))
+    live.session = session_stub(host=host, runner=runner, mode="trial")
     live.trial = SimpleNamespace(over=lambda t: False, stage="S1", mode="balance", record=None)
     live.meter, live.trial_mark, live.trial_sig, live.hold_tap = None, 0, "sig", None
     live.recording, live.started_by = None, None

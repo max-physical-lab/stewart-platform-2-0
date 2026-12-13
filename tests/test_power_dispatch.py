@@ -17,6 +17,7 @@ from host.base.refused import Refused
 from host.link.calmodel import IDENTITY
 from host.link.linkio import Clock, EventLog
 from host.link.wiremsg import QOK_ALL
+from tests.livestub import session_stub
 
 
 class Machine:
@@ -87,10 +88,9 @@ def engine(machine_text="real:dev", state="off") -> tuple[Any, Machine]:
         calls.append(("stop", why))
         return lambda: None
 
-    return SimpleNamespace(
+    return session_stub(
         machine=machine_text,
         m=m,
-        runner=SimpleNamespace(failed=None),
         calls=calls,
         last_t=None,
         clock=SimpleNamespace(now=lambda: 0.0),

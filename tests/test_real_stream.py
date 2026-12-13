@@ -4,7 +4,6 @@ on or a pose where the machine rests that the budget does not hold. The unit tes
 nothing); the last test builds the real one on the built assets (the 6-D table it replaces held no cell at all)."""
 
 import json
-import threading
 from types import SimpleNamespace
 
 import numpy as np
@@ -24,10 +23,9 @@ def crank_filter(start=None):
 
 def session_at(pose, mode=None, require_on=lambda *a, **k: None):
     plant = SimpleNamespace(rig={})
-    return SimpleNamespace(
+    return session_stub(
         host=SimpleNamespace(mode=mode or object(), setpoint=np.asarray(pose, float)),
         require_on=require_on,
-        runner=SimpleNamespace(lock=threading.Lock(), rate=800.0, next=0.0),
         ready=lambda: (plant, None),
     )
 

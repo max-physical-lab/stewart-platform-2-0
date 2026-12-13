@@ -12,14 +12,14 @@ from typing import Any
 import pytest
 
 from host.camera import visioncal
-from tests.livestub import double_live
+from tests.livestub import double_live, session_stub
 from host.calrun import calhandlers
 from host.contract import verbs
 
 
 def _live(crank: Any) -> Any:
     live: Any = object.__new__(visioncal.VisionCal)
-    session = SimpleNamespace(runner=SimpleNamespace(lock=threading.Lock()), host=SimpleNamespace(cal=None, trim_frozen=False), calib=SimpleNamespace(rev=None))
+    session = session_stub(host=SimpleNamespace(cal=None, trim_frozen=False), calib=SimpleNamespace(rev=None))
     live.live = SimpleNamespace(crank=crank, session=session, admitted_epoch=lambda: 0, check_stop=lambda e: None)
     live.issuer = (None, None)
     live.on = False
@@ -84,9 +84,7 @@ def test_a_platform_trim_admitted_before_a_stop_is_refused_through_the_verb_path
     cmd = _t.local()
     live: Any = double_live(lambda msg: None, cmd=cmd)
     live.vision, live.crank = None, None
-    live.session = SimpleNamespace(
-        runner=SimpleNamespace(lock=_t.Lock()), host=SimpleNamespace(cal=None, trim_frozen=False), calib=SimpleNamespace(rev=None), geom=None
-    )
+    live.session = session_stub(host=SimpleNamespace(cal=None, trim_frozen=False), calib=SimpleNamespace(rev=None), geom=None)
     live.stops.epoch, live.stops.lock = 0, _t.Lock()
     msg = {"type": "calrun", "action": "trim", "leg": 0, "deg": 2.0}
     handler = verbs.handler_for(calhandlers.REAL, msg)

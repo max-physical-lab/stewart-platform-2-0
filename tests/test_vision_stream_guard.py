@@ -11,6 +11,7 @@ from typing import Any, cast
 
 from host.camera import visionstream, visiontrim
 from host.camera.visionstream import VisionStream
+from tests.livestub import session_stub
 
 
 def _stale(dead: threading.Thread) -> VisionStream:
@@ -35,7 +36,7 @@ class _Live:
         from tests.livestub import stops_for  # lazy: the Stop admission of the stub (RealLive.stops)
 
         self.stops = stops_for(self)
-        self.session = SimpleNamespace(runner=SimpleNamespace(lock=threading.Lock()), host=SimpleNamespace(cal=None, trim_frozen=False))
+        self.session = session_stub(host=SimpleNamespace(cal=None, trim_frozen=False))
 
     def admitted_epoch(self) -> int:
         return 0

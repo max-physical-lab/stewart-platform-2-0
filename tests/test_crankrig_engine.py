@@ -24,6 +24,7 @@ from host.machine.absent import AbsentMachine
 from host.machine.machine import MachineView
 from host.machine.realmachine import RealMachine
 from host.served.realrun import LoopStats, RealRunner
+from tests.livestub import session_stub
 
 
 class Clock:
@@ -101,7 +102,7 @@ class Machine:
 def session(machine: Machine, rev: int | None = 3):
     calib = SimpleNamespace(zero_error=np.zeros(6), turns=(0,) * 6, current_ma=(1000,) * 6, rev=rev)
     runner = SimpleNamespace(stop=lambda: None, lock=_NoLock(), attach=lambda host: None, period=LoopStats(800.0), failed=None)  # (RealRunner.failed)
-    return SimpleNamespace(machine=machine, calib=calib, clock=Clock(), log=Log(), runner=runner)
+    return session_stub(machine=machine, calib=calib, clock=Clock(), log=Log(), runner=runner)
 
 
 class _NoLock:

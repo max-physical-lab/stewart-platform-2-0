@@ -20,6 +20,7 @@ from host.cranklevel.stoptail import TailRunner
 from host.served.realrun import LoopStats
 from tests import calfixtures
 from tests.calfixtures import GOOD
+from tests.livestub import runner_stub, session_stub
 
 cal_file = calfixtures.cal_file  # the shared calibration-file fixture (tests/calfixtures.py)
 
@@ -93,13 +94,12 @@ class Machine:
 def engine(tmp_path, m: Machine, c: calmodel.Calib) -> Engine:
     """The engine's own fields, with the session stood in by a namespace (Engine.__init__ needs the link)."""
     e = Engine.__new__(Engine)
-    e.s = SimpleNamespace(
+    e.s = session_stub(
         calib=c,
         machine=m,
         geom=None,
-        runner=SimpleNamespace(lock=threading.RLock(), attach=lambda host: None, period=LoopStats(800.0)),
+        runner=runner_stub(period=LoopStats(800.0)),
         host=SimpleNamespace(cal=None),
-        log=SimpleNamespace(add=lambda *a, **k: None),
     )
     e.m, e.clock, e.runs_dir, e.link_log = m, Clock(), str(tmp_path), ""
     e.persist_zero = calwrites.fold_zero_apply  # (Engine.__init__: the hub's zero writer for a whole-turn fold)

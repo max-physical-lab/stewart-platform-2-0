@@ -9,10 +9,11 @@ import pytest
 from host.served import realcmd
 from host.session import scriptverb
 from tests.helpers import routine_cmd
+from tests.livestub import session_stub
 
 
 def platform_live(mode=None):
-    session = SimpleNamespace(runner=SimpleNamespace(lock=threading.Lock()), host=SimpleNamespace(mode=mode))
+    session = session_stub(host=SimpleNamespace(mode=mode))
     return SimpleNamespace(rig_kind="platform", crank=None, session=session, session_rec=None)  # (session_rec: a session recording that is on)
 
 

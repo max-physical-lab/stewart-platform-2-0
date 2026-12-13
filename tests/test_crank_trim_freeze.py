@@ -13,14 +13,12 @@ import pytest
 
 from host.base.refused import Refused
 from host.calrun import calwrites, caltrim, trimsettle
-from tests.livestub import real_live
+from tests.livestub import real_live, session_stub
 
 
 def _live():
     host = SimpleNamespace(mode=None, setpoint=np.zeros(6), trim_frozen=False, cal=None, trim=None)
-    session = SimpleNamespace(
-        runner=SimpleNamespace(lock=threading.RLock()), host=host, machine=None, calib=SimpleNamespace(rev=7, zero=np.zeros(6)), geom=None, log=None
-    )
+    session = session_stub(host=host, machine=None, calib=SimpleNamespace(rev=7, zero=np.zeros(6)), geom=None, log=None)
     live = real_live(session, lambda m: None)
     live.session, live.vision = session, None
     return live, host

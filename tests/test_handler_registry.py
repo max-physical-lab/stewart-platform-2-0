@@ -13,6 +13,7 @@ from host.contract import verbs
 from host.machine.absent import AbsentMachine
 from host.served import realcmd
 from host.session.policy import REAL_POLICY, admit_common
+from tests.livestub import session_stub
 
 # the page's rows the JS tests build their messages from: tests/verb_rows.json is their pinned copy (regenerate: uv run python -m tests.test_handler_registry)
 ROOT = Path(__file__).resolve().parents[1]
@@ -40,7 +41,7 @@ class Live:
     def __init__(self, machine=None):
         self.out, self.lease = [], None
         self.spec = type("S", (), {"kind": "real"})()
-        self.session = type("Se", (), {"machine": machine if machine is not None else object()})()
+        self.session = session_stub(machine=machine if machine is not None else object())
 
     def snapshot(self):
         return self.session, self.spec

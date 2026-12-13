@@ -11,7 +11,7 @@ from __future__ import annotations
 import threading
 from types import SimpleNamespace
 
-from tests.livestub import snapshot_of, stops_for
+from tests.livestub import session_stub, snapshot_of, stops_for
 from typing import Any, cast
 
 import numpy as np
@@ -110,10 +110,9 @@ def _probe_platform_trim(monkeypatch, tmp_path=None):
     _stop_at_write(monkeypatch, caltrim, "post_job")  # the platform rig's trim: no machine state at all
 
     def fn(state):
-        s = SimpleNamespace(
+        s = session_stub(
             calib=SimpleNamespace(rev=1, zero=(0.0,) * 6),
             machine=_machine(state),
-            runner=SimpleNamespace(lock=threading.Lock()),
             host=SimpleNamespace(cal=None, trim_frozen=False),
         )
         live = SimpleNamespace(session=s)
@@ -163,12 +162,10 @@ def _real_engine(monkeypatch, tmp_path, make_run=None):
     The git commit of the code (provenance: each run's header) is not read here: a fixed value."""
     monkeypatch.setattr(rigengine.provenance, "commit", lambda: {"commit": "test"})
     m = _Machine()
-    session = SimpleNamespace(
+    session = session_stub(
         machine=m,
         clock=SimpleNamespace(now=lambda: 0.0),
-        runner=SimpleNamespace(lock=threading.Lock(), attach=lambda _e: None),
         calib=SimpleNamespace(zero_error=np.zeros(6)),
-        log=SimpleNamespace(add=lambda *_a, **_k: None),
     )
     return m, rigengine.Engine(cast(Any, session), runs_dir=str(tmp_path), machine="emu", make_run=make_run)
 

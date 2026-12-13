@@ -10,7 +10,7 @@ from types import SimpleNamespace
 from typing import Any
 
 from host.served import reallive
-from tests.livestub import double_live
+from tests.livestub import double_live, session_stub
 from host.safety import certify
 
 
@@ -30,7 +30,7 @@ def _live(ready):
     live: Any = double_live(lambda msg: None, others=[])
     live.thread = threading.Thread(target=lambda: None)
     live.companions = []
-    live.session = SimpleNamespace(machine=SimpleNamespace(), ready=ready)
+    live.session = session_stub(machine=SimpleNamespace(), ready=ready)
     return live
 
 

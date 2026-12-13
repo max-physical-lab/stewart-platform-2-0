@@ -5,6 +5,7 @@ none here). A test passes its own fields beside them; a test that needs a Stop b
 from functools import partial
 from types import SimpleNamespace
 import threading
+import time
 from typing import Any, cast
 
 
@@ -54,20 +55,23 @@ def snapshot_of(stub: Any) -> Any:
     return lambda: (stub.session, stub.spec)
 
 
-def session_stub(**fields: Any) -> SimpleNamespace:
-    """The served session's teardown surface, as a real Session has it (host/served/realsession.py): `runner` (its lock, `failed`, the
-    mark and since the verbs read), `log` (`add`), `machine` and `host` (none: no trim to bind), `waiting` (none: its drives read), `turns` (the
-    whole-turn state a camera job marks: a new one), `clock` (`now`, `sleep`: the wall's). A test passes its own `close` beside it."""
-    import threading
-    import time
+def runner_stub(**fields: Any) -> SimpleNamespace:
+    """The served session's runner (host/served/realrun.py RealRunner) at rest: its lock (re-entrant, as the real one), not failed or
+    tripped, no camera, 800 Hz, and the mark and since the verbs read. A test passes what it drives beside them."""
+    base = {"lock": threading.RLock(), "failed": None, "tripped": None, "sensor": None, "sensor_fault": None, "rate": 800.0, "next": 0.0}
+    base |= {"mark": lambda: 0, "since": lambda m: {"overruns": 0, "ticks": 1}, "attach": lambda host: None}
+    return SimpleNamespace(**{**base, **fields})
 
+
+def session_stub(**fields: Any) -> SimpleNamespace:
+    """The served session's teardown surface, as a real Session has it (host/served/realsession.py): `runner` (runner_stub), `log` (`add`),
+    `machine` and `host` (none: no trim to bind), `calib` and `geom` (none), `waiting` (none: its drives read), `turns` (the whole-turn state
+    a camera job marks: a new one), `clock` (`now`, `sleep`: the wall's). A test passes its own `close` beside it."""
     from host.served.realturn import Turns  # lazy: the served session's import is heavy
 
-    runner = SimpleNamespace(lock=threading.RLock(), failed=None, mark=lambda: 0, since=lambda m: {"overruns": 0, "ticks": 1})
-    base = {"runner": runner, "log": SimpleNamespace(add=lambda *a, **k: None), "machine": SimpleNamespace(), "host": None, "waiting": None, "turns": Turns()}
-    base["clock"] = SimpleNamespace(now=time.monotonic, sleep=time.sleep)
-    base.update(fields)  # (a test sets its own host, mode or close beside the shape)
-    return SimpleNamespace(**base)
+    base = {"runner": runner_stub(), "log": SimpleNamespace(add=lambda *a, **k: None), "machine": SimpleNamespace(), "host": None}
+    base |= {"calib": None, "geom": None, "waiting": None, "turns": Turns(), "clock": SimpleNamespace(now=time.monotonic, sleep=time.sleep)}
+    return SimpleNamespace(**{**base, **fields})  # (a test sets its own host, mode or close beside the shape)
 
 
 def double_live(

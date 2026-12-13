@@ -12,7 +12,7 @@ import pytest
 
 from host.camera import visioncal, visiontrim
 from host.served.stopadmission import TrimFreeze
-from tests.livestub import double_live, stops_for
+from tests.livestub import double_live, session_stub, stops_for
 from host.calrun import calhandlers
 
 
@@ -20,9 +20,7 @@ class _Live:
     def __init__(self, epoch: int | None):
         self.epoch, self.crank = epoch, None
         self.stops = stops_for(self)  # the admission (reallive: RealLive.stops)
-        self.session = SimpleNamespace(
-            runner=SimpleNamespace(lock=threading.Lock()), host=SimpleNamespace(cal=None, trim_frozen=False), calib=SimpleNamespace(rev=None)
-        )
+        self.session = session_stub(host=SimpleNamespace(cal=None, trim_frozen=False), calib=SimpleNamespace(rev=None))
         self.vision = _VisionCal(self)
 
     @property
@@ -136,7 +134,7 @@ def test_a_stop_admitted_through_command_freezes_the_trim_and_closes_follow(monk
     live.stops.admitted, live.stops.epoch, live.stops.lock = {}, 0, _t.Lock()
     live.inbox = SimpleNamespace(put=lambda page, msg: [])
     live.stops.queue = SimpleNamespace(submit=lambda *a: None)
-    live.session = SimpleNamespace(host=SimpleNamespace(trim_frozen=False))
+    live.session = session_stub(host=SimpleNamespace(trim_frozen=False))
     live.vision = SimpleNamespace(set_follow=lambda on, *a: seen.setdefault("follow", on))
     live.command({"type": "power", "action": "stop"}, page=1)
     assert live.session.host.trim_frozen is True, "a Stop through command() did not freeze the trim"

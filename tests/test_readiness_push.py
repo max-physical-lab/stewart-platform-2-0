@@ -17,7 +17,7 @@ import pytest
 from jsonschema import Draft202012Validator
 
 from host.served import realframe
-from tests.livestub import double_live
+from tests.livestub import double_live, session_stub
 from host.session import modectx, modegate
 from tests.readiness_fixtures import readiness_live, readiness_session, state_tree  # noqa: F401 (state_tree is autouse)
 
@@ -71,7 +71,7 @@ def test_the_frame_loop_pushes_the_readiness_before_the_frame_that_shows_it(monk
     out: list[dict] = []
     live: Any = double_live(out.append, body={"_die": lambda self, why: out.append({"type": "fatal", "why": why})})
     live.gate = SimpleNamespace(watched=True)
-    live.session = SimpleNamespace(runner=SimpleNamespace(failed=None))
+    live.session = session_stub()
     live.spec, live.rig_kind, live.stage_max = SimpleNamespace(kind="real"), "platform", "S1"
     thread = threading.Thread(target=live.frames_body, daemon=True)
     thread.start()

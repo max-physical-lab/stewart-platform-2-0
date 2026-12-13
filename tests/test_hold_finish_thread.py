@@ -11,7 +11,7 @@ from typing import Any, cast
 
 import pytest
 from host.served import realmodes, reallive
-from tests.livestub import real_live
+from tests.livestub import real_live, session_stub
 
 
 @pytest.mark.timing  # a latency claim: the hold returns before the slow write (a speed; oscar's clock)
@@ -29,7 +29,7 @@ def test_a_hold_that_ends_a_trial_returns_before_the_slow_ladder_write(monkeypat
     host = SimpleNamespace(ticks=(), mode=None, setpoint=None, t=1.0, trim=None)
     runner = SimpleNamespace(lock=threading.RLock(), since=lambda mark: {"overruns": 0, "ticks": 1}, mark=lambda: 0)
     live: Any = real_live(None, emitted.append)  # the constructor's own fields (no lagging fixture: tests/livestub.py)
-    live.session = SimpleNamespace(host=host, runner=runner, mode="trial", log=SimpleNamespace(add=lambda *a, **k: None))
+    live.session = session_stub(host=host, runner=runner, mode="trial")
     live.trial = SimpleNamespace(over=lambda t: False, stage="s", mode="balance", record=None)
     live.meter, live.trial_mark, live.trial_sig, live.hold_tap = None, 0, "sig", None
     live.recording, live.started_by = None, None
@@ -55,12 +55,11 @@ def test_after_the_shutdown_closes_the_finishers_a_trial_ending_is_finished_on_t
     )
     runner = SimpleNamespace(lock=threading.RLock(), since=lambda mark: {"overruns": 0, "ticks": 1}, mark=lambda: 0)
     live: Any = real_live(None, lambda m: None)
-    live.session = SimpleNamespace(
+    live.session = session_stub(
         ticks=(),
         host=SimpleNamespace(ticks=(), mode=None, setpoint=None, t=1.0, trim=None),
         runner=runner,
         mode="trial",
-        log=SimpleNamespace(add=lambda *a, **k: None),
     )
     live.spec = SimpleNamespace(kind="real")
 

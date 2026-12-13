@@ -4,7 +4,6 @@ and never stacked on a pending trim no session ran); beyond MAX_ZERO the file ho
 session's."""
 
 import json
-import threading
 from types import SimpleNamespace
 
 import numpy as np
@@ -19,6 +18,7 @@ from host.session.host import Follow, Host
 from host.session.runner import Runner
 from space.scene import ASSETS
 from tests.calfixtures import write_cal_file
+from tests.livestub import session_stub
 
 GOOD = {
     "version": 1,
@@ -48,7 +48,7 @@ class _Log:
 
 def session(cal):
     rig = json.loads((ASSETS / "rig.json").read_text())
-    return SimpleNamespace(host=Host(rig, 800.0), runner=SimpleNamespace(lock=threading.Lock()), calib=cal, machine=None, geom=None, log=_Log())
+    return session_stub(host=Host(rig, 800.0), calib=cal, machine=None, geom=None, log=_Log())
 
 
 def live_of(s):
@@ -113,7 +113,7 @@ def _move(trim_at: float | None) -> np.ndarray:
     m.calibrate_host(host)
     run = Runner(host, m)
     run.advance(m.plant.t + 4.0)  # (the fixture's supply is on at the boot; its drives take 3.1-3.3 s to power up, #576)
-    s = SimpleNamespace(host=host, runner=SimpleNamespace(lock=threading.Lock()), calib=calmodel.Calib((1, 2, 3, 4, 5, 6), (1,) * 6, (0,) * 6, (0.0,) * 6))
+    s = session_stub(host=host, calib=calmodel.Calib((1, 2, 3, 4, 5, 6), (1,) * 6, (0,) * 6, (0.0,) * 6))
     host.mode = Follow(lambda t: [0, 0, 0, 0, 0, 10 * np.sin(np.pi * min(t, 1.0))], 1.0)
     t0 = m.plant.t
     if trim_at is not None:

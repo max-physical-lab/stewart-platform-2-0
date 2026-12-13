@@ -10,6 +10,7 @@ import pytest
 from host.session import modectx
 from host.session.modes import Balance
 from space.scene import home_pose
+from tests.livestub import runner_stub, session_stub
 
 
 def _plant(**attrs: object) -> Any:  # a test double: duck-typed (the tilt cap's plant)
@@ -49,7 +50,7 @@ def test_from_real_reads_the_session_and_scales_the_certified_cap(monkeypatch):
     from host.served import realrecord  # noqa: F401  (realrecord: the record names are its)
 
     plant = SimpleNamespace(home=np.zeros(6), rig={"id": "platform"}, tilt_cap=3.0)
-    sess = SimpleNamespace(ready=lambda: (plant, None), ball="golf", host=SimpleNamespace(ik="ik"), runner=SimpleNamespace(next=7.5))
+    sess = session_stub(ready=lambda: (plant, None), ball="golf", host=SimpleNamespace(ik="ik"), runner=runner_stub(next=7.5))
     live = SimpleNamespace(session=sess, spec=SimpleNamespace(kind="real"))
     monkeypatch.setattr(ball_mod, "pivot", lambda p: np.zeros(3))
     monkeypatch.setattr(camera_mod, "Camera", lambda rig: "cam")
@@ -77,7 +78,7 @@ def test_from_real_takes_the_measured_camera_noise_into_the_balance_filter(monke
     from host.session import modectx
 
     plant = SimpleNamespace(home=np.zeros(6), rig={"id": "platform"}, tilt_cap=3.0)
-    live = SimpleNamespace(session=SimpleNamespace(ready=lambda: (plant, None), ball="golf", host=SimpleNamespace(ik="ik"), runner=SimpleNamespace(next=0.0)))
+    live = SimpleNamespace(session=session_stub(ready=lambda: (plant, None), ball="golf", host=SimpleNamespace(ik="ik")))
 
     class Cal:  # a calibration with the camera step's noise measured
         def camera(self, cam):

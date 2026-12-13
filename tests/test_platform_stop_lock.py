@@ -9,7 +9,7 @@ import threading
 from types import SimpleNamespace
 
 from host.session import powerverb
-from tests.livestub import live_stub, snapshot_of, stops_for
+from tests.livestub import live_stub, runner_stub, session_stub, snapshot_of, stops_for
 
 WAIT = 10.0  # s: a bound on an event that must come (a hang fails here); never a pause a passing test waits out
 HELD = 2.0  # s: a join that a held lock must outlast: the handed-off hold is still alive after it
@@ -23,7 +23,7 @@ def _platform(lock: threading.Lock, log: list):
         log.append(("hold_locked", stopped))
         return None
 
-    session = SimpleNamespace(drive_power=drive_power, runner=SimpleNamespace(lock=lock), machine=None)
+    session = session_stub(drive_power=drive_power, runner=runner_stub(lock=lock), machine=None)
     live = live_stub(
         rig_kind="platform",
         crank=None,

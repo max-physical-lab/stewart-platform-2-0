@@ -13,6 +13,7 @@ import pytest
 from host.safety import ladder
 from host.safety.ladder import Evidence, Ladder
 from host.session import modectx, modegate
+from tests.readiness_fixtures import readiness_session
 
 
 def _rep(live):
@@ -24,13 +25,6 @@ def _state(tmp_path, monkeypatch):
     monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path))
     monkeypatch.delenv("SP2_CALIBRATION", raising=False)
     return tmp_path
-
-
-def _session(power: str = "on", built: bool = False) -> Any:
-    host = SimpleNamespace(lost=None, lost_camera=None, mode=None)
-    return SimpleNamespace(
-        host=host, runner=SimpleNamespace(sensor=None), ball="golf", _twin=(object(),) if built else None, status=lambda: SimpleNamespace(state=power)
-    )
 
 
 def _live(session: Any = None, stage_max: str = "S1") -> Any:
@@ -51,7 +45,7 @@ def _cal(tmp_path: Path, steps: list[str], zero: list[float] | None = None) -> N
 def test_a_corrupt_calibration_is_refused_with_its_read_error_and_not_as_power_off(tmp_path):
     """Finding 4: the file cannot be parsed: every mode that needs the machine says so with the error; power is not blamed."""
     (tmp_path / "calibration.json").write_text("{not json")
-    doc = _rep(_live(_session("on")))
+    doc = _rep(_live(readiness_session("on")))
     assert _codes(doc) == ["unreadable"]
     why = doc["modes"]["balance"]["missing"][0]["why"]
     assert "calibration.json" in why and "cannot be read" in why
@@ -63,16 +57,16 @@ def test_a_corrupt_calibration_is_refused_with_its_read_error_and_not_as_power_o
 def test_a_calibration_that_reads_feeds_the_gate_its_steps_and_signature(tmp_path, monkeypatch):
     """Finding 5: the calibration is an input to the gate through the real snapshot (not a monkeypatched document)."""
     monkeypatch.setitem(modegate.STEP_NEEDS, "balance", ("can",))
-    doc_none = _rep(_live(_session("on")))
+    doc_none = _rep(_live(readiness_session("on")))
     assert "step" in _codes(doc_none)  # no file: the step is todo
     _cal(tmp_path, ["can"], zero=[0.0])
-    snap = modegate.snapshot(_live(_session("on")))
+    snap = modegate.snapshot(_live(readiness_session("on")))
     assert snap.steps.get("can") == "done" and snap.sig != "none"
-    doc = _rep(_live(_session("on")))
+    doc = _rep(_live(readiness_session("on")))
     assert "step" not in _codes(doc)
     sig_a = snap.sig
     _cal(tmp_path, ["can"], zero=[1.0])
-    assert modegate.snapshot(_live(_session("on"))).sig != sig_a  # what the ladder's evidence must match
+    assert modegate.snapshot(_live(readiness_session("on"))).sig != sig_a  # what the ladder's evidence must match
 
 
 def test_the_calibration_is_read_once_per_change_of_its_file(tmp_path, monkeypatch):
@@ -86,15 +80,15 @@ def test_the_calibration_is_read_once_per_change_of_its_file(tmp_path, monkeypat
         return real(self)
 
     monkeypatch.setattr(modegate.CalStore, "read", counting)
-    modegate.snapshot(_live(_session("on")))
+    modegate.snapshot(_live(readiness_session("on")))
     first = reads["n"]  # (the store's read and the bring-up file's own read: a miss costs these)
     for _ in range(3):
-        modegate.snapshot(_live(_session("on")))
+        modegate.snapshot(_live(readiness_session("on")))
     assert reads["n"] == first
     _cal(tmp_path, [])  # rewritten: no steps now
     st = os.stat(tmp_path / "calibration.json")
     os.utime(tmp_path / "calibration.json", ns=(st.st_atime_ns, st.st_mtime_ns + 10**9))
-    assert modegate.snapshot(_live(_session("on"))).steps.get("can") in (None, "todo")
+    assert modegate.snapshot(_live(readiness_session("on"))).steps.get("can") in (None, "todo")
     assert reads["n"] > first
 
 
@@ -135,7 +129,7 @@ def test_a_ladder_the_host_cannot_read_is_a_refusal_of_its_mode(tmp_path, monkey
     Since #623 no rule of `missing` reads it: the scale view does, once nothing else is missing."""
     (tmp_path / "ladder.json").write_text("{not json")
     monkeypatch.setattr(modectx, "tilt_cap", lambda plant, spec: (0.2, None))
-    session = _session("on", built=True)
+    session = readiness_session("on", built=True)
     session.runner.sensor = SimpleNamespace(fault=None, state="live")  # the camera is live: Balance is S2
     doc = _rep(_live(session, stage_max="S2"))
     assert _codes(doc) == ["unreadable"]

@@ -7,7 +7,6 @@ command, kept). The mutation for each path is noted where it is pinned."""
 from __future__ import annotations
 
 import ast
-import threading
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -16,7 +15,7 @@ import numpy as np
 from host.calrun import boardrec
 from host.served import realcmd
 from host.session import powerverb, scriptverb, streamverb
-from tests.livestub import real_live
+from tests.livestub import real_live, session_stub
 from tests.test_calwrites import Machine, engine
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -90,13 +89,11 @@ def test_the_crank_choke_is_wired_by_the_served_rig():
 def _served(tmp_path, machine: Machine):
     live = real_live(None, lambda msg: None)
     host = SimpleNamespace(trim_frozen=False, mode=None, cal=None, trim=None, setpoint=np.zeros(6))
-    live.session = SimpleNamespace(
+    live.session = session_stub(
         host=host,
         machine=None,
-        runner=SimpleNamespace(lock=threading.RLock()),
         calib=SimpleNamespace(rev=7),
         geom=None,
-        log=SimpleNamespace(add=lambda *a, **k: None),
     )
     live.vision = None
     eng = engine(tmp_path, machine, _calib(tmp_path))

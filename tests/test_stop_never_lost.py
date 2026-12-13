@@ -4,7 +4,6 @@ refusal frame). A Stop that disappears would leave a moving machine with the dri
 
 from __future__ import annotations
 
-import threading
 import time
 
 import pytest
@@ -13,7 +12,7 @@ from typing import Any
 
 
 from host.served import realcmd, reallive
-from tests.livestub import double_live
+from tests.livestub import double_live, session_stub
 
 STOP = {"type": "power", "action": "stop"}
 
@@ -32,7 +31,7 @@ def _served(monkeypatch, emit=None, body=None, stop=None):
     live: Any = double_live(emit or frames.append, body={"run_command": run, **(body or {})}, stop=stop)
     live.policy = SimpleNamespace(key=lambda m: "stop-key" if m.get("action") == "stop" else "drive-key", drives=frozenset())
     live.inbox = SimpleNamespace(put=lambda page, msg: [], empty=lambda: True)
-    live.session = SimpleNamespace(host=SimpleNamespace(trim_frozen=False), machine=None)
+    live.session = session_stub(host=SimpleNamespace(trim_frozen=False), machine=None)
     live.vision = SimpleNamespace(set_follow=lambda on, *a: None)
     return live, frames, sent
 
@@ -144,11 +143,9 @@ def test_a_watchdog_hold_that_raises_twice_ends_the_session_with_the_drives_told
         closed.append("shutdown: drives told stop")
 
     live, frames, _sent = _served(monkeypatch, body={"_shutdown": shutdown}, stop=OneTick())
-    live.session = SimpleNamespace(
+    live.session = session_stub(
         host=SimpleNamespace(mode=object(), trim_frozen=False),
         machine=None,
-        runner=SimpleNamespace(lock=threading.RLock()),
-        log=SimpleNamespace(add=lambda *a, **k: None),
     )
     live.started_by, live.lease = 1, SimpleNamespace(holder=2)  # a page no longer leads a non-Hold mode: the watchdog holds it
 

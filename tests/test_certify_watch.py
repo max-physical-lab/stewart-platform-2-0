@@ -14,7 +14,7 @@ import numpy as np
 import pytest
 
 from host.rules.excite import home as stream_home
-from tests.livestub import double_live
+from tests.livestub import double_live, session_stub
 from host.safety import certify
 from host.served import realmodes, realscripts, routinerun
 from tests.helpers import routine_cmd
@@ -93,13 +93,11 @@ def _work(record_frames: list, live_ref: dict):
 
 
 def _live(monkeypatch, frames, worker):
-    s = SimpleNamespace(
+    s = session_stub(
         require_on=lambda *a, **k: None,
         host=SimpleNamespace(mode=None, setpoint=np.zeros(6)),
         ready=lambda: (SimpleNamespace(home=stream_home(), signature="sig", rig=TWIN_RIG), None),
-        runner=SimpleNamespace(lock=threading.Lock(), rate=800.0, next=0.0),
         way_home=lambda plan=None: plan(np.zeros(6), stream_home(), 800.0) if plan else PLAN,
-        log=SimpleNamespace(add=lambda *a, **k: None),
     )
     ref = {}
     live = SimpleNamespace(
@@ -384,7 +382,7 @@ def test_a_stop_while_only_a_certification_runs_cancels_it_and_succeeds():
     holds: list = []
     live = SimpleNamespace(
         planning=watch,
-        session=SimpleNamespace(host=SimpleNamespace(mode=realscripts.Hold()), runner=SimpleNamespace(lock=threading.RLock())),
+        session=session_stub(host=SimpleNamespace(mode=realscripts.Hold())),
         hold=lambda *a, **k: holds.append(a),
     )
     realscripts.stop(live)

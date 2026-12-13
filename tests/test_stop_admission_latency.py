@@ -12,7 +12,7 @@ from typing import Any, cast
 import pytest
 
 from host.session import powerverb
-from tests.livestub import power_live
+from tests.livestub import power_live, runner_stub, session_stub
 
 
 class _Machine:
@@ -35,7 +35,7 @@ def test_a_page_stop_is_admitted_and_sent_while_the_engine_lock_is_held(monkeypa
     crank.m, crank.lock, crank.log, crank.settle, crank.s = _Machine(sent), lock, lambda *a, **k: None, None, None
     crank.c_deg, crank.ramp_deg = None, None
     live = power_live(crank, body={"run_command": lambda self, page, msg, epoch=None: powerverb.power(self, msg)})  # the StopQueue's run: the real power path
-    live.session = SimpleNamespace(runner=SimpleNamespace(lock=lock), host=SimpleNamespace(trim_frozen=False, cal=None))
+    live.session = session_stub(runner=runner_stub(lock=lock), host=SimpleNamespace(trim_frozen=False, cal=None))
     live.vision = None  # (no Follow in this test: the Stop's close is a no-op)
     monkeypatch.setattr(realcmd, "admit", lambda live_, msg, page: True)
     monkeypatch.setattr(powerverb, "rig_kind_of", lambda live_: "crank-level")

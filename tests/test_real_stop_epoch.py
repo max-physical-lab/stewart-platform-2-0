@@ -20,7 +20,7 @@ from host.served import reallive, realmodes, realmove, realscripts
 from host.rules import streambudget
 from host.session import streamverb
 from tests.helpers import routine_cmd
-from tests.livestub import CommandEpoch, double_live
+from tests.livestub import CommandEpoch, double_live, session_stub
 from host.session.policy import CERTIFY_S  # noqa: F401 (the wording's bound)
 from host.rules.excite import home as stream_home
 
@@ -45,7 +45,7 @@ def _session():
     runner = SimpleNamespace(lock=threading.RLock(), rate=100.0, next=0.0, mark=lambda: 0, since=lambda m: {"overruns": 0, "ticks": 1}, sensor_fault=None)
     plant = SimpleNamespace(home=HOME, signature="sig", rig={}, ball=None)
     log = SimpleNamespace(add=lambda *a, **k: None)
-    return SimpleNamespace(
+    return session_stub(
         host=host,
         runner=runner,
         mode="idle",
@@ -258,12 +258,11 @@ def test_a_stop_between_the_two_checks_refuses_start_trial_and_installs_no_trial
     and realmodes' except holds the installed Balance. Pinned here, deterministic: the stale epoch is what the second check sees."""
     from types import SimpleNamespace
     from typing import Any, cast
-    import threading
 
     from host.served import reallive
 
     stub = SimpleNamespace(
-        session=SimpleNamespace(runner=SimpleNamespace(lock=threading.Lock()), ready=lambda: (_ for _ in ()).throw(AssertionError("reached"))),
+        session=session_stub(ready=lambda: (_ for _ in ()).throw(AssertionError("reached"))),
         trial=None,
         meter=None,
     )
