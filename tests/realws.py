@@ -4,7 +4,9 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import functools
 import json
+import math
 import os
 import threading
 
@@ -13,7 +15,7 @@ import numpy as np
 from aiohttp.test_utils import TestClient, TestServer
 
 from host.session import machsel
-from host.served import reallive
+from host.served import reallive, realbuild
 from host.rules.opening import Opening
 from host.served.realsession import Session
 from host.server import make_app
@@ -183,11 +185,16 @@ async def emu_server(booted: bool = False, camera: str | None = None, addr: list
     if camera:
         extra["camera"] = camera
     Session.open = classmethod(lambda cls, *a, **k: real(cls, *a, **{**k, **extra}))  # pyright: ignore[reportAttributeAccessIssue] -- a test patch of the classmethod
+    # No idle slowdown (#589) in a test's hub: a test waits on the machine holding no lease, and past 60 wall s (a slow node) every
+    # link-s wait then took 20 wall s (#902). tests/test_emurate.py tests the governor itself.
+    governor = realbuild.RateGovernor
+    realbuild.RateGovernor = functools.partial(governor, idle_s=math.inf)
     try:
         async with _served(app, dark) as got:
             yield got
     finally:
         Session.open = classmethod(real)  # pyright: ignore[reportAttributeAccessIssue] -- the patch undone
+        realbuild.RateGovernor = governor
 
 
 class Pumped:
