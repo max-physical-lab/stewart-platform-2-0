@@ -29,7 +29,7 @@ from host.rules import robotjson
 from host.session import leasing
 from host.tools import footprint, hubs
 
-__all__ = ["DRIVING", "SCHEMA", "SERVICE_ENV", "assets", "calibration", "describe", "energized", "extra_facts", "handler", "power_info"]
+__all__ = ["DRIVING", "SCHEMA", "SERVICE_ENV", "assets", "calibration", "describe", "energized", "extra_facts", "git_text", "handler", "power_info"]
 
 SCHEMA = "sp2.deploy/1"
 SERVICE_ENV = "SP2_SERVICE"  # deploy/sp2-host.sh sets it (sim | real | camd); a hand-started server is `dev`
@@ -94,7 +94,7 @@ def power_info(live) -> dict | None:
     return {"state": st.state, "drives": [str(d) for d in st.drives]}
 
 
-def _git() -> str | None:
+def git_text() -> str | None:
     from source import provenance  # lazy: importing source installs its recorder
 
     return provenance.commit()  # the string runs carry: `git describe --always --dirty --abbrev=12`
@@ -112,7 +112,7 @@ class _Facts:
     def get(self) -> tuple[str | None, dict]:
         with self._lock:
             if self._read is None:
-                self._read = (_git(), extra_facts(self._spec, self._rig))
+                self._read = (git_text(), extra_facts(self._spec, self._rig))
             return self._read
 
 

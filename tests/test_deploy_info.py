@@ -195,7 +195,7 @@ def _counting_facts(monkeypatch, tmp_path):
         reads.append(time.perf_counter())
         return "3ba6e4174bd5"
 
-    monkeypatch.setattr(deployinfo, "_git", git)
+    monkeypatch.setattr(deployinfo, "git_text", git)
     monkeypatch.setattr(deployinfo, "extra_facts", lambda spec, rig=None: {"machine": {"kind": spec.kind}})
     return reads
 
