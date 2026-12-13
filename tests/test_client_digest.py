@@ -2,7 +2,7 @@
 
 import json
 import threading
-from typing import cast
+from typing import Any, cast
 
 import pytest
 
@@ -388,6 +388,20 @@ def test_wait_ball_at_rest_needs_half_a_second_of_rest_not_one_slow_frame():
         hold(frame(t, v)) for t, v in [(0.0, [0.2, 0, 0]), (0.2, [0.1, 0, 0]), (0.3, [3.3, 0, 0]), (0.4, [0.1, 0, 0]), (0.8, [0.1, 0, 0]), (0.95, [0.1, 0, 0])]
     ] == [False, False, False, False, False, True]
     assert RestHold()({"t": 1.0, "sim": {"gone": {"ago_s": 0.1, "at": [0, 0, 0], "why": "left the plate"}}}) is True  # (nothing to wait for)
+
+
+def test_wait_ball_at_rest_says_when_the_ball_came_to_rest():
+    """Round 11: `sim drop` asked when the ball comes to rest and the tool gave only the time `wait` returned (BALL_REST_HOLD_S later)."""
+
+    class Stub:
+        rest_since = 74.0
+
+        def wait(self, state: str, timeout: float) -> bool:
+            return True
+
+    ns = cli.parser().parse_args(["wait", "ball_at_rest"])
+    assert cli._builtin(cast(Any, Stub()), ns) == {"ball_at_rest_since_t": 74.0}
+    assert cli._builtin(cast(Any, Stub()), cli.parser().parse_args(["wait", "on"])) is None
 
 
 def test_a_leg_that_was_never_read_is_named_and_the_host_is_not_blamed():

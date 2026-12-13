@@ -367,6 +367,8 @@ def _builtin(c: Client, ns: argparse.Namespace) -> object:
             time.sleep(1.0)
     elif ns.cmd == "wait" and not c.wait(ns.state, ns.timeout):
         raise Fail("timeout", f"not {ns.state} within {ns.timeout:g} s of wall clock (state.t runs at the machine's own pace, slower under load)")
+    elif ns.cmd == "wait" and ns.state == "ball_at_rest":
+        return {"ball_at_rest_since_t": c.rest_since}  # (state.t when it came to rest: `wait` returns BALL_REST_HOLD_S later)
     return None
 
 

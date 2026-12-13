@@ -1011,7 +1011,7 @@
       "base?": "str",
       "at?": "xy"
     },
-    "summary": "switch the mode; balance on the real machine is a timed trial (secs, scale, record): one under 10 s runs but never passes, and ends at home (the stream target is dropped), at X,Y rests the ball there from the first tick (balance only, within the target's reach), its record name is taken even when it fails. A trial's checks include `overrun`, the share of host ticks that ran late (<= 0.75 %): a loaded machine fails it with the plate and ball held fine; the ball rests only where the plate is level. power is the strictest of its values: idle takes any state (host/served/realcmd.mode has no state check; the page reads mode:idle as any)",
+    "summary": "switch the mode; balance on the real machine is a timed trial (secs, scale, record): one under 10 s runs but never passes, and ends with the stream target dropped (the plate stays where the law left it, not driven home; mode idle), at X,Y rests the ball there from the first tick (balance only, within the target's reach), its record name is taken even when it fails. Put the ball on the plate first (`sim place`). A check's `value` is the trial meter's own over the trial's second half (a hold can be at most half the trial), `score` is the ball's, over the whole trial: their hold times differ. A trial's checks include `overrun`, the share of host ticks that ran late (<= 0.75 %): a loaded machine fails it with the plate and ball held fine; the ball rests only where the plate is level. power is the strictest of its values: idle takes any state (host/served/realcmd.mode has no state check; the page reads mode:idle as any)",
     "choices": {
       "mode": [
         "idle",

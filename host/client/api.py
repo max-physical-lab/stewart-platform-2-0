@@ -94,6 +94,7 @@ class Client:
         self.recorded: list[dict] = []  # the server's `recorded` messages: a recording written
         self.previews: list[dict] = []  # the server's `preview` messages: a throw's or drop's predicted flight (`sim preview`'s answer)
         self.planned: list[dict] = []  # the server's `planned` messages: a move's plan (move's answer)
+        self.rest_since: float | None = None  # the frame time the ball at rest was first seen at rest (the last `wait ball_at_rest`)
         self.trials: list[dict] = []  # the server's `trial` messages: a timed trial's end and its evidence
         self.ready_doc: dict | None = None  # the latest `readiness` message (host/session/modegate.py)
         self.answers: dict[str, dict] = {}  # a verb's own reply by the id it was sent with (cal.*, calrun.*: host/calrun/calreads.py answer)
@@ -223,7 +224,9 @@ class Client:
     def wait(self, state: str | tuple, timeout: float = 20.0) -> bool:
         """Until the machine's power state is `state` (a name or a tuple of them; `ball_at_rest`: until the ball is); False after `timeout` s."""
         if state == "ball_at_rest":
-            ok = self.wait_for(RestHold(), timeout)
+            hold = RestHold()
+            ok = self.wait_for(hold, timeout)
+            self.rest_since = hold.since
             if ok and (gone := ball_left(self.frame())):
                 raise Refused(
                     f"there is no ball to rest: it left the world {gone['ago_s']:g} s before the last frame ({gone['why']}); `sim place` puts one back",
