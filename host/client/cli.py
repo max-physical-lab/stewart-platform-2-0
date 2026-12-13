@@ -31,10 +31,9 @@ import host.client.envelope as envelope  # (the module itself: `from host.client
 from .argtypes import TYPES, JsonOrPairs, bounded, json_file, blob_file, params
 from .api import Client, Refused
 from .asks import wait_late, WAIT_STATES, ask, hello_said, readiness_power, run_brief
-from host.base import tracking
 from .digest import digest
 from .envelope import Fail
-from .help import STATUS_HELP, help_with_generators, usage_lines
+from .help import STATUS_HELP, about, help_with_generators, usage_hint, usage_lines
 from .trials import DISTURB_MIN, claim_for, run_script, run_trial, timed_trial
 
 
@@ -98,23 +97,8 @@ class AgentParser(argparse.ArgumentParser):
 
     def error(self, message: str):
         self.print_usage(sys.stderr)
-        envelope.emit(envelope.failure(self.prog.removeprefix("host.client").strip() or "usage", "usage", message, None))
+        envelope.emit(envelope.failure(self.prog.removeprefix("host.client").strip() or "usage", "usage", message + usage_hint(message), None))
         raise SystemExit(envelope.USAGE)  # (emit exits on a failure; this is for the type checker)
-
-
-SCORED = {  # the verbs whose result carries a score, and its fields (host/base/tracking.py): a motion's, or a Balance trial's ball
-    **dict.fromkeys(("move", "stream", "script"), tracking.HELP),
-    "mode": tracking.BALL_HELP
-    + " `recorded.tracking` beside it is the plate's own score (the same name, track_mm, of the plate's distance from its setpoint), not the ball's.",
-}
-
-
-def _about(row) -> dict:
-    """A command's help: the verb row's summary (in the listing and at the top of its own --help), and the score's fields for the verbs that return one."""
-    if not isinstance(row, verbs.Verb):
-        return {}
-    escaped = row.summary.replace("%", "%%")  # argparse %-formats a `help` string, not a `description`
-    return {"help": escaped, "description": row.summary, **({"epilog": SCORED[row.type]} if row.type in SCORED else {})}
 
 
 def parser() -> argparse.ArgumentParser:
@@ -137,9 +121,9 @@ def parser() -> argparse.ArgumentParser:
         if rest:
             if head not in groups:
                 groups[head] = sub.add_parser(head).add_subparsers(dest="sub", required=True)
-            sp = groups[head].add_parser(rest[0], **_about(row))
+            sp = groups[head].add_parser(rest[0], **about(row))
         else:
-            sp = sub.add_parser(head, **_about(row))
+            sp = sub.add_parser(head, **about(row))
         sp.set_defaults(row=row)
         for a in row.args:
             _add(sp, a)

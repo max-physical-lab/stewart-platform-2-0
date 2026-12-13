@@ -121,3 +121,22 @@ def test_a_json_argument_also_takes_key_value_pairs_and_compile_help_lists_every
     for g in generators.catalogue():
         assert f"  {g['name']}: " in text and all(f"{p['key']}=" in text for p in g["params"])
     assert "secs=20.0 [1..600 s]" in text
+
+
+@pytest.mark.parametrize(
+    "argv, says",
+    [(["sim place", "xy=0,0"], "`sim place` is two arguments: give them unquoted"), (["sim", "place", "--at", "1,2"], "written `xy=1,2`")],
+)
+def test_a_usage_error_says_how_the_command_is_written(capsys, argv, says):
+    with pytest.raises(SystemExit):
+        cli.parser().parse_args(argv)
+    assert says in capsys.readouterr().out
+
+
+def test_a_summarys_lines_stay_lines_in_its_own_help_and_the_listing_takes_the_first(capsys):
+    with pytest.raises(SystemExit):
+        cli.parser().parse_args(["mode", "--help"])
+    assert "\n  sim place xy=-35,0\n" in capsys.readouterr().out  # (the example, on its own line)
+    with pytest.raises(SystemExit):
+        cli.parser().parse_args(["--help"])
+    assert "a ball trial" not in capsys.readouterr().out

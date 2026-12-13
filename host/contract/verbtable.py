@@ -140,7 +140,21 @@ _ROWS: tuple[Verb, ...] = (
         widget="bar.modes",
         value_defaults=(("mode", "balance", "secs", BALANCE_TRIAL_S),),
         cli="mode NAME [--secs S] [--scale S] [--record NAME] [--base K] [--at X,Y] [--disturb S] [--steps S]",
-        summary=f"switch the mode. `move`, `stream` and `script` need no `mode` first: their own verbs start them, and `mode` keeps naming the last one (`move` still reads after a move). `balance` on the real machine is a timed trial: put the ball on the plate first (`sim place`), then give --secs (under {BALANCE_MIN_S:g} s it runs but never passes); --record NAME is used up even by a failed trial. --at X,Y (balance only) is where the ball is brought to from the first tick, within the target's reach, not where it is now. At the end the stream target is dropped: the plate stays where the law left it, mode idle. Checks: `value` is the trial meter's over the second half, `score` the ball's over the whole trial, so their hold times differ; `overrun` (late host ticks, <= {BALANCE_OVERRUN_PCT:g} %) fails a trial on a loaded computer; the ball rests only on a level plate. idle is taken at any power state",
+        summary=(  # (lines: `mode --help` keeps them; the first is the listing's)
+            "switch the mode: only `balance` and `idle` need this verb.\n"
+            "`move`, `stream` and `script` start from their own verbs. `mode` keeps naming the last one: `status.busy` says whether anything moves.\n"
+            "\n"
+            "balance is a ball trial. Example, the ball put down at -35,0 and brought to 20,10:\n"
+            "  sim place xy=-35,0\n"
+            "  mode balance --secs 14 --at 20,10 --record NAME\n"
+            "- the ball must be on the plate first (on the real machine by hand; `sim place xy=X,Y` is where it STARTS). It rests only on a level plate.\n"
+            "- --at X,Y is the GOAL the ball is brought to from the first tick (not where it is now), within the target's reach; default 0,0.\n"
+            f"- --secs under {BALANCE_MIN_S:g} runs but never passes. --record NAME is used up even by a failed trial.\n"
+            "- it ends in mode idle: the stream target is dropped and the plate stays where the law left it.\n"
+            "- checks: `value` is the trial meter's over the second half, `score` the ball's over the whole trial, so their hold times differ;\n"
+            f"  `overrun` (late host ticks, <= {BALANCE_OVERRUN_PCT:g} %) fails a trial on a loaded computer.\n"
+            "idle is taken at any power state."
+        ),
     ),
     Verb(
         "target",

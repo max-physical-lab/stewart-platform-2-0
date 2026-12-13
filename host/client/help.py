@@ -4,7 +4,12 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
+import textwrap
+from typing import Any
 
+from host.base import tracking
+from host.contract import verbs
 from host.tools.routetable import ROUTES
 
 BUILTIN_USAGE = (
@@ -17,7 +22,7 @@ BUILTIN_USAGE = (
 )  # (the commands that are not hub verbs: cli.py parser)
 
 
-STATUS_HELP = "the machine as an agent needs it: t (the machine's own clock, s; slower than wall time under load), power and its way back, mode, pose [x y z mm, roll pitch yaw deg], driver (the lease holder's session number, null = nobody), lease (only while another page holds it: who it is, what it runs and the way past it), drives (only when they differ: one per leg 0-5), what is under way"
+STATUS_HELP = "the machine as an agent needs it: t (the machine's own clock, s; slower than wall time under load), power and its way back, mode, busy (a motion is under way; `mode` alone keeps naming the last one), pose [x y z mm, roll pitch yaw deg], driver (the lease holder's session number, null = nobody), lease (only while another page holds it: who it is, what it runs and the way past it), drives (only when they differ: one per leg 0-5), what is under way"
 
 
 def usage_lines(rows: list[dict]) -> list[str]:
@@ -51,3 +56,33 @@ def help_with_generators(sp: argparse.ArgumentParser) -> None:
     """`routines compile --help` ends with `generators_help`."""
     usage = sp.format_help
     sp.format_help = lambda: f"{usage()}\n{generators_help()}\n"
+
+
+SCORED = {  # the verbs whose result carries a score, and its fields (host/base/tracking.py): a motion's, or a Balance trial's ball
+    **dict.fromkeys(("move", "stream", "script"), tracking.HELP),
+    "mode": tracking.BALL_HELP
+    + " `recorded.tracking` beside it is the plate's own score (the same name, track_mm, of the plate's distance from its setpoint), not the ball's.",
+}
+
+
+def about(row) -> dict:
+    """A command's help: the verb row's summary (in the listing and at the top of its own --help), and the score's fields for the verbs that return one."""
+    if not isinstance(row, verbs.Verb):
+        return {}
+    lines = row.summary.split("\n")  # (a summary with lines keeps them in its own --help; the listing takes the first)
+    epilog = SCORED.get(row.type)
+    about: dict[str, Any] = {"help": lines[0].replace("%", "%%"), "description": row.summary}  # (argparse %-formats a `help` string, not a `description`)
+    if len(lines) > 1:
+        about["description"] = "\n".join(textwrap.fill(x, 79, subsequent_indent="  " if x.startswith(("-", " ")) else "") for x in lines)
+        about["formatter_class"] = argparse.RawDescriptionHelpFormatter
+        epilog = epilog and textwrap.fill(epilog, 79)
+    return {**about, **({"epilog": epilog} if epilog else {})}
+
+
+def usage_hint(message: str) -> str:
+    """What a usage error leaves out: a command given as one quoted word, and a `--flag` where the command takes `k=v`."""
+    if (m := re.search(r"invalid choice: '(\S+) (\S[^']*)'", message)) and re.search(rf"\b{re.escape(m[1])}\b", message[m.end() :]):
+        return f". `{m[1]} {m[2]}` is two arguments: give them unquoted"
+    if "unrecognized arguments: --" in message:
+        return ". `<command> --help` lists a command's arguments; where it says k=v they are written `xy=1,2`, not `--at 1,2`"
+    return ""
