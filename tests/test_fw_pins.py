@@ -41,8 +41,8 @@ def test_the_working_current_bounds_are_the_firmwares():
 
 
 def test_the_host_silence_budget_is_the_firmwares_usb_fault():
-    """linkio.FW_SILENCE_S is read from fw_cfg.h's FW_USB_FAULT; the expected value comes from a separate read of the header's text, not the parser."""
-    m = re.search(r"^#define FW_USB_FAULT\s+([0-9.]+)\b", CFG.read_text(), re.M)
+    """linkio.FW_SILENCE_S is read from fw_cfg.h's FW_USB_QUIET; the expected value comes from a separate read of the header's text, not the parser."""
+    m = re.search(r"^#define FW_USB_QUIET\s+([0-9.]+)\b", CFG.read_text(), re.M)
     assert m is not None and linkio.FW_SILENCE_S == float(m.group(1))
 
 

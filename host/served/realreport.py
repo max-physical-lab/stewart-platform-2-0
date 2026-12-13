@@ -18,6 +18,7 @@ if TYPE_CHECKING:
 def report(s: Session) -> dict:
     """The session's state: the machine's, the host's pose and the runner's (tick jitter, failure, the camera)."""
     st = s.machine.status()
+    silence = s.machine.host_silence()
     with s.runner.lock:
         pose = s.host.measured()
     recal = hostframe.recal_legs(s.calib, s.keeper)
@@ -29,6 +30,8 @@ def report(s: Session) -> dict:
         "drives": list(st.drives),
         "fault": st.fault,
         "clearable": st.clearable,
+        "quiet": bool(silence and silence.quiet),  # the host is silent now: the targets are held, nothing faulted (host/machine/silence.py)
+        "why": None if silence is None else silence.why,  # off because the host's silence released the machine: the cause and the next step
         "next": realturn.next_commands(steps, waiting, st.back),
         "waiting": waiting,
         "mode": s.mode if s.runner.sensor_fault is None else "idle",

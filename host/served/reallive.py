@@ -11,12 +11,12 @@ host's tick loop on the wall clock, the power rules: not copied) and adds the th
   at most STOP_WAIT_S (host/session/powerverb.py); what was queued before a Stop is dropped by the inbox, as in the simulated session. Inline (only when the
   Stop's thread cannot start, realstops._spawn) the hub waits ~0.7 s at most for a power Stop (REPLY_TIMEOUT + STOP_WAIT_S).
 - the drive and its watchdog (`drive`, `watchdog` below): a mode the page that started it no longer leads is replaced by Hold at the setpoint. Never a
-  Release: the machine stays braked and holding (and the G474's own 250 ms, the link's loss and a killed server's close(stop=True) are behind it).
+  Release: the machine stays braked and holding (and the G474's own hold and release, the link's loss and a killed server's close(stop=True) are behind it).
 - companions: objects with start() and stop() the session runs with its own (stopped before the drives are told stop).
 
 Every thread is guarded: one that dies of anything unforeseen ends the session (`end.die`: a fatal error to the pages, the others stopped,
 the drives told stop at once): a safety thread gone silently is the one failure this class must not have. The session never parks: the
-G474 faults a host silent for 250 ms (host/served/realsession.py), so `RealGate` stays open whoever watches. A host that dies (host/served/realrun.py)
+G474 holds a host silent for 250 ms and lets go at FW_USB_RELEASE (host/served/realsession.py), so `RealGate` stays open whoever watches. A host that dies (host/served/realrun.py)
 ends the session the same way; under `host.server` the process then exits 75 for launchd to restart (see FATAL_EXIT).
 The construction is host/served/realbuild.py's (`build`, re-exported here)."""
 

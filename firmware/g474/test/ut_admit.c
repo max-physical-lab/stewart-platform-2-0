@@ -128,8 +128,13 @@ static void a_late_or_replayed_frame_is_dropped_and_does_not_feed_the_watchdog(v
         fw_usb(&w.f, w.now, q, tag_of(12), true);
         ud_run(&w, &b, w.now + 1.25e-3);
     }
-    CHECK(w.f.usb_late > late + 150 && w.f.usb_t == t0); /* (counted until the 250 ms of it faulted the machine) */
-    CHECK(w.f.state == FW_FAULT && strstr(w.f.fault, "host silent") != NULL);
+    CHECK(w.f.usb_late > late + 150 && w.f.usb_t == t0); /* (counted all through: it is no sign the host is alive) */
+    CHECK(w.f.state == FW_ON && w.f.host_quiet); /* the host is quiet, holding... */
+    for (int k = 0; k < 5000; k++) { /* ...and past the release time of it the drives are let go */
+        fw_usb(&w.f, w.now, q, tag_of(12), true);
+        ud_run(&w, &b, w.now + 1.25e-3);
+    }
+    CHECK(w.f.state == FW_OFF && w.f.quiet_released == 1 && w.f.usb_t == t0);
 }
 
 static void the_f5_field_is_never_sent_a_count_it_cannot_hold(void) {

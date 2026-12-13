@@ -1,7 +1,7 @@
 """The C firmware behind the host's real-link code (host/machine/realmachine.py), end to end over a pty: the host's bytes go through
 host/link/wire.py's encoder into the firmware's own USB codec, which drives the SERVO42D models on the CAN buses (host/emu/emulator.py
 `--plant crude`: a unit inertia on each shaft, so these link tests are cheap; tests/test_real_emu.py has the MuJoCo plant). What is checked is the link's contract (docs/hardware/controller-g474.md §5-6): CONFIG gates the boot, a
-refusal is the simulator's ValueError, a silent PC is the G474's fault after 250 ms and its drives hold, a lost uplink is
+refusal is the simulator's ValueError, a stalled PC is a hold and a long silence a release (#945), a lost uplink is
 the host's stop (never release), a reset firmware is sent its CONFIG again and comes up in fault. Link time runs at SCALE of
 wall time on both sides (host/link/linkio.py Clock)."""
 
@@ -42,8 +42,10 @@ class Rig:
             self.clock.sleep(1 / 200)
 
     def until(self, pred, link_s: float = 5.0) -> bool:
-        end = time.monotonic() + self.clock.wall(link_s)
-        while time.monotonic() < end:
+        """`pred` within `link_s` of LINK time (a loaded Mac steps the emulator slower than SCALE: a wall budget gave 5.3 s of the 9 s a 5.8 s release needed, 12-14),
+        with a wall guard against a clock that stopped."""
+        end, guard = self.clock.now() + link_s, time.monotonic() + 10 * self.clock.wall(link_s) + 30
+        while self.clock.now() < end and time.monotonic() < guard:
             if pred():
                 return True
             time.sleep(0.005)
@@ -88,7 +90,9 @@ def test_boot_enable_hold_stop_resume_and_a_refusal_over_the_real_link(rig):
     assert "release" not in [e.get("action") for e in m.log.events("power")]
 
 
-def test_a_silent_pc_is_the_g474s_fault_after_250_ms_and_the_drives_hold(rig):
+def test_a_silent_pc_is_a_hold_for_a_stall_and_a_release_past_the_release_time(rig):
+    """#945: a stall of the PC is not a fault: past 250 ms the G474 holds (host_quiet), the stream coming back carries on with nobody touching it;
+    only a silence past FW_USB_RELEASE lets the drives go (off, the way back is an Enable), and the host sent no stop or release of its own."""
     m = rig.m
     assert rig.state("off", 20)
     rig.hold = m.status().q.copy()
@@ -96,17 +100,21 @@ def test_a_silent_pc_is_the_g474s_fault_after_250_ms_and_the_drives_hold(rig):
     m.power("enable")
     assert rig.state("on", 10)
     rig.stream.clear()  # the PC stops sending (the link itself stays up: STATUS keeps coming)
-    t0 = rig.clock.now()
-    assert rig.state("fault", 2.0), m.status()
+    rig.clock.sleep(0.6)  # past the old 250 ms fault
     st = m.status()
-    assert "host silent" in (st.fault or "") and 0.2 < rig.clock.now() - t0 < 0.9
-    rig.stream.set()  # the PC comes back: nothing re-enables by itself
+    assert st.state == "on" and not st.fault and np.abs(st.q - rig.hold).max() < 0.05
+    quiet = m.link.health()[-1][1].quiet  # HEALTH says so
+    assert quiet is not None and quiet[2] == 1 and quiet[1] == 0
+    rig.stream.set()  # the PC comes back: it carries on by itself
     rig.clock.sleep(1.0)
-    assert m.status().state == "fault" and "enable" not in [e.get("action") for e in m.log.events("power")[1:]]
-    assert set(m.status().drives) <= {"on"} and np.abs(m.status().q - rig.hold).max() < 0.05  # they hold where they were
-    m.power("stop")  # a brake is always allowed (the host's answer to a loss); a release never is sent
-    assert rig.until(lambda: m.status().state in ("fault", "stopped"), 2.0)
-    assert "release" not in [e.get("action") for e in m.log.events("power")]
+    st = m.status()
+    assert st.state == "on" and not st.fault and np.abs(st.q - rig.hold).max() < 0.05
+    quiet = m.link.health()[-1][1].quiet
+    assert quiet is not None and quiet[0] == 1 and quiet[2] == 0 and quiet[3] >= 500
+    rig.stream.clear()  # and now it does not come back
+    assert rig.state("off", 9.0), m.status()  # released by the G474's own timer
+    assert rig.until(lambda: m.link.health()[-1][1].quiet[1] == 1, 2.0)  # (the next HEALTH, 10 Hz, says it was released)
+    assert "release" not in [e.get("action") for e in m.log.events("power")] and "stop" not in [e.get("action") for e in m.log.events("power")]
 
 
 def test_a_lost_uplink_is_the_hosts_stop_never_a_release_and_it_does_not_enable_again(rig):

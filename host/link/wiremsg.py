@@ -235,6 +235,8 @@ class HealthMsg:
     ambiguous: tuple | None = None
     # the downlink frames the G474 dropped since boot, by cause (fw_wire.c fw_deframer: bad COBS, bad CRC, overrun, other): the tail after the ambiguity's (#519); None: a layout before it
     down: tuple | None = None
+    # the host silences (#945): (begun, ended by the release, quiet now 0/1, the longest one the host came back from in ms): the tail after the downlink's; None: a layout before it
+    quiet: tuple | None = None
 
 
 @dataclass(frozen=True)

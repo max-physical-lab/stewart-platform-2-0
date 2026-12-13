@@ -25,7 +25,7 @@ import numpy as np
 
 from host.base.threadguard import guarded
 from host.link import wire
-from host.machine import espflash, fan, light, mpwr, realdiag, realesp
+from host.machine import espflash, fan, light, mpwr, realdiag, realesp, silence
 from host.machine.machine import check_enable, enable_refusal
 from host.link.calmodel import Calib
 from host.link.wiremsg import MAX_TURNS, Status
@@ -51,9 +51,7 @@ class RealMachine:
         self.boot_ref: Callable[[Calib], tuple[float, ...] | None] | None = None  # the CONFIG's reference (#517): the keeper's (lastpose.py); None: home
         self.link.boot_ref = lambda calib: self.boot_ref(calib) if self.boot_ref is not None else None
         self.thread: threading.Thread | None = None  # the reader: the supervisor's loop, started by open()
-        self.silent_reboots = (
-            0  # consecutive reboots the G474 did not answer (a reboot of a leg whose drive has no power): the event log says the 1st, 2nd, 4th ...
-        )
+        self.silent_reboots = 0  # consecutive reboots the G474 did not answer (a leg whose drive has no power): the log says the 1st, 2nd, 4th ...
         self.reader_failed: str | None = None  # the reader thread's death (host/base/threadguard.py): the host's tick ends the session on it
         self.hold_enable: str | None = None  # set when the calibration journal holds an operation whose outcome is unknown (host/calrun/rezero.py)
         self.zeros_unverified: str | None = None  # set after a re-zero until a still checks it (host/calrun/zerocheck.py): Enable and driving are refused
@@ -223,10 +221,8 @@ class RealMachine:
         if msg is None:  # (only before open() returned)
             raise LinkError(f"no status from the G474 ({lost})")
         st = self._known(msg)
-        # A STATUS older than link_timeout is not a fault here: the reader decides whether it is a loss, once it has drained the pipe
-        # (host/link/linksup.py watch), and a host stalled by its own work finds a backlog, not silence. Read as a fault, a 49 ms stall of
-        # the hub cut a running motion and held it at the lagging reads, and the accel guard stopped the machine (#417). Nothing is sent on a
-        # stale status meanwhile (`send`), so the G474 plays its last TARGET out (FW_HOLD) and holds.
+        # A STATUS older than link_timeout is not a fault here: the reader decides whether it is a loss once it has drained the pipe (host/link/linksup.py
+        # watch); a host stalled by its own work finds a backlog, not silence (#417: a 49 ms stall cut a motion). Nothing is sent meanwhile (`send`): a hold.
         if lost is not None:
             return replace(st, state="fault", clearable=False, fault=f"link lost: {lost} (the G474 last said {st.state})")
         if not link.holds(msg.cfg) and not link.dark(msg):  # (a dark start says its own fault: motor power off)
@@ -413,7 +409,7 @@ class RealMachine:
         """`stop` goes out whenever a pipe is open, a loss in progress included (brake and hold is never the wrong thing to say)."""
         link = self.link
         if link.tp is None:
-            raise LinkError(f"power stop: no pipe to the G474 ({link.lost}); it holds by itself after 250 ms of silence")
+            raise LinkError(f"power stop: no pipe to the G474 ({link.lost}); it holds by itself while the host is silent (T_release lets it go)")
         if link.lost is None:
             self._command("stop")
             return
@@ -448,6 +444,10 @@ class RealMachine:
     def motor_supply(self) -> str | None:
         """'on' or 'off' as the G474's last HEALTH says; None: no HEALTH yet, or a firmware without the switch (host/machine/mpwr.py supply)."""
         return mpwr.supply(self.link.health())
+
+    def host_silence(self) -> silence.HostSilence | None:
+        """The host's silence as the G474's last HEALTH says (host/machine/silence.py); None: no HEALTH yet, or a firmware without the tail."""
+        return silence.of(self.link.health())
 
     def esp_flash(self, image: bytes) -> dict:
         """A firmware image to the ESP32-C3 through the G474, booted and confirmed (espflash.flash: ~15 s for 340 kB)."""

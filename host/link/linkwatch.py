@@ -31,6 +31,7 @@ CUMULATIVE = (
     "slips",
     "giveups",
     "down",
+    "quiet",
 )  # asks / misses move all the time; down: None on an older layout (#519)
 
 
@@ -54,6 +55,7 @@ def row(t: float, m: wire.HealthMsg) -> dict:
         "reset": None if m.reset is None else wire.RESETS[m.reset],
         "up_ms": m.up_ms,
         "down": None if m.down is None else list(m.down),
+        "quiet": None if m.quiet is None else list(m.quiet),
     }
 
 

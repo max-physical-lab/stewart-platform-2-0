@@ -101,7 +101,7 @@ void hal_tick_event(void) {
         if (c->nctl && c->now + FW_TICK < best) best = c->now + FW_TICK, why = 9;
         for (int k2 = 0; k2 < c->ndue; k2++)
             if (c->due[k2].t < best) best = c->due[k2].t, why = 10;
-        if (c->state == FW_ON && c->usb_t + FW_USB_FAULT < best) best = c->usb_t + FW_USB_FAULT, why = 11;
+        { double sd = fw_silence_due(c); if (sd < best) best = sd, why = 11; }
         double am = fw_amin(c);
         if (!isnan(am) && am + FW_NO_REPLY < best) best = am + FW_NO_REPLY, why = 12;
         double us = (best - c->now) * 1e6;

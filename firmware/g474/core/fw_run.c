@@ -127,6 +127,41 @@ void fw_supply(fw_t *f, double now, bool on) {
     f->boot_sent = false; /* (fw_run starts it, once the wiring is known) */
 }
 
+/* Host silence (fw_cfg.h: FW_USB_QUIET, FW_USB_RELEASE, #945): ON only. Past QUIET the machine is `host_quiet`, holding (nothing to do: the playout stands at the last pose);
+ * past RELEASE the drives are let go by the host's own Release (a fault first, so the release is the one taken from a fault: safe at any pose, no rest wait). The exit is an Enable. */
+static void host_silence(fw_t *f, double t) {
+    if (f->state != FW_ON) {
+        f->host_quiet = false;
+        return;
+    }
+    double silent = t - f->usb_t;
+    if (silent > FW_USB_RELEASE) {
+        char m[64], line[96];
+        snprintf(m, sizeof m, "host silent for %.0f ms: drives released", silent * 1e3);
+        f->host_quiet = false;
+        f->quiet_released++;
+        fw_quiet_note(f, silent * 1e3);
+        fw_fail(f, m, false, true);
+        if (f->port.log) {
+            fw_log_error(line, sizeof line, m);
+            f->port.log(f->port.ctx, line);
+        }
+        f->silence_released = fw_power(f, t, FW_POWER_RELEASE);
+    } else if (silent > FW_USB_QUIET && !f->host_quiet) {
+        f->host_quiet = true;
+        f->quiet_n++;
+    }
+}
+
+void fw_quiet_note(fw_t *f, double ms) {
+    f->quiet_max_ms = ms > 65535.0 ? 65535U : ms > f->quiet_max_ms ? (uint16_t)ms : f->quiet_max_ms;
+}
+
+double fw_silence_due(const fw_t *f) {
+    if (f->state != FW_ON) return INFINITY;
+    return f->usb_t + (f->host_quiet ? FW_USB_RELEASE : FW_USB_QUIET);
+}
+
 /* everything due at `now`: the buses' frames were delivered by fw_can_rx; the boot, requests given up
  * on (C2), the timed steps, a silent host, the F5 timer and each locked drive's slots */
 void fw_run(fw_t *f, double t) {
@@ -182,11 +217,7 @@ void fw_run(fw_t *f, double t) {
     }
     fw_ctl_flush(f); /* the control frames a bus could not take earlier (fw_ctl.c) */
     fw_stop_settle(f); /* a Stop's F7s that have just gone out (fw_power.c) */
-    if (f->state == FW_ON && t - f->usb_t > FW_USB_FAULT) {
-        char m[48];
-        snprintf(m, sizeof m, "host silent for %.0f ms", FW_USB_FAULT * 1e3);
-        fw_fail(f, m, false, true);
-    }
+    host_silence(f, t);
     if (t >= fw_send_wake(f)) fw_sends(f, t); /* the F5 timer, each locked drive's slots */
 }
 
@@ -196,7 +227,8 @@ double fw_next_wake(const fw_t *f) {
     if (f->ndue)
         for (int k = 0; k < f->ndue; k++)
             if (fw_lt(f->due[k].t, w)) w = f->due[k].t;
-    if (f->state == FW_ON && fw_lt(f->usb_t + FW_USB_FAULT, w)) w = f->usb_t + FW_USB_FAULT;
+    double s = fw_silence_due(f);
+    if (fw_lt(s, w)) w = s;
     if (f->nctl && fw_lt(f->now + FW_TICK, w)) w = f->now + FW_TICK; /* a control frame waiting for its bus: asked again next tick */
     double a = fw_amin(f);
     if (!isnan(a) && fw_lt(a + FW_NO_REPLY, w)) w = a + FW_NO_REPLY;

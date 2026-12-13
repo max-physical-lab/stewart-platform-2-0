@@ -187,7 +187,7 @@ def test_a_watched_thread_stuck_on_a_lock_is_reported_with_its_frame_while_the_p
 
 
 def test_a_silence_with_no_beat_after_it_is_still_reported_with_the_counters_and_asks_for_the_picture():
-    """#945: the last TARGET with the drives on. The G474 faults on the silence, the drives go off and no further beat comes."""
+    """#945: the last TARGET with the drives on. The G474 holds on the silence and, long enough, lets the drives go: no further beat comes."""
     got: list[dict] = []
     asked: list[str] = []
     w = StallWatch(lambda **kw: got.append(kw), snapshot=asked.append)

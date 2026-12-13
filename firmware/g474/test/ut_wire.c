@@ -65,6 +65,7 @@ static void health_golden(void) {
     h.mpwr.on = 0; h.mpwr.ms = 4000000000U; h.mpwr.dwell_ms = 2500; /* the motor tail: off, saturated below u32 max, 2.5 s of dwell left */
     h.amb_mask = 0x12; h.amb_tenths[1] = -90; h.amb_tenths[4] = 80; /* the ambiguity tail (wire rev 3): legs 1 and 4 refused, Δ -9.0 and +8.0 deg */
     h.down_cobs = 7; h.down_crc = 8; h.down_overrun = 9; h.down_other = 10; /* the downlink tail: the frames dropped, by cause */
+    h.quiet_n = 3; h.quiet_released = 1; h.quiet_now = 1; h.quiet_max_ms = 450; /* the host-silence tail (#945): episodes, released, quiet now, the longest ms */
     uint8_t out[FW_WIRE_OUT];
     size_t n = fw_wire_health(out, 9, &h);
     CHECK(n == sizeof V_HEALTH && memcmp(out, V_HEALTH, n) == 0);

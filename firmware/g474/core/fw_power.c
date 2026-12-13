@@ -2,7 +2,7 @@
  *   booting  power-up: configure, find each origin, then off
  *   off      drives disabled, the platform where it fell (reads go on)
  *   enabling F3 1 per drive, then (once all are enabled) 0x92 -> F5 here per drive; on
- *   on       the host's crank angles go out as F5 (silent past USB_FAULT: fault, the last targets held)
+ *   on       the host's crank angles go out as F5 (silent past USB_QUIET: host_quiet, the last targets held; past USB_RELEASE: released, fw_run.c)
  *   stopped  F7: every drive braked to rest and holding; the host ignored
  *   fault    something failed: the running drives hold where they were (the heartbeat; after an E-stop no
  *            F5 at all: the F7 stands), the host ignored
@@ -168,7 +168,11 @@ bool fw_power(fw_t *f, double now, int action) {
         snprintf(f->err, sizeof f->err, "%s: the motor supply is off (switch it on: MPWR)", ACTION[action]);
         return false;
     }
-    if (action == FW_POWER_ENABLE && enable_from(s)) return power_enable(f, now, s, tripped);
+    if (action == FW_POWER_ENABLE && enable_from(s)) {
+        bool ok = power_enable(f, now, s, tripped);
+        if (ok) f->silence_released = false; /* the way back is taken: the off that said "released by the host's silence" is over */
+        return ok;
+    }
     if (action == FW_POWER_RELEASE && release_from(s)) return power_release(f, now, s);
     if (action == FW_POWER_STOP && stop_from(f, s)) return power_stop(f, s);
     if (action == FW_POWER_CLEAR && tripped && clear_from(s)) return power_clear(f, now, s, tripped);

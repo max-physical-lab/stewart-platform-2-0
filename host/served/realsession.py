@@ -179,7 +179,7 @@ class Session:
             try:
                 log.add("session", machine=str(spec), scale=scale, rate=rate, camera=camera)
                 if prepare:
-                    twin.get()  # (before the link opens: the G474 faults a host that is silent for 250 ms)
+                    twin.get()  # (before the link opens: a host silent for 250 ms makes the G474 report host_quiet and hold, and past FW_USB_RELEASE let go)
                 if own_twin:
                     parts.callback(_quietly, twin.close)
                 # a journal a dead host left: the G474 may hold its new config, which the handshake must not overwrite (reconcile decides below)

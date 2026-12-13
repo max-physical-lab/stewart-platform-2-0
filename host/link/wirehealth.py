@@ -1,5 +1,5 @@
 """The HEALTH frame (firmware/g474/core/fw_wire.c fw_wire_health): the fixed part, then each tail a newer firmware added, in order: reset and
-uptime, the turns, the ESP link, the fan, the motor supply (wirempwr), the ambiguity (wireamb), the downlink drops (here). Every tail is
+uptime, the turns, the ESP link, the fan, the motor supply (wirempwr), the ambiguity (wireamb), the downlink drops and the host silences (here). Every tail is
 additive: an older board's frame stops after the last tail it has, and the decode reads None for each tail it lacks. host/link/wire.py
 frames it (T_HEALTH) and dispatches here."""
 
@@ -15,7 +15,8 @@ _HEALTH = struct.Struct("<H5I30I4B")  # seq, the core's five counts, asks/misses
 _HEALTH_RESET = struct.Struct("<BI")  # HEALTH tail: reset, up_ms
 _HEALTH_TURNS = struct.Struct("<6hI")  # HEALTH tail: turns, turns_crc
 _HEALTH_AUX = struct.Struct("<7I")  # HEALTH tail: the ESP32-C3 link on USART3 (fw_aux.h): bytes, good, bad, uart_err, gaps, last_seq, age_ms
-_HEALTH_DOWN = struct.Struct("<4I")  # HEALTH tail (last): the downlink frames dropped by cause (fw_wire.c): bad COBS, bad CRC, overrun, other
+_HEALTH_DOWN = struct.Struct("<4I")  # HEALTH tail: the downlink frames dropped by cause (fw_wire.c): bad COBS, bad CRC, overrun, other
+_HEALTH_QUIET = struct.Struct("<2IBH")  # HEALTH tail (last): host silences begun, ended by the release, quiet now, the longest come back from (ms) (#945)
 
 
 def encode_body(msg: HealthMsg) -> bytes:
@@ -48,6 +49,8 @@ def encode_body(msg: HealthMsg) -> bytes:
                             body += wireamb.tail(msg.ambiguous)
                             if msg.down is not None:  # (the downlink tail follows the ambiguity's: no layout without the one before it)
                                 body += _HEALTH_DOWN.pack(*msg.down)
+                                if msg.quiet is not None:  # (the host-silence tail follows the downlink's)
+                                    body += _HEALTH_QUIET.pack(*msg.quiet)
     return body
 
 
@@ -60,8 +63,9 @@ def decode_body(p: bytes) -> HealthMsg:
     tail_mpwr = tail_fan + wirempwr.TAIL.size
     tail_amb = tail_mpwr + wireamb.TAIL.size
     tail_down = tail_amb + _HEALTH_DOWN.size
+    tail_quiet = tail_down + _HEALTH_QUIET.size
     # (older layouts: base, then + each tail in order; each reads None for what it lacks)
-    if len(p) not in (base, tail_reset, tail_turns, tail_aux, tail_fan, tail_mpwr, tail_amb, tail_down):
+    if len(p) not in (base, tail_reset, tail_turns, tail_aux, tail_fan, tail_mpwr, tail_amb, tail_down, tail_quiet):
         raise WireError("health: wrong length")
     v = _HEALTH.unpack(p[:base])  # seq, the core's five, asks/misses/skips/slips/giveups (six each), tec (2), rec (2)
     reset, up_ms = _HEALTH_RESET.unpack(p[base:tail_reset]) if len(p) > base else (None, None)
@@ -70,7 +74,8 @@ def decode_body(p: bytes) -> HealthMsg:
     fan = wirefan.decode_tail(p[tail_aux:tail_fan]) if len(p) > tail_aux else None
     mpwr = wirempwr.decode_tail(p[tail_fan:tail_mpwr]) if len(p) >= tail_mpwr else None
     ambiguous = wireamb.decode_tail(p[tail_mpwr:tail_amb]) if len(p) >= tail_amb else None
-    down = _HEALTH_DOWN.unpack(p[tail_amb:tail_down]) if len(p) == tail_down else None
+    down = _HEALTH_DOWN.unpack(p[tail_amb:tail_down]) if len(p) >= tail_down else None
+    quiet = _HEALTH_QUIET.unpack(p[tail_down:tail_quiet]) if len(p) == tail_quiet else None
     if reset is not None and reset >= len(RESETS):
         raise WireError("health: reset cause out of range")
     return HealthMsg(
@@ -96,4 +101,5 @@ def decode_body(p: bytes) -> HealthMsg:
         mpwr,
         ambiguous,
         down,
+        quiet,
     )

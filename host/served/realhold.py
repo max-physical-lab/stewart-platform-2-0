@@ -84,7 +84,7 @@ def _new_trip(run) -> str | None:
     return run.tripped or "a runtime guard stopped the drives"
 
 
-def _broken(s, trip: str | None, cut: bool) -> str | None:
+def broken(s, trip: str | None, cut: bool) -> str | None:
     """Why a motion is over before its end: a guard trip (host/served/realrun.py _trip: drives stopped, the host in Hold, #417 review r1), or
     the machine no longer `on` (a fault, the supply, a reboot: #870). None: neither."""
     if trip is not None:
@@ -92,7 +92,8 @@ def _broken(s, trip: str | None, cut: bool) -> str | None:
     if not cut:
         return None
     st = s.machine.status()
-    return f"because the machine left `on`: {st.fault or st.state}"
+    why = s.machine.host_silence()
+    return f"because the machine left `on`: {st.fault or (why.why if why and why.why else st.state)}"
 
 
 def watch(live) -> None:
@@ -103,7 +104,7 @@ def watch(live) -> None:
         with s.runner.lock:
             by, lost, m, running, over, trial_over, cut = mode_state(live, s.host)
             trip = _new_trip(s.runner)
-        if (why := _broken(s, trip, cut)) is not None:  # the run, trial and lease end here as any hold ends them, the recording saved and told why
+        if (why := broken(s, trip, cut)) is not None:  # the run, trial and lease end here as any hold ends them, the recording saved and told why
             live._finishing = None
             live.hold(why)
         elif lost and running and not over:  # a certified move or script ends at rest; held mid-way, its speed drops to 0 in one tick

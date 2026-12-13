@@ -203,8 +203,8 @@ def test_a_config_is_taken_only_while_booting_or_off_the_same_one_too():
     assert ad.state == "stopped" and not ad.config(w.p.t, calib).ok
     assert ad.power(w.p.t, 0)
     stream(w, ad, lambda s: want, 0.3)
-    go(w, 0.4)  # the host goes silent
-    assert ad.state == "fault" and "host silent" in ad.status(w.p.t)["fault"]
+    go(w, 0.4)  # the host goes silent: quiet and holding (#945), still on: no wiring now either
+    assert ad.state == "on" and not ad.status(w.p.t)["fault"]
     assert not ad.config(w.p.t, calib).ok and ad.cfg_crc == calib.config().crc
 
 
@@ -227,8 +227,8 @@ def test_status_goes_up_at_800_hz_in_every_state_the_tiers_only_govern_the_can_t
     seen["stopped"] = rate(0.5)
     ad.power(w.p.t, 0)
     stream(w, ad, lambda s: want, 0.3)
-    seen["fault (host silent)"] = rate(0.5)
-    assert ad.state == "fault"
+    seen["on, host quiet"] = rate(0.5)
+    assert ad.state == "on"
     assert all(790 <= v <= 810 for v in seen.values()), seen
 
 

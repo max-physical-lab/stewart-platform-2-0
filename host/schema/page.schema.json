@@ -699,7 +699,9 @@
             "clearable",
             "held",
             "doubted",
-            "motor"
+            "motor",
+            "quiet",
+            "why"
           ],
           "properties": {
             "state": {
@@ -757,6 +759,17 @@
                 "on",
                 "off",
                 null
+              ]
+            },
+            "quiet": {
+              "description": "the host is silent now: the G474 holds the last targets and nothing faulted (host_quiet; host/machine/silence.py); it lets go only past T_release.",
+              "type": "boolean"
+            },
+            "why": {
+              "description": "the machine is off because the host's silence released it, with the cause, the limit (T_release) and the next step (Enable), until the next Enable (host/machine/silence.py); null: it is not.",
+              "type": [
+                "string",
+                "null"
               ]
             }
           }

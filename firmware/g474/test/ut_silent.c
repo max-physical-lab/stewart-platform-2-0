@@ -194,14 +194,19 @@ static void a_frozen_drive_under_a_constant_command_is_not_a_fault(void) {
     CHECK(w.f.state == FW_ON);
 }
 
-/* Issue #276: a host silence is a fault that holds the drives (no release, no enable). The host's Stop after it lands even when the silence
- * fault came first (a loss's Stop reaches a stalled-then-resumed emulator after the firmware's own 250 ms fault), and settles the fault to
- * `stopped` (braked, holding, no latch) once every F7 is on the wire. */
-static void a_stop_after_a_host_silence_settles_to_stopped(void) {
+/* A fault that holds the drives (no release, no enable), as the host silence made until #945 (it is quiet now, then a release: the tests below): any
+ * fault of the core's own reaches the same state. */
+#define A_HELD_FAULT "a fault that holds the drives"
+static void held_fault(void) { fw_fail(&w.f, A_HELD_FAULT, false, true); }
+
+/* Issue #276: the host's Stop after a fault lands even when the fault came first (a loss's Stop reaches a stalled-then-resumed emulator after the
+ * firmware's own fault), and settles the fault to `stopped` (braked, holding, no latch) once every F7 is on the wire. */
+static void a_stop_after_a_fault_settles_to_stopped(void) {
     int k = 0;
     on_and_streaming(&k);
-    ud_run(&w, &b, w.now + 0.4); /* the host is silent past FW_USB_FAULT: the core faults and holds */
-    CHECK(w.f.state == FW_FAULT && strstr(w.f.fault, "host silent") != NULL && !fw_legs_where(&w.f, 0));
+    held_fault();
+    ud_run(&w, &b, w.now + 0.01);
+    CHECK(w.f.state == FW_FAULT && strstr(w.f.fault, A_HELD_FAULT) != NULL && !fw_legs_where(&w.f, 0));
     for (int i = 0; i < FW_N; i++) CHECK(w.f.leg[i].drive == DV_ON); /* held on, by design */
     CHECK(fw_power(&w.f, w.now, FW_POWER_STOP)); /* the reconnected host's Stop: accepted in fault */
     ud_run(&w, &b, w.now + 0.01);
@@ -214,12 +219,45 @@ static void a_stop_after_a_host_silence_settles_to_stopped(void) {
     CHECK(count_from(at, 0xF3, 0) == 0 && count_from(at, 0xF5, 0) == 0);
 }
 
-/* the same Stop while the port cannot take its F7s: the fault stands (the frames are not out, and the status says so) and settles to
- * stopped only when the last F7 leaves the queue */
-static void a_stop_in_silence_fault_settles_when_its_f7s_are_out(void) {
+/* #945: the host's silence is a hold, not a fault. Past FW_USB_QUIET the machine is `host_quiet` and stays ON, nothing is released or faulted; the first TARGET
+ * back ends it (no operator), the frames across the gap forgotten, the longest silence kept; past FW_USB_RELEASE the drives are released (F3 0) and the state is off. */
+static void a_host_stall_is_a_hold_and_the_stream_resumes_by_itself(void) {
     int k = 0;
     on_and_streaming(&k);
-    ud_run(&w, &b, w.now + 0.4);
+    int at = w.n;
+    ud_run(&w, &b, w.now + 0.4); /* past the old 250 ms fault, well short of the release */
+    CHECK(w.f.state == FW_ON && !w.f.has_fault && w.f.host_quiet && w.f.quiet_n == 1 && w.f.quiet_released == 0);
+    for (int i = 0; i < FW_N; i++) CHECK(w.f.leg[i].drive == DV_ON);
+    CHECK(count_from(at, 0xF3, 0) == 0 && count_from(at, 0xF7, 0) == 0); /* nothing released, nothing braked */
+    ud_run(&w, &b, w.now + 0.5);
+    CHECK(w.f.state == FW_ON && w.f.quiet_n == 1); /* one episode, however long it lasts */
+    k += 1000; /* the host's clock ran on: its next tag is later */
+    stream(0.0, 0.05, &k);
+    CHECK(w.f.state == FW_ON && !w.f.host_quiet && w.f.quiet_n == 1 && w.f.quiet_released == 0);
+    CHECK(w.f.quiet_max_ms >= 890 && w.f.quiet_max_ms <= 910);
+    stream(0.0, 0.5, &k);
+    CHECK(w.f.state == FW_ON && w.f.quiet_n == 1); /* and it stays resumed */
+}
+
+static void a_host_silent_past_the_release_time_releases_the_drives(void) {
+    int k = 0;
+    on_and_streaming(&k);
+    int at = w.n;
+    ud_run(&w, &b, w.now + FW_USB_RELEASE + 0.3);
+    CHECK(w.f.state == FW_OFF && !w.f.has_fault && !w.f.host_quiet && w.f.quiet_n == 1 && w.f.quiet_released == 1 && w.f.silence_released);
+    CHECK(w.f.quiet_max_ms >= (uint16_t)(FW_USB_RELEASE * 1e3) && w.f.quiet_max_ms < (uint16_t)(FW_USB_RELEASE * 1e3) + 20); /* the silence it was let go at */
+    for (int i = 0; i < FW_N; i++) CHECK(count_from(at, 0xF3, i) >= 1 && w.f.leg[i].drive == DV_OFF); /* F3 0 to every drive: let go (the gearbox holds) */
+    ud_run(&w, &b, w.now + 0.5); /* the plate comes to rest on its own gearbox */
+    CHECK(fw_power(&w.f, w.now, FW_POWER_ENABLE) && !w.f.silence_released); /* the exit is an Enable, and it ends the "released by the silence" */
+}
+
+/* the same Stop while the port cannot take its F7s: the fault stands (the frames are not out, and the status says so) and settles to
+ * stopped only when the last F7 leaves the queue */
+static void a_stop_in_a_fault_settles_when_its_f7s_are_out(void) {
+    int k = 0;
+    on_and_streaming(&k);
+    held_fault();
+    ud_run(&w, &b, w.now + 0.01);
     CHECK(w.f.state == FW_FAULT);
     w.refuse = true;
     CHECK(fw_power(&w.f, w.now, FW_POWER_STOP));
@@ -237,7 +275,8 @@ static void a_stop_in_silence_fault_settles_when_its_f7s_are_out(void) {
 static void the_longest_status_fault_is_whole(void) {
     int k = 0;
     on_and_streaming(&k);
-    ud_run(&w, &b, w.now + 0.4);
+    held_fault();
+    ud_run(&w, &b, w.now + 0.01);
     CHECK(w.f.state == FW_FAULT);
     memset(w.f.fault, 'a', FW_FAULT_LEN - 1);
     w.f.fault[FW_FAULT_LEN - 1] = 0;
@@ -261,8 +300,10 @@ static void the_longest_status_fault_is_whole(void) {
 #define RUN(f) do { f(); CHECK(w.n < UW_MAX); } while (0) /* (a full frame log would refuse the core's frames: the run would mean nothing) */
 
 void ut_silent(void) {
-    RUN(a_stop_after_a_host_silence_settles_to_stopped);
-    RUN(a_stop_in_silence_fault_settles_when_its_f7s_are_out);
+    RUN(a_stop_after_a_fault_settles_to_stopped);
+    RUN(a_stop_in_a_fault_settles_when_its_f7s_are_out);
+    RUN(a_host_stall_is_a_hold_and_the_stream_resumes_by_itself);
+    RUN(a_host_silent_past_the_release_time_releases_the_drives);
     RUN(the_longest_status_fault_is_whole);
     RUN(a_silent_leg_keeps_its_command_the_others_hold_where_they_read);
     RUN(enable_waits_for_a_fresh_read_of_every_leg);

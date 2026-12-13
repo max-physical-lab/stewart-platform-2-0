@@ -29,7 +29,7 @@ from host.link import wire
 from host.link.calmodel import IDENTITY, Calib
 
 from host.link.wiremsg import HealthMsg, Status, StatusMsg
-from host.machine import mpwr
+from host.machine import mpwr, silence
 from host.machine.machine import BootReference, check_enable, machine_clocks
 
 from hw.ball import BENCH
@@ -302,6 +302,9 @@ class CMachine:
 
     def motor_supply(self) -> str | None:
         return mpwr.supply(self.health())
+
+    def host_silence(self) -> silence.HostSilence | None:
+        return silence.of(self.health())
 
     def config_ref(self, q_ref: dict[int, float]) -> None:
         """CONFIG with a whole-turn reference per leg (host/machine/realmachine.py config_ref, the same frame): the firmware's own fw_config_ref. A

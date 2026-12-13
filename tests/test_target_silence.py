@@ -1,5 +1,5 @@
 """A hub that sends the G474 nothing with the drives on says so in its log, with who was where and what the machine was doing (#945): the board
-faults at 250 ms of that silence, whether the tick was late or `send` refused on a stale STATUS, so the watch is on the silence itself."""
+holds from 250 ms of that silence (host_quiet) and lets go past T_release, whether the tick was late or `send` refused on a stale STATUS, so the watch is on the silence itself."""
 
 import asyncio
 import json

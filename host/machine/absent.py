@@ -98,6 +98,9 @@ class AbsentMachine:
     def motor_supply(self) -> None:
         return None
 
+    def host_silence(self) -> None:
+        return None
+
     def esp_flash(self, image: bytes) -> dict:
         raise ValueError(f"no_device: {self.why}")
 

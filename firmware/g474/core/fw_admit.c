@@ -50,11 +50,21 @@ static void rejected(fw_t *f, uint32_t *counter, const char *what) {
     f->port.log(f->port.ctx, line);
 }
 
+/* a TARGET is admitted while ON: a host that was quiet is back (fw_cfg.h). The frames across the gap are forgotten (a curve through them would span it); the slew
+ * limiter below credits the gap at most FW_SLEW_DT, so the machine walks to the host's pose at the certified speed. Before usb_t moves. */
+static void host_back(fw_t *f, double now) {
+    if (!f->host_quiet) return;
+    fw_quiet_note(f, (now - f->usb_t) * 1e3);
+    f->host_quiet = false;
+    fw_play_reset(&f->play);
+}
+
 /* true: the frame is counted (STATUS tgt): taken into the trajectory, or in a state that ignores the host (the host's deaf check
  * runs in every state). false: not taken (late, replayed, not a pose, outside the envelope: a fault) */
 bool fw_usb(fw_t *f, double now, const double *q, double tag, bool tagged) {
     f->now = now;
     if (!f->cfg.hardened) {
+        if (f->state == FW_ON) host_back(f, now);
         f->usb_t = now;
         if (f->state != FW_ON) return true;
         for (int i = 0; i < FW_N; i++) f->leg[i].target = fw_motor(f, i, q[i]);
@@ -90,6 +100,7 @@ bool fw_usb(fw_t *f, double now, const double *q, double tag, bool tagged) {
         cut = cut || a[i] != q[i];
     }
     if (cut) f->usb_slewed++;
+    host_back(f, now);
     f->usb_t = now;
     f->last_tag = tagged ? tag : NAN;
     f->last_arr = now;

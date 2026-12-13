@@ -33,6 +33,7 @@ from hw.drive import DRIVE_TICK
 from host.link.fwcfg import QOK_ALL, const
 from host.link.calmodel import Calib
 from host.link.wiremsg import MpwrState, Status
+from host.machine.silence import HostSilence
 
 if TYPE_CHECKING:
     from host.link.linkcore import LinkCore
@@ -105,6 +106,8 @@ class MachineView(Protocol):
     def motor_power(self, level: int) -> MpwrState: ...  # the motor supply's switch (host/machine/mpwr.py)
 
     def motor_supply(self) -> str | None: ...  # 'on' / 'off' as the board last said it; None: no switch
+
+    def host_silence(self) -> HostSilence | None: ...  # what the host's silence did, as the board last said it (host/machine/silence.py); None: no HEALTH tail
 
     @property
     def qok(self) -> int: ...  # STATUS.qok: bit i set = leg i's angle is valid

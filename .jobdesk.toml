@@ -34,6 +34,12 @@ match = '^(sh tools/lint\.sh|npm run lint|make -s -C firmware/g474 test)$'
 needs = []
 assets = false
 
+[task.linux]            # jobdesk linux [-o path …] <command …>: a command in a Linux aarch64 container on felix (tools/linux-run.sh): per-platform goldens, Linux-only failures
+cmd = "sh tools/linux-run.sh"
+needs = ["felix"]
+cpu = 2
+gb = 3
+
 [task.deploy-prepare]   # jobdesk deploy-prepare <sha>: the slow half of a deploy (worktree, uv sync, assets), felix's own state
 cmd = "sh deploy/deploy-felix.sh --prepare-only"
 needs = ["felix"]
@@ -79,6 +85,8 @@ needs = ["hardware"]
 [[rule]]
 # Every writer: the npm scripts, the stages and the modules behind them. tests/test_jobdesk_rules.py holds it to tools/stages.py's SPACE and assets.
 match = '''(?x)
+  ^(?!.*linux-run\.sh)   # a run in felix's Linux container writes its product to felix (-o), not into this checkout
+  .*?(?:
   npm\ run\ (bootstrap|build|assets|display|servo|delivery|lag|limits|clearance|space|vendor:three|fw:build)(?![\w:-])
 | stages\.py\ (run|exec)\ (assets|space|build|delivery|servo|lag|limits|clearance|fw-build)(?![\w-])
 | -m\ (twin\.(build|display|restamp)|mech\.servo_fit|host\.session\.(delivery|balllag)|source\.publish|space\.constrain|control\.envelope
@@ -87,7 +95,8 @@ match = '''(?x)
 | tools/bootstrap\.sh
 | --force-regen
 | (?<![\w-])(pio|platformio)(\.sh)?\ +(-\S+\ +)*run(?![\w-])   # a firmware build: .pio/build is what a flash reads here
-| tools/fw-build\.sh'''
+| tools/fw-build\.sh
+  )'''
 needs = []
 here = true
 

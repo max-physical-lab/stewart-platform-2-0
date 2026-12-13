@@ -15,7 +15,7 @@
 #define HE_UP 148
 #define HE_AUX 168
 #define HE_AMB 210 /* the ambiguity tail (wire rev 3, after the motor's): the mask u8, then six Δ int16 in tenths (fw_app.c copies them from the legs) */
-#define HE_LEN 239 /* with the fan's tail (level, pm, duty u16, kick u8), the motor supply's (on u8, ms u32, dwell_ms u16), the ambiguity's (mask, six int16) and the downlink drops (4 u32, #519) */
+#define HE_LEN 250 /* with the fan's tail (level, pm, duty u16, kick u8), the motor supply's (on u8, ms u32, dwell_ms u16), the ambiguity's (mask, six int16), the downlink drops (4 u32, #519) and the host silences' (u32, u32, u8, u16: #945) */
 
 static void health_goes_out_every_80_status_ticks_and_is_not_droppable(void) {
     uint8_t b[FW_WIRE_OUT];
@@ -84,7 +84,7 @@ static void a_frame_with_a_bad_crc_is_dropped_and_the_stream_goes_on(void) {
     ua_send(1.01, body, ua_body_origin(body, 32), false);
     CHECK(r.a.bad_frames == 1 && r.a.configs == 1);
     CHECK(ua_reply_is(0, 32, false, "config: origin: no CONFIG yet"));
-    r.nout = 0; /* the HEALTH frame carries the cause: its tail is cobs, crc, overrun, other (the last 16 bytes) */
+    r.nout = 0; /* the HEALTH frame carries the cause: its tail is cobs, crc, overrun, other (the 16 bytes before the host-silence tail's last 11) */
     for (int i = 0; i < FW_HEALTH_TICKS; i++) fw_app_report(&r.a);
     bool found = false;
     for (int i = 0; i < r.nout; i++) {
@@ -92,7 +92,7 @@ static void a_frame_with_a_bad_crc_is_dropped_and_the_stream_goes_on(void) {
         size_t n;
         if (ua_up(i, b, &n) && b[0] == WT_HEALTH) {
             found = true;
-            CHECK(ua_rd32(b + n - 16) == 0 && ua_rd32(b + n - 12) == 1 && ua_rd32(b + n - 8) == 0 && ua_rd32(b + n - 4) == 0);
+            CHECK(ua_rd32(b + n - 27) == 0 && ua_rd32(b + n - 23) == 1 && ua_rd32(b + n - 19) == 0 && ua_rd32(b + n - 15) == 0);
         }
     }
     CHECK(found);

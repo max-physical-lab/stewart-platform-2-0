@@ -42,7 +42,8 @@ static void frame(fw_frame *fr, int leg, uint8_t code) {
 static void a_stop_repeated_in_fault_with_a_busy_port_waits_once_per_drive(void) {
     on();
     int at = w.n;
-    ud_run(&w, &b, w.now + 0.4); /* host silent: the core faults and holds */
+    fw_fail(&w.f, "a fault that holds the drives", false, true); /* (the host's silence made this one until #945: it holds, then releases) */
+    ud_run(&w, &b, w.now + 0.01);
     CHECK(w.f.state == FW_FAULT);
     w.refuse = true; /* the TX FIFO is full */
     for (int s = 0; s < 5; s++) { /* the Stops a stopped link's backlog delivers together */

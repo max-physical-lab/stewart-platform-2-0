@@ -1,7 +1,7 @@
 """The numba kernels a session calls with the drives on (the tick, the camera's frames, a mode's install), loaded before any session ticks.
 
 A kernel first called on the tick is compiled there when the cache is cold: a fresh machine, or any machine after a change to the kernel's sources
-(source/jitcache.py keys the cache by them). The compile is seconds in which no TARGET goes out, and the G474 faults after 250 ms: a balance
+(source/jitcache.py keys the cache by them). The compile is seconds in which no TARGET goes out, and the G474 holds after 250 ms (and lets go past T_release): a balance
 trial's first camera frames on a cold cache held the tick 1.2 s and 2.5 s inside numba's compiler, and the trial was cut. Each kernel is run here
 through the wrapper the tick uses, so it is loaded for the argument types the tick passes.
 

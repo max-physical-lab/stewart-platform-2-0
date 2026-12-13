@@ -12,7 +12,7 @@ collection: the dumps show a different thread each time, which a collection run 
 `ivcsw` over it (host/base/stallctx.py Usage).
 
 A `thread_stall` is a watched beat gone quiet while the watch itself runs: a thread's turn, or the last TARGET written with the drives on
-(host/link/linkcore.py beats: what the G474 faults on, whichever thread is to blame, #945). `snapshot(why)`, where given, is asked for the
+(host/link/linkcore.py beats: what the G474 holds on and, long enough, lets go on, whichever thread is to blame, #945). `snapshot(why)`, where given, is asked for the
 machine's picture while such a silence lasts, and after a process stall of SNAPSHOT_S.
 
 `LoopWatch` is the same for the hub's event loop (#807), which can be held while every thread runs: a blocking call that let the interpreter go
@@ -33,9 +33,9 @@ from host.base.stallctx import Usage
 
 
 PERIOD = 0.005  # s between wakes
-STALL_S = 0.04  # s late that is a stall: over half of the G474's USB_FAULT silence budget less the worst loop gap (host/link/linkio.py REAL_WRITE_TIMEOUT 0.08)
+STALL_S = 0.04  # s late that is a stall: over half of the G474's USB_QUIET silence budget less the worst loop gap (host/link/linkio.py REAL_WRITE_TIMEOUT 0.08)
 THREAD_STALL_S = 0.1  # s without a beat before a watched thread's stacks are taken: the link reader's pump waits at most a quarter of LINK_TIMEOUT (12.5 ms)
-# and the G474 faults after 250 ms of host silence
+# and the G474 holds (host_quiet) after 250 ms of host silence
 SNAPSHOT_S = 0.15  # s a process stall asks for the machine's picture: over half that budget
 FRAMES = 4  # innermost frames kept per thread
 LOOP_BEAT = 0.1  # s between the event loop's beats

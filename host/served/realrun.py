@@ -292,7 +292,7 @@ class RealRunner:
 
     def _halting(self, st) -> bool:
         """A trip's stop on its way: nothing is sent while the G474 itself still says `on` (it plays out FW_HOLD and holds; a stop it did not
-        hear: its 250 ms silence faults it)."""
+        hear: past 250 ms it reports host_quiet and holds, and lets go at FW_USB_RELEASE)."""
         if not self._halt:
             return False
         if self._said(st) == "on":

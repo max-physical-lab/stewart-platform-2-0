@@ -96,6 +96,7 @@ _SIG = {
             C.c_uint32,
             C.POINTER(C.c_int16),
             C.POINTER(C.c_uint32),
+            C.POINTER(C.c_uint32),
         ],
     ),
     "sw_origin": (C.c_size_t, [u8p, C.c_int, C.POINTER(C.c_int16)]),
@@ -215,6 +216,7 @@ def health_bytes(m) -> bytes:
         (C.c_uint32 * 3)(*_mpwr_fields(m.mpwr)),
         *_amb_fields(m.ambiguous),
         (C.c_uint32 * 4)(*(m.down or (0, 0, 0, 0))),
+        (C.c_uint32 * 4)(*(m.quiet or (0, 0, 0, 0))),
     )
     return out.raw[:n]
 
