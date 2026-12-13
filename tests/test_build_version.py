@@ -36,7 +36,9 @@ from twin.buildterms import VERSION, build_terms
 # the built model is unchanged.
 # 12-13: VERSION kept (#850): c81e0c285 deleted functions only tests called from the closure (twin/decomp.py, kin/tilt.py, ...); the built
 # model is unchanged.
-PIN = (5, "5a9416af7072fad4")  # (VERSION 5: the rig JSON's shape changed; the rebuild is the deploy's prepare)
+# 12-13: VERSION kept (#832, #914, #886): source/kept.py takes a kept result the caller's judge accepts, core/procpool.py shares a job's cores
+# among its workers; neither changes what is built.
+PIN = (5, "1a57281b06e59daa")  # (VERSION 5: the rig JSON's shape changed; the rebuild is the deploy's prepare)
 
 
 def test_the_build_is_versioned_with_the_code_it_runs():

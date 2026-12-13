@@ -35,7 +35,7 @@ def _setup(monkeypatch, which):
         msg = BALANCE
     elif which == "stream":
         monkeypatch.setattr(streambudget, "stream_filter", lambda rig, rate, since: SimpleNamespace(budget=SimpleNamespace(at=lambda s: 0.0)))
-        monkeypatch.setattr(streamverb, "Stream", type("FakeStream", (), {"__init__": lambda self, *a: None}))
+        monkeypatch.setattr(streamverb, "Stream", type("FakeStream", (), {"label": "stream", "__init__": lambda self, *a: None}))
         msg = STREAM
     else:
         msg = GO
@@ -120,7 +120,7 @@ def test_a_stop_in_the_gap_before_the_install_voids_the_start(monkeypatch, which
 def test_a_stop_holds_a_mode_installed_without_a_trial(monkeypatch):
     """Pins the Stop on what any driving mode is: a stand-in mode that is not a Hold is held, not refused."""
     live, said, _ = _setup(monkeypatch, "go")
-    live.session.host.mode = SimpleNamespace(name="balance")
+    live.session.host.mode = SimpleNamespace(name="balance", label="balance")
     stop_and_wait(live)
     assert isinstance(live.session.host.mode, Hold)
     assert not _refusals_to(said, 2)

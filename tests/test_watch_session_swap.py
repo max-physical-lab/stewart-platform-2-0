@@ -8,7 +8,7 @@ from typing import Any, cast
 
 from host.served import realmove
 from host.served.reallive import RealLive
-from tests.livestub import live_stub, session_stub
+from tests.livestub import LeaseStub, live_stub, session_stub
 
 
 class _Passed:
@@ -37,7 +37,7 @@ def test_the_watchdog_holds_a_finished_move_on_the_session_swapped_in_after_it_s
     live = live_stub(
         session=old,
         started_by=None,
-        lease=SimpleNamespace(holder=None),
+        lease=LeaseStub(holder=None),
         current_trial=None,
         _finishing=None,
         _stop=stop,
@@ -70,7 +70,7 @@ def test_a_guard_trip_is_held_once_through_the_one_hold_with_its_why():
     live = live_stub(
         session=s,
         started_by=None,
-        lease=SimpleNamespace(holder=None),
+        lease=LeaseStub(holder=None),
         current_trial=None,
         _finishing=None,
         _out=lambda m: held.append(("out", m)),

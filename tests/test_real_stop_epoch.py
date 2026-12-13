@@ -20,7 +20,7 @@ from host.served import reallive, realmodes, realmove, realscripts
 from host.rules import streambudget
 from host.session import streamverb
 from tests.helpers import routine_cmd
-from tests.livestub import live_stub, CommandEpoch, double_live, session_stub
+from tests.livestub import live_stub, CommandEpoch, double_live, runner_stub, session_stub
 from host.session.policy import CERTIFY_S  # noqa: F401 (the wording's bound)
 from host.rules.excite import home as stream_home
 
@@ -42,7 +42,7 @@ def _session():
         tick=lambda t, status: None,
         frame=lambda f: None,
     )  # (a Host's; tick and frame: what a recording's tap wraps)
-    runner = SimpleNamespace(lock=threading.RLock(), rate=100.0, next=0.0, mark=lambda: 0, since=lambda m: {"overruns": 0, "ticks": 1}, sensor_fault=None)
+    runner = runner_stub(rate=100.0)
     plant = SimpleNamespace(home=HOME, signature="sig", rig={}, ball=None)
     log = SimpleNamespace(add=lambda *a, **k: None)
     return session_stub(

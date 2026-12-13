@@ -31,13 +31,21 @@ def live_stub(**fields: Any) -> SimpleNamespace:
     return live
 
 
+class LeaseStub:
+    """A hwc.serve.lease Lease as the hub's code keys it: hashed by identity and weak-referenceable (host/session/leasing.py's tables), which a
+    SimpleNamespace is not. Holds the fields a test passes."""
+
+    def __init__(self, **fields: Any) -> None:
+        self.__dict__.update(fields)
+
+
 def real_live(session: Any, emit: Any, lease: Any = None, kind: str = "real") -> Any:
     """A RealLive built by its own constructor (never object.__new__): a field the constructor adds (`_finishers`, the Stop counts) is then
     there for every test that uses this, so a fixture cannot lag the class. A test sets the fields it needs after this, as it always did."""
     from host.served.reallive import RealLive  # lazy: the served session's import is heavy
 
     spec = cast(Any, SimpleNamespace(kind=kind))  # (a MachineSpec for the constructor's one read: its kind)
-    return RealLive(session, spec, {}, emit, lease or SimpleNamespace(holder=None), 1.0)
+    return RealLive(session, spec, {}, emit, lease or LeaseStub(holder=None), 1.0)
 
 
 def power_live(crank: Any, body: dict | None = None, **fields: Any) -> Any:
@@ -122,7 +130,7 @@ def double_live(
     class_body = {k: v for k, v in (body or {}).items() if k not in END_METHODS}
 
     def __init__(self: Any) -> None:
-        RealLive.__init__(self, session, spec, {}, emit, lease or SimpleNamespace(holder=None), 1.0)
+        RealLive.__init__(self, session, spec, {}, emit, lease or LeaseStub(holder=None), 1.0)
         for k, fn in end_overrides.items():
             setattr(self.end, END_METHODS[k], partial(fn, self))
         if stop is not None:
