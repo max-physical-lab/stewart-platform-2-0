@@ -48,7 +48,7 @@ def _drive(s) -> None:
     under the cap) for a quarter period."""
     s.clock.sleep(3.0)
     s.drive_power("enable")
-    assert s.wait("on", 10.0)
+    assert s.wait_driving()  # (on, and the host's tick has taken it in: a motion installed before that tick is dropped, #863)
     with s.runner.lock:
         x0 = np.array(s.host.setpoint, float)
         s.host.mode = Follow(lambda u: x0 + np.array([0, 0, 0, 6 * (1 - math.cos(2 * math.pi * 0.8 * u)), 0, 0]))
@@ -69,7 +69,7 @@ def test_the_old_stop_dropped_the_speed_in_one_tick_the_guard_trips_and_the_hub_
     assert s.wait("stopped", 5.0)  # the drives told stop: braked and holding
     assert s.report()["tripped"] == s.runner.tripped
     s.drive_power("enable")
-    assert s.wait("on", 10.0)
+    assert s.wait_driving()  # (on, and the host's tick has taken it in: a motion installed before that tick is dropped, #863)
     s.clock.sleep(0.1)
     assert s.runner.tripped is None and s.runner.failed is None and s.runner.trips == 1
 
@@ -97,7 +97,7 @@ def test_a_still_host_is_held_not_braked(emu):
     s = emu
     s.clock.sleep(3.0)
     s.drive_power("enable")
-    assert s.wait("on", 10.0)
+    assert s.wait_driving()  # (on, and the host's tick has taken it in: a motion installed before that tick is dropped, #863)
     s.clock.sleep(0.3)
     with s.runner.lock:
         m = stop_mode(s.host)
@@ -110,7 +110,7 @@ def test_a_stop_brings_a_moving_trim_to_rest_within_its_share(emu):
     s = emu
     s.clock.sleep(3.0)
     s.drive_power("enable")
-    assert s.wait("on", 10.0)
+    assert s.wait_driving()  # (on, and the host's tick has taken it in: a motion installed before that tick is dropped, #863)
     with s.runner.lock:
         s.host.cal = np.full(s.host.ik.n, 0.3)  # a far zero error: the trim ramps toward it at its full speed (RAMP) after 50 ms
     s.clock.sleep(0.3)
