@@ -78,7 +78,8 @@ def frameworks() -> tuple[Any, Any, Any, Any, Any]:
     --with pyobjc-framework-coremedia --with pyobjc-framework-quartz --with pyobjc-framework-libdispatch`; not a declared dependency until the probe
     shows a format worth it), and only a process that opens this source."""
     try:
-        return tuple(importlib.import_module(n) for n in ("AVFoundation", "CoreMedia", "Quartz", "dispatch", "objc"))  # type: ignore[return-value]
+        mods = [importlib.import_module(n) for n in ("AVFoundation", "CoreMedia", "Quartz", "dispatch", "objc")]
+        return mods[0], mods[1], mods[2], mods[3], mods[4]
     except ImportError as e:
         raise CameraError(f"AvSource needs PyObjC on macOS ({e})") from e
 
