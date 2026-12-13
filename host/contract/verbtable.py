@@ -65,6 +65,7 @@ _ROWS: tuple[Verb, ...] = (
         "get",
         rigs=BOTH,
         lease="free",
+        observe=True,
         paused_ok=True,
         args=args(f"mode?:{MODE_ENUM}@"),
         cli="readiness [MODE]",

@@ -23,7 +23,20 @@ from host.link import stopnote
 from . import emuadmit
 from host.machine import fan as fanmod, light as lightmod, realmachine
 from host.machine.absent import AbsentMachine
-from host.served import realmodes, realmove, realpark, realrecord, realroutines, realruns, realscripts, realsessionrec, realtarget, routinerun, runbundle
+from host.served import (
+    realmodes,
+    realmove,
+    realpark,
+    realreads,
+    realrecord,
+    realroutines,
+    realruns,
+    realscripts,
+    realsessionrec,
+    realtarget,
+    routinerun,
+    runbundle,
+)
 from host.session import modegate
 from host.contract.modereg import TRIAL_MODES, RUNS
 from host.cranklevel import rigverbs
@@ -32,7 +45,12 @@ from host.world.actions import BALL_ACTIONS, DISTURB_ACTIONS
 
 
 def admit(live, msg, page) -> bool | str:
-    """True: queue it; False: refused here (said to its page); "claimed" / "acted": acted on at once (a claim; an emulator's pause)."""
+    """True: queue it; False: refused here (said to its page); "claimed" / "acted": acted on at once (a claim; an emulator's pause; a read)."""
+    verdict = _admit(live, msg, page)
+    return "acted" if verdict is True and realreads.offload(live, msg, page) else verdict
+
+
+def _admit(live, msg, page) -> bool | str:
     _, spec = live.snapshot()
     verdict = admit_common(live, msg, page, spec.kind, live.rig_kind, live.policy, device=_device)
     if (
@@ -251,4 +269,7 @@ def run(live, page, msg: dict) -> None:
     handler = verbs.handler_for(REAL_HANDLERS, msg)
     if handler is None:
         raise ValueError(f"{kind}: not on the real machine yet")
-    handler(live, page, msg)
+    try:
+        handler(live, page, msg)
+    finally:
+        realreads.ran(live, page, msg)

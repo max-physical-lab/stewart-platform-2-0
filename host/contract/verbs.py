@@ -117,6 +117,7 @@ class Verb:
     power: str = "any"  # the machine state the host needs: any | on | off | off-or-stopped | on-or-stopped (the handler's check; the page's gate reads it)
     crank_power: str | None = None  # the crank-level rig's, where it differs from `power` (calrun.trim: a platform trim is any state)
     pausing: bool = False  # free with on:true only (hwc Policy.pausing)
+    observe: bool = False  # only reads: answered off the command thread, so a command holding it delays no reader (host/served/realreads.py)
     route_by_action: bool = False  # a refusal repeats `action` (the page routes by it)
     data: bool = False  # touches only saved or recorded data, never the machine or a simulation (the routines' and the runs' rows): a page playing a recording leaves it open (web/control/gate/gate.js)
     needs_device: bool = False  # an absent machine (no G474 plugged in: host/machine/absent.py) refuses it: the verbs that move or calibrate
@@ -136,6 +137,7 @@ class Verb:
         for p in (self.power, self.crank_power):
             assert p is None or p in POWER_STATES, f"{self.type}.{self.action}: power {p!r}"
         assert not self.stop or (self.lease == "free" and self.paused_ok), f"{self.type}.{self.action}: a stop is free and taken paused"
+        assert not self.observe or (self.lease == "free" and not (self.drives or self.stop or self.urgent)), f"{self.name}: a read is free and moves nothing"
         assert not self.data or (self.lease == "free" and self.power == "any" and self.paused_ok and not (self.drives or self.needs_device)), (
             f"{self.name}: a data row is free, any state, paused-ok"
         )
@@ -278,6 +280,11 @@ def on(kind: str) -> tuple[Verb, ...]:
 def stop_now_keys() -> frozenset[tuple[str, str | None]]:
     """The Stops that run at once on their own thread (host/served/reallive.py command): Stop, and a script's Stop."""
     return frozenset(v.key for v in rows() if v.stop_now)
+
+
+def observe_keys() -> frozenset[tuple[str, str | None]]:
+    """The rows that only read (Verb.observe)."""
+    return frozenset(v.key for v in rows() if v.observe)
 
 
 def taken(kind: str) -> set:

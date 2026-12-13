@@ -12,13 +12,22 @@ LENS_SECONDS_DEFAULT = 120
 CAL_ROWS: tuple[Verb, ...] = (
     # ---- calibration: the reads are free; the writes and the drives are calrun's (lease, drives: dropped by Stop) ----
     Verb(
-        "cal", "status", rigs=BOTH, lease="free", paused_ok=True, widget="cal-header", cli="cal status", summary="the calibration file: rev, zero, turns, trims"
+        "cal",
+        "status",
+        rigs=BOTH,
+        lease="free",
+        observe=True,
+        paused_ok=True,
+        widget="cal-header",
+        cli="cal status",
+        summary="the calibration file: rev, zero, turns, trims",
     ),
     Verb(
         "cal",
         "history",
         rigs=BOTH,
         lease="free",
+        observe=True,
         paused_ok=True,
         args=args("limit?:int"),
         widget="cal-history",
@@ -30,13 +39,14 @@ CAL_ROWS: tuple[Verb, ...] = (
         "diff",
         rigs=BOTH,
         lease="free",
+        observe=True,
         paused_ok=True,
         args=args("a:int@ b:int@"),
         widget="cal-history",
         cli="cal diff A B",
         summary="what changed between two revs (keys: the old and new values)",
     ),
-    Verb("cal", "job", rigs=BOTH, lease="free", cli="cal job", summary="the current calibration job: its state and progress"),
+    Verb("cal", "job", rigs=BOTH, lease="free", observe=True, cli="cal job", summary="the current calibration job: its state and progress"),
     Verb(
         "cal",
         "wiring",
@@ -51,6 +61,7 @@ CAL_ROWS: tuple[Verb, ...] = (
         "next",
         rigs=BOTH,
         lease="free",
+        observe=True,
         cli="cal next [--all|--no-all]",
         args=args("all?:bool"),
         summary="the bring-up's next step (step, title, human, gate); all=true: the whole list with each status (host/cal/bringup_steps: next_info, step_list)",
