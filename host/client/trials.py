@@ -10,7 +10,7 @@ import sys
 from collections.abc import Callable
 
 from .api import SETTLE, Client, Refused
-from .digest import way_out
+from .digest import busy, way_out
 from .envelope import Fail
 from .reasons import counts_line, stale_reads
 
@@ -20,9 +20,22 @@ def claim_for(c: Client, verb: str, timeout: float, doing: str) -> None:
     says who holds the lease and the way past it."""
     c.doing = doing
     try:
-        c.claim(timeout)
+        _claim_when_free(c, timeout)
     except Refused as e:
         raise Refused("; ".join(filter(None, (str(e), way_out(c.frame(), c.you)))), re=verb, code=e.code) from e
+
+
+def _claim_when_free(c: Client, timeout: float) -> None:
+    """The claim, sent once more when the holder drives nothing and its lease lapses: a `run` stops renewing at its script's end and then only reads
+    its recording. A holder that renews, or drives, keeps it, and the first refusal stands."""
+    try:
+        c.claim(timeout)
+    except Refused:
+        f = c.frame()
+        ttl = (f.get("lease") or {}).get("ttl") or 0.0
+        if f["host"].get("script") or busy(f["host"]) or not c.wait_for(lambda f: not (f.get("lease") or {}).get("ttl"), ttl + 0.5):
+            raise
+        c.claim(timeout)
 
 
 def _recording_of(f: dict) -> dict | None:

@@ -105,7 +105,8 @@ def way_out(frame: dict, me: int | None = None) -> str | None:
     who = f" running `{lease['who']}`" if lease.get("who") else ""
     h = frame["host"]
     end = "`stop-script` ends its script" if h.get("script") else "`power stop` stops what it drives" if busy(h) else None
-    past = f"wait for it, or {end} (every page's)" if end else "it drives nothing now, so wait for it"
+    idle = f"it drives nothing now, and its lease lapses in {lease['ttl']:g} s unless renewed (a command of yours waits that out)"
+    past = f"wait for it, or {end} (every page's)" if end else idle
     return f"page #{page}{who} holds the lease until that command ends or its page closes: {past}"
 
 

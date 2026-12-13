@@ -22,7 +22,8 @@ def test_who_holds_the_lease_what_it_runs_and_the_way_past_it_are_said_while_ano
     f = _frame()
     f["lease"] = {"holder": 18, "who": "run long-sweep", "ttl": 4.6}
     said = digest(f)["lease"]
-    assert "page #18 running `run long-sweep`" in said and said.endswith("wait for it") and "`" not in said.split(": ", 1)[1]  # (nothing to stop)
+    assert "page #18 running `run long-sweep`" in said and "`" not in said.split(": ", 1)[1]  # (nothing to stop)
+    assert said.endswith("its lease lapses in 4.6 s unless renewed (a command of yours waits that out)")
     f["host"]["mode"] = "balance"
     assert "`power stop`" in digest(f)["lease"]
     f["host"]["script"] = {"name": "routine", "routine": "long-sweep"}
@@ -47,8 +48,50 @@ def test_a_refused_claim_is_the_refusal_of_the_verb_that_was_typed_and_says_the_
         def frame(self, fresh=False, timeout=5.0):
             return f
 
+        def wait_for(self, pred, timeout=20.0):
+            return pred(f)  # (it renews: the lease never lapses)
+
     held = Held()
     with pytest.raises(Refused) as e:
         trials.claim_for(cast(Client, held), "move", 5.0, "move")
     assert e.value.re == "move" and held.doing == "move"
     assert str(e.value).startswith("another page (#18) has control; page #18 running `run long-sweep` holds the lease")
+
+
+class _Holder:
+    """A client whose first claim another page's lease refuses; `lapses`: that page renews no more."""
+
+    def __init__(self, lapses: bool, script: dict | None = None):
+        self.you, self.doing, self.claims, self.waited, self.lapses = 21, "", 0, [], lapses
+        self.f = _frame()
+        self.f["lease"] = {"holder": 6, "who": "run long-sweep", "ttl": 1.4}
+        self.f["host"]["script"] = script
+
+    def claim(self, timeout=5.0):
+        self.claims += 1
+        if self.f["lease"]["ttl"]:
+            raise Refused("another page (#6) has control", re="claim")
+
+    def frame(self, fresh=False, timeout=5.0):
+        return self.f
+
+    def wait_for(self, pred, timeout=20.0):
+        self.waited.append(timeout)
+        if self.lapses:
+            self.f["lease"]["ttl"] = 0.0
+        return pred(self.f)
+
+
+def test_a_command_waits_out_the_lease_of_a_holder_that_drives_nothing_and_stopped_renewing():
+    """agentbench recover-busy: a `run` that had let go kept `move` refused until its lease lapsed, and the agent slept 15 s."""
+    lapsing = _Holder(lapses=True)
+    trials.claim_for(cast(Client, lapsing), "move", 5.0, "move")
+    assert lapsing.claims == 2 and lapsing.waited == [pytest.approx(1.9)]
+    renewing = _Holder(lapses=False)
+    with pytest.raises(Refused) as e:
+        trials.claim_for(cast(Client, renewing), "move", 5.0, "move")
+    assert renewing.claims == 1 and e.value.re == "move"
+    driving = _Holder(lapses=True, script={"name": "routine", "routine": "long-sweep"})
+    with pytest.raises(Refused, match="stop-script"):
+        trials.claim_for(cast(Client, driving), "move", 5.0, "move")
+    assert driving.claims == 1 and driving.waited == []  # (a script runs: refused at once)
