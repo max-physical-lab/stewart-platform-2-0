@@ -75,7 +75,7 @@ def runner_stub(**fields: Any) -> Any:
     camera, 800 Hz, and a mark and since a test reads without a tick. A test passes what it drives beside them."""
     from host.served.realrun import RealRunner  # lazy: the served session's import is heavy
 
-    runner = RealRunner(cast(Any, None), cast(Any, None), SimpleNamespace(now=lambda: 0.0), 800.0)
+    runner = RealRunner(cast(Any, None), cast(Any, None), cast(Any, SimpleNamespace(now=lambda: 0.0)), 800.0)
     base = {"mark": lambda: 0, "since": lambda m: {"overruns": 0, "ticks": 1}, "attach": lambda host: None}
     for name, value in {**base, **fields}.items():
         setattr(runner, name, value)
@@ -117,7 +117,7 @@ def session_stub(**fields: Any) -> Any:
     clock = SimpleNamespace(now=time.monotonic, sleep=time.sleep)
     log = SimpleNamespace(add=lambda *a, **k: None)
     with mock.patch.object(realsession, "rig_of", lambda: {}), mock.patch.object(realsession, "Host", lambda rig, rate: SimpleNamespace(cal=None)):
-        session = cls(SimpleNamespace(), SimpleNamespace(zero_error=np.zeros(6)), clock, log)
+        session = cls(SimpleNamespace(), SimpleNamespace(zero_error=np.zeros(6)), cast(Any, clock), cast(Any, log))
     base = {"runner": runner_stub(), "machine": SimpleNamespace(), "host": None, "calib": None}
     for name, value in {**base, **fields}.items():  # (a test sets its own host, mode or close beside the shape)
         setattr(session, name, value)

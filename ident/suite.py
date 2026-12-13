@@ -135,7 +135,7 @@ def compare(sim: dict, real: dict, case: str | None = None) -> dict:
     """{metric: {sim, real, diff, tol, ok}} for the metrics both have, at TOL's limits or the case's own (CASE_TOL)."""
     out = {}
     for k in sim.keys() & real.keys():
-        rel, floor = CASE_TOL.get((case, k), TOL[k])
+        rel, floor = CASE_TOL.get((case or "", k), TOL[k])
         lim = max(rel * abs(real[k]), floor)
         out[k] = {"sim": sim[k], "real": real[k], "diff": sim[k] - real[k], "tol": lim, "ok": abs(sim[k] - real[k]) <= lim}
     return out
