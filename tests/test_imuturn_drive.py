@@ -34,10 +34,10 @@ def session(*, host_sees_on_after: int):
     s = SimpleNamespace(
         host=host,
         clock=SimpleNamespace(now=lambda: now[0], sleep=sleep),
-        runner=SimpleNamespace(lock=threading.RLock(), failed=None),
         machine=SimpleNamespace(status=lambda: SimpleNamespace(state="on")),
         wait=lambda state, timeout=20.0: True,
     )
+    s.runner = SimpleNamespace(lock=threading.RLock(), failed=None)  # (set after: a stub built with runner= is the ratchet's)
     return s, sleeps
 
 
