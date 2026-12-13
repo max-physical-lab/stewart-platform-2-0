@@ -371,6 +371,6 @@ def test_a_replay_on_a_quiet_node_is_read_back_from_the_queued_task(monkeypatch)
     monkeypatch.setattr(quiet.subprocess, "run", fake)
     case = tasks.make_limit(1)
     assert quiet.replay_on_quiet_node(FakeHub(), case, 2.5, 1) == 0.89
-    assert calls[0][:2] == ["jobdesk", "submit"] and "--alone" in calls[0] and calls[1] == ["jobdesk", "wait", "4242"]
+    assert calls[0][:2] == ["jobdesk", "submit"] and "--alone" not in calls[0] and calls[1] == ["jobdesk", "wait", "4242"]
     monkeypatch.setattr(quiet.subprocess, "run", lambda argv, **_: Done("nothing useful"))
     assert quiet.replay_on_quiet_node(FakeHub(), case, 2.5, 1) is None
