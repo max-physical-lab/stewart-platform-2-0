@@ -85,10 +85,15 @@ def extra_facts(spec, rig: str | None = None) -> dict:
     return {"machine": describe(spec, rig), "calibration": calibration(spec), "assets": assets()}
 
 
-def power_info(live) -> dict | None:
-    """The drives as the machine reports them (emu/real: a RealLive's session); None for the simulated one or before it is built."""
+def _machine_session(live):
+    """An emulated or real machine's session (a RealLive's); None for the simulated one or before it is built."""
     session = None if live is None else live.session
-    if session is None or not hasattr(session, "status"):
+    return session if hasattr(session, "status") else None
+
+
+def power_info(live) -> dict | None:
+    """The drives as the machine reports them; None for the simulated one or before it is built."""
+    if (session := _machine_session(live)) is None:
         return None
     st = session.status()
     return {"state": st.state, "drives": [str(d) for d in st.drives]}
@@ -97,7 +102,8 @@ def power_info(live) -> dict | None:
 def loop_info(live) -> dict | None:
     """How the control loop keeps its deadline: the largest gap between two TARGETs while on, over the last seconds (host/link/targetgap.py).
     None where there is no link (the simulated machine, or before it is built)."""
-    link = getattr(getattr(getattr(live, "session", None), "machine", None), "link", None)
+    session = _machine_session(live)
+    link = None if session is None else session.machine.link
     return None if link is None else {"target_gap_ms": link.target_gap_ms()}
 
 
