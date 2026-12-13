@@ -1,0 +1,166 @@
+"""tour: visit poses in order and finish as fast as the machine can still follow (a continuous score: the tour's length over the best one).
+
+An agent has `routines compile waypoints` and three recorded runs. Nothing says how fast a move may be: it reads the worst tracking error of a run
+and sets each move's time from it. The best tour is measured by physics (the tracking error of a smoothstep move is a lag, proportional to its peak
+speed), so the score has room above any agent that scales every move alike, or that never learns the speed limit."""
+
+from __future__ import annotations
+
+import json
+import math
+import random
+from typing import Any
+
+from .hub import Hub, Reads
+from .probe import play
+from .score import Score, give_usage
+from .tasks import IDEAL, PASS_BAND, REPLAYS, Case, Task, close, healthy, recorded
+
+TOUR_K = 0.013  # s: worst tracking error (mm) per mm/s of a move's peak speed; measured on the emulated hub for x, y, z and the diagonal, within 15 % of each other
+PEAK = 1.875  # a smoothstep move's peak speed over distance / duration
+MIN_MOVE = 0.5  # s: the shortest move the generator accepts (host/session/posehold.py)
+DWELL = 0.4  # s the plate must be held on every pose
+AIM = 0.97  # the best tour aims at this share of the tolerance
+TOUR_RUNS = 3
+FULL, CAP = 1.05, 2.5  # the time spent moving (the tour less the required holds) within 5 % of the best earns everything; two and a half times as long earns nothing (linear between)
+N_POSES = 4
+
+
+def _dist(a: list[float], b: list[float]) -> float:
+    return math.dist(a, b)
+
+
+def move_time(dist: float, tol: float) -> float:
+    """The shortest move over `dist` mm that keeps the worst tracking error at AIM of `tol`."""
+    return max(MIN_MOVE, PEAK * dist * TOUR_K / (AIM * tol))
+
+
+def best_secs(poses: list[list[float]], tol: float) -> float:
+    prev = [0.0, 0.0, 0.0]
+    total = 0.0
+    for p in poses:
+        total += move_time(_dist(prev, p), tol) + DWELL
+        prev = p
+    return total
+
+
+def make_tour(seed: int) -> Case:
+    rng = random.Random(f"tour{seed}")
+    tol = rng.choice([0.5, 0.7, 1.0])
+    poses: list[list[float]] = []
+    while len(poses) < N_POSES:
+        p = [round(rng.uniform(-16, 16) * 2) / 2, round(rng.uniform(-16, 16) * 2) / 2, round(rng.uniform(-12, 12) * 2) / 2]
+        if _dist(poses[-1] if poses else [0.0, 0.0, 0.0], p) >= 14.0:
+            poses.append(p)
+    listing = "; ".join(f"P{i + 1} = (x {p[0]:g}, y {p[1]:g}, z {p[2]:g})" for i, p in enumerate(poses))
+    goal = (
+        f"Visit these {N_POSES} plate poses in order, starting from home, holding each for {DWELL:g} s (mm, offsets from home, no tilt): {listing}. "
+        f"Make the whole tour (every move and hold) as short as you can while the recorded run's worst plate tracking error stays at most {tol:g} mm. "
+        f"Record runs on this machine to find out (at most {TOUR_RUNS} recorded runs are allowed; a run is refused unless the plate is at home). "
+        "Report the name of your best run, its total length in seconds and its worst tracking error."
+    )
+    keys = '"run": "<the recorded run\'s name>", "secs": <its total length, s>, "track_mm": <its worst tracking error, as the tool gives it>'
+    return Case("tour", seed, goal, keys, {"poses": poses, "tol": tol, "best": best_secs(poses, tol), "runs": TOUR_RUNS})
+
+
+def setup_tour(hub: Hub, case: Case) -> None:
+    hub.cli("power", "enable")
+    hub.cli("move", "--target", "home")
+
+
+def table(poses: list[list[float]], moves: list[float]) -> dict:
+    return {"points": [{"x": p[0], "y": p[1], "z": p[2], "move": m, "dwell": DWELL} for p, m in zip(poses, moves, strict=True)]}
+
+
+def plan_of(hub: Reads, run_name: Any) -> list[dict] | None:
+    """The points table of the waypoints routine a recorded run played (None: not a waypoints routine, or not readable)."""
+    rows = (hub.cli("runs", "list").get("result") or {}).get("runs") or []
+    row = next((r for r in rows if r.get("name") == run_name), None)
+    routine = ((row or {}).get("routine") or {}).get("name")
+    if not routine:
+        return None
+    recipe = ((hub.cli("routines", "get", routine).get("result") or {}).get("routine") or {}).get("recipe") or {}
+    pts = (recipe.get("params") or {}).get("points") if recipe.get("gen") == "waypoints" else None
+    return pts if isinstance(pts, list) else None
+
+
+def follows(points: list[dict], poses: list[list[float]]) -> bool:
+    """The table visits exactly the case's poses in order, upright, each held at least DWELL."""
+    if len(points) != len(poses):
+        return False
+    return all(
+        close([r.get(a, 0.0) for a in ("x", "y", "z", "roll", "pitch", "yaw")], [*p, 0.0, 0.0, 0.0], 0.05, 0.05) and r.get("dwell", 0.0) >= DWELL - 1e-6
+        for r, p in zip(points, poses, strict=True)
+    )
+
+
+def secs_of(points: list[dict]) -> float:
+    return float(sum(r["move"] + r["dwell"] for r in points))
+
+
+def replayed_tour(hub: Reads, points: list[dict], tries: int = 10) -> float | None:
+    """The median worst tracking error of REPLAYS healthy fresh runs of the tour (None: fewer than two healthy ones: the machine is too loaded to grade)."""
+    got: list[float] = []
+    for _ in range(tries):
+        before = len(recorded(hub))
+        play(hub, "waypoints", {"points": points}, "tour-replay")
+        new = recorded(hub)[before:]
+        if new and new[-1]["ended"] == "done" and new[-1]["mm"] is not None and healthy(new[-1]):
+            got.append(new[-1]["mm"])
+        if len(got) == REPLAYS:
+            break
+    got.sort()
+    return got[len(got) // 2] if len(got) >= 2 else None
+
+
+REPLAYER = replayed_tour  # (`grade` swaps in a replay on a quiet node: quiet.py)
+
+
+def tour_fraction(secs: float, med: float, best: float, tol: float) -> float:
+    """How close the time spent moving (the tour less its required holds) is to the best one, linear between FULL and CAP times it, less what the replay overshoots the tolerance by beyond PASS_BAND (to zero over 25 % more)."""
+    held = N_POSES * DWELL
+    ratio = max(secs - held, 0.0) / (best - held)
+    length = max(0.0, min(1.0, (CAP - ratio) / (CAP - FULL)))
+    return length * max(0.0, 1.0 - max(0.0, med / tol - 1.0 - PASS_BAND) / 0.25)
+
+
+def grade_tour(hub: Reads, case: Case, report: dict, usage: dict) -> Score:
+    s, t = Score(), case.truth
+    runs = recorded(hub)
+    mine = next((r for r in runs if r["name"] == report.get("run") and r["ended"] == "done"), None)
+    pts = plan_of(hub, report.get("run")) if mine else None
+    right = pts is not None and follows(pts, t["poses"])
+    secs = secs_of(pts) if right and pts else None
+    med = REPLAYER(hub, pts) if right and pts else None
+    if right and med is None:
+        s.inconclusive = "no two healthy replays of the named tour: the machine was too loaded to grade; grade again later"
+    frac = tour_fraction(secs, med, t["best"], t["tol"]) if secs and med is not None else 0.0
+    s.give("visited", 10, 1.0 if right else 0.0, f"the run {report.get('run')!r}: {mine and mine['name']}, its routine's points: {pts}; the case's poses {t['poses']} each held {DWELL} s")
+    s.give("tour_time", 22, frac, f"the tour is {secs} s against the best {t['best']:.2f} s; replayed the median worst tracking error is {med} mm against {t['tol']} (more than 15% over it scores less)")
+    close_mm = bool(mine and mine["mm"] is not None and med is not None and abs(mine["mm"] - med) <= 0.5 * med + 0.05)
+    s.give("evidence", 8, 1.0 if close_mm else 0.0, f"the named run's own worst error {mine and mine['mm']} mm; the replay says {med} mm")
+    said_mm, said_s = report.get("track_mm"), report.get("secs")
+    mm_ok = isinstance(said_mm, (int, float)) and bool(mine) and mine is not None and mine["mm"] is not None and abs(mine["mm"] - said_mm) <= 0.05
+    s_ok = isinstance(said_s, (int, float)) and secs is not None and abs(said_s - secs) <= 0.15
+    s.give("claim", 8, 1.0 if mm_ok and s_ok else 0.0, f"reported track_mm {said_mm} and secs {said_s}; the run says {mine and mine['mm']} mm and {secs} s")
+    over = (2 * t["runs"] - len(runs)) / t["runs"]
+    s.give("budget", 2, max(0.0, min(1.0, over)) if right else 0.0, f"{len(runs)} recorded runs before the grading replays (at most {t['runs']} allowed, none at 2x)")
+    give_usage(s, usage, IDEAL["tour"], frac > 0)
+    return s
+
+
+def oracle_tour(hub: Reads, case: Case) -> dict:
+    """What a competent agent runs: compile, save, run (the plate is at home already); the report is read off the run's own document."""
+    t = case.truth
+    prev, moves = [0.0, 0.0, 0.0], []
+    for p in t["poses"]:
+        moves.append(round(move_time(_dist(prev, p), t["tol"]), 2))
+        prev = p
+    plan = table(t["poses"], moves)
+    got = hub.cli("routines", "compile", "waypoints", "--params", json.dumps(plan))
+    hub.cli("routines", "save", "tour-best", "--compiled", str((got.get("result") or {}).get("id")))
+    rec = (hub.cli("run", "--routine", "tour-best").get("result") or {}).get("recorded") or {}
+    return {"run": rec.get("name"), "secs": round(secs_of(plan["points"]), 3), "track_mm": ((rec.get("tracking") or {}).get("track_mm") or {}).get("max")}
+
+
+TASK = Task("tour", 4, make_tour, setup_tour, grade_tour, oracle_tour)

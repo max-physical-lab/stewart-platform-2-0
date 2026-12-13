@@ -216,7 +216,7 @@ class SweepHub(FakeHub):
             if self.certified:  # (an older host gives no verdict at all)
                 tracking["loop"] = {"valid": self.n > self.bad_until}  # (the host's verdict on the run's loop: tracking.loop.valid)
             self._listing.append({"name": name, "at": self.n, "ended": "done", "tracking": tracking})
-            return {"ok": True}
+            return {"ok": True, "result": {"recorded": {"name": name, "tracking": tracking}}}
         if args[0] in ("routines", "power", "move"):
             return {"ok": True}
         return super().cli(*args)

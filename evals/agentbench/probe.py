@@ -13,19 +13,24 @@ import signal
 from .hub import Hub, Reads
 
 
-def sweep_run(hub: Reads, axis: str, amp: float, f1: float, secs: float = 6.0) -> dict:
-    """One saved sweep routine played once; the plate is brought home before and after. The CLI's closing document of the run."""
-    comp = {"components": [{"axis": axis, "amp": amp, "f0": 0.1, "f1": f1, "law": "linear", "phase": 0.0}], "secs": secs}
-    got = hub.cli("routines", "compile", "sweep", "--params", json.dumps(comp))
-    name = f"probe-{axis}-{str(amp).replace('.', 'p')}-{str(f1).replace('.', 'p')}"
+def play(hub: Reads, gen: str, params: dict, name: str) -> dict:
+    """One generated routine compiled, saved and played once; the plate is at home first. The CLI's closing document of the run."""
+    got = hub.cli("routines", "compile", gen, "--params", json.dumps(params))
     saved = hub.cli("routines", "save", name, "--compiled", str((got.get("result") or {}).get("id")))
     twin = re.search(r"already saved as '([^']+)'", str((saved.get("error") or {}).get("message")))
-    name = (
-        (saved.get("result") or {}).get("name") or (twin.group(1) if twin else name)
-    )  # (a host that saves by content says the existing name; an older one refuses and names it)  # (a routine is saved once, by content: an agent that saved this one first already holds it under its own name)
+    name = (saved.get("result") or {}).get("name") or (twin.group(1) if twin else name)  # (a host that saves by content says the existing name; an older one refuses and names it: an agent that saved this routine first already holds it under its own name)
     hub.cli("power", "enable")
     hub.cli("move", "--target", "home")
     return hub.cli("run", "--routine", name)
+
+
+def sweep_params(axis: str, amp: float, f1: float, secs: float = 6.0) -> dict:
+    return {"components": [{"axis": axis, "amp": amp, "f0": 0.1, "f1": f1, "law": "linear", "phase": 0.0}], "secs": secs}
+
+
+def sweep_run(hub: Reads, axis: str, amp: float, f1: float, secs: float = 6.0) -> dict:
+    """One saved sweep routine played once; the plate is brought home before and after. The CLI's closing document of the run."""
+    return play(hub, "sweep", sweep_params(axis, amp, f1, secs), f"probe-{axis}-{str(amp).replace('.', 'p')}-{str(f1).replace('.', 'p')}")
 
 
 def _summary(hub: Hub, row: dict) -> dict:

@@ -1,0 +1,8 @@
+"""Every task by name: the first four live in tasks.py; later ones in a module of their own (tasks.py is near its line cap)."""
+
+from __future__ import annotations
+
+from . import tour
+from .tasks import TASKS as _BASE, Task
+
+TASKS: dict[str, Task] = {**_BASE, "tour": tour.TASK}

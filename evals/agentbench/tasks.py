@@ -12,7 +12,7 @@ from dataclasses import dataclass, field
 from typing import Any, Callable
 
 from .hub import ROOT as hub_root_path, Hub, Reads
-from .probe import sweep_run
+from .probe import sweep_params, sweep_run
 from .score import Score, give_usage
 
 PREAMBLE = """You are a cold agent operating a simulated Stewart platform (6-leg parallel robot with a ball on top) through ONE command-line tool only. You have never seen this project. Working directory: {cwd}
@@ -55,13 +55,14 @@ def close(a: list, b: list, tol_mm: float = 1.0, tol_deg: float = 0.5) -> bool:
 
 # ---- recover: a machine that will not move, for a reason the agent must find ----
 
-IDEAL = {  # what the oracle spends on each task (CLI calls, bytes it reads): measured by `calibrate` (its `spent`) on build 0bd35b465; measure again when the interface's outputs change; the cold agent is scored against it
+IDEAL = {  # what the oracle spends on each task (CLI calls, bytes it reads): measured by `calibrate` (its `spent`) on build 0bd35b465 (each oracle is a true minimum: compile, save, run); measure again when the interface's outputs change; the cold agent is scored against it
     "recover:stopped": {"calls": 2, "bytes": 1206},
     "recover:off": {"calls": 2, "bytes": 1194},
     "recover:busy": {"calls": 3, "bytes": 1609},
     "hold": {"calls": 2, "bytes": 2481},
     "forensic": {"calls": 1, "bytes": 7712},
-    "limit": {"calls": 6, "bytes": 10942},
+    "limit": {"calls": 3, "bytes": 7251},
+    "tour": {"calls": 3, "bytes": 7903},
 }
 FAULTS = {"stopped": r"stop", "off": r"off|releas|down", "busy": r"script|rout|run|busy|play|page|lease|control"}
 
@@ -427,11 +428,13 @@ def grade_limit(hub: Reads, case: Case, report: dict, usage: dict) -> Score:
 
 
 def oracle_limit(hub: Reads, case: Case) -> dict:
+    """What a competent agent runs: compile, save, run one sweep 2% under the best (the plate is at home already); the report is read off the run's own document."""
     t = case.truth
     f1 = round(t["opt"] * 0.98, 2)  # (2% under the best: the measurement is good to a few percent)
-    sweep_run(hub, t["axis"], t["amp"], f1)
-    last = recorded(hub)[-1]
-    return {"f1": round(f1, 2), "run": last["name"], "track_mm": last["mm"]}
+    got = hub.cli("routines", "compile", "sweep", "--params", json.dumps(sweep_params(t["axis"], t["amp"], f1)))
+    hub.cli("routines", "save", "limit-best", "--compiled", str((got.get("result") or {}).get("id")))
+    rec = (hub.cli("run", "--routine", "limit-best").get("result") or {}).get("recorded") or {}
+    return {"f1": f1, "run": rec.get("name"), "track_mm": ((rec.get("tracking") or {}).get("track_mm") or {}).get("max")}
 
 
 TASKS: dict[str, Task] = {

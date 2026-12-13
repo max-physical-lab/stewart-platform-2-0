@@ -18,8 +18,10 @@ from pathlib import Path
 
 from .hub import ROOT, Hub
 from . import tasks as tasks_mod
-from .quiet import replay_on_quiet_node
-from .tasks import TASKS, Case, Task, replayed
+from . import tour
+from .quiet import replay_on_quiet_node, replay_tour_on_quiet_node
+from .registry import TASKS
+from .tasks import Case, Task, replayed
 from .usage import measure
 
 
@@ -92,6 +94,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--port", type=int, default=8801)
     ap.add_argument("--scale", type=float, default=0.5)
     ap.add_argument("--f1", type=float)
+    ap.add_argument("--points", help="replay tour: the points table, JSON")
     ap.add_argument("--local-replay", action="store_true", help="grade: replay on this hub, not on a quiet node")
     ap.add_argument("--report")
     ap.add_argument("--usage", default="")
@@ -105,10 +108,13 @@ def main(argv: list[str] | None = None) -> int:
         with Hub(ns.port, ns.scale) as hub:
             task.setup(hub, case)
             load = os.getloadavg()[0]
-            print("REPLAY " + json.dumps({"median": replayed(hub, case, ns.f1), "load1": [round(load, 1), round(os.getloadavg()[0], 1)]}))
+            median = tour.replayed_tour(hub, json.loads(ns.points)) if ns.task == "tour" else replayed(hub, case, ns.f1)
+            print("REPLAY " + json.dumps({"median": median, "load1": [round(load, 1), round(os.getloadavg()[0], 1)]}))
         return 0
     if ns.cmd == "grade" and ns.task == "limit" and not ns.local_replay:
         tasks_mod.REPLAYER = lambda hub, case, f1: replay_on_quiet_node(hub, case, f1, ns.seed)
+    if ns.cmd == "grade" and ns.task == "tour" and not ns.local_replay:
+        tour.REPLAYER = lambda hub, points: replay_tour_on_quiet_node(hub, points, ns.seed)
     if ns.cmd == "prepare":
         hub = Hub(ns.port, ns.scale).start()
         task.setup(hub, case)
