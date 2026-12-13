@@ -406,3 +406,35 @@ def test_the_last_pose_and_the_imu_together_confirm_a_leg_with_no_camera(monkeyp
     t.gone = set(range(6))
     realturn.settle(s, t, _st(q=(0, moved, 0, 0, 0, 0)))
     assert (not t.unconfirmed and t.verified == set(range(6))) is confirmed, (t.unconfirmed, t.verified)
+
+
+def _imu_alone(monkeypatch, tilts):
+    """A waiting session with no camera whose reads continue the last pose: only the plate IMU is left to answer, with `tilts` (deg) in turn.
+    -> (the session, the answers not yet asked for)."""
+    from host.calrun import slipwatch
+
+    keeper = SimpleNamespace(path="/x", frame=lambda: None)
+    monkeypatch.setattr(c, "read_last_pose", lambda path, frame=None: SimpleNamespace(q=np.zeros(6)))
+    left = list(tilts)
+    monkeypatch.setattr(slipwatch, "rest_tilt", lambda s: left.pop(0))
+    return _session(fresh=False, keeper=keeper)[0], left
+
+
+@pytest.mark.parametrize("doubt", ["bad", "slipped"])
+def test_a_leg_already_doubted_stops_the_imu_from_vouching_for_the_others(monkeypatch, doubt):
+    s, left = _imu_alone(monkeypatch, [0.4])
+    t = Turns()
+    t.gone = {1}
+    getattr(t, doubt)[5] = "leg 5: not trusted"
+    realturn.settle(s, t, _st())
+    assert 1 in t.unconfirmed and 1 not in t.verified and left == [0.4]
+
+
+def test_the_imu_judges_a_pose_once_and_asks_again_for_a_new_pose_or_a_window_it_never_got(monkeypatch):
+    s, left = _imu_alone(monkeypatch, [None, 7.7, 7.7])
+    t = Turns()
+    t.gone = {1}
+    for moved, answers_left in [(0.0, 2), (0.0, 1), (math.radians(0.05), 1), (math.radians(0.2), 0)]:  # realturn.REST is 0.1°
+        realturn.settle(s, t, _st(q=(0, moved, 0, 0, 0, 0)))
+        assert len(left) == answers_left, math.degrees(moved)
+    assert 1 in t.unconfirmed
