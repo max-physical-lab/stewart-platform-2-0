@@ -150,8 +150,8 @@ def start(live, page, msg: dict) -> None:
             ) from e
         mode = automodes.build(ctx, p.request.mode, way)
         with s.runner.lock:  # one section: the check, the install and the trial's bookkeeping (no Stop lands between them)
-            s.require_on()  # (again, under the lock: the tick that takes an Enable in cannot run now, and would drop this install if it had not)
             live.stops.check(epoch)  # (a Stop during the build holds the machine: the way home must not be installed over that Hold)
+            s.require_on()  # (again, under the lock: the tick that takes an Enable in cannot run now, and would drop this install if it had not)
             if p.request.at is not None:
                 if not isinstance(mode, Policed) or not isinstance(mode.policy, Targets):
                     raise ValueError(f"mode {p.request.mode}: at: this mode has no target")
