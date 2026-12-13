@@ -30,8 +30,10 @@ READ_FRESH = const("READ_FRESH")  # s: a read older than this is not where the l
 COUNTERS = ("misses", "giveups")
 
 
-def line(name: str, ok: bool, value, expect: str, wire: str = "", warn: bool = False) -> dict:
-    return {"name": name, "ok": bool(ok), "warn": bool(warn), "value": value, "expect": expect, "wire": wire}
+def line(name: str, ok: bool, value, expect: str, wire: str = "", warn: bool = False, checked: bool = True) -> dict:
+    """`checked` False: the line did not test what it names (no landing reference, drives not off): it passes as a warning, and the
+    verdict says the check is incomplete (complete)."""
+    return {"name": name, "ok": bool(ok), "warn": bool(warn), "checked": bool(checked), "value": value, "expect": expect, "wire": wire}
 
 
 def buses() -> list[dict]:
@@ -240,10 +242,21 @@ def landing_lines(landing: dict | None, st, buses: list[dict], ids: list[int], q
                 "the calibration's homing.landing_deg",
                 "the calibration holds no landing reference: a swap of two drives is not seen here, the motion tier (legmap) is",
                 warn=True,
+                checked=False,
             )
         ]
     if st.state != "off":
-        return [line("rest pose vs landing", True, f"not checked: {st.state}", "the drives off", "the landing is compared with the drives off", warn=True)]
+        return [
+            line(
+                "rest pose vs landing",
+                True,
+                f"not checked: {st.state}",
+                "the drives off",
+                "the landing is compared with the drives off",
+                warn=True,
+                checked=False,
+            )
+        ]
     tol = max(H5_PASS, 2 * landing["spread"])
     q = np.degrees(qs[-1])
     out = []
@@ -302,3 +315,8 @@ def resolved_by_motion(name: str) -> bool:
 def passed(lines: list[dict]) -> bool:
     """Every line passes (warnings pass)."""
     return all(x["ok"] for x in lines)
+
+
+def complete(lines: list[dict]) -> bool:
+    """Every line tested what it names: False while a line is unchecked (a passing warning that is not a verdict, e.g. no landing)."""
+    return all(x.get("checked", True) for x in lines)

@@ -51,7 +51,7 @@ def wiring(live) -> dict:
                 "the file is missing or does not validate: run the bring-up step it names",
             )
         ]
-    return {"lines": lines, "ok": W.passed(lines)}
+    return {"lines": lines, "ok": W.passed(lines), "complete": W.complete(lines)}
 
 
 def issuer(live, page) -> tuple[str | None, str]:

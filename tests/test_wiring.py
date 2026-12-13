@@ -123,6 +123,7 @@ def test_a_cold_machine_at_its_recorded_landing_passes_every_leg():
     ref = _cold()
     lines = _check_cold(ref, W.landing_of({"homing": {"landing_deg": np.degrees(ref.status().q).tolist(), "landing_spread_deg": 0.1}}))
     assert W.passed(lines), [(x["name"], x["value"]) for x in lines if not x["ok"]]
+    assert W.complete(lines)
     assert sum(x["name"].endswith("at landing") for x in lines) == 6
 
 
@@ -139,10 +140,12 @@ def test_two_swapped_drives_fail_their_landing_lines_by_id():
 
 
 def test_no_landing_section_is_a_warning_not_a_pass_or_a_fail():
+    """Non-blocking (the motion tier does not refuse a REAL machine that lacks homing), but the check is incomplete: not a clean pass (#693)."""
     ref = _cold()
     lines = _check_cold(ref, W.landing_of({}))
     landing_line = next(x for x in lines if x["name"] == "rest pose vs landing")
-    assert landing_line["ok"] and landing_line["warn"]
+    assert landing_line["ok"] and landing_line["warn"] and not landing_line["checked"]
+    assert W.passed(lines) and not W.complete(lines)
 
 
 def test_a_turn_in_the_calibration_is_not_a_landing_failure_but_a_residue_is():
