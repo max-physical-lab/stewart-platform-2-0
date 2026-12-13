@@ -56,11 +56,16 @@ def snapshot_of(stub: Any) -> Any:
 
 def session_stub(**fields: Any) -> SimpleNamespace:
     """The served session's teardown surface, as a real Session has it (host/served/realsession.py): `runner` (its lock, `failed`, the
-    mark and since the verbs read), `log` (`add`), `machine` and `host` (none: no trim to bind), `waiting` (none: its drives read). A test passes its own `close` beside it."""
+    mark and since the verbs read), `log` (`add`), `machine` and `host` (none: no trim to bind), `waiting` (none: its drives read), `turns` (the
+    whole-turn state a camera job marks: a new one), `clock` (`now`, `sleep`: the wall's). A test passes its own `close` beside it."""
     import threading
+    import time
+
+    from host.served.realturn import Turns  # lazy: the served session's import is heavy
 
     runner = SimpleNamespace(lock=threading.RLock(), failed=None, mark=lambda: 0, since=lambda m: {"overruns": 0, "ticks": 1})
-    base = {"runner": runner, "log": SimpleNamespace(add=lambda *a, **k: None), "machine": SimpleNamespace(), "host": None, "waiting": None}
+    base = {"runner": runner, "log": SimpleNamespace(add=lambda *a, **k: None), "machine": SimpleNamespace(), "host": None, "waiting": None, "turns": Turns()}
+    base["clock"] = SimpleNamespace(now=time.monotonic, sleep=time.sleep)
     base.update(fields)  # (a test sets its own host, mode or close beside the shape)
     return SimpleNamespace(**base)
 

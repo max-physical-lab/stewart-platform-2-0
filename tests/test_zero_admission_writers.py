@@ -59,10 +59,10 @@ def test_a_current_admitted_before_a_stop_writes_nothing(monkeypatch):
 
 def test_a_vision_job_stopped_during_its_stills_writes_no_zero(monkeypatch):
     """The operator's Stop lands during the second still: the job ends before its re-zero (nothing written), as #195 requires."""
+    calib = SimpleNamespace(rev=7, legmap=list(range(6)), sign=[1] * 6, turns=[0] * 6, zero=[0.0] * 6)
+    machine = SimpleNamespace(status=lambda: SimpleNamespace(state="off", q=[0.0] * 6))  # (every leg read: the job's stills need it)
     live = SimpleNamespace(
-        session=session_stub(
-            host=SimpleNamespace(trim_frozen=False), calib=SimpleNamespace(rev=7), machine=SimpleNamespace(status=lambda: SimpleNamespace(state="off"))
-        ),
+        session=session_stub(host=SimpleNamespace(trim_frozen=False), calib=calib, machine=machine),
         crank=None,
         vision=None,
     )
