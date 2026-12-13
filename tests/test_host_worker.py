@@ -56,6 +56,15 @@ class Echo:  # the child's state: built there, from this module
         return "woke"
 
 
+class Slow(Echo):  # a child that takes `seconds` to build, and so reads nothing meanwhile
+    def __init__(self, seconds: float):
+        time.sleep(seconds)
+        super().__init__(0)
+
+    def size(self, call, data):
+        return len(data)
+
+
 class Flaky(Echo):  # its first build fails (the assets mid-rewrite, say), the next one stands
     def __init__(self, marker: str):
         if os.path.exists(marker):
@@ -408,3 +417,27 @@ def test_idle_after_is_the_breakeven_of_the_childs_build_and_never_below_its_flo
     from host.base.worker import MIN_IDLE_S, WAIT_VS_HOLD, idle_after
 
     assert idle_after(10.0) == 10.0 * WAIT_VS_HOLD and idle_after(0.01) == MIN_IDLE_S
+
+
+BIG = bytes(20_000_000)  # far past the pipe's buffer: the write blocks until the child reads
+
+
+def test_no_caller_waits_for_a_building_childs_pipe():
+    w = Worker("test_host_worker:Slow", 4.0)
+    try:
+        t = time.perf_counter()
+        f, g = w.call("size", BIG), w.call("add", 1)
+        assert time.perf_counter() - t < 2.0  # neither the large call nor the one behind it (#837)
+        assert f.result(30) == len(BIG) and g.result(30) == 1  # in order, both
+    finally:
+        w.close()
+
+
+def test_close_does_not_wait_for_a_building_childs_pipe():
+    w = Worker("test_host_worker:Slow", 600.0)
+    f = w.call("size", BIG)
+    t = time.perf_counter()
+    w.close()
+    assert time.perf_counter() - t < 30.0
+    with pytest.raises(RuntimeError, match="stopped|gone"):
+        f.result(10)

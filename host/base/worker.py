@@ -52,11 +52,13 @@ import importlib
 import itertools
 import multiprocessing as mp
 import os
+import queue
 import threading
 import time
 import traceback
 import weakref
 from concurrent.futures import Future
+from multiprocessing.reduction import ForkingPickler
 from typing import Any, Protocol, runtime_checkable
 
 from hwc.serve.qos import set_class
@@ -137,6 +139,7 @@ class Worker:
     ready: bool  # the child is built
     proc: Any  # the child's Process (None: none started yet, a lazy worker's)
     conn: Any  # the pipe to it
+    writer: threading.Thread  # the one thread that writes to it (`_write`)
 
     def __init__(self, factory: str, *args, qos: int = DEFAULT, idle: float | None = None):
         """`idle`: seconds a lazy worker's child is kept with no call pending and no word (`idle_after`); None: the child starts now and lives
@@ -144,13 +147,14 @@ class Worker:
         self.factory, self.args, self.qos, self.idle = factory, args, qos, idle
         self.ctx = mp.get_context("spawn")
         self.ids = itertools.count(1)
-        self.lock = threading.Lock()  # sends, and the table of calls
+        self.lock = threading.Lock()  # the table of calls, and the order of what is sent
         self.cv = threading.Condition(self.lock)  # the idle thread's wait: a call, an answer, a start, a close
         self.calls: dict[int, tuple] = {}  # id -> (future, progress, the conn it went to)
-        self.sent: dict[int, tuple] = {}  # id -> (name, args): resent to a restarted child
+        self.sent: dict[int, Any] = {}  # id -> the call as pickled: resent to a restarted child
         self.gate = Flag(self.ctx)
         self.closed = False  # close() ended the worker: a call after it fails, it does not start a child nobody would close
         self.proc, self.conn = None, None
+        self.outbox: queue.SimpleQueue = queue.SimpleQueue()  # what the child's writer sends, in order (`_write`)
         self.cancelled = self.ctx.Value("q", 0)  # the id of the call cancelled last
         self.ready, self.running, self.ended = False, None, False
         self.retired = False  # the idle thread ended the child: the next call starts another
@@ -183,12 +187,17 @@ class Worker:
         )
         self.proc.start()
         child.close()
-        self.reader = threading.Thread(target=self._read, args=(self.conn,), name="worker reader", daemon=True)
+        self.outbox = queue.SimpleQueue()
+        self.writer = threading.Thread(target=self._write, args=(self.conn, self.outbox), name="worker writer", daemon=True)
+        self.writer.start()
+        self.reader = threading.Thread(target=self._read, args=(self.conn, self.outbox, self.writer), name="worker reader", daemon=True)
         self.reader.start()
         self.cv.notify_all()
 
     def call(self, name: str, *args, progress=None) -> CallFuture:
         f = CallFuture()
+        i = next(self.ids)
+        data = ForkingPickler.dumps((i, name, args))
         with self.lock:
             if self.closed:
                 f.set_exception(RuntimeError("the worker is closed"))
@@ -196,23 +205,33 @@ class Worker:
             if self.ended or self.retired or self.proc is None or not self.proc.is_alive():
                 self._start()
             self.touched = time.monotonic()
-            i = next(self.ids)
             f.id = i
             self.calls[i] = (f, progress, self.conn)  # the child it went to: failed with it
-            self.sent[i] = (name, args)
-            try:
-                self.conn.send((i, name, args))
-            except (OSError, EOFError) as e:
-                self.calls.pop(i)
-                self.sent.pop(i)
-                f.set_exception(RuntimeError(f"the worker is gone: {e}"))
+            self.sent[i] = data
+            self.outbox.put((i, data))
         return f
+
+    def _write(self, conn, outbox) -> None:
+        """The one writer of `conn`: a write larger than the pipe's buffer blocks until the child reads, and a child still building does not, so no
+        caller writes (#837). None in `outbox`: the child is gone."""
+        while (item := outbox.get()) is not None:
+            i, data = item
+            try:
+                conn.send_bytes(data)
+            except (OSError, EOFError) as e:
+                with self.lock:
+                    f, _, c = self.calls.get(i, (None, None, None))
+                    if f is None or c is not conn:  # already failed by the reader, sent on to a new child, or the word to end
+                        continue
+                    self.calls.pop(i)
+                    self.sent.pop(i)
+                f.set_exception(RuntimeError(f"the worker is gone: {e}"))
 
     def cancel(self, f: CallFuture) -> None:
         with self.cancelled.get_lock():
             self.cancelled.value = max(self.cancelled.value, f.id)
 
-    def _read(self, conn) -> None:
+    def _read(self, conn, outbox, writer) -> None:
         while True:
             try:
                 kind, i, value = conn.recv()
@@ -254,7 +273,7 @@ class Worker:
             self.cv.notify_all()
         for f in pending:
             f.set_exception(RuntimeError("the worker stopped"))
-        conn.close()  # (this reader's: the child is gone, or ended by close() or the idle thread)
+        _hang_up(conn, outbox, writer)  # (this reader's: the child is gone, or ended by close() or the idle thread)
 
     def _heard(self, conn) -> None:
         """A word from `conn`'s child: the calls pending on it heard it (CallFuture.answer), and the idle clock restarts. Under the lock."""
@@ -282,7 +301,7 @@ class Worker:
                     continue
                 self.calls[i] = (f, progress, self.conn)
                 f.heard = time.monotonic()  # (a new child: its silence is counted from now, not the stuck one's)
-                self.conn.send((i, *self.sent[i]))
+                self.outbox.put((i, self.sent[i]))
 
     def _idle_loop(self) -> None:
         """A lazy worker's thread: ends the child once it has no call pending and said nothing for `idle` s (`retired`: the next call starts
@@ -301,16 +320,13 @@ class Worker:
                         self.cv.wait(left)
                         continue
                     self.retired = True
-                    proc, conn = self.proc, self.conn
+                    proc, outbox = self.proc, self.outbox
                     break
-            self._end(proc, conn)
+            self._end(proc, outbox)
 
-    def _end(self, proc, conn) -> None:
+    def _end(self, proc, outbox) -> None:
         """The child told to end, then ended (outside the lock: a join waits seconds)."""
-        try:
-            conn.send(None)
-        except (OSError, EOFError):
-            pass
+        outbox.put((None, ForkingPickler.dumps(None)))
         proc.join(5)
         if proc.is_alive():
             proc.terminate()
@@ -322,8 +338,8 @@ class Worker:
             if self.proc is None or self.closed or self.calls:
                 return
             self.retired = True
-            proc, conn = self.proc, self.conn
-        self._end(proc, conn)
+            proc, outbox = self.proc, self.outbox
+        self._end(proc, outbox)
 
     def close(self) -> None:
         with self.cv:
@@ -335,8 +351,15 @@ class Worker:
             self.cancelled.value = 2**62
         if proc is None:
             return
-        self._end(proc, conn)
-        conn.close()
+        self._end(proc, self.outbox)  # (closed: no call or restart starts another child now)
+        _hang_up(conn, self.outbox, self.writer)
+
+
+def _hang_up(conn, outbox, writer) -> None:
+    """Close `conn` once its writer has left: closed under a write, the rest of it would go to a closed or reused handle."""
+    outbox.put(None)
+    writer.join(5)  # its child is gone, so a write in progress fails at once
+    conn.close()
 
 
 NOT_STARTED = "cancelled before it started"  # the refusal of a call the cancel mark (an id high-water mark: Worker.cancel) passed while it queued
