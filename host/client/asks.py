@@ -39,11 +39,20 @@ def wait_late(c: Client, state: str, timeout: float, t0: float | None = None) ->
     if state == "stopped":
         power = (h.get("power") or {}).get("state")
         said.append(f"`stopped` is the drives' power state (now {power}; `power stop` makes it), not the end of a motion: `wait idle` waits for that")
-    elif state != "idle" and busy(h):
+    if state == "on" and (way := (h.get("power") or {}).get("next")):  # (waiting does not turn drives on: a command does)
+        said.append(f"waiting alone does not turn the drives on: `{way[0]}`")
+    elif state not in ("idle", "stopped") and busy(h):
         said.append(f"a {h['mode']} is still under way: `wait idle` waits for its end")
     if holder := way_out(f, c.you):
         said.append(holder)
     return "; ".join(said)
+
+
+def new_emulator(c: Client, timeout: float) -> dict:
+    """`sim kind` and `sim reset` open a new emulator and the hub answers at once: the command ends when the new one is up, so the next finds it."""
+    if not c.wait_for(lambda f: f["host"]["power"]["state"] != "fault", timeout):
+        raise TimeoutError(f"the new emulator is not up after {timeout:g} s: {c.frame()['host']['power'].get('fault')}")
+    return {"note": "a new emulator is up: its drives are stopped (`power enable`) and there is no ball (`sim place`); nothing of the world before it is left"}
 
 
 def _longer(script: dict | None, t: float | None, t0: float | None, timeout: float) -> str:

@@ -30,7 +30,7 @@ from host.tools.routetable import ROUTES, Route
 import host.client.envelope as envelope  # (the module itself: `from host.client import` would make the package and this module import each other)
 from .argtypes import TYPES, JsonOrPairs, bounded, json_file, blob_file, params
 from .api import Client, Refused
-from .asks import WAIT_STATES, ask, hello_said, readiness_holder, readiness_power, route_brief, wait_answer
+from .asks import WAIT_STATES, ask, hello_said, new_emulator, readiness_holder, readiness_power, route_brief, wait_answer
 from .digest import digest, way_out
 from .envelope import Fail
 from .help import BUILTIN_USAGE, STATUS_HELP, ZSH_NOTE, about, grouped_usage, help_with_generators, unsplit, usage_hint
@@ -303,7 +303,7 @@ def _sim(x: Ctx) -> object:
     if x.msg.get("action") == "preview":  # (its answer is the predicted flight: a document, not the state)
         return x.c.preview(x.msg, x.timeout)
     x.c.command(x.msg)
-    return None
+    return new_emulator(x.c, x.timeout) if x.msg.get("action") in ("kind", "reset") else None
 
 
 def routine_named(x: Ctx) -> dict:

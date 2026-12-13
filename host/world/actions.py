@@ -39,8 +39,8 @@ SIM_HELP = {  # plate mm: x, y in the plate's frame from its center; a list is w
     "flick": f"kick the ball on the plate {FLICK:g} mm/s sideways in a random direction (the first read after it shows about 5/7 of that, 284 mm/s: the ball starts without spin and grips into a roll). No keys; refused with no ball. A ball that rolls off ends up in `state.ball_gone` (ago_s: machine-clock seconds from when it left to the frame that reports it; at: world mm where it reached the table, z below the plate; why). Under balance the plate then tilts to bring the ball back: its pose moves on its own, that is the controller answering",
     "push": f"push the ball on the plate with {1000 * PUSH:g} mm/s² for {PUSH_S:g} s in a random direction. No keys; refused with no ball",
     "remove": "take the ball out of the world. No keys",
-    "reset": "open a new emulator, power-cycled (cold, on its stops)",
-    "kind": "a new emulator with another ball. A name (golf, pingpong, tennis): the host knows that ball. Any other spec is an unknown ball, the host keeps believing its own: rand:SEED (a sampled ball, hw/ballsample.py) or tennis:roll_s=3e-3,mass=0.05 (a ball of the catalog with fields replaced)",
+    "reset": "open a new emulator, power-cycled (cold, on its stops): the ball and the disturbances are gone",
+    "kind": "a new emulator with another ball (the drives stop, the ball placed and the disturbances are gone: `power enable`, then `sim place`). A name (golf, pingpong, tennis): the host knows that ball. Any other spec is an unknown ball, the host keeps believing its own: rand:SEED (a sampled ball, hw/ballsample.py) or tennis:roll_s=3e-3,mass=0.05 (a ball of the catalog with fields replaced)",
     "disturb": "a hand on the machine. kind=drag|rotate|hit, target=plate|ball (default plate). hit: size=N·s, dir=X,Y,Z (world), point=X,Y "
     "(plate mm). drag (force along the stream's vec, at point) and rotate (torque about z) start at nothing: `sim stream` sets their level",
     "stream": "set a running drag's or rotate's level: vec=X,Y,Z (N; rotate: 0,0,N·m), id=N (default: the newest); end=true ends it. "

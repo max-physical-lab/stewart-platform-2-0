@@ -1442,7 +1442,7 @@
     "args": {
       "params?": "params"
     },
-    "summary": "open a new emulator, power-cycled (cold, on its stops)",
+    "summary": "open a new emulator, power-cycled (cold, on its stops): the ball and the disturbances are gone",
     "open": true
   },
   {
@@ -1460,7 +1460,7 @@
     "args": {
       "kind": "str"
     },
-    "summary": "a new emulator with another ball. A name (golf, pingpong, tennis): the host knows that ball. Any other spec is an unknown ball, the host keeps believing its own: rand:SEED (a sampled ball, hw/ballsample.py) or tennis:roll_s=3e-3,mass=0.05 (a ball of the catalog with fields replaced)",
+    "summary": "a new emulator with another ball (the drives stop, the ball placed and the disturbances are gone: `power enable`, then `sim place`). A name (golf, pingpong, tennis): the host knows that ball. Any other spec is an unknown ball, the host keeps believing its own: rand:SEED (a sampled ball, hw/ballsample.py) or tennis:roll_s=3e-3,mass=0.05 (a ball of the catalog with fields replaced)",
     "open": true
   },
   {

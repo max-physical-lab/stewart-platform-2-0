@@ -124,3 +124,26 @@ def test_a_trials_reply_names_its_recording_with_the_plates_numbers_and_not_the_
     got = trials.plate_brief({"name": "ball-1", "path": "p", "tracking": score})
     assert got["name"] == "ball-1" and set(got["tracking"]) == {"track_mm", "track_deg", "counts"}
     assert trials.plate_brief({"name": "x", "tracking": None}) == {"name": "x", "tracking": None}
+
+
+def test_a_new_emulator_is_waited_for_so_that_the_next_command_finds_it():
+    """A cold agent's `sim place` right after `sim kind` met `no emulator in this session`."""
+    frames = [{"host": {"power": {"state": "fault", "fault": "no device: a new emulator is starting"}}}, {"host": {"power": {"state": "stopped"}}}]
+    waited: list = []
+
+    def wait_for(pred, timeout):
+        waited.extend(pred(f) for f in frames)
+        return waited[-1]
+
+    said = asks.new_emulator(cast(Client, SimpleNamespace(wait_for=wait_for)), 5.0)
+    assert waited == [False, True] and "`power enable`" in said["note"] and "`sim place`" in said["note"]
+    stuck = SimpleNamespace(wait_for=lambda pred, timeout: False, frame=lambda: frames[0])
+    with pytest.raises(TimeoutError, match="a new emulator is starting"):
+        asks.new_emulator(cast(Client, stuck), 5.0)
+
+
+def test_a_wait_for_the_drives_names_the_command_that_turns_them_on():
+    """A cold agent waited 15 s for `on` with the drives stopped: nothing turns them on but `power enable`."""
+    frame = {"t": 1.0, "host": {"power": {"state": "stopped", "next": ["power enable"]}, "mode": "idle"}, "lease": {}}
+    c = cast(Client, SimpleNamespace(frame=lambda: frame, you=None))
+    assert "does not turn the drives on: `power enable`" in asks.wait_late(c, "on", 15.0)
