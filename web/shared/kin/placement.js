@@ -47,5 +47,5 @@ export const rigidSets = (rig) => setsOf(fromRigV1(rig));
 /** @param {any} rig @param {number[]} pose */
 export function bolted(rig, pose) {
   const Tp = poseT(pose, rig.platform.center);
-  return { plate: compose(Tp, T(rig.platform.zero_placement ?? rig.platform.home)), mounts: rig.legs.map((/** @type {any} */ g) => compose(Tp, T(g.mount))) };
+  return { plate: compose(Tp, T(rig.platform.zero_placement)), mounts: rig.legs.map((/** @type {any} */ g) => compose(Tp, T(g.mount))) };
 }

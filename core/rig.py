@@ -25,12 +25,12 @@ def rig_of(assets: Path | None = None) -> dict[str, Any]:
 def zero_placement_of(rig: dict[str, Any]) -> dict[str, Any]:
     """The platform's zero placement (pose 0: the CAD export's placement of the platform, lifted), every reader's one way in (#696).
 
-    The key is `platform.zero_placement`. A rig JSON built before the rename (#795) still carries it as `platform.home`: read that
-    during the transition, so a checkout whose assets are not rebuilt yet still runs. Neither key: RuntimeError naming the rebuild;
-    the build's version term (twin/buildterms.py VERSION) makes such assets stale for the judge, so a deploy refuses them the same way."""
+    The key is `platform.zero_placement`, alone: a rig JSON built before the rename (#795, `platform.home`) is refused with the
+    rebuild command. The build's version term (twin/buildterms.py VERSION) makes such assets stale for the judge, so a deploy refuses them too."""
     platform: dict[str, Any] = rig.get("platform") or {}
-    for key in ("zero_placement", "home"):
-        if key in platform:
-            place: dict[str, Any] = platform[key]
-            return place
-    raise RuntimeError("rig JSON has no platform.zero_placement (built before #696): run `npm run assets` to rebuild web/assets/rig.json")
+    if "zero_placement" not in platform:
+        raise RuntimeError(
+            "rig JSON has no platform.zero_placement (built before #795, with the old `home` key): run `npm run assets` to rebuild web/assets/rig.json"
+        )
+    place: dict[str, Any] = platform["zero_placement"]
+    return place
