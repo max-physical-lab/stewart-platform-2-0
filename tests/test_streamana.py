@@ -38,7 +38,7 @@ def _run(sent, t=None):
 def _tape(tmp_path, sent, arrivals, t=None):
     hdr = {"schema": tape.SCHEMA, "run_kind": "session", "channels": SCRIPT_CHANNELS, "machine": "emu", "scale": None, "hz": HZ}
     ev = [{"t": t, "kind": "stream_in", "ask": a, "target": [x, 0, 0, 0, 0, 0]} for t, a, x in arrivals]
-    return write_run(tmp_path / "s.tape.jsonl.gz", hdr, _run(sent, t), trim=None, loop=None, ended="done", events=ev)
+    return write_run(tmp_path / "s.tape.mcap", hdr, _run(sent, t), trim=None, loop=None, ended="done", events=ev)
 
 
 def test_a_smooth_command_has_no_ripple_and_a_staircase_has_ripple(tmp_path):

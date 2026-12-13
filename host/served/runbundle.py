@@ -1,4 +1,4 @@
-"""A recorded run as one bundle: its tape (`<tapes>/<name>.tape.jsonl.gz`, the record), its replay document (`<runs>/<name>.json`, derived from the tape:
+"""A recorded run as one bundle: its tape (`<tapes>/<name>.tape.mcap`, the record; a `.tape.jsonl.gz` from before MCAP is read as it is), its replay document (`<runs>/<name>.json`, derived from the tape:
 host/served/tape_export.py) and its manifest (a small JSON beside the tape, named `<name>.manifest` plus the JSON suffix, a few hundred bytes: what the run is, so a list never opens a tape).
 
 `write_manifest` is called by tape_export.export (every tape that becomes a document gets one, whoever exported it); `listing` is the runs' catalogue
@@ -14,12 +14,16 @@ import time
 from pathlib import Path
 
 from core import durable, paths
+from host.tapes import tapename
 
 SCHEMA = "sp2.bundle/1"
 
 
-def tape_file(name: str) -> Path:
-    return paths.tapes_dir() / f"{name}.tape.jsonl.gz"
+def tape_file(name: str, directory: Path | None = None) -> Path:
+    """The recording's tape: the MCAP file; the gzip one a recording from before MCAP left, where only that is there."""
+    d = paths.tapes_dir() if directory is None else directory
+    new, old = d / f"{name}{tapename.SUFFIX}", d / f"{name}{tapename.OLD_SUFFIX}"
+    return old if old.exists() and not new.exists() else new
 
 
 def doc_file(name: str) -> Path:

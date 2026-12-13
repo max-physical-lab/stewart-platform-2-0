@@ -21,10 +21,10 @@ from pathlib import Path
 
 import numpy as np
 
-from core import paths
 from host import client as hc
 from host.client.cli import hub_url
 from host.analysis.streamana import arrivals
+from host.served import runbundle
 from host.tapes import tape
 
 SENDERS = {"drag60": (1 / 60, 0.002, 0.03), "slider30": (1 / 30, 0.004, 0.0)}  # (interval s, send jitter s, share of frames dropped)
@@ -81,7 +81,7 @@ def play(c, t: np.ndarray, targets: np.ndarray, name: str, hold: float = 1.0, om
     finally:
         c.command({"type": "rec", "action": "end"})
     rec = c.wait_recorded(name, timeout=120.0)
-    return {"name": name, "path": rec.get("path"), "tape": str(paths.tapes_dir() / f"{name}.tape.jsonl.gz"), "targets": int(len(t))}
+    return {"name": name, "path": rec.get("path"), "tape": str(runbundle.tape_file(name)), "targets": int(len(t))}
 
 
 def main() -> None:

@@ -32,7 +32,7 @@ from host.link import reads as rd
 from host.rules import robotjson
 from host.served import runbundle
 from host.rules.rigmap import to_target
-from host.tapes import imutape, tape, tapestat
+from host.tapes import imutape, tape, tapename, tapestat
 from host.tapes.tape import TapeFile, json_safe, run_meta
 from plant import joints
 from hw.drop import judge_table
@@ -342,7 +342,7 @@ def export(path: str | Path, out_dir: str | Path | None = None, name: str | None
     kind = header.get("run_kind") or "legs-run"  # (a tape/0 file has no run_kind: a legs run)
     if kind not in KINDS:
         raise ValueError(f"run_kind {kind!r}: one of {list(KINDS)}")
-    stem = name or str(header.get("name") or p.name.removesuffix(".gz").removesuffix(".jsonl").removesuffix(".tape"))
+    stem = name or str(header.get("name") or tapename.stem_of(p))
     rig = rig_of()
     label = header.get("label")
     label = f"tape {p.name}" if label is None else str(label)  # (an empty label stays empty)
@@ -361,7 +361,7 @@ def export(path: str | Path, out_dir: str | Path | None = None, name: str | None
 
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(prog="python -m host.served.tape_export", description=(__doc__ or "").splitlines()[0])
-    ap.add_argument("tape", help="a tape file (.jsonl or .jsonl.gz)")
+    ap.add_argument("tape", help="a tape file (.mcap, or .jsonl/.jsonl.gz from before MCAP)")
     ap.add_argument("-o", "--out", default=None, help="the runs dir to write into (default: the state's runs dir)")
     ap.add_argument("--name", default=None, help="the document's name (default: the tape's own)")
     a = ap.parse_args(argv)

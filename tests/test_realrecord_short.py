@@ -24,6 +24,7 @@ class _Live:
         self.saving: set[str] = set()
         self.savers: list = []
         self.out: list[dict] = []
+        self.rig_kind = "platform"
 
     def _out(self, msg: dict) -> None:
         self.out.append(msg)
@@ -37,6 +38,7 @@ class _Worker:
 
     def call(self, name: str, *args) -> concurrent.futures.Future:
         self.calls.append(name)
+        self.meta = args[4]
         f: concurrent.futures.Future = concurrent.futures.Future()
         f.set_result({"name": args[2], "path": "made.json", "samples": 2})
         return f
@@ -89,6 +91,7 @@ def test_a_recording_with_two_ticks_at_distinct_times_is_saved(tmp_path, monkeyp
     realrecord.save_soon(live, _recording([0.5, 0.505]), "stopped")
     _wait_for_output(live)
     assert worker.calls == ["make", "retire, lock held"]  # the child is gone before the next export may start
+    assert worker.meta["rig"] == "platform"  # the hub's rig goes into the tape, not an environment variable read in the child (#861)
     assert live.out == [{"type": "recorded", "name": "short554", "path": "made.json", "samples": 2, "ended": "stopped"}], live.out
     assert not live.saving
 

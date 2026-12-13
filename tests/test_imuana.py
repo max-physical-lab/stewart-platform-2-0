@@ -56,7 +56,7 @@ def record(tmp_path_factory):
     A = IM.candidates(mount)[0] @ Rotation.from_rotvec(np.radians([1.5, -2.0, 1.0])).as_matrix()
     truth = S.Truth(A=A, r=mount.r + np.array([3.0, -2.0, 4.0]))
     ik = CrankIK(rig)
-    tf, pf = _tape(d / "m0.tape.jsonl.gz", ik, SECS, seed=2)
+    tf, pf = _tape(d / "m0.tape.mcap", ik, SECS, seed=2)
     rec = S.record(truth, secs=SECS, seed=2)  # (the same trajectory: imusim's seed is the trajectory's)
     mono = rec["arrive"] - OFF
     (d / "imu.jsonl").write_text(
@@ -65,7 +65,7 @@ def record(tmp_path_factory):
         )
     )
     (d / "clock.jsonl").write_text("\n".join(json.dumps({"mono": m, "t": m + OFF - 0.002 * (k % 3)}) for k, m in enumerate(np.arange(1.0, SECS, 0.5))))
-    (d / "motions.jsonl").write_text(json.dumps({"i": 0, "tape": str(d / "m0.tape.jsonl.gz")}))
+    (d / "motions.jsonl").write_text(json.dumps({"i": 0, "tape": str(d / "m0.tape.mcap")}))
     holds = []
     for k, a in enumerate(np.arange(0.0, SECS, 10.0)):  # (imusim's holds: the first 2 s of each 10)
         pose = np.array([np.interp(a + 1.0, tf, pf[:, j]) for j in range(6)])

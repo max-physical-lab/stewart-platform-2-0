@@ -2,7 +2,7 @@
 
   uv run python -m tools.score_tapes DIR [--machine real] [--out FILE]
 
-Each `*.tape.jsonl.gz` of DIR whose header machine starts with `--machine` (default `real`) is exported to a temporary document by the
+Each tape (`*.tape.mcap`, `*.tape.jsonl.gz`) of DIR whose header machine starts with `--machine` (default `real`) is exported to a temporary document by the
 recording's own exporter (host/served/tape_export.py), and its `meta.tracking` is read: how far the plate (the pose the encoders say, through the
 host's FK) stood from the setpoint the host was commanding each tick, over the script's own stretch (the whole run when it has none). One JSON
 line per tape goes to FILE (default stdout); the table by motion type goes to stderr.
@@ -23,7 +23,7 @@ import numpy as np
 
 from host.link import reads as rd
 from host.served import tape_export
-from host.tapes import tape
+from host.tapes import tape, tapename
 from host.tapes.runlog import RunLog
 
 
@@ -179,13 +179,14 @@ def spike_table(rows: list[dict]) -> str:
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0])
-    ap.add_argument("dir", type=Path, help="a folder of *.tape.jsonl.gz")
+    ap.add_argument("dir", type=Path, help="a folder of tapes (*.tape.mcap, and *.tape.jsonl.gz from before MCAP)")
     ap.add_argument("--machine", default="real", help="only tapes whose header machine starts with this (default real)")
     ap.add_argument("--out", type=Path, help="the rows, one JSON line each (default stdout)")
     ns = ap.parse_args(argv)
     rows = []
     with tempfile.TemporaryDirectory() as tmp:
-        for path in sorted(ns.dir.expanduser().glob("*.tape.jsonl.gz")):
+        folder = ns.dir.expanduser()
+        for path in sorted(p for suffix in (tapename.SUFFIX, tapename.OLD_SUFFIX) for p in folder.glob(f"*{suffix}")):
             if str(tape.header_of(str(path)).get("machine", "")).startswith(ns.machine):
                 rows.append(score_tape(path, Path(tmp)))
     text = "\n".join(json.dumps(r) for r in rows)

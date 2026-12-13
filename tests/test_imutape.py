@@ -90,7 +90,7 @@ def test_a_sim_tape_carries_the_emulated_esps_imu_and_reads_back_at_the_ranges_i
         seq += 1
         heard(t, _line(seq, wire.sample(t)), 0)
     rec.detach()
-    path = tmp_path / "sim-imu.tape.jsonl.gz"
+    path = tmp_path / "sim-imu.tape.mcap"
     events = [*rec.events, *({"t": t, "kind": "aux", "seq": q, "text": x} for t, q, x in rec.aux)]
     _write(path, "emu", {"kind": "script", "machine": "emu"}, events, secs)
 
@@ -129,7 +129,7 @@ def test_a_real_tape_from_an_existing_tape_plus_synthetic_imu_round_trips(monkey
         seq += 1
         text = f"imu {a[0]} {a[1]} {a[2]} {g[0]} {g[1]} {g[2]} 2345 {round(stamp[k] * 1e5):07d}"
         lines.append(_aux(float(arrive[k]), seq, text))
-    path = tmp_path / "real-imu.tape.jsonl.gz"
+    path = tmp_path / "real-imu.tape.mcap"
     meta = {"kind": "script", "machine": "real:/dev/x", "imu_cfg": "ok imu accel=4g gyro=500dps dlpf=0"}
     _write(path, "real:/dev/x", meta, lines, secs=2.0)
 
@@ -160,7 +160,7 @@ def test_a_real_tape_with_no_range_answer_is_marked_assumed_and_takes_the_given_
 
     def read(machine: str, meta: dict, cfg=None, lines=wide_tape, n=[0]):  # noqa: B006 (a counter for the file names)
         n[0] += 1
-        path = tmp_path / f"{machine.split(':')[0]}-{n[0]}.tape.jsonl.gz"
+        path = tmp_path / f"{machine.split(':')[0]}-{n[0]}.tape.mcap"
         _write(path, machine, {"kind": "script", "machine": machine, **meta}, lines, secs=1.0)
         return imutape.read(path, cfg)
 

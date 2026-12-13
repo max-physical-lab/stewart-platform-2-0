@@ -81,7 +81,7 @@ def test_a_session_recording_holds_a_run_the_event_log_and_refuses_a_second_tap(
                 assert kinds[0] == "rec_start" and kinds[-1] == "rec_end" and "script" in kinds  # the run between them is in the log
                 # (between the recording's start and the run's end: an event can land a millisecond before the first tick, after rec_start)
                 assert all(doc["meta"]["events"][0]["t"] <= e["t"] <= doc["t"][-1] + 1 for e in doc["meta"]["events"][1:-1])
-                rec = tape.read(str(tmp_path / "tapes" / "s1.tape.jsonl.gz"))
+                rec = tape.read(str(tmp_path / "tapes" / "s1.tape.mcap"))
                 assert rec.header["run_kind"] == "session" and (rec.end or {})["log_events"] == len(doc["meta"]["events"])
                 assert live.session_rec is None and live.session.log.observer is None  # the tap is gone
                 (m,) = runbundle.listing()  # the bundle's manifest, written beside the tape by the export

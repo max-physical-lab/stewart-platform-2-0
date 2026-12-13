@@ -119,7 +119,7 @@ def test_write_run_is_exclusive_and_atomic(tmp_path, monkeypatch):
     from tests.test_ident_from_tape import HDR, make_run
 
     run = make_run()
-    final = tmp_path / "x.tape.jsonl.gz"
+    final = tmp_path / "x.tape.mcap"
     write_run(final, HDR, run, trim=None, loop=None, ended="done")
     with pytest.raises(FileExistsError):  # a recording is never replaced
         write_run(final, HDR, run, trim=None, loop=None, ended="done")
@@ -128,27 +128,10 @@ def test_write_run_is_exclusive_and_atomic(tmp_path, monkeypatch):
         raise OSError("disk gone")
 
     monkeypatch.setattr(os, "link", broken)
-    other = tmp_path / "y.tape.jsonl.gz"
+    other = tmp_path / "y.tape.mcap"
     with pytest.raises(OSError, match="disk gone"):
         write_run(other, HDR, run, trim=None, loop=None, ended="done")
-    assert not other.exists() and os.listdir(tmp_path) == ["x.tape.jsonl.gz"]  # no hidden temporary left behind
-
-
-def test_a_tape_is_gzipped_at_level_6_and_reads_the_same(tmp_path):
-    """#493: a tape is written at gzip level 6 (the header's XFL byte 0; level 9 is 2): level 9 took about twice the time for 1 % less size.
-    The lines are the same whatever the level, so the level changes the file's bytes and nothing the reader sees."""
-    import gzip
-
-    from host.tapes.runlog import RunLog
-    from host.tapes.tapeout import write_run
-    from tests.test_ident_from_tape import HDR, make_run
-
-    run = make_run()
-    p = write_run(tmp_path / "l.tape.jsonl.gz", HDR, run, trim=None, loop=None, ended="done")
-    raw = p.read_bytes()
-    assert raw[8] == 0  # XFL: 0 for a level other than 9 (CPython's gzip), 2 for 9
-    assert json.loads(gzip.decompress(raw).decode().splitlines()[0])["kind"] == "header"
-    assert np.array_equal(RunLog.from_tape(p).tick_t, run.tick_t)  # reads back as the run it was written from
+    assert not other.exists() and os.listdir(tmp_path) == ["x.tape.mcap"]  # no hidden temporary left behind
 
 
 def test_a_run_file_stays_readable_after_a_crash_mid_run(tmp_path):

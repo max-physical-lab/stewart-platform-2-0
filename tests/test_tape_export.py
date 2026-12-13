@@ -11,8 +11,8 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from host.tapes import tape
-from host.served import tape_export
+from host.tapes import lineio, tape
+from host.served import runbundle, tape_export
 from host.tapes.tapeout import SCRIPT_CHANNELS, write_run
 from host.rules.rigmap import to_crank
 
@@ -123,7 +123,7 @@ def test_served_recording_export_equals_its_run_document(tmp_path, monkeypatch):
     meta = {"script": "excite", "params": {"secs": 5.0}, "machine": "emu", "rate": 200.0, "fw": 1, "cfg": 2, "ended": "done", "loop": {"ticks": n}}
     realrecord.make(run, None, "syn1", "synthetic", meta, str(tmp_path / "runs"))
     made = json.loads((tmp_path / "runs" / "syn1.json").read_text())
-    res = tape_export.export(tmp_path / "tapes" / "syn1.tape.jsonl.gz", tmp_path / "exported")
+    res = tape_export.export(tmp_path / "tapes" / "syn1.tape.mcap", tmp_path / "exported")
     assert res["kind"] == "script" and res["problems"] == []
     exported = json.loads(Path(res["path"]).read_text())
     assert exported == made
@@ -169,8 +169,10 @@ def test_served_meta_survives_the_tape(tmp_path, monkeypatch):
         "stage": "s2",
         "scale": 0.5,
         "script_t0": 52.5,
+        "rig": "platform",
     }
     realrecord.make(run, None, "meta1", "synthetic", meta, str(tmp_path / "runs"), sent=[])
+    assert tape.header_of(str(runbundle.tape_file("meta1")))["rig"] == "platform"  # (#861)
     doc = json.loads((tmp_path / "runs" / "meta1.json").read_text())
     m = doc["meta"]
     assert np.asarray(doc["extra"]["read"]).shape == (len(doc["t"]), 6) and m["script_t"] == round(
@@ -206,7 +208,7 @@ def test_a_tape_without_meta_exports_the_meta_the_pre_meta_exporter_gave(tmp_pat
     own t, #416), and `settle_mm` (the replay's band: every run carries the judge's settle)."""
     from hw.drop import judge_table
 
-    p = write_run(tmp_path / "old1.tape.jsonl.gz", LEGACY_HEADER, served_run(1000), trim=None, loop={"ticks": 1000}, ended="done")
+    p = write_run(tmp_path / "old1.tape.mcap", LEGACY_HEADER, served_run(1000), trim=None, loop={"ticks": 1000}, ended="done")
     res = tape_export.export(p, tmp_path / "runs")
     doc = json.loads(Path(res["path"]).read_text())
     m = doc["meta"]
@@ -235,7 +237,7 @@ def test_a_tape_without_meta_exports_the_meta_the_pre_meta_exporter_gave(tmp_pat
         "script_t0": 52.5,
         "script_t": 2.5,
         "settle_mm": judge_table()["settle"],
-        "tape": {"file": "old1.tape.jsonl.gz", "schema": tape.SCHEMA, "sha256": hashlib.sha256(p.read_bytes()).hexdigest()},
+        "tape": {"file": "old1.tape.mcap", "schema": tape.SCHEMA, "sha256": hashlib.sha256(p.read_bytes()).hexdigest()},
         "trim": [0.0] * 6,
     }
 
@@ -243,7 +245,7 @@ def test_a_tape_without_meta_exports_the_meta_the_pre_meta_exporter_gave(tmp_pat
 def test_a_tape_without_meta_with_an_empty_sender_keeps_the_sent_mismatch(tmp_path):
     """The pre-meta form of a run whose sender sent nothing (sent=[], the tape's `sent_samples` 0): the export's meta says sent_mismatch
     [0, N], as the served document 9666fcab's make wrote for it did (its sent=[] against N ticks)."""
-    p = write_run(tmp_path / "old2.tape.jsonl.gz", LEGACY_HEADER, served_run(1000), trim=None, loop={"ticks": 1000}, ended="done", sent=[])
+    p = write_run(tmp_path / "old2.tape.mcap", LEGACY_HEADER, served_run(1000), trim=None, loop={"ticks": 1000}, ended="done", sent=[])
     doc = json.loads(Path(tape_export.export(p, tmp_path / "runs")["path"]).read_text())
     assert doc["meta"]["sent_mismatch"] == [0, 1000]
 
@@ -258,8 +260,8 @@ def test_a_served_recording_with_no_runner_has_no_rate(tmp_path, monkeypatch):
     realrecord.make(served_run(1000), None, "norun1", "synthetic", meta, str(tmp_path / "runs"))
     doc = json.loads((tmp_path / "runs" / "norun1.json").read_text())
     assert "rate" not in doc["meta"] and "hz" not in doc["meta"] and doc["meta"]["script"] == "excite"
-    assert tape.read(str(tmp_path / "tapes" / "norun1.tape.jsonl.gz")).header["hz"] is None
-    res = tape_export.export(tmp_path / "tapes" / "norun1.tape.jsonl.gz", tmp_path / "exported")
+    assert tape.read(str(tmp_path / "tapes" / "norun1.tape.mcap")).header["hz"] is None
+    res = tape_export.export(tmp_path / "tapes" / "norun1.tape.mcap", tmp_path / "exported")
     assert res["problems"] == [] and "rate" not in json.loads(Path(res["path"]).read_text())["meta"]
 
 
@@ -296,7 +298,7 @@ def test_unknown_run_kind_refused_with_list(tmp_path):
     z = np.zeros((20, 6))
     run = RunLog(t, z, z, z, np.zeros(20), z, np.zeros(0), [], Health.absent(), meta={}, exact=True)
     p = write_run(
-        tmp_path / "x.tape.jsonl.gz",
+        tmp_path / "x.tape.mcap",
         {"schema": tape.SCHEMA, "run_kind": "mystery", "machine": "emu", "scale": None, "hz": None},
         run,
         trim=None,
@@ -312,8 +314,8 @@ def test_stream_arrivals_are_tape_events_of_their_own_and_stay_out_of_the_docume
     ask and target, counted apart on the end line; the document's `meta.events` (the replay page's list) holds the log's lines only."""
     log = {"t": 52.6, "kind": "mode", "mode": "stream"}
     arr = [{"t": 52.6 + k / 60, "kind": "stream_in", "ask": 10 + k, "target": [0.1 * k, 0, 0, 0, 0, 0]} for k in range(3)]
-    p = write_run(tmp_path / "s.tape.jsonl.gz", LEGACY_HEADER, served_run(1000), trim=None, loop={"ticks": 1000}, ended="done", events=[log, *arr])
-    lines = [json.loads(x) for x in gzip.open(p, "rt")]
+    p = write_run(tmp_path / "s.tape.mcap", LEGACY_HEADER, served_run(1000), trim=None, loop={"ticks": 1000}, ended="done", events=[log, *arr])
+    lines = list(lineio.lines(p))
     got = [x for x in lines if x.get("type") == "stream_in"]
     assert [(x["ask"], x["target"][0]) for x in got] == [(10, 0.0), (11, 0.1), (12, 0.2)]
     assert lines[-1]["log_events"] == 1 and lines[-1]["stream_in"] == 3
@@ -333,7 +335,7 @@ def test_the_score_is_over_the_scripts_own_stretch_not_the_way_home_before_it(tm
     """meta.script_t (the script's start in the document's t) and meta.script_T (its length) are the window the tracking is scored over: a recording
     that has them is scored inside [script_t, script_t + script_T], and the score says so (secs, samples)."""
     header = {**LEGACY_HEADER, "meta": {"script": "excite", "params": {"secs": 5.0}, "machine": "emu", "script_t0": 52.5, "script_T": 1.0}}
-    p = write_run(tmp_path / "win1.tape.jsonl.gz", header, served_run(1000), trim=None, loop={"ticks": 1000}, ended="done")
+    p = write_run(tmp_path / "win1.tape.mcap", header, served_run(1000), trim=None, loop={"ticks": 1000}, ended="done")
     res = tape_export.export(p, tmp_path / "runs")
     doc = json.loads(Path(res["path"]).read_text())
     m = doc["meta"]

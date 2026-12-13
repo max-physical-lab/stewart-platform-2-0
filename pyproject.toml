@@ -163,6 +163,7 @@ strict = [
     "host/session/__init__.py",
     "host/shadow/__init__.py",
     "host/tapes/__init__.py",
+    "host/tapes/tapename.py",
     "host/tools/__init__.py",
     "host/world/__init__.py",
     "host/world/actions.py",

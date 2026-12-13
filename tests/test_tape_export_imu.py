@@ -56,7 +56,7 @@ def _doc(p: Path, out: Path) -> dict:
 
 @pytest.mark.parametrize("machine", ["real:/dev/x", "emu"])
 def test_a_real_and_a_sim_tape_export_the_same_streams_imu_shape(tmp_path, monkeypatch, machine):
-    doc = _doc(_tape(tmp_path / "a.tape.jsonl.gz", machine, 2.0, True, monkeypatch), tmp_path / "runs")
+    doc = _doc(_tape(tmp_path / "a.tape.mcap", machine, 2.0, True, monkeypatch), tmp_path / "runs")
     imu = doc["meta"]["streams"]["imu"]
     assert set(imu) - {"range_assumed"} == {"t", "f", "w"}  # (a tape with no range answer says so, #490: the shape is the same)
     assert len(imu["t"]) == len(imu["f"]) == len(imu["w"]) == int(2.0 * HZ)
@@ -67,5 +67,5 @@ def test_a_real_and_a_sim_tape_export_the_same_streams_imu_shape(tmp_path, monke
 
 
 def test_a_tape_without_aux_lines_has_no_streams_key(tmp_path, monkeypatch):
-    doc = _doc(_tape(tmp_path / "b.tape.jsonl.gz", "real:/dev/x", 1.0, False, monkeypatch), tmp_path / "runs")
+    doc = _doc(_tape(tmp_path / "b.tape.mcap", "real:/dev/x", 1.0, False, monkeypatch), tmp_path / "runs")
     assert "streams" not in doc["meta"]

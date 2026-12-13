@@ -36,6 +36,7 @@ import numpy as np
 
 from core import paths
 from host.calrun.calreads import store
+from host.served import runbundle
 from host.sense import imumount as IM
 from space.scene import home_pose
 
@@ -294,7 +295,7 @@ def motions(c, name: str, out: Path, todo: tuple = MOTIONS, camera: bool = False
             finally:
                 cam_end = camd("/stop") if camera else None
             row = {"i": i, "script": script, "params": ran, "asked": params, "tag": tag, "rec": rec, "mono0": m0, "mono1": time.monotonic()}
-            row |= {"tape": str(paths.tapes_dir() / f"{tag}.tape.jsonl.gz"), "camd": cam, "camd_end": cam_end}
+            row |= {"tape": str(runbundle.tape_file(tag)), "camd": cam, "camd_end": cam_end}
             fh.write(json.dumps(row) + "\n")
             fh.flush()
             log(json.dumps({"motion": i, "script": script, "ended": rec.get("ended")}))

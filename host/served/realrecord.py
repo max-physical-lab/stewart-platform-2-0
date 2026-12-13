@@ -5,7 +5,7 @@ host's own per-tick record, the same on the real, the emulated and the simulated
 leaving, … ended it: `meta.ended`) the tap is removed under the tick's lock, and the files are made in a child process of their own (`RunFiles.make` below: its
 export's peak and its writes are no work for the hub's heap or GIL; the hub sends the run's arrays, as buffers, and waits for the answer).
 
-The tape (`<tapes>/<name>.tape.jsonl.gz`, host/tapes/tapeout.py write_run) is the record. The document (`<runs>/<name>.json`) is exported
+The tape (runbundle.tape_file, host/tapes/tapeout.py write_run) is the record. The document (`<runs>/<name>.json`) is exported
 from that tape by host/served/tape_export.py, the one builder of hwc.run/1 documents, so a recording and its export are one code path."""
 
 from __future__ import annotations
@@ -27,7 +27,7 @@ from host.cal.calhist import LockBusy, flock
 from host.jsonlog import event
 from host.base.worker import Worker
 from host.machine.realesp import is_beat
-from host.served import recimu, recvideo
+from host.served import recimu, recvideo, runbundle
 from host.sense.marker import N_IDS, pad
 from host.tapes import tape
 from host.tapes.tapeout import SCRIPT_CHANNELS, write_run
@@ -71,10 +71,6 @@ def camera_of(live):
     return None if vc is None else vc.stream
 
 
-def tape_path(name: str) -> Path:
-    return paths.tapes_dir() / f"{name}.tape.jsonl.gz"
-
-
 def doc_path(name: str) -> Path:
     return paths.runs_dir() / f"{name}.json"
 
@@ -89,7 +85,7 @@ class ServedRecording:
     def __init__(self, name: str, label: str, meta: dict, video_s: float | None = None):
         if not paths.RECORD_NAME.match(name) or name in RESERVED:
             raise ValueError(f"record name {name!r}: letters, digits, _ - . (a file name), at most 64, not {sorted(RESERVED)}")
-        if tape_path(name).exists() or doc_path(name).exists():
+        if runbundle.tape_file(name).exists() or doc_path(name).exists():
             raise ValueError(f"record name {name!r}: a recording of that name is there: choose another")
         self.name, self.label, self.meta, self.trim = name, label, meta, None
         self.t0 = 0.0  # host s the tap began (the frame's elapsed time)
@@ -298,7 +294,9 @@ def make(
     from host.served.tape_export import export  # lazy: keeps host.server startup unchanged
 
     out_dir = Path(out)
-    tpath = tape_path(name) if tapes is None else Path(tapes) / f"{name}.tape.jsonl.gz"
+    tpath = runbundle.tape_file(name, None if tapes is None else Path(tapes))
+    if tpath.exists():  # (the writer refuses its own file; this refuses one of the same name from before MCAP too)
+        raise FileExistsError(f"{tpath}: a recording of that name is there")
     tpath.parent.mkdir(parents=True, exist_ok=True)
     out_dir.mkdir(parents=True, exist_ok=True)
     # each key once: the provenance keys go to tape.header's top level, `ended` and `loop` to the end line, the rest of the recording's meta
@@ -320,6 +318,7 @@ def make(
         fw=meta.get("fw"),
         cfg=meta.get("cfg"),
         calibration_sha=meta.get("calibration_sha"),
+        rig=meta.get("rig"),
         name=name,
         label=label,
         meta=run_meta,
@@ -409,7 +408,7 @@ def save_soon(live, rec: ServedRecording, ended: str) -> None:
             rec.trim,
             rec.name,
             rec.label,
-            {**rec.meta, "ended": ended},
+            {**rec.meta, "ended": ended, "rig": live.rig_kind},
             str(paths.runs_dir()),
             rec.sent,
             str(paths.tapes_dir()),

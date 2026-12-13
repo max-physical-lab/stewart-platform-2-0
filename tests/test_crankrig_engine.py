@@ -24,6 +24,8 @@ from host.machine.absent import AbsentMachine
 from host.machine.machine import MachineView
 from host.machine.realmachine import RealMachine
 from host.served.realrun import LoopStats, RealRunner
+from host.session.scriptrun import ScriptRun
+from host.tapes import tape
 from tests.livestub import session_stub
 
 
@@ -101,7 +103,9 @@ class Machine:
 
 def session(machine: Machine, rev: int | None = 3):
     calib = SimpleNamespace(zero_error=np.zeros(6), turns=(0,) * 6, current_ma=(1000,) * 6, rev=rev)
-    runner = SimpleNamespace(stop=lambda: None, lock=_NoLock(), attach=lambda host: None, period=LoopStats(800.0), failed=None)  # (RealRunner.failed)
+    runner = SimpleNamespace(
+        stop=lambda: None, lock=_NoLock(), attach=lambda host: None, period=LoopStats(800.0), rate=500.0, failed=None
+    )  # (RealRunner.failed)
     return session_stub(machine=machine, calib=calib, clock=Clock(), log=Log(), runner=runner)
 
 
@@ -123,6 +127,19 @@ def tick(eng: Engine, n: int = 1, dt: float = 0.005) -> None:
         eng.clock.t += dt
         t = eng.clock.now()
         eng.m.send(eng.tick(t, eng.m.status()), t)
+
+
+def test_a_legs_tape_names_the_crank_rig(tmp_path):
+    """The header of a crank run's tape says the crank rig recorded it: the engine passes it, no environment variable is read (#861)."""
+    eng = Engine(session(Machine(state="on")), runs_dir=str(tmp_path), machine="stub", make_run=ScriptRun.for_start)
+    tick(eng)
+    assert eng.c_deg is not None
+    eng.start_run({"mode": "arrive", "to": float(eng.theta(eng.c_deg)[0]) + 5.0, "peak": 30}, epoch=0)
+    tick(eng)  # the run's first 'on' tick opens its file
+    run = eng.run
+    run.end("aborted", "test", eng.clock.now())
+    assert run.settle(10)  # the writer thread writes the file
+    assert tape.header_of(run.file)["rig"] == "crank-level"
 
 
 def test_enable_holds_where_the_legs_lie():

@@ -20,7 +20,7 @@ from core import paths
 from core.rig import rig_of
 from host.base import tracking
 from host.rules.applied import Applied
-from host.served.realrecord import tape_path
+from host.served.runbundle import tape_file
 from host.served.recvideo import camd_name
 from host.tapes import tape
 from host.tapes.runlog import RunLog
@@ -310,7 +310,7 @@ def main(argv: list[str] | None = None) -> None:
     rig = rig_of()
     cam = Applied.load(a.calib).camera(Camera(rig))
     for name in a.tape:
-        file = Path(name) if Path(name).exists() else tape_path(name)
+        file = Path(name) if Path(name).exists() else tape_file(name)
         record = file.name.split(".")[0]
         run, document = RunLog.read_tape(file)
         keep = ball_frames(run, float(tape.run_meta(document.header)["camera"]["tau_s"]))

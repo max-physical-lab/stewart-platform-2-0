@@ -138,7 +138,7 @@ def test_a_client_records_a_script_into_an_hwc_run_file(tmp_path, monkeypatch):
                 assert doc["meta"]["kind"] == "script" and doc["meta"]["params"]["routine"] == cmd["routine"] and "amp" not in doc["meta"]
                 assert np.allclose(doc["extra"]["setpoint"][-1], HOME, atol=0.3)  # it ends at home
                 assert [e["name"] for e in json.loads((tmp_path / "runs" / "index.json").read_text())] == ["e1"]
-                tp = tmp_path / "tapes" / "e1.tape.jsonl.gz"  # the record: the tape, the document is derived from it
+                tp = tmp_path / "tapes" / "e1.tape.mcap"  # the record: the tape, the document is derived from it
                 assert tp.exists() and doc["meta"]["tape"]["sha256"] == hashlib.sha256(tp.read_bytes()).hexdigest()
                 assert len(RunLog.from_tape(tp).tick_t) > 100  # the tape reads back as the run it was written from
                 m = doc["meta"]  # the provenance and the loop the run was made on (realrecord.py make, ServedRecording.attach/detach)

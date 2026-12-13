@@ -1,4 +1,5 @@
-"""The one line iterator of a tape, whatever file holds it: `sp2.tape/1` JSON lines (.jsonl, .gz) or MCAP (.mcap, host/tapes/mcaptape.py).
+"""The one line iterator of a tape, whatever file holds it: MCAP (.mcap, host/tapes/mcaptape.py: what a recording is written as) or `sp2.tape/1`
+JSON lines (.jsonl, .gz: recordings from before MCAP, and the crank rig's).
 
 uv run python -m host.tapes.lineio SRC DST.mcap    a tape rewritten as MCAP (SRC is read, never changed; an existing DST is refused)"""
 
@@ -10,7 +11,7 @@ import json
 from collections.abc import Iterator
 from pathlib import Path
 
-MCAP = ".mcap"
+from host.tapes.tapename import MCAP
 
 
 def lines(path: str | Path) -> Iterator[dict]:
@@ -30,8 +31,6 @@ def lines(path: str | Path) -> Iterator[dict]:
 def convert(source: str | Path, dest: str | Path) -> Path:
     from host.tapes import mcaptape  # lazy: as in `lines`
 
-    if not str(dest).endswith(MCAP):
-        raise ValueError(f"{dest}: the destination is a {MCAP} file")
     return mcaptape.write(Path(dest), lines(source))
 
 

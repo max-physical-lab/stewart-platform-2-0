@@ -27,7 +27,7 @@ from core import paths
 from core.rig import rig_of
 from core.units import G_M, MM
 from host.rules.applied import Applied
-from host.served.realrecord import tape_path
+from host.served.runbundle import tape_file
 from host.session.host import Host
 from host.tapes import tape
 from host.tapes.runlog import RunLog
@@ -261,7 +261,7 @@ def main(argv: list[str] | None = None) -> None:
     lx, ly = (float(x) for x in a.level.split(","))
     level = (lx, ly)
     scene = Scene(ball, rig)
-    data = [load(Path(n) if Path(n).exists() else tape_path(n), cam, rig, ball.radius / MM) for n in a.tape]
+    data = [load(Path(n) if Path(n).exists() else tape_file(n), cam, rig, ball.radius / MM) for n in a.tape]
     models: dict[str, tuple[str, tuple[float, float]]] = {"old": ("old", (0.0, 0.0)), "new, level plate": ("new", (0.0, 0.0))}
     if level != (0.0, 0.0):
         models[f"new, level ({level[0]:+.2f}, {level[1]:+.2f}) deg"] = ("new", level)

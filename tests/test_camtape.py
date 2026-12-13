@@ -21,7 +21,7 @@ from host.camera.visionstream import VisionStream
 from host.link.readhist import ReadFeed
 from host.sense import marker as MR
 from host.served import realrecord, simcam
-from host.tapes import tape
+from host.tapes import lineio, tape
 from host.tapes.runlog import Health, RunLog
 from host.tapes.tapeout import write_run
 
@@ -79,7 +79,7 @@ def _sim_run(secs: float = 2.0) -> tuple[RunLog, np.ndarray]:
 
 
 def _read(path) -> tuple[list[dict], RunLog]:
-    lines = [json.loads(x) for x in gzip.open(path, "rt")]
+    lines = list(lineio.lines(path))
     return [x for x in lines if x.get("type") == "frame"], RunLog.from_tape(path)
 
 
@@ -91,8 +91,8 @@ def test_a_sim_tape_holds_the_board_at_the_twins_pose_and_it_reprojects(monkeypa
     run, exp = _sim_run()
     meta = {"kind": "script", "machine": "emu", "rate": 200.0, "ended": "done", "loop": None}
     realrecord.make(run, None, "sim1", "sim", meta, str(tmp_path / "runs"))
-    frames, back = _read(tmp_path / "tapes" / "sim1.tape.jsonl.gz")
-    hdr = tape.read(str(tmp_path / "tapes" / "sim1.tape.jsonl.gz")).header
+    frames, back = _read(tmp_path / "tapes" / "sim1.tape.mcap")
+    hdr = tape.read(str(tmp_path / "tapes" / "sim1.tape.mcap")).header
     assert hdr["meta"]["camera"]["source"] == "simulated" and hdr["meta"]["camera"]["model"] == "cad"
     assert len(frames) == len(exp) and all(f["simulated"] is True for f in frames) and back.frame_simulated
     cam = Camera(rig_of())
@@ -130,7 +130,7 @@ def test_a_frame_with_a_ball_keeps_its_ball_pixel_and_gets_the_pose(monkeypatch,
 def test_the_tape_is_add_only_an_old_frame_event_still_reads(tmp_path):
     run, _ = _sim_run(0.6)
     p = write_run(
-        tmp_path / "t.tape.jsonl.gz",
+        tmp_path / "t.tape.mcap",
         tape.header(
             "script",
             channels=realrecord.SCRIPT_CHANNELS,
@@ -149,7 +149,7 @@ def test_the_tape_is_add_only_an_old_frame_event_still_reads(tmp_path):
         loop=None,
         ended="done",
     )
-    lines = [json.loads(x) for x in gzip.open(p, "rt")]
+    lines = list(lineio.lines(p))
     news = [x for x in lines if x.get("type") == "frame"]
     assert {"kind", "type", "t_ready", "t_exp", "px"} <= set(news[0]) and set(news[0]) - {"kind", "type", "t_ready", "t_exp", "px"} == {"pose", "simulated"}
     assert news[0]["pose"] is None and news[0]["simulated"] is False  # (a run nobody made virtual: no pose, not simulated)
@@ -249,7 +249,7 @@ def test_a_real_recording_keeps_camds_detections_as_frames_in_the_tape(monkeypat
     s.collect()  # (after the detach: not kept)
     assert rec.cam_frames == 2
     realrecord.make(rec.run(), None, "cam1", "cam test", rec.meta, str(tmp_path / "runs"))
-    frames, back = _read(tmp_path / "tapes" / "cam1.tape.jsonl.gz")
+    frames, back = _read(tmp_path / "tapes" / "cam1.tape.mcap")
     assert len(frames) == 2 and [f["simulated"] for f in frames] == [False, False]
     f0, f1 = frames
     assert abs(f0["t_ready"] - 1002.0) < 1e-9 and abs(f0["t_exp"] - 1001.97) < 1e-9  # (link s; the exposure is the arrival less τ)
@@ -258,7 +258,7 @@ def test_a_real_recording_keeps_camds_detections_as_frames_in_the_tape(monkeypat
     assert px.shape == (MR.N_IDS, 2) and np.isfinite(px[:60]).all() and np.isnan(px[60:]).all() and px[5].tolist() == [105.0, 210.0]
     assert f1["pose"] is None and np.isfinite(np.array([[np.nan if c is None else c for c in r] for r in f1["px"]], float)).any()
     assert back.frame_simulated is False and back.frame_pose[0] is not None and back.frame_pose[1] is None
-    assert tape.read(str(tmp_path / "tapes" / "cam1.tape.jsonl.gz")).header["meta"]["camera"]["source"] == "camd"  # (no virtual camera made on a real tape)
+    assert tape.read(str(tmp_path / "tapes" / "cam1.tape.mcap")).header["meta"]["camera"]["source"] == "camd"  # (no virtual camera made on a real tape)
 
 
 def test_a_ball_head_run_does_not_keep_the_board_streams_empty_detections(monkeypatch, tmp_path):

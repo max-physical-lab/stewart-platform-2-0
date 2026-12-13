@@ -1,15 +1,17 @@
-"""A tape as MCAP (host/tapes/mcaptape.py): the same lines, the same arrays, one topic per declared source (host/tapes/sources.py), and no
-field on file that its source does not declare."""
+"""A tape as MCAP (host/tapes/mcaptape.py): what a recording is written as, the same lines and arrays as the gzip tape of older recordings,
+one topic per declared source (host/tapes/sources.py), and no field on file that its source does not declare."""
 
 from __future__ import annotations
 
+import gzip
 import json
 
 import numpy as np
 import pytest
 from mcap.reader import make_reader
 
-from host.tapes import lineio, mcaptape, sources, tape
+from host.served import runbundle
+from host.tapes import lineio, mcaptape, sources, tape, tapename
 from host.tapes.runlog import RunLog
 from host.tapes.tapeout import write_run
 from tests.test_tape_export import LEGACY_HEADER, served_run
@@ -27,21 +29,44 @@ def _a_tape(tmp_path):
         {"t": 50.03, "kind": "aux", "seq": 7, "text": "imu 1 2 3"},
     ]
     sent = [(50.0, np.zeros(6)), (50.005, np.full(6, 0.25))]
-    return write_run(tmp_path / "a.tape.jsonl.gz", LEGACY_HEADER, run, trim=np.arange(6) * 0.001, loop={"ticks": 300}, ended="done", sent=sent, events=events)
+    return write_run(tmp_path / "a.tape.mcap", LEGACY_HEADER, run, trim=np.arange(6) * 0.001, loop={"ticks": 300}, ended="done", sent=sent, events=events)
 
 
-def test_an_mcap_tape_reads_back_as_the_tape_it_was_made_from(tmp_path):
+def _old(tmp_path, made):
+    """The same lines as the gzip file a recording from before MCAP left."""
+    old = tmp_path / "a.tape.jsonl.gz"
+    with gzip.open(old, "wt") as f:
+        for line in lineio.lines(made):
+            f.write(json.dumps(line) + "\n")
+    return old
+
+
+def test_a_recording_is_mcap_and_an_old_gzip_tape_converts_to_the_same(tmp_path):
     made = _a_tape(tmp_path)
-    converted = lineio.convert(made, tmp_path / "a.mcap")
-    want = list(lineio.lines(made))
+    with open(made, "rb") as f:
+        summary = make_reader(f).get_summary()
+        assert summary is not None and {c.compression for c in summary.chunk_indexes} == {"zstd"}
+    old = _old(tmp_path, made)
+    converted = lineio.convert(old, tmp_path / "b.tape.mcap")
+    want = list(lineio.lines(old))
     assert {d.get("type", d["kind"]) for d in want} == {"header", "tick", "frame", "health", "sent", "log", "stream_in", "aux", "end"}
-    assert list(lineio.lines(converted)) == want  # every line, in order
-    (a, ra), (b, rb) = RunLog.read_tape(made), RunLog.read_tape(converted)
+    assert list(lineio.lines(made)) == want and list(lineio.lines(converted)) == want  # every line, in order
+    (a, ra), (b, rb) = RunLog.read_tape(old), RunLog.read_tape(converted)
     assert a.trim is not None and b.trim is not None and b.sent_log is not None
     for name in ARRAYS:
         assert getattr(a, name).tobytes() == getattr(b, name).tobytes(), name  # bit for bit, NaN included
     assert (ra.header, ra.end, ra.events) == (rb.header, rb.end, rb.events) and tape.header_of(str(converted)) == ra.header
     assert a.trim.tobytes() == b.trim.tobytes() and len(b.sent_log) == 2
+
+
+def test_a_recording_is_found_under_its_name_old_or_new(tmp_path):
+    new, old = tmp_path / "r.tape.mcap", tmp_path / "r.tape.jsonl.gz"
+    assert runbundle.tape_file("r", tmp_path) == new  # none there: what a new one is written as
+    old.write_bytes(b"x")
+    assert runbundle.tape_file("r", tmp_path) == old
+    new.write_bytes(b"x")
+    assert runbundle.tape_file("r", tmp_path) == new
+    assert [tapename.stem_of(p) for p in (new, old, tmp_path / "r.jsonl")] == ["r", "r", "r"]
 
 
 def test_each_source_is_a_topic_and_no_field_is_on_file_that_its_source_does_not_declare(tmp_path):
@@ -80,3 +105,5 @@ def test_a_conversion_replaces_nothing(tmp_path):
         lineio.convert(made, tmp_path / "a.mcap")
     with pytest.raises(ValueError, match="mcap"):
         lineio.convert(made, tmp_path / "other.gz")
+    with pytest.raises(FileExistsError):
+        write_run(made, LEGACY_HEADER, served_run(10), trim=None, loop=None, ended="done")

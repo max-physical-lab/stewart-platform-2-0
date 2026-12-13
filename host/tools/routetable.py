@@ -93,7 +93,7 @@ ROUTES: tuple[Route, ...] = (
         mount="runs",
     ),
     Route("/runs/{name}.json", ("GET",), cli="runs get NAME [--out F]", args=args("name:str@ out?:str"), mount="runs"),
-    Route("/tapes/{name}.tape.jsonl.gz", ("GET",), cli="runs tape NAME --out F", args=args("name:str@ out:str"), mount="tapes"),
+    Route("/tapes/{name}", ("GET",), cli="runs tape NAME --out F", args=args("name:str@ out:str"), mount="tapes"),
     *(
         Route(p, ("GET",), cli_why="camd, proxied by the hub: a page's and the calibration's read, not a command", mount="camera")
         for p in ("/api/camera/status", "/api/camera/snap", "/api/camera/stream")

@@ -34,6 +34,7 @@ import numpy as np
 
 from core import paths
 from host.analysis import runname
+from host.served import runbundle
 from space.scene import home_pose
 
 LEVELS: tuple[int, ...] = (3000, 2400, 2000, 1600, 1300, 1000, 800, 650, 500, 400, 300, 200)  # mA, highest first
@@ -401,9 +402,7 @@ def report(a: argparse.Namespace) -> None:
     levels = [json.loads(x) for x in (d / "levels.jsonl").read_text().splitlines()]
     model = torque_model(home_pose())
     dynamic = [
-        {"ma": lv["ma"], "motion": m["name"], "fault": m["fault"], **analyse(paths.tapes_dir() / f"{m['tag']}.tape.jsonl.gz", model)}
-        for lv in levels
-        for m in lv["motions"]
+        {"ma": lv["ma"], "motion": m["name"], "fault": m["fault"], **analyse(runbundle.tape_file(m["tag"]), model)} for lv in levels for m in lv["motions"]
     ]
     out = {
         "criterion": header["criterion"],

@@ -278,7 +278,7 @@ _SHA1_LABEL = re.compile("[0-9a-f]{40}")
 
 
 def provenance(*, machine: str, scale: float | None, hz: float | None, fw=None, cfg=None, rig: str | None = None, calibration_sha: str | None = None) -> dict:
-    """The flat provenance keys of a header: the static part, the calibration's, and what this run ran on (`rig`: SP2_RIG if not given).
+    """The flat provenance keys of a header: the static part, the calibration's, and what this run ran on (`rig`: the served rig, from the caller).
     `calibration_sha` is the calibration the run used, as read when it armed (a run's calibration is the one it started with, not the
     file's at write time); None reads the file now, for a caller that arms nothing."""
     cal = calibration_identity()["calibration_sha"] if calibration_sha is None else calibration_sha
@@ -290,7 +290,7 @@ def provenance(*, machine: str, scale: float | None, hz: float | None, fw=None, 
         "hz": hz,
         "fw": fw,
         "cfg": cfg,
-        "rig": rig if rig is not None else os.environ.get("SP2_RIG"),
+        "rig": rig,
     }
 
 

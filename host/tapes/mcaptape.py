@@ -16,6 +16,7 @@ from mcap.writer import CompressionType, Writer
 
 from core import durable
 from host.tapes import sources as src
+from host.tapes.tapename import MCAP
 
 PROFILE = "sp2.tape"  # the container's profile; the tape's schema version rides in the /env message (the header line's `schema`)
 _PLAIN = {"header": "env", "end": "end", "stat": "stat"}  # the lines that are not samples: one topic each, no schema of fields
@@ -79,6 +80,8 @@ class _Out:
 def write(path: Path, lines: Iterable[dict]) -> Path:
     """`lines` (tape line dicts, in their order) as one MCAP file, committed atomically; an existing `path` is FileExistsError."""
     path = Path(path)
+    if path.suffix != MCAP:
+        raise ValueError(f"{path}: a tape is written as a {MCAP} file")
 
     def body(raw: IO[bytes]) -> None:
         writer = Writer(raw, compression=CompressionType.ZSTD)

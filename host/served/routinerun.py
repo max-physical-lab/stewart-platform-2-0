@@ -22,7 +22,7 @@ from host.routines.model import Routine
 from host.safety import admission
 from host.rules.scriptmath import Script
 
-from . import realrecord
+from . import realrecord, runbundle
 
 NAME = "routine"  # the script name a command gives
 MAX_S = realrecord.tap_limit_s(realrecord.TAP_BUDGET - realrecord.EVENTS_MAX * realrecord.EVENT_BYTES, HOST_HZ, realrecord.TICK_BYTES)
@@ -83,7 +83,7 @@ def run_name(routine: str, now: float | None = None) -> str:
     base = f"{routine}-{time.strftime('%m%d%H%M%S', time.localtime(now))}"
     n = 1
     name = base
-    while realrecord.tape_path(name).exists() or realrecord.doc_path(name).exists():
+    while runbundle.tape_file(name).exists() or realrecord.doc_path(name).exists():
         n += 1
         name = f"{base}-{n}"
     return name

@@ -84,7 +84,7 @@ def row(path: Path, seed: int) -> dict:
 
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(prog="python -m bench.simreplay", description=(__doc__ or "").splitlines()[0])
-    ap.add_argument("tapes", nargs="+", help="REAL tapes (*.tape.jsonl.gz)")
+    ap.add_argument("tapes", nargs="+", help="REAL tapes (*.tape.mcap, or *.tape.jsonl.gz from before MCAP)")
     ap.add_argument("--seed", type=int, default=0, help="the simulated machine's draws (magnets, clocks, USB)")
     a = ap.parse_args(argv)
     for name in a.tapes:

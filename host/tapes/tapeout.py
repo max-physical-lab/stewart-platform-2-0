@@ -3,17 +3,13 @@
 
 from __future__ import annotations
 
-import gzip
-import io
 import itertools
 import json
 from collections.abc import Iterator
 from pathlib import Path
-from typing import IO
 
 import numpy as np
 
-from core import durable
 from host.tapes import sources
 from host.tapes.tape import json_safe
 
@@ -37,9 +33,6 @@ SCRIPT_CHANNELS = {
     "tick": [f.channel() for f in sources.TICK_FIELDS],
     "event": {s.line: s.about for s in sources.EVENT_SOURCES},
 }
-
-
-GZIP_LEVEL = 6  # the tape's gzip level: level 9 took 9.96 s for 21.89 MB, level 6 5.54 s for 22.11 MB (+1.0 %) (#493, measured on a 24,000-tick run)
 
 
 def _row(a) -> list:
@@ -109,11 +102,12 @@ def _logs(events) -> Iterator[dict]:
 
 
 def write_run(path: Path, header: dict, run, *, trim, loop, ended, sent=None, events=None, events_dropped=0) -> Path:
-    """The run as one tape (`sp2.tape/1`, gzip): the header; a tick line per tick (unrounded, NaN as null); a frame and a health event
+    """The run as one tape (`sp2.tape/1` lines in MCAP, host/tapes/mcaptape.py): the header; a tick line per tick (unrounded, NaN as null); a frame and a health event
     per camera frame and HEALTH frame; the runner's sent samples when given; the session's event-log lines when given; the end line (`ended`, the loop over the run, the trim).
     Written through core/durable.py as a stream (a temporary file, flushed, renamed): an existing <path> is FileExistsError, never replaced
     (a recording is not overwritten). Off the hot path: a recording is saved by the certify worker once per run."""
-    path = Path(path)
+    from host.tapes import mcaptape  # lazy: only the process that writes a tape loads the mcap package (the hub's run-files child)
+
     end = {
         "kind": "end",
         "ended": ended,
@@ -129,13 +123,7 @@ def write_run(path: Path, header: dict, run, *, trim, loop, ended, sent=None, ev
         "aux": None if events is None else sum(e["kind"] == "aux" for e in events),
     }
 
-    def body(raw: IO[bytes]) -> None:
-        with gzip.GzipFile(fileobj=raw, mode="wb", compresslevel=GZIP_LEVEL) as gz, io.TextIOWrapper(gz, encoding="utf-8") as f:
-            f.write(json.dumps({"kind": "header", **header, "health_present": bool(run.health.present)}, allow_nan=False) + "\n")
-            for i in range(len(run.tick_t)):
-                f.write(json.dumps(_tick(run, i), allow_nan=False) + "\n")
-            for line in itertools.chain(_frames(run), _health(run), _sent(sent), _logs(events), (end,)):
-                f.write(json.dumps(line, allow_nan=False) + "\n")
-
-    durable.write_file(path, body, exclusive=True)  # the commit is an atomic create: FileExistsError when <path> is there
-    return path
+    head = {"kind": "header", **header, "health_present": bool(run.health.present)}
+    ticks = (_tick(run, i) for i in range(len(run.tick_t)))
+    lines = itertools.chain((head,), ticks, _frames(run), _health(run), _sent(sent), _logs(events), (end,))
+    return mcaptape.write(Path(path), lines)  # the commit is an atomic create: FileExistsError when <path> is there

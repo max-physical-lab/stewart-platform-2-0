@@ -104,7 +104,7 @@ def _ticks_are_the_compile_walks(tmp_path, home):
     angles are the walk's IK of that pose (host.ik is the walk's `dyn.crank_many`, the same closed form on the same rig) less the drives' trim, which is the
     calibration's and constant here: sent = q - trim is one subtraction per angle, so within 1e-12 rad (the rounding of that subtraction, ~1e-16), not a
     tolerance of the IK. Not stored with the routine: the table is the artifact, and this test is what keeps the host's IK and the walk's one."""
-    log = RunLog.from_tape(tmp_path / "state" / "tapes" / "lift-a.tape.jsonl.gz")
+    log = RunLog.from_tape(tmp_path / "state" / "tapes" / "lift-a.tape.mcap")
     _, r = store.load(paths.routines_dir(), "lift")
     script = r.script()
     t0 = log.meta["meta"]["script_t0"]

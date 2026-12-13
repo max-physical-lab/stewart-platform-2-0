@@ -21,7 +21,7 @@ from source import provenance
 from host.safety import accel
 from core.profile import min_jerk
 from host.base.rate import HOST_HZ
-from host.base.rigdata import ENABLE_TIMEOUT, MOVE_PEAK_MAX
+from host.base.rigdata import CRANK, ENABLE_TIMEOUT, MOVE_PEAK_MAX
 from host.rules.setpoint import StreamFilter
 from host.rules.streamparts import CrankBudget
 
@@ -133,6 +133,7 @@ class Engine:
             cfg=msg.cfg if msg else None,
             link_log=f"{self.link_log} (+ .raw.N: every byte of the wire)",
             machine=self.machine,
+            rig=CRANK,
             scale=self.clock.scale,
             git=self.git,
             calibration_sha=self._calib_sha,

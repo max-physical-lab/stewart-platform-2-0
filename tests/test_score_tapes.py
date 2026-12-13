@@ -92,7 +92,7 @@ def test_scoring_a_tape_writes_nothing_beside_it(tmp_path):
     tapes, out = tmp_path / "tapes", tmp_path / "scratch"
     tapes.mkdir()
     out.mkdir()
-    p = write_run(tapes / "old1.tape.jsonl.gz", LEGACY_HEADER, served_run(1000), trim=None, loop={"ticks": 1000}, ended="done")
+    p = write_run(tapes / "old1.tape.mcap", LEGACY_HEADER, served_run(1000), trim=None, loop={"ticks": 1000}, ended="done")
     before = sorted(x.name for x in tapes.iterdir())
     row = score_tapes.score_tape(p, out)
     assert sorted(x.name for x in tapes.iterdir()) == before and row["score"]["track_mm"]

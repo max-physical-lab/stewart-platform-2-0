@@ -1,8 +1,6 @@
 """#423 step 1: a recording keeps the ESP's AUX lines (the plate IMU's raw samples, its range answers) as the link files them, and its tape
 carries them as `aux` events with the ranges in force at the start (meta.imu_cfg); bounded by AUX_MAX, whose memory is measured here."""
 
-import gzip
-import json
 import sys
 from types import SimpleNamespace
 from typing import Any, cast
@@ -11,7 +9,7 @@ import numpy as np
 
 from host.machine.realesp import Heard
 from host.served import realrecord
-from host.tapes import tape
+from host.tapes import lineio, tape
 
 
 class _Meter:
@@ -79,8 +77,8 @@ def test_the_tape_carries_them_as_aux_events_and_counts_them(monkeypatch, tmp_pa
         label="x",
         meta={},
     )
-    p = write_run(tmp_path / "aux1.tape.jsonl.gz", hdr, rec.run(), trim=None, loop=None, ended="done", events=events)
-    lines = [json.loads(x) for x in gzip.open(p, "rt")]
+    p = write_run(tmp_path / "aux1.tape.mcap", hdr, rec.run(), trim=None, loop=None, ended="done", events=events)
+    lines = list(lineio.lines(p))
     aux = [x for x in lines if x.get("type") == "aux"]
     assert [a["seq"] for a in aux] == [0, 1, 2] and aux[1]["text"].startswith("imu 1 ") and abs(aux[2]["t"] - 10.002) < 1e-9
     end = lines[-1]

@@ -137,7 +137,7 @@ def test_a_recording_starts_the_stream_off_the_tick_and_its_tape_holds_the_sampl
     cast(Any, rec.imu).settle()
     assert sent == [CFG, "imu 200", "imu 0"] and esp.wire.rate == 0  # the stream is off again after the recording
     assert rec.meta["imu_stream"]["stopped"] is True
-    path = _tape(tmp_path / "tapes" / "imu-start.tape.jsonl.gz", rec, "real:/dev/x")
+    path = _tape(tmp_path / "tapes" / "imu-start.tape.mcap", rec, "real:/dev/x")
     back = imutape.read(path)
     assert len(back) == n > 0 and not back.simulated
     assert np.abs(back.f[:, 2] - 1.0).max() < 0.01 and not back.assumed  # gravity on z: read at the ranges the recording set and holds

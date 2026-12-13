@@ -9,7 +9,7 @@ import pytest
 from kin.crank import CrankIK
 from host.calrun import calmarks
 from host.calrun.calroutine import holds
-from host.served import realrecord
+from host.served import runbundle
 from host import client as hc
 from host.cal import legmap_pose
 from host.cal.calibrate import HOME
@@ -23,7 +23,7 @@ pytestmark = pytest.mark.slow  # 1914 s in CI run 46650451303 (the file's one te
 
 
 def _tape(name):
-    return realrecord.tape_path(name)
+    return runbundle.tape_file(name)
 
 
 def test_the_camera_still_and_the_leg_probe_record_collect_and_identify_the_identity_wiring(tmp_path, monkeypatch):

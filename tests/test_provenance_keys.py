@@ -58,7 +58,7 @@ def test_a_new_provenance_key_shows_in_the_header_and_the_export_meta(tmp_path, 
     monkeypatch.setattr(tape, "static_provenance", lambda: {**base, "probe": "p1"})
     monkeypatch.setattr(tape, "PROVENANCE_KEYS", (*tape.PROVENANCE_KEYS, "probe"))
     out = realrecord.make(_run(), None, "prov2", "synthetic", _meta(), str(tmp_path / "runs"))
-    assert tape.read(tmp_path / "tapes" / "prov2.tape.jsonl.gz").header["probe"] == "p1"
+    assert tape.read(tmp_path / "tapes" / "prov2.tape.mcap").header["probe"] == "p1"
     assert json.loads(Path(str(out["path"])).read_text())["meta"]["probe"] == "p1"
 
 
@@ -66,7 +66,7 @@ def test_the_recording_stamps_the_calibration_it_armed_with(tmp_path, monkeypatc
     monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path))
     monkeypatch.setattr(tape, "calibration_identity", lambda: {"calibration_sha": "write-time" * 4})  # the file changed since the arm
     out = realrecord.make(_run(), None, "cal1", "synthetic", {**_meta(), "calibration_sha": "a" * 64}, str(tmp_path / "runs"))
-    assert tape.read(tmp_path / "tapes" / "cal1.tape.jsonl.gz").header["calibration_sha"] == "a" * 64
+    assert tape.read(tmp_path / "tapes" / "cal1.tape.mcap").header["calibration_sha"] == "a" * 64
     assert json.loads(Path(str(out["path"])).read_text())["meta"]["calibration_sha"] == "a" * 64
 
 

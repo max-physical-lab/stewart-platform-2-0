@@ -7,7 +7,7 @@ import pytest
 
 from host.routines import compiled, model, store
 from tests.helpers import stamp
-from host.served import realrecord, routinerun
+from host.served import realrecord, routinerun, runbundle
 from host.served import realscripts as RS
 
 
@@ -103,8 +103,8 @@ def test_the_longest_run_is_what_the_recording_holds():
 def test_the_run_name_is_the_routine_and_a_stamp_and_a_taken_one_gets_a_number(tmp_path):
     assert routinerun.run_name("wobble", 0).startswith("wobble-") and len(routinerun.run_name("x" * 40, 0)) == 51
     a = routinerun.run_name("wobble", 1_000_000)
-    realrecord.tape_path(a).parent.mkdir(parents=True)
-    realrecord.tape_path(a).write_bytes(b"x")
+    runbundle.tape_file(a).parent.mkdir(parents=True)
+    runbundle.tape_file(a).write_bytes(b"x")
     assert routinerun.run_name("wobble", 1_000_000) == f"{a}-2"
     realrecord.doc_path(f"{a}-2").parent.mkdir(parents=True)
     realrecord.doc_path(f"{a}-2").write_text("{}")

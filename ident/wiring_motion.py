@@ -37,7 +37,7 @@ from host.cal import legmap_pose
 from host.cal.calibrate import HOME
 from host.base.refused import Refused
 from host.safety.powerrules import WORDS
-from host.served import realrecord
+from host.served import runbundle
 
 PASS, FAIL, REFUSED = 0, 1, 2
 TAPE = "wiring_motion"  # a name of its own per run: the bring-up's legmap_probe tape is not overwritten, and a rerun is not refused
@@ -269,7 +269,7 @@ def _analysed(cl, name: str, out: Path, legmap, rev) -> list[dict]:
         from ident.ctx import Ctx  # lazy: the analysis loads the camera and the IK
         from ident.step_homing import analyse_legmap_probe  # lazy: defers numba
 
-        npz = calmarks.collect_holds(str(realrecord.tape_path(name)), out / f"{name}.npz")
+        npz = calmarks.collect_holds(str(runbundle.tape_file(name)), out / f"{name}.npz")
         o = analyse_legmap_probe(Ctx(dir=out, mode="real", cal=None), npz)  # type: ignore[arg-type]  # cal=None: no calibration read here
         lines = compare(o.values, legmap, o.checks)
         after = _doc(cl.ask({"type": "cal", "action": "status"})).get("rev")

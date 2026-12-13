@@ -23,7 +23,7 @@ from host.link import stopnote
 from . import emuadmit
 from host.machine import fan as fanmod, light as lightmod, realmachine
 from host.machine.absent import AbsentMachine
-from host.served import realmodes, realmove, realpark, realrecord, realroutines, realruns, realscripts, realsessionrec, realtarget, routinerun
+from host.served import realmodes, realmove, realpark, realrecord, realroutines, realruns, realscripts, realsessionrec, realtarget, routinerun, runbundle
 from host.session import modegate
 from host.contract.modereg import TRIAL_MODES, RUNS
 from host.cranklevel import rigverbs
@@ -206,7 +206,7 @@ def record(live, page, msg: dict) -> None:
 
 
 # calrun.record's served entries (host/calrun/calrecord.py Hub): the script path above, the balance trial and the recording's tape path
-RECORD_HUB = calrecord.Hub(script=record, mode=realmodes.start, tape_path=realrecord.tape_path)
+RECORD_HUB = calrecord.Hub(script=record, mode=realmodes.start, tape_path=runbundle.tape_file)
 
 # the real machine's handlers, one per verb row (or per type, where the type's rows share one): host/verbs.handler_for finds them;
 # a verb with no handler here is refused ("not on the real machine yet"), and tests/test_verbs.py pins that every row has one
