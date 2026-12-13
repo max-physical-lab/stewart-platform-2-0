@@ -173,12 +173,12 @@ def motion(work, store_path: str, geom, row: dict, off: float, tau0: float, ever
 def analyse(d: Path, every: int = 1) -> dict:
     from core.rig import rig_of  # lazy: the rig
     from host.camera.visionwork import VisionWork  # lazy: cv2, numba
-    from host.rules.applied import Applied  # lazy: the hub's reading of the store (its identification)
+    from host.rules.applied import Applied, latency_of  # lazy: the hub's reading of the store (its identification, its latency)
 
     hdr = json.loads((d / "header.json").read_text())
     off = max(r["t"] - r["mono"] for r in map(json.loads, (d / "clock.jsonl").read_text().splitlines()) if r.get("t") is not None)
     store = hdr["store"]
-    tau0 = float((store.get("camera") or {}).get("tau_s", 0.0))
+    tau0 = (latency_of(store) or (0.0, 0.0))[0]
     work = VisionWork(rig_of())
     with tempfile.TemporaryDirectory() as tmp:
         path = Path(tmp) / "calibration.json"

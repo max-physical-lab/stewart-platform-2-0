@@ -46,7 +46,7 @@ from host.camera.visiontrim import VisionTrim
 from host.camera.visionwork import applied_geom, judge_worker
 from host.base.worker import Worker
 from host.cal.skiprule import LIMIT, TRUST_PX
-from host.rules.applied import TAU_NOMINAL
+from host.rules.applied import TAU_NOMINAL, latency_of
 
 ROWS = 20000  # rows kept for the page: Live streams at camd's detection rate (15 Hz: ~22 min); every row is also in the log
 LOG = "visionlog.jsonl"
@@ -360,27 +360,35 @@ class VisionCal:
 
 
 def _stored_tau(store_path: str) -> tuple[float, float]:
-    """The τ the store holds (camera.tau_s, tau_sd_s: measured on this camera and machine, kept across hub restarts), else the nominal
-    latency with sd NaN (not measured)."""
+    """The τ the store holds (its `latency`: measured on this camera and machine, kept across hub restarts: host/rules/applied.py latency_of),
+    else the nominal latency with sd NaN (not measured)."""
     try:
-        cam = CalStore(Path(store_path)).read().get("camera") or {}
-        return float(cam["tau_s"]), float(cam["tau_sd_s"])
-    except (KeyError, TypeError, ValueError, OSError):
-        return TAU_NOMINAL, math.nan
+        lat = latency_of(CalStore(Path(store_path)).read())
+    except (TypeError, ValueError, OSError):
+        lat = None
+    return (TAU_NOMINAL, math.nan) if lat is None else lat
 
 
 def _store_tau(store_path: str, lag) -> str | None:
-    """A measured τ into the store's `camera` section (its own actor: nothing else changes); -> None, or why the store refused it."""
+    """A measured τ into the store's `latency` section, the one store of the camera's latency (method "vision"); a latency written before into
+    `camera` (tau_s…) goes with it, the rest of `camera` (the camera step's delta, noise, scale) stays. -> None, or why the store refused it."""
 
     def fn(doc: dict) -> None:
-        doc["camera"] = {
-            "tau_s": float(lag.tau),
-            "tau_sd_s": float(lag.sd),
-            "at": time.time(),
-            "rows": int(lag.n),
+        doc["latency"] = {
+            "tau": float(lag.tau),
+            "tau_use": float(lag.tau),
+            "sd": float(lag.sd),
+            "n": int(lag.n),
             "rms_rad": float(lag.rms_rad),
             "excitation_rad_s": float(lag.excitation),
+            "method": "vision",
+            "at": time.strftime("%Y-%m-%dT%H:%M:%S"),
         }
+        if isinstance(cam := doc.get("camera"), dict):
+            for k in ("tau_s", "tau_sd_s", "at", "rows", "rms_rad", "excitation_rad_s"):
+                cam.pop(k, None)
+            if not cam:
+                del doc["camera"]
 
     try:
         CalStore(Path(store_path)).update("vision:tau", f"τ {lag.tau * 1e3:.1f} ± {lag.sd * 1e3:.1f} ms from {lag.n} rows", fn)

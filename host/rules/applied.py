@@ -14,6 +14,7 @@ Nothing here imports plant.camera at the top (it loads mujoco): the camera and l
 from __future__ import annotations
 
 import json
+import math
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -24,6 +25,22 @@ from host.emu import geomread
 
 
 TAU_NOMINAL = 0.020  # s: the camera latency assumed until one is measured (plant/sensor.py CameraSpec). Applied.latency applies it
+
+
+def latency_of(doc: dict) -> tuple[float, float] | None:
+    """The camera latency a calibration store holds -> (tau s, its 1σ s; NaN when none is stated), or None: not measured. ONE store: `latency`
+    (written by the lamp, host/calrun/caladopt.py, and by the vision's own measurement, host/camera/visioncal.py, each with its `method`);
+    `tau_use` is the value applied. A store from before (the vision's `camera.tau_s`, tau_sd_s) is read as the same latency (#841)."""
+    lat = doc.get("latency")
+    if isinstance(lat, dict) and lat.get("tau_use") is not None:
+        sd = lat.get("sd")
+        return float(lat["tau_use"]), float(sd) if isinstance(sd, (int, float)) and not isinstance(sd, bool) else math.nan
+    cam = doc.get("camera")
+    if isinstance(cam, dict) and "tau_s" in cam and "tau_sd_s" in cam:
+        return float(cam["tau_s"]), float(cam["tau_sd_s"])
+    return None
+
+
 # placeholder -> (the step that replaces it, what it stands for). `None`: nothing built replaces it yet (an open item).
 PLACEHOLDERS = {
     "encoder zero error": ("level-final", "0 (an uncalibrated plate stands 0.5-1 deg off level)"),
@@ -86,8 +103,8 @@ class Applied:
         model = (doc.get("board") or {}).get("model")
         lens = doc.get("lens")
         ok = isinstance(model, dict) and isinstance(lens, dict) and not model.get("stale") and not model.get("twin_suspect")
-        lat = doc.get("latency")  # (the camera's stamp lag, ident/camlatency.py lamp; else the frames are stamped at their arrival)
-        return cls(geom=_geom_of(doc), model=model if ok else None, lens=lens if ok else None, tau=None if lat is None else float(lat["tau_use"]))
+        lat = latency_of(doc)  # (the camera's latency, the lamp's or the vision's; else the frames are stamped at their arrival)
+        return cls(geom=_geom_of(doc), model=model if ok else None, lens=lens if ok else None, tau=None if lat is None else lat[0])
 
     @classmethod
     def _from(cls, f) -> Applied:
