@@ -57,6 +57,12 @@ match = 'deploy/deploy-felix\.sh|sp2-state|/tmp/sp2_trial|deploy/(backup|install
 needs = ["felix"]
 
 [[rule]]
+# A deploy and its prepare serve the bench: short ones may use what felix keeps free for it (jobdesk `serves`). A full build never does.
+match = 'deploy/deploy-felix\.sh(?!.*--build-assets)'
+needs = []
+serves = "bench"
+
+[[rule]]
 # rtf.sh around the timing tests is a pass/fail verdict: a rented node taken whole (--alone) judged the tier as felix did (#507). Around anything
 # else it records a number, comparable only on one machine.
 match = 'host/server\.py|vision/camd|ident/camlatency|tools/calrun|tools/rtf\.sh(?!.*\bpytest\b.* -m \S*timing\b)'

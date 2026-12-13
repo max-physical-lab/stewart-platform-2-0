@@ -81,6 +81,19 @@ def test_rtf_around_the_timing_tests_needs_no_bench_machine_but_a_measured_numbe
         assert "hardware" in needs(cmd), cmd
 
 
+@pytest.mark.parametrize(
+    ("cmd", "serves"),
+    [
+        ("sh deploy/deploy-felix.sh sim abc123", True),
+        ("sh deploy/deploy-felix.sh --prepare-only abc123 --assets-from /x", True),
+        ("sh deploy/deploy-felix.sh --prepare-only abc123 --build-assets", False),  # hours long: it would sit on the kept cores
+        ("npm run lint", False),
+    ],
+)
+def test_only_a_deploy_without_a_build_may_use_what_is_kept_for_the_bench(cmd, serves):
+    assert any(r.get("serves") == "bench" for r in RULES if re.search(r["match"], cmd)) is serves
+
+
 @pytest.mark.parametrize("path", ["tests/test_lane_place.py", "tests/test_deploy_scripts.py"])
 def test_a_test_of_what_only_a_mac_does_runs_on_a_mac(path):
     assert any("darwin" in r.get("needs", []) for r in RULES if re.search(r["match"], f"sh tools/test-one.sh {path}"))
