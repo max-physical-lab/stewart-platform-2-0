@@ -24,7 +24,7 @@ P_BRK ≈ 31 W (braking). The steps below fix TD, KP, KV.
 Fitted on the bench steps (vFOC 3000 mA, [1024,10,0,0]): the bare rotor's
 (speed caps 3000 / 1000 / 300 RPM, 2–180°) and the bare printed arm's (n = 0,
 J ≈ 2.3·J0, caps 500 / 1000 RPM, 2–180°), which bracket the machine's motor
-side (≈ 1.3·J0), and both loads' F5 sine streams (250 Hz, 1–30 Hz: the way
+side (≈ 2.3·J0, the heavy end: docs/mechanics.md §3, computed by mech/doctable.py), and both loads' F5 sine streams (250 Hz, 1–30 Hz: the way
 the machine drives it); FF and ACC on the acc = 240 steps. Held out: the
 acc-limited stream, the n = 2/4 coin loads, F6 runs (scored by a tool since removed).
 Writes servo JSON (generated in web/assets/) (params + a parity trace that
