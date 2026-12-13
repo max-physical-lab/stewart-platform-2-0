@@ -118,7 +118,7 @@ def measure(d: Dossier, td: float, tau: float, trace: tuple) -> dict[str, dict]:
 
 
 def report(sim: dict, real: dict) -> tuple[dict, bool]:
-    rep = {c: suite.compare(sim[c], real[c]) for c in real}
+    rep = {c: suite.compare(sim[c], real[c], case=c) for c in real}
     return rep, all(v["ok"] for r in rep.values() for v in r.values())
 
 

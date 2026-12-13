@@ -4,7 +4,7 @@ logs, compared.
 `script_metrics` reads one Run (host/tapes/runlog.py) of a host script (host/session/scenarios.py: the stream about home) with the
 marker camera on (host/sense/marker.py): per leg the crank tracking error against the targets sent (after the drives' own
 delay: the fitted td, so what is left is the response, not the delay), the encoders' peak speed, and the plate's
-pose against the setpoint from the markers (host/sense/marker.py `pose_from_pixels`: the camera's frame, where the ball
+pose against the setpoint, about its mean (the constant part is the zero's residual), from the markers (host/sense/marker.py `pose_from_pixels`: the camera's frame, where the ball
 is). `balance_metrics` is evals/scenarios.py `metrics` of a Balance trial's log (the real machine's: the host's own
 estimate stands for the truth, as `pos`). `compare` lines two metric dicts up with the tolerance each has."""
 
@@ -31,6 +31,15 @@ TOL = {
     "hop": (0.30, 0.3),
     "misfit": (0.0, 0.03),
 }  # the hold-out tap's waveform against the refit sim's (ident/tapfit.py `mismatch`)
+# (case, metric) -> its own (relative, floor), where repeats spread wider than TOL: a limit under the mean difference + 3 sigma of the repeats
+# is not a test (#986: the sim, 12 camera-noise draws of the selftest's hidden machine against its refit)
+CASE_TOL = {
+    # the lean the platform balances against is the camera zero's residual (up to 0.26 deg a crank), which no refit carries: 0.37 +- 0.11 deg
+    # of tilt against the refit's 0.21
+    ("balance:level", "peak_tilt"): (0.20, 0.5),
+    # a saturated, ringing drive: rounding puts the refit at 0.26 or 0.33 deg (a 10 urad offset, trimmed out, moves it between them)
+    ("script:ring", "crank_rms_deg"): (0.25, 0.12),
+}
 
 
 LEAD = 1.5  # s: the min-jerk move from pose 0 to home before a script
@@ -92,6 +101,7 @@ def script_metrics(run, marks, cam, setpoint_of_t, ratio: float, td: float, late
         pose, _ = pose_from_pixels(px, cam, marks, sp, sd_px)
         err.append(pose - sp)
     e = np.array(err)
+    e = e - e.mean(0)  # the motion's error: a constant offset is the camera zero's residual (its own step gates it), which no refit carries
     return {
         "crank_rms_deg": rms,
         "crank_max_deg": mx,
@@ -121,12 +131,11 @@ def balance_metrics(log: dict, start: float = 0.0) -> dict:
     return out
 
 
-def compare(sim: dict, real: dict, tol: dict | None = None) -> dict:
-    """{metric: {sim, real, diff, tol, ok}} for the metrics both have."""
-    tol = TOL if tol is None else tol
+def compare(sim: dict, real: dict, case: str | None = None) -> dict:
+    """{metric: {sim, real, diff, tol, ok}} for the metrics both have, at TOL's limits or the case's own (CASE_TOL)."""
     out = {}
     for k in sim.keys() & real.keys():
-        rel, floor = tol[k]
+        rel, floor = CASE_TOL.get((case, k), TOL[k])
         lim = max(rel * abs(real[k]), floor)
         out[k] = {"sim": sim[k], "real": real[k], "diff": sim[k] - real[k], "tol": lim, "ok": abs(sim[k] - real[k]) <= lim}
     return out

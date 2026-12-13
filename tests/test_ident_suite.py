@@ -35,6 +35,13 @@ def test_a_machine_agrees_with_itself_and_not_with_a_slower_drive(rig):
     assert not bad["crank_rms_deg"]["ok"] and not bad["plate_rms_deg"]["ok"], {k: v["diff"] for k, v in bad.items()}
 
 
+def test_a_case_limit_holds_for_its_case_only():
+    sim, real = {"peak_tilt": 0.2}, {"peak_tilt": 0.65}
+    assert suite.compare(sim, real, case="balance:level")["peak_tilt"]["ok"]
+    assert not suite.compare(sim, real, case="balance:offset")["peak_tilt"]["ok"]
+    assert not suite.compare(sim, {"peak_tilt": 0.75}, case="balance:level")["peak_tilt"]["ok"]
+
+
 def test_balance_metrics_read_a_log():
     t = np.arange(0, 3, 0.005)
     pos = np.c_[20 * np.exp(-t / 0.3), np.zeros_like(t)]
