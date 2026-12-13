@@ -212,6 +212,7 @@ strict = [
     "tests/test_host_server.py",
     "tests/test_hub_startup_heavy_imports.py",
     "tests/test_hwc_mount.py",
+    "tests/test_mechanics_doc.py",
     "tests/test_monitor_page.py",
     "tests/test_occlusion_geometry.py",
     "tests/test_private_reach_ratchet.py",
