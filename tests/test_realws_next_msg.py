@@ -1,6 +1,6 @@
 """The test harness's next_msg when the hub stops before the message comes: a fatal error (no live session: its build failed) or a closed
 socket. Both name the server's reason; neither is a TypeError from parsing a close frame's code as JSON. A failure also names the errors
-heard and the event loop's longest stall (#758)."""
+and refusals heard (#952) and the event loop's longest stall (#758)."""
 
 import asyncio
 import json
@@ -68,6 +68,19 @@ def test_an_error_that_answers_instead_is_named_in_the_failure():
         return ws
 
     with pytest.raises(AssertionError, match=r"last message: frame; errors heard: record t1: the worker is gone;"):
+        run(_wait_for_recorded(route)(), timeout=30)
+
+
+def test_a_refusal_that_answers_instead_is_named_in_the_failure():
+    async def route(request):
+        ws = web.WebSocketResponse()
+        await ws.prepare(request)
+        await ws.send_str(json.dumps({"type": "refused", "re": "script", "message": "script: not at home: Move home first"}))
+        await ws.send_str(json.dumps({"type": "frame"}))
+        await ws.close()
+        return ws
+
+    with pytest.raises(AssertionError, match=r"errors heard: refused: script: not at home: Move home first;"):
         run(_wait_for_recorded(route)(), timeout=30)
 
 

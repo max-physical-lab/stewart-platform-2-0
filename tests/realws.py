@@ -38,7 +38,8 @@ async def next_msg(ws, kind, timeout=30.0, has=None, **want):
     """The next message of `kind` with these fields (and `has` in its message) on the socket; AssertionError after `timeout` s (aiohttp's own
     receive timeout does not end a wait for a message that never comes: a test must not hang).
 
-    A failure also says every error the server sent while we waited (a failed save answers with nothing else) and the event loop's longest
+    A failure also says every error and refusal the server sent while we waited (a failed save or a refused command answers with nothing
+    else, #952) and the event loop's longest
     stall (the hub drops a page whose ping goes unanswered for half of its 10 s HEARTBEAT: a stall that long ends the socket, #758)."""
     loop = asyncio.get_running_loop()
     errors: list[str] = []
@@ -66,8 +67,8 @@ async def next_msg(ws, kind, timeout=30.0, has=None, **want):
                 return m
             if m.get("type") == "error" and m.get("fatal") and kind != "error":  # the hub stops: no live session (its build failed)
                 raise AssertionError(f"the server stopped before {kind}: {m.get('message')}")
-            if m.get("type") == "error":
-                errors.append(str(m.get("message")))
+            if m.get("type") in ("error", "refused"):
+                errors.append(f"refused: {m.get('message')}" if m["type"] == "refused" else str(m.get("message")))
             reason = m.get("message", m.get("type"))
 
     watching = asyncio.ensure_future(watch())
