@@ -17,6 +17,7 @@ import numpy as np
 
 from plant.gate import Gate
 from plant.macro import Macro
+from plant import multirate as MR
 from plant.stepper import CBID, END, FORCE, POST, PRE, READY, RESUME, S, S_POST, S_STOP, steps
 
 BIG = 2**62
@@ -57,7 +58,7 @@ class Stepper:
         #   an impact's wrench on the plate (9:15, plant/impact.py)
         self.passive = np.zeros(n)
         self.lrec = np.zeros(LREC)  # step s's peak load over the drives, at s & (LREC − 1): `load_steps`
-        self.mr = Macro(n, macro, float(m.actuator_gear[0, 0]), m.opt.timestep)  # plant/macro.py
+        self.mr = Macro(n, m.nv, macro, float(m.actuator_gear[0, 0]), m.opt.timestep)  # plant/macro.py
         self.L, self.C = np.full(4, np.inf), np.array([0, 0, BIG, -1, 0, 0], np.int64)
         # steps' compiled overload for the arguments last checked (`_call`): numba's dispatcher resolves
         # every argument's type on each call (12 vs 8 µs a call, oscar loaded; the same code)
@@ -161,6 +162,9 @@ class Stepper:
                 *self.mr.arrays,
             )
             self._call(args)
+            if (held_s := self.mr.MF[MR.HELD_T]) != 0.0:  # steps the kernel left out at rest (plant/multirate.py): their time
+                p.d.time += held_s
+                self.mr.MF[MR.HELD_T] = 0.0
             i = int(C[RESUME])
             if i < 0:
                 return int(C[S])

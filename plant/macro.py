@@ -17,8 +17,8 @@ from plant import multirate as MR
 
 
 class Macro:
-    def __init__(self, n: int, macro: int, gear: float, dt: float):
-        self.arrays = MR.arrays(n, macro, gear)
+    def __init__(self, n: int, nv: int, macro: int, gear: float, dt: float):
+        self.arrays = MR.arrays(n, nv, macro, gear)
         self.MI, self.MF, self.MV, self.MA, self.MW = self.arrays
         self.dt = dt
 
@@ -49,7 +49,7 @@ class Macro:
 
     def reset(self) -> None:
         """Python set the state (restore, a forward): no macro pending, A measured anew."""
-        self.MI[[MR.J, MR.COARSE, MR.RESTING, MR.AOK, MR.FLUSH]] = 0
+        self.MI[[MR.J, MR.COARSE, MR.RESTING, MR.AOK, MR.FLUSH, MR.STILL_N]] = 0
         self.MW[:] = 0.0
         self.MF[MR.QUIET] = np.nan
 
@@ -61,6 +61,7 @@ class Macro:
         return {
             "macro": self.macro,
             "coarse": int(MI[MR.NCOARSE]),
+            "held": int(MI[MR.NHELD]),
             "fine": int(MI[MR.NFINE]),
             "mj_steps": int(MI[MR.NMJ]),
             "a_refresh": int(MI[MR.NFD]),

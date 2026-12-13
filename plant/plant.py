@@ -165,7 +165,7 @@ class Plant:
             if fast
             else None
         )  # step_py: every DT
-        self.mr = self._stepper.mr if self._stepper else Macro(self.n, 1, 0.0, dt)  # plant/macro.py
+        self.mr = self._stepper.mr if self._stepper else Macro(self.n, self.m.nv, 1, 0.0, dt)  # plant/macro.py
         self.reads = Reads(self.m, self.d, self.mr, self._plate, self.center, self.plate_top, self.ball)
         self._forward()
 

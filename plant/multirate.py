@@ -27,6 +27,16 @@ DT (the fine plant, bit for bit the single-rate step, plant/hit.py's sub-steps i
 resting contact needs no PER_CONTACT steps of an impact, only ω·h ≤ REST_W (0.34: 3 mj_steps a 5e-4 macro;
 at 0.5 the rolling ball slips 2.6 % of its speed on a rocking plate, at 1.0 6 %, single-rate 0.18 %).
 
+At rest (#794). An idle machine still stepped MuJoCo 2000 times a second on an unchanging state (1.4 CPU s per plant s on a
+cloud node, the emulator's ~0.8 core on oscar). So a coarse macro's mj_step is left out where the state is a fixed point (`still`):
+every |qvel| < STILL_V and within STILL_DV of what it was when that began, and the cranks' forces and the plate's load within
+STILL_F of theirs then, for STILL_AFTER macros running. The drives go on at every DT (their forces are what is watched), and one macro in STILL_CHECK
+is stepped whatever they say: what a change the watch does not cover waits at most. In a step left out the positions go on at the
+velocities where those are motion (the released drives' soft friction creeps, 4e-5 rad/s, and goes on creeping; under STILL_CREEP it
+is the constraints' noise and is not integrated), which at no acceleration is what the step would have done. Acceleration is judged by the velocity it adds up to, not by qacc: a
+step after steps left out reads the welds' correction of 1e-9 m (1-3e-3 on the light links, gone the next step), while a real
+1e-4 m/s² passes STILL_DV within STILL_AFTER. A machine that is not at rest is the machine of before, bit for bit.
+
 Layout: MI (ints), MF (floats), MV (rows × n: the predicted crank q, q̇, the bias b, τ̄, the
 macro's sums of ctrl and of the passive force), MA (A, n × n), MW (the world's wrench, 6,
 summed). Kernel callers: plant/stepper.py (`steps`).
@@ -52,35 +62,44 @@ fresh(__file__)
 llvm.load_library_permanently(LIBMUJOCO)
 _mj_step = types.ExternalFunction("mj_step", types.void(types.uintp, types.uintp))
 _fwd = types.ExternalFunction("mj_forwardSkip", types.void(types.uintp, types.uintp, types.intc, types.intc))
+_integrate = types.ExternalFunction("mj_integratePos", types.void(types.uintp, types.CPointer(types.float64), types.CPointer(types.float64), types.float64))
 STAGE_VEL = 2  # mjSTAGE_VEL: positions and velocities as they are, the acceleration anew
 
 # MI: on, K, fine steps done in this macro, coarse (this macro), resting (this macro), A valid, flush
 # (Python's: close the macro now), counts: coarse macros, fine steps, A refreshes, mj_steps
-ON, K, J, COARSE, RESTING, AOK, FLUSH, NCOARSE, NFINE, NFD, NMJ = range(11)
-NI = 11
+ON, K, J, COARSE, RESTING, AOK, FLUSH, NCOARSE, NFINE, NFD, NMJ, STILL_N, NHELD = range(13)
+NI = 13
 # MF: A's last refresh (t), constants (REST_V m/s, REST_W, REST_T s, REST_S m/s (slip), A_EVERY s, DELTA N·m, gear), the gap
 # at the macro's end: max |Δθ| (motor rad), Σ Δθ², max |Δω|, count; since when the ball is quiet at the plate (NaN)
-TA, REST_V, REST_W, REST_T, A_EVERY, DELTA, GEAR, DQMAX, DQSS, DWMAX, NGAP, QUIET, REST_S = range(13)
-NF = 13
-QP, VP, BIAS, TREF, SCTRL, SPASS = range(6)  # MV rows
-NV = 6
-# MW: wrench sums (0:6), any wrench, the plate's xfrc this DT (XNOW, 6) and at the last physics step (XREF, 6)
-WON, XNOW, XREF = 6, 7, 13
-NW = 19
+TA, REST_V, REST_W, REST_T, A_EVERY, DELTA, GEAR, DQMAX, DQSS, DWMAX, NGAP, QUIET, REST_S, STILL_V, STILL_DV, STILL_F, HELD_T = range(17)
+NF = 17
+QP, VP, BIAS, TREF, SCTRL, SPASS, FSTILL = range(7)  # MV rows
+NV = 7
+# MW: wrench sums (0:6), any wrench, the plate's xfrc this DT (XNOW, 6) and at the last physics step (XREF, 6); at rest, the load (XSTILL, 6) and every
+# dof's velocity (VSTILL, nv) when the quiet began
+WON, XNOW, XREF, XSTILL, VSTILL = 6, 7, 13, 19, 25
+NW = 25
+# at rest: thresholds on |qvel| and its change (m/s, rad/s) and the change of a force (N, N·m), then the macros
+STILL = {STILL_V: 2e-4, STILL_DV: 1e-5, STILL_F: 1e-4}
+STILL_AFTER, STILL_CHECK = 200, 20  # quiet macros before steps are left out (0.1 s), then one in this many stepped (every 10 ms)
+# rad/s: under it a velocity is the stiff constraints' noise (1e-6 powered), not carried into positions (integrating it drifts the welds); the released drives' creep (4.4e-5) is over it
+STILL_CREEP = 1e-5
 NAMES = {REST_V: "rest_v", REST_S: "rest_slip", REST_W: "rest_wh", REST_T: "rest_t", A_EVERY: "a_every", DELTA: "fd_delta"}
 DEFAULTS = {k: MULTIRATE_DEFAULTS[n] for k, n in NAMES.items()}  # (source/terms.py: the values the delivery was measured on)
 
 
-def arrays(n: int, macro: int, gear: float) -> tuple:
-    """(MI, MF, MV, MA, MW) of a plant with n drives, `macro` DT steps per MuJoCo step (1: off)."""
+def arrays(n: int, nv: int, macro: int, gear: float) -> tuple:
+    """(MI, MF, MV, MA, MW) of a plant with n drives and nv dofs, `macro` DT steps per MuJoCo step (1: off)."""
     if macro < 1:
         raise ValueError(f"multirate: macro {macro} < 1")
     MI, MF = np.zeros(NI, np.int64), np.zeros(NF)
     MI[ON], MI[K] = macro > 1, macro
     for k, v in DEFAULTS.items():
         MF[k] = v
+    for k, v in STILL.items():
+        MF[k] = v
     MF[GEAR], MF[TA], MF[QUIET] = gear, -np.inf, np.nan
-    return MI, MF, np.zeros((NV, n)), np.zeros((n, n + 6)), np.zeros(NW)  # MA: A, then ∂q̈/∂(plate xfrc)
+    return MI, MF, np.zeros((NV, n)), np.zeros((n, n + 6)), np.zeros(NW + nv)  # MA: A, then ∂q̈/∂(plate xfrc)
 
 
 @numba.njit(cache=True)
@@ -218,6 +237,69 @@ def rest_k(w, span, MF):
 
 
 @numba.njit(cache=True)
+def still(MI, MF, MV, MW, qvel, ctrl, qfrc, xplate, dof):
+    """A coarse macro is about to step MuJoCo: may the step be left out, the machine at a fixed point?"""
+    g = MF[GEAR]
+    quiet = True
+    for i in range(qvel.shape[0]):
+        if not (abs(qvel[i]) < MF[STILL_V] and abs(qvel[i] - MW[VSTILL + i]) <= MF[STILL_DV]):
+            quiet = False
+            break
+    if quiet:
+        for i in range(dof.shape[0]):
+            if not abs(g * ctrl[i] + qfrc[dof[i]] - MV[FSTILL, i]) <= MF[STILL_F]:
+                quiet = False
+        for c in range(6):
+            if not abs(xplate[c] - MW[XSTILL + c]) <= MF[STILL_F]:
+                quiet = False
+    if not quiet:
+        MI[STILL_N] = 0
+        for i in range(qvel.shape[0]):
+            MW[VSTILL + i] = qvel[i]
+        for i in range(dof.shape[0]):
+            MV[FSTILL, i] = g * ctrl[i] + qfrc[dof[i]]
+        for c in range(6):
+            MW[XSTILL + c] = xplate[c]
+        return False
+    MI[STILL_N] += 1
+    return MI[STILL_N] > STILL_AFTER and MI[STILL_N] % STILL_CHECK != 0
+
+
+@numba.njit(cache=True)
+def hold(m, MI, MF, MV, MW, qpos, qvel, ctrl, qfrc, xplate, dof, span):
+    """The step left out: the positions go on at qvel (where it is motion, not noise); the next macro's bias is none, its reference forces these,
+    `span` is owed to d.time."""
+    for i in range(qvel.shape[0]):
+        if abs(qvel[i]) > STILL_CREEP:  # (the whole vector: a creep's smaller components keep the loops closed)
+            _integrate(m, qpos.ctypes, qvel.ctypes, span)
+            break
+    g = MF[GEAR]
+    MI[J], MI[COARSE] = 0, 0
+    MI[NCOARSE] += 1
+    MI[NHELD] += 1
+    for i in range(dof.shape[0]):
+        MV[BIAS, i], MV[TREF, i] = 0.0, g * ctrl[i] + qfrc[dof[i]]
+    for c in range(6):
+        MW[XREF + c] = xplate[c]
+    MF[HELD_T] += span
+
+
+@numba.njit(cache=True)
+def left_out(coarse, m, MI, MF, MV, MW, qpos, qvel, ctrl, qfrc, xplate, dof, span):
+    """A coarse macro at rest: the step is left out (`still`, `hold`) and this is True."""
+    if coarse and still(MI, MF, MV, MW, qvel, ctrl, qfrc, xplate, dof):
+        hold(m, MI, MF, MV, MW, qpos, qvel, ctrl, qfrc, xplate, dof, span)
+        return True
+    return False
+
+
+@numba.njit(cache=True)
+def substeps(coarse, MI, MF, k, w, span):
+    """A macro's sub-steps: a resting contact's (ω = w) need stability only, not an impact's resolution."""
+    return rest_k(w, span, MF) if coarse and MI[RESTING] and k > 1 else k
+
+
+@numba.njit(cache=True)
 def after(m, d, MI, MF, MV, MA, MW, qacc, qpos, qvel, ctrl, qfrc, xplate, dof, adr, ratio, t):
     """After MuJoCo's step of `span`: the gap to the prediction (a coarse macro), the bias and τ̄ for
     the next one, A refreshed when due (MuJoCo's acceleration stage again with
@@ -325,12 +407,13 @@ def physics(
     spring, sub-steps and air (plant/hit.py), its impacts (plant/impact.py: fb[9:15] the plate's share), the gate,
     mj_step; then the multi-rate bookkeeping. dt: the
     plant's DT (tstep's value between steps), ball: it has one, ratio: the gear's N."""
+    if left_out(coarse, m, MI, MF, MV, MW, qpos, qvel, ctrl, qfrc, xplate, dof, span):
+        return
     k, fired = 1, False
     if ball:  # plant/hit.py: the contact spring for this approach, sub-steps near the machine, the air
         k = hit.before(hits, qpos, qvel, xpos, xmat, solref, gct, bct, B, HB, PXG, PXB, span, push, fb)
         xfrc[HB[hit.BODY], 0], xfrc[HB[hit.BODY], 1], xfrc[HB[hit.BODY], 2] = fb[0], fb[1], fb[2]
-        if coarse and MI[RESTING] and k > 1:  # a resting contact: stable, not an impact's resolution
-            k = rest_k(hits[0], span, MF)
+        k = substeps(coarse, MI, MF, k, hits[0], span)
     if k > 1 or coarse:
         tstep[0] = span / k
     for j in range(k):

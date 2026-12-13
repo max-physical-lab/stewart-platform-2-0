@@ -91,3 +91,55 @@ def test_the_resting_ball_and_a_drop():
     p.advance(1.8)  # its bounces die out (e 0.78 from 0.77 m/s: ~0.6 s)
     s2 = p.mr.stats()
     assert s2["fine"] - s1["fine"] > 20 and abs(p.ball_state()["pos"][2]) < 0.05
+
+
+def _rest_pair(**place):
+    """A plant that leaves steps out at rest and one that steps them all (STILL_V 0: nothing is ever quiet)."""
+    a, b = Plant("golf", macro=5), Plant("golf", macro=5)
+    b.mr.MF[MR.STILL_V] = 0.0
+    for p in (a, b):
+        if place:
+            p.place_ball(**place)
+    return a, b
+
+
+def test_at_rest_the_steps_are_left_out_and_nothing_moves_for_it():
+    a, b = _rest_pair()
+    for p in (a, b):
+        p.advance(2.0)  # the released platform settles onto its gearboxes' hold
+    s0a, s0b = a.mr.stats(), b.mr.stats()
+    for p in (a, b):
+        p.advance(4.0)
+    sa, sb = ({k: p.mr.stats()[k] - s0[k] for k in ("held", "coarse", "mj_steps")} for p, s0 in ((a, s0a), (b, s0b)))
+    assert sb["held"] == 0 and sa["held"] > 0.9 * sa["coarse"] and sa["mj_steps"] < 0.1 * sb["mj_steps"]  # (#794: the idle cost)
+    assert np.abs(a.d.qpos - b.d.qpos).max() < 2e-6  # rad / m: the released drives' soft-friction creep (9e-5 in 2 s) goes on either way
+    assert abs(a.d.time - b.d.time) < 1e-9 and a.s == b.s
+
+
+def test_a_command_after_a_rest_moves_at_once_as_a_machine_that_never_rested_does():
+    a, b = _rest_pair()
+    for p in (a, b):
+        p.advance(1.0)
+    assert a.mr.stats()["held"] > 0
+    for p in (a, b):
+        p.f5(np.full(p.n, 0.5), 3000, 0)
+    worst, held = 0.0, None
+    for ms in range(400):  # 0.4 s of the move and its end, every ms
+        for p in (a, b):
+            p.advance(p.t + 1e-3)
+        worst = max(worst, np.abs(a.cranks()[0] - b.cranks()[0]).max())
+        if ms == 5:  # (the drives answer a command within a few macros: until then the machine is still at rest)
+            held = a.mr.stats()["held"]
+        if ms == 100:
+            assert a.mr.stats()["held"] == held  # moving: every step taken
+    assert np.abs(a.cranks()[0] - a.q0).max() > 0.02  # it did move
+    assert worst < 2e-6  # rad of crank
+
+
+def test_a_ball_that_is_set_rolling_very_slowly_is_not_held():
+    a, b = _rest_pair(xy_mm=(10.0, 0.0))
+    for p in (a, b):
+        p.advance(1.0)
+        p.kick((4.0, 0.0))  # mm/s: a touch, rolling to a stop
+        p.advance(p.t + 1.0)
+    assert np.abs(a.ball_state()["pos"][:2] - b.ball_state()["pos"][:2]).max() < 0.05  # mm

@@ -184,7 +184,7 @@
   "stmts": 0
  },
  "plant/multirate.py::physics": {
-  "cc": 18,
+  "cc": 16,
   "stmts": 0
  },
  "plant/plant.py::Plant.__init__": {
