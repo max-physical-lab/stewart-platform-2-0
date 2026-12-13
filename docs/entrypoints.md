@@ -75,4 +75,5 @@
 | `host/server.py` | service | serial |
 | `vision/camd.py` | service | camera |
 | `ident/camlatency.py` | lab | serial+camera |
+| `vision/avprobe.py` | lab | camera |
 | `vision/snap.py` | lab | camera |

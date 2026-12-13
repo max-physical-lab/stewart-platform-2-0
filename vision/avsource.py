@@ -127,7 +127,7 @@ class AvSource(Source):
     ):
         self.fmt, self.name, self.clock = format_of(pixel_format), pixel_format, clock
         AVFoundation, CoreMedia, Quartz, dispatch, _ = frameworks()
-        self._cm, self._q = CoreMedia, Quartz
+        self.cm, self.q = CoreMedia, Quartz
         devices = list(AVFoundation.AVCaptureDevice.devicesWithMediaType_(AVFoundation.AVMediaTypeVideo))  # (OpenCV's order: its index is ours)
         if index >= len(devices):
             raise CameraError(f"camera {index} is not there ({len(devices)} video devices)")
@@ -181,7 +181,7 @@ class AvSource(Source):
     def _arrived(self, sample) -> None:
         """The delegate's queue: the newest sample buffer is kept (the one before it is dropped), a reader woken. Nothing is read from it here."""
         t = self.clock()
-        pts = self._cm.CMSampleBufferGetPresentationTimeStamp(sample)
+        pts = self.cm.CMSampleBufferGetPresentationTimeStamp(sample)
         with self.cv:
             self.slot, self.seq = (sample, t, pts.value / pts.timescale if pts.timescale else None), self.seq + 1
             self.cv.notify_all()
@@ -199,6 +199,7 @@ class AvSource(Source):
                 raise CameraError(f"camera {self.info['source']}: no frame for {STALL_S:g} s (unplugged, or the driver gave up)")
             if self.closed:
                 return None
+            assert self.slot is not None  # (seq > read_seq: a frame is in)
             sample, t, _pts = self.slot
             self.read_seq = self.seq
         img = self._gray(sample) if want() else None
@@ -206,11 +207,11 @@ class AvSource(Source):
         return Grab(img, t, None, self.index - 1)
 
     def _gray(self, sample) -> np.ndarray:
-        return self.gray_of_buffer(self._cm.CMSampleBufferGetImageBuffer(sample))
+        return self.gray_of_buffer(self.cm.CMSampleBufferGetImageBuffer(sample))
 
     def gray_of_buffer(self, buf) -> np.ndarray:
         """The (h, w) gray of a CVPixelBuffer (locked read-only while its planes are copied)."""
-        Q = self._q
+        Q = self.q
         Q.CVPixelBufferLockBaseAddress(buf, Q.kCVPixelBufferLock_ReadOnly)
         try:
             w, h = Q.CVPixelBufferGetWidth(buf), Q.CVPixelBufferGetHeight(buf)

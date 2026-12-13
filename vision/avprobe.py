@@ -23,6 +23,7 @@ from collections.abc import Callable
 
 import numpy as np
 
+from . import camowner
 from .avsource import FORMATS, AvSource
 from .source import CameraError, Source, UsbSource
 
@@ -94,7 +95,7 @@ def probe(path: str, seconds: float, fps: float) -> tuple[dict, np.ndarray | Non
 
 
 def main(argv: list[str] | None = None) -> int:
-    ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    ap = argparse.ArgumentParser(description=(__doc__ or "").split("\n\n")[0])
     ap.add_argument("--formats", default="cv2," + ",".join(FORMATS), help="the paths, in order; the first is the reference (cv2: OpenCV, camd's today)")
     ap.add_argument("--seconds", type=float, default=10.0)
     ap.add_argument("--fps", type=float, default=120.0, help="the ball profile's rate")
@@ -102,6 +103,7 @@ def main(argv: list[str] | None = None) -> int:
     if sys.platform != "darwin":
         print("avprobe measures AVFoundation: macOS only", file=sys.stderr)
         return 2
+    camowner.refuse_if_owned("avprobe", "stop camd first (a REAL-free window): the probe opens the camera itself")
     paths = a.formats.split(",")
     rows, ref = [], None
     for k, path in enumerate(paths):

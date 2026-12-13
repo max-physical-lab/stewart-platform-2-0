@@ -137,7 +137,7 @@ def test_a_pixel_buffer_from_corevideo_gives_the_same_gray():
         "bgra": lambda: _bgra()[:, : 4 * W],
     }.items():
         src = avsource.AvSource.__new__(avsource.AvSource)
-        src.fmt, src.name, src._cm, src._q = avsource.format_of(name), name, coremedia, quartz
+        src.fmt, src.name, src.cm, src.q = avsource.format_of(name), name, coremedia, quartz
         err, buf = quartz.CVPixelBufferCreate(None, W, H, src.fmt.code, None, None)
         assert err == 0
         quartz.CVPixelBufferLockBaseAddress(buf, 0)
