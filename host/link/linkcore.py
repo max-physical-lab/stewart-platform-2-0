@@ -395,9 +395,10 @@ class LinkCore:
 
     def track_turns(self, m: wire.StatusMsg, old_state: str | None) -> None:
         """A relabel (host/link/turnjump.py) counts a jump and is logged; with the drives on, this STATUS or the one before, it counts per leg too."""
-        if got := self.turns.judge(m.qok, m.status.q, m.status.t):
+        driven = "on" in (old_state, m.status.state)
+        if got := self.turns.judge(m.qok, m.status.q, m.status.t, driven):
             self.jumps += 1
-            if "on" in (old_state, m.status.state):
+            if driven:
                 self.driven_jumps = tuple(n + any(i == leg for leg, _ in got) for i, n in enumerate(self.driven_jumps))
             self.log.add("turn_jump", legs=[i for i, _ in got], was=[round(w, 4) for _, w in got], q=[round(float(m.status.q[i]), 4) for i, _ in got])
 

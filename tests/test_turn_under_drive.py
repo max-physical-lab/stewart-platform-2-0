@@ -32,6 +32,17 @@ def test_a_relabel_counts_as_under_drive_only_with_the_drives_on(before, now, dr
     assert core.driven_jumps == (driven,) + (0,) * 5
 
 
+@pytest.mark.parametrize("gap", [0.025, 0.030, 0.5])
+@pytest.mark.parametrize(("state", "driven"), [("on", 1), ("off", 0)])
+def test_with_the_drives_on_a_half_turn_step_across_a_gap_is_never_motion(gap, state, driven):
+    """#934: two STATUS a gap apart, a whole turn between them, no repeated stamp before them to unsettle the leg. Off drives keep the bound
+    (#334: a crank moved by hand may make the step); driven ones have nothing that moves them half a turn between two reads."""
+    core = SimpleNamespace(turns=TurnJumps(wire.N), jumps=0, driven_jumps=(0,) * wire.N, log=SimpleNamespace(add=lambda *a, **k: None))
+    for t in (1.0, 2.5, 2.5 + gap):  # (the first read's unsettled second is over at 2.5)
+        LinkCore.track_turns(cast(Any, core), _status(TURN if t > 2.5 else 0.0, t, state), state)
+    assert core.jumps == driven and core.driven_jumps == (driven,) + (0,) * 5
+
+
 def _machine():
     """The machine a Keeper reads, standing exactly where its reference says."""
     calib = SimpleNamespace(sign=[1] * 6, turns=[0] * 6, rev=0)

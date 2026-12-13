@@ -11,7 +11,12 @@ nearest its angle before (fw_q_forget), so only a CONFIG window can step it that
 That window can land after the first read, not only before it (#599: a switched G474 boots in FW_UP_READY of silence, then the host's CONFIG or the
 firmware's origin re-labels a leg one STATUS after its first angle, 22.5 deg in 47 ms, a step the crank could make). So a leg is `unsettled` for
 SETTLE after its first read, after a gap, and after a stamp that went back: in it a half-turn step is a relabel whatever the time, as the first
-read's is."""
+read's is.
+
+With the drives on nothing is excused: a half-turn step is a relabel however long the gap (#934: a gap that long can hide a turn the drive has
+started turning back, and no drive takes a crank half a turn between two reads: a driven leg is read at most 30 ms apart (firmware FW_READ_MAX),
+and the largest motion across one on the bench was 3.1 deg, 368k reads of 12-13). The bound above is for a crank something else moves. A turn
+the drive has turned back below half before the next read leaves no step: no rule on the reads can see it."""
 
 from __future__ import annotations
 
@@ -38,8 +43,10 @@ class TurnJumps:
         self.gap = [False] * n
         self.until = [-math.inf] * n
 
-    def judge(self, qok: int, q: Sequence[float] | NDArray[np.float64], t: Sequence[float] | NDArray[np.float64]) -> list[tuple[int, float]]:
-        """One STATUS: the legs it relabelled, each with its read before (rad)."""
+    def judge(
+        self, qok: int, q: Sequence[float] | NDArray[np.float64], t: Sequence[float] | NDArray[np.float64], driven: bool = False
+    ) -> list[tuple[int, float]]:
+        """One STATUS: the legs it relabelled, each with its read before (rad). `driven`: the drives are on."""
         out: list[tuple[int, float]] = []
         for i, prev in enumerate(self.last):
             if not (qok >> i & 1 and math.isfinite(q[i]) and math.isfinite(t[i])):
@@ -49,7 +56,7 @@ class TurnJumps:
             fresh = prev is None or self.gap[i] or ti <= prev[1]
             if prev is not None:
                 step, dt = abs(float(q[i]) - prev[0]), ti - prev[1]
-                if step >= TURN / 2 and (fresh or ti < self.until[i] or step > V_MAX * dt):
+                if step >= TURN / 2 and (driven or fresh or ti < self.until[i] or step > V_MAX * dt):
                     out.append((i, prev[0]))
             if fresh:
                 self.until[i] = ti + SETTLE
