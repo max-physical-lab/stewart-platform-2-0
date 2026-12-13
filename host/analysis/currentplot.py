@@ -9,7 +9,7 @@ from bench.plot_style import apply_common_style, create_figure, style_axes
 
 def _figure(rows: list[dict], series: tuple, ylabel: str, limit: float | None, path: Path) -> Path:
     apply_common_style()
-    fig, ax = create_figure()
+    fig, ax, _ = create_figure()
     for key, label, marker in series:
         pts = [(r["ma"], r[key]) for r in rows if r.get(key) is not None]
         if pts:
@@ -30,7 +30,7 @@ def figures(report: dict, d: Path) -> list[Path]:
     return [
         _figure(
             rows,
-            (("leg_deg", "change from 3000 mA, holds", "o"), ("dynamic_leg_deg", "moving, total", "s")),
+            (("leg_deg", "change from 3000 mA, holds", "o"), ("lag_deg", "change from 3000 mA, moving", "s")),
             "Largest leg error (deg)",
             crit["leg_deg"],
             d / "leg_error.png",
