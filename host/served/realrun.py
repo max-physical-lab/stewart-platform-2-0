@@ -216,9 +216,9 @@ class RealRunner:
             if (why := self.machine.reader_failed) is not None:  # the link's reader thread died (host/machine/realmachine.py): nothing to tick through
                 raise RuntimeError(why)
             with self.lock:
-                got = self.clock.now()
-                try:
-                    self.tick(now)
+                got = self.clock.now()  # the tick's time is this one, taken with the lock: the status is read after it, so no STATUS is newer than the
+                try:  # tick that handles it (`now` above is the schedule's and the period's; a tick that waited for the lock stamped its STATUS early
+                    self.tick(got)  # by the wait, which pulled the clock fit's uplink minimum that far below the truth for minutes: #782)
                 except GuardTrip as e:
                     self._trip(e)
             done = self.clock.now()
