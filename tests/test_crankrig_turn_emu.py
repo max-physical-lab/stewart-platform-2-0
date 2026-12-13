@@ -85,8 +85,8 @@ def test_a_whole_turn_error_is_held_and_the_engine_does_not_follow(booted):
     # stop, then lastpose's continuity hold at the next Enable) and the G474's restart check (R38, fw_turn.c: a 0x31 that jumped faster than
     # the crank can is a drive that restarted: its angle forgotten, qok 0, a fault). Which one sees it first is the read interval's (8 ms:
     # R38; longer: the engine). Either way the engine never followed and the next Enable is refused for leg 0.
-    assert s.release_retry()  # the operator's way out
-    assert s.wait("off", 10.0), (s.status().state, s.status().fault)  # (release_retry is content with a fault; the drives must be off)
+    s.drive_power("release", patience=10.0)  # the operator's way out (the verb: asked again while the platform settles)
+    assert s.wait("off", 10.0), (s.status().state, s.status().fault)
     with pytest.raises(ValueError, match=r"continuity leg 0|legs \[0\] have no") as held:
         s.drive_power("enable")
     if "continuity" in str(held.value):

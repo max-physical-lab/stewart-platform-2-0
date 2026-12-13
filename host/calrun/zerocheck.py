@@ -267,9 +267,6 @@ def adopt_rev(s, doc: dict) -> None:
     with s.runner.lock:
         if s.calib.rev == doc["rev"] - 1:
             s.calib = _calib.adopt(s.calib, doc, s.calib.zero)
-            m = s.machine
-            if m is not None and hasattr(m, "calib"):
-                m.calib = s.calib
 
 
 def mark_unsafe(store: CalStore, e, why: str) -> dict:

@@ -44,7 +44,7 @@ class Settle:
         with eng.lock:  # O(1): the calibration the file took is adopted when nothing published since the stage
             adopted = s.calib is self.base
             if adopted:
-                s.calib = eng.m.calib = new
+                s.calib = new
             else:
                 eng.settle_error = "the calibration changed while the trim's zero was being saved: the file's zero is not the applied one"
         if not adopted:

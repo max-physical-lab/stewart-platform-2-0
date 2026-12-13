@@ -32,7 +32,17 @@ from host.cranklevel.rigengine import Engine
 MINJERK_PEAK = min_jerk(0.5)[1]  # 1.875: the min-jerk profile's peak speed (du/dτ at τ = ½): a ramp of `dq` lasts `MINJERK_PEAK·|dq|/peak`
 # calrun.zero.apply's sources: manual; skip (host/calrun/skipapply.py); landing (the reads confirmed); imu (host/calrun/imuturn.py: the whole turns by the plate IMU);
 # slip (host/calrun/slipflow.py: the legs that slipped, by how much, from the plate IMU; `legs` is the pool)
-ZERO_SOURCES = ("manual", "skip", "landing", "imu", "slip")
+# The one table: each source and the machines that take it. (`fold` is the crank rig's own, written by `fold` below, never asked for.)
+SOURCE_ON = {"manual": ("platform", "crank"), "skip": ("crank",), "landing": ("platform", "crank"), "imu": ("platform",), "slip": ("platform",)}
+ZERO_SOURCES = tuple(SOURCE_ON)
+
+
+def source_ok(msg: dict, machine: str) -> None:
+    """ValueError unless the message's source is one `machine` takes (the table above)."""
+    src = msg.get("source")
+    takes = [s for s, on in SOURCE_ON.items() if machine in on]
+    if src not in takes:
+        raise ValueError(f"zero.apply: source {src!r} on the {machine} rig: {', '.join(takes[:-1])} or {takes[-1]}")
 
 
 def save_zero(base: calmodel.Calib, zero: tuple, reason: str, geom: dict | None = None, origin: dict | None = None) -> calmodel.Calib:
@@ -144,7 +154,7 @@ def _publish_trim(eng: Engine, st, new: calmodel.Calib) -> None:
     if not np.array_equal(eng.zero_deg, st.zero_seen):
         raise _Restage()
     s, leg, dq, c_deg = eng.s, st.leg, st.dq, st.c_deg
-    s.calib = eng.m.calib = new
+    s.calib = new
     s.host.cal = new.zero_error if np.abs(new.zero_error).max() > 0 else None
     eng.zero_deg = st.z
     target = (eng.ramp_deg["c0_deg"] + eng.ramp_deg["dq_deg"]) if eng.ramp_deg else c_deg.copy()
@@ -174,7 +184,7 @@ def _roll_back_zero(eng: Engine, written: calmodel.Calib, prev_zero_rad, origin:
         lambda: save_zero(written, tuple(float(x) for x in prev_zero_rad), "trim rolled back: a Stop or a re-stage came during its write", s.geom, origin),
     )
     with eng.lock:
-        s.calib = eng.m.calib = rolled
+        s.calib = rolled
 
 
 UNDO_TRIES, UNDO_WAIT = 40, 0.25  # an undo waits for the store's lock as a write does (~10 s in all)
@@ -255,8 +265,7 @@ def platform_zero(live, msg: dict, origin: dict | None = None, epoch: int | None
     model's crank angles (deg), which is what the platform's reads and Calibrate panel say. The only exit from a continuity hold there.
     `epoch`: the Stop count the command was admitted under; a Stop since voids it (checked by the re-zero before its first write, and again
     under the runner's lock at its publish: StopAdmission.commit). The runner's lock is not held across the re-zero (#230)."""
-    if msg.get("source") not in ("manual", "landing", "imu", "slip"):
-        raise ValueError(f"zero.apply: source {msg.get('source')!r} on the platform rig: manual, landing, imu or slip")
+    source_ok(msg, "platform")
     from host.cranklevel.rigverbs import legs_of  # (the legs' vocabulary: 'all', one, a list, a comma string)  # lazy: defers numba
 
     legs = legs_of(msg["legs"])
@@ -359,11 +368,13 @@ def restore(live, msg: dict, origin: dict | None = None) -> dict:
             adjust=zerocheck.after_restore,
         )
         sess = live.session
-        sess.calib = calibio.adopt(sess.calib, doc, sess.calib.zero)  # (the running zero stays; the rev and the host keys are the file's)
+        new = calibio.adopt(sess.calib, doc, sess.calib.zero)  # (the running zero stays; the rev and the host keys are the file's)
         m = sess.machine
-        # as current's publish: the file's keys and the CONFIG the off G474 is sent, one owner (RealMachine.set_calib, #525)
+        # as current's publish: the file's keys and the CONFIG the off G474 is sent, one owner (RealMachine.set_calib, #525; first: it reads the
+        # calibration the machine holds to see a whole-turn change)
         if m is not None and hasattr(m, "set_calib"):
-            m.set_calib(sess.calib)
+            m.set_calib(new)
+        sess.calib = new
         if (
             m is not None and hasattr(m, "zeros_unverified")
         ):  # the restored file's zeros marker is the flags' source (as rezero's own undo): a hub that kept the flags of the marker it replaced refuses Enable on a camera-verified rev until a restart (#586)
@@ -401,8 +412,7 @@ def crank_write(live, action: str, msg: dict, who: str | None = None, client: st
         if skip is None:
             raise ValueError("zero.apply source skip: no skip writer on this path")
         return skip(live, eng, msg, origin=org, epoch=epoch)
-    if msg.get("source") not in ("manual", "landing"):
-        raise ValueError(f"zero.apply: source {msg.get('source')!r}: manual, landing or skip")
+    source_ok(msg, "crank")
     rev = msg.get("expect_rev")
     return zero_apply(
         eng,

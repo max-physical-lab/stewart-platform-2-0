@@ -215,7 +215,7 @@ PENDING = {  # key: (reason, ((path, unit, token), ...)). The test below confirm
         (
             ("host/machine/realmachine.py", "set_calib", "def set_calib("),
             ("host/calrun/calcurrent.py", "_publish", "m.set_calib(new)"),
-            ("host/calrun/calwrites.py", "restore", "m.set_calib(sess.calib)"),
+            ("host/calrun/calwrites.py", "restore", "m.set_calib(new)"),
         ),
     ),
     ("host/rules/applied.py", "trim"): (

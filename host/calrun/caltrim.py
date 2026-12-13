@@ -104,9 +104,6 @@ def save_snapshot(s, reason: str, origin: dict) -> None:
         with s.runner.lock:  # compare-and-publish: the zero and the rev the memory holds are still the running ones
             if s.host.cal is not None and [float(z) for z in s.host.cal] == cal and s.calib.rev == mem_rev:
                 s.calib = _calib.adopt(s.calib, doc, cal)
-                m = s.machine
-                if m is not None and hasattr(m, "calib"):
-                    m.calib = s.calib
                 return
     raise Conflict("the running zero kept changing during the save: not published", kind="busy")
 

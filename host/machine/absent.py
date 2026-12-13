@@ -39,6 +39,7 @@ class AbsentMachine:
     expect = 0
     reader_failed: str | None = None  # (RealMachine's: a device's reader thread; none here)
     link = None  # (RealMachine's LinkCore: none while no device is there)
+    calib = None  # (the session sets it: Session.calib is the machine's; RealMachine's is its link's)
 
     def __init__(self, why: str, cause: str = "no_board"):
         self.update(why, cause)

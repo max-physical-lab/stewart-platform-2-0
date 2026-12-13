@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import math
 import os
+from dataclasses import replace
 import threading
 import time
 from pathlib import Path
@@ -108,6 +109,9 @@ def _check_setup(s, live) -> None:
     CalStore(Path(os.environ["SP2_CALIBRATION"])).update(
         "host:rezero", "a stored zero off by a little", lambda d: d["zero"].__setitem__(0, d["zero"][0] + 1e-3), create=True
     )
+    s.calib = replace(
+        s.calib, rev=CalStore(Path(os.environ["SP2_CALIBRATION"])).rev()
+    )  # (the session is the writer that loaded this file: one calibration, session and machine)
     platform_zero(s, live)
     assert pending(CalStore(Path(os.environ["SP2_CALIBRATION"])).read()) is not None, "no zero pending its check"
 

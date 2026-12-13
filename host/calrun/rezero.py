@@ -168,7 +168,7 @@ def undo(session, store: CalStore, op_id: str | None, base: Calib, floor0: dict[
         return
     m = session.machine
     m.origin(floor0, origin=rolling)
-    m.calib = replace(m.calib, zero=base.zero)  # (the turns the G474 holds stay: its CRC is then ours; the session keeps the calibration it had)
+    session.calib = replace(session.calib, zero=base.zero)  # (the turns the G474 holds stay: its CRC is then ours)
     if not closed:
         store.abort(op_id, ACTOR, why, rolled_back=True, origin=rolling)
 
@@ -185,7 +185,6 @@ class _Prior:
     """The in-memory state a publish replaces, as it was before (the revert's undo; every piece the publish sets is listed here)."""
 
     calib: Calib
-    machine_calib: Calib
     zeros_unverified: str | None
     zeros_accuracy: str | None
     host_cal: np.ndarray | None
@@ -412,7 +411,7 @@ def _commit_zero(
 def _snapshot(session) -> _Prior:
     """The in-memory state a publish is about to replace (taken under R, right before the publish writes)."""
     m = session.machine
-    return _Prior(session.calib, m.calib, m.zeros_unverified, m.zeros_accuracy, session.host.cal)
+    return _Prior(session.calib, m.zeros_unverified, m.zeros_accuracy, session.host.cal)
 
 
 def _publish(session, new: Calib, doc: dict, base: Calib) -> None:
@@ -422,7 +421,7 @@ def _publish(session, new: Calib, doc: dict, base: Calib) -> None:
     released (`_commit_zero`, #263)."""
     m, host = session.machine, session.host
     running = new.zero_error if host.cal is None else new.zero_error + (np.asarray(host.cal, float) - base.zero_error)
-    session.calib = m.calib = replace(new, rev=doc["rev"])
+    session.calib = replace(new, rev=doc["rev"])
     m.zeros_unverified, m.zeros_accuracy = zerocheck.flags(doc.get("zeros"))  # (the checks are the hub's: see host/calrun/zerocheck.py)
     host.cal = running if np.abs(running).max() > 0 else None
 
@@ -472,15 +471,14 @@ def _restore_memory(session, base: Calib, prior: _Prior | None, doc: dict | None
     `base`'s); with the file's `doc` the calibration adopts its rev and `zeros_unverified` is what the restored file says."""
     m = session.machine
     if prior is not None:
-        session.calib, m.calib, m.zeros_unverified, m.zeros_accuracy, session.host.cal = (
+        session.calib, m.zeros_unverified, m.zeros_accuracy, session.host.cal = (
             prior.calib,
-            prior.machine_calib,
             prior.zeros_unverified,
             prior.zeros_accuracy,
             prior.host_cal,
         )
     else:
-        m.calib = replace(m.calib, zero=base.zero)
+        session.calib = replace(session.calib, zero=base.zero)
     if doc is not None:
-        session.calib = m.calib = replace(base, rev=doc["rev"])
+        session.calib = replace(base, rev=doc["rev"])
         m.zeros_unverified, m.zeros_accuracy = zerocheck.flags(doc.get("zeros"))

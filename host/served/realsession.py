@@ -35,10 +35,11 @@ from host.machine.absent import AbsentMachine
 from host.rules.applied import Applied
 from ..link.calmodel import IDENTITY, Calib
 from ..cal.calstore import CalStore
-from host.session.host import Hold, Host
+from host.session.host import Host
 from ..safety.lastpose import Keeper
 from ..link.linkio import Clock, EventLog, shared_clock
 from host.base.rate import HOST_HZ
+from host.base.refused import Refused
 from host.session.ready import NotReady, await_ready
 from .realrun import RealRunner
 from .realsensor import check_spec as check_camera  # (the camera spec, judged here and by host/tools/preflight.py)
@@ -56,6 +57,8 @@ if TYPE_CHECKING:
     from ..emu.process import EmuProcess
 
 _log = logging.getLogger(__name__)
+RELEASE_PATIENCE_S = 1.0  # link s: how long a release is asked again while a moment lifts its refusal (Session.drive_power)
+RELEASE_ASK_S = 0.2  # link s between two asks
 ON_SETTLE_S = 2.0  # link s: how long a command that drives waits for the host's tick to take an Enable in (Session.wait_driving)
 READY_TIMEOUT = 15.0  # link s: what Session.open waits for the machine and its clock fit (host/session/ready.py)
 # The mode this session takes itself: idle (a page's `mode idle`). The ball modes are trials (host/served/realmodes.py), built by host/session/automodes.py.
@@ -84,7 +87,8 @@ class Session:
         ball: str = BENCH,
         twin: Twin | None = None,
     ):
-        self.machine, self.calib, self.clock, self.log, self.emulator, self.ball = machine, calib, clock, log, emulator, ball
+        self.machine, self.clock, self.log, self.emulator, self.ball = machine, clock, log, emulator, ball
+        self.calib = calib  # (the machine's: the property below)
         self.twin = (
             Twin(ball) if twin is None else twin
         )  # a hub passes its own (RealLive.twin: shared by every session it opens); a session without one owns its own
@@ -111,6 +115,15 @@ class Session:
     def _twin(self) -> tuple | None:
         """The twin's (Plant, Safety) if it is built, else None (a reader that must not build it: host/served/realwall.py, host/session/modegate.py)."""
         return self.twin.built
+
+    @property
+    def calib(self) -> Calib:
+        """The calibration: the machine's, one store (its CONFIG is what the G474 is expected to hold). `Host.cal` is the running zero and stays apart."""
+        return self.machine.calib
+
+    @calib.setter
+    def calib(self, value: Calib) -> None:
+        self.machine.calib = value
 
     @property
     def mode(self) -> str:
@@ -280,11 +293,21 @@ class Session:
             self.clock.sleep(0.01)
         return False
 
-    def drive_power(self, action: str, leg: int | None = None) -> None:
+    def drive_power(self, action: str, leg: int | None = None, patience: float = RELEASE_PATIENCE_S) -> None:
         """The power verb on the platform: the rules (`power_rules`), then the machine's action (`send_power`). The energizing verbs call the two
-        halves themselves (host/session/powerverb.py energize_locked), so every read is made before their final Stop check (#242)."""
-        self.power_rules(action, leg)
-        self.send_power(action, leg)
+        halves themselves (host/session/powerverb.py energize_locked), so every read is made before their final Stop check (#242).
+        A release is asked again (`RELEASE_ASK_S` apart, for `patience` link s) while it is refused for a reason a moment lifts: the platform still
+        settling from a stop (the rules' `moving`, the G474's own at_rest check) or a leg's last read being old (~0.1 s). A refusal that names a
+        state (`not while off`) or any other rule is raised at once; the last refusal is raised when the patience is out."""
+        end = self.clock.now() + patience
+        while True:
+            try:
+                self.power_rules(action, leg)
+                return self.send_power(action, leg)
+            except ValueError as e:
+                if action != "release" or "not while" in str(e) or (isinstance(e, Refused) and e.code != "moving") or self.clock.now() >= end:
+                    raise
+                self.clock.sleep(RELEASE_ASK_S)
 
     def power_rules(self, action: str, leg: int | None = None) -> None:
         """The reads and the rule set (host/safety/powerrules.py) on the View the reads give (host/safety/powerview.py): Refused unless the rules
@@ -321,24 +344,6 @@ class Session:
     def power_step(self) -> bool:
         """One look at a session whose drives gave no read (`waiting`), by the Powerup companion: see host/served/realreprobe.py power_step."""
         return realreprobe.power_step(self)
-
-    def release_retry(self, tries: int = 6, wait: float = 0.2) -> bool:
-        """Hold at the setpoint, then release: a release is refused (ValueError) for ~0.1 s while a leg's last read is old, so it is asked
-        again `wait` link s apart, `tries` times (the last refusal is raised). `release: not while off` is success. True once they are off or faulted (10 s)."""
-        with self.runner.lock:
-            self.host.mode = Hold(self.host.setpoint)
-            self.mode = "idle"
-        for n in range(1, tries + 1):
-            try:
-                self.drive_power("release")
-                break
-            except ValueError as e:
-                if "not while off" in str(e):  # (the G474's word for: nothing to release)
-                    break
-                if n == tries:
-                    raise
-                self.clock.sleep(wait)
-        return self.wait(("off", "fault"), 10.0)
 
     def _attach(self, camera: str, fd: int | None) -> None:
         """The camera on the tick, once the link and the tick are up (its I/O may take seconds): attached under the lock."""

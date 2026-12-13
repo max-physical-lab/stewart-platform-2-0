@@ -1,4 +1,4 @@
-"""Session.open's readiness (host/session/ready.py) and Session.release_retry on the emulated G474 (host/emu/emulator.py, through the real link:
+"""Session.open's readiness (host/session/ready.py) and Session.drive_power's release retry on the emulated G474 (host/emu/emulator.py, through the real link:
 host/machine/realmachine.py over a pty). Link time runs at SCALE of wall time; every time below is link seconds. A test's own gate
 (`Late`) answers the status with legs not yet valid or the clock not fitted, as the real G474 does before its first host frames."""
 
@@ -11,7 +11,6 @@ import pytest
 from host.session import machsel
 from tests.emufix import powered
 from host.served import realsession
-from host.session.host import Hold
 from host.link.linkio import LinkError
 from host.served.realsession import Session
 
@@ -118,7 +117,7 @@ def cold():
 @pytest.fixture
 def refusing(cold, monkeypatch):
     """The machine refuses `refusals` releases; the host's rules pass (host/safety/powerrules.py would refuse a release while this cold
-    emulator is off, "not while off", before the machine is asked): what is tested is release_retry's loop over the machine's refusals."""
+    emulator is off, "not while off", before the machine is asked): what is tested is the release's retry over the machine's refusals."""
     from host.served import realsession
 
     monkeypatch.setattr(realsession.powerrules, "check", lambda *a, **k: None)
@@ -134,31 +133,62 @@ def refusing(cold, monkeypatch):
     cold.machine.power = real
 
 
-def test_release_retry_retries_a_refused_release_then_holds(cold, refusing):
+def test_a_release_is_asked_again_while_the_machine_refuses_it(cold, refusing):
     r = refusing(refusals=2)
-    assert cold.release_retry(tries=6, wait=0.2) is True  # off or fault after it
+    cold.drive_power("release")
     assert r.calls == ["release"] * 3  # two refusals, then accepted
-    assert isinstance(cold.host.mode, Hold) and cold.mode == "idle"
+    assert cold.mode == "idle"
 
 
-def test_release_retry_gives_up_after_tries(cold, refusing):
+def test_a_release_gives_up_when_the_patience_is_out(cold, refusing):
     r = refusing(refusals=99)
     with pytest.raises(ValueError, match="refused"):
-        cold.release_retry(tries=3, wait=0.2)
-    assert r.calls == ["release"] * 3
+        cold.drive_power("release", patience=0.5)
+    assert 2 <= len(r.calls) <= 4  # asked again 0.2 link s apart, then the last refusal is raised
 
 
-def test_release_retry_treats_not_while_off_as_done(cold, refusing):
+def test_a_release_refused_by_a_state_is_raised_at_once(cold, refusing):
     r = refusing(refusals=0)
-    real = r.m.power
 
     def off_refuses(action, *a):
-        if action == "release":
-            raise ValueError("release: not while off")
-        return real(action, *a)
+        r.calls.append(action)
+        raise ValueError("release: not while off")
 
-    r.m = type("M", (), {"power": staticmethod(off_refuses)})()
-    r.left = 0
-    r.power = lambda action, *a: off_refuses(action, *a)
-    cold.machine.power = r.power
-    assert cold.release_retry(tries=6, wait=0.2) is True  # no retries, no raise
+    cold.machine.power = off_refuses
+    with pytest.raises(ValueError, match="not while off"):
+        cold.drive_power("release")
+    assert r.calls == ["release"]  # nothing a moment lifts: no second ask
+
+
+def test_a_release_the_rules_refuse_while_the_platform_moves_is_asked_again(cold, refusing, monkeypatch):
+    from host.base.refused import Refused
+    from host.served import realsession
+
+    r = refusing(refusals=0)
+    told = []
+
+    def rules(action, v, c):
+        told.append(action)
+        if len(told) < 3:
+            raise Refused("release: the platform is moving", code="moving")
+
+    monkeypatch.setattr(realsession.powerrules, "check", rules)
+    cold.drive_power("release")
+    assert len(told) == 3 and r.calls == ["release"]
+
+
+def test_a_release_the_rules_refuse_for_another_reason_is_raised_at_once(cold, refusing, monkeypatch):
+    from host.base.refused import Refused
+    from host.served import realsession
+
+    r = refusing(refusals=0)
+    told = []
+
+    def rules(action, v, c):
+        told.append(action)
+        raise Refused("release: other", code="other")
+
+    monkeypatch.setattr(realsession.powerrules, "check", rules)
+    with pytest.raises(Refused):
+        cold.drive_power("release")
+    assert len(told) == 1 and r.calls == []

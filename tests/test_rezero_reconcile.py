@@ -91,7 +91,7 @@ def test_the_new_crc_with_wrong_reads_is_undone_on_the_g474(tmp_path):
     m = Fake(NEW.config().crc, Q_BAD)
     out = reconcile.reconcile(m, store, calib)
     assert m.origins == [{5: 4}]  # ORIGIN back to the whole turn the legs read before (the journal's floor0), not the file's turn
-    assert out == calib and m.calib.turns == (0, 1, -2, 3, 0, 4) and m.calib.zero == BASE.zero  # (the G474's turns; the file's zero)
+    assert out == m.calib and out.turns == (0, 1, -2, 3, 0, 4) and out.zero == BASE.zero  # (the one calibration: the G474's turns, the file's zero)
     on_disk = store.read()
     assert "pending" not in on_disk and on_disk["turns"] == list(BASE.turns) and on_disk["last_abort"]["rolled_back"] is True
 

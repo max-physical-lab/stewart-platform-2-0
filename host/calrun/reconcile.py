@@ -87,7 +87,7 @@ def reconcile(machine, store: CalStore, calib: Calib, log=None, wait: float = 1.
             machine.calib = replace(machine.calib, zero=calib.zero)  # (the turns the G474 holds stay: its CRC is then the machine's)
             store.abort(oid, RECONCILE, "legs do not read the wanted angle after ORIGIN: undone", rolled_back=True, origin=ro)
             _note(log, op=pend.get("op"), id=oid, branch="undone")
-            return calib
+            return machine.calib  # (the file's zero on the turns the G474 holds: the one calibration, the machine's)
     store.abort(oid, RECONCILE, "G474 reset: file authoritative", rolled_back=False, origin=ro)  # (another config: the file is the truth)
     _note(log, op=pend.get("op"), id=oid, branch="reset")
     return calib

@@ -299,3 +299,16 @@ def test_the_stub_has_what_the_rig_reads():
     for obj in (Machine(), AbsentMachine("no device"), real):
         assert [n for n in names if not hasattr(obj, n)] == [], type(obj).__name__
     assert hasattr(session(Machine()).runner, "failed")
+
+
+def test_zero_sources_are_one_table_and_each_machine_names_what_it_takes():
+    """#855: both machines' checks and their messages come from SOURCE_ON; the platform takes four, the crank rig three (skip, its own writer)."""
+    from host.calrun import calwrites
+
+    assert set(calwrites.ZERO_SOURCES) == set(calwrites.SOURCE_ON) and all(on and set(on) <= {"platform", "crank"} for on in calwrites.SOURCE_ON.values())
+    for machine, said in (("platform", "manual, landing, imu or slip"), ("crank", "manual, skip or landing")):
+        taken = [s for s in calwrites.ZERO_SOURCES if machine in calwrites.SOURCE_ON[s]]
+        for source in taken:
+            calwrites.source_ok({"source": source}, machine)
+        with pytest.raises(ValueError, match=said):
+            calwrites.source_ok({"source": "fold"}, machine)

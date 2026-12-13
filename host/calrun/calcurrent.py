@@ -65,7 +65,7 @@ def _checked(s, m, ma: list[float]) -> list[int]:
 def _publish(s, m, new: calmodel.Calib) -> None:
     """The one way a current reaches the machine, under the writer's lock: the session's calibration and the off G474's CONFIG (the supervision
     sends it at once: RealMachine.set_calib)."""
-    s.calib = m.calib = new
+    s.calib = new
     m.set_calib(new)
 
 
@@ -173,4 +173,4 @@ def _roll_back_current(s, m, lock, written: calmodel.Calib, base: calmodel.Calib
         ),
     )
     with lock:
-        s.calib = m.calib = calibio.adopt(written, doc, written.zero)
+        s.calib = calibio.adopt(written, doc, written.zero)
