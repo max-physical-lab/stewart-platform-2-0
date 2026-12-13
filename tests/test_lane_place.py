@@ -55,10 +55,16 @@ def test_without_jobdesk_the_job_runs_here(tmp_path):
 
 
 def test_a_jobdesk_that_fails_is_named_when_its_job_runs_here(tmp_path):
-    """A heavy job on this Mac because jobdesk broke is not the same as one jobdesk put here: only the first says so (#859)."""
+    """A heavy job on this machine because the placement failed is not the same as one jobdesk put here: only the first says so (#859). The
+    jobdesk is there and its queue takes the job: with none installed a Mac refuses (tools/lane.sh, exit 78) and only Linux runs it bare."""
     b = Box(tmp_path)
-    broken = b.run("-m", "0.5", "2", "true", SP2_JOBDESK=str(tmp_path / "nojobdesk"))
-    assert broken.returncode == 0 and "jobdesk place failed" in broken.stderr, broken.stderr
+    b.set_place("here")
+    placed = b.run("-m", "0.5", "2", "true")
+    assert placed.returncode == 0 and "jobdesk place failed" not in placed.stderr, placed.stderr
+    (tmp_path / "noplace").touch()
+    broken = b.run("-m", "0.5", "2", "true")
+    assert broken.returncode == 0 and "jobdesk place failed (no machine answered); running here" in broken.stderr, broken.stderr
+    assert jobdesk_calls(tmp_path)[-1].startswith("exec ")  # (in this machine's own queue, as any job here)
 
 
 def test_it_ships_only_what_the_other_mac_can_have(tmp_path):
