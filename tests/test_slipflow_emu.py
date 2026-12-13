@@ -137,3 +137,16 @@ def test_the_gyros_hops_name_two_legs_gravity_leaves_to_the_camera(tmp_path, mon
         assert re.search(r"legs \[1, 4\] by \[25\.\d, -15\.\d\]° fit, but more than 1 leg", str(e.value)), str(e.value)
     finally:
         s.close()
+
+
+def test_the_slip_probe_takes_the_drives_in_through_the_one_wait_the_whole_turn_probe_uses(tmp_path, monkeypatch):
+    """#833: both probes come on through `imuturn.driving` (the machine on AND the host's tick past it), not the machine's status alone."""
+    s, _ = slipped(tmp_path, monkeypatch, (2,), [20.0])
+    calls = []
+    real = T.driving
+    monkeypatch.setattr(T, "driving", lambda *a, **k: calls.append(1) or real(*a, **k))
+    try:
+        slipflow.truth(s, list(range(6)))
+    finally:
+        s.close()
+    assert calls
