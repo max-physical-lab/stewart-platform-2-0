@@ -1,5 +1,5 @@
 /* The host's commands on the USB link that are the chip's and not the core's: DFU! (into the ROM's bootloader), LOG! (the console's
- * history and the load statistics as text), and in the diagnosis envs TRC!, PRF!, HNG!, STV<n>!; then the bytes on to the core. */
+ * history and the load statistics as text), and in the diagnosis envs TRC!, PRF!, HNG!, STV<n>!, MPO!; then the bytes on to the core. */
 #include <math.h>
 #include <stdio.h>
 
@@ -20,8 +20,10 @@ static const char TRC_WORD[] = "TRC!\n";
 #endif
 #ifdef HAL_PROF
 /* the watchdog's drills (bench: env drg_st10_prof only, with the drives off): HNG! spins in the interrupt (the dog must reset the chip in ~50 ms),
- * STV<n>! starves the main loop n * 100 ms with the interrupts running (under BOARD_STARVE_MS no reset, over it a reset) */
+ * STV<n>! starves the main loop n * 100 ms with the interrupts running (under BOARD_STARVE_MS no reset, over it a reset);
+ * MPO! opens the motor supply's switch (PE4) without telling the core: the 24 V goes away as a mains cut does, the core goes on streaming into a bus nobody ACKs (#632) */
 static const char HNG_WORD[] = "HNG!\n";
+static const char MPO_WORD[] = "MPO!\n";
 volatile uint32_t starve_req_ms;
 #endif
 #ifdef HAL_PRF
@@ -88,9 +90,14 @@ static void stv_starve(const uint8_t *p, size_t i, size_t n) {
 }
 
 static void watch_prof(const uint8_t *p, size_t i, size_t n) {
-    static size_t hng;
+    static size_t hng, mpo;
     hng = p[i] == (uint8_t)HNG_WORD[hng] ? hng + 1 : (p[i] == (uint8_t)HNG_WORD[0] ? 1 : 0);
     if (hng == sizeof HNG_WORD - 1) for (;;) { }
+    mpo = p[i] == (uint8_t)MPO_WORD[mpo] ? mpo + 1 : (p[i] == (uint8_t)MPO_WORD[0] ? 1 : 0);
+    if (mpo == sizeof MPO_WORD - 1) {
+        mpo = 0;
+        hal_mpwr_set(NULL, false);
+    }
     hng_spin(p, i, n);
     stv_starve(p, i, n);
 }

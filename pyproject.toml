@@ -183,6 +183,7 @@ strict = [
     "space/__init__.py",
     "space/cores.py",
     "space/shard.py",
+    "tests/test_g474_drills.py",
     "tests/test_g474_halt.py",
     "tests/test_ladder_overrun.py",
     "tests/test_targetgap.py",

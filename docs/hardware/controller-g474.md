@@ -227,7 +227,7 @@ FDCAN1 不用 PB8/PB9：LQFP100 的 PB8 是 BOOT0（J3 跳線，排針沒引出�
 | 12 | 開機找原點（`0x35` mod 16384 ＋ CONFIG 圈數） | 逐腿手轉到已知曲柄角，開機後比對 STATUS 的 q 與 FK 的 home。**CONFIG 圈數這條路徑只驗了語意**（Python 模型沒有圈數，不是逐位元比對） |
 | 13 | 腿↔位址、符號、圈數（`host/cal/calib.py`） | 用 `host/cal/calib.py` 流程，逐腿小動，確認 q 的正方向與 CAD |
 | 14 | 讀取 100 Hz ＋ F5 的匯流排負載 | 分析儀量匯流排忙碌度，對 §3 的預算 |
-| 15 | 看門狗與主迴圈 | `LOG!` 的 `iwdg pr=3 rlr=50`（HAL 寫的預除頻曾沒生效、讀回 6＝/256＝400 ms 的狗：`watchdog_init` 現在讀回驗證）；環境 `drg_st10_prof` 的演練字：`HNG<n>!` 讓 ISR 忙 n×10 ms（40 ms 活、60 ms 重啟）、`STV<n>!` 讓主迴圈被擠 n×100 ms（400 ms 活、500 ms 重啟）；除錯暫停時 `__HAL_DBGMCU_FREEZE_IWDG` 有效 |
+| 15 | 看門狗與主迴圈 | `LOG!` 的 `iwdg pr=3 rlr=50`（HAL 寫的預除頻曾沒生效、讀回 6＝/256＝400 ms 的狗：`watchdog_init` 現在讀回驗證）；環境 `drg_st10_prof` 的演練字：`HNG<n>!` 讓 ISR 忙 n×10 ms（40 ms 活、60 ms 重啟）、`STV<n>!` 讓主迴圈被擠 n×100 ms（400 ms 活、500 ms 重啟）、`MPO!` 不告訴核心就打開馬達電源開關 PE4（等於外部切 24 V：核心照常往沒人 ACK 的匯流排送，#632）；環境 `drg_st10_prof_ungated`＝同一映像加 `-DHAL_ERRCB_UNGATED=1`（協定錯誤回呼回到 12-12 事件時的樣子：每次一行主控台加 snprintf，無 100 ms 閘），與 `drg_st10_prof` 只差這一處，是 #632 的 A／B 對照（`tests/test_g474_drills.py` 守住這些字只在測試環境）；除錯暫停時 `__HAL_DBGMCU_FREEZE_IWDG` 有效 |
 | 16 | CAN 幀長（HAL 的 `DataLength` 是原始 DLC 碼 0–8，`hal_can.c` 有 `_Static_assert`；主機端只驗過語法） | 分析儀量一顆 8 位元組的 F5 與一顆 2 位元組的 `0x3A`；回覆全被核心收下（`bad_crc` 為 0，`stray` 為 0） |
 | 17 | TX FIFO 深度 3 vs 控制幀突發（Enable 每條 bus 6 幀） | 分析儀看 F3 1→（50 ms）→0x92→F5 的順序；`S` 行 `tx_failed` 非零時，控制幀仍全數送出（核心佇列），F5 少一個 tick 無妨 |
 | 18 | bus-off 時 FIFO 裡的控制幀 | 短接 CANH-CANL 時下 Stop：恢復後 F7 送出、STATUS 的 `stop: F7 not yet on the wire` 消失；FIFO 裡的 0x92 遺失 ⇒ fault |

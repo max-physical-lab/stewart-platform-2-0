@@ -112,7 +112,12 @@ void HAL_FDCAN_ErrorCallback(FDCAN_HandleTypeDef *h) {
     h->ErrorCode = HAL_FDCAN_ERROR_NONE;
     if (code & HAL_FDCAN_ERROR_PROTOCOL_ARBT) b->arb_lost++;
     if (code & FDCAN_IR_PED) b->proto_errs++;
+#ifdef HAL_ERRCB_UNGATED /* drg_st10_prof_ungated, the A arm of the #632 test: a line (and the trace) for every event, as the image that restarted on 12-12 did */
+    (void)said;
+    if (!(code & (HAL_FDCAN_ERROR_PROTOCOL_ARBT | FDCAN_IR_PED))) return;
+#else
     if (!(code & (HAL_FDCAN_ERROR_PROTOCOL_ARBT | FDCAN_IR_PED)) || !fw_gate_pass(&said[k], hal_ticks(), BOARD_TICK_HZ / 10U)) return;
+#endif
 #ifdef HAL_TRACE
     {
         FDCAN_ErrorCountersTypeDef ec;
