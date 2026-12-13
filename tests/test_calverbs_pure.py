@@ -94,7 +94,7 @@ def test_a_read_answers_the_page_with_its_id_and_ok(cal_file):
     msg = {"type": "cal", "action": "status", "id": "abc"}
     handler = verbs.handler_for(realcmd.REAL_HANDLERS, msg)
     assert handler is not None
-    handler(live_in("off", out), 7, msg)
+    handler(live_in("off", out, calibio.load(cal_file)), 7, msg)  # (status reads the calibration the session holds)
     assert out[0]["type"] == "cal" and out[0]["ok"] is True and out[0]["id"] == "abc" and out[0]["to"] == 7
     assert out[0]["data"]["rev"] == 1
 

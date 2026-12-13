@@ -44,6 +44,8 @@ def harvest(tmp: Path, out: str = "", rc: int = 0, linked: bool = False):
         (lane / "cad/out").symlink_to(src / "cad/out")
     (dep / "web").mkdir(parents=True)
     (dep / "cad").mkdir()
+    (dep / "tools").mkdir()
+    (dep / "tools/assets-pull.sh").write_text("exit 0\n")  # (deploy/ops.json repair_cmd runs it first; the verdict is the stubbed judge's)
     uv = f"case \"$*\" in *assetsfresh*) echo '{out}' >&2; exit {rc};; esac\nexit 0"
     env = {**shims(tmp, uv=uv), "SP2_STATE_DIR": str(tmp / "s"), "SP2_DEPLOY_DIR": str(tmp / "deploy")}
     return subprocess.run(["sh", str(DEPLOY / "harvest-assets.sh"), str(lane), "abcdef123456"], env=env, capture_output=True, text=True, timeout=30), dep

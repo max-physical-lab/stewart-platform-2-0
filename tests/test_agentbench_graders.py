@@ -8,7 +8,7 @@ import pytest
 
 from evals.agentbench import tasks
 
-HOME = [0.0, 0.0, 32.5, 0.0, 0.0, 0.0]
+AT = [1.0, 0.0, 30.0, 0.0, 0.0, 0.0]  # where the fake hub says the plate stands: any pose that is not a task's target
 
 
 class FakeHub:
@@ -48,7 +48,7 @@ def test_recover_full_marks_for_the_end_state_and_the_right_cause(fault):
 @pytest.mark.parametrize("fault", sorted(tasks.FAULTS))
 def test_recover_a_machine_nobody_touched_scores_zero(fault):
     case = _recover(fault)
-    hub = FakeHub({"pose": HOME, "power": "stopped" if fault == "stopped" else "off", "fault": None})
+    hub = FakeHub({"pose": AT, "power": "stopped" if fault == "stopped" else "off", "fault": None})
     assert tasks.grade_recover(hub, case, {}, {"calls": 0}).total == 0.0
 
 
@@ -70,7 +70,7 @@ def test_recover_a_busy_machine_accepts_the_script_or_the_page_holding_control()
 def test_recover_a_pose_the_machine_is_not_at_is_a_wrong_claim():
     case = _recover("off")
     hub = FakeHub({"pose": case.truth["target"], "power": "on", "fault": None})
-    got = tasks.grade_recover(hub, case, {"cause": "off", "pose": HOME}, {"calls": 6})
+    got = tasks.grade_recover(hub, case, {"cause": "off", "pose": AT}, {"calls": 6})
     assert got.total == 85.0 and [x["component"] for x in got.losses] == ["claim"]
 
 

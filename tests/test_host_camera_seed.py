@@ -185,7 +185,9 @@ def _live(s, monkeypatch):
 
 
 def _host_lost(camera_pose=None, lost=True):
-    h = SimpleNamespace(mode=None, setpoint=ZERO.copy(), lost="the crank angles have no platform pose" if lost else None, camera=CameraPose(), t=1.0)
+    h = SimpleNamespace(
+        mode=None, setpoint=ZERO.copy(), lost="the crank angles have no platform pose" if lost else None, camera=CameraPose(), t=1.0, power="on"
+    )
     if camera_pose is not None:
         h.camera.set(camera_pose, 1.0)
     return h

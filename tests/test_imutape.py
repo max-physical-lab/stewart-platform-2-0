@@ -11,6 +11,7 @@ import numpy as np
 
 from host.emu import espwire as E
 from host.emu import imusim as S
+from host.machine import realesp
 from host.machine.realesp import Heard
 from host.served import realrecord
 from host.sense import imumount as IM
@@ -73,6 +74,8 @@ def test_a_sim_tape_carries_the_emulated_esps_imu_and_reads_back_at_the_ranges_i
     board = SimpleNamespace(world=SimpleNamespace(p=p))
     wire = E.EspWire(board, axes=np.eye(3), lever=np.array([10.0, 0.0, 5.0]))
     wire.rate_line(200)
+    # (the recording starts the ESP's stream: tests/test_imu_stream.py tests that)
+    monkeypatch.setattr(realesp, "send", lambda link, text, wait=0.0: {"lines": []})
     heard = Heard(_Meter())
     machine = SimpleNamespace(msg=None, link=SimpleNamespace(on_aux=heard, clock=SimpleNamespace(now=lambda: 0.0)), has_firmware=False, health=lambda: [])
     rec = realrecord.ServedRecording("sim-imu", "sim", {"kind": "script", "machine": "emu"})

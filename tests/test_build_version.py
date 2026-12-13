@@ -34,7 +34,9 @@ from twin.buildterms import VERSION, build_terms
 # 12-13: VERSION 5, the rig JSON drops platform.home (#696 step 2): the emitter writes zero_placement alone, so assets at 4 (both keys) are stale.
 # 12-13: VERSION kept (#839): source/kept.py's _lock is now lock (#827), space/limits.py reads the zero placement through core.rig:
 # the built model is unchanged.
-PIN = (5, "c8ddb4439b2689a0")  # (VERSION 5: the rig JSON's shape changed; the rebuild is the deploy's prepare)
+# 12-13: VERSION kept (#850): c81e0c285 deleted functions only tests called from the closure (twin/decomp.py, kin/tilt.py, ...); the built
+# model is unchanged.
+PIN = (5, "5a9416af7072fad4")  # (VERSION 5: the rig JSON's shape changed; the rebuild is the deploy's prepare)
 
 
 def test_the_build_is_versioned_with_the_code_it_runs():

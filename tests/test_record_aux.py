@@ -7,6 +7,7 @@ from typing import Any, cast
 
 import numpy as np
 
+from host.machine import realesp
 from host.machine.realesp import Heard
 from host.served import realrecord
 from host.tapes import lineio, tape
@@ -37,6 +38,8 @@ def _recording(monkeypatch, tmp_path):
     monkeypatch.setattr(tape, "calibration_identity", lambda: {"calibration_sha": "cafe"})
     heard = Heard(_Meter())
     host = _host()
+    # (the recording starts the ESP's stream: tests/test_imu_stream.py tests that)
+    monkeypatch.setattr(realesp, "send", lambda link, text, wait=0.0: {"lines": []})
     machine = SimpleNamespace(msg=None, link=SimpleNamespace(on_aux=heard, clock=SimpleNamespace(now=lambda: 0.0)), has_firmware=False, health=lambda: [])
     return heard, host, machine, realrecord.ServedRecording("aux1", "aux test", {"kind": "script", "machine": "real"})
 

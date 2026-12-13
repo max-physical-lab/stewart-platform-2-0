@@ -16,6 +16,7 @@ from plant import model as pm
 from plant.ballworld import lowest
 from plant.sensor import Sensor
 from plant.sightline import Sightline
+from space.scene import home_pose
 
 
 def _full(inputs: dict) -> mjb.Compiled:
@@ -88,7 +89,7 @@ def test_the_camera_sees_no_ball_the_meshes_hide(plants):
     ref, sight, rng = Sensor(full).sight, Sensor(plant).sight, np.random.default_rng(3)
     ik = CrankIK(plant.rig)
     seen = hidden = shown_wrongly = hidden_wrongly = 0
-    poses = [np.array([0, 0, 32.5, 0, 0, 0.0]), *rng.uniform([-18, -18, 12, -10, -10, -12], [18, 18, 52, 10, 10, 12], (7, 6))]
+    poses = [home_pose(), *rng.uniform([-18, -18, 12, -10, -10, -12], [18, 18, 52, 10, 10, 12], (7, 6))]
     for pose in poses:  # the plant drives there (the legs assembled, as the camera meets them); the full model takes its qpos
         plant.f5(ik.solve(pose) * plant.ratio, 600, 0)
         plant.advance(plant.t + 1.2)
