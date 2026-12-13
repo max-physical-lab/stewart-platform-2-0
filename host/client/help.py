@@ -59,11 +59,12 @@ def _parameter(p: dict) -> str:
 
 def generators_help() -> str:
     """Every generator and its parameters with their limits and defaults, from the one catalogue (host/routines/generators)."""
-    from host.routines.generators import catalogue  # lazy: scipy, ~2 s, only when this help is asked
+    from host.routines.generators import NOTES, catalogue  # lazy: scipy, ~2 s, only when this help is asked
 
-    lines = ["generators (GEN), each parameter as key=default [what it takes]:"]
+    lines = ["generators (GEN), each parameter as key=default [what it takes]; poses and amplitudes are offsets from home:"]
     for g in catalogue():
-        lines += [f"  {g['name']}: {g['doc']}", *(f"    {_parameter(p)}" for p in g["params"])]
+        note = NOTES.get(g["name"])
+        lines += [f"  {g['name']}: {g['doc']}", *([f"    {note}"] if note else []), *(f"    {_parameter(p)}" for p in g["params"])]
     return "\n".join(lines)
 
 

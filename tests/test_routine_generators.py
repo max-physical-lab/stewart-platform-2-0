@@ -6,6 +6,7 @@ import json
 import numpy as np
 import pytest
 
+from host.client.help import generators_help
 from host.routines import compile as C
 from host.routines import generators
 from host.routines.model import RoutineError
@@ -231,3 +232,9 @@ def test_the_compile_verb_names_every_generator_to_a_cold_agent():
 
     row = next(v for v in verbs.rows() if (v.type, v.action) == ("routines", "compile"))
     assert all(name in row.summary for name in generators.GENERATORS), (sorted(generators.GENERATORS), row.summary)
+
+
+def test_the_compile_help_says_the_frame_of_a_pose_and_how_one_run_sizes_every_move():
+    """A cold agent wrote an absolute z and lost a recorded run, and spent three runs finding a tour's move times."""
+    said = generators_help()
+    assert "offsets from home" in said and "not the absolute pose `move --target` takes" in said and "in proportion" in said

@@ -18,6 +18,7 @@ from host.routines import schema
 from host.routines.generators import brown, excite, sweep, waypoints, wave
 
 GENERATORS = {g.NAME: g for g in (sweep, waypoints, brown, wave, excite)}
+NOTES = {waypoints.NAME: waypoints.NOTE}  # what `routines compile --help` says beside a generator's line (the pages' catalogue does not carry it)
 
 
 def catalogue() -> list[dict]:

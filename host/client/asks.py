@@ -91,7 +91,7 @@ COMPILE_SHOWN = ("id", "duration", "peak", "check", "conditions")  # what an age
 
 
 def compiled_brief(got: dict) -> dict:
-    note = "`routines save NAME --compiled <id>` keeps it (check.bad null: it may run); `--full` prints the rest"
+    note = "`routines save NAME --compiled <id>` keeps it (check.bad null: it may run); `peak` is an offset from home; `--full` prints the rest"
     return {**{k: got[k] for k in COMPILE_SHOWN if k in got}, "omitted": sorted(set(got) - set(COMPILE_SHOWN)), "note": note}
 
 

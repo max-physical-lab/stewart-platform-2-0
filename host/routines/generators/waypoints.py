@@ -10,6 +10,11 @@ from host.session.posehold import MIN_MOVE, waypoints
 
 NAME, VERSION = "waypoints", 1
 DOC = "Poses in order from home: a smooth move to each, then a dwell"
+NOTE = (  # (the command line's alone, `routines compile --help`: what it takes to size a tour without spending a run per guess)
+    "x y z are offsets from home (z 0 = home height), not the absolute pose `move --target` takes. The plate lags its setpoint: a run's worst tracking "
+    "error goes about in proportion to a move's peak speed (1.875 x distance / move), so one recorded run sizes every move "
+    "(new move = move x track_mm.max / the error wanted)"
+)
 _POSE = tuple(
     Param(a, "num", 0.0, "mm" if i < 3 else "deg", -1000.0 if i < 3 else -180.0, 1000.0 if i < 3 else 180.0, f"{a} of the pose") for i, a in enumerate(AXES)
 )
