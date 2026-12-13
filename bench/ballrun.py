@@ -377,8 +377,10 @@ def _steps(t: np.ndarray, xy: np.ndarray, marks: list[tuple[float, float, float]
     """host/base/tracking.py step_score of the run, each step with when (s into it) something outside first pushed the ball."""
     ok = np.isfinite(xy[:, 0])
     steps = tracking.step_score(t[ok], xy[ok], marks)
+    moves = np.array([m[0] for m in marks]) - t[0]
     for step in steps["each"]:  # (step_score's clock starts at the first sighting, this report's at the first frame)
-        step["t_s"] = round(step["t_s"] + float(t[ok][0] - t[0]), 2)
+        # the move's own time: a rounded one can put the next target's first frame into this step
+        step["t_s"] = float(moves[np.abs(moves - step["t_s"] - float(t[ok][0] - t[0])).argmin()])
     ends = [*(s["t_s"] for s in steps["each"][1:]), float(t[ok][-1] - t[0])]
     for step, end in zip(steps["each"], ends, strict=False):
         hit = kicks[(kicks >= step["t_s"]) & (kicks < end)]
