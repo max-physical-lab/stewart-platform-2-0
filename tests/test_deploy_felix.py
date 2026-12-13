@@ -212,14 +212,15 @@ def test_a_refused_harvest_stops_the_prepare_and_says_so(tmp_path, svc):
     assert last["phase"] == "prepare_refused" and last["gate"]["code"] == "harvest_refused"
 
 
-def test_build_assets_runs_the_build_in_the_prepare_and_switches_nothing(tmp_path):
-    """prepare --build-assets: npm run assets in the staged checkout under the lane, in the foreground (the job manager backgrounds it), logged as building."""
-    r, deploys, sha12 = felix_deploy(tmp_path, answers=True, prepare_args=("--build-assets",), only_prepare=True)
+def test_build_assets_builds_outside_the_prepare_and_switches_nothing(tmp_path):
+    """#830: npm run assets runs in a worktree of its own under no deploy lock, before the prepare; the prepare itself builds nothing."""
+    r, deploys, sha12 = felix_deploy(tmp_path, answers=True, fresh_rc=1, prepare_args=("--build-assets",), only_prepare=True)
     assert r.returncode == 0 and "prepared" in r.stdout, r.stdout + r.stderr
     assert not (deploys / "sim").exists() and "kickstart" not in (tmp_path / "calls").read_text()
     assert "npm run assets" in (tmp_path / "calls").read_text()
-    assert [x["phase"] for x in log_lines(tmp_path)] == ["preparing", "building", "prepared"]
-    assert (tmp_path / "state/logs" / f"assets-{sha12}.log").exists()
+    assert [x["phase"] for x in log_lines(tmp_path)] == ["preparing", "prepared"]  # no `building` phase inside the locked prepare
+    assert not (deploys / f"sp2-{sha12}" / "built.marker").exists() and (tmp_path / "state/logs" / f"assets-{sha12}.log").exists()
+    assert not (tmp_path / ".cache/sp2-build" / sha12).exists()  # the build worktree goes once the set is kept
 
 
 def test_an_asset_build_in_a_job_too_small_for_its_processes_is_refused_before_it_starts(tmp_path):

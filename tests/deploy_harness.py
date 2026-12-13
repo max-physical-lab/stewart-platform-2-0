@@ -126,6 +126,7 @@ def felix_deploy(
     uv = (
         f'case "$1" in sync) {stray}; mkdir -p "$UV_PROJECT_ENVIRONMENT/bin"; : > "$UV_PROJECT_ENVIRONMENT/bin/python"; chmod +x "$UV_PROJECT_ENVIRONMENT/bin/python"; exit 0;; esac\n'
         f"case \"$*\" in *assetsfresh*--repair*) echo '{repair_msg}' >&2; exit {repair_rc};; esac\n"
+        'case "$*" in *assetsfresh*) [ ! -f built.marker ] || exit 0;; esac\n'  # a tree the build ran in judges fresh
         f"case \"$*\" in *assetsfresh*) echo '{fresh_msg}' >&2; exit {fresh_rc};; esac\n"
         'case "$*" in *" -c "*) exit 0;; esac\n'
         f'case "$*" in *--check*) echo "rig=$SP2_RIG machine=$SP2_MACHINE camera=$SP2_CAMERA state=$SP2_STATE_DIR" > {tmp}/check-env; echo \'{{"ok": true}}\'; exit 0;; esac\n'
@@ -147,7 +148,7 @@ def felix_deploy(
         'echo "{\\"sha\\": \\"$s\\"}"'
     )
     env = {
-        **shims(tmp, uv=uv, launchctl=lc, curl=curl, npm="exit 0", **({"lsof": f"echo {camd_pid}"} if camd_pid else {})),
+        **shims(tmp, uv=uv, launchctl=lc, curl=curl, npm="touch built.marker", **({"lsof": f"echo {camd_pid}"} if camd_pid else {})),
         "HOME": str(tmp),
         "SP2_STATE_DIR": str(tmp / "state"),
         "SP2_DEPLOY_DIR": str(deploys),

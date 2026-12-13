@@ -1,0 +1,51 @@
+#!/bin/sh
+# deploy/build-assets.sh <sha|main>: a commit's built products into this Mac's product cache (source/publish.py keep_set), holding no deploy
+# lock, so a build of hours refuses no other deploy (#830). `deploy-felix.sh --build-assets` runs this first; the locked prepare then takes the
+# kept set in seconds (deploy/ops.json assets.repair_cmd). It builds in a worktree of its own (~/.cache/sp2-build/<sha12>, removed once the
+# set is kept, left for a look when the build fails); a set this Mac already holds for the commit is not built again.
+#   sh deploy/build-assets.sh --resolve <sha|main>   prints the commit's full sha (main: origin/main, fetched), so build and prepare agree
+# Exit: 0 kept | 1 a step failed | 4 built and still not fresh | 64 usage | 75 this commit is being built.
+set -u
+here=$(cd "$(dirname "$0")" && pwd)
+. "$here/../tools/plat.sh" || exit 78
+say() { echo "build-assets: $*" >&2; }
+resolve=0
+[ "${1:-}" != --resolve ] || { resolve=1; shift; }
+ref=${1:-}
+[ -n "$ref" ] || { say "usage: sh deploy/build-assets.sh [--resolve] <sha|main>"; exit 64; }
+repo=$(hwc_env REPO "$HOME/$(ops_get .checkout_rel)")
+git -C "$repo" fetch -q origin || { say "git fetch failed"; exit 1; }
+[ "$ref" != main ] || ref=origin/main
+sha=$(git -C "$repo" rev-parse --verify -q "$ref^{commit}") || { say "no commit $ref"; exit 64; }
+[ "$resolve" = 0 ] || { echo "$sha"; exit 0; }
+sha12=$(printf '%s' "$sha" | cut -c1-12)
+state=$(ops_state)
+mkdir -p "$state/run" "$state/logs"
+if [ -z "${SP2_BUILD_LOCKED:-}" ]; then  # one build of a commit at a time
+  SP2_BUILD_LOCKED=1 exec $(plat_lockf_cmd "$HWC_OPS_SH") -k -t 0 "$state/run/build-$sha12.lock" sh "$0" "$sha"
+fi
+dir=$(hwc_env BUILD_DIR "$HOME/.cache/sp2-build")/$sha12
+git -C "$repo" worktree remove --force "$dir" >/dev/null 2>&1
+rm -rf "$dir"
+git -C "$repo" worktree prune
+mkdir -p "${dir%/*}" && git -C "$repo" worktree add -q --detach "$dir" "$sha" && cd "$dir" || { say "could not make the build worktree $dir"; exit 1; }
+venv=$(sh tools/felix-venv.sh ensure "$HOME/.cache/sp2-venv") || { say "the environment for this uv.lock is not ready"; exit 1; }
+export UV_PROJECT_ENVIRONMENT="$venv" UV_FROZEN=1 UV_NO_SYNC=1
+judge() {  # 0 fresh, 1 stale; a judge that gave no verdict ends the run: a crash is not a stale product (#827)
+  said=$(uv run python -m source.assetsfresh 2>&1); rc=$?
+  case $rc in 0 | 1) return "$rc" ;; esac
+  say "the freshness judge gave no verdict (status $rc): $said"
+  exit 1
+}
+sh tools/assets-pull.sh local; [ $? -ne 73 ] || { say "a kept copy was not judged (see above)"; exit 1; }
+if ! judge; then
+  cmd=$(jq -r '.assets.build_cmd // empty' deploy/ops.json)
+  [ -n "$cmd" ] || { say "deploy/ops.json has no assets.build_cmd"; exit 64; }
+  log=$state/logs/assets-$sha12.log
+  say "building: $cmd (log: $log)"
+  sh -c "$cmd" >"$log" 2>&1 </dev/null || { say "the build failed (the worktree stays at $dir): tail of $log:"; tail -n 20 "$log" >&2; exit 1; }
+  judge || { say "built, and still not fresh: $said"; exit 4; }
+fi
+uv run python -m source.publish --require-set || { say "the set was not kept (the worktree stays at $dir)"; exit 1; }
+cd "$repo" && git worktree remove --force "$dir"
+say "the set of $sha12 is in the product cache"

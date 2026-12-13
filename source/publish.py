@@ -143,10 +143,13 @@ def keep_set(assets: Path | None = None, root: Path | None = None, refusals: Cal
         return f"publish: set not kept ({type(e).__name__}: {e})"
 
 
-def main() -> int:
+def main(argv: list[str] | None = None) -> int:
+    """`--require-set` (deploy/build-assets.sh): exit 1 when the whole set was not kept; else a publish never fails its caller."""
+    argv = sys.argv[1:] if argv is None else argv
     print(delivery(), file=sys.stderr)
-    print(keep_set(), file=sys.stderr)
-    return 0
+    said = keep_set()
+    print(said, file=sys.stderr)
+    return 1 if "--require-set" in argv and not said.startswith("publish: set kept") else 0
 
 
 if __name__ == "__main__":
