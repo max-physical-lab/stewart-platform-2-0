@@ -66,8 +66,12 @@
 #define BOARD_FAN_CLK_ENABLE() __HAL_RCC_GPIOC_CLK_ENABLE()
 
 /* ---- the lamp beside the camera, looking up at the plate (firmware/g474/src/hal_pwm.c; wired by the user 2026-12-13): PE3 -> a MOSFET gate (gate high = lit) ----
- * PE3 is TIM20_CH2 on AF6 (ST STM32_open_pin_data, the STM32G474V pinout and the G47x GPIO modes). The frequency is a first choice: a module of the
- * fan's kind switches slowly, and a camera exposure of some ms should span whole periods; the camera's brightness against the duty decides */
+ * PE3 is TIM20_CH2 on AF6 (DS12288 Rev 6 Table 13, row PE3: AF2 TIM3_CH2, AF6 TIM20_CH2; TIM3 is the FDCAN timestamp counter, so not AF2). The frequency is a first choice:
+ * a camera exposure e that is not a whole number of PWM periods sees the lamp's brightness off by up to min(d, 1-d)/(f*e) (rolling-shutter rows each integrate their own e:
+ * moving bands), so f*e must be large: at 2 kHz an exposure of 2 ms is 4 periods (<= 12 % at d = 0.5, 0 when whole), 0.5 ms is 1 period (bands). Measured 2026-12-13 on camd's
+ * recording lamp-1797112524 (90 fps, auto exposure, one steady middle level): frame mean 109.6 +- 0.03 gray, each row's temporal std 0.12 gray (the sensor's noise): no bands there.
+ * One level is not a proof: `uv run python -m ident.lampcurve sweep` measures every level's banding (the `flicker` flag says to raise this); the next step up is 25 kHz (the fan's, same
+ * gate type, TIM20 at PSC 0 gives 6800 steps), at the cost of the gate's switching losses and edges */
 #define BOARD_LIGHT_PORT GPIOE
 #define BOARD_LIGHT_PIN GPIO_PIN_3
 #define BOARD_LIGHT_AF GPIO_AF6_TIM20
