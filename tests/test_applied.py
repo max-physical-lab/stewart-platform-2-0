@@ -138,10 +138,21 @@ def test_module_imports_without_mujoco():
 
 
 def test_a_flat_calibration_applies_nothing(tmp_path):
-    """A flat file (legmap, sign, zero: host/cal/calib.py's; no bring-up steps, no `kind`) applies nothing: the real hub starts on it."""
+    """A flat file (legmap, sign, zero: host/cal/calib.py's; no bring-up steps, no `kind`) applies nothing (an all-zero `zero` is none): the real hub starts on it."""
     p = tmp_path / "calibration.json"
     p.write_text(json.dumps({"version": 1, "legmap": [1, 2, 3, 4, 5, 6], "sign": [1] * 6, "turns": [0] * 6, "zero": [0.0] * 6}))
     assert Applied.load(p) == Applied()
+
+
+def test_a_flat_calibration_applies_the_zero_the_real_hub_trims_by(tmp_path):
+    """REAL's zero is the vision zero's record in the hubs' flat store (no bring-up steps): Applied.zero is that, and the placeholder is gone."""
+    p = tmp_path / "calibration.json"
+    z = [0.01, -0.02, 0.0, 0.003, 0.0, -0.1]
+    p.write_text(json.dumps({"version": 1, "legmap": [1, 2, 3, 4, 5, 6], "sign": [1] * 6, "turns": [0] * 6, "zero": z}))
+    ap = Applied.load(p)
+    assert ap.zero is not None and np.allclose(ap.zero, z) and "encoder zero error" not in ap.placeholders()
+    p.write_text(json.dumps({"version": 1, "zero": [0.0, "x"]}))  # not a zero (a short or non-numeric list): nothing applied
+    assert Applied.load(p).zero is None
 
 
 def test_a_flat_calibration_applies_its_boards_camera_and_lens(tmp_path, rig_json):

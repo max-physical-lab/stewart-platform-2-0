@@ -97,14 +97,23 @@ class Applied:
 
     @classmethod
     def _flat(cls, doc: dict) -> Applied:
-        """A flat store: its identification, and its camera: the board's model with its lens, the camera the vision judge reads the same
+        """A flat store: its zero, its identification, and its camera: the board's model with its lens, the camera the vision judge reads the same
         store with (host/calrun/skipwatch.py Model.from_store). Without it Balance read the ball with the CAD's camera, 240 deg off about
         its axis on REAL (2026-12-12)."""
         model = (doc.get("board") or {}).get("model")
         lens = doc.get("lens")
         ok = isinstance(model, dict) and isinstance(lens, dict) and not model.get("stale") and not model.get("twin_suspect")
         lat = latency_of(doc)  # (the camera's latency, the lamp's or the vision's; else the frames are stamped at their arrival)
-        return cls(geom=_geom_of(doc), model=model if ok else None, lens=lens if ok else None, tau=None if lat is None else lat[0])
+        z = _zero_of(doc)  # (the encoders' zero: the vision zero's record, host/camera/visionzero.py, which REAL trims by)
+        has_zero = z is not None and bool(z.any())
+        return cls(
+            zero=z if has_zero else None,
+            geom=_geom_of(doc),
+            model=model if ok else None,
+            lens=lens if ok else None,
+            tau=None if lat is None else lat[0],
+            done=("zero",) if has_zero else (),
+        )
 
     @classmethod
     def _from(cls, f) -> Applied:
@@ -217,6 +226,15 @@ class Applied:
             f"legs                   {_legs_text(self.geom)}",
         ]
         return "\n".join(rows)
+
+
+def _zero_of(doc: dict) -> np.ndarray | None:
+    """The store's `zero` (crank rad, six finite numbers), or None when it is not that."""
+    try:
+        z = np.asarray(doc.get("zero", ()), float)
+    except (TypeError, ValueError):
+        return None
+    return z if z.shape == (6,) and bool(np.isfinite(z).all()) else None
 
 
 def _geom_of(doc: dict) -> dict | None:
