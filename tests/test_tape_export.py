@@ -430,3 +430,13 @@ def test_a_recording_keeps_the_legs_its_host_drives():
     rec.attach(host, cast(Any, SimpleNamespace(msg=None, link=None)))
     rec.detach()
     assert rec.meta["legs_geom"] == {geomread.MECH: mech}
+
+
+def test_a_manifest_carries_a_balance_trials_ball_score_for_the_listing(tmp_path):
+    """`runs list --brief` says a trial's verdict from the catalogue, without opening its document."""
+    tape_path, doc_path = tmp_path / "b.mcap", tmp_path / "b.json"
+    tape_path.write_bytes(b"t")
+    for meta, want in (({"ball": {"score": {"held_s": 9.0}, "off": [[0, 1, 2]]}}, {"held_s": 9.0}), ({}, None)):
+        doc = {"name": "b", "t": [0.0, 1.0], "meta": meta}
+        doc_path.write_text(json.dumps(doc))
+        assert json.loads(runbundle.write_manifest(tape_path, doc_path, doc, None).read_text())["ball"] == want

@@ -56,6 +56,19 @@ def attach_recording(c: Client, out: dict, rec: str | None, timeout: float) -> d
     return got
 
 
+def plate_brief(recorded: dict) -> dict:
+    """A trial's recording as its reply says it: the name to read it back by and the plate's two numbers. The verdict of a trial is its ball's
+    (`score`), and 1.5 KB of read ages behind it pushed it out of a reader's view; `runs get NAME` keeps all of them."""
+    if not (score := recorded.get("tracking")):
+        return recorded
+    brief = {k: score[k] for k in ("track_mm", "track_deg") if k in score}
+    if line := counts_line(score):
+        brief["counts"] = line
+    if mark := stale_reads(score):
+        brief["warning"] = mark
+    return {**recorded, "tracking": brief}
+
+
 def run_script(c: Client, msg: dict, timeout: float) -> dict:
     """Start the script and print its state until it ends; a recorded one (a routine always is) is waited for until its file is written, and its name
     printed (`recorded.name`, the stamped one when `--record` gave none): the run is then read back exactly (`runs get NAME`)."""
@@ -155,7 +168,8 @@ def run_trial(c: Client, msg: dict, timeout: float, disturb: float | None = None
     c.let_go()
     trial = dict(c.trials[mark])
     out: dict = {"trial": trial, "score": trial.pop("score", None)}
-    attach_recording(c, out, rec, timeout)  # (the verdict is in `trial` already: a recording that never comes does not take it away)
+    if recorded := attach_recording(c, out, rec, timeout):  # (the verdict is in `trial` already: a recording that never comes does not take it away)
+        out["recorded"] = plate_brief(recorded)
     if not trial["ok"]:
         bad = "; ".join(f"{k['name']} {k['value']} (needs {k['limit']})" for k in trial["checks"] if not k["ok"])
         raise Fail("failed", f"the trial did not pass: {bad or 'no check says why'}", result=out)

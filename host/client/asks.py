@@ -113,6 +113,8 @@ def _run_line(r: dict) -> dict:
         out["track_mm"] = {k: mm[k] for k in ("max", "rms") if k in mm}
     if line := counts_line(score):
         out["counts"] = line
+    if ball := r.get("ball"):
+        out["ball"] = {k: ball[k] for k in ("held_s", "final_mm", "reach_s", "tol", "measured", "why") if k in ball}
     return out
 
 

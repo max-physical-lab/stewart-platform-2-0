@@ -6,7 +6,7 @@ from typing import Any, cast
 import pytest
 
 from host.base.refused import Refused
-from host.client import asks, reasons
+from host.client import asks, reasons, trials
 from host.client.api import Client
 
 
@@ -104,3 +104,23 @@ def test_runs_frames_prints_each_frames_time_and_poses_and_the_whole_frame_only_
     got = asks.route_brief("/api/runs/{name}/frames", doc, False)
     assert got["frames"] == [{"t": 1.0, "setpoint": [1.0], "pose": [2.0], "script_s": 0.5}] and got["T"] == 2.0 and "--full" in got["note"]
     assert asks.route_brief("/api/runs/{name}/frames", doc, True) is doc
+
+
+def test_a_brief_run_line_of_a_trial_carries_the_balls_verdict():
+    """A cold agent found held_s and final_mm only in `runs get NAME`, under meta."""
+    ball = {"held_s": 9.1, "final_mm": 2.0, "reach_s": 1.5, "tol": {"mm": 10.0}, "samples": 400, "track_mm": {"max": 40.0}}
+    got = asks.runs_picked({"runs": [{"name": "ball-1", "ended": "done", "duration_s": 14.0, "tracking": None, "ball": ball}]}, brief=True)
+    assert got["runs"][0]["ball"] == {"held_s": 9.1, "final_mm": 2.0, "reach_s": 1.5, "tol": {"mm": 10.0}}
+
+
+def test_a_trials_reply_names_its_recording_with_the_plates_numbers_and_not_the_read_ages():
+    """1.5 KB of read ages behind the verdict pushed it out of the tail a cold agent read."""
+    score = {
+        "track_mm": {"max": 1.0},
+        "track_deg": {"max": 0.5},
+        "read": {"limit_ms": 100.0, "stale_share": 0.0},
+        "loop": {"ticks": 800, "overruns": 0, "valid": True},
+    }
+    got = trials.plate_brief({"name": "ball-1", "path": "p", "tracking": score})
+    assert got["name"] == "ball-1" and set(got["tracking"]) == {"track_mm", "track_deg", "counts"}
+    assert trials.plate_brief({"name": "x", "tracking": None}) == {"name": "x", "tracking": None}
