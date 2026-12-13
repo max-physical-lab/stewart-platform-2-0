@@ -243,6 +243,27 @@ def test_a_read_with_no_answer_logs_where_its_second_went_and_the_return_counts_
     assert "daemon answering again (reads without an answer: 2)" in log, log
 
 
+def test_the_down_line_carries_a_control_connect_to_another_port_of_the_same_address(tmp_path):
+    """#807: 7 of the 11 reads that timed out never connected within the second, and the hub's own record shows nothing for them: the path to the address, or
+    the hub's accept? The down line reads a control at once, the connect time to another service of the same address (sshd, here a listener of the test)."""
+    _fake_taskpolicy(tmp_path)
+    ctl = socket.socket()
+    ctl.bind(("127.0.0.1", 0))
+    ctl.listen(4)
+    cport = ctl.getsockname()[1]
+    dead = socket.socket()  # (a port nothing listens on: the hub's)
+    dead.bind(("127.0.0.1", 0))
+    port = dead.getsockname()[1]
+    dead.close()
+    env = {**_env(tmp_path, f"http://127.0.0.1:{port}/api/status", 1), "SP2_LANEWATCH_CONTROL": str(cport)}
+    try:
+        assert subprocess.run(["sh", str(WATCH)], env=env, timeout=60, check=False).returncode == 0
+    finally:
+        ctl.close()
+    got = re.search(rf"control 127\.0\.0\.1:{cport} connect ([\d.]+)s", _log(tmp_path))
+    assert got and float(got.group(1)) > 0, _log(tmp_path)
+
+
 def test_the_hub_is_read_while_a_demotion_pass_is_under_way(tmp_path):
     """#911: a pass over the lane jobs takes 8-13 s on a loaded Mac, and run between reads it left the hub unread that long, so the log showed
     the pass as the hub's silence. Here taskpolicy holds the first pass until the test lets go; the reads go on meanwhile."""

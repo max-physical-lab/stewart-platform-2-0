@@ -8,7 +8,8 @@
 # (`taskpolicy -b -p`, efficiency cores, throttled I/O), pass after pass, so a job started meanwhile is caught. Back to normal (`taskpolicy -B -p`)
 # once neither holds. An unreachable daemon is unsafe, and logged once per edge (down, back). Nothing is stopped or held; only QoS changes (except the one-time SIGCONT of --continue-stopped).
 # The down line carries curl's exit and clocks of the read that got no answer (no connect: the path to the address; connected, no first byte:
-# the hub); the back line, how many reads missed. A pass over the lane jobs (demote or release) runs beside the reads, one at a time: it takes
+# the hub) and, read at once after it, a control: the connect time to the same address's sshd (SP2_LANEWATCH_CONTROL, port 22): a control that does
+# not connect either puts a no-connect on the path, not the hub (#807); the back line, how many reads missed. A pass over the lane jobs (demote or release) runs beside the reads, one at a time: it takes
 # 8-13 s on a loaded Mac, and run between reads it left the hub unread that long, which the log showed as the hub's silence (#911).
 #
 #   --restore            once, and exit: every lane job tree back to normal QoS (taskpolicy -B -p), and the demotion marker removed.
@@ -18,7 +19,7 @@
 # Environment (tests and overrides): SP2_LEGS_STATUS_URL, SP2_ENDPOINTS (the table; default deploy/ops.json),
 # SP2_LANEWATCH_PERIOD (1 s), SP2_LANEWATCH_MATCH (the lane jobs' command-line marks, |-separated, default tools/lane-lib.sh's two:
 # run.sh's jobs on felix and every job lane.sh queues, whose own shell is named by lane_mark: the CI runner's too),
-# SP2_LANEWATCH_TICKS (run this many ticks, then exit; default: forever), SP2_LANEWATCH_TASKPOLICY (default /usr/sbin/taskpolicy),
+# SP2_LANEWATCH_CONTROL (the control port of the down line, 22), SP2_LANEWATCH_TICKS (run this many ticks, then exit; default: forever), SP2_LANEWATCH_TASKPOLICY (default /usr/sbin/taskpolicy),
 # SP2_LANEWATCH_DIR (default ~/tmp/sp2: the pid file and the log lanewatch.log).
 # The status is read with jq (the one JSON reader the deploy scripts use; /opt/homebrew/bin is on the plist's PATH).
 #   sh tools/lanewatch.sh            (the persistent run: see deploy/launchd/com.stewart2.lanewatch.plist.in)
@@ -116,7 +117,13 @@ while :; do
   s=${s%"$nl"*}
   # the unreachable edge, logged once each way (down: no answer; up: answering again)
   if [ -z "$s" ]; then
-    [ "$missed" = 0 ] && log "daemon unreachable at $url: unsafe, lane jobs demoted (logged once per edge; curl exit $rc: $clocks)"
+    if [ "$missed" = 0 ]; then
+      h=${url#*://}
+      h=${h%%[:/]*}
+      cport=${SP2_LANEWATCH_CONTROL:-22}
+      c=$(curl -s -m 1 -o /dev/null -w '%{time_connect}' "telnet://$h:$cport" 2>/dev/null)
+      log "daemon unreachable at $url: unsafe, lane jobs demoted (logged once per edge; curl exit $rc: $clocks; control $h:$cport connect ${c:-?}s)"
+    fi
     missed=$((missed + 1))
   elif [ "$missed" -gt 0 ]; then
     log "daemon answering again (reads without an answer: $missed)"
