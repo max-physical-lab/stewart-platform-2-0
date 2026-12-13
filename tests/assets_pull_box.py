@@ -9,9 +9,7 @@ from tests.waiting import path_appears
 
 
 def pull(b: Box, *args: str, source: str = "felix", **env: str) -> subprocess.CompletedProcess[str]:
-    return subprocess.run(
-        ["sh", str(b.t / "tools" / "assets-pull.sh"), *args, source], cwd=b.repo, env=b.env | env, capture_output=True, text=True, timeout=60
-    )
+    return subprocess.run(["sh", str(b.t / "tools" / "assets-pull.sh"), *args, source], cwd=b.repo, env=b.env | env, capture_output=True, text=True, timeout=60)
 
 
 def staged(b: Box) -> list[Path]:
