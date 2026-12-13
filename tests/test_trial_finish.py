@@ -20,9 +20,9 @@ def _live(emitted: list, since=None) -> Any:
     runner = SimpleNamespace(lock=threading.RLock(), since=since or (lambda mark: {"overruns": 0, "ticks": 1}), mark=lambda: 0)
     live: Any = real_live(None, emitted.append)
     live.session = session_stub(host=host, runner=runner, mode="trial")
-    live.trial = SimpleNamespace(over=lambda t: False, stage="S1", mode="balance", record=None)
-    live.meter, live.trial_mark, live.trial_sig, live.hold_tap = None, 0, "sig", None
-    live.recording, live.started_by = None, None
+    live.trials.trial = SimpleNamespace(over=lambda t: False, stage="S1", mode="balance", record=None)
+    live.trials.meter, live.trials.mark, live.trials.sig, live.trials.hold_tap = None, 0, "sig", None
+    live.recs.recording, live.started_by = None, None
     live.spec = SimpleNamespace(kind="real")
     live.lease = SimpleNamespace(holder=None)
     return live

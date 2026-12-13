@@ -15,14 +15,14 @@ import pytest
 from core import paths
 from host.cal.calhist import LockBusy, flock
 from host.served import realrecord
+from host.served.livestate import RecordingState
 
 
 class _Live:
     """The part of the served machine save_soon touches: the names being saved and the page's output."""
 
     def __init__(self) -> None:
-        self.saving: set[str] = set()
-        self.savers: list = []
+        self.recs = RecordingState()
         self.out: list[dict] = []
         self.rig_kind = "platform"
 
@@ -78,7 +78,7 @@ def test_a_recording_with_no_sample_period_is_refused_and_nothing_is_written(tmp
     _wait_for_output(live)
     assert [m["type"] for m in live.out] == ["error"], live.out
     assert "fewer than two ticks" in live.out[0]["message"] and "nothing written" in live.out[0]["message"], live.out
-    assert not live.saving
+    assert not live.recs.saving
     assert not any(tmp_path.rglob("*.gz")) and not any(tmp_path.rglob("*.json")), "a tape or a document was written"
 
 
@@ -93,7 +93,7 @@ def test_a_recording_with_two_ticks_at_distinct_times_is_saved(tmp_path, monkeyp
     assert worker.calls == ["make", "retire, lock held"]  # the child is gone before the next export may start
     assert worker.meta["rig"] == "platform"  # the hub's rig goes into the tape, not an environment variable read in the child (#861)
     assert live.out == [{"type": "recorded", "name": "short554", "path": "made.json", "samples": 2, "ended": "stopped"}], live.out
-    assert not live.saving
+    assert not live.recs.saving
 
 
 def test_a_save_waits_for_the_export_in_progress(tmp_path, monkeypatch):
@@ -106,7 +106,7 @@ def test_a_save_waits_for_the_export_in_progress(tmp_path, monkeypatch):
     with flock(tmp_path / "export.lock", 1.0, "the other hub"):
         realrecord.save_soon(live, _recording([0.5, 0.505]), "stopped")
         time.sleep(0.2)
-        assert worker.calls == [] and live.saving == {"short554"}
+        assert worker.calls == [] and live.recs.saving == {"short554"}
     _wait_for_output(live)
     assert worker.calls == ["make", "retire, lock held"] and [m["type"] for m in live.out] == ["recorded"], live.out
 
@@ -132,5 +132,5 @@ def test_the_shutdown_waits_for_a_run_export_in_flight():
     done = threading.Event()
     t = threading.Thread(target=lambda: (time.sleep(0.3), done.set()), daemon=True)
     t.start()
-    realrecord.join_saves(SimpleNamespace(savers=[t]))
+    realrecord.join_saves(SimpleNamespace(recs=RecordingState(savers=[t])))
     assert done.is_set()

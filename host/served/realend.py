@@ -111,7 +111,7 @@ class SessionEnd:
         stuck = self.stop_each(
             list(self.o.companions)
         )  # (outside `swap`: a join never holds it; a try still waiting on it finds its halt set, and closes what it opened)
-        self.o.pending_stop = [name for _, name in stuck]
+        self.o.port.pending_stop = [name for _, name in stuck]
         with self.o.swap:
             try:
                 realsessionrec.finish(self.o, "closed")  # (best effort: the process may end before its worker has written)
@@ -124,7 +124,7 @@ class SessionEnd:
                         _LOG,
                         logging.WARNING,
                         "shutdown_still_running",
-                        f"shutdown: still running after stop: {', '.join(self.o.pending_stop)}; the port claim is kept until they end",
+                        f"shutdown: still running after stop: {', '.join(self.o.port.pending_stop)}; the port claim is kept until they end",
                     )
                     threading.Thread(target=self.guarded(lambda: self._reap(stuck), "reap"), name="real-reap", daemon=True).start()
                 else:
@@ -144,7 +144,7 @@ class SessionEnd:
         while stuck:
             time.sleep(REAP_S)
             stuck = self.stop_each([c for c, _ in stuck])
-            self.o.pending_stop = [name for _, name in stuck]
+            self.o.port.pending_stop = [name for _, name in stuck]
         with self.o.swap:
             self.o._let_go_port()
         self.close_twin()

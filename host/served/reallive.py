@@ -227,28 +227,14 @@ class RealLive:
     def retry_pending_release(self) -> None:
         self.port.retry_pending(self.release_claim)
 
-    # ---- lifecycle-grouped compatibility views (host/served/livestate.py: self.port, self.trials, self.recs) ----
-    serial_token = property(lambda self: self.port.serial_token, lambda self, v: setattr(self.port, "serial_token", v))
-    pending_release = property(lambda self: self.port.pending_release, lambda self, v: setattr(self.port, "pending_release", v))
-    pending_stop = property(lambda self: self.port.pending_stop, lambda self, v: setattr(self.port, "pending_stop", v))
-    trial = property(lambda self: self.trials.trial, lambda self, v: setattr(self.trials, "trial", v))
-    meter = property(lambda self: self.trials.meter, lambda self, v: setattr(self.trials, "meter", v))
-    trial_sig = property(lambda self: self.trials.sig, lambda self, v: setattr(self.trials, "sig", v))
-    trial_mark = property(lambda self: self.trials.mark, lambda self, v: setattr(self.trials, "mark", v))
-    hold_tap = property(lambda self: self.trials.hold_tap, lambda self, v: setattr(self.trials, "hold_tap", v))
-    recording = property(lambda self: self.recs.recording, lambda self, v: setattr(self.recs, "recording", v))
-    saving = property(lambda self: self.recs.saving, lambda self, v: setattr(self.recs, "saving", v))
-    savers = property(lambda self: self.recs.savers)
-    session_rec = property(lambda self: self.recs.session_rec, lambda self, v: setattr(self.recs, "session_rec", v))
-
     def adopt(self, session: Session, spec: machsel.MachineSpec, token: str | None = None) -> None:
         """The device an absent hub waited for is here (host/served/relink.py): its session takes over, with the port claim `token` it was opened
         under (a crank-level rig's loop is made for it: realbuild.adopt_rig; the platform rig's companions have run since the hub's start). The
         absent session is closed. Called by the relink under `swap`, after its halt check."""
-        if self.serial_token is not None:  # (never: demote and the shutdown let the claim go under the same lock; a claim left here would go unmarked)
+        if self.port.serial_token is not None:  # (never: demote and the shutdown let the claim go under the same lock; a claim left here would go unmarked)
             raise RuntimeError("adopt over a live port claim")
         old, _ = self._active
-        self._active, self.serial_token = (session, spec), token
+        self._active, self.port.serial_token = (session, spec), token
         self.stops.bind(session)  # (the freeze outlives the session: round 12 #145)
         old.close(stop=False)
         if self.rig_kind == verbs.CRANK:
@@ -464,7 +450,7 @@ class RealLive:
             realmodes.refuse_second_tap(self, recording)
             if recording is not None:
                 recording.attach(h, s.machine, s.runner, camera=realrecord.camera_of(self))
-            h.mode, self.started_by, self.recording = mode, page, recording
+            h.mode, self.started_by, self.recs.recording = mode, page, recording
             if (
                 label is not None
             ):  # the session's label (Move, Script, Stream) is written with the install, under the same lock: a Stop's hold after it keeps its own label (#199)

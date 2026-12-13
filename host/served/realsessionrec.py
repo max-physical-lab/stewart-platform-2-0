@@ -17,10 +17,10 @@ MAX_S = 120.0  # s: the longest session recording. The tap keeps its rows in mem
 
 def state(live, now: float) -> dict | None:
     """What a frame says of the recording: {name, kind, t} (s since it began), or None. A script's or trial's own recording is told too."""
-    rec = live.session_rec or live.recording
+    rec = live.recs.session_rec or live.recs.recording
     if rec is None:
         return None
-    return {"name": rec.name, "kind": "session" if rec is live.session_rec else "script", "t": round(now - rec.t0, 3)}
+    return {"name": rec.name, "kind": "session" if rec is live.recs.session_rec else "script", "t": round(now - rec.t0, 3)}
 
 
 def verb(live, page, msg: dict) -> None:
@@ -41,12 +41,12 @@ def start(live, name: str | None, label: str | None) -> None:
     with live.swap, s.runner.lock:  # (the swap, as demote takes it: a demote between the read above and here is seen, not attached to)
         if live.absent or live.session is not s:
             raise ValueError("rec start: the device went away: nothing to record")
-        if live.session_rec is not None:
-            raise ValueError(f"rec start: the session recording {live.session_rec.name} is on")
-        if live.recording is not None:
-            raise ValueError(f"rec start: the recording {live.recording.name} of the run under way holds the tap: it ends with the run")
+        if live.recs.session_rec is not None:
+            raise ValueError(f"rec start: the session recording {live.recs.session_rec.name} is on")
+        if live.recs.recording is not None:
+            raise ValueError(f"rec start: the recording {live.recs.recording.name} of the run under way holds the tap: it ends with the run")
         rec.attach(s.host, s.machine, s.runner, log=s.log, camera=realrecord.camera_of(live))
-        live.session_rec = rec
+        live.recs.session_rec = rec
     s.log.add("rec_start", name=name)  # (the tap sees it: the tape's first event)
 
 
@@ -57,7 +57,7 @@ def finish(live, ended: str) -> bool:
     s = live.session
     failed: list[str] = []
     with s.runner.lock:
-        rec, live.session_rec = live.session_rec, None  # (cleared first: a step that raises never leaves the recording on)
+        rec, live.recs.session_rec = live.recs.session_rec, None  # (cleared first: a step that raises never leaves the recording on)
         if rec is None:
             return False
         for step in (lambda: s.log.add("rec_end", name=rec.name, ended=ended), rec.detach):
@@ -73,6 +73,6 @@ def finish(live, ended: str) -> bool:
 
 def limit(live) -> None:
     """The watchdog's: a recording past MAX_S ends (`ended: "limit"`)."""
-    rec = live.session_rec
+    rec = live.recs.session_rec
     if rec is not None and live.session.host.t - rec.t0 > MAX_S:
         finish(live, "limit")

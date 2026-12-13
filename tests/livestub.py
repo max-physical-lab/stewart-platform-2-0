@@ -10,8 +10,25 @@ from typing import Any, cast
 
 
 def live_stub(**fields: Any) -> SimpleNamespace:
-    """`vision` None by default: camd down, as host/cal/zerogate.py kick reads it (a test passes its own to stand one in)."""
-    return SimpleNamespace(**{"admitted_epoch": lambda: 0, "check_stop": lambda epoch: None, "vision": None, **fields})
+    """`vision` None by default: camd down, as host/cal/zerogate.py kick reads it (a test passes its own to stand one in). The state groups
+    RealLive has (`port`, `trials`, `recs`: host/served/livestate.py) are the real classes at rest, and `snapshot()` reads the stub's own
+    `session` and `spec` at each call, so the code under test has one shape to read."""
+    from host.served.livestate import PortClaimState, RecordingState, TrialState  # lazy: the served session's import is heavy
+
+    live = SimpleNamespace(
+        **{
+            "admitted_epoch": lambda: 0,
+            "check_stop": lambda epoch: None,
+            "vision": None,
+            "port": PortClaimState(),
+            "trials": TrialState(),
+            "recs": RecordingState(),
+            **fields,
+        }
+    )
+    if "snapshot" not in fields:
+        live.snapshot = snapshot_of(live)
+    return live
 
 
 def real_live(session: Any, emit: Any, lease: Any = None, kind: str = "real") -> Any:
@@ -51,8 +68,8 @@ def stops_for(live: Any, run: Any = None, start: Any = None) -> Any:
 
 
 def snapshot_of(stub: Any) -> Any:
-    """RealLive.snapshot() for a stub: the atomic (session, spec) read, of the stub's own `session` and `spec` at each call."""
-    return lambda: (stub.session, stub.spec)
+    """RealLive.snapshot() for a stub: the atomic (session, spec) read, of the stub's own `session` and `spec` (none when a test sets none) at each call."""
+    return lambda: (stub.session, getattr(stub, "spec", None))
 
 
 def runner_stub(**fields: Any) -> SimpleNamespace:

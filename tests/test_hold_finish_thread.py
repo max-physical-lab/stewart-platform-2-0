@@ -30,9 +30,9 @@ def test_a_hold_that_ends_a_trial_returns_before_the_slow_ladder_write(monkeypat
     runner = SimpleNamespace(lock=threading.RLock(), since=lambda mark: {"overruns": 0, "ticks": 1}, mark=lambda: 0)
     live: Any = real_live(None, emitted.append)  # the constructor's own fields (no lagging fixture: tests/livestub.py)
     live.session = session_stub(host=host, runner=runner, mode="trial")
-    live.trial = SimpleNamespace(over=lambda t: False, stage="s", mode="balance", record=None)
-    live.meter, live.trial_mark, live.trial_sig, live.hold_tap = None, 0, "sig", None
-    live.recording, live.started_by = None, None
+    live.trials.trial = SimpleNamespace(over=lambda t: False, stage="s", mode="balance", record=None)
+    live.trials.meter, live.trials.mark, live.trials.sig, live.trials.hold_tap = None, 0, "sig", None
+    live.recs.recording, live.started_by = None, None
     live.spec = SimpleNamespace(kind="real")
     live.lease = SimpleNamespace(holder=None)
     t0 = time.monotonic()
@@ -64,8 +64,8 @@ def test_after_the_shutdown_closes_the_finishers_a_trial_ending_is_finished_on_t
     live.spec = SimpleNamespace(kind="real")
 
     def trial_ends():
-        live.trial = SimpleNamespace(over=lambda t: False, stage="s", mode="balance", record=None)
-        live.trial_mark, live.trial_sig = 0, "sig"
+        live.trials.trial = SimpleNamespace(over=lambda t: False, stage="s", mode="balance", record=None)
+        live.trials.mark, live.trials.sig = 0, "sig"
         reallive.RealLive.hold(cast(Any, live), why="stopped by the page")
 
     trial_ends()

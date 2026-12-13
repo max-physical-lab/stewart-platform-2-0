@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import threading
-from types import SimpleNamespace
 from typing import Any, cast
 
 import pytest
@@ -108,27 +107,46 @@ def test_reallive_exposes_grouped_state_with_compatible_properties():
     assert isinstance(live.trials, TrialState)
     assert isinstance(live.recs, RecordingState)
 
-    live.serial_token = "t1"
+    live.port.serial_token = "t1"
     assert live.port.serial_token == "t1"
-    live.trial_sig = "sig-x"
+    live.trials.sig = "sig-x"
     assert live.trials.sig == "sig-x"
-    live.saving.add("run-1")
+    live.recs.saving.add("run-1")
     assert "run-1" in live.recs.saving
     assert live.finish_threads == ()
 
 
-def test_realmodes_finisher_lifecycle_on_reallive_and_legacy_stub():
-    """start_finisher / close_finishers work on RealLive (grouped TrialState) and legacy SimpleNamespace stubs."""
+def test_realmodes_finisher_lifecycle_on_reallive():
+    """start_finisher / close_finishers work on RealLive (grouped TrialState)."""
     absent = Session.absent("none")
     live = RealLive(cast(Any, absent), machsel.parse("emu"), {}, lambda _m: None, None, 1.0)
-    stub = SimpleNamespace(_finish_lock=threading.Lock(), _finish_closed=False, _finishers=[])
+    done, ran_inline = threading.Event(), []
+    realmodes.start_finisher(live, done.set)
+    assert done.wait(5.0)
+    threads = realmodes.close_finishers(live)
+    assert len(threads) == 1
+    realmodes.join_finishers(threads)
+    realmodes.start_finisher(live, lambda ran=ran_inline: ran.append(threading.current_thread().ident))
+    assert ran_inline == [threading.current_thread().ident]
 
-    for target in (live, stub):
-        done, ran_inline = threading.Event(), []
-        realmodes.start_finisher(target, done.set)
-        assert done.wait(5.0)
-        threads = realmodes.close_finishers(target)
-        assert len(threads) == 1
-        realmodes.join_finishers(threads)
-        realmodes.start_finisher(target, lambda ran=ran_inline: ran.append(threading.current_thread().ident))
-        assert ran_inline == [threading.current_thread().ident]
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        "serial_token",
+        "pending_release",
+        "pending_stop",
+        "trial",
+        "meter",
+        "trial_sig",
+        "trial_mark",
+        "hold_tap",
+        "recording",
+        "saving",
+        "savers",
+        "session_rec",
+    ],
+)
+def test_the_state_groups_are_the_only_way_to_a_lifecycle_field(name):
+    """One owner per field (#844): a lifecycle field is read as `live.port|trials|recs.<field>`, never through a flat alias on RealLive."""
+    assert not hasattr(RealLive, name)

@@ -203,7 +203,7 @@ class Unplug:
         link's own reconnect's to make; one that resolves to another port (a quick replug re-enumerated the G474 under another /dev/cu.*)
         is the same as a missing one: the session holds a port that is gone (#532)."""
         live = self.live
-        s, spec = live.snapshot() if hasattr(live, "snapshot") else (live.session, live.spec)
+        s, spec = live.snapshot()
         if isinstance(s.machine, AbsentMachine) or spec.serial is None or s.machine.lost is None:
             return False  # (connected, or not a device by serial: nothing to judge)
         try:

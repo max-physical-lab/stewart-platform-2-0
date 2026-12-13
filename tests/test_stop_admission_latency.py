@@ -145,7 +145,7 @@ def test_a_stop_admitted_while_a_start_is_building_keeps_the_freeze(monkeypatch)
     holder["live"] = live
     p = SimpleNamespace(request=SimpleNamespace(mode="balance", secs=1.0, record=None, at=None), stage="S1", tier="t", scale=1.0)
     reallive.RealLive.start_trial(cast(Any, live), "page", p, None, "sig", None)
-    assert live.trial is not None, "the trial did not start"
+    assert live.trials.trial is not None, "the trial did not start"
     assert h.trim_frozen is True, "a start that began before a Stop thawed the Stop's freeze"
 
 

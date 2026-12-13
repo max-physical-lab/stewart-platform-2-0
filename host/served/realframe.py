@@ -54,7 +54,7 @@ def hello(live) -> dict:
     """hwc/1's required keys and this machine's own; `sim` on the emulated machine."""
     from host.session import hostframe  # the platform's frame math: loaded where it is used, see realbuild.build  # lazy: defers coal/mujoco/numba/scipy
 
-    s, machine_spec = live.snapshot() if hasattr(live, "snapshot") else (live.session, live.spec)
+    s, machine_spec = live.snapshot()
     plant, safety = s.ready()
     spec = ControlSpec()
     cap, _ = tilt_cap(plant, spec)  # min(spec, certified); 0.0 without a certified Balance cone yet: no tilt is offered to Balance; moves are unaffected
@@ -101,7 +101,7 @@ def frame(live) -> dict:
     """The frame now. The host's state is read under the tick's lock (a copy); the joints are solved after it, off the tick."""
     from host.session import hostframe  # see hello  # lazy: defers coal/mujoco/numba/scipy
 
-    s, spec = live.snapshot() if hasattr(live, "snapshot") else (live.session, live.spec)
+    s, spec = live.snapshot()
     is_absent = isinstance(s.machine, AbsentMachine)
     plant = s.ready()[0]
     h, run = s.host, s.runner

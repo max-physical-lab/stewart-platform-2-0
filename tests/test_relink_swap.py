@@ -141,7 +141,7 @@ def test_a_shutdown_during_a_demote_halts_the_relink_the_demote_makes(monkeypatc
     after the demote returns."""
     live = make_live()
     live.thread = cast(Any, SimpleNamespace(is_alive=lambda: True))  # the frames run: the demote would start its relink
-    live.serial_token = CalStore().claim_serial("/dev/cu.usbmodem9", "host.server real:D6B0C1")
+    live.port.serial_token = CalStore().claim_serial("/dev/cu.usbmodem9", "host.server real:D6B0C1")
     opened: list = []
     monkeypatch.setattr(Session, "opened", classmethod(lambda cls, spec, opening, twin=None: opened.append(spec)))
     real_relink = relink_mod.Relink
@@ -222,10 +222,10 @@ def test_a_shutdown_whose_close_raises_still_lets_the_port_go(caplog):
     log: list = []
     live = make_live()
     live.session = cast(Any, Fake(log, close_raises=True))  # a connected session, holding the port
-    live.serial_token = CalStore().claim_serial("/dev/cu.usbmodem9", "host.server real:D6B0C1")
+    live.port.serial_token = CalStore().claim_serial("/dev/cu.usbmodem9", "host.server real:D6B0C1")
     live.end.shutdown()
     assert any("closing the session failed: RuntimeError: close failed" in r.getMessage() for r in caplog.records)  # (the host's jsonlog record)
-    assert log == ["closed"] and live.serial_token is None
+    assert log == ["closed"] and live.port.serial_token is None
     assert port_is_unmarked()
 
 
@@ -233,10 +233,10 @@ def test_a_demote_whose_close_raises_still_lets_the_port_go():
     log: list = []
     live = make_live()
     live.session = cast(Any, Fake(log, close_raises=True))
-    live.serial_token = CalStore().claim_serial("/dev/cu.usbmodem9", "host.server real:D6B0C1")
+    live.port.serial_token = CalStore().claim_serial("/dev/cu.usbmodem9", "host.server real:D6B0C1")
     with pytest.raises(RuntimeError, match="close failed"):
         live.demote("the cable is pulled")
-    assert log == ["closed"] and live.absent and live.serial_token is None
+    assert log == ["closed"] and live.absent and live.port.serial_token is None
     assert port_is_unmarked()
 
 
@@ -246,7 +246,7 @@ def test_a_release_the_store_cannot_make_stays_pending_and_a_retry_clears_it(mon
     live = make_live()
     live.thread = cast(Any, SimpleNamespace(is_alive=lambda: True))
     token = CalStore().claim_serial("/dev/cu.usbmodem9", "host.server real:D6B0C1")
-    live.serial_token = token
+    live.port.serial_token = token
     real_release = CalStore.release_serial
     calls: list = []
 
@@ -260,10 +260,10 @@ def test_a_release_the_store_cannot_make_stays_pending_and_a_retry_clears_it(mon
     live.demote("the cable is pulled", first=3600.0)  # must not raise; the relink's first try is an hour off
     relinks = [c for c in live.companions if isinstance(c, relink_mod.Relink)]
     assert len(relinks) == 1 and relinks[0].is_alive()  # started, and waiting
-    assert live.absent and live.serial_token is None and live.pending_release == [token]
+    assert live.absent and live.port.serial_token is None and live.port.pending_release == [token]
     assert CalStore().held_path().exists()  # the marker is still there: the release is pending
     live.retry_pending_release()
-    assert live.pending_release == [] and port_is_unmarked()
+    assert live.port.pending_release == [] and port_is_unmarked()
     relinks[0].stop()
 
 
@@ -272,7 +272,7 @@ def test_two_retries_at_once_release_each_pending_claim_once(monkeypatch):
     for the first, finds nothing left to release, and raises nothing: each pending claim is released once."""
     live = make_live()
     token = CalStore().claim_serial("/dev/cu.usbmodem9", "host.server real:D6B0C1")
-    live.pending_release.append(token)
+    live.port.pending_release.append(token)
     real_release = CalStore.release_serial
     calls: list = []
     entered, proceed, reached = threading.Event(), threading.Event(), threading.Event()
@@ -303,7 +303,7 @@ def test_two_retries_at_once_release_each_pending_claim_once(monkeypatch):
     first.join(WAIT)
     b.join(WAIT)
     assert not first.is_alive() and not b.is_alive() and errors == []
-    assert len(calls) == 1 and live.pending_release == [] and port_is_unmarked()
+    assert len(calls) == 1 and live.port.pending_release == [] and port_is_unmarked()
 
 
 class _NoRelink:
@@ -384,11 +384,11 @@ def test_a_demote_whose_recording_finish_raises_still_closes_and_lets_the_port_g
     log: list = []
     live = make_live()
     live.session = cast(Any, Fake(log))
-    live.serial_token = CalStore().claim_serial("/dev/cu.usbmodem9", "host.server real:D6B0C1")
+    live.port.serial_token = CalStore().claim_serial("/dev/cu.usbmodem9", "host.server real:D6B0C1")
     monkeypatch.setattr(realsessionrec, "finish", boom)
     live.demote("the cable is pulled")
     assert any("recording" in r.getMessage() for r in caplog.records)  # (the host's jsonlog record)
-    assert log == ["closed"] and live.absent and live.serial_token is None
+    assert log == ["closed"] and live.absent and live.port.serial_token is None
     assert port_is_unmarked()
 
 
@@ -430,8 +430,8 @@ def _demote_with_recording(monkeypatch, rec, *, log_add_raises: bool):
     fake = Fake(trace)
     fake.__dict__["log"] = SimpleNamespace(add=log_add)  # (the session's event log)
     live.session = cast(Any, fake)
-    live.session_rec = cast(Any, rec)
-    live.serial_token = CalStore().claim_serial("/dev/cu.usbmodem9", "host.server real:D6B0C1")
+    live.recs.session_rec = cast(Any, rec)
+    live.port.serial_token = CalStore().claim_serial("/dev/cu.usbmodem9", "host.server real:D6B0C1")
     live.demote("the cable is pulled")
     return saved, out, trace, live
 
@@ -442,9 +442,9 @@ def test_a_demote_whose_recording_log_add_raises_saves_it_and_tells_the_page(mon
     rec = _recording()
     saved, out, trace, live = _demote_with_recording(monkeypatch, rec, log_add_raises=True)
     assert rec.calls == ["log.add", "detach", "save"], rec.calls
-    assert live.session_rec is None and saved == [("r1", "closed")]
+    assert live.recs.session_rec is None and saved == [("r1", "closed")]
     assert [m for m in out if m.get("type") == "error" and "r1" in m.get("message", "")], out
-    assert trace == ["closed"] and live.absent and live.serial_token is None
+    assert trace == ["closed"] and live.absent and live.port.serial_token is None
     assert port_is_unmarked()
 
 
@@ -453,9 +453,9 @@ def test_a_demote_whose_recording_detach_raises_saves_it_and_tells_the_page(monk
     rec = _recording(detach_raises=True)
     saved, out, trace, live = _demote_with_recording(monkeypatch, rec, log_add_raises=False)
     assert rec.calls == ["log.add", "detach", "save"], rec.calls
-    assert live.session_rec is None and saved == [("r1", "closed")]
+    assert live.recs.session_rec is None and saved == [("r1", "closed")]
     assert [m for m in out if m.get("type") == "error" and "r1" in m.get("message", "")], out
-    assert trace == ["closed"] and live.absent and live.serial_token is None
+    assert trace == ["closed"] and live.absent and live.port.serial_token is None
     assert port_is_unmarked()
 
 
@@ -464,10 +464,10 @@ def test_a_demote_whose_recording_log_add_and_detach_both_raise_still_saves_and_
     rec = _recording(detach_raises=True)
     saved, out, trace, live = _demote_with_recording(monkeypatch, rec, log_add_raises=True)
     assert rec.calls == ["log.add", "detach", "save"], rec.calls
-    assert live.session_rec is None and saved == [("r1", "closed")]
+    assert live.recs.session_rec is None and saved == [("r1", "closed")]
     msgs = [m["message"] for m in out if m.get("type") == "error" and "r1" in m.get("message", "")]
     assert len(msgs) == 1 and "event log is full" in msgs[0] and "tap is gone" in msgs[0], out
-    assert trace == ["closed"] and live.absent and live.serial_token is None
+    assert trace == ["closed"] and live.absent and live.port.serial_token is None
     assert port_is_unmarked()
 
 
@@ -482,7 +482,7 @@ def test_a_rec_start_whose_device_is_demoted_meanwhile_is_refused_and_records_no
     trace: list = []
     fake = Fake(trace)
     live.session = cast(Any, fake)
-    live.serial_token = CalStore().claim_serial("/dev/cu.usbmodem9", "host.server real:D6B0C1")
+    live.port.serial_token = CalStore().claim_serial("/dev/cu.usbmodem9", "host.server real:D6B0C1")
     real_rec = realsessionrec.realrecord.ServedRecording
 
     attached: list = []
@@ -496,5 +496,5 @@ def test_a_rec_start_whose_device_is_demoted_meanwhile_is_refused_and_records_no
     monkeypatch.setattr(realsessionrec.realrecord, "ServedRecording", demoted_meanwhile)
     with pytest.raises(ValueError, match="device went away"):
         realsessionrec.start(live, "r1", None)
-    assert attached == [] and live.session_rec is None, "a recording was attached to the closed session"
+    assert attached == [] and live.recs.session_rec is None, "a recording was attached to the closed session"
     assert trace == ["closed"] and live.absent and port_is_unmarked()

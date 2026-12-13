@@ -221,7 +221,7 @@ def _build(spec: machsel.MachineSpec, opening: Opening, emit, lease, twin: Twin)
     try:
         planned = realwarm.planner(s)  # its own process builds while the rest of this does
         live = RealLive(s, spec, rig, emit, lease, drive(rig, load()[1]["j0"])["ratio"], opening=opening, twin=twin)
-        live.serial_token = token
+        live.port.serial_token = token
         companions(live, spec)
         hostframe.drawn(s.ready()[0]).target([0, 0, 0, 0, 0, 0])  # its IK kernels loaded now, not by the first frame
         planned()  # the planner's first plan (host/served/realwarm.py): the first Go plans as fast as the next

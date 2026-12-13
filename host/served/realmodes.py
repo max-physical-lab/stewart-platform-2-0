@@ -190,19 +190,13 @@ def start_finisher(live, fn) -> None:
     """(reallive.hold) a trial's finish on a thread of its own, tracked in `live.trials.finishers` under `finish_lock`: the list is rebuilt
     (finished threads dropped) and the thread started under that one lock. Once the shutdown has closed the list (close_finishers), the finish
     runs on the caller's thread instead: no thread starts after the join (round 9 nit 7)."""
-    tr = live.trials if hasattr(live, "trials") else None
-    lock = tr.finish_lock if tr is not None else live._finish_lock
-    with lock:
-        closed = tr.finish_closed if tr is not None else live._finish_closed
-        if not closed:
+    tr = live.trials
+    with tr.finish_lock:
+        if not tr.finish_closed:
             t = threading.Thread(target=fn, name="trial-finish", daemon=True)
-            cur = tr.finishers if tr is not None else live._finishers
-            nxt = [x for x in cur if x.is_alive()] + [t]
+            nxt = [x for x in tr.finishers if x.is_alive()] + [t]
             t.start()
-            if tr is not None:
-                tr.finishers = nxt
-            else:
-                live._finishers = nxt
+            tr.finishers = nxt
             return
     fn()
 
@@ -210,14 +204,10 @@ def start_finisher(live, fn) -> None:
 def close_finishers(live) -> list:
     """(the shutdown) closes the finish list and returns the threads it holds: they are joined (join_finishers), and no finish is started
     after this (start_finisher runs it on its caller's thread)."""
-    tr = live.trials if hasattr(live, "trials") else None
-    lock = tr.finish_lock if tr is not None else live._finish_lock
-    with lock:
-        if tr is not None:
-            tr.finish_closed = True
-            return list(tr.finishers)
-        live._finish_closed = True
-        return list(live._finishers)
+    tr = live.trials
+    with tr.finish_lock:
+        tr.finish_closed = True
+        return list(tr.finishers)
 
 
 def join_finishers(threads) -> None:
@@ -250,8 +240,8 @@ def finish_trial(live, tr, mt, ended: str, sig: str, kind: str, overrun: float, 
 
 def refuse_second_tap(live, rec) -> None:
     """A script's or a trial's own recording while a session recording taps the host: refused (the tap is one; the session's tape holds the run)."""
-    if rec is not None and live.session_rec is not None:
-        raise ValueError(f"record {rec.name}: the session recording {live.session_rec.name} is on (its tape holds this run too): stop it first")
+    if rec is not None and live.recs.session_rec is not None:
+        raise ValueError(f"record {rec.name}: the session recording {live.recs.session_rec.name} is on (its tape holds this run too): stop it first")
 
 
 def install_trial(live, page, p, rec, sig: str, epoch: int | None = None) -> None:
@@ -276,14 +266,14 @@ def install_trial(live, page, p, rec, sig: str, epoch: int | None = None) -> Non
             h.mode.on_sight = meter.see
         if rec is not None:
             rec.attach(h, s.machine, s.runner, log=s.log, camera=realrecord.camera_of(live))
-        try:  # (until live.recording holds it, nothing else would detach it: a step that fails here undoes the attach)
+        try:  # (until live.recs.recording holds it, nothing else would detach it: a step that fails here undoes the attach)
             hold_tap = HoldTap().attach(h) if tr.record is not None and tr.record.startswith("hold_") else None
-            live.trial, live.meter = tr, meter
-            live.trial_sig, live.trial_mark, live.started_by = sig, s.runner.mark(), page
+            live.trials.trial, live.trials.meter = tr, meter
+            live.trials.sig, live.trials.mark, live.started_by = sig, s.runner.mark(), page
         except BaseException:
             if rec is not None:
                 rec.detach()
             raise
-        live.recording, live.hold_tap = rec, hold_tap
+        live.recs.recording, live.trials.hold_tap = rec, hold_tap
         # the trial's Balance is installed by the caller under this lock: the trim follows it again (only if no Stop came since)
         live.stops.thaw_if_no_stop(seen)

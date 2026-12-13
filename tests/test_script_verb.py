@@ -9,12 +9,12 @@ import pytest
 from host.served import realcmd
 from host.session import scriptverb
 from tests.helpers import routine_cmd
-from tests.livestub import session_stub
+from tests.livestub import live_stub, session_stub
 
 
 def platform_live(mode=None):
     session = session_stub(host=SimpleNamespace(mode=mode))
-    return SimpleNamespace(rig_kind="platform", crank=None, session=session, session_rec=None)  # (session_rec: a session recording that is on)
+    return live_stub(rig_kind="platform", crank=None, session=session)  # (session_rec: a session recording that is on)
 
 
 def crank_live(calls):
@@ -62,7 +62,7 @@ def test_a_platform_script_runs_a_saved_routine_recorded_and_names_nothing_else(
     bare = {k: v for k, v in routine_cmd(record="r2").items() if k != "name"}  # `run --routine NAME`: the routine says what runs
     realcmd.script(live, 3, bare)
     assert seen == [(3, bare["routine"], "r2")]
-    live.session_rec = (
+    live.recs.session_rec = (
         object()
     )  # a session recording is on: its tape holds an unnamed run (one bundle, no second tap); `record` still asks for a bundle of its own
     seen.clear()

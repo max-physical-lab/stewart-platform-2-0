@@ -2,6 +2,7 @@
 and gets the user's rate back the moment it is used or the emulator can run it."""
 
 from types import SimpleNamespace
+from tests.livestub import live_stub
 
 import pytest
 
@@ -13,7 +14,7 @@ from host.served.emurate import RateGovernor
 def _live(clock: Clock, **over):
     st = SimpleNamespace(state="off", drives=("off",) * 6)
     session = SimpleNamespace(clock=clock, emulator=object(), waiting=None, mode="idle", status=lambda: st, st=st)
-    live = SimpleNamespace(session=session, lease=SimpleNamespace(holder=None), started_by=None, recording=None)
+    live = live_stub(session=session, lease=SimpleNamespace(holder=None), started_by=None)
     for k, v in over.items():
         setattr(live, k, v)
     return live
@@ -40,7 +41,7 @@ def test_an_unused_emulated_hub_slows_after_its_idle_time_and_is_restored_when_u
         lambda live: setattr(live.session.st, "state", "enabling"),
         lambda live: setattr(live.session, "mode", "script"),
         lambda live: setattr(live, "started_by", "page"),
-        lambda live: setattr(live, "recording", object()),
+        lambda live: setattr(live.recs, "recording", object()),
     ],
     ids=["claimed", "state enabling", "mode", "started_by", "recording"],
 )

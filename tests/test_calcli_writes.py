@@ -226,8 +226,8 @@ def test_the_relink_claims_before_each_open_and_releases_a_refused_try(tmp_path,
         assert releases == [1]  # the refused try let go; the adopted session keeps the note
         assert live.session is fresh and live.spec.device == "/dev/cu.usbmodem9"
     finally:
-        if live.serial_token is not None:
-            CalStore(path).release_serial(live.serial_token)
+        if live.port.serial_token is not None:
+            CalStore(path).release_serial(live.port.serial_token)
 
 
 def test_a_store_opened_before_the_claim_is_refused_by_a_later_write(tmp_path):

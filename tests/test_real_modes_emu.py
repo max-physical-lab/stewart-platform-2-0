@@ -45,7 +45,7 @@ def test_balance_without_secs_is_refused_and_nothing_starts(tmp_path, monkeypatc
             a = await _enabled(c, hub, live)
             await a.send_str(json.dumps({"type": "mode", "mode": "balance"}))
             assert "secs" in (await next_msg(a, "refused", re="mode"))["message"]
-            assert live.trial is None
+            assert live.trials.trial is None
             await a.close()
 
     run(go(), 300)
@@ -82,7 +82,7 @@ def test_a_10_s_s1_trial_ends_done_and_its_evidence_is_in_the_emulators_ladder(t
             # the hub's loop ran late; alone 0.25 % against 0.5 %): every other check is the trial's own and must pass
             assert all(c["ok"] for n, c in checks.items() if n != "overrun"), checks
             assert t["ok"] is entry["ok"] is checks["overrun"]["ok"], (t, checks)
-            assert Ladder(realmodes.store_path("emu"), "emu").passed("S1", live.trial_sig) is entry["ok"]
+            assert Ladder(realmodes.store_path("emu"), "emu").passed("S1", live.trials.sig) is entry["ok"]
             assert not realmodes.store_path("real").exists()  # the emulator never writes the real machine's ladder
             await a.close()
 
@@ -133,7 +133,7 @@ def test_a_stop_while_the_balance_trial_is_built_installs_no_trial(tmp_path, mon
             await until(lambda: live.session.status().state != "on", 30)
             go.set()
             assert "a Stop came while it was certified" in (await next_msg(a, "refused", re="mode"))["message"]
-            assert live.trial is None and live.meter is None and live.recording is None
+            assert live.trials.trial is None and live.trials.meter is None and live.recs.recording is None
             assert isinstance(live.session.host.mode, Hold) and live.session.mode == "idle"
             await a.close()
 
@@ -154,11 +154,13 @@ def test_a_trial_at_a_point_rests_the_ball_there_from_its_first_tick_and_one_out
             before = live.session.host.mode
             await a.send_str(json.dumps({"type": "mode", "mode": "balance", "secs": 10, "record": "far", "at": [200, 0]}))
             assert "the reach is" in (await next_msg(a, "refused", re="mode"))["message"]
-            assert live.trial is None and live.session.host.mode is before and live.session.mode == "idle"  # nothing moved: no Balance was installed on the way
+            assert (
+                live.trials.trial is None and live.session.host.mode is before and live.session.mode == "idle"
+            )  # nothing moved: no Balance was installed on the way
             await a.send_str(
                 json.dumps({"type": "mode", "mode": "balance", "secs": 10, "record": "far", "at": [20, -10]})
             )  # (the name the refused one asked for is not taken)
-            await until(lambda: live.trial is not None, 120)
+            await until(lambda: live.trials.trial is not None, 120)
             mode = live.session.host.mode
             assert [float(v) for v in cast(Any, mode).policy.r] == [20.0, -10.0]
             assert (await next_msg(a, "trial", timeout=120))["ended"] == "done"

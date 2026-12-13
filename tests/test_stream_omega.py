@@ -4,6 +4,7 @@ platform (host/session/streamverb.py) and on the crank-level rig (host/crankleve
 range before anything changes, is recorded with each arrival and is in the frame's `stream`."""
 
 from types import SimpleNamespace
+from host.served.livestate import RecordingState
 from typing import Any
 
 import numpy as np
@@ -18,7 +19,7 @@ from host.rules.setpoint import OMEGA, StreamFilter
 from host.rules.streamparts import CrankBudget
 from host.session import streamverb
 from host.session.streammode import Stream
-from tests.livestub import session_stub, stops_for
+from tests.livestub import live_stub, session_stub, stops_for
 
 
 def _step_matrix(h: float) -> np.ndarray:
@@ -78,7 +79,7 @@ def _platform(mode, rec=None):
     session = session_stub(host=SimpleNamespace(mode=mode), clock=SimpleNamespace(now=lambda: 3.0))
     walked = []
     wall = SimpleNamespace(mode=mode, stream=lambda t: walked.append(np.asarray(t).tolist()))
-    live = SimpleNamespace(session_rec=rec, crank=None, session=session, wall=wall, admitted_epoch=lambda: 0, check_stop=lambda epoch: None)
+    live = live_stub(recs=RecordingState(session_rec=rec), crank=None, session=session, wall=wall, admitted_epoch=lambda: 0, check_stop=lambda epoch: None)
     live.stops = stops_for(live)
     return live, walked
 
@@ -117,9 +118,7 @@ def test_a_platform_stream_starts_on_the_omega_it_asked_for(monkeypatch):
     session = session_stub(host=SimpleNamespace(mode=object(), setpoint=since), require_on=lambda *a, **k: None, ready=lambda: (plant, None))
     session.runner.rate, session.runner.next = 800.0, 0.0  # (the stream's filter is sized on the runner's rate and starts at its next tick)
     wall = SimpleNamespace(mode=None, anchor=lambda mode, pose: None, stream=lambda t: None)
-    live = SimpleNamespace(
-        crank=None, session_rec=None, session=session, wall=wall, admitted_epoch=lambda: 0, drive=lambda page, mode, *a, **k: seen.update(mode=mode)
-    )
+    live = live_stub(crank=None, session=session, wall=wall, admitted_epoch=lambda: 0, drive=lambda page, mode, *a, **k: seen.update(mode=mode))
     streamverb.stream(live, 1, {"type": "stream", "target": [2.0, 0, 30, 0, 0, 0], "omega": 30})
     assert seen["mode"].filter.omega == 30.0
 

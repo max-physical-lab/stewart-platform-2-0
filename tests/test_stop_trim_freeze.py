@@ -9,7 +9,7 @@ from typing import Any, cast
 import numpy as np
 
 from host.served.stopadmission import TrimFreeze
-from tests.livestub import session_stub, snapshot_of, stops_for
+from tests.livestub import live_stub, session_stub, snapshot_of, stops_for
 from tests.trim_freeze_support import drive_host, make_live, run
 
 from core import paths
@@ -141,7 +141,7 @@ def test_a_new_drive_installed_after_a_stop_moves_the_trim_again(rig_json):
     h.trim_frozen = True
     run(h, 20, drive)
     assert h.trim is not None and np.array_equal(h.trim, np.zeros(6))
-    stub = SimpleNamespace(session=session_stub(host=h), spec=SimpleNamespace(kind="emu"), check_stop=lambda e: None, started_by=None, recording=None)
+    stub = live_stub(session=session_stub(host=h), spec=SimpleNamespace(kind="emu"), check_stop=lambda e: None, started_by=None)
     stub.stops = stops_for(stub)
     stub.snapshot = snapshot_of(stub)
     reallive.RealLive.drive(cast(Any, stub), "page", drive, None)  # the install: the freeze is released under the lock
@@ -222,5 +222,5 @@ def test_a_trial_that_starts_thaws_the_trim_as_its_last_step(rig_json):
     live = make_live(h, ready=lambda: (plant,))
     p = SimpleNamespace(request=SimpleNamespace(mode="balance", secs=1.0, record=None, at=None), stage="S1", tier="t", scale=1.0)
     reallive.RealLive.start_trial(cast(Any, live), "page", p, None, "sig", None)
-    assert live.trial is not None, "the trial did not start"
+    assert live.trials.trial is not None, "the trial did not start"
     assert h.trim_frozen is False, "a started trial did not thaw the trim"

@@ -33,9 +33,11 @@ from host.world.actions import BALL_ACTIONS, DISTURB_ACTIONS
 
 def admit(live, msg, page) -> bool | str:
     """True: queue it; False: refused here (said to its page); "claimed" / "acted": acted on at once (a claim; an emulator's pause)."""
-    _, spec = live.snapshot() if hasattr(live, "snapshot") else (live.session, live.spec)
+    _, spec = live.snapshot()
     verdict = admit_common(live, msg, page, spec.kind, live.rig_kind, live.policy, device=_device)
-    if msg.get("type") == "power" and msg.get("action") == "stop":  # who presses it, for the record of what stopped the machine (#777)
+    if (
+        isinstance(msg, dict) and msg.get("type") == "power" and msg.get("action") == "stop"
+    ):  # (a malformed command is admit_common's refusal above) who presses it, for the record of what stopped the machine (#777)
         msg[stopnote.BY] = stopnote.client(leasing.role(live, page), msg.get("who") or leasing.who(live, page))
     if verdict is not None or spec.kind != verbs.EMU:
         return True if verdict is None else verdict
@@ -48,7 +50,7 @@ def admit(live, msg, page) -> bool | str:
 
 def _device(live, msg, v) -> str | None:
     """An absent machine (host/machine/absent.py): nothing that drives or calibrates."""
-    m = (live.snapshot()[0] if hasattr(live, "snapshot") else live.session).machine
+    m = live.snapshot()[0].machine
     if isinstance(m, AbsentMachine) and v is not None and v.needs_device:
         return f"no_device: {m.why}: the G474 is not plugged in (the frames say so)"
     return None
@@ -68,7 +70,7 @@ def mode(live, name: str, msg: dict | None = None, page=None) -> None:
     realmodes.at_of((msg or {}).get("at"), name)  # (`at` is a balance trial's: on another mode it was dropped silently, the ball not set down, `ok` said)
     if why := modegate.refusal(modegate.report(live, live.ready.revs), name):
         raise ValueError(why)
-    s = live.snapshot()[0] if hasattr(live, "snapshot") else live.session
+    s = live.snapshot()[0]
     if name == "idle":
         s.set_mode("idle")
         live.hold()
@@ -184,7 +186,7 @@ def record(live, page, msg: dict) -> None:
     """The platform's `script`: run the saved routine `msg.routine` (name "routine") and record it as <runs_dir>/<record>.json (core.paths)
     (host/served/realrecord.py); refused before anything starts if either fails. A routine is always recorded, under `<routine>-<MMDDHHMMSS>`
     unless `record` (a slug) names it (host/served/routinerun.py): its table is loaded here, once, for the label, the check and the run."""
-    _, spec = live.snapshot() if hasattr(live, "snapshot") else (live.session, live.spec)
+    _, spec = live.snapshot()
     name = msg.get(
         "name", realscripts.ROUTINE if msg.get("routine") is not None else None
     )  # (`routine` alone says what runs: `run --routine NAME` needs no name)
@@ -194,7 +196,7 @@ def record(live, page, msg: dict) -> None:
             "`routines list` names the saved ones, /script.html plans them)"
         )
     loaded = routinerun.resolve(msg)
-    if live.session_rec is not None and not msg.get(
+    if live.recs.session_rec is not None and not msg.get(
         "record"
     ):  # a session recording is on: its tape holds this run (one bundle, never two taps: refuse_second_tap)
         realscripts.start(live, page, loaded, None)

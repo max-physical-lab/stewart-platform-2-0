@@ -11,6 +11,7 @@ from host.session import leasing
 from host.served import realcmd
 from host.link.linkio import Clock as LinkClock
 from host.contract.verbs import policy_for
+from tests.livestub import snapshot_of
 
 
 class Clock:
@@ -24,7 +25,7 @@ def _live(kind: str, paused: bool = False):
     out: list = []
     lease = Lease(policy_for(kind), clock=Clock())
     gate = SimpleNamespace(paused=paused, pause=lambda on: None)
-    return SimpleNamespace(
+    live = SimpleNamespace(
         _out=out.append,
         lease=lease,
         gate=gate,
@@ -34,7 +35,9 @@ def _live(kind: str, paused: bool = False):
         rig_kind="platform",
         policy=policy_for(kind),
         session=SimpleNamespace(clock=LinkClock(), machine=None),  # (a connected machine: not an AbsentMachine)
-    ), out
+    )
+    live.snapshot = snapshot_of(live)
+    return live, out
 
 
 def _admit(kind):

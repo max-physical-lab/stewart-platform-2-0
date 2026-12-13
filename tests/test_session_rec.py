@@ -83,7 +83,7 @@ def test_a_session_recording_holds_a_run_the_event_log_and_refuses_a_second_tap(
                 assert all(doc["meta"]["events"][0]["t"] <= e["t"] <= doc["t"][-1] + 1 for e in doc["meta"]["events"][1:-1])
                 rec = tape.read(str(tmp_path / "tapes" / "s1.tape.mcap"))
                 assert rec.header["run_kind"] == "session" and (rec.end or {})["log_events"] == len(doc["meta"]["events"])
-                assert live.session_rec is None and live.session.log.observer is None  # the tap is gone
+                assert live.recs.session_rec is None and live.session.log.observer is None  # the tap is gone
                 (m,) = runbundle.listing()  # the bundle's manifest, written beside the tape by the export
                 assert m["name"] == "s1" and m["kind"] == "session" and m["ended"] == "ended" and m["events"] == len(doc["meta"]["events"])
                 assert m["tape"]["sha256"] == doc["meta"]["tape"]["sha256"] and not m.get("legacy")
@@ -158,10 +158,10 @@ def test_the_runs_verbs_list_and_delete_through_the_hub_and_refuse_what_is_being
             await until(lambda: hub.lease.holder == me)
             await ws.send_str(json.dumps({"type": "runs", "action": "list"}))
             assert {r["name"] for r in (await next_msg(ws, "runs"))["runs"]} == {"a", "b"}
-            live.saving.add("a")  # a recording whose files are being written
+            live.recs.saving.add("a")  # a recording whose files are being written
             await ws.send_str(json.dumps({"type": "runs", "action": "delete", "name": "a"}))
             assert "being recorded or written" in (await next_msg(ws, "refused", re="runs"))["message"]
-            live.saving.discard("a")
+            live.recs.saving.discard("a")
             await ws.send_str(json.dumps({"type": "runs", "action": "delete", "name": "../x"}))
             assert "a recording's name" in (await next_msg(ws, "refused", re="runs"))["message"]
             await ws.send_str(json.dumps({"type": "runs", "action": "delete", "name": "a"}))

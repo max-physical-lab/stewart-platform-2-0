@@ -8,7 +8,7 @@ from types import SimpleNamespace
 import numpy as np
 
 from host.session.host import Host
-from tests.livestub import session_stub, snapshot_of, stops_for
+from tests.livestub import live_stub, session_stub, snapshot_of, stops_for
 
 
 def run(host, n, mode) -> list:
@@ -36,23 +36,16 @@ def make_live(h, *, ready=None, epoch: int = 0):
         raise RuntimeError("probe: not ready")
 
     s = session_stub(host=h, mode="idle", require_on=lambda *a, **k: None, ready=ready or unready)
-    live = SimpleNamespace(
+    live = live_stub(
         session=s,
         vision=None,
         started_by=None,
-        recording=None,
-        trial=None,
-        meter=None,
-        trial_mark=None,
-        hold_tap=None,
-        session_rec=None,
         completed=0.0,
         _out=lambda m: None,
         check_stop=lambda e: None,
         admitted_epoch=lambda: epoch,
         lease=SimpleNamespace(holder=None),
         spec=SimpleNamespace(kind="emu"),
-        trial_sig="none",
     )
     live.stops = stops_for(live)
     live.stops.epoch = epoch

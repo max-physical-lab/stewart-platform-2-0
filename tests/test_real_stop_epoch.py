@@ -20,7 +20,7 @@ from host.served import reallive, realmodes, realmove, realscripts
 from host.rules import streambudget
 from host.session import streamverb
 from tests.helpers import routine_cmd
-from tests.livestub import CommandEpoch, double_live, session_stub
+from tests.livestub import live_stub, CommandEpoch, double_live, session_stub
 from host.session.policy import CERTIFY_S  # noqa: F401 (the wording's bound)
 from host.rules.excite import home as stream_home
 
@@ -69,8 +69,8 @@ def make_live(monkeypatch, build_hook, cmd=None):
     live.inbox = reallive.Inbox(live.policy)
     live.session, live.lease = _session(), SimpleNamespace(holder=1, clock=lambda: 0.0, last=0.0)
     live.crank, live.planning, live.rig_kind = None, None, "platform"
-    live.started_by, live.recording, live.wall = None, None, SimpleNamespace(anchor=lambda *a: None, stream=lambda t: None)
-    live.trial, live.meter, live.trial_mark, live.hold_tap, live.trial_sig = None, None, None, None, "none"
+    live.started_by, live.recs.recording, live.wall = None, None, SimpleNamespace(anchor=lambda *a: None, stream=lambda t: None)
+    live.trials.trial, live.trials.meter, live.trials.mark, live.trials.hold_tap, live.trials.sig = None, None, None, None, "none"
     monkeypatch.setattr(reallive.realcmd, "admit", lambda live_, msg, page: True)
     monkeypatch.setattr(reallive.realcmd, "refused", lambda msg, why, page: {"to": page, "why": why})
     monkeypatch.setattr(realscripts.zerogate, "gate", lambda live_: None)
@@ -261,10 +261,8 @@ def test_a_stop_between_the_two_checks_refuses_start_trial_and_installs_no_trial
 
     from host.served import reallive
 
-    stub = SimpleNamespace(
+    stub = live_stub(
         session=session_stub(ready=lambda: (_ for _ in ()).throw(AssertionError("reached"))),
-        trial=None,
-        meter=None,
     )
     stub.check_stop = lambda epoch: stub.stops.check(epoch)
     from tests.livestub import stops_for  # lazy: the Stop admission of the stub (RealLive.stops)
@@ -283,4 +281,4 @@ def test_a_stop_between_the_two_checks_refuses_start_trial_and_installs_no_trial
             "sig",
             epoch,
         )
-    assert stub.trial is None and stub.meter is None, "a refused trial installed bookkeeping"
+    assert stub.trials.trial is None and stub.trials.meter is None, "a refused trial installed bookkeeping"

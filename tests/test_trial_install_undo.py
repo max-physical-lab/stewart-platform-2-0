@@ -1,4 +1,4 @@
-"""host/served/realmodes.py install_trial: a step that fails after the recording is attached (before live.recording holds it) detaches it,
+"""host/served/realmodes.py install_trial: a step that fails after the recording is attached (before live.recs.recording holds it) detaches it,
 so no tick wrapper or AUX tap is left on the host with no one to save or undo it (review of 070341f0)."""
 
 from types import SimpleNamespace
@@ -8,7 +8,7 @@ import pytest
 
 from host.served import realmodes
 from host.session import holdtap
-from tests.livestub import session_stub
+from tests.livestub import live_stub, session_stub
 
 
 class _Rec:
@@ -31,9 +31,9 @@ def test_a_failed_step_after_the_attach_detaches_the_recording(monkeypatch):
     monkeypatch.setattr(realmodes, "Meter", lambda *a: object())
     monkeypatch.setattr(realmodes, "refuse_second_tap", lambda live, rec: None)
     s = session_stub(host=SimpleNamespace(t=1.0, mode=None), machine=object(), ready=lambda: [SimpleNamespace(home=[0.0] * 6)])
-    live = SimpleNamespace(session=s, stops=SimpleNamespace(check=lambda e: None, epoch=0, thaw_if_no_stop=lambda seen: None), recording=None, vision=None)
+    live = live_stub(session=s, stops=SimpleNamespace(check=lambda e: None, epoch=0, thaw_if_no_stop=lambda seen: None), vision=None)
     p = SimpleNamespace(request=SimpleNamespace(mode="balance", record="hold_x", secs=20.0), stage="S1", tier="t", scale=1.0)
     rec = _Rec()
     with pytest.raises(RuntimeError, match="hold tap"):
         realmodes.install_trial(cast(Any, live), "page", p, rec, "sig")
-    assert rec.attached == 1 and rec.detached == 1 and live.recording is None
+    assert rec.attached == 1 and rec.detached == 1 and live.recs.recording is None

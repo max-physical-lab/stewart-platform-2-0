@@ -14,27 +14,27 @@ from . import realmodes, realmove, realpark, realrecord, realsessionrec
 
 def locked(live, why: str | None, stopped: bool, session=None, keep_label: bool = False, spec=None):
     """hold's part under the runner's lock (the mode, the label, the trial's and recording's hand-over). Returns what `after` needs."""
-    s0, sp0 = live.snapshot() if hasattr(live, "snapshot") else (live.session, live.spec)
+    s0, sp0 = live.snapshot()
     s = s0 if session is None else session
     sp = sp0 if spec is None else spec
     if stopped:  # a Stop's trailing hold freezes the trim (round 9 decision 4): the only hold that creates a freeze. Every other hold leaves it
         s.host.trim_frozen = True  # as it is (frozen stays frozen; an unfrozen trim keeps repairing a held machine); a NEW drive's install thaws it
     m = s.host.mode
     done = isinstance(m, ScriptRun) and m.over(s.host.t)
-    tr, mt, mark = live.trial, live.meter, live.trial_mark
-    sig, kind = live.trial_sig, (sp.kind if tr is not None else "")  # (read here: a quick new trial may replace them later)
-    live.trial = live.meter = None
+    tr, mt, mark = live.trials.trial, live.trials.meter, live.trials.mark
+    sig, kind = live.trials.sig, (sp.kind if tr is not None else "")  # (read here: a quick new trial may replace them later)
+    live.trials.trial = live.trials.meter = None
     if mt is not None:
         mt.close(s.host.t)
     trial_done = tr is not None and tr.over(s.host.t) and why is None
-    ht, live.hold_tap = live.hold_tap, None
+    ht, live.trials.hold_tap = live.trials.hold_tap, None
     trim = None if s.host.trim is None else s.host.trim.copy()
     if ht is not None:
         ht.detach()
     s.host.mode, live.started_by = stop_mode(s.host), None  # (braked to rest from the command's velocity: #347)
     if not keep_label:
         s.mode = "idle"
-    rec, live.recording = live.recording, None
+    rec, live.recs.recording = live.recs.recording, None
     if rec is not None:
         rec.detach()  # (under the tick's lock: no tick is half through the tap)
     return done, tr, mt, mark, sig, kind, ht, trim, trial_done, rec
@@ -42,7 +42,7 @@ def locked(live, why: str | None, stopped: bool, session=None, keep_label: bool 
 
 def after(live, end, why: str | None, keep_label: bool, session=None) -> None:
     """hold's part after the runner's lock: the trial's finish (its own thread), the recording's save, the watchdog's word."""
-    s = (live.snapshot()[0] if hasattr(live, "snapshot") else live.session) if session is None else session
+    s = live.snapshot()[0] if session is None else session
     done, tr, mt, mark, sig, kind, ht, trim, trial_done, rec = end
     done = trial_done if tr is not None else done  # a trial's verdict; a script's own end (hold's check) when no trial is under way
     if tr is not None:
@@ -69,11 +69,11 @@ def mode_state(live, h) -> tuple:
     lost = by is not None and live.lease.holder != by and not isinstance(h.mode, Hold)
     m = h.mode
     running = isinstance(m, (ScriptRun, realmove.Go))
-    tr = live.trial
-    over = (running and m.over(h.t)) or (live.recording is not None and not running and tr is None)  # (or the host dropped it: the machine left `on`)
+    tr = live.trials.trial
+    over = (running and m.over(h.t)) or (live.recs.recording is not None and not running and tr is None)  # (or the host dropped it: the machine left `on`)
     cut = h.power != "on" and not isinstance(m, Hold)  # (a motion on a machine no longer driven: a script's progress stands still, it never ends)
-    if tr is not None and live.meter is not None:
-        live.meter.sample(h.t, h.measured(), lost=h.lost is not None)
+    if tr is not None and live.trials.meter is not None:
+        live.trials.meter.sample(h.t, h.measured(), lost=h.lost is not None)
     return by, lost, m, running, over, tr is not None and tr.over(h.t), cut
 
 
@@ -100,7 +100,7 @@ def _broken(s, trip: str | None, cut: bool) -> str | None:
 def watch(live) -> None:
     """One pass of the watchdog, on the session as it is now: a demote or a relink's adoption swaps it (a sim reset, a replug); a host
     read once at the thread's start was the old session's after that (a finished move never held, a lost lease never seen: #351)."""
-    s = live.snapshot()[0] if hasattr(live, "snapshot") else live.session
+    s = live.snapshot()[0]
     try:
         with s.runner.lock:
             by, lost, m, running, over, trial_over, cut = mode_state(live, s.host)

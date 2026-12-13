@@ -5,6 +5,7 @@ nothing); the last test builds the real one on the built assets (the 6-D table i
 
 import json
 from types import SimpleNamespace
+from host.served.livestate import RecordingState
 
 import numpy as np
 import pytest
@@ -14,7 +15,7 @@ from host.session import streamverb
 from host.session.streammode import Stream
 from host.rules.setpoint import StreamFilter
 from host.rules.streamparts import CrankBudget, GravityLimit
-from tests.livestub import session_stub, stops_for
+from tests.livestub import live_stub, session_stub, stops_for
 
 
 def crank_filter(start=None):
@@ -56,9 +57,8 @@ def test_a_rest_pose_the_budget_does_not_hold_is_refused_before_the_machine_is_t
 
     monkeypatch.setattr(streambudget, "stream_filter", lambda rig, rate, start: StreamFilter(Holds(), start))
     wall = SimpleNamespace(mode=None, anchor=lambda *a: pytest.fail("nothing must be anchored"))
-    live = SimpleNamespace(
+    live = live_stub(
         crank=None,
-        session_rec=None,
         session=session_at(np.zeros(6)),
         wall=wall,
         admitted_epoch=lambda: 0,
@@ -72,8 +72,7 @@ def test_the_machine_must_be_on_before_a_stream_is_installed():
     def not_on(*a, **k):
         raise ValueError("not on: enable it first")
 
-    live = SimpleNamespace(
-        session_rec=None,
+    live = live_stub(
         crank=None,
         session=session_at(np.zeros(6), require_on=not_on),
         wall=SimpleNamespace(mode=None),
@@ -91,9 +90,7 @@ def test_a_stream_starts_where_the_host_rests_on_the_filter_it_was_given(monkeyp
     wall = SimpleNamespace(
         mode=None, anchor=lambda mode, pose: seen.update(anchor=np.asarray(pose).tolist()), stream=lambda t: seen.update(walked=np.asarray(t).tolist())
     )
-    live = SimpleNamespace(
-        crank=None, session_rec=None, session=session_at(since), wall=wall, admitted_epoch=lambda: 0, drive=lambda page, mode, *a, **k: seen.update(mode=mode)
-    )
+    live = live_stub(crank=None, session=session_at(since), wall=wall, admitted_epoch=lambda: 0, drive=lambda page, mode, *a, **k: seen.update(mode=mode))
     streamverb.stream(live, 1, {"type": "stream", "target": [2.0, 0, 30, 0, 0, 0]})
     assert seen["anchor"] == since.tolist() and seen["walked"] == [2.0, 0, 30, 0, 0, 0]
     assert isinstance(seen["mode"], Stream) and np.allclose(seen["mode"].filter.x, since)
@@ -105,8 +102,7 @@ def test_a_running_stream_sends_a_retarget_to_the_wall_not_to_the_host():
     session = session_stub(host=SimpleNamespace(mode=mode))
     walked = []
     wall = SimpleNamespace(mode=mode, stream=lambda t: walked.append(np.asarray(t).tolist()))
-    live = SimpleNamespace(
-        session_rec=None,
+    live = live_stub(
         crank=None,
         session=session,
         wall=wall,
@@ -128,10 +124,10 @@ def test_a_session_recording_keeps_each_stream_target_as_it_arrived():
     session = session_stub(host=SimpleNamespace(mode=mode), clock=SimpleNamespace(now=lambda: 12.5))
     wall = SimpleNamespace(mode=mode, stream=lambda t: None)
     rec = ServedRecording("r390", "session", {})
-    live = SimpleNamespace(session_rec=rec, crank=None, session=session, wall=wall, admitted_epoch=lambda: 0, check_stop=lambda epoch: None)
+    live = live_stub(recs=RecordingState(session_rec=rec), crank=None, session=session, wall=wall, admitted_epoch=lambda: 0, check_stop=lambda epoch: None)
     live.stops = stops_for(live)
     streamverb.stream(live, 1, {"type": "stream", "target": [0.1, 0, 0, 0, 0, 0], "ask": 7})
-    live.session_rec = None
+    live.recs.session_rec = None
     streamverb.stream(live, 1, {"type": "stream", "target": [0.2, 0, 0, 0, 0, 0], "ask": 8})
     assert rec.arrivals == [{"t": 12.5, "kind": "stream_in", "ask": 7, "target": [0.1, 0, 0, 0, 0, 0], "omega": None}] and rec.events == []
 

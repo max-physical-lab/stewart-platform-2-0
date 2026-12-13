@@ -92,7 +92,7 @@ def test_shutdown_closes_the_shared_judge_last_and_once(monkeypatch, tmp_path, r
     judge.on_close = lambda: alive_at_close.append([u.thread.is_alive() for u in users])
     live.shutdown()
     assert judge.closed == 1 and alive_at_close == [[False] * len(users)]
-    assert live.pending_stop == []
+    assert live.port.pending_stop == []
 
 
 def test_a_user_that_does_not_stop_keeps_the_judge_and_the_port_claim(monkeypatch, tmp_path):
@@ -108,7 +108,7 @@ def test_a_user_that_does_not_stop_keeps_the_judge_and_the_port_claim(monkeypatc
     live, judge = _attached(monkeypatch, tmp_path, verbs.PLATFORM)
     released = []
     monkeypatch.setattr(live, "release_claim", lambda token: released.append(token))
-    live.serial_token = "tok"
+    live.port.serial_token = "tok"
     live.vision.start()
     live.vision.calibrate()
     assert entered.wait(HANG_GUARD_S), (
@@ -116,15 +116,15 @@ def test_a_user_that_does_not_stop_keeps_the_judge_and_the_port_claim(monkeypatc
     )  # (a hang guard: the wait ends on the event)
     try:
         live.shutdown()
-        assert live.pending_stop == ["VisionCal", "_Judge"]
-        assert judge.closed == 0 and released == [] and live.serial_token == "tok"
+        assert live.port.pending_stop == ["VisionCal", "_Judge"]
+        assert judge.closed == 0 and released == [] and live.port.serial_token == "tok"
     finally:
         hold.set()
         live.vision.thread.join(5)
     deadline = time.monotonic() + HANG_GUARD_S  # the user has ended: the shutdown's reaper closes the judge and lets the port go (#399)
     while not (released and judge.closed) and time.monotonic() < deadline:
         time.sleep(0.05)
-    assert judge.closed == 1 and released == ["tok"] and live.pending_stop == []
+    assert judge.closed == 1 and released == ["tok"] and live.port.pending_stop == []
 
 
 def test_a_companion_that_raises_does_not_skip_the_others(monkeypatch, tmp_path):
@@ -137,7 +137,7 @@ def test_a_companion_that_raises_does_not_skip_the_others(monkeypatch, tmp_path)
     live.companions.insert(0, _Boom())
     live.shutdown()
     assert judge.closed == 1
-    assert live.pending_stop == ["_Boom (RuntimeError: boom)"]
+    assert live.port.pending_stop == ["_Boom (RuntimeError: boom)"]
 
 
 def test_a_failed_attach_closes_the_judge_it_made(monkeypatch, tmp_path):

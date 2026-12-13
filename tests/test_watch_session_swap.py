@@ -8,7 +8,7 @@ from typing import Any, cast
 
 from host.served import realmove
 from host.served.reallive import RealLive
-from tests.livestub import session_stub
+from tests.livestub import live_stub, session_stub
 
 
 class _Passed:
@@ -34,15 +34,11 @@ def test_the_watchdog_holds_a_finished_move_on_the_session_swapped_in_after_it_s
     old, new = _session(over=False), _session(over=True)
     held: list = []
     stop = threading.Event()
-    live = SimpleNamespace(
+    live = live_stub(
         session=old,
         started_by=None,
         lease=SimpleNamespace(holder=None),
-        trial=None,
-        meter=None,
-        recording=None,
         current_trial=None,
-        session_rec=None,
         _finishing=None,
         _stop=stop,
         _out=lambda m: held.append(("out", m)),
@@ -71,15 +67,11 @@ def test_a_guard_trip_is_held_once_through_the_one_hold_with_its_why():
     run = SimpleNamespace(lock=_Passed(), failed=None, trips=1, trips_held=0, tripped="the commanded crank accelerates 31,000 deg/s²")
     s = session_stub(host=SimpleNamespace(power="on", mode=Hold([0.0] * 6), t=1.0, lost=None), runner=run)
     held: list = []
-    live = SimpleNamespace(
+    live = live_stub(
         session=s,
         started_by=None,
         lease=SimpleNamespace(holder=None),
-        trial=None,
-        meter=None,
-        recording=None,
         current_trial=None,
-        session_rec=None,
         _finishing=None,
         _out=lambda m: held.append(("out", m)),
         hold=lambda why=None, keep_label=False, stopped=False: held.append(why),
