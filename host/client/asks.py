@@ -37,6 +37,8 @@ BUILTIN_USAGE = (
 )  # (the commands that are not hub verbs: cli.py parser)
 
 
+STATUS_HELP = "the machine as an agent needs it: t (the machine's own clock, s; slower than wall time under load), power and its way back, mode, pose [x y z mm, roll pitch yaw deg], driver (the lease holder's session number, null = nobody; lease_who names it), drives (only when they differ: one per leg 0-5), what is under way"
+
 NO_END = "unknown: the recording holds no end (cut off, or older than the field)"
 
 
