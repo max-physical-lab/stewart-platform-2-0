@@ -29,7 +29,7 @@ import numpy as np
 
 DICT = cv2.aruco.DICT_5X5_250  # 5×5 bits: robust at ~15 px a marker; 250 ids is far more than the board's 54
 SURFACES = ("top", "under")
-MARKER_RATIO = 0.75  # the marker side as a fraction of the square: the one definition
+MARKER_RATIO = 0.75  # the marker side as a fraction of the square when a Target names none (vision/plate.py names its own, 0.65)
 
 
 @dataclass(frozen=True)

@@ -26,10 +26,9 @@ from typing import Any
 import cv2
 import numpy as np
 
-from .source import CameraError, Grab, Source, StampMap, Want, always
+from .source import CLOSE_WAIT_S, CameraError, Grab, Source, StampMap, Want, always
 
 STALL_S = 2.0  # s without a frame before the camera counts as gone (a CameraError, as MAX_BAD grabs are for UsbSource)
-CLOSE_WAIT_S = 3.0
 
 
 @dataclass(frozen=True)
