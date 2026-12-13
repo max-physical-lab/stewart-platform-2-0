@@ -76,9 +76,20 @@ def _level(r: dict, name: str, stamp: str):
     return imucal.ACTOR, f"base level {x:+.2f}° {y:+.2f}° (roll, pitch to command to be level), from {name}", put
 
 
+def _lever(name: str) -> list[float] | None:
+    """The lever arm (mm) the campaign's report measured: `imuana NAME` writes report.json, whose lever fit is the one place r_mm is measured."""
+    p = paths.imu_dir(name) / "report.json"
+    if not p.is_file():
+        return None
+    lever = json.loads(p.read_text()).get("lever")
+    return None if lever is None else [float(x) for x in lever["r_mm"]]
+
+
 def _imu(r: dict, name: str, stamp: str):
     def put(d: dict) -> None:
-        d[imucal.KEY] = imucal.section_of_identity(r, name, stamp, (d.get(imucal.KEY) or {}).get("r_mm"))  # (ValueError: its gate)
+        measured = _lever(name)  # the campaign's lever; else the stored one, kept (the tilt watch refuses while none is stored)
+        r_mm = measured if measured is not None else (d.get(imucal.KEY) or {}).get("r_mm")
+        d[imucal.KEY] = imucal.section_of_identity(r, name, stamp, r_mm)  # (ValueError: its gate)
 
     return imucal.ACTOR, f"imu calibration (identification) from {name}", put
 

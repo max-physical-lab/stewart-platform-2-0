@@ -96,3 +96,55 @@ def test_a_level_fitted_through_other_zeros_or_another_mount_is_refused_and_name
     with pytest.raises(ValueError, match="cannot say what it was fitted through"):
         caladopt.adopt(store, "level", "lv", None, "test")
     assert store.read() == before
+
+
+def _identity(gate_pass: bool = True) -> dict:
+    """An identity record with the fields adopt stores; its numbers are placeholders, the test is about where r_mm comes from."""
+    return {
+        "gate": {"pass": gate_pass, "why": [] if gate_pass else ["the gyro fit is loose"]},
+        "gyro": {"A": np.eye(3).tolist(), "k": [1.0, 1.0, 1.0], "bias_dps": [0.0, 0.0, 0.0], "tau_ms": 20.0, "rms_dps": 0.1},
+        "static": {
+            "k": [1.0, 1.0, 1.0],
+            "bias_g": [0.0, 0.0, 0.0],
+            "level_deg": [0.4, -1.6],
+            "tilt_vs_encoders_rms_deg": 0.2,
+            "sd_with_mount": {"level_deg": [0.05, 0.05]},
+        },
+        "lean": {
+            "board_deg": {"about_plate_x": 0.0, "about_plate_y": 0.0, "about_plate_z": 0.0},
+            "board_sd_deg": [0.1, 0.1, 0.1],
+            "normal_lean_deg": 0.0,
+            "total_deg": 0.0,
+            "base_level_deg": [0.4, -1.6],
+            "base_level_sd_deg": [0.05, 0.05],
+        },
+        "runs": [{}, {}, {}],
+        "stills": 12,
+    }
+
+
+def test_an_imu_adoption_takes_the_lever_arm_from_the_campaigns_report(tmp_path, monkeypatch):
+    """The tilt watch's motion term needs r_mm: the lever fit lives in the campaign's report.json (imuana NAME), so adopt reads it there."""
+    store = _store(tmp_path, monkeypatch)
+    _write(paths.imu_dir("id") / "identity.json", _identity())
+    _write(paths.imu_dir("id") / "report.json", {"lever": {"r_mm": [12.0, -8.0, 3.0]}})
+    caladopt.adopt(store, "imu", "id", None, "test")
+    assert store.read()[imucal.KEY]["r_mm"] == [12.0, -8.0, 3.0]
+
+
+def test_an_imu_adoption_without_a_report_keeps_the_stored_lever_arm(tmp_path, monkeypatch):
+    store = _store(tmp_path, monkeypatch)
+    store.update(imucal.ACTOR, "a stored lever", lambda d: d[imucal.KEY].update({"r_mm": [1.0, 2.0, 3.0]}))
+    _write(paths.imu_dir("id") / "identity.json", _identity())
+    caladopt.adopt(store, "imu", "id", None, "test")
+    assert store.read()[imucal.KEY]["r_mm"] == [1.0, 2.0, 3.0]
+
+
+def test_an_imu_adoption_that_fails_its_gate_stores_nothing_even_with_a_report(tmp_path, monkeypatch):
+    store = _store(tmp_path, monkeypatch)
+    before = store.read()
+    _write(paths.imu_dir("id") / "identity.json", _identity(gate_pass=False))
+    _write(paths.imu_dir("id") / "report.json", {"lever": {"r_mm": [12.0, -8.0, 3.0]}})
+    with pytest.raises(ValueError, match="gyro fit is loose"):
+        caladopt.adopt(store, "imu", "id", None, "test")
+    assert store.read() == before
