@@ -38,6 +38,10 @@ extern volatile uint32_t starve_req_ms;
 #endif
 
 /* hal_prof.c */
+#ifdef HAL_PROF
+extern volatile uint32_t wake_tick; /* hal_time.c: the TIM2 count the armed wake is due at */
+void prof_event(uint32_t late_ticks, uint32_t isr_end, uint32_t isr_cyc, uint32_t isr_k, uint32_t cyc_now, uint32_t dskips);
+#endif
 #ifdef HAL_PRF
 void prof_sample(const uint32_t *sp, uint32_t exc);
 void prof_dump(void);

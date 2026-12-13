@@ -66,6 +66,9 @@ uint64_t hal_ts_to_ticks(uint16_t ts16, uint64_t ref_ticks) {
 
 double hal_ts_to_s(uint16_t ts16, uint64_t ref_ticks) { return (double)hal_ts_to_ticks(ts16, ref_ticks) * (1.0 / (double)BOARD_TICK_HZ); }
 
+#ifdef HAL_PROF
+volatile uint32_t wake_tick; /* TIM2 count the armed wake is due at */
+#endif
 void hal_wake_arm(double t) {
     uint32_t now;
     double dd = t * (double)BOARD_TICK_HZ - hal_ticks_d(&now); /* ticks from now to the wake: a multiply, a subtract, and a 32-bit conversion once it is in range (this runs at every event) */
@@ -75,11 +78,17 @@ void hal_wake_arm(double t) {
     else if (dd <= 4.0) dt = 0;
     else dt = (int32_t)dd;
     if (dt <= 4) { /* due: now, in the interrupt */
+#ifdef HAL_PROF
+        wake_tick = now; /* (the profile image: the tick the event was due at, hal_prof.c prof_event) */
+#endif
         TIM2->DIER &= ~TIM_DIER_CC1IE;
         HAL_NVIC_SetPendingIRQ(TIM2_IRQn);
         return;
     }
     uint32_t target = now + (uint32_t)dt;
+#ifdef HAL_PROF
+    wake_tick = target;
+#endif
     TIM2->CCR1 = target;
     TIM2->SR = ~TIM_SR_CC1IF;
     TIM2->DIER |= TIM_DIER_CC1IE;

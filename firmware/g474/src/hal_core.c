@@ -58,7 +58,19 @@ static void load_flush(void) {
     win_start = DWT->CYCCNT;
 }
 
+#ifdef HAL_PROF
+static int64_t leg_skips(void) {
+    int64_t n = 0;
+    for (int i = 0; i < FW_N; i++) n += g_app.core.leg[i].skips;
+    return n;
+}
+#endif
+
 void hal_tick_event(void) {
+#ifdef HAL_PROF /* before anything else runs: how late the wake is, and the handler that ended last (hal_can_poll below ends one itself) */
+    uint32_t late = TIM2->CNT - wake_tick, e_end = isr_last_end, e_cyc = isr_last_cyc, e_k = isr_last_k, c_now = DWT->CYCCNT;
+    int64_t sk0 = leg_skips();
+#endif
     hal_can_poll(); /* what both buses have waiting, before the core decides anything (#755) */
     uint32_t t0 = DWT->CYCCNT;
     heartbeat++;
@@ -101,6 +113,9 @@ void hal_tick_event(void) {
 #endif
     hal_can_watch(now);
     hal_pump();
+#ifdef HAL_PROF
+    prof_event(late, e_end, e_cyc, e_k, c_now, (uint32_t)(leg_skips() - sk0));
+#endif
     load_note(t0, 0);
     if ((heartbeat & 0x7FU) == 0) load_flush();
 }

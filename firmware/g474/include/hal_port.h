@@ -62,7 +62,19 @@ void hal_light_pwm(void *ctx, int pm);
 /* the interrupt cost of FDCAN1, FDCAN2 and USB (hal_isr.h; defined in hal_stall.c): a handler brackets its body with ISR_ENTER / ISR_LEAVE */
 extern isr_stat isr_st[ISR_N];
 #define ISR_ENTER() uint32_t isr_t0_ = DWT->CYCCNT
+#ifdef HAL_PROF /* the profile image also keeps which handler ended last, when, and how long it ran: hal_prof.c prof_event says which one delayed a tick event */
+extern volatile uint32_t isr_last_end, isr_last_cyc, isr_last_k;
+static inline void isr_leave_(int k, uint32_t t0) {
+    uint32_t c = DWT->CYCCNT - t0;
+    isr_add(&isr_st[k], c);
+    isr_last_end = DWT->CYCCNT;
+    isr_last_cyc = c;
+    isr_last_k = (uint32_t)k;
+}
+#define ISR_LEAVE(k) isr_leave_(k, isr_t0_)
+#else
 #define ISR_LEAVE(k) isr_add(&isr_st[k], DWT->CYCCNT - isr_t0_)
+#endif
 
 /* a boot that cannot go on (hal_halt.c): irq off, the IWDG started and not fed: the chip resets itself in ~0.5 s and boots again (#651); hal_dog_arm is the start alone, for the test */
 void hal_dog_arm(void);
