@@ -267,11 +267,11 @@ def _misfit(dv: np.ndarray, f: np.ndarray) -> float:
 
 class Sift:
     """The probes' verdict, one probe at a time. A choice's misfit only grows, so at D_APART_DEG it is out for good. A probe must close for the choices
-    still in that gravity allows as the truth (`plausible`, ≤ OK_DEG); another it cannot close for is out. REAL 12-13: for all 48-53, one leg or none."""
+    still in that `gravity` (the `fits` table) allows as the truth (≤ OK_DEG); another it cannot close for is out. REAL 12-13: for all, one leg or none."""
 
-    def __init__(self, ik, q: np.ndarray, legs: list[int], cands: list[tuple[int, ...]], axes: Axes, plausible=None):
+    def __init__(self, ik, q: np.ndarray, legs: list[int], cands: list[tuple[int, ...]], axes: Axes, gravity=None):
         self.ik, self.q, self.legs, self.axes = ik, q, legs, axes
-        self.plausible = set(cands if plausible is None else plausible)
+        self.plausible = set(cands) if gravity is None else {ks for a, ks in gravity if a <= OK_DEG}
         self.e2: dict[tuple[int, ...], float] = dict.fromkeys(cands, 0.0)  # each choice's squared misfit over the probes
         self.probes, self.df = [], []  # the probes made, and gravity's measured change per probe
 
@@ -476,7 +476,7 @@ def truth(s, legs: list[int], voided: Callable[[], bool] = lambda: False, writes
     if table[0][0] <= OK_DEG and len(cands) == 1:
         out = turned(q, legs, table[0][1])
     elif table[0][0] <= OK_DEG:
-        sift = Sift(ik, q, legs, cands, axes, [ks for a, ks in table if a <= OK_DEG])
+        sift = Sift(ik, q, legs, cands, axes, table)
         probe(s, sift, voided, axes)
         if s.log is not None:  # (what the probes measured, refused or not: REAL's misfit is model error to be explained, #340)
             s.log.add(

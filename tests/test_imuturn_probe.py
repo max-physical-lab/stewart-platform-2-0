@@ -161,7 +161,7 @@ def test_a_sagged_rest_where_no_path_closes_for_every_choice_probes_the_plausibl
     cands = T.candidates(table)
     with pytest.raises(Refused, match="closes for every"):
         T.plan(ik, q, LEGS_1213, cands, CAL_1213)
-    sift = T.Sift(ik, q, LEGS_1213, cands, CAL_1213, [ks for a, ks in table if a <= T.OK_DEG])
+    sift = T.Sift(ik, q, LEGS_1213, cands, CAL_1213, table)
     while (ask := sift.next()) is not None:
         sift.add(ask, T.change(ik, q, *ask, CAL_1213))
     assert sift.choose()[0][1] == (0, 0, 0, 0)
