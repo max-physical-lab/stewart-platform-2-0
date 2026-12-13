@@ -143,14 +143,6 @@
   "cc": 17,
   "stmts": 53
  },
- "ident/geomstudy/jumps.py::jumps": {
-  "cc": 20,
-  "stmts": 0
- },
- "ident/geomstudy/summary.py::scan": {
-  "cc": 18,
-  "stmts": 0
- },
  "ident/step_validate.py::analyse_validate": {
   "cc": 23,
   "stmts": 0

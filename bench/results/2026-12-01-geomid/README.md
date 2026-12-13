@@ -2,7 +2,7 @@
 
 > 研究本文（誤差傳播、模型取捨、區域驗收、未解）：[`docs/geometric-identification.md`](../../../docs/geometric-identification.md)。操作步驟：[`docs/bringup.md` §4.2](../../../docs/bringup.md)。
 
-本資料夾凍結了當天的全部錄製（含中斷的），讓研究本文的每個數字與圖都能重算：`records/` 是原始量測（不可再生），`study/` 與 `plots/` 是 `ident/geomstudy` 由它重算的結果（研究本文的表格只從 `study/` 印出，`tests/test_geomstudy.py` 檢查兩者一致）。各錄製當時的 `fit.json` 是舊模型的衍生物，不收。
+本資料夾凍結了當天的全部錄製（含中斷的），讓研究本文的每個數字與圖都能重算：`records/` 是原始量測（不可再生），`study/` 與 `plots/` 是 `ident/geomstudy` 由它重算的結果（研究本文的表格只從 `study/` 印出，退役前由 `test_geomstudy` 檢查兩者一致；研究程式已於 phase 3 退役（#958），在 tag `archive/calib-pre-rewrite`）。各錄製當時的 `fit.json` 是舊模型的衍生物，不收。
 
 ## 重現
 
@@ -11,7 +11,7 @@ sh tools/run.sh -m 0.8 -o bench/results/2026-12-01-geomid/study 4 uv run python 
 uv run python -m ident.geomstudy plots doc
 ```
 
-第一行重跑擬合（約 200 張靜照、12 個變體，在 felix）；第二行由 JSON 畫圖並把表格寫回研究本文的標記區塊。各步驟的內容見 `ident/geomstudy/__init__.py`；只重跑某些變體用 `variants --only A,B`。
+第一行重跑擬合（約 200 張靜照、12 個變體，在 felix）；第二行由 JSON 畫圖並把表格寫回研究本文的標記區塊。各步驟的內容見退役的 `ident/geomstudy`（tag `archive/calib-pre-rewrite`）；只重跑某些變體用 `variants --only A,B`。
 
 | 檔案 | 內容 |
 |---|---|
@@ -24,8 +24,8 @@ uv run python -m ident.geomstudy plots doc
 | `start-calibration.json` | 錄製時的 store（rev 88）：擬合的起點 |
 | `study/main.json` | 模型 B 在 d、f、h、i 上：每張靜照與掃描步的相機位姿、離 home 的距離、各腿負載、曲柄誤差（有／無背隙項）、視覺雜訊、尖端位移；區域評分卡；擬合的零點與背隙；共模診斷（`gauge`） |
 | `study/anchor.json` | 相機錨點：store 模型下每張靜照「相機的位姿 − 編碼器 FK」、舊桿長造成的份、重新錨定的相機與前後的評分卡 |
-| `study/jumps.json` | 相機直接量的背隙（`ident/geomstudy/jumps.py`，不經擬合）：每張掃描靜照的曲柄誤差（錨定相機、CAD 腿）與負載；每條掃描每腿的兩側平均、跳變，以及「階＋共同斜率」擬合的 β、k |
-| `study/variants/<模型>@<資料>.json` | 比較的模型與可觀性對照（`ident/geomstudy/experiments.py` `VARIANTS`）：各自的起點（store 或重新錨定的相機）、自由區塊、先驗、結束狀態、評分卡、`gauge` |
+| `study/jumps.json` | 相機直接量的背隙（退役的 `ident/geomstudy` jumps，不經擬合）：每張掃描靜照的曲柄誤差（錨定相機、CAD 腿）與負載；每條掃描每腿的兩側平均、跳變，以及「階＋共同斜率」擬合的 β、k |
+| `study/variants/<模型>@<資料>.json` | 比較的模型與可觀性對照（退役的 `ident/geomstudy` experiments 的 `VARIANTS`）：各自的起點（store 或重新錨定的相機）、自由區塊、先驗、結束狀態、評分卡、`gauge` |
 | `study/load.json` | 靜力負載（`kin/lash.py`）對完整重力模型的換邊一致性 |
 | `study/rep.json` | 重複性：同一姿態多次造訪的誤差分散 |
 | `study/pilot.json` | 試行只擬合視覺（鏡頭、板圖）前後的留出像素誤差 |

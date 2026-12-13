@@ -2,7 +2,7 @@
 
 本檔是這項研究的唯一記錄：問題、誤差如何從編碼器傳到平台、量到了什麼、試過哪些模型與為何取捨、補償放在主機哪一層、怎麼驗收、還沒解的。**操作步驟**（錄製、擬合、套用的指令與參數區塊表）在 [`bringup.md` §4.2](bringup.md#42-geometric-identification-zeros-backlash-the-lens-and-the-board-from-encoder--vision-stills-12-01)。
 
-**可重現性**：原始量測全部凍結在 [`bench/results/2026-12-01-geomid/`](../bench/results/2026-12-01-geomid/README.md)。每個實驗由 `ident/geomstudy` 從那裡重算成 `study/<實驗>.json`，圖由同一份 JSON 畫出。本檔所有表格都在 `geomstudy:鍵` 的 HTML 註解標記之間（原始檔可見），由程式寫入，`tests/test_geomstudy.py` 會檢查表格與 JSON 一致。敘述裡的數字取自這些表。重算方式見 §10。
+**可重現性**：原始量測全部凍結在 [`bench/results/2026-12-01-geomid/`](../bench/results/2026-12-01-geomid/README.md)。每個實驗由 `ident/geomstudy` 從那裡重算成 `study/<實驗>.json`，圖由同一份 JSON 畫出。本檔所有表格都在 `geomstudy:鍵` 的 HTML 註解標記之間（原始檔可見），由程式寫入，退役前的 `test_geomstudy` 會檢查表格與 JSON 一致（研究程式已於 phase 3 退役，#958；在 tag `archive/calib-pre-rewrite`）。敘述裡的數字取自這些表。重算方式見 §10。
 
 ## 0. 結論（心智模型）
 
@@ -366,7 +366,7 @@ d、f、h、i 四筆的標頭相同（store rev 88、同一組零點、圈數 [�
 - 兩者的分配由殘差的細節決定，而不是由真實的機器決定（只用 1201d 時，同樣的平移被分成相機 z −5.3 mm 加零點 +3.9 mm）。
 - 自我一致性的驗收（相機對編碼器）對兩邊共有的誤差是盲的，**驗收需要外部的度量錨點**。
 
-**根因：store 的相機是舊桿長模型的**（`ident/geomstudy/anchor.py`，下表）：
+**根因：store 的相機是舊桿長模型的**（退役的 `ident/geomstudy` anchor，下表）：
 - store 的相機（`board.model.cam`）來自 skipwatch 的基線（rev 86）。那次相機與六根桿長一起擬合，桿長比 CAD 長 0.5–9.3 mm。
 - 同一組編碼器讀數下，這組桿長讓平台比 CAD 高（下表第二列）。store 模型下，每張靜照「相機看到的位姿 − 編碼器 FK」的偏移（第一列）幾乎是同一個數。兩者在靜照之間都只變化約 1 mm，所以這是**常數的座標框偏移**，不是隨姿態變化的誤差。
 - 模型 B 用 CAD 的桿長，卻沿用那個相機當世界的錨點（先驗 5 mm）。偏移只能由零點吸收，就成了 +8.6 mm 的共模。
@@ -445,7 +445,7 @@ uv run python -m ident.geomstudy summary                                       #
 | 主機的 trim 補償 | `host/session/host.py` `use_ik`、`_trim_target` |
 | 研究的實驗、圖、表；相機錨點（§8） | `ident/geomstudy/`（`anchor.py`） |
 | 原始資料、`study/*.json`、圖 | `bench/results/2026-12-01-geomid/` |
-| 測試 | `tests/test_geomid.py`、`tests/test_lash.py`、`tests/test_geomstudy.py` |
+| 測試 | `tests/test_geomid.py`、`tests/test_lash.py`、退役的 test_geomstudy |
 
 ## 12. 換板（12-05，校正板取代紙板）
 

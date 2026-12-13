@@ -32,7 +32,6 @@ ALLOW_TOKENS: dict[str, str] = {
 
 # (file, token) pairs that are genuine in that file only, by reason.
 ALLOW_PAIRS: dict[tuple[str, str], str] = {
-    ("tests/test_geomstudy.py", "A1"): "a string fixture: the label A1 of a text sync test",
     ("firmware/g474/include/board.h", "D0"): "header pin D0 (the board's connector label, not a plan item)",
     ("firmware/g474/include/board.h", "D1"): "header pin D1 (the board's connector label, not a plan item)",
 }
