@@ -101,3 +101,12 @@ def test_exit_2_is_a_crash_not_a_stale_product(monkeypatch, capsys):
     monkeypatch.setattr(assetsfresh, "refusals", lambda pair=False: (_ for _ in ()).throw(ValueError("boom")))
     assert assetsfresh.main([]) == 2
     assert "ValueError: boom" in capsys.readouterr().err
+
+
+def test_cli_repairable_passes_what_a_repair_remedies_and_never_a_mixed_pair(monkeypatch, tmp_path):
+    """#915: the pull's second check runs the whole judge, so `--repairable` must pass a stale delivery table here too; a mixed pair has no repair."""
+    delivery = "delivery.json      stale: term firmware"
+    mixed = "stale assets (check: pair, host/tools/assetspair.py): a mixed pair"
+    for lines, rc in (([delivery], 0), ([mixed], 1), ([delivery, mixed], 1)):
+        monkeypatch.setattr(assetspair, "refusals", lambda assets, lines=lines: list(lines))
+        assert assetspair.main(["--repairable", str(tmp_path)]) == rc, lines

@@ -1,5 +1,5 @@
 #!/bin/sh
-# sh tools/assets-pull.sh [--dry] <local|felix|oscar>: makes this checkout's built assets (web/assets, cad/out; gitignored products) fresh by taking
+# sh tools/assets-pull.sh [--dry] [--repairable] <local|felix|oscar>: makes this checkout's built assets (web/assets, cad/out; gitignored products) fresh by taking
 # the other Mac's main-checkout copy or, when that is behind, one of its newest deployed builds (~/deploy/sp2-<sha12>), when the local ones are
 # stale or missing and that copy is fresh for THIS checkout's code (a fresh worktree gets fresh products this way, not by an hour's rebuild: #451).
 # Judged in two steps, cheapest first. The local state and the peer's copy are judged by the leaf judge (source.assetsfresh: the motion space,
@@ -23,6 +23,8 @@
 # deleted), and the verdict names both paths.
 # --dry runs the same judgments and prints the verdict a real run would give; it swaps nothing. tools/run.sh runs this before it places a
 # job, because a job on either Mac ships or reads these products.
+# --repairable (deploy/build-assets.sh, #915) also takes, and also leaves alone here, a copy `source.assetsfresh --repair` has a remedy for
+# (a stale delivery table or ball lag, the collision stamp): that repair takes minutes where a build takes an hour. Read "fresh" below so.
 # Output: one verdict line on stdout when there is something to say (none when the local assets are fresh already); the judges' refusals
 # and the lock's errors on stderr.
 # Exit:
@@ -47,13 +49,14 @@
 #   sh tools/assets-pull.sh --dry oscar
 set -u
 here=$(cd "$(dirname "$0")" && pwd)
-dry=
+dry= repairable=
 [ "${1:-}" != --dry ] || { dry=1; shift; }
-case ${1:-} in local | felix | oscar) peer=$1 ;; *) echo "usage: sh tools/assets-pull.sh [--dry] <local|felix|oscar>" >&2; exit 2 ;; esac
+[ "${1:-}" != --repairable ] || { repairable=--repairable; shift; }
+case ${1:-} in local | felix | oscar) peer=$1 ;; *) echo "usage: sh tools/assets-pull.sh [--dry] [--repairable] <local|felix|oscar>" >&2; exit 2 ;; esac
 # the lock's wait, checked first: a bad value is refused whatever the local state (an empty value is the default)
 wait_s=${SP2_ASSETS_PULL_WAIT_S:-600}
 case $wait_s in *[!0-9]*) echo "assets: SP2_ASSETS_PULL_WAIT_S must be a non-negative integer (seconds), not '$wait_s'; $peer's copy was not judged" >&2; exit 73 ;; esac
-set -- ${dry:+--dry} "$peer"  # the arguments as the lock's child is run with them
+set -- ${dry:+--dry} $repairable "$peer"  # the arguments as the lock's child is run with them
 top=$(git rev-parse --show-toplevel 2>/dev/null) || { echo "assets-pull: not a git checkout" >&2; exit 2; }
 top=$(cd "$top" && pwd -P)  # the real path: lsof reports cwds that way
 tool=assets-pull
@@ -70,11 +73,11 @@ lockf_cmd=$(plat_lockf_cmd "$here")  # the lockf command word for this platform 
 
 judge() {  # judge <dir> <leaf|pair>: 0 fresh, 1 stale (refusals on stderr), any other status: no verdict (the judge crashed, its traceback on
   # stderr; or uv is not on PATH, said on stderr, 73); run from this checkout
-  if [ -n "${SP2_ASSETS_JUDGE:-}" ]; then j=$SP2_ASSETS_JUDGE
+  if [ -n "${SP2_ASSETS_JUDGE:-}" ]; then j="$SP2_ASSETS_JUDGE $repairable"
   else
     command -v uv >/dev/null 2>&1 || { echo "assets: uv is not on PATH, so the judge cannot run" >&2; return 73; }
-    if [ "$2" = leaf ]; then j="uv run python -m source.assetsfresh"
-    else j="uv run python -m host.tools.assetspair"; fi
+    if [ "$2" = leaf ]; then j="uv run python -m source.assetsfresh $repairable"
+    else j="uv run python -m host.tools.assetspair $repairable"; fi
   fi
   (cd "$top" && $j "$1" >/dev/null)
 }
@@ -160,7 +163,7 @@ fi
 # 20 min while the rented machines it was for sat idle (12-13).
 list=$(echo $srcs)
 seen=$({ git -C "$top" rev-parse HEAD; git -C "$top" diff HEAD; ssh_ "$target" "for d in $list; do echo \$d; cksum \$d/web/assets/*.json; done 2>/dev/null" </dev/null; } | git hash-object --stdin)
-memo=$top/design/out/.assets-pull.none-$peer
+memo=$top/design/out/.assets-pull.none-$peer$repairable
 if [ -n "$(find "$memo" -mmin -10 2>/dev/null)" ] && [ "$(sed -n 1p "$memo")" = "$seen" ]; then
   fail 1 "$(sed -n 2p "$memo") (searched already: neither this checkout nor a source has changed)"
 fi

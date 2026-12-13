@@ -45,6 +45,16 @@ judge() {  # 0 fresh, 1 stale; a judge that gave no verdict ends the run: a cras
 }
 sh tools/assets-pull.sh local; [ $? -ne 73 ] || { say "a kept copy was not judged (see above)"; exit 1; }
 if ! judge; then
+  # Repair before building (#915): a copy one repair from fresh (a stale delivery table, say) is taken, from this Mac or else from felix, which
+  # keeps the newest sets, and repaired in minutes. Whatever that leaves stale is built, from an empty tree.
+  sh tools/assets-pull.sh --repairable local >&2
+  sh tools/assets-pull.sh --repairable felix >&2
+  log=$state/logs/repair-$sha12.log
+  say "repairing, if a repair can (log: $log)"
+  uv run python -m source.assetsfresh --repair >"$log" 2>&1 </dev/null
+fi
+if ! judge; then
+  git clean -qfdx -- web/assets cad/out
   cmd=$(jq -r '.assets.build_cmd // empty' deploy/ops.json)
   [ -n "$cmd" ] || { say "deploy/ops.json has no assets.build_cmd"; exit 64; }
   log=$state/logs/assets-$sha12.log

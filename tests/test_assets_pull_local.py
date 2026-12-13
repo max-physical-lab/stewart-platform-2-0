@@ -48,3 +48,23 @@ def test_local_says_a_crashing_judge_instead_of_calling_every_copy_stale(tmp_pat
     )
     mixed = pull(b, source="local", SP2_ASSETS_JUDGE=f"sh {b.t}/mixed.sh", **env)
     assert mixed.returncode == 1 and "Traceback: boom" in mixed.stderr and "refused: old build terms" in mixed.stderr, (mixed.stdout, mixed.stderr)
+
+
+def test_repairable_takes_a_copy_a_repair_would_make_fresh_even_after_a_fresh_search_found_none(tmp_path):
+    """#915: `--repairable` asks the judge for copies `--repair` can remedy; the plain search's remembered "none" is not its answer."""
+    b = Box(tmp_path)
+    mark_stale(b)
+    env = {"HOME": str(tmp_path / "home"), "SP2_PRODUCT_CACHE": str(tmp_path / "cache")}
+    entry = tmp_path / "cache" / "sets" / "one-repair-away"
+    (entry / "web" / "assets").mkdir(parents=True)
+    (entry / "web" / "assets" / "motion_space.json").write_text("LAGGY\n")
+    (entry / ".whole").touch()
+    Box.write(
+        b.t / "judge.sh",
+        'if [ "$1" = --repairable ]; then shift; ok="kept|LAGGY"; else ok=kept; fi\n[ -f "$1/motion_space.json" ] && grep -qE "$ok" "$1/motion_space.json"\n',
+    )
+    judge = f"sh {b.t}/judge.sh"
+    none = pull(b, source="local", SP2_ASSETS_JUDGE=judge, **env)
+    assert none.returncode == 1 and is_stale(b), (none.stdout, none.stderr)
+    took = pull(b, "--repairable", source="local", SP2_ASSETS_JUDGE=judge, **env)
+    assert took.returncode == 0 and (b.repo / "web" / "assets" / "motion_space.json").read_text() == "LAGGY\n", (took.stdout, took.stderr)

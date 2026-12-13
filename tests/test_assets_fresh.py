@@ -273,6 +273,25 @@ def test_the_built_model_loader_refuses_with_the_judges_line(monkeypatch, tmp_pa
         built.judged.cache_clear()
 
 
+def test_cli_repairable_accepts_what_repair_can_remedy_and_nothing_more(monkeypatch, tmp_path, capsys):
+    """#915: `--repairable DIR` says which copies a repair alone would make fresh: the cheap products and the lone collision stamp."""
+    lag = "ball_lag.json      stale: term x (`npm run lag`)"
+    stamp = f"stale assets ({assetsfresh.STAMP_CHECK}): old code"
+    delivery = "stale assets (check: delivery): assets/delivery.json is old"
+    space = "stale assets (check: motion space): assets/motion_space.json is not the space"
+    for lines, rc in (
+        ([], 0),
+        (["delivery.json      stale: term firmware", delivery, lag], 0),
+        ([stamp], 0),
+        ([space], 1),
+        ([delivery, space], 1),
+        ([stamp, delivery], 1),
+    ):
+        monkeypatch.setattr(assetsfresh, "refusals", lambda assets, lines=lines: list(lines))
+        assert assetsfresh.main(["--repairable", str(tmp_path)]) == rc, lines
+    capsys.readouterr()
+
+
 def test_cli_fresh_is_zero(ok, capsys):
     assert assetsfresh.main([]) == 0 and capsys.readouterr().err == ""
 

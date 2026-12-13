@@ -224,6 +224,23 @@ def test_build_assets_builds_outside_the_prepare_and_switches_nothing(tmp_path):
     assert not (tmp_path / ".cache/sp2-build" / sha12).exists()  # the build worktree goes once the set is kept
 
 
+def test_an_asset_build_repairs_a_copy_one_repair_from_fresh_instead_of_building(tmp_path):
+    """#915: no whole set is fresh, felix holds one a repair away (a stale delivery table): taken, repaired, kept, and nothing is built."""
+    r, _, sha12 = felix_deploy(tmp_path, answers=True, fresh_rc=1, felix_copy="repairable", prepare_args=("--build-assets",), only_prepare=True)
+    calls = (tmp_path / "calls").read_text()
+    assert r.returncode == 0 and "prepared" in r.stdout, r.stdout + r.stderr
+    assert "assets-pull --repairable felix" in calls and "npm run assets" not in calls and "built-over=" not in calls, calls
+    assert (tmp_path / "state/logs" / f"repair-{sha12}.log").exists() and not (tmp_path / "state/logs" / f"assets-{sha12}.log").exists()
+
+
+def test_an_asset_build_builds_from_an_empty_tree_when_the_repair_cannot_make_the_copy_fresh(tmp_path):
+    """#915: the taken copy is still refused after the repair, so it is built, and nothing of the copy is under the build."""
+    r, _, _ = felix_deploy(tmp_path, answers=True, fresh_rc=1, felix_copy="beyond", prepare_args=("--build-assets",), only_prepare=True)
+    calls = (tmp_path / "calls").read_text()
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert "assets-pull --repairable felix" in calls and "built-over=web/assets/rig.json\n" in calls, calls
+
+
 def test_an_asset_build_in_a_job_too_small_for_its_processes_is_refused_before_it_starts(tmp_path):
     """The build runs in the job's grant: held for a plain prepare (0.6 GB) it ran single-process for hours. The task's short form is the long one."""
     env = {**os.environ, "HOME": str(tmp_path), "HWC_DEPLOY_LOCKED": "1", "SP2_DEPLOY_DIR": str(tmp_path / "d"), "SP2_LANE_HELD": "2"}

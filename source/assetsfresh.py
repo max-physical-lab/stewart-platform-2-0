@@ -18,7 +18,7 @@ space's signature (space/signature.py) is imported when its check runs: numba an
 belong to another module are asked through source/provenance.py's TERMS table (resolved where they are read), so the real hub's
 deployinfo.assets() judges with no MuJoCo or coal loaded (tests/test_real_no_sim_imports.py).
 
-    uv run python -m source.assetsfresh [--repair]   # 0 fresh | 1 stale: a line on stderr per refusal, naming the check and the fix |
+    uv run python -m source.assetsfresh [DIR | --repair | --repairable DIR]   # 0 fresh | 1 stale: a line on stderr per refusal, check and fix |
                                             #   2 the check itself crashed (a traceback on stderr: not a stale product, so no rebuild)
 the pair check (rig JSON with stewart XML, MuJoCo behind it) is host/tools/assetspair.py, a command of its own above this leaf judge.
 The deploy (deploy/deploy-felix.sh) and the harvest (deploy/harvest-assets.sh) both ask only this; neither judges freshness itself.
@@ -225,7 +225,7 @@ def _remedy() -> list[str]:
     lane; the ball lag after a ball-set or fit commit, ~1 min): each stale one is made again, instead of the deploy's `--build-assets` (every one of
     the ten asset stages, ~1 h 40 min: the full rebuild is for stale meshes)."""
     lines = refusals()
-    if len(lines) == 1 and STAMP_CHECK in lines[0]:
+    if _stamp_only(lines):
         from twin import restamp  # lazy: twin.restamp assembles the whole model (cadquery, MuJoCo, coal); only the stamp-only remedy needs it
 
         try:
@@ -233,12 +233,25 @@ def _remedy() -> list[str]:
         except ValueError as e:  # the meshes are not the file's: a rebuild, not a stamp
             return [*lines, str(e)]
         return refusals()
-    if lines and all(any(name in line for name, _, _ in CHEAP) for line in lines):
+    if _cheap(lines):
         for name, lanes, module in CHEAP:  # delivery first: the lag fit runs Balance, which reads it
             if any(name in line for line in lines):
                 subprocess.run(["sh", "tools/lane.sh", lanes, sys.executable, "-m", module], cwd=paths.ROOT, check=True)
         return refusals()
     return lines
+
+
+def _stamp_only(lines: list[str]) -> bool:
+    return len(lines) == 1 and STAMP_CHECK in lines[0]
+
+
+def _cheap(lines: list[str]) -> bool:
+    return bool(lines) and all(any(name in line for name, _, _ in CHEAP) for line in lines)
+
+
+def beyond_repair(lines: list[str]) -> list[str]:
+    """`lines` when repair() has no remedy for them (only a build does), none when it has one or nothing is refused."""
+    return [] if _stamp_only(lines) or _cheap(lines) else lines
 
 
 def run(check, ok: str) -> int:
@@ -259,10 +272,13 @@ def run(check, ok: str) -> int:
 
 def main(argv: list[str] | None = None) -> int:
     """`[]`: judge this checkout's built assets; `[DIR]`: judge the directory DIR (tools/assets-pull.sh judges a peer's copy this way);
-    `--repair`: judge this checkout's and remake what is cheap (the deploy's staged checkout: repair())."""
+    `--repair`: judge this checkout's and remake what is cheap (the deploy's staged checkout: repair()); `--repairable DIR`: 0 when DIR is
+    fresh or repair() would have a remedy for it (tools/assets-pull.sh --repairable: a copy worth taking before building)."""
     args = sys.argv[1:] if argv is None else argv
     if args == ["--repair"]:
         return run(repair, "fresh")
+    if args[:1] == ["--repairable"]:
+        return run(lambda: beyond_repair(refusals(Path(args[1]))), "fresh, or one repair from it")
     if not args:
         return run(refusals, "fresh")
     assets = Path(args[0])
