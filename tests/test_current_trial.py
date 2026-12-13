@@ -144,7 +144,8 @@ def test_cal_status_says_what_the_drives_are_booted_with(monkeypatch):
     live, _, _ = _rig()
     calcurrent.apply(live, {"ma": 800, "trial": True}, page=1)
     said: list = []
-    monkeypatch.setattr(calhandlers.calreads, "read", lambda msg: {"current_ma": list(FILE)})
+    monkeypatch.setattr(calhandlers.calreads, "read", lambda msg: {"rev": 1, "current_ma": list(FILE)})
     monkeypatch.setattr(calhandlers.calreads, "answer", lambda live, page, msg, data: said.append(data))
     calhandlers.read(live, 1, {"type": "cal", "action": "status"})
-    assert said == [{"current_ma": list(FILE), "current_live_ma": [800] * 6}]
+    applied = calhandlers.calreads.applied_view(1, live.session.applied.rev)  # (status also says which rev the session applied)
+    assert said == [{"rev": 1, "current_ma": list(FILE), "current_live_ma": [800] * 6, **applied}]

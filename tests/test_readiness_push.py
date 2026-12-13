@@ -160,7 +160,7 @@ def test_the_document_revision_moves_with_its_content_only(monkeypatch):
     live.session = readiness_session("off")
     c = modegate.report(live, revs)
     assert c["rev"] > b["rev"]
-    assert set(c) == {"rev", "kind", "rig", "modes"}
+    assert set(c) == {"rev", "kind", "rig", "modes", "zero"}
 
 
 def test_a_document_that_cannot_be_made_is_printed_once_and_never_blocks(monkeypatch, caplog):

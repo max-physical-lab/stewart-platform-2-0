@@ -16,7 +16,7 @@ from host.session import hostframe, machsel
 from host.calrun import rezero
 from host.served.realsession import Session
 from host.calrun.rezero import TURN
-from tests.calfixtures import verify_zeros
+from tests.calfixtures import board_calibrated, verify_zeros
 from tests.emufix import powered, restart_keeper, wait_booted
 from tests.waiting import holds_within
 
@@ -85,15 +85,16 @@ def test_silence_restart_forgets_qok_and_reboot_recovers(emu):
     wait_booted(s)
     before = s.machine.status().q.copy()
     rezero.rezero(s, before, range(6))  # seeds the reference at the pose the legs stand at
-    verify_zeros(s)
+    board_calibrated(s)
     s.clock.sleep(0.3)
     seq0, mtime0 = _last(s).seq, os.stat(_path(s)).st_mtime_ns
     for leg in range(6):  # a drive silent for >= 1 s
         s.emulator.command(f"fault {leg} mute")
     s.clock.sleep(1.5)
     assert s.machine.qok == 0  # the firmware forgot every angle a silent drive hid
-    # refused: a silence latches the fault, and the one rule set (host/safety/powerrules.py) says the state before the pose (no valid angles)
-    with pytest.raises(ValueError, match="not while fault|unknown|position"):
+    # refused: the silence faulted the machine and dropped the drives, which the one rule set (host/safety/powerrules.py) says before the
+    # pose (no valid angles), with the way out: Release, then Enable (#953)
+    with pytest.raises(ValueError, match=r"are disabled \(a fault dropped them\): Release, then Enable"):
         s.drive_power("enable")
     s.drive_power("release")  # taken at once over legs of unknown height (#678)
     for leg in range(6):  # the supply cut while silent: each 0x31 reads 0 where its shaft stands
@@ -188,7 +189,7 @@ def test_a_confirmed_landing_seeds_the_reference_and_enable_runs(emu):
         s=s, m=s.machine, zero=None, ramp_deg=None, log=lambda _m: None, lock=s.runner.lock
     )  # (zero_apply reads these of the rig's engine; its lock is the runner's)
     calwrites.zero_apply(eng, list(range(6)), None, None, source="landing")  # pyright: ignore[reportArgumentType] — a stand-in engine
-    verify_zeros(s)
+    board_calibrated(s)
     s.clock.sleep(0.3)
     assert s.keeper.held is None and s.machine.hold_enable is None
     assert np.abs(_read(s) - before).max() < 1e-3  # the reads as they were (the whole turns move into the G474's counter: rezero's ORIGIN)

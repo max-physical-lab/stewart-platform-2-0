@@ -91,7 +91,8 @@ def runner_stub(**fields: Any) -> SimpleNamespace:
 def session_stub(**fields: Any) -> SimpleNamespace:
     """The served session's teardown surface, as a real Session has it (host/served/realsession.py): `runner` (runner_stub), `log` (`add`),
     `machine` and `host` (none: no trim to bind), `calib` and `geom` (none), `waiting` (none: its drives read), `turns` (the whole-turn state
-    a camera job marks: a new one), `clock` (`now`, `sleep`: the wall's). A test passes its own `close` beside it."""
+    a camera job marks: a new one), `applied` (no calibration applied), `clock` (`now`, `sleep`: the wall's). A test passes its own `close` beside it."""
+    from host.rules.applied import Applied
     from host.served.realturn import Turns  # lazy: the served session's import is heavy
 
     base = {"runner": runner_stub(), "log": SimpleNamespace(add=lambda *a, **k: None), "machine": SimpleNamespace(), "host": None}
@@ -102,6 +103,7 @@ def session_stub(**fields: Any) -> SimpleNamespace:
         "keeper": None,
         "supply": None,
         "turns": Turns(),
+        "applied": Applied(),
         "clock": SimpleNamespace(now=time.monotonic, sleep=time.sleep),
     }
     return SimpleNamespace(**{**base, **fields})  # (a test sets its own host, mode or close beside the shape)

@@ -481,6 +481,17 @@
   }
  },
  {
+  "verb": "fw.settle",
+  "widget": null,
+  "args": {
+   "wait": {
+    "type": "num",
+    "lo": 0.0,
+    "hi": 60.0
+   }
+  }
+ },
+ {
   "verb": "esp.send",
   "widget": null,
   "args": {

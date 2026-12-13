@@ -30,7 +30,9 @@ def _line(seq: int, text: str):
 
 def _host() -> SimpleNamespace:
     """A host double with its own `tick` and `frame` (instance attributes: the tap wraps them and its detach removes them, so each recording takes its own)."""
-    return SimpleNamespace(tick=lambda t, st: np.zeros(6), frame=lambda f: None, setpoint=np.zeros(6), sync=SimpleNamespace(theta=0.0), t=10.0, trim=None)
+    return SimpleNamespace(
+        tick=lambda t, st: np.zeros(6), frame=lambda f: None, setpoint=np.zeros(6), sync=SimpleNamespace(theta=0.0), t=10.0, trim=None, legs_geom=None
+    )
 
 
 def _recording(monkeypatch, tmp_path):

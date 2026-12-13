@@ -36,7 +36,9 @@ def _line(seq: int, text: str):
 
 
 def _host() -> SimpleNamespace:
-    return SimpleNamespace(tick=lambda t, st: np.zeros(6), frame=lambda f: None, setpoint=np.zeros(6), sync=SimpleNamespace(theta=0.0), t=0.0, trim=None)
+    return SimpleNamespace(
+        tick=lambda t, st: np.zeros(6), frame=lambda f: None, setpoint=np.zeros(6), sync=SimpleNamespace(theta=0.0), t=0.0, trim=None, legs_geom=None
+    )
 
 
 def _write(path, machine: str, meta: dict, events: list[dict], secs: float = 2.0):

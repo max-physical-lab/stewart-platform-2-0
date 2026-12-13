@@ -80,3 +80,12 @@ def verify_zeros(s) -> None:
     with mock.patch.object(zerocheck, "trusted_still", lambda vc, label: trusted_row(s)):
         out = zerocheck.run(check_vc(s))
     assert out["ok"], out
+
+
+def board_calibrated(s) -> None:
+    """The board vision calibration has run on this machine: its zeros trusted by the write a successful calibration makes
+    (host/calrun/zerostate.py). Unlike `verify_zeros` it needs no doubted record: a re-zero that changes nothing writes none."""
+    from host.calrun import zerostate
+
+    out = zerostate.trust_by_board(check_vc(s))
+    assert out["ok"], out

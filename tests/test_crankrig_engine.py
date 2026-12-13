@@ -63,6 +63,9 @@ class Machine:
     has_firmware = False
     reader_failed = None
 
+    def host_silence(self):
+        return None  # no HEALTH tail: nothing said about the host's silence
+
     def __init__(self, state: str = "on", follow: bool = True):
         self.state, self.follow = state, follow
         self.q = np.zeros(6)
