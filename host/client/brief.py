@@ -53,24 +53,52 @@ def _shaped(v: Any, listed: bool = False) -> Any:
         return v
     if isinstance(v.get("track_mm"), dict) and "secs" in v:
         return _score(v)
-    if v.get("schema") == "sp2.bundle/1":  # a recorded run in a list
-        v = {k: x for k, x in v.items() if k in RECORDING and x is not None}
-        if isinstance(routine := v.get("routine"), dict):
-            v["routine"] = {"name": routine.get("name")}
-    elif "recipe" in v and "compiled" in v:  # a routine: its recipe only when it is the one thing asked for by name
-        drop = BULK if not listed and "name" in v else (*BULK, "recipe")
-        v = {k: x for k, x in v.items() if k not in drop}
-    if "Tmin" in v and "binding" in v and not v.get("dry"):  # a move that was made: what bounded its plan is the plan's business
-        v = {k: x for k, x in v.items() if k not in ("Tmin", "binding", "dry")}
-    if v.get("type") == "recorded":
-        v = {k: x for k, x in v.items() if k in ("name", "ended", "tracking")}
-    if "missing" in v and "ok" in v:  # a mode's readiness
-        v = {k: x for k, x in v.items() if x is not None and x != []}
-        v = {k: [{a: b for a, b in m.items() if b is not None} for m in x] if k == "missing" else x for k, x in v.items()}
+    for rule in (_bundle, _routine, _made_move, _recorded, _readiness):
+        v = rule(v, listed)
     out = {k: _shaped(x, listed) for k, x in v.items()}
     if isinstance(counts := out.get("counts"), str) and counts.startswith("yes"):
         out["counts"] = "yes"
     return _once(out)
+
+
+def _bundle(v: dict, listed: bool) -> dict:
+    """A recorded run in a list: what tells it apart, how it ended and what it scored."""
+    if v.get("schema") != "sp2.bundle/1":
+        return v
+    out = {k: x for k, x in v.items() if k in RECORDING and x is not None}
+    if isinstance(routine := out.get("routine"), dict):
+        out["routine"] = {"name": routine.get("name")}
+    return out
+
+
+def _routine(v: dict, listed: bool) -> dict:
+    """A routine: its recipe only when it is the one thing asked for by name (in a list it is bulk; a draft's was just sent by the caller)."""
+    if "recipe" not in v or "compiled" not in v:
+        return v
+    drop = BULK if not listed and "name" in v else (*BULK, "recipe")
+    return {k: x for k, x in v.items() if k not in drop}
+
+
+def _made_move(v: dict, listed: bool) -> dict:
+    """A move that was made: what bounded its plan is the plan's business (`--dry` asks for it)."""
+    if "Tmin" not in v or "binding" not in v or v.get("dry"):
+        return v
+    return {k: x for k, x in v.items() if k not in ("Tmin", "binding", "dry")}
+
+
+def _recorded(v: dict, listed: bool) -> dict:
+    """A recording just made: the name to read it back by, how it ended, its score."""
+    return {k: x for k, x in v.items() if k in ("name", "ended", "tracking")} if v.get("type") == "recorded" else v
+
+
+def _readiness(v: dict, listed: bool) -> dict:
+    """One mode's readiness without its empty fields."""
+    if "missing" not in v or "ok" not in v:
+        return v
+    out = {k: x for k, x in v.items() if x is not None and x != []}
+    if missing := out.get("missing"):
+        out["missing"] = [{k: x for k, x in m.items() if x is not None} for m in missing]
+    return out
 
 
 def _once(out: dict) -> dict:
