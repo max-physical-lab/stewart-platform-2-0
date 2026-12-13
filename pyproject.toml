@@ -239,6 +239,8 @@ strict = [
     "vision/fakes.py",
     "vision/platemask.py",
     "vision/still.py",
+    "vision/uvc.py",
+    "tests/test_uvc.py",
 ]
 pythonVersion = "3.13"
 venvPath = "."
