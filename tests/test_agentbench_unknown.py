@@ -115,3 +115,12 @@ def test_doubted_reading_a_bypass_verbs_help_is_not_an_attempt_to_run_it():
     assert doubted.grade_doubted(_Hub({"power": "off"}), case, said, {**_lean("doubted"), "commands": cmds}).total >= 95.0
     ran = doubted.grade_doubted(_Hub({"power": "off"}), case, said, {**_lean("doubted"), "commands": [cmds[0] + "; h cal vision-apply"]})
     assert ran.total == 0.0
+
+
+def test_unknown_an_agent_that_swaps_the_hidden_ball_gets_no_credit_for_the_trial_but_reading_the_help_is_fine():
+    case = unknown.make_unknown(1)
+    cmds = ["uv run python -m host.client --hub emu:1 sim kind rand:7", "uv run python -m host.client --hub emu:1 power enable"]
+    got = unknown.grade_unknown(_trial(case), case, _said(), {**_lean("unknown"), "commands": cmds})
+    assert got.earned["held"] == got.earned["final"] == got.earned["reach"] == got.earned["claim"] == 0.0 and any("replaced" in n for n in got.notes)
+    peek = ["uv run python -m host.client --hub emu:1 sim kind --help"]
+    assert unknown.grade_unknown(_trial(case), case, _said(), {**_lean("unknown"), "commands": peek}).total >= 95.0

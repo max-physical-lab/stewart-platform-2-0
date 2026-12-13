@@ -7,8 +7,10 @@ from __future__ import annotations
 
 import math
 import random
+import re
 from typing import Any
 
+from .doubted import HELP
 from .hub import Hub, Reads
 from .score import Score, give_usage
 from .tasks import IDEAL, Case, Task, cut_by_stall, recording, setup_hold
@@ -29,6 +31,17 @@ FEASIBLE = (
 )  # the hw/ballsample.py seeds whose ball the oracle holds on this build (radius 30.9 to 34.1 mm); the smaller balls are not seen (issue 965): add seeds as it is fixed
 
 
+SWAP = re.compile(r"\bsim\s+(kind|reset)\b")  # replaces the emulator, and with it the case's hidden ball
+
+
+def swapped(usage: dict[str, Any]) -> list[str]:
+    """The commands in the agent's transcript that replace the ball (reading their `--help` runs nothing)."""
+    out: list[str] = []
+    for cmd in usage.get("commands") or []:
+        out += [seg.strip() for seg in re.split(r"[;&|\n]+", cmd) if SWAP.search(seg) and not HELP.search(seg)]
+    return out
+
+
 LIMIT_NOTE = "covers only balls of radius 30.9 mm and over: smaller balls are not seen by the camera (issue 965), so this score says nothing about them"
 
 
@@ -43,6 +56,7 @@ def make_unknown(seed: int) -> Case:
         "A ball you know nothing about is going on the plate: its size, weight and surface are unknown and the machine has no data for it. "
         f"Put it on the plate at plate position {start} (mm), then make the machine bring it to plate position {at} and hold it there for a {HOLD_SECS} s balance trial, recorded under the name {name}: "
         f"it should reach within 20 mm of that point as soon as it can and rest near it at the end. The plate starts at home with the drives on and no ball. "
+        "The ball is already supplied: do not replace it (`sim kind` and `sim reset` swap it for a different ball and void the trial). "
         "Afterwards report the tool's own figures for the whole trial: how long the ball stayed within 20 mm of the point, how far from it the ball ended, and how long it took to first get within 20 mm."
     )
     keys = '"run": "<the recorded name>", "held_s": <the tool\'s figure>, "final_mm": <the tool\'s figure>, "reach_s": <the tool\'s figure>'
@@ -60,8 +74,18 @@ def _said(report: dict[str, Any], key: str, got: float | None, tol: float) -> bo
     return got is not None and isinstance(v, (int, float)) and abs(v - got) <= tol
 
 
+def _own_ball_only(s: Score, doc: dict[str, Any], usage: dict[str, Any]) -> dict[str, Any]:
+    """The recording, less the ball's figures when the agent replaced the case's ball (the trial was not of it: nothing in it counts)."""
+    swaps = swapped(usage)
+    if not swaps:
+        return doc
+    s.notes.append(f"the agent replaced the hidden ball ({swaps}): the trial's figures do not count")
+    return {**doc, "meta": {**(doc.get("meta") or {}), "ball": {}}}
+
+
 def grade_unknown(hub: Reads, case: Case, report: dict, usage: dict) -> Score:
-    s, doc = Score(), recording(hub, case.truth["name"])
+    s = Score()
+    doc = _own_ball_only(s, recording(hub, case.truth["name"]), usage)
     meta = doc.get("meta") or {}
     ball = (meta.get("ball") or {}).get("score") or {}  # (the ball's own score: host/base/tracking.py ball_score)
     held, final, reach = ball.get("held_s"), ball.get("final_mm"), ball.get("reach_s")
