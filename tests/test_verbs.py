@@ -48,6 +48,7 @@ ROUTINES_FREE = (
     ("routines", "delete"),
     ("runs", "delete"),
 )  # 12-06/07: the routines page's compile (answered later, to its page), reads, save and delete, and the runs' delete: free (data only: no lease, no power state; `data` rows)
+HOLD = (("hold", None), ("hold", "renew"), ("hold", "release"))  # 12-13: the hold on the bench (host/session/holding.py): free, a claim of its own
 VISION_STILL = ("cal", "vision.still")  # 12-01: one raw still for the geometric identification (free: it reads the camera and the encoders)
 DELIBERATE = {
     ("free", "real"): (
@@ -74,6 +75,7 @@ DELIBERATE = {
             JOB_STOP,
             *REC,
             *ROUTINES_FREE,
+            *HOLD,
         },
         set(),
     ),  # the cal reads: free; ladder.status; ranges: every kind's (11-30, host/served/realwall.py); vision (11-30)
@@ -82,7 +84,7 @@ DELIBERATE = {
         {"record"},
     ),  # stream is every kind's; {type: record} is gone (script's record); calrun: writes drive; target: moves Balance's rest point (12-07); park (12-12)
     ("with_action", "real"): (
-        {"claim", "readiness", "script", "calrun", "fw", "esp", "fan", "light", "cal", "ladder", "rec", "runs", "routines"},
+        {"claim", "readiness", "script", "calrun", "fw", "esp", "fan", "light", "cal", "ladder", "rec", "runs", "routines", "hold"},
         {"sim"},
     ),  # legs.* is gone: script.pause/resume, calrun: the crank-level rows; fw: the console; esp: the ESP32-C3; ladder
 }
@@ -103,6 +105,7 @@ def test_derived_policy_equals_previous_except_listed():
     assert (
         verbs.taken("emu") - OLD_TAKEN
         == {
+            *HOLD,
             ("claim", None),
             READY,
             ("ladder", "status"),
@@ -136,6 +139,7 @@ def test_derived_policy_equals_previous_except_listed():
         "light",
         "target",
         "park",
+        "hold",
     }  # (no legs type; no rally or return type; target: Balance's rest point, 12-07)
 
 
@@ -153,7 +157,7 @@ def test_every_verb_has_a_handler_on_its_kind():
     every handler names a verb (tests/test_handler_registry.py checks the handlers themselves)."""
     from host.served import realcmd
 
-    acted = {"claim", "claim.take", "sim.pause"}  # acted on at admission (the lease; a simulated machine's pause): no handler
+    acted = {"claim", "claim.take", "sim.pause", "hold", "hold.renew", "hold.release"}  # acted on at admission (the lease, the hold; a pause): no handler
     table, kinds = realcmd.REAL_HANDLERS, ("emu", "real")
     for kind in kinds:
         names = {v.name for v in verbs.on(kind)}
