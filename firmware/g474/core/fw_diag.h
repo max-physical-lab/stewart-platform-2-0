@@ -66,6 +66,19 @@ typedef struct {
     const fw_hist *hist;                           /* the console history (NULL: none) */
 } fw_diag;
 
+/* A long text on a link whose queue holds less than the text (#518: the 3.4 KB LOG! written in one burst into the 2 KB USB ring lost whole 128-byte pieces
+ * and still ended with "LOG end"). The thread takes it a piece at a time and only while the queue has room to spare, so nothing is dropped and the STATUS
+ * frames keep their room. */
+#define FW_PIECES_SIZE 128U   /* bytes a turn takes at most from the text, per piece */
+#define FW_PIECES_RESERVE 256U /* the queue's room that is left alone (a piece is taken only above it) */
+typedef struct {
+    const char *text;
+    size_t n, at; /* the text's length, and how much of it has been taken */
+} fw_pieces;
+void fw_pieces_start(fw_pieces *s, const char *text, size_t n);
+/* the next piece for a queue that takes `space` bytes now: its length (0: none now, or the text is all taken) and where it is in *p; the piece counts as taken */
+size_t fw_pieces_take(fw_pieces *s, size_t space, const char **p);
+
 /* A console word on the USB link ("LOG!\n", "TRC!\n"), matched byte by byte in the link's stream before the bytes go on to the core. */
 typedef struct {
     const char *word;

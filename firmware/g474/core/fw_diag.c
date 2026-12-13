@@ -109,3 +109,17 @@ size_t fw_diag_log(const fw_diag *d, const fw_leg *legs, int nlegs, char *out, s
     memcpy(out + m, FW_LOG_END, FW_LOG_END_N);
     return m + FW_LOG_END_N;
 }
+
+void fw_pieces_start(fw_pieces *s, const char *text, size_t n) {
+    s->text = text;
+    s->n = n;
+    s->at = 0;
+}
+
+size_t fw_pieces_take(fw_pieces *s, size_t space, const char **p) {
+    if (s->at >= s->n || space <= FW_PIECES_RESERVE) return 0;
+    size_t k = s->n - s->at < FW_PIECES_SIZE ? s->n - s->at : FW_PIECES_SIZE;
+    *p = s->text + s->at;
+    s->at += k;
+    return k;
+}

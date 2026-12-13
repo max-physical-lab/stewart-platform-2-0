@@ -103,9 +103,12 @@ static void watch_prof(const uint8_t *p, size_t i, size_t n) {
 }
 #endif
 
-// LOG!: the console's last lines (S, A, X: TEC, errors, given-up requests) as text on the link (firmware/g474/core/fw_diag.c)
+// LOG!: the console's last lines (S, A, X: TEC, errors, given-up requests) as text on the link (firmware/g474/core/fw_diag.c). The text is built here, in the USB
+// interrupt, and goes out from the main loop (log_step) a piece at a time: written whole into the USB ring it lost 128-byte pieces (#518)
+static char log_text[FW_DIAG_TEXT_N];
+static fw_pieces log_out;
+
 static void log_dump(void) {
-    static char text[FW_DIAG_TEXT_N];
     fw_diag d = {.usb_n = usb_n, .usb_max = usb_max, .prof_irq = prof_irq, .prof_total = prof_total, .starve_n = starve_n,
                  .starve_max = starve_max, .iwdg_pr = (uint32_t)IWDG->PR, .iwdg_rlr = (uint32_t)IWDG->RLR, .boot_reset = (int)boot_reset,
                  .boot_note = boot_note, .boot_note2 = boot_note2, .hist = hal_console_ring()};
@@ -117,8 +120,20 @@ static void log_dump(void) {
     memcpy(d.prof_n, prof_n, sizeof d.prof_n);
     memcpy(d.prof_sum, prof_sum, sizeof d.prof_sum);
     memcpy(d.prof_max, prof_max, sizeof d.prof_max);
-    size_t m = fw_diag_log(&d, g_app.core.leg, FW_N, text, sizeof text);
-    for (size_t o = 0; o < m; o += 128) hal_usb_write(NULL, (const uint8_t *)text + o, m - o < 128 ? m - o : 128, false);
+    fw_pieces_start(&log_out, log_text, fw_diag_log(&d, g_app.core.leg, FW_N, log_text, sizeof log_text)); /* (a LOG! while one is going out starts over) */
+}
+
+/* the main loop's turn: a few pieces of the LOG! text, each only while the USB queue has room to spare; the interrupts are off from the take to the write (the
+ * text and the queue are the interrupts' too) */
+void log_step(void) {
+    for (int turn = 0; turn < 4; turn++) {
+        const char *p;
+        __disable_irq();
+        size_t k = fw_pieces_take(&log_out, hal_usb_space(), &p);
+        if (k) hal_usb_write(NULL, (const uint8_t *)p, k, false);
+        __enable_irq();
+        if (!k) return;
+    }
 }
 
 static void watch_log(uint8_t c) {

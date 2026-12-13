@@ -90,6 +90,7 @@ int main(void) {
             }
         }
         hal_trace_step();
+        log_step();
 #ifdef HAL_PRF
         prof_step();
 #endif

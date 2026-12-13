@@ -189,6 +189,58 @@ static void the_interrupt_costs_are_the_i_line(void) {
     CHECK(strstr(out, "\nI can1 n=1000 avg=5000000 max=90000 sum_k=4882812 can2 n=0 avg=0 max=0 sum_k=0 usb n=3 avg=300 max=500 sum_k=0 (cycles; sum_k in 1024s)\nL 0 ") != NULL);
 }
 
+/* the USB queue the board has (firmware/g474/src/usb_cdc.c: 2047 bytes, a write that does not fit is refused whole) and a host that takes bytes out of it */
+#define SIM_RING 2047U
+static size_t sim_used;
+static char sim_got[2 * FW_DIAG_TEXT_N];
+static size_t sim_got_n, sim_lost;
+static size_t sim_space(void) { return SIM_RING - sim_used; }
+static void sim_write(const char *p, size_t n) { /* hal_usb_write */
+    if (SIM_RING - sim_used < n) {
+        sim_lost += n;
+        return;
+    }
+    memcpy(sim_got + sim_got_n, p, n);
+    sim_got_n += n;
+    sim_used += n;
+}
+static void sim_drain(size_t n) { sim_used = sim_used < n ? 0 : sim_used - n; }
+
+static void a_text_longer_than_the_queue_is_not_lost_when_it_goes_out_by_pieces(void) {
+    static char text[FW_DIAG_TEXT_N];
+    for (size_t i = 0; i < sizeof text; i++) text[i] = i % 64 == 63 ? '\n' : (char)('A' + i % 26);
+    const size_t sizes[] = {1, 127, 128, 129, 3233, 3400, FW_DIAG_TEXT_N}; /* (3233: the board's text of 12-13, whose last piece was 33 bytes) */
+    for (size_t t = 0; t < sizeof sizes / sizeof sizes[0]; t++)
+        for (size_t busy = 0; busy <= 1700; busy += 300) { /* the queue's bytes already waiting: the STATUS frames, a transfer in flight */
+            fw_pieces s;
+            fw_pieces_start(&s, text, sizes[t]);
+            sim_used = busy;
+            sim_got_n = sim_lost = 0;
+            for (int turn = 0; turn < 100000 && s.at < s.n; turn++) {
+                const char *p;
+                for (int k = 0; k < 4; k++) { /* the main loop's turn (log_step) */
+                    size_t n = fw_pieces_take(&s, sim_space(), &p);
+                    if (!n) break;
+                    sim_write(p, n);
+                }
+                sim_drain(64); /* the host takes one USB packet a turn */
+            }
+            CHECK(s.at == s.n && sim_lost == 0);
+            CHECK(sim_got_n == sizes[t] && memcmp(sim_got, text, sizes[t]) == 0);
+        }
+    /* the burst it replaces: every 128 bytes written at once into the same queue, nobody draining (the 2 KB ring refuses what does not fit) */
+    sim_used = 0;
+    sim_got_n = sim_lost = 0;
+    for (size_t o = 0; o < 3233; o += 128) sim_write(text + o, 3233 - o < 128 ? 3233 - o : 128);
+    CHECK(sim_lost > 0 && sim_got_n < 3233);
+    /* a queue with no room to spare gives nothing, and the text waits */
+    fw_pieces s;
+    const char *p = NULL;
+    fw_pieces_start(&s, text, 500);
+    CHECK(fw_pieces_take(&s, FW_PIECES_RESERVE, &p) == 0 && s.at == 0);
+    CHECK(fw_pieces_take(&s, FW_PIECES_RESERVE + 1U, &p) == FW_PIECES_SIZE && p == text && s.at == FW_PIECES_SIZE);
+}
+
 void ut_diag(void) {
     the_interrupt_costs_are_the_i_line();
     ten_digit_counters();
@@ -221,4 +273,5 @@ void ut_diag(void) {
     interrupt_lines_wait_for_the_thread_and_come_out_whole_and_in_order();
     the_interrupts_queue_drops_what_has_no_room_and_wraps_around_whole_lines();
     the_averages_are_right_past_2_32_cycles();
+    a_text_longer_than_the_queue_is_not_lost_when_it_goes_out_by_pieces();
 }

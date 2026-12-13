@@ -143,7 +143,8 @@ void hal_can_watch(double now) {
         if (b->txq_n > 0 && ticks - b->since > (uint64_t)(BOARD_TX_STUCK_S * BOARD_TICK_HZ)) {
             HAL_FDCAN_AbortTxRequest(&b->h, FDCAN_TX_BUFFER0 | FDCAN_TX_BUFFER1 | FDCAN_TX_BUFFER2);
             int n = lose_queued(k);
-            char line[48];
+            char line[64];
+            _Static_assert(sizeof "E a CAN frame stuck 20 ms in the TX FIFO: cancelled\n" <= sizeof line, "the line is cut and the next one glued on (#518: it was 52 bytes in a 48-byte buffer)");
             fw_log_error(line, sizeof line, "a CAN frame stuck 20 ms in the TX FIFO: cancelled");
             say(line);
             for (int i = 0; i < n; i++) hal_core_tx_cancelled(k); /* (each of the cancelled frames leaves the core's wire book) */

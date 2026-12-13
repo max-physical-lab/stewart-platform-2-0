@@ -32,6 +32,7 @@ const fw_hist *hal_console_ring(void);
 
 /* usb_link.c */
 void dfu_if_asked(fw_reset cause);
+void log_step(void); /* the main loop's turn: the LOG! text goes out a piece at a time */
 #ifdef HAL_PROF
 extern volatile uint32_t starve_req_ms;
 #endif
