@@ -118,3 +118,28 @@ def test_a_fresh_set_is_kept_whole_and_a_stale_one_is_not(tmp_path, monkeypatch)
     [entry] = [p for p in sets.iterdir() if p.is_dir()]
     assert (entry / "web" / "assets" / "meshes" / "a.bin").read_bytes() == b"mesh"
     assert (entry / "cad" / "out" / "plate.step").read_text() == "step" and (entry / ".whole").is_file()
+
+
+def test_a_set_is_made_under_its_lock_and_named_by_cad_out_too(tmp_path, monkeypatch):
+    """#829: a second checkout waits for the one that is copying, and the same web/assets with another cad/out is another set."""
+    import fcntl
+
+    from source import kept
+
+    monkeypatch.setenv("SP2_PRODUCT_CACHE", str(tmp_path / "cache"))
+    assets, out = tmp_path / "co" / "web" / "assets", tmp_path / "co" / "cad" / "out"
+    assets.mkdir(parents=True)
+    out.mkdir(parents=True)
+    (assets / "rig.json").write_text("{}")
+    (out / "plate.step").write_text("one")
+    sets = tmp_path / "cache" / "sets"
+    publish.keep_set(assets, tmp_path / "co", refusals=list)
+    [first] = [p for p in sets.iterdir() if p.is_dir()]
+    held = open(sets / f"{first.name}.lock", "w")  # noqa: SIM115 closed by the waiter's sleep
+    fcntl.flock(held, fcntl.LOCK_EX)
+    waited = []
+    monkeypatch.setattr(kept.time, "sleep", lambda s: (waited.append(s), held.close()))
+    assert "set kept" in publish.keep_set(assets, tmp_path / "co", refusals=list) and waited
+    (out / "plate.step").write_text("two")
+    publish.keep_set(assets, tmp_path / "co", refusals=list)
+    assert len([p for p in sets.iterdir() if p.is_dir()]) == 2

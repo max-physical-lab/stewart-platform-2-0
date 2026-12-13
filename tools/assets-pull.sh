@@ -11,7 +11,9 @@
 # reports failure after it placed its copy takes that copy back out first); a rollback move that fails keeps the staging dir, which then
 # holds the copies (named in the message).
 # `local` looks on this Mac only, with no ssh: the kept sets of products (source/publish.py, ~/.cache/sp2-products/sets), this clone's
-# other checkouts, and deployed builds. A source the judge gives no verdict on is passed over there, not fatal (it may be being built).
+# other checkouts, and deployed builds. A source the judge gives no verdict on is said at once with
+# its traceback and passed over (it may be being built); when no source got a verdict at all, the judge is what is broken: exit 73, never
+# "stale" (#827). What each judge refused is printed when no source is taken.
 # A local copy that is fresh is left alone with no lock taken. A stale one is pulled under the lock (design/out/.assets-pull.lock, one per
 # checkout): a second pull waits up to SP2_ASSETS_PULL_WAIT_S seconds (default 600), then judges what the first one left (the judging runs
 # again under the lock).
@@ -171,8 +173,16 @@ fetch() {
 # peer_verdict <dir> <leaf|pair>: the judge's verdict on the peer's copy: 0 fresh; 1 stale (refusals on stderr); any other status is no verdict
 # (the judge crashed, or uv is missing): the copy was not judged (exit 73), not reported as stale
 peer_verdict() {
-  if [ "$peer" = local ]; then judge "$1" "$2" 2>/dev/null; _j=$?  # (many sources: the verdict at the end, not each one's refusals)
-    [ "$_j" -eq 0 ] || return 1; return 0; fi
+  if [ "$peer" = local ]; then  # (many sources: what each one's judge refused is kept and printed when none is taken)
+    judge "$1" "$2" 2>"$stage/said"; _j=$?
+    case $_j in
+      0) judged=1; return 0 ;;
+      1) judged=1; sed "s|^|assets: $src: |" "$stage/said" >>"$stage/refusals"; return 1 ;;
+    esac
+    echo "assets: $src: the $2 judge gave no verdict (status $_j):" >&2  # a crash is not a stale copy (#827)
+    cat "$stage/said" >&2
+    crashed=1; return 1
+  fi
   judge "$1" "$2"; _j=$?
   if [ "$_j" -eq 0 ] || [ "$_j" -eq 1 ]; then return "$_j"; fi
   unjudged "$peer's copy was not judged (the $2 judge gave no verdict, status $_j; its message is above)"
@@ -206,11 +216,15 @@ take() {
   fetch "$1" 'web/assets $( [ -d cad/out ] && echo cad/out )' || { why="$peer has no built assets to copy"; return 1; }
   peer_verdict "$stage/web/assets" pair || { why="$peer's copy is not fresh for this checkout (pair check, refusals above)"; return 1; }
 }
-why= found=
+why= found= judged= crashed=
 for src in $srcs; do
   take "$src" && { found=1; break; }
 done
-[ -n "$found" ] || fail 1 "$why"
+if [ -z "$found" ]; then
+  [ ! -f "$stage/refusals" ] || cat "$stage/refusals" >&2
+  [ -z "$crashed" ] || [ -n "$judged" ] || unjudged "$peer's copies were not judged (the judge gave a verdict on none of them; its messages are above)"
+  fail 1 "$why"
+fi
 
 # judged again just before the swap: a copy that became fresh meanwhile (a build, another run's pull) is kept, whatever its state was
 if [ -d "$top/web/assets" ] && judge "$top/web/assets" leaf; then echo "assets: fresh here (another run pulled or built them first)"; exit 0; fi

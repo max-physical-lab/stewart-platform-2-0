@@ -10,6 +10,8 @@
 #   4. still stale or absent   builds them here (npm run assets, in this Mac's queue). A stage this machine already made from the same
 #                              inputs is copied, not made again (source/kept.py: build, motion space, balance caps, clearance, ball lag,
 #                              delivery); made from scratch the chain takes tens of minutes.
+# A copy that could not be judged (the judge crashed, a transfer failed) is an error, not a stale copy: the bootstrap stops there and builds
+# nothing (#827).
 # Exit 0: the suite is runnable on fresh products. 1: a step failed (the judge's reasons are printed).
 set -u
 cd "$(dirname "$0")/.." || exit 2
@@ -25,14 +27,21 @@ if [ -n "$gate" ] && ! { [ -x "$gate" ] && grep -q 'jobdesk passed lint' "$gate"
   exit 1
 fi
 
-fresh() { uv run python -m source.assetsfresh >/dev/null 2>&1; }
-judge_reasons() { uv run python -m source.assetsfresh 2>&1 >/dev/null | sed 's/^/bootstrap:   /' >&2; }
+stop() { echo "bootstrap: $1; nothing more is fetched or built" >&2; exit 1; }
+judge_reasons() { printf '%s\n' "$said" | sed 's/^/bootstrap:   /' >&2; }
+fresh() {  # 0 fresh, 1 stale (the reasons kept in $said); any other status is the judge crashing (source/assetsfresh.py): stop
+  said=$(uv run python -m source.assetsfresh 2>&1 >/dev/null); rc=$?
+  case $rc in 0 | 1) return "$rc" ;; esac
+  judge_reasons
+  stop "the freshness judge gave no verdict (status $rc)"
+}
+not_judged() { [ "$1" -ne 73 ] || stop "$2's copy was not judged (see above)"; }  # assets-pull.sh's 73
 
 if fresh; then
   echo "bootstrap: built products are fresh here: nothing to fetch"
 else
   echo "bootstrap: built products are not fresh here: looking on this Mac (tools/assets-pull.sh local)"
-  sh tools/assets-pull.sh local || true
+  sh tools/assets-pull.sh local; not_judged $? "this Mac"
   if ! fresh; then
     echo "bootstrap: none here: trying the newest published copy (tools/products-fetch.sh)"
     sh tools/products-fetch.sh || true
@@ -41,7 +50,7 @@ else
     echo "bootstrap: built products taken, fresh for this checkout"
   else
     echo "bootstrap: built products are not fresh here: trying felix's copy (tools/assets-pull.sh felix)"
-    sh tools/assets-pull.sh felix || true
+    sh tools/assets-pull.sh felix; not_judged $? felix
     if fresh; then
       echo "bootstrap: built products fetched from felix and fresh for this checkout"
     else

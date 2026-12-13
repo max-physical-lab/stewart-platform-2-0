@@ -118,18 +118,26 @@ def keep_set(assets: Path | None = None, root: Path | None = None, refusals: Cal
 
         if why := refusals():
             return f"publish: the set is not kept, it is not fresh: {why[0][:160]}"
-        files = sorted(p for p in assets.rglob("*") if p.is_file() and not p.name.startswith("."))
-        name = hashlib.sha256("".join(f"{p.relative_to(assets)}:{provenance.sha(p)};" for p in files).encode()).hexdigest()[:24]
+        out = root / "cad" / "out"
+        held = [
+            f"{under}/{p.relative_to(top)}:{provenance.sha(p)};"
+            for under, top in (("web/assets", assets), ("cad/out", out))
+            for p in sorted(top.rglob("*"))
+            if p.is_file() and not p.name.startswith(".")
+        ]
+        name = hashlib.sha256("".join(held).encode()).hexdigest()[:24]
         store = Path(os.environ.get("SP2_PRODUCT_CACHE") or Path.home() / ".cache/sp2-products") / "sets"
         entry = store / name
-        if not (entry / kept.WHOLE).is_file():
-            shutil.rmtree(entry, ignore_errors=True)
-            shutil.copytree(assets, entry / "web" / "assets", ignore=shutil.ignore_patterns(".*"))
-            if (root / "cad" / "out").is_dir():
-                shutil.copytree(root / "cad" / "out", entry / "cad" / "out")
-        durable.replace_file(entry / kept.WHOLE, b"", fullsync=False)  # written last: without it the set is not whole
-        os.utime(entry)
-        kept.prune(store)
+        store.mkdir(parents=True, exist_ok=True)
+        with kept.lock(store / f"{name}.lock", "publish"):  # two checkouts with the same products: one copies, the other then finds it whole
+            if not (entry / kept.WHOLE).is_file():
+                shutil.rmtree(entry, ignore_errors=True)
+                shutil.copytree(assets, entry / "web" / "assets", ignore=shutil.ignore_patterns(".*"))
+                if out.is_dir():
+                    shutil.copytree(out, entry / "cad" / "out", ignore=shutil.ignore_patterns(".*"))
+            durable.replace_file(entry / kept.WHOLE, b"", fullsync=False)  # written last: without it the set is not whole
+            os.utime(entry)
+            kept.prune(store)
         return f"publish: set kept in {entry}"
     except Exception as e:  # noqa: BLE001 never raises: the products stand whatever this does
         return f"publish: set not kept ({type(e).__name__}: {e})"

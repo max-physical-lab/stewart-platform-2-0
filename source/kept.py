@@ -24,7 +24,7 @@ KEEP = 8  # signatures kept per product, the newest used
 WHOLE = ".whole"  # written last: an entry without it was left by a maker that died
 
 
-def _lock(path: Path, product: str):
+def lock(path: Path, product: str):
     """The signature's lock, held until closed: one maker at a time; the others wait and then take what it made."""
     f = open(path, "w")
     while True:
@@ -62,7 +62,7 @@ def make(product: str, files: Sequence[Path], signature: Callable[[], object], b
 
     k = key()
     entry = cache / k
-    with _lock(cache / f"{k}.lock", product):
+    with lock(cache / f"{k}.lock", product):
         if (entry / WHOLE).is_file() and not os.environ.get("SP2_REMAKE"):
             for f in files:
                 _copy(entry / f.name, f)
