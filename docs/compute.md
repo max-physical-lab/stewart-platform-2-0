@@ -55,10 +55,6 @@ felix（M3 Air 常駐機，8 核 16 GB，`chenliangyu@100.118.39.104`）跑自�
 - 建置產物：呼叫者的 `web/assets` 與 felix main 的資產簽名（`space/signature.py` 的 `assets_signature`）相同就把 run worktree 的 `web/assets`、`cad/out` 連到 felix main 的（`SP2_FELIX_ASSETS=ship` 強制改用 `tar | ssh` 傳呼叫者的：會改寫它們的工作，例如 `npm run assets`，必須這樣，否則寫進 felix main）；簽名不同就 `tar | ssh` 傳（macOS openrsync 推不過去）。venv 在 worktree 裡 `uv sync --frozen --group rl`（`felix-venv.sh ensure`，依 `uv.lock` 的 key 放在 `~/.cache/sp2-venv/<key>`）。`node_modules` 同樣依 `package-lock.json` 的 sha256 放在 `~/.cache/sp2-node/<key>`（`felix-venv.sh ensure-node`，`npm ci`，以 node_modules/.package-lock.json 與 `.sp2-stamp` 校驗），run worktree 的 `node_modules` 連到它，不再連 felix main 的（#367：主 checkout 的 three 版本未校驗，`web_imports` 會紅）。兩個 cache 都由 `felix-venv.sh gc` 清掉兩天未用的。
 - `sh tools/felix-gc.sh [-n]`：清 felix 上 cleanup 沒到的殘留（沒人持有的 run worktree、`refs/runs/*`、舊鎖）；跑著的 run 持有 `/tmp/sp2-lock-<id>`，不會被掃。
 
-## 雲端節點（jobdesk 自動開關，2026-12-13）
-
-佇列吃緊時 jobdesk 自己開 AWS spot 節點、建好環境（本 repo 的 `.jobdesk.toml` `[run] ready` 過了才派工）、閒置即關；建置產物過期的 checkout 一樣開機，由讀它的一方拒絕並說出重建指令（`tests/built.py`）。查狀態與花費：`jobdesk cloud status`；機制與花費守門在 jobdesk repo 的 `cloud.py`。下一節的 AWS Batch 是另一條手動路徑。
-
 ## 雲端（手動層，2026-12-02）
 
 - `tools/cloud.py`：`submit [--vcpus N] [--mem-gb G] [-o path …] -- <cmd…>`、`status [id]`、`log <id> [--follow]`、`fetch <id>`（產物回 `design/out/cloud/<id>/`）、`cancel <id>`、`capacity`。只跑「塞滿一台」的工作；不接 `run.sh` 的自動放置。
