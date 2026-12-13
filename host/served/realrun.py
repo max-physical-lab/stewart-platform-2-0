@@ -7,11 +7,10 @@ schedule restarts from now: no burst of catch-up frames, since the G474 plays fr
 (g474-delivery.md §2) and a crowd of late ones is worse than one skipped. The lateness of every tick against
 its schedule is kept (`jitter`: the host's own, beside host/link/usb.py TICK_JITTER's assumed 30 µs σ).
 
-A guard's trip (host/safety/accel.py GuardTrip: the acceleration cap, the jump check) is a fault, not a death: the drives are told `stop`,
-the host is put in Hold (a script ends, its tape is kept), `tripped` says why, and the loop ticks on (`_trip`; the user 2026-12-07: stop,
-fault, the hub serves on). Anything else a tick raises (a mode's bug, a pose with no IK), or a thread that dies of anything else
-(host/base/threadguard.py), is the host's death: the drives are told `stop` (braked and holding) and the loop ends; `failed` says why.
-A machine that cannot be read (LinkError) skips the tick, counted.
+A guard's trip (host/safety/accel.py GuardTrip: the acceleration cap, the jump check, a leg's turn gone unknown under drive) is a fault, not a death: the drives
+are told `stop`, the host is put in Hold (a script ends, its tape is kept), `tripped` says why, and the loop ticks on (`_trip`; the user 2026-12-07). Anything
+else a tick raises (a mode's bug, a pose with no IK), or a thread that dies of anything else (host/base/threadguard.py), is the host's death: the drives are
+told `stop` (braked and holding) and the loop ends; `failed` says why. A machine that cannot be read (LinkError) skips the tick, counted.
 """
 
 from __future__ import annotations
@@ -20,7 +19,7 @@ import logging
 import sys
 import threading
 import time
-from typing import TYPE_CHECKING, Protocol, runtime_checkable
+from typing import TYPE_CHECKING, Callable, Protocol, runtime_checkable
 
 from host import jsonlog
 import numpy as np
@@ -123,6 +122,7 @@ class RealRunner:
         """sensor: the camera on the tick (host/served/realsensor.py RealSensor; None: no camera), its frames in before each tick."""
         self.host, self.machine, self.clock, self.rate, self.log = host, machine, clock, rate, log
         self.sensor = sensor
+        self.doubt: Callable[[], None] = lambda: None  # raises GuardTrip when a leg's turn went unknown under drive (host/safety/lastpose.py)
         self.sensor_fault: str | None = None  # the camera's first fault: kept; the host holds at once (_look)
         self.lock = threading.RLock()
         self.next = clock.now()  # link s of the next tick
@@ -250,6 +250,7 @@ class RealRunner:
         heap.powered(st.state in ("enabling", "on") or self._said(st) in ("enabling", "on"))  # (either word: a stale link reads `fault` while they follow)
         if (sensor := self.sensor) is not None:
             self._look(sensor)
+        self.doubt()
         q = self.host.tick(t, st)
         if self._halting(st):
             return

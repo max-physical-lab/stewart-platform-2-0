@@ -81,7 +81,9 @@ class LinkCore:
         self.lost: str | None = NOT_OPENED
         self.deaf = False  # TARGETs we send are not applied (STATUS.tgt stands still): its USB receive hears nothing
         self.sent_times: deque[float] = deque(maxlen=512)  # link time of each TARGET written on this connection
-        self.jumps = 0  # STATUS-to-STATUS steps of a leg of half a turn or more: a relabel (host/safety/lastpose.py follows the reads while none comes)
+        # jumps: STATUS-to-STATUS steps of a leg of half a turn or more, a relabel (host/safety/lastpose.py follows the reads while none comes);
+        # driven_jumps: those seen with the drives on, per leg (#929: no CONFIG or ORIGIN re-labels a leg then)
+        self.jumps, self.driven_jumps = 0, (0,) * wire.N
         self.turns = TurnJumps(wire.N)  # each leg's reads judged for a whole-turn relabel (host/link/turnjump.py)
         self.tgt_last, self.tgt_changed, self.tgt_changed_g = -1, -math.inf, math.nan  # the G474's applied-TARGET count; when it last moved (link s, G474 s)
         self.up_least, self.up_g = math.nan, math.nan  # s: the least STATUS arrival − its G474 time (all connections), and the last G474 time
@@ -386,15 +388,17 @@ class LinkCore:
         if m.fw != old_fw:
             self.log.add("firmware", fw=m.fw, was=old_fw, expected=self.expect_fw)
         self.fault.log(m, old_state, old_fault, self.log, self.watch)
-        self._track_turns(m)
+        self.track_turns(m, old_state)
         if self.up:
             self.supervise_status(m, now)
         return True
 
-    def _track_turns(self, m: wire.StatusMsg) -> None:
-        """A relabel (host/link/turnjump.py) counts a jump and is logged."""
+    def track_turns(self, m: wire.StatusMsg, old_state: str | None) -> None:
+        """A relabel (host/link/turnjump.py) counts a jump and is logged; with the drives on, this STATUS or the one before, it counts per leg too."""
         if got := self.turns.judge(m.qok, m.status.q, m.status.t):
             self.jumps += 1
+            if "on" in (old_state, m.status.state):
+                self.driven_jumps = tuple(n + any(i == leg for leg, _ in got) for i, n in enumerate(self.driven_jumps))
             self.log.add("turn_jump", legs=[i for i, _ in got], was=[round(w, 4) for _, w in got], q=[round(float(m.status.q[i]), 4) for i, _ in got])
 
     def supervise_status(self, m: wire.StatusMsg, now: float) -> None:

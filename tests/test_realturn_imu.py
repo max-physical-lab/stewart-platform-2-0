@@ -103,3 +103,26 @@ def test_a_leg_given_its_turn_does_not_stop_the_others_being_vouched(tmp_path, i
     turns.unconfirmed = {leg: f"leg {leg}: unconfirmed" for leg in (2, 3, 4, 5)}
     realturn.vouch_at_rest(s, turns, s.machine.status())
     assert turns.unconfirmed == {} and turns.verified == {0, 2, 3, 4, 5}
+
+
+@pytest.mark.parametrize(("doubt", "vouched"), [((2,), True), ((2, 3), False)])
+def test_two_legs_that_jumped_under_drive_are_never_vouched_by_the_imu(tmp_path, ik, monkeypatch, doubt, vouched):
+    """#929: two legs a turn off can lean the plate too little for the IMU, and their reads match the file either way."""
+    s, _, _, _ = session(tmp_path, ik, monkeypatch, {})
+    c.write_last_pose(s.keeper.path, list(TRUE), FRAME, 2, 0.0, doubt=doubt)
+    monkeypatch.setattr(slipwatch, "rest_tilt", lambda s: 0.1)
+    turns = realturn.Turns()
+    turns.unconfirmed = {leg: f"leg {leg}: unconfirmed" for leg in range(6)}
+    realturn.vouch_at_rest(s, turns, s.machine.status())
+    assert turns.verified == (set(range(6)) if vouched else set())
+
+
+@pytest.mark.parametrize(("verified", "seeded"), [({0}, False), ({0, 2}, True)])
+def test_a_leg_that_jumped_under_drive_is_not_seeded_past_without_its_own_proof(tmp_path, ik, monkeypatch, verified, seeded):
+    s, _, _, _ = session(tmp_path, ik, monkeypatch, {})
+    c.write_last_pose(s.keeper.path, list(TRUE), FRAME, 2, 0.0, doubt=(2,))
+    seeds: list = []
+    s.keeper.seed = lambda *a, **k: seeds.append(a)
+    turns = realturn.Turns()
+    turns.verified |= verified
+    assert realturn.seed_recovered(s, turns) is seeded and bool(seeds) is seeded

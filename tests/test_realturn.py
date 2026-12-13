@@ -336,7 +336,11 @@ def test_decide_with_no_fresh_pose_and_no_imu_refuses_each_named_leg_saying_so(m
 
 def test_the_basis_is_the_applied_q_ref_then_the_last_pose_file(monkeypatch):
     keeper = SimpleNamespace(path="/x", frame=lambda: None)
-    monkeypatch.setattr(c, "read_last_pose", lambda path, frame=None: SimpleNamespace(q=np.array([0.7, 0.8, 0.9, 0.0, 0.0, 0.0])))
+    monkeypatch.setattr(
+        c,
+        "read_last_pose",
+        lambda path, frame=None: c.LastPose(q=(0.7, 0.8, 0.9, 0.0, 0.0, 0.0), frame=c.Frame(sign=[1] * 6, turns=[0] * 6, cal_rev=1), seq=1, t=0.0),
+    )
     s, _ = _session(keeper=keeper)
     t = Turns()
     assert realturn.basis(s, t, 2) == pytest.approx(0.9)  # no CONFIG sent: the pre-silence angle from the file
@@ -355,7 +359,7 @@ def test_prune_forgets_a_refusal_of_a_leg_that_is_no_longer_silent():
 
 def test_seed_only_after_a_camera_verified_relabel_and_agreeing_legs(monkeypatch):
     last = np.array([0.1, 0.2, 0.3, 0.4, 0.5, 0.6])
-    monkeypatch.setattr(c, "read_last_pose", lambda path, frame=None: SimpleNamespace(q=last))
+    monkeypatch.setattr(c, "read_last_pose", lambda path, frame=None: SimpleNamespace(q=last, doubt=()))
     seeded: list = []
     keeper = SimpleNamespace(path="/x", frame=lambda: None, seed=lambda calib, rev, legs=None: seeded.append(legs))
     reads = last.copy()
@@ -369,7 +373,7 @@ def test_seed_only_after_a_camera_verified_relabel_and_agreeing_legs(monkeypatch
 
 def test_no_seed_when_another_leg_disagrees_with_the_file(monkeypatch):
     last = np.array([0.1, 0.2, 0.3, 0.4, 0.5, 0.6])
-    monkeypatch.setattr(c, "read_last_pose", lambda path, frame=None: SimpleNamespace(q=last))
+    monkeypatch.setattr(c, "read_last_pose", lambda path, frame=None: SimpleNamespace(q=last, doubt=()))
     seeded: list = []
     keeper = SimpleNamespace(path="/x", frame=lambda: None, seed=lambda calib, rev, legs=None: seeded.append(legs))
     reads = last.copy()
@@ -401,7 +405,7 @@ def test_the_last_pose_and_the_imu_together_confirm_a_leg_with_no_camera(monkeyp
     from host.calrun import slipwatch
 
     keeper = SimpleNamespace(path="/x", frame=lambda: None)
-    monkeypatch.setattr(c, "read_last_pose", lambda path, frame=None: SimpleNamespace(q=np.zeros(6)))
+    monkeypatch.setattr(c, "read_last_pose", lambda path, frame=None: SimpleNamespace(q=np.zeros(6), doubt=()))
     monkeypatch.setattr(slipwatch, "rest_tilt", lambda s: tilt)
     s, _ = _session(fresh=False, keeper=keeper)
     t = Turns()
@@ -416,7 +420,7 @@ def _imu_alone(monkeypatch, tilts):
     from host.calrun import slipwatch
 
     keeper = SimpleNamespace(path="/x", frame=lambda: None)
-    monkeypatch.setattr(c, "read_last_pose", lambda path, frame=None: SimpleNamespace(q=np.zeros(6)))
+    monkeypatch.setattr(c, "read_last_pose", lambda path, frame=None: SimpleNamespace(q=np.zeros(6), doubt=()))
     left = list(tilts)
     monkeypatch.setattr(slipwatch, "rest_tilt", lambda s: left.pop(0))
     return _session(fresh=False, keeper=keeper)[0], left

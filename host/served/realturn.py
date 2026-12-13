@@ -330,12 +330,13 @@ def vouch_at_rest(s, turns: Turns, st) -> None:
     """Confirms the unconfirmed legs on two witnesses that need no camera and no person (a plate with no board on it never gets a camera pose):
     the reads continue the keeper's last pose (every crank not already given a turn here, within a quarter turn of it) and the plate IMU's gravity fits them (within
     slipsolve.CLEAN_DEG; one leg a whole turn off leans the plate ≥ 7.7°). What neither sees: several legs moved by whole turns while unpowered,
-    ending with the tilt and the residues as they were. Either witness silent: nothing changes, the legs stay unconfirmed."""
+    ending with the tilt and the residues as they were; so with two or more legs the reference marks as jumped under drive (#929) nothing is
+    vouched. Either witness silent: nothing changes, the legs stay unconfirmed."""
     reads = np.asarray(st.q, float)
     if s.keeper is None or not np.isfinite(reads).all() or (turns.rested is not None and np.abs(reads - turns.rested).max() < SAME_POSE_RAD):
         return
     last = c.read_last_pose(s.keeper.path, s.keeper.frame())
-    if last is None or any(v.holds for i, v in enumerate(c.classify(last.q, st.q, TURN)) if i not in turns.verified):
+    if last is None or len(last.doubt) > 1 or any(v.holds for i, v in enumerate(c.classify(last.q, st.q, TURN)) if i not in turns.verified):
         return  # (a leg already given its turn differs from the last pose by design; the IMU's tilt below is over every read, it included)
     from host.calrun import slipsolve, slipwatch  # lazy: defers scipy
 
@@ -441,8 +442,8 @@ def seed_recovered(s, turns: Turns) -> bool:
     if keeper is None:
         return False
     last = c.read_last_pose(keeper.path, keeper.frame())
-    if last is None:
-        return False
+    if last is None or set(last.doubt) - turns.verified:
+        return False  # (a leg that jumped under drive needs its own proof: its read agrees with the file either way, #929)
     reads = np.asarray(s.machine.status().q, float)
     verdicts = c.classify(last.q, reads.tolist(), TURN)
     if any(v.kind != "ok" for i, v in enumerate(verdicts) if i not in turns.verified):

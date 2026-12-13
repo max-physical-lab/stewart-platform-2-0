@@ -1,19 +1,17 @@
 """The real G474 behind host/machine/machine.py's `MachineView`: the same three calls the simulator answers, over a byte pipe.
 
-    send(q, t)     one TARGET frame (host/link/wire.py): six crank angles and the host's tick time t, written at once (not while
-                   the link is down or its status stale: the host then extrapolates the last reads, which is not a pose to hold;
-                   never a crank angle that is not a pose: non-finite or beyond Q_MAX; none at all while a leg's position is unknown)
-    status()       the newest STATUS the G474 sent, as the same `Status` the simulated machine returns (its own clock's stamps;
-                   host/clock/model.py maps them; a leg the G474 reports as not valid, STATUS.qok, has NaN for q and t: unknown, not a
-                   pose), or a fault one while the link is down
+    send(q, t)     one TARGET frame (host/link/wire.py): six crank angles and the host's tick time t, written at once (not while the link is down or its status
+                   stale: the host then extrapolates the last reads, which is not a pose to hold; never a crank angle that is not a pose: non-finite or beyond
+                   Q_MAX; none at all while a leg's position is unknown)
+    status()       the newest STATUS the G474 sent, as the same `Status` the simulated machine returns (its own clock's stamps; host/clock/model.py maps them; a
+                   leg the G474 reports as not valid, STATUS.qok, has NaN for q and t: unknown, not a pose), or a fault one while the link is down
     power(action)  a POWER frame, answered by the G474's REPLY: a refusal is the ValueError the simulator raises. Everything but
                    `stop` needs a live link (no loss, a fresh STATUS holding our config); `stop` goes out whenever a pipe is open
 
-The machine composes two objects: `link` (host/link/linkcore.py LinkCore: the pipe, the frames, the state the reader and the host share)
-and `supervisor` (host/link/linksup.py Supervisor: the handshake, the watchdog, the loss, the reconnect, run on the reader thread
-`thread`). `open()` connects and starts the reader; `close()` stops the drives (braked and holding, never released) and lets go. The tick is
-the host's (host/served/realrun.py): nothing here sleeps on the host's behalf. The G474 is the C firmware (`firmware/g474`, branch
-claude/fw-g474) or, without hardware, the same C firmware inside host/emu/emulator.py.
+The machine composes two objects: `link` (host/link/linkcore.py LinkCore: the pipe, the frames, the state the reader and the host share) and `supervisor`
+(host/link/linksup.py Supervisor: the handshake, the watchdog, the loss, the reconnect, run on the reader thread `thread`). `open()` connects and starts the
+reader; `close()` stops the drives (braked and holding, never released) and lets go. The tick is the host's (host/served/realrun.py): nothing here sleeps on the
+host's behalf. The G474 is the C firmware (`firmware/g474`, branch claude/fw-g474) or, without hardware, the same C firmware inside host/emu/emulator.py.
 """
 
 from __future__ import annotations
@@ -30,11 +28,10 @@ from host.link import wire
 from host.machine import espflash, fan, light, mpwr, realdiag, realesp
 from host.machine.machine import check_enable, enable_refusal
 from host.link.calmodel import Calib
-from host.link.wiremsg import MAX_TURNS
+from host.link.wiremsg import MAX_TURNS, Status
 from host.link.linkcore import LINK_TIMEOUT, Q_MAX, REPLY_TIMEOUT, LinkCore
 from host.link.linkio import Clock, EventLog, LinkBusy, LinkClosed, LinkError, Transport, Unanswered
 from host.link.linksup import Supervisor, running
-from host.link.wiremsg import Status
 
 
 class DiagRefused(ValueError):
@@ -145,6 +142,10 @@ class RealMachine:
         return self.link.jumps
 
     @property
+    def driven_jumps(self) -> tuple[int, ...]:
+        return self.link.driven_jumps
+
+    @property
     def rx(self) -> float:
         return self.link.rx
 
@@ -249,11 +250,10 @@ class RealMachine:
         return replace(st, q=q, t=t)
 
     def power(self, action: str, leg: int | None = None) -> None:
-        """enable, release, stop, clear, or reboot (`leg` 0-5: that drive; off or fault only). ValueError: refused (the G474's
-        reason, or here: enable while a leg's position is unknown);
-        LinkError: no link, or no answer (the link is then declared lost: the supervisor reconnects and stops a machine it finds on; except a reboot's:
-        it is Unanswered and the link stays up);
-        Unanswered (a LinkError): no answer while STATUS flowed, with the G474's own ack note (processed, or never heard)."""
+        """enable, release, stop, clear, or reboot (`leg` 0-5: that drive; off or fault only). ValueError: refused (the G474's reason, or here: enable while a
+        leg's position is unknown); LinkError: no link, or no answer (the link is then declared lost: the supervisor reconnects and stops a machine it finds on;
+        except a reboot's: it is Unanswered and the link stays up); Unanswered (a LinkError): no answer while STATUS flowed, with the G474's own ack note
+        (processed, or never heard)."""
         if action not in wire.ACTIONS:
             raise ValueError(f"power {action!r}: one of {', '.join(wire.ACTIONS)}")
         if (leg is not None) != (action in wire.LEG_ACTIONS) or (leg is not None and not 0 <= leg < wire.N):

@@ -78,6 +78,7 @@ class LastPose:
     seq: int
     t: float  # utc
     rest: bool = False  # written from a settled rest (the drives not on, the reads still for SETTLE_S): the plate stands where this says, not where it was before a sag; absent in an older file = False
+    doubt: tuple[int, ...] = ()  # legs whose turn a jump under drive left unknown (#929): held whatever the reads say, until a seed; absent = none
 
 
 N_LEGS = 6  # the length a file read without a frame must have (with one: len(sign) == len(turns) == len(q))
@@ -102,15 +103,17 @@ def read_last_pose(path: str, frame: Frame | None = None) -> LastPose | None:
             return None
         if frame is not None and (fr["sign"], fr["turns"]) != (list(frame["sign"]), list(frame["turns"])):
             return None
-        return LastPose(q, Frame(sign=fr["sign"], turns=fr["turns"], cal_rev=fr.get("cal_rev")), int(d["seq"]), float(d["t"]), d.get("rest") is True)
+        doubt = tuple(int(i) for i in d.get("doubt", ()))
+        return LastPose(q, Frame(sign=fr["sign"], turns=fr["turns"], cal_rev=fr.get("cal_rev")), int(d["seq"]), float(d["t"]), d.get("rest") is True, doubt)
     except (OSError, ValueError, KeyError, TypeError, OverflowError):  # (OverflowError: int(inf), a "seq" of 1e400)
         return None
 
 
-def write_last_pose(path: str, q: Sequence[float], frame: Frame, seq: int, t: float, rest: bool = False) -> None:
+def write_last_pose(path: str, q: Sequence[float], frame: Frame, seq: int, t: float, rest: bool = False, doubt: Sequence[int] = ()) -> None:
     """Durable through core/durable.py: a crash leaves the old file whole. Owner process only; the caller checks `may_write` and the pacer.
     A non-finite q (or t) raises ValueError before any file is made: the file never holds a NaN."""
-    body = json.dumps({"v": 1, "t": t, "seq": seq, "frame": frame, "q_rad": [float(x) for x in q], "rest": rest}, separators=(",", ":"), allow_nan=False)
+    rec = {"v": 1, "t": t, "seq": seq, "frame": frame, "q_rad": [float(x) for x in q], "rest": rest} | ({"doubt": list(doubt)} if doubt else {})
+    body = json.dumps(rec, separators=(",", ":"), allow_nan=False)
     durable.replace_file(Path(path), body.encode("utf-8"))
 
 
@@ -118,7 +121,7 @@ def reference_ok(last: LastPose | None, q: Sequence[float], turn: float, *, hold
     """The periodic write may replace the reference only when it is good: the file was read (`last`, by `read_last_pose` with the live frame,
     so the frame matches), every leg of q is in the same whole turn as it (classify ok), and no continuity hold is pending. A missing or
     unreadable file is never seeded from here (that is `seed_last_pose`, at a rezero commit); a flipped q while held is never written."""
-    return last is not None and not hold_pending and all(v.kind == "ok" for v in classify(last.q, q, turn))
+    return last is not None and not last.doubt and not hold_pending and all(v.kind == "ok" for v in classify(last.q, q, turn))
 
 
 def may_write(*, linked: bool, state: str, qok: int, q: Sequence[float], age_s: float, reference_ok: bool) -> bool:

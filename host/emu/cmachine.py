@@ -167,6 +167,10 @@ class CMachine:
         """The relabel count (host/link/linkcore.py): none here, the simulated G474's q is the plant's crank, continuous, and it relabels nothing."""
         return 0
 
+    @property
+    def driven_jumps(self) -> tuple[int, ...]:
+        return (0,) * wire.N
+
     def calibrate_host(self, host) -> None:
         """The host's calibration of this machine: the magnets' zero error (a homed machine's; not the hidden one, set_zero)."""
         host.cal = np.array(self.calib.zero, float)

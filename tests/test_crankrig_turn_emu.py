@@ -2,7 +2,7 @@
 
 Normal motion: a leg ramped across a crank turn boundary reads back the theta it was commanded, within 0.05 deg (the G474 reports the
 absolute angle, so nothing is folded). A whole-turn error the calibration did not set (`fault 0 turn 1`: the drive's count moves one
-turn, the shaft does not): the engine must not follow the jump (it stops, braked), and the next Enable is held (lastpose.check)."""
+turn) under drive: the drives are stopped and Enable is held until a rezero (lastpose.driven_relabel)."""
 
 import os
 
@@ -12,6 +12,7 @@ import pytest
 from host.session import machsel
 from host.calrun import rezero
 from host.cranklevel.rigengine import Engine
+from host.safety import continuity as c
 from host.served.realsession import Session
 from tests.calfixtures import verify_zeros
 from tests.emufix import powered
@@ -74,20 +75,28 @@ def test_a_ramp_across_a_turn_boundary_reads_back_its_command(booted):
     assert abs(theta_now(eng) - (th0 + 20.0)) < 0.05
 
 
-def test_a_whole_turn_error_is_held_and_the_engine_does_not_follow(booted):
+def test_a_whole_turn_error_under_drive_stops_the_drives_and_holds_enable_until_a_rezero(booted):
+    """#929: the drive's count jumps a turn while it is driven. Its F5 to the old command turns the shaft until the read matches again, so
+    nothing that looks at the angles later sees it: the jump itself holds Enable. The engine is left unstepped here, the case its own check
+    cannot catch: the shaft is home in the count before the next look."""
     s = booted
     eng = _enabled(s)
     assert run_until(eng, s, lambda: eng.c_deg is not None)
-    s.emulator.command("fault 0 turn 1")  # the drive's count is one whole turn off; the shaft does not move
-    assert run_until(eng, s, lambda: eng.c_deg is None, 30.0)  # the read is a turn from the command: the engine stops, it never follows the jump
-    assert eng.task.startswith(("stopped", "state"))  # braked
-    # two designed catchers race for the same jump (22.5 deg in a read interval): the host's engine (the read a turn from the command: a
-    # stop, then lastpose's continuity hold at the next Enable) and the G474's restart check (R38, fw_turn.c: a 0x31 that jumped faster than
-    # the crank can is a drive that restarted: its angle forgotten, qok 0, a fault). Which one sees it first is the read interval's (8 ms:
-    # R38; longer: the engine). Either way the engine never followed and the next Enable is refused for leg 0.
+    before = s.machine.status().q.copy()
+    s.emulator.command("fault 0 turn 1")  # the drive's count is one whole turn off
+    s.clock.sleep(1.0)  # (the shaft turns to hold the command: the read agrees with the reference again, a turn off in truth)
+    assert s.keeper.held is not None and "continuity leg 0" in s.keeper.held, (s.keeper.held, s.status().state)
+    assert s.keeper.doubted == (0,)
+    assert s.wait(("stopped", "fault"), 10.0), (s.status().state, s.status().fault)  # the runner's guard stopped the drives
     s.drive_power("release", patience=10.0)  # the operator's way out (the verb: asked again while the platform settles)
     assert s.wait("off", 10.0), (s.status().state, s.status().fault)
-    with pytest.raises(ValueError, match=r"continuity leg 0|legs \[0\] have no") as held:
+    with pytest.raises(ValueError, match="continuity leg 0"):
         s.drive_power("enable")
-    if "continuity" in str(held.value):
-        assert s.machine.hold_enable is not None
+    s.clock.sleep(0.3)
+    last = c.read_last_pose(s.keeper.path, s.keeper.frame())
+    assert last is not None and last.doubt == (0,)  # (marked in the file: the next session holds it too)
+    rezero.rezero(s, before, range(6))  # the turn resolved (the operator's Confirm landing)
+    verify_zeros(s)
+    s.clock.sleep(0.3)
+    cleared = c.read_last_pose(s.keeper.path, s.keeper.frame())
+    assert s.keeper.held is None and cleared is not None and cleared.doubt == ()

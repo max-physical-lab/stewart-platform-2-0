@@ -30,6 +30,7 @@ class Bench:
             rx=0.0,
             lost=None,
             jumps=0,
+            driven_jumps=(0,) * 6,
             hold_enable=None,
             calib=SimpleNamespace(sign=[1] * 6, turns=[0] * 6, rev=0),
         )

@@ -8,6 +8,10 @@
                 A write follows the live reads while no relabel came since the last sample (the link's `jumps`: each leg's read is judged
                 against its own last one, by their G474 stamps: a step the crank cannot make in that time), so a crank that moves, however
                 fast, keeps its reference current, across lost STATUS too; the file is judged against the reads only before the first sample.
+    trip_driven()     asked each tick: a leg's read jumped a whole turn with the drives on. The drives turn the shaft until the read matches the
+                command again, so the angles then agree with the reference while the crank stands a turn off (#929): Enable is held whatever they
+                say, the reference is marked (a restart holds too), and the runner stops the drives (whoever saw the jump first: check() and
+                the passes latch it too).
     seed()      a rezero commit (host/calrun/rezero.py, host/served/realsession.py at open): the reference becomes the G474's angles in the frame that
                 commit made, and it is the only exit from a continuity hold.
 
@@ -27,6 +31,7 @@ import numpy as np
 from numpy.typing import NDArray
 
 from . import continuity as c
+from .accel import GuardTrip
 from ..link import wire
 from ..link.calmodel import TURN, Calib
 from ..link.linkio import LinkError
@@ -58,6 +63,8 @@ class GateMachine(Protocol):
     def clock(self) -> Clock: ...
     @property
     def jumps(self) -> int: ...  # the link's relabel count (host/link/linkcore.py)
+    @property
+    def driven_jumps(self) -> tuple[int, ...]: ...  # per leg, the relabels seen with the drives on (host/link/linkcore.py)
     @property
     def rx(self) -> float: ...  # the host time of the newest STATUS
     @property
@@ -121,6 +128,9 @@ class Keeper:
         self._still: tuple[str, tuple[float, ...], float] | None = None  # (state, reads, STATUS time) the reads have held still since
         self._trail: tuple[float, ...] | None = None  # the last sample that did not jump a turn; None until a pass has judged the file
         self._jumps = 0  # the link's relabel count at that sample (host/link/linkcore.py `jumps`)
+        self._driven = machine.driven_jumps  # the relabels under drive already held for (or seeded past)
+        self._mark: tuple[int, ...] = ()  # legs the reference file is yet to be marked in doubt for (the next pass writes it)
+        self._untold: str | None = None  # a relabel under drive latched and not yet told to the runner (driven_relabel)
         self._lk = threading.Lock()  # the in-memory state and check (Enable): never held across a durable write (its fsync can take hundreds of ms)
         self._wlk = threading.Lock()  # every write of the reference (a pass, a seed), one at a time: a seed never lands between a pass's sample and its write
         self._stop = threading.Event()
@@ -141,9 +151,39 @@ class Keeper:
         return last.q
 
     # ---- the check ----
+    def driven_relabel(self) -> str | None:
+        """Why, once, for a relabel under drive the runner has not been told of; None: none. No file I/O: the control tick asks."""
+        self._latch_driven()
+        if self._untold is None:
+            return None
+        with self._lk:
+            why, self._untold = self._untold, None
+        return why
+
+    def trip_driven(self) -> None:
+        """The runner's tick (host/served/realrun.py `doubt`): a relabel under drive is a guard's trip, so the drives are told stop."""
+        if why := self.driven_relabel():
+            raise GuardTrip(why)
+
+    def _latch_driven(self) -> None:
+        """A relabel under drive not seen yet: hold Enable, owe the file its mark and the runner the reason."""
+        if self.machine.driven_jumps == self._driven:
+            return
+        with self._lk:
+            now = self.machine.driven_jumps
+            legs = tuple(i for i, (a, b) in enumerate(zip(self._driven, now, strict=True)) if a != b)
+            self._driven = now
+            if not legs:
+                return
+            why = _driven_why(legs)
+            self._untold = why
+            self._mark = tuple(sorted({*self._mark, *legs}))
+            self._hold(why, tuple(sorted({*self.doubted, *legs})))
+
     def check(self) -> None:
         """Hold Enable when the angles disagree with the reference or there is none. Sticky: only `seed` (a rezero commit) lifts it.
         No valid STATUS yet is no decision (the machine refuses Enable without one anyway, and the next call judges)."""
+        self._latch_driven()
         with self._lk:
             if self.held is not None:
                 return
@@ -163,14 +203,17 @@ class Keeper:
         last = c.read_last_pose(self.path, self.frame())
         if last is None:
             return NO_REFERENCE, ()
+        if last.doubt:  # (marked by a run before this one: the reads may well agree with it)
+            return _driven_why(last.doubt), last.doubt
         bad = [(i, v) for i, v in enumerate(c.classify(last.q, _legs(st.q), TURN)) if v.holds]
         if not bad:
             return None
         return "turn_doubt: continuity " + "; ".join(_word(i, v) for i, v in bad), tuple(i for i, _ in bad)
 
     def _hold(self, msg: str, doubted: tuple[int, ...] = ()) -> None:
+        ours = self.machine.hold_enable in (None, self.held)  # (a reconcile hold already says why: it stands, and this one is the same refusal)
         self.held, self.doubted = msg, tuple(doubted)
-        if self.machine.hold_enable is None:  # (a reconcile hold already says why: it stands, and this one is the same refusal)
+        if ours:
             self.machine.hold_enable = msg
         self._note("hold", why=msg)
 
@@ -179,6 +222,8 @@ class Keeper:
         """One pass: the sample and the decision under `_lk`, then the write (if any) outside it, so Enable's check never waits for the fsync.
         `flush`: write now if a write is allowed at all, moved or not."""
         with self._wlk:
+            self._latch_driven()
+            self._write_mark()
             with self._lk:
                 plan = self._sample(flush)
             if plan is not None:
@@ -221,6 +266,20 @@ class Keeper:
         the file does not yet say it is a rest (a stop's or a periodic write, or a file from before the mark): a reader (the wiring check) judges only those."""
         due = rest and (self.pacer.moved(q) or not self._marked)
         return "flush" if flush else "stop" if self._owed else "rest" if due else None
+
+    def _write_mark(self) -> None:
+        """Under `_wlk`: the reference keeps its pose and names the legs in doubt, so a session after this one holds them too."""
+        if not (legs := self._mark) or (last := c.read_last_pose(self.path, self.frame())) is None:
+            return
+        try:
+            c.write_last_pose(self.path, last.q, last.frame, self.seq + 1, time.time(), last.rest, tuple(sorted({*last.doubt, *legs})))
+        except (OSError, ValueError) as e:  # (owed still: the next pass tries again)
+            self._note("write_failed", why=repr(e))
+            return
+        with self._lk:
+            self.seq += 1
+            self._mark = tuple(i for i in self._mark if i not in legs)
+        self._note("write", seq=self.seq, why="doubt")
 
     def _sample(self, flush: bool = False) -> tuple[list[float], float, str | None, c.Frame, bool] | None:
         """The reads and the frame they are counted in, sampled together, and the write they allow: (q, now, why, frame, rest), or None.
@@ -295,6 +354,7 @@ class Keeper:
             with self._lk:
                 self.seq += 1
                 self._trail, self._jumps = tuple(legs), m.jumps
+                self._driven, self._mark, self._untold = m.driven_jumps, (), None
                 self.pacer.wrote(self.clock.now(), legs)
                 self._marked = False  # (seed_last_pose writes it unmarked: the plate may still move)
                 if self.held is not None:
@@ -323,6 +383,10 @@ class Keeper:
     def _note(self, kind: str, **kw: object) -> None:
         if self.log is not None:
             self.log.add("continuity", what=kind, **kw)  # (EventLog.add's first parameter is the kind: `what` is this keeper's own)
+
+
+def _driven_why(legs: Sequence[int]) -> str:
+    return "turn_doubt: continuity " + "; ".join(f"leg {i} read jumped a whole turn under drive" for i in legs)
 
 
 def _word(i: int, v: c.Verdict) -> str:
