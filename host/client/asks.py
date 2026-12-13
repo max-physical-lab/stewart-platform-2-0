@@ -37,6 +37,8 @@ BUILTIN_USAGE = (
 )  # (the commands that are not hub verbs: cli.py parser)
 
 
+STATUS_HELP = "the machine as an agent needs it: t (the machine's own clock, s; slower than wall time under load), power and its way back, mode, pose [x y z mm, roll pitch yaw deg], driver (the lease holder's session number, null = nobody; lease_who names it), drives (only when they differ: one per leg 0-5), what is under way"
+
 NO_END = "unknown: the recording holds no end (cut off, or older than the field)"
 
 
@@ -99,7 +101,7 @@ def help_with_generators(sp: argparse.ArgumentParser) -> None:
 
 RUN_NOTE = (
     "the recording's sample arrays are left out (`--out FILE` writes the whole document). meta.ended = `done`: it ran to its end; anything else is why it stopped "
-    "(a guard trip or fault says so there, and in meta.events, the session's event log lines it kept; both empty/done = nothing tripped; no meta.ended at all: how it ended is unknown, the recording was cut off or is older than the field). meta.tracking = its score (host/base/tracking.py; read.legs_ms[i] is leg i+1's own read age, null = never read; read.oldest_legs = the leg numbers (1-6) with the largest max, so the oldest read; read.age_ms counts only the samples where all six had been read, at_s = when its max was); "
+    "(a guard trip or fault says so there, and in meta.events, the session's event log lines it kept; both empty/done = nothing tripped; no meta.ended at all: how it ended is unknown, the recording was cut off or is older than the field). meta.tracking = its score (host/base/tracking.py; read.legs_ms[i] is leg i's own read age (legs are numbered 0-5 everywhere), null = never read; read.oldest_legs = the leg numbers with the largest max, so the oldest read ([] = no leg was read); read.age_ms counts only the samples where all six had been read, at_s = when its max was); "
     "meta.loop = the 800 Hz loop: overruns = ticks that started over a period late, late_by = what held the tick before, lock (a command or plan held it), work (its own computing) or wake (the OS did not run it in time); skipped = ticks never run"
 )
 

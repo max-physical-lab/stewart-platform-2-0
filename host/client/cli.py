@@ -30,7 +30,7 @@ from host.tools.routetable import ROUTES, Route
 import host.client.envelope as envelope  # (the module itself: `from host.client import` would make the package and this module import each other)
 from .argtypes import TYPES, JsonOrPairs, bounded, json_file, blob_file, params
 from .api import Client, Refused
-from .asks import BUILTIN_USAGE, WAIT_STATES, route_usage, ask, help_with_generators, readiness_power, run_brief
+from .asks import BUILTIN_USAGE, STATUS_HELP, WAIT_STATES, route_usage, ask, help_with_generators, readiness_power, run_brief
 from host.base import tracking
 from .digest import digest
 from .envelope import Fail
@@ -126,7 +126,7 @@ def parser() -> argparse.ArgumentParser:
     sub.add_parser("frame")
     sub.add_parser("watch").add_argument("secs", nargs="?", type=float, default=10.0)
     sub.add_parser("wait", help="until the power state is STATE (or the ball is at rest), within --timeout").add_argument("state", choices=WAIT_STATES)
-    sub.add_parser("status", help="the machine as an agent needs it: power and its way back, mode, pose, who drives, what is under way")
+    sub.add_parser("status", help=STATUS_HELP)
     sub.add_parser("verbs", help="what this hub takes: each command's usage line (`<command> --help`: its summary; --full: the wire rows)").add_argument(
         "--full", action="store_true", help="the hub's whole rows (type, action, lease, args, ...) as the pages read them"
     )
