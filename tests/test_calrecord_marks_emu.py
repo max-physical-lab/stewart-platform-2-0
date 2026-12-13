@@ -16,7 +16,7 @@ from host.cal.calibrate import HOME
 from ident.ctx import Ctx
 from ident.step_homing import analyse_legmap_probe
 from tests.realws import emu_server, run
-from tests.test_real_client import client_url, enable_when_allowed, off_loop
+from tests.test_real_client import client_url, enable_when_allowed, move_home, off_loop
 from core.rig import rig_of
 
 pytestmark = pytest.mark.slow  # 1914 s in CI run 46650451303 (the file's one test): the push gate's -m 'not slow' leaves it out
@@ -35,6 +35,7 @@ def test_the_camera_still_and_the_leg_probe_record_collect_and_identify_the_iden
             try:
                 await off_loop(cl.claim)
                 await enable_when_allowed(cl)  # a booted emulator may still be coming to rest
+                await move_home(cl, live)  # a routine starts from home
                 await off_loop(lambda: cl.record("camera_still", "routine", routine=cl.save_routine("camera", "waypoints", holds([[0.0] * 6], 3.0, 1.5))))
                 await off_loop(cl.wait_recorded, "camera_still", 180.0)
                 still = calmarks.collect_holds(str(_tape("camera_still")), tmp_path / "camera_still_holds.npz")
