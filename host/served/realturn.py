@@ -174,14 +174,49 @@ def basis(s, turns: Turns, leg: int) -> float | None:
 
 
 def decide(s, turns: Turns, delta: dict[int, float], legs: list[int], now: float) -> list[Pick]:
-    """One Pick per leg of `legs` (the ambiguous ones the fault text names) whose retry is due. No writes."""
+    """One Pick per leg of `legs` (the ambiguous ones the fault text names) whose retry is due. A named leg with a fresh camera angle is
+    turnres's; a named leg without one (and no camera re-zero under way) is the plate IMU's (imu_picks, #907). No writes."""
     cam = camera_crank(s)
-    out = []
+    out, by_imu = [], []
     for leg in legs:
         if now - turns.attempts.get(leg, -math.inf) < turnres.RETRY_S:
             continue
         crank = None if cam is None or not math.isfinite(cam[leg]) else float(cam[leg])
-        out.append(turnres.pick(leg, basis(s, turns, leg), delta.get(leg), crank, turns.rezeroing))
+        if crank is None and delta.get(leg) is not None and not turns.rezeroing:
+            by_imu.append(leg)
+        else:
+            out.append(turnres.pick(leg, basis(s, turns, leg), delta.get(leg), crank, turns.rezeroing))
+    if by_imu:
+        out += imu_picks(s, by_imu)
+    return out
+
+
+def imu_picks(s, legs: list[int]) -> list[Pick]:
+    """The whole turns of `legs` (named ambiguous, no fresh camera pose) that the plate IMU's gravity alone fits: imuturn.choose, with its gates
+    (OK_DEG for the best, APART_DEG for every other choice), refused unless the answer is unique (#907). The read is one gravity window at rest
+    (slipwatch.gravity_window: a crank that moved in it gives none). q_ref is the G474's read plus the chosen whole turns. The zero's IMU check
+    before Enable is not changed here: the keeper's continuity check still judges the legs after the CONFIG."""
+    from host.base.refused import Refused  # lazy: the calibration's imports
+    from host.calrun import imuturn, slipwatch  # lazy: defers numba and scipy
+
+    win = slipwatch.gravity_window(s, s.machine.status())
+    if isinstance(win, str):
+        return [Pick(leg, None, f"leg {leg}: no plate IMU window at rest ({win}): no whole turn chosen") for leg in legs]
+    cal, q1, f = win
+    try:
+        q_cal, table = imuturn.choose(s.host.ik, q1, legs, cal, f)
+    except Refused as e:
+        return [Pick(leg, None, f"leg {leg}: {e}") for leg in legs]
+    read = q1 - s.calib.zero_error  # (the G474 frame: the calibrated reads less the zero error)
+    out = []
+    for leg in legs:
+        k = round((q_cal[leg] - q1[leg]) / TURN)
+        q_ref = float(read[leg]) + k * TURN
+        if abs(q_ref) > turnres.QREF_MAX:
+            out.append(Pick(leg, None, f"leg {leg}: IMU whole turn {k:+d} puts the crank beyond what a CONFIG can name"))
+            continue
+        nxt = table[1][0] if len(table) > 1 else math.inf
+        out.append(Pick(leg, q_ref, f"leg {leg}: whole turn {k:+d} by the plate IMU alone (best {table[0][0]:.2f}°, next {nxt:.2f}°)"))
     return out
 
 

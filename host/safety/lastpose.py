@@ -31,6 +31,9 @@ from ..link.linkio import LinkError
 from ..link.wiremsg import Status
 
 HOUSEKEEP = 0.1  # s (wall) between housekeeping passes; the file itself is written at most every continuity.MIN_PERIOD_S
+SETTLE_RAD = math.radians(0.05)  # rad: a pass that moves a crank less than this is at rest (the sag after a release ends here, #907)
+SETTLE_S = 0.3  # s at rest before the reads are written, when they differ from the file's pose by MIN_STEP
+SETTLE_WATCH_S = 5.0  # s after a stop the watch ends: a crank that keeps moving that long is the periodic path's to write
 NO_REFERENCE = "turn_doubt: no last_q — confirm landing"
 
 
@@ -113,6 +116,9 @@ class Keeper:
         self._owed = False  # a clean stop's write is due and not yet made
         self._trail: tuple[float, ...] | None = None  # the last sample that did not jump a turn; None until a pass has judged the file
         self._jumps = 0  # the link's relabel count at that sample (host/link/linkcore.py `jumps`)
+        self._watch_t: float | None = None  # when the settle watch began (a stop, #907); None: not watching
+        self._watch_q: tuple[float, ...] | None = None  # the reads at the watch's last pass
+        self._rest_t: float | None = None  # when the reads last stood still within the watch; None while they move
         self._lk = threading.Lock()  # the in-memory state and check (Enable): never held across a durable write (its fsync can take hundreds of ms)
         self._wlk = threading.Lock()  # every write of the reference (a pass, a seed), one at a time: a seed never lands between a pass's sample and its write
         self._stop = threading.Event()
@@ -186,11 +192,14 @@ class Keeper:
             return None
         if self._prev == "on" and st.state in ("stopped", "off"):
             self._owed = True  # (the stop's write is owed until one is made: a pass with qok not ALL does not forfeit it)
+            self._watch_t, self._watch_q, self._rest_t = self.clock.now(), None, None  # (the sag after it is watched, #907)
         self._prev = st.state
-        force = self._owed
         q, qok, now, frame = _legs(st.q), m.qok, self.clock.now(), self.frame()
         if qok != wire.QOK_ALL or not all(math.isfinite(x) for x in q):
             return None  # (never a write over a leg whose angle is unknown: may_write would refuse it too)
+        if self._settled(q, now):
+            self._owed = True  # the reads came to rest after the stop, away from the file's pose: that pose is written (#907)
+        force = self._owed
         jumps: int = m.jumps  # (after the sample: a relabel between the two is counted against it, never missed)
         ok = self._continuous(q, frame, jumps)
         if ok:
@@ -202,6 +211,40 @@ class Keeper:
         if c.may_write(linked=m.lost is None, state=st.state, qok=qok, q=q, age_s=now - m.rx, reference_ok=ok):
             return (q, now, force, frame)
         return None
+
+    def _settled(self, q: Sequence[float], now: float) -> bool:
+        """True when, within the watch after a stop, the reads have stood still for SETTLE_S and differ from the file's pose by MIN_STEP. The
+        watch is judged pass by pass and ends after SETTLE_WATCH_S; a still that differs from nothing written is not asked for again."""
+        if self._watch_t is None:
+            return False
+        if now - self._watch_t > SETTLE_WATCH_S:
+            self._watch_t = None
+            return False
+        moved = self._watch_q is None or max(abs(a - b) for a, b in zip(q, self._watch_q, strict=True)) >= SETTLE_RAD
+        self._watch_q = tuple(q)
+        if moved:
+            self._rest_t = None
+            return False
+        if self._rest_t is None:
+            self._rest_t = now
+            return False
+        if now - self._rest_t < SETTLE_S:
+            return False
+        self._rest_t = None  # (the next rest is timed from its own start)
+        return self.pacer.q is None or max(abs(a - b) for a, b in zip(q, self.pacer.q, strict=True)) >= c.MIN_STEP
+
+    def write_now(self) -> bool:
+        """The reads written now, as they are, before the motor supply is cut (`power motor off`, #907): the periodic period is not waited for,
+        so the file holds the pose the drives stand at, not the last periodic write. False: no write (the reads are not good enough to
+        write, as `may_write` says; the cut goes on regardless)."""
+        with self._wlk:
+            with self._lk:
+                self._owed = True
+                plan = self._sample()
+            if plan is None:
+                return False
+            self._write(*plan)
+            return True
 
     def _continuous(self, q: Sequence[float], frame: c.Frame, jumps: int) -> bool:
         """The reference may follow q: no hold pending, and no relabel since the last sample (before the first one, q as the file)."""
@@ -226,7 +269,7 @@ class Keeper:
             self.pacer.wrote(now, q)
             self._owed = False
         if force:
-            self._note("write", seq=seq, why="stop")
+            self._note("write", seq=seq, why="forced")  # (a stop, a settle after one, or a write_now before a motor cut)
 
     def seed(self, calib: Calib, rev: int | None, legs: Sequence[float] | None = None) -> None:
         """A rezero commit: the reference becomes the G474's angles (its turns are `calib`'s, the commit's). `legs`: the angles a simulated

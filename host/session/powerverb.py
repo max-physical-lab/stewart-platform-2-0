@@ -118,6 +118,8 @@ def motor(live, msg: dict) -> dict:
     with s.runner.lock:
         if state == "on" and (why := _motor_on_refused(s)) is not None:
             raise ValueError(f"power motor on: {why}")
+        if state == "off" and s.keeper is not None:
+            s.keeper.write_now()  # the reference the drives stand at, written before the supply goes (#907: a sag after a release is not yet in the file)
         said = mpwr.state(s.machine.motor_power(mpwr.LEVEL[state]))
     if state == "off":
         jsonlog.event(_LOG, logging.WARNING, "motor_power_off", f"motor power off: who={live.lease.holder}")

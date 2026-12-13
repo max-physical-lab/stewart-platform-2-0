@@ -324,12 +324,17 @@ def test_decide_asks_each_leg_once_per_retry_period():
     assert sorted(p.leg for p in picks) == [0, 1]
 
 
-def test_decide_with_no_fresh_pose_refuses_each_named_leg_saying_so():
+def test_decide_with_no_fresh_pose_asks_the_plate_imu_and_refuses_when_it_has_no_window(monkeypatch):
+    """#907: a named leg with no fresh camera pose goes to the plate IMU (imu_picks), not to a bare refusal. With no IMU window at rest the leg is
+    refused, saying why; it is never guessed."""
+    from host.calrun import slipwatch
+
+    monkeypatch.setattr(slipwatch, "gravity_window", lambda s, st: "moved")
     s, _ = _session(fresh=False)
     t = Turns()
-    t.applied = {2: 0.2}  # a reference the G474 holds: the refusal is the camera's, not the basis's
+    t.applied = {2: 0.2}  # a reference the G474 holds
     picks = realturn.decide(s, t, delta={2: 0.1}, legs=[2], now=0.0)
-    assert len(picks) == 1 and not picks[0].accepted and "no fresh trusted camera pose" in picks[0].why
+    assert len(picks) == 1 and not picks[0].accepted and "no plate IMU window at rest (moved)" in picks[0].why
 
 
 def test_the_basis_is_the_applied_q_ref_then_the_last_pose_file(monkeypatch):
