@@ -53,4 +53,5 @@ void ut_halt_hal(void);
 void ut_bootloop(void);
 void ut_bootdrill(void);
 void ut_isr(void);
+void ut_probe(void);
 #endif

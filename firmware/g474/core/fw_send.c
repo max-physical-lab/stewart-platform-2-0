@@ -280,6 +280,7 @@ static void lock(fw_t *f, double t) {
             l->slot_t = fw_tick_time(&l->tick, l->slot_i);
             l->slot_k = fw_start_k(f, i);
             l->send_at = fw_send_time(f, i);
+            FW_PROBE_SEND(i, f->now, 1);
         }
         if (l->drive == DV_ON) l->on_ticks++;
         if (!isfinite(l->slot_t) && l->drive == DV_ON) {

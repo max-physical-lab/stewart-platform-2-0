@@ -202,6 +202,7 @@ static void slot(fw_t *f, int i, bool skip) {
     l->slot_t = fw_tick_time(&l->tick, l->slot_i);
     l->slot_k = (k + 1) % f->pattern;
     l->send_at = fw_send_time(f, i);
+    FW_PROBE_SEND(i, f->now, 0);
 }
 
 /* bus b's slot frames due by t, earliest tick first. A frame that would be on the wire while a gap
@@ -239,6 +240,7 @@ void fw_dispatch(fw_t *f, int bus, double t) {
             after = after + FW_REPLY_GUARD;
             if (after + f->cfg.isr_margin + (waiting + 2) * FW_F5_TX <= dead) { /* (on the step after; one more may cut in) */
                 f->leg[j].send_at = after;
+                FW_PROBE_SEND(j, f->now, 2);
                 waiting++;
                 continue;
             }

@@ -68,13 +68,16 @@ static int64_t leg_skips(void) {
 
 void hal_tick_event(void) {
 #ifdef HAL_PROF /* before anything else runs: how late the wake is, and the handler that ended last (hal_can_poll below ends one itself) */
-    uint32_t late = TIM2->CNT - wake_tick, e_end = isr_last_end, e_cyc = isr_last_cyc, e_k = isr_last_k, c_now = DWT->CYCCNT;
+    uint32_t late = TIM2->CNT - wake_tick, e_end = isr_last_end, e_cyc = isr_last_cyc, e_k = isr_last_k, c_now = DWT->CYCCNT, wake = wake_tick; /* (wake: before the receives below re-arm it) */
     int64_t sk0 = leg_skips();
 #endif
     hal_can_poll(); /* what both buses have waiting, before the core decides anything (#755) */
     uint32_t t0 = DWT->CYCCNT;
     heartbeat++;
     double now = hal_now();
+#ifdef HAL_PROF
+    prof_wake(now, wake);
+#endif
 #ifdef HAL_TRACE
     { /* (a tick's marker, 'E' on bus 3: id = the F5 timer's count, d0..2 = ctl queue, state, timed steps) */
         static uint32_t mt_seen;

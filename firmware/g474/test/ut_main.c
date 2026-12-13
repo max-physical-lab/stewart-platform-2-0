@@ -39,6 +39,7 @@ int main(void) {
     ut_bootloop();
     ut_bootdrill();
     ut_isr();
+    ut_probe();
     printf("%d checks, %d failed\n", ut_checks, ut_failures);
     return ut_failures ? 1 : 0;
 }

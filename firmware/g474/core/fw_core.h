@@ -217,11 +217,14 @@ double fw_acquiring(const fw_t *f, int bus);
 #ifdef HAL_PROF
 void prof_skip(int bus, int leg, bool f5, double t, double go, double wire, double dead, double send_at, double slot_t);
 void prof_free(int bus, unsigned cause); /* cause: an own frame's command byte, or 0x100 + the port's report (4 a drive's frame seen, 5 TX complete, 6 bus-off) */
+void prof_send(int leg, double now, unsigned site); /* a leg's send_at was just set at `now`; site: hal_skip.h SKIP_SITE_* */
 #define FW_PROBE_SKIP(...) prof_skip(__VA_ARGS__)
 #define FW_PROBE_FREE(...) prof_free(__VA_ARGS__)
+#define FW_PROBE_SEND(...) prof_send(__VA_ARGS__)
 #else
 #define FW_PROBE_SKIP(...) ((void)0)
 #define FW_PROBE_FREE(...) ((void)0)
+#define FW_PROBE_SEND(...) ((void)0)
 #endif
 void fw_dispatch(fw_t *f, int bus, double t);
 void fw_unhold(fw_t *f, int leg);

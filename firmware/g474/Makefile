@@ -5,8 +5,11 @@
 CC ?= cc
 CFLAGS := -std=c99 -D_DEFAULT_SOURCE -Wall -Wextra -Wpedantic -Wno-unused-parameter -ffp-contract=off -O2 -g -fPIC -Icore -I../common -Itest -Iinclude $(CFLAGS)
 B := build
+BP := build-prof
 CORE := $(wildcard core/*.c)
 OBJ := $(CORE:core/%.c=$(B)/%.o)
+# (BP: the core built with -DHAL_PROF, the measurement hooks in, #939)
+OBJP := $(CORE:core/%.c=$(BP)/%.o)
 UT := $(wildcard test/ut_*.c)
 SIM := $(wildcard test/sim_*.c)
 SHLIB := $(if $(filter Darwin,$(shell uname -s)),dylib,so)
@@ -25,6 +28,16 @@ all: $(B)/fwtest $(B)/libg474sim.$(SHLIB)
 $(B)/%.o: core/%.c $(wildcard core/*.h) $(wildcard ../common/*.h) $(STAMP) | $(B)
 	$(CC) $(CFLAGS) -c $< -o $@
 
+$(BP)/%.o: core/%.c $(wildcard core/*.h) $(wildcard ../common/*.h) $(wildcard include/hal_skip.h) $(STAMP) | $(BP)
+	$(CC) $(CFLAGS) -DHAL_PROF -c $< -o $@
+
+# the probe build's scenario against the plain build's (test/probe_scn.h): the hooks fill their fields and change nothing the core sends
+$(BP)/fwprobe: test/probe_prof.c test/probe_scn.h $(wildcard test/ut*.h) include/hal_skip.h $(OBJP) $(STAMP) | $(BP)
+	$(CC) $(CFLAGS) -DHAL_PROF test/probe_prof.c $(OBJP) -lm -o $@
+
+probe: $(BP)/fwprobe
+	$(BP)/fwprobe
+
 $(B)/fwtest: $(UT) test/ut.h $(wildcard test/*.h) src/hal_pwm.c src/hal_mpwr.c src/hal_halt.c include/board.h $(OBJ) $(STAMP) | $(B)
 	$(CC) $(CFLAGS) $(UT) $(OBJ) -lm -o $@
 
@@ -34,7 +47,10 @@ $(B)/libg474sim.$(SHLIB): $(SIM) $(OBJ) $(wildcard test/*.h) $(STAMP) | $(B)
 $(B):
 	mkdir -p $(B)
 
-test: $(B)/fwtest asan
+$(BP):
+	mkdir -p $(BP)
+
+test: $(B)/fwtest asan probe
 	$(B)/fwtest
 
 # the same unit tests under AddressSanitizer and UBSan (#564, #565: fw_boot's step_of read one past its table after a leg's boot was over, and only
@@ -44,6 +60,6 @@ asan:
 	build-asan/fwtest
 
 clean:
-	rm -rf $(B)
+	rm -rf $(B) $(BP)
 
-.PHONY: all test asan clean
+.PHONY: all test asan probe clean
