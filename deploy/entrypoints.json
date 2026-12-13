@@ -11,7 +11,6 @@
     "host/link/linkio.py": {"role": "library", "hardware": true, "owner_check": "serial"},
     "host/session/machsel.py": {"role": "library", "hardware": true, "owner_check": "serial"},
     "host/server.py": {"role": "service", "hardware": true, "owner_check": "serial"},
-    "vision/camd.py": {"role": "service", "hardware": true, "owner_check": "camera"},
     "vision/camd_http.py": {"role": "library", "hardware": true, "owner_check": "camera"},
     "vision/camopen.py": {"role": "library", "hardware": true, "owner_check": "camera"},
     "vision/cli.py": {"role": "library", "hardware": true, "owner_check": "camera"},
@@ -20,6 +19,7 @@
     "vision/source.py": {"role": "library", "hardware": true, "owner_check": "camera"}
   },
   "files": {
+    "vision/camd.py": {"role": "service", "hardware": true, "owner_check": "camera"},
     "design/motion/2026-12-05-stream/kinks.py": {"role": "study", "hardware": false, "owner_check": "n/a"},
     "bench/ballreplay.py": {"role": "analysis", "hardware": false, "owner_check": "n/a"},
     "bench/ballrun.py": {"role": "analysis", "hardware": false, "owner_check": "n/a"},
