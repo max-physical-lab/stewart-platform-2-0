@@ -16,6 +16,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Callable, NamedTuple
 
+from host.base.rigdata import HOME_TOL
 from host.cal.bringup_steps import H5_REPEATS
 from host.calrun import calroutine
 from host.calrun.calhoming import homing  # the landing state's capture (its own module: this one is at its line limit)
@@ -27,7 +28,6 @@ from host.session.powerverb import energize_locked  # the one energizing helper:
 
 CAN_ADDRESSES = tuple(range(1, 7))  # the six drives' CAN ids (ident/step_can.py record_can)
 REST_S = 1.0  # s the plate must hold still before a landing is read
-AT_HOME_DEG = 0.5  # deg: a pose this close to home (every leg) starts a round
 
 
 @dataclass(frozen=True)
@@ -110,11 +110,11 @@ def can(live, page, msg: dict) -> dict:
 
 
 def _at_home(s) -> bool:
-    """Every pose coordinate within AT_HOME_DEG (mm and deg) of the twin's home (the platform's rest pose, host/served/realtwin.py)."""
+    """Every pose coordinate within HOME_TOL (mm and deg) of the twin's home (the platform's rest pose, host/served/realtwin.py)."""
     home = s.ready()[0].home
     with s.runner.lock:
         pose = s.host.measured().copy()
-    return bool((abs(pose - home) <= AT_HOME_DEG).all())
+    return bool((abs(pose - home) <= HOME_TOL).all())
 
 
 def _rest(s, timeout: float = 20.0) -> None:

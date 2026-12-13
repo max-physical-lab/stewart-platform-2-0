@@ -33,12 +33,11 @@ from host.cal.calstore import CalStore, Conflict, origin_of
 from host.calrun.trusted import trusted_still
 from host.cal.camnoise import SIGMA_STILL_DEG, STILL
 from host.calrun import calreads
-from host.link.calmodel import TURN
+from host.link.calmodel import TURN, TURN_DEG
 from host.link.wire import N
 from space.scene import home_pose
 
 ACTOR = "host:zerocheck"
-TURN_DEG = math.degrees(TURN)  # one crank turn: the motor's turn through the 1:16 gearbox (host/link/wiremsg.py RATIO), 22.5°
 # Safety. The camera model's own crank error off home: 2–4.4° per leg (docs/geometric-identification.md §1, the worst measured). A correct
 # zero reads within 4.4° + noise at any pose; a whole-turn error reads at least TURN_DEG − 4.4° = 18.1°. SAFE_DEG is their midpoint: a half turn.
 MODEL_ERR_OFF_HOME_DEG = 4.4

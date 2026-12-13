@@ -13,7 +13,7 @@ from host.session.host import Follow, Host
 from host.machine.machine import machine_clocks
 from host.session.runner import Runner
 from host.machine.machine import FW_TICK
-from host.machine.timing import PHASES, RATE_INT, REST, SECONDS, SEEDS
+from host.machine.timing import PHASES, RATE_INT, REST_HOLD_S, SECONDS, SEEDS
 from plant.plant import Plant
 
 PHASE_STEP = 4  # every 4th of the PHASES timer phases: the load is the same at each (a per-frame sum)
@@ -28,7 +28,7 @@ def load(seed: int, phase: float) -> list[float]:
     host = Host(p.rig, RATE_INT)
     m.calibrate_host(host)
     run = Runner(host, m)
-    run.advance(p.t + REST)
+    run.advance(p.t + REST_HOLD_S)
     host.mode = Follow(lambda t: [0, 0, 0, 0, 0, 10 * (1 - np.cos(2 * np.pi * t))])
     before, t0 = [b.bits for b in m.world.buses], p.t
     run.advance(t0 + SECONDS)

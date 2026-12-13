@@ -13,6 +13,7 @@ from .wiremsg import MAX_TURNS, N, RATIO  # MAX_TURNS: fw_cfg.h via fwcfg.const;
 
 CALIB_VERSION = 1
 TURN = 2 * math.pi / RATIO  # one motor turn, in crank rad: the unit of `turns`
+TURN_DEG = 360.0 / RATIO  # the same turn in degrees (22.5): wiring's modulo, zerocheck's safety bounds
 MAX_ZERO = 0.2  # rad: a zero error beyond 11° of crank is a wrong turn, not a zero (§1.1: half a turn is 11.25°)
 FIELDS = {  # field -> (the bring-up step that makes it)
     "legmap": "docs/bringup.md §1 (CAN address <-> leg: ident/legmap.py, signed off by the user against the wiring)",

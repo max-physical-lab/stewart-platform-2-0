@@ -3,8 +3,8 @@ run) the video with those numbers on it.
 
     uv run python -m bench.ballrun TAPE [-o DIR] [--video BOARD_DIR] [--calib FILE] [--ball tennis]
 
-TAPE: a tape file or a record name of this state dir. A push: the ball, having rested inside REST mm, goes past FAR mm; it is back when it
-next rests inside REST. The video's frames are joined to the tape's by the one constant between camd's `mono` and the tape's `t_exp`."""
+TAPE: a tape file or a record name of this state dir. A push: the ball, having rested inside BALL_REST mm, goes past FAR mm; it is back when it
+next rests inside BALL_REST. The video's frames are joined to the tape's by the one constant between camd's `mono` and the tape's `t_exp`."""
 
 from __future__ import annotations
 
@@ -28,7 +28,7 @@ from hw.ball import BALLS
 from hw.camera import Camera
 from kin.crank import pose_rotation
 
-REST, FAR, HOLD = 20.0, 30.0, 0.3  # mm, mm, s
+BALL_REST, FAR, HOLD = 20.0, 30.0, 0.3  # mm, mm, s (the ball's rest radius: REST is the crank's, rad/s, powerrules.py)
 
 
 def ball_frames(run: RunLog, tau: float) -> np.ndarray:
@@ -51,9 +51,9 @@ def ball_path(run: RunLog, cam: Camera, center: np.ndarray, radius_mm: float, ke
 
 
 def rests(t: np.ndarray, r: np.ndarray, i: int) -> bool:
-    """From sample i the ball stays inside REST for HOLD s (seen throughout, not a gap that hides it)."""
+    """From sample i the ball stays inside BALL_REST for HOLD s (seen throughout, not a gap that hides it)."""
     j = int(np.searchsorted(t, t[i] + HOLD))
-    return j < len(t) and j - i > 10 and bool(r[i:j].max() < REST) and t[j - 1] - t[i] > 0.8 * HOLD
+    return j < len(t) and j - i > 10 and bool(r[i:j].max() < BALL_REST) and t[j - 1] - t[i] > 0.8 * HOLD
 
 
 def pushes(t: np.ndarray, r: np.ndarray) -> list[tuple[int, int]]:

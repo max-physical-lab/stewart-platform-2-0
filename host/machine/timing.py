@@ -24,7 +24,7 @@ PHASES = 16
 SEEDS = (1, 2, 3)  # the drives' clock draws (machine_clocks); the live tests hold out 4
 SECONDS = 2.5
 SKIP = 0.5  # s: the start (the host's first move from rest)
-REST = 2.0  # s held at rest after the boot before the sweep: each drive's tick fit locks first, as a machine enabled before it moves
+REST_HOLD_S = 2.0  # s held at rest after the boot before the sweep: each drive's tick fit locks first, as a machine enabled before it moves
 F5_RPM = const("F5_RPM")  # the F5 speed field the G474 sends (fw_cfg.h)
 WINDOW = 200  # plant steps (20 ms)
 BUILT = ("stewart.xml", "rig.json", "servo.json")  # the built files the terms read, by name under web/assets (timing(assets) reads them there)
@@ -50,7 +50,7 @@ def timing(assets: Path | None = None) -> dict:
     p, _ = load(a / "servo.json")
     return {
         "rate": RATE_INT,
-        "rest": REST,
+        "rest": REST_HOLD_S,
         "firmware": provenance.digests(FIRMWARE),
         "latency": list(usb.LATENCY),
         "tick_jitter": usb.TICK_JITTER,

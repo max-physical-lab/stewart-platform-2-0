@@ -63,7 +63,7 @@ from host.link import usb
 from host.machine.machine import machine_clocks
 from host.session.runner import Runner
 from host.machine.machine import FW_TICK
-from host.machine.timing import FILES, OUT, PHASES, RATE_INT, REST, SECONDS, SEEDS, SKIP, WINDOW, timing
+from host.machine.timing import FILES, OUT, PHASES, RATE_INT, REST_HOLD_S, SECONDS, SEEDS, SKIP, WINDOW, timing
 
 STEADY = (REPLY_LATE[0], 0.0)  # the drives' reply timing without its rare late tails (left out: above)
 
@@ -98,7 +98,7 @@ def ripple(phase: float | None, seed: int = 1) -> np.ndarray:
     host = Host(p.rig, RATE_INT)
     m.calibrate_host(host)
     run = Runner(host, m)
-    run.advance(p.t + REST)
+    run.advance(p.t + REST_HOLD_S)
     t0 = p.t  # (the boot's and the rest's are not the sweep's: Follow's time is from its first tick)
     host.mode = Follow(lambda t: [0, 0, 0, 0, 0, 10 * (1 - np.cos(2 * np.pi * t))])
     alphas, shafts, step = [], [], p.step

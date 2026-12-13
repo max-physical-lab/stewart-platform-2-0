@@ -434,7 +434,7 @@ def test_the_imu_judges_a_pose_once_and_asks_again_for_a_new_pose_or_a_window_it
     s, left = _imu_alone(monkeypatch, [None, 7.7, 7.7])
     t = Turns()
     t.gone = {1}
-    for moved, answers_left in [(0.0, 2), (0.0, 1), (math.radians(0.05), 1), (math.radians(0.2), 0)]:  # realturn.REST is 0.1°
+    for moved, answers_left in [(0.0, 2), (0.0, 1), (math.radians(0.05), 1), (math.radians(0.2), 0)]:  # realturn.SAME_POSE_RAD is 0.1°
         realturn.settle(s, t, _st(q=(0, moved, 0, 0, 0, 0)))
         assert len(left) == answers_left, math.degrees(moved)
     assert 1 in t.unconfirmed

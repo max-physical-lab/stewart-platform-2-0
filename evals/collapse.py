@@ -5,7 +5,7 @@ walked from pose zero on each leg's crank branch), its drives
 released there, or some of them: the others enabled where they stand, so
 they hold (F3, as a drive does). `fall` steps the plant and keeps
 a sample whenever the plate or a crank tip has moved PATH since the last
-one, and stops once every speed has stayed under REST for REST_S (or at
+one, and stops once every speed has stayed under REST_SPEED for REST_S (or at
 t_max). The released shafts are free (Plant hold=0, DETENT a placeholder 0:
 the worst case; the machine's gearbox holds, hw/params.py HOLD), so the
 platform comes to rest only on its stops: the R1 ranges and the contact proxies.
@@ -24,7 +24,7 @@ import numpy as np
 from plant.plant import MM, Plant
 
 PATH = (0.5, 0.25)  # mm of plate or crank-tip travel, deg of plate turn: a new sample
-REST = (1.0, 0.5)  # mm/s (plate, crank tips), deg/s (plate): at rest below these
+REST_SPEED = (1.0, 0.5)  # mm/s (plate, crank tips), deg/s (plate): at rest below these
 REST_S = 0.1  # s at rest to stop
 CHUNK = 20  # plant steps between looks (2 ms)
 
@@ -98,7 +98,7 @@ def fall(plant: Plant, t_max: float = 2.0, out: Fall | None = None, until: float
                 return out
             continue
         lin, ang, tip = _speeds(plant)
-        still = still + CHUNK * plant.m.opt.timestep if lin < REST[0] and tip < REST[0] and ang < REST[1] else 0.0
+        still = still + CHUNK * plant.m.opt.timestep if lin < REST_SPEED[0] and tip < REST_SPEED[0] and ang < REST_SPEED[1] else 0.0
         if still >= REST_S or plant.t >= end:
             out.rest = still >= REST_S
             if out.t[-1] != plant.t:

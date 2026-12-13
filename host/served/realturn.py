@@ -258,7 +258,7 @@ def settle(s, turns: Turns, st) -> None:
         vouch_at_rest(s, turns, st)
 
 
-REST = math.radians(0.1)  # crank: reads within this of the ones the IMU judged are the same pose
+SAME_POSE_RAD = math.radians(0.1)  # crank: reads within this of the ones the IMU judged are the same pose
 
 
 def vouch_at_rest(s, turns: Turns, st) -> None:
@@ -267,7 +267,7 @@ def vouch_at_rest(s, turns: Turns, st) -> None:
     slipsolve.CLEAN_DEG; one leg a whole turn off leans the plate ≥ 7.7°). What neither sees: several legs moved by whole turns while unpowered,
     ending with the tilt and the residues as they were. Either witness silent: nothing changes, the legs stay unconfirmed."""
     reads = np.asarray(st.q, float)
-    if s.keeper is None or not np.isfinite(reads).all() or (turns.rested is not None and np.abs(reads - turns.rested).max() < REST):
+    if s.keeper is None or not np.isfinite(reads).all() or (turns.rested is not None and np.abs(reads - turns.rested).max() < SAME_POSE_RAD):
         return
     last = c.read_last_pose(s.keeper.path, s.keeper.frame())
     if last is None or any(v.holds for v in c.classify(last.q, st.q, TURN)):

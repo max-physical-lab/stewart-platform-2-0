@@ -19,7 +19,8 @@ import numpy as np
 from host.cal.bringup_steps import H5_PASS
 from host.calrun.canpoll import STILL_DEG
 from host.link.fwcfg import const, drive_can_buses
-from host.link.wiremsg import AUX_NEVER, N, RATIO
+from host.link.calmodel import TURN_DEG
+from host.link.wiremsg import AUX_NEVER, N
 
 WINDOW_S = 1.0  # s the check reads over (the no-motion test: a machine at rest shows no encoder change beyond STILL_DEG)
 POLLS = 10  # reads over the window: one HEALTH frame (10 Hz) is seen by at least one of them
@@ -218,11 +219,6 @@ def landing_of(doc: dict) -> dict | None:
 
 def qs_of(samples: list) -> np.ndarray:
     return np.array([st.q for st, _ in samples], float)
-
-
-# one crank turn in degrees: the turns count in CONFIG moves a leg's reading by whole crank turns (the gearbox's 360/ratio per motor turn),
-# so the landing is compared modulo this period
-TURN_DEG = 360.0 / RATIO
 
 
 def wrapped_deg(d: float) -> float:
