@@ -1,6 +1,7 @@
 /* Start-up and the main loop. The glue between the chip's events and the core is hal_core.c, the host's link commands usb_link.c,
  * the watchdog and the stall/crash notes hal_stall.c. */
 #include "app_priv.h"
+#include "fw_bootloop.h"
 #include "hal_port.h"
 
 #ifndef FW_ID
@@ -24,7 +25,8 @@ static void led_init(void) {
 int main(void) {
     hal_mpwr_init(); /* the motor supply's gate, OFF, before anything else: the MCU's own hold on top of the board's pull-down (hal_mpwr.c) */
     SCB->VTOR = FLASH_BASE; /* the ROM's DFU "leave" jumps here with the system memory still mapped at 0 */
-    dfu_if_asked();
+    fw_reset reset = hal_reset_cause(); /* before the DFU check: it counts the watchdog resets in a row (firmware/g474/core/fw_bootloop.c) */
+    dfu_if_asked(reset);
     HAL_Init();
     CoreDebug->DEMCR |= CoreDebug_DEMCR_TRCENA_Msk;
     DWT->CTRL |= DWT_CTRL_CYCCNTENA_Msk;
@@ -33,7 +35,6 @@ int main(void) {
     HAL_PWR_EnableBkUpAccess();
     hal_clock_init();
     NVIC_SetPriority(SysTick_IRQn, 0); /* (the clock setup re-inits SysTick at the lowest priority) */
-    fw_reset reset = hal_reset_cause();
     boot_reset = reset;
     led_init();
     hal_time_init();
@@ -49,6 +50,9 @@ int main(void) {
     hal_trace_boot(TAMP->BKP14R == STALL_MARK || TAMP->BKP1R == CRASH_MARK);
     crash_report();
     hal_can_init();
+#ifdef HAL_BOOT_DRILL
+    __builtin_trap(); /* the boot-loop drill (bench: env drg_st10_bootdrill only, `sh firmware/g474/bootdrill.sh`): a fault before the USB is up, on every boot */
+#endif
     hal_usb_init();
     hal_aux_init();
     watchdog_init();
@@ -57,7 +61,12 @@ int main(void) {
     __enable_irq();
 
     uint32_t seen = 0;
+    bool boot_ok = false; /* the boot-loop count (BKP0R) is cleared once the loop has run FW_BOOTLOOP_OK_S */
     for (;;) {
+        if (!boot_ok && hal_now() >= FW_BOOTLOOP_OK_S) {
+            boot_ok = true;
+            if (TAMP->BKP0R != 0) TAMP->BKP0R = 0;
+        }
         if (heartbeat != seen) { /* the timer interrupt has run since (the watchdog is fed by SysTick, systick_c) */
             seen = heartbeat;
             if ((seen & 0x3FU) == 0) { /* ~12 Hz: the LED blinks; steady when the machine is in fault */

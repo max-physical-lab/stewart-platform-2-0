@@ -31,7 +31,7 @@ void crash_report(void);
 const fw_hist *hal_console_ring(void);
 
 /* usb_link.c */
-void dfu_if_asked(void);
+void dfu_if_asked(fw_reset cause);
 #ifdef HAL_PROF
 extern volatile uint32_t starve_req_ms;
 #endif

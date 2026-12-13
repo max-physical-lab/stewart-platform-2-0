@@ -3,7 +3,10 @@
 # DFU), then dfu-util writes the image and leaves into it. A board already in DFU (jumper, or a dead image) is flashed as is.
 #   sh firmware/g474/flash.sh <firmware.bin>     (build: pio run -d firmware/g474 -e drg_st10)
 set -eu
-bin=${1:?usage: flash.sh <firmware.bin>}
+# --no-port-wait: do not wait for the serial port after the image is written (an image that does not bring one up: firmware/g474/bootdrill.sh)
+wait_port=1
+if [ "${1:-}" = --no-port-wait ]; then wait_port=0; shift; fi
+bin=${1:?usage: flash.sh [--no-port-wait] <firmware.bin>}
 [ -f "$bin" ] || { echo "no such file: $bin (pio builds to firmware/g474/.pio/build/<env>/firmware.bin)" >&2; exit 1; }
 # dfu-util: the PATH's, else PlatformIO's own (tool-dfuutil: felix has no other; 11-30 a missing one read as "never entered DFU")
 dfu=$(command -v dfu-util || echo "$HOME/.platformio/packages/tool-dfuutil/bin/dfu-util")
@@ -11,9 +14,17 @@ dfu=$(command -v dfu-util || echo "$HOME/.platformio/packages/tool-dfuutil/bin/d
 in_dfu() { "$dfu" -l 2>/dev/null | grep -q '0483:df11'; }
 if ! in_dfu; then
     port=$(ls /dev/cu.usbmodem* 2>/dev/null | head -1)
-    [ -n "$port" ] || { echo "no board: neither DFU nor /dev/cu.usbmodem*" >&2; exit 1; }
-    stty -f "$port" 115200 2>/dev/null || true
-    printf 'DFU!\n' > "$port" 2>/dev/null || true # the firmware's word (accepted off, in a fault or booting)
+    if [ -z "$port" ]; then # no serial port and no DFU: a boot-looping image enters the ROM's DFU by itself after FW_BOOTLOOP_N watchdog resets (core/fw_bootloop.c, ~3 s)
+        i=0
+        until in_dfu; do
+            i=$((i + 1))
+            [ $i -le 60 ] || { echo "no board: neither DFU nor /dev/cu.usbmodem* in 30 s (unplugged? an image that does not loop: the J3 jumper once)" >&2; exit 1; }
+            sleep 0.5
+        done
+    else
+        stty -f "$port" 115200 2>/dev/null || true
+        printf 'DFU!\n' > "$port" 2>/dev/null || true # the firmware's word (accepted off, in a fault or booting)
+    fi
     i=0
     until in_dfu; do
         i=$((i + 1))
@@ -22,6 +33,7 @@ if ! in_dfu; then
     done
 fi
 "$dfu" -a 0 -s 0x08000000:leave -D "$bin" 2>&1 | grep -E 'Download done|downloaded successfully|Error|error|No DFU|Could not' || true
+[ "$wait_port" = 1 ] || { echo "written: no serial port awaited"; exit 0; }
 i=0
 until ls /dev/cu.usbmodem* >/dev/null 2>&1; do
     i=$((i + 1))

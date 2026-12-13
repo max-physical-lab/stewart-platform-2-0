@@ -6,6 +6,7 @@
 #include <string.h>
 
 #include "app_priv.h"
+#include "fw_bootloop.h"
 #include "fw_diag.h"
 #include "hal_port.h"
 
@@ -28,11 +29,21 @@ static const char PRF_WORD[] = "PRF!\n";
 #endif
 static uint32_t usb_n, usb_max; /* a USB packet in (the OTG interrupt: the OUT endpoint NAKs the host's write until it returns): count, worst cycles; LOG! prints them */
 
-void dfu_if_asked(void) {
+/* The top of main (before anything else runs): into the ROM's DFU when the host asked (the magic in BKP0R), or when the chip has reset FW_BOOTLOOP_N times in a row by
+ * the watchdog without a healthy run between (firmware/g474/core/fw_bootloop.c: a bad image flashed over with no person at the board). BKP0R holds the one or the other: the DFU
+ * magic, else the boot-loop count; main.c clears the count once the main loop has run FW_BOOTLOOP_OK_S. */
+void dfu_if_asked(fw_reset cause) {
     __HAL_RCC_RTCAPB_CLK_ENABLE();
-    if (TAMP->BKP0R != DFU_MAGIC) return;
     __HAL_RCC_PWR_CLK_ENABLE();
     HAL_PWR_EnableBkUpAccess();
+    if (TAMP->BKP0R != DFU_MAGIC) {
+        bool loop = false;
+        uint32_t word = fw_bootloop_next(TAMP->BKP0R, cause, &loop);
+        if (!loop) {
+            if (TAMP->BKP0R != word) TAMP->BKP0R = word;
+            return;
+        }
+    }
     TAMP->BKP0R = 0;
     __HAL_RCC_SYSCFG_CLK_ENABLE();
     __HAL_SYSCFG_REMAPMEMORY_SYSTEMFLASH();
