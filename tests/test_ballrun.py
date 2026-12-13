@@ -3,7 +3,7 @@
 import numpy as np
 import pytest
 
-from bench.ballrun import clock_offset, placed, pooled, pushes, returns
+from bench.ballrun import clock_offset, goals_at, outside_force, placed, pooled, pushes, returns, summary
 
 
 def test_a_push_is_a_rest_then_past_far_then_a_rest_and_the_start_is_none():
@@ -41,3 +41,22 @@ def test_a_missed_frame_is_placed_across_a_short_gap_only_and_runs_pool_their_re
     run = {"seen_pct": 90.0, "detector_jumps": 1, "returns": {"each": [{"back_s": 0.5, "peak_mm": 40}, {"back_s": None, "peak_mm": 90}]}}
     both = pooled([run, run])
     assert (both["returns"], both["recovered"], both["back_s"]["median"], both["peak_mm"]["max"], both["detector_jumps"]) == (4, 2, 0.5, 90.0, 2)
+
+
+def test_a_goal_step_is_no_push_and_distances_are_from_the_target_in_force():
+    t = np.arange(0.0, 12.0, 0.01)
+    x = np.interp(t, [0, 4, 4.8, 8, 8.2, 9, 12], [0, 0, 100, 100, 180, 100, 100])  # (a step to 100 mm at 4 s, a push to 180 at 8 s)
+    off = np.stack([x, np.zeros_like(x)], 1) - goals_at(t, [(4.0, 100.0, 0.0)])
+    (push,) = summary(t, off, np.zeros((len(t), 6)), [4.0])["pushes"]
+    assert push["peak_mm"] == 80 and 8.0 < push["t_s"] < 8.2 and push["back_s"] is not None
+
+
+def test_only_an_acceleration_the_plate_could_not_give_is_an_outside_force():
+    t = np.arange(0.0, 2.4, 0.01)
+    finger = np.stack([np.clip(300.0 * (t - 2.0), 0, 90), np.zeros_like(t)], 1)  # (still, then 0.3 m/s at once)
+    hit = outside_force(t, finger, np.zeros((len(t), 6)))
+    assert len(hit) and abs(hit[0] - 2.0) < 0.1
+    roll = np.stack([np.where(t < 2.0, 0.0, 400.0 * (t - 2.0) ** 2), np.zeros_like(t)], 1)  # (0.8 m/s2)
+    tilted = np.zeros((len(t), 6))
+    tilted[:, 3] = 10.0  # deg: enough for 1.2 m/s2
+    assert not len(outside_force(t, roll, tilted))
