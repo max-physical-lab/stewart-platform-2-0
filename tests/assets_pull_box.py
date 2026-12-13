@@ -8,9 +8,9 @@ from tests.lane_box import Box
 from tests.waiting import path_appears
 
 
-def pull(b: Box, *args: str, **env: str) -> subprocess.CompletedProcess[str]:
+def pull(b: Box, *args: str, source: str = "felix", **env: str) -> subprocess.CompletedProcess[str]:
     return subprocess.run(
-        ["sh", str(b.t / "tools" / "assets-pull.sh"), *args, "felix"], cwd=b.repo, env=b.env | env, capture_output=True, text=True, timeout=60
+        ["sh", str(b.t / "tools" / "assets-pull.sh"), *args, source], cwd=b.repo, env=b.env | env, capture_output=True, text=True, timeout=60
     )
 
 

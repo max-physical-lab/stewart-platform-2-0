@@ -1,5 +1,5 @@
 #!/bin/sh
-# sh tools/assets-pull.sh [--dry] <felix|oscar>: makes this checkout's built assets (web/assets, cad/out; gitignored products) fresh by taking
+# sh tools/assets-pull.sh [--dry] <local|felix|oscar>: makes this checkout's built assets (web/assets, cad/out; gitignored products) fresh by taking
 # the other Mac's main-checkout copy or, when that is behind, one of its newest deployed builds (~/deploy/sp2-<sha12>), when the local ones are
 # stale or missing and that copy is fresh for THIS checkout's code (a fresh worktree gets fresh products this way, not by an hour's rebuild: #451).
 # Judged in two steps, cheapest first. The local state and the peer's copy are judged by the leaf judge (source.assetsfresh: the motion space,
@@ -10,6 +10,8 @@
 # checkout (it may read the products across the two renames). A move that fails puts back what this run moved and exits 71 (a move that
 # reports failure after it placed its copy takes that copy back out first); a rollback move that fails keeps the staging dir, which then
 # holds the copies (named in the message).
+# `local` looks on this Mac only, with no ssh: the kept sets of products (source/publish.py, ~/.cache/sp2-products/sets), this clone's
+# other checkouts, and deployed builds. A source the judge gives no verdict on is passed over there, not fatal (it may be being built).
 # A local copy that is fresh is left alone with no lock taken. A stale one is pulled under the lock (design/out/.assets-pull.lock, one per
 # checkout): a second pull waits up to SP2_ASSETS_PULL_WAIT_S seconds (default 600), then judges what the first one left (the judging runs
 # again under the lock).
@@ -44,7 +46,7 @@ set -u
 here=$(cd "$(dirname "$0")" && pwd)
 dry=
 [ "${1:-}" != --dry ] || { dry=1; shift; }
-case ${1:-} in felix | oscar) peer=$1 ;; *) echo "usage: sh tools/assets-pull.sh [--dry] <felix|oscar>" >&2; exit 2 ;; esac
+case ${1:-} in local | felix | oscar) peer=$1 ;; *) echo "usage: sh tools/assets-pull.sh [--dry] <local|felix|oscar>" >&2; exit 2 ;; esac
 # the lock's wait, checked first: a bad value is refused whatever the local state (an empty value is the default)
 wait_s=${SP2_ASSETS_PULL_WAIT_S:-600}
 case $wait_s in *[!0-9]*) echo "assets: SP2_ASSETS_PULL_WAIT_S must be a non-negative integer (seconds), not '$wait_s'; $peer's copy was not judged" >&2; exit 73 ;; esac
@@ -52,8 +54,13 @@ set -- ${dry:+--dry} "$peer"  # the arguments as the lock's child is run with th
 top=$(git rev-parse --show-toplevel 2>/dev/null) || { echo "assets-pull: not a git checkout" >&2; exit 2; }
 top=$(cd "$top" && pwd -P)  # the real path: lsof reports cwds that way
 tool=assets-pull
-SP2_REMOTE=$peer  # tools/felix-lib.sh's target: the other Mac (its host table and ssh_)
+[ "$peer" = local ] || SP2_REMOTE=$peer  # tools/felix-lib.sh's target: the other Mac (its host table and ssh_)
 . "$here/felix-lib.sh"
+th=  # tar follows links: a checkout whose web/assets is a link to another's is copied, never linked
+if [ "$peer" = local ]; then
+  ssh_() { sh -c "$2"; }  # the same commands, here
+  target=local th=h
+fi
 ssh_timeout=4
 . "$here/plat.sh"
 lockf_cmd=$(plat_lockf_cmd "$here")  # the lockf command word for this platform (the lock below)
@@ -132,16 +139,23 @@ trap '[ -n "$keep" ] || rm -rf "$stage"' EXIT
 
 ssh_ "$target" true </dev/null >/dev/null 2>&1 || fail 69 "$peer not answering ssh (kept as it is)"
 
-# The peer's sources, in order: its main checkout, then its deployed builds (~/deploy/sp2-<sha12>, newest first, three at most). A deploy is a
-# build of its sha that deploy-felix.sh judged (the services run it), so it is fresh for any checkout whose build terms it matches, also when
-# the main checkout's own copy was last built for an older deploy (#451: a fresh worktree cannot serve from a copy one term version behind).
-# The judge below decides per source; the first fresh one is taken.
-srcs="~/$repo $(ssh_ "$target" 'ls -dt ~/deploy/sp2-* 2>/dev/null | head -3' </dev/null 2>/dev/null)"
+# The peer's sources, in order: its main checkout, then its deployed builds (~/deploy/sp2-<sha12>, newest first, three at most), then its
+# three newest kept sets. A deploy is a build of its sha that deploy-felix.sh judged (the services run it), so it is fresh for any checkout
+# whose build terms it matches, also when the main checkout's own copy was last built for an older deploy (#451: a fresh worktree cannot
+# serve from a copy one term version behind). The judge below decides per source; the first fresh one is taken.
+sets='ls -dt "${SP2_PRODUCT_CACHE:-$HOME/.cache/sp2-products}"/sets/*/.whole 2>/dev/null | while IFS= read -r m; do dirname "$m"; done'
+deploys='ls -dt ~/deploy/sp2-* 2>/dev/null | head -3'
+if [ "$peer" = local ]; then
+  # this Mac: every kept set (newest first), the clone's other checkouts, the deployed builds
+  srcs="$(sh -c "$sets") $(git -C "$top" worktree list --porcelain | sed -n 's/^worktree //p' | grep -vxF "$top") $(sh -c "$deploys")"
+else
+  srcs="~/$repo $(ssh_ "$target" "$deploys; $sets | head -3" </dev/null 2>/dev/null)"
+fi
 
 # peer_tar <src> <paths>: the peer's tar of <paths> (in its directory <src>) into the staging dir's pull.tar. Status 0; 3 when <src> has no built
 # assets or none of <paths> is there (checked on its side, so a transfer that dies midway is not mistaken for that); otherwise the ssh or tar status
 peer_tar() {
-  ssh_ "$target" "cd $1 && { [ -d web/assets ] || exit 3; set -- $2; [ \$# -gt 0 ] || exit 3; tar -cf - \"\$@\"; }" </dev/null >"$stage/pull.tar" 2>/dev/null
+  ssh_ "$target" "cd $1 && { [ -d web/assets ] || exit 3; set -- $2; [ \$# -gt 0 ] || exit 3; tar -c${th}f - \"\$@\"; }" </dev/null >"$stage/pull.tar" 2>/dev/null
 }
 # fetch <src> <paths>: the peer's copy unpacked into the staging dir. Status 0; 1 when <src> has no built assets; exit 73 when it cannot be had (a
 # transfer or an unpack failure: not judged)
@@ -157,6 +171,8 @@ fetch() {
 # peer_verdict <dir> <leaf|pair>: the judge's verdict on the peer's copy: 0 fresh; 1 stale (refusals on stderr); any other status is no verdict
 # (the judge crashed, or uv is missing): the copy was not judged (exit 73), not reported as stale
 peer_verdict() {
+  if [ "$peer" = local ]; then judge "$1" "$2" 2>/dev/null; _j=$?  # (many sources: the verdict at the end, not each one's refusals)
+    [ "$_j" -eq 0 ] || return 1; return 0; fi
   judge "$1" "$2"; _j=$?
   if [ "$_j" -eq 0 ] || [ "$_j" -eq 1 ]; then return "$_j"; fi
   unjudged "$peer's copy was not judged (the $2 judge gave no verdict, status $_j; its message is above)"
@@ -173,7 +189,8 @@ take() {
   # The leaf files of a source are downloaded once per Mac and kept by what the source holds (#588: some 70 MB, a minute or more, was fetched
   # again by every job while no copy was fresh). The judge still runs every time, on this checkout's code. A source that cannot be listed
   # is fetched as before and not kept.
-  held=$(ssh_ "$target" "cd $1 && { ls -ln web/assets; cksum web/assets/*.json; } 2>/dev/null" </dev/null 2>/dev/null)
+  held=
+  [ "$peer" = local ] || held=$(ssh_ "$target" "cd $1 && { ls -ln web/assets; cksum web/assets/*.json; } 2>/dev/null" </dev/null 2>/dev/null)
   kept=
   [ -z "$held" ] || kept=$cache/$(printf '%s\n' "$peer $1" "$held" | git hash-object --stdin)
   # step 1: the files the leaf judge reads from the copy (its motion space, the provenance and delivery terms (servo, stewart, rig) and the

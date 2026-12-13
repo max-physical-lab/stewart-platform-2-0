@@ -101,3 +101,20 @@ def test_the_judge_asks_only_about_the_delivery(monkeypatch, tmp_path):
     assert publish.judge(tmp_path) == ["stale assets (check: delivery, host/machine/timing.py): y", "bad delivery.json z"]
     R.returncode = 2
     assert "did not run" in publish.judge(tmp_path)[0]
+
+
+def test_a_fresh_set_is_kept_whole_and_a_stale_one_is_not(tmp_path, monkeypatch):
+    """#797: tools/assets-pull.sh local takes these, after the checkout that made them is gone."""
+    monkeypatch.setenv("SP2_PRODUCT_CACHE", str(tmp_path / "cache"))
+    assets = tmp_path / "co" / "web" / "assets"
+    (assets / "meshes").mkdir(parents=True)
+    (assets / "meshes" / "a.bin").write_bytes(b"mesh")
+    (tmp_path / "co" / "cad" / "out").mkdir(parents=True)
+    (tmp_path / "co" / "cad" / "out" / "plate.step").write_text("step")
+    sets = tmp_path / "cache" / "sets"
+    assert "not fresh" in publish.keep_set(assets, tmp_path / "co", refusals=lambda: ["stale: build"]) and not sets.exists()
+    publish.keep_set(assets, tmp_path / "co", refusals=list)
+    publish.keep_set(assets, tmp_path / "co", refusals=list)  # the same content: one set
+    [entry] = [p for p in sets.iterdir() if p.is_dir()]
+    assert (entry / "web" / "assets" / "meshes" / "a.bin").read_bytes() == b"mesh"
+    assert (entry / "cad" / "out" / "plate.step").read_text() == "step" and (entry / ".whole").is_file()

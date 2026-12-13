@@ -456,3 +456,24 @@ def test_a_sources_leaf_files_are_downloaded_once_and_judged_every_time(tmp_path
     Box.write(peer / "web" / "assets" / "motion_space.json", "fresh now\n")
     third = pull(b)
     assert third.returncode == 0 and not is_stale(b), (third.stdout, third.stderr)
+
+
+def test_local_takes_a_fresh_set_this_mac_keeps_with_no_ssh(tmp_path):
+    """`local` (#797): a kept set the judge accepts replaces stale products, a refused one is passed over, and no other Mac is asked."""
+    b = Box(tmp_path)
+    mark_stale(b)
+    env = {"HOME": str(tmp_path / "home"), "SP2_PRODUCT_CACHE": str(tmp_path / "cache")}  # no deploys and no sets but the test's
+
+    def keep(name: str, space: str) -> None:
+        entry = tmp_path / "cache" / "sets" / name
+        (entry / "web" / "assets").mkdir(parents=True)
+        (entry / "web" / "assets" / "motion_space.json").write_text(space)
+        (entry / ".whole").touch()
+
+    keep("old-code", "STALE\n")
+    none = pull(b, source="local", **env)
+    assert none.returncode == 1 and is_stale(b), (none.stdout, none.stderr)
+    keep("this-code", "kept\n")
+    took = pull(b, source="local", **env)
+    assert took.returncode == 0 and (b.repo / "web" / "assets" / "motion_space.json").read_text() == "kept\n", (took.stdout, took.stderr)
+    assert not (tmp_path / "ssh-calls").exists()

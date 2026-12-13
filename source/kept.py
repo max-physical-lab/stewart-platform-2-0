@@ -36,7 +36,8 @@ def _lock(path: Path, product: str):
             time.sleep(30)
 
 
-def _prune(cache: Path) -> None:
+def prune(cache: Path) -> None:
+    """The KEEP newest used entries of `cache` stay."""
     for old in sorted((p for p in cache.iterdir() if p.is_dir()), key=lambda p: p.stat().st_mtime, reverse=True)[KEEP:]:
         shutil.rmtree(old, ignore_errors=True)
         old.with_name(f"{old.name}.lock").unlink(missing_ok=True)
@@ -75,5 +76,5 @@ def make(product: str, files: Sequence[Path], signature: Callable[[], object], b
             for f in files:
                 _copy(f, entry / f.name)
             durable.replace_file(entry / WHOLE, b"", fullsync=False)
-            _prune(cache)
+            prune(cache)
     return False

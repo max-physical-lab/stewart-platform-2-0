@@ -6,6 +6,9 @@ checkout judges it against its own code, so once a timing commit lands, the main
 model; whoever makes it (a deploy's prepare, an `npm run delivery` in a worktree) leaves it where the others look: here, the main checkout of
 the checkout this runs in (`git rev-parse --git-common-dir`), on this Mac.
 
+A whole set of products the judge accepts is also kept on this Mac (keep_set: ~/.cache/sp2-products/sets), where any checkout takes it
+with `sh tools/assets-pull.sh local`, after the checkout that made it is gone.
+
 What is written is the table and its provenance record, the one entry of the assets' provenance record, not the file (the main checkout's other records stay
 its own). It stays only when the main checkout's own judge (source.assetsfresh, run there) no longer refuses the delivery: a worktree on
 other timing code writes a record the main checkout's code does not accept, and that is put back as it was. Never raises: the measurement is
@@ -15,15 +18,17 @@ what the caller asked for, this is what it leaves behind. Not called from host/s
 from __future__ import annotations
 
 import fcntl
+import hashlib
 import json
 import os
+import shutil
 import subprocess
 import sys
 from collections.abc import Callable
 from pathlib import Path
 
 from core import durable, paths
-from source import provenance
+from source import kept, provenance
 
 TABLE = "delivery.json"
 MARKS = (TABLE, "check: delivery")  # what a delivery refusal of source.assetsfresh names
@@ -103,8 +108,36 @@ def delivery(assets: Path | None = None, root: Path | None = None, ask: Callable
         return f"publish: not done ({type(e).__name__}: {e})"
 
 
+def keep_set(assets: Path | None = None, root: Path | None = None, refusals: Callable[[], list[str]] | None = None) -> str:
+    """Keep this checkout's whole product set (web/assets, cad/out) for other checkouts when the judge accepts it; a one-line verdict.
+    Named by its content, so a set is held once; the KEEP newest stay. Never raises."""
+    try:
+        assets, root = Path(assets or paths.ASSETS), Path(root or paths.ROOT)
+        if refusals is None:
+            from source.assetsfresh import refusals  # lazy: the signature's numba closure
+
+        if why := refusals():
+            return f"publish: the set is not kept, it is not fresh: {why[0][:160]}"
+        files = sorted(p for p in assets.rglob("*") if p.is_file() and not p.name.startswith("."))
+        name = hashlib.sha256("".join(f"{p.relative_to(assets)}:{provenance.sha(p)};" for p in files).encode()).hexdigest()[:24]
+        store = Path(os.environ.get("SP2_PRODUCT_CACHE") or Path.home() / ".cache/sp2-products") / "sets"
+        entry = store / name
+        if not (entry / kept.WHOLE).is_file():
+            shutil.rmtree(entry, ignore_errors=True)
+            shutil.copytree(assets, entry / "web" / "assets", ignore=shutil.ignore_patterns(".*"))
+            if (root / "cad" / "out").is_dir():
+                shutil.copytree(root / "cad" / "out", entry / "cad" / "out")
+        durable.replace_file(entry / kept.WHOLE, b"", fullsync=False)  # written last: without it the set is not whole
+        os.utime(entry)
+        kept.prune(store)
+        return f"publish: set kept in {entry}"
+    except Exception as e:  # noqa: BLE001 never raises: the products stand whatever this does
+        return f"publish: set not kept ({type(e).__name__}: {e})"
+
+
 def main() -> int:
     print(delivery(), file=sys.stderr)
+    print(keep_set(), file=sys.stderr)
     return 0
 
 
