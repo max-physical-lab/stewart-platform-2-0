@@ -72,7 +72,7 @@ class Hub:
             if self.cli("status", timeout=20).get("ok"):
                 return
             time.sleep(2)
-        raise TimeoutError(f"no answer from the hub within {START_S:g} s")
+        raise TimeoutError(f"no answer from the hub within {START_S:g} s: {(self.state_dir / 'hub.log').read_text()[-600:]}")
 
     def argv(self, *args: str) -> list[str]:
         return ["uv", "run", "python", "-m", "host.client", "--hub", self.url, *args]
