@@ -1,0 +1,118 @@
+"""A flash survives its caller (#954): tools/fw-flash.sh and firmware/g474/flash.sh against stand-ins for uv, launchctl, pgrep, dfu-util and the flasher. A caller whose process group is killed, a closed
+pipe and a SIGTERM leave the write to finish and the hub to start; a worker that was itself cut leaves the image's name, and the next run (no argument) writes it again and starts the hub."""
+
+import os
+import signal
+import stat
+import subprocess
+import time
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def _stub(d: Path, name: str, body: str) -> None:
+    p = d / name
+    p.write_text("#!/bin/sh\n" + body)
+    p.chmod(p.stat().st_mode | stat.S_IEXEC)
+
+
+def _until(cond, timeout: float = 40.0) -> bool:
+    end = time.monotonic() + timeout
+    while time.monotonic() < end:
+        if cond():
+            return True
+        time.sleep(0.1)
+    return cond()
+
+
+def _rig(tmp_path: Path, flasher_body: str, loaded: bool = True):
+    bindir, log = tmp_path / "bin", tmp_path / "calls.log"
+    bindir.mkdir()
+    _stub(bindir, "uv", f'echo "uv $*" >> {log}\necho \'{{"motor": "on", "fault": null, "power": "off"}}\'\n')
+    _stub(bindir, "launchctl", f'echo "launchctl $*" >> {log}\n[ "$1" != print ] || {"exit 0" if loaded else "exit 1"}\n')
+    _stub(bindir, "pgrep", "exit 1\n")
+    flasher = tmp_path / "flasher.sh"
+    flasher.write_text(flasher_body.replace("LOG", str(log)))
+    state = tmp_path / "state"
+    env = {
+        **os.environ,
+        "PATH": f"{bindir}:{os.environ['PATH']}",
+        "SP2_FLASHER": str(flasher),
+        "SP2_FLASH_POLL": "0",
+        "HOME": str(tmp_path),
+        "SP2_STATE_DIR": str(state),
+    }
+    return env, log, state / "fw-flash" / "pending"
+
+
+def _calls(log: Path) -> list[str]:
+    return log.read_text().splitlines() if log.exists() else []
+
+
+def test_a_caller_whose_group_is_killed_mid_write_leaves_the_flash_and_the_hub_start_to_finish(tmp_path):
+    env, log, pend = _rig(tmp_path, 'echo "flash start" >> LOG\nsleep 2\necho "flash done" >> LOG\n')
+    caller = subprocess.Popen(
+        ["sh", str(ROOT / "tools/fw-flash.sh"), "fw.bin"], env=env, cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, start_new_session=True
+    )
+    assert _until(lambda: "flash start" in _calls(log))
+    os.killpg(caller.pid, signal.SIGKILL)  # (what a cancelled job does to the group it started)
+    caller.wait()
+    assert _until(lambda: any(c.startswith("launchctl bootstrap") for c in _calls(log))), _calls(log)
+    calls = _calls(log)
+    assert "flash done" in calls and calls.index("flash done") < next(i for i, c in enumerate(calls) if c.startswith("launchctl bootstrap"))
+    assert _until(lambda: not pend.exists()), "the pending note stays only while the hub is stopped for a flash"
+
+
+def test_a_cut_flash_is_finished_by_the_next_run_with_no_image_named(tmp_path):
+    env, log, pend = _rig(tmp_path, 'echo "flash $*" >> LOG\n', loaded=False)  # (the hub is not in launchd: the worker that stopped it was killed)
+    img = tmp_path / "img.bin"
+    img.write_text("x")
+    pend.parent.mkdir(parents=True)
+    pend.write_text(f"{img}\n")
+    p = subprocess.run(["sh", str(ROOT / "tools/fw-flash.sh")], env=env, cwd=ROOT, capture_output=True, text=True, timeout=60, check=False)
+    calls = _calls(log)
+    assert f"flash {img}" in calls and any(c.startswith("launchctl bootstrap") for c in calls), (p.stdout, p.stderr, calls)
+    assert "finishing the cut flash" in p.stdout and p.returncode == 0 and not pend.exists()
+
+
+def test_a_cut_flash_whose_image_is_gone_starts_the_hub_and_says_what_it_cannot_do(tmp_path):
+    env, log, pend = _rig(tmp_path, 'echo "flash $*" >> LOG\n', loaded=False)
+    pend.parent.mkdir(parents=True)
+    pend.write_text(f"{tmp_path}/gone.bin\n")
+    p = subprocess.run(["sh", str(ROOT / "tools/fw-flash.sh")], env=env, cwd=ROOT, capture_output=True, text=True, timeout=60, check=False)
+    calls = _calls(log)
+    assert not any(c.startswith("flash") for c in calls) and any(c.startswith("launchctl bootstrap") for c in calls)
+    assert p.returncode == 1 and "image is gone" in p.stdout + p.stderr
+
+
+def test_no_image_and_nothing_cut_is_a_usage_error(tmp_path):
+    env, log, _ = _rig(tmp_path, "exit 0\n")
+    p = subprocess.run(["sh", str(ROOT / "tools/fw-flash.sh")], env=env, cwd=ROOT, capture_output=True, text=True, timeout=60, check=False)
+    assert p.returncode == 2 and "usage" in p.stderr and not _calls(log)
+
+
+def test_the_dfu_write_survives_a_sigterm_to_its_group_and_a_closed_pipe(tmp_path):
+    bindir, log = tmp_path / "bin", tmp_path / "dfu.log"
+    bindir.mkdir()
+    _stub(
+        bindir,
+        "dfu-util",
+        f'case "$1" in -l) echo "Found DFU: [0483:df11]" ;; *) echo start >> {log}; sleep 2; echo done >> {log}; echo "Download done." ;; esac\n',
+    )
+    img = tmp_path / "img.bin"
+    img.write_text("x")
+    env = {**os.environ, "PATH": f"{bindir}:{os.environ['PATH']}"}
+    p = subprocess.Popen(
+        ["sh", str(ROOT / "firmware/g474/flash.sh"), "--no-port-wait", str(img)],
+        env=env,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        start_new_session=True,
+    )
+    assert _until(lambda: log.exists() and "start" in log.read_text())
+    os.killpg(p.pid, signal.SIGTERM)
+    assert p.stdout is not None
+    p.stdout.close()
+    assert _until(lambda: "done" in log.read_text()), log.read_text()
+    p.wait(timeout=30)

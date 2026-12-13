@@ -32,7 +32,13 @@ if ! in_dfu; then
         sleep 0.2
     done
 fi
-"$dfu" -a 0 -s 0x08000000:leave -D "$bin" 2>&1 | grep -E 'Download done|downloaded successfully|Error|error|No DFU|Could not' || true
+# the write is not the caller's to cut (#954: a killed caller or a closed pipe stopped dfu-util half way, the board stayed in DFU): the signals a caller's end brings are ignored (dfu-util inherits that),
+# and its words go to a file, not into a pipe that may close; a flash that is cut anyway (SIGKILL, power) leaves a board in DFU, which this script writes again as it is
+trap '' HUP INT TERM PIPE
+out=$(mktemp "${TMPDIR:-/tmp}/dfu-write.XXXXXX")
+"$dfu" -a 0 -s 0x08000000:leave -D "$bin" >"$out" 2>&1 || true
+grep -E 'Download done|downloaded successfully|Error|error|No DFU|Could not' "$out" || true
+rm -f "$out"
 [ "$wait_port" = 1 ] || { echo "written: no serial port awaited"; exit 0; }
 i=0
 until ls /dev/cu.usbmodem* >/dev/null 2>&1; do
