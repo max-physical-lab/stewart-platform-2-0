@@ -376,6 +376,20 @@ def test_a_ball_is_at_rest_under_one_mm_per_second_and_wait_takes_only_known_sta
         ap.parse_args(["wait", "nonsense"])
 
 
+def test_wait_ball_at_rest_needs_half_a_second_of_rest_not_one_slow_frame():
+    """Round 10: a bounce's apex (3.3 mm/s one frame) made `wait ball_at_rest` answer ok while the ball was still moving."""
+    from host.client.digest import RestHold
+
+    def frame(t: float, vel: list) -> dict:
+        return {"t": t, "sim": {"ball": {"pos": [0, 0, 243.4], "vel": vel}}}
+
+    hold = RestHold()
+    assert [
+        hold(frame(t, v)) for t, v in [(0.0, [0.2, 0, 0]), (0.2, [0.1, 0, 0]), (0.3, [3.3, 0, 0]), (0.4, [0.1, 0, 0]), (0.8, [0.1, 0, 0]), (0.95, [0.1, 0, 0])]
+    ] == [False, False, False, False, False, True]
+    assert RestHold()({"t": 1.0, "sim": {"gone": {"ago_s": 0.1, "at": [0, 0, 0], "why": "left the plate"}}}) is True  # (nothing to wait for)
+
+
 def test_a_leg_that_was_never_read_is_named_and_the_host_is_not_blamed():
     """#765: a silent drive read `up to None ms: the host was behind real time`."""
     from host.client.reasons import late_reads, stale_reads

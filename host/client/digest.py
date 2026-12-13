@@ -12,6 +12,7 @@ from typing import Any
 from host.safety.boardstate import STATES  # (what each board state means and the way on: the page's words, one table)
 
 BALL_REST_MM_S = 1.0  # mm/s: under it the ball counts as at rest (proposed; measured rest speeds were 0.0-0.8)
+BALL_REST_HOLD_S = 0.5  # s (frame time) the ball must stay under BALL_REST_MM_S for `wait ball_at_rest`: a bounce's apex is slow for an instant
 POSE_DIGITS = 3  # mm and deg: the machine's own resolution is far coarser
 SHOWN = ("move", "script", "stream", "limit", "recording")  # the host block's keys an agent sees while they are not null
 
@@ -48,6 +49,23 @@ def ball_at_rest(frame: dict) -> bool:
     """A ball is on the machine and moves under BALL_REST_MM_S (False: none, or still rolling)."""
     ball = (frame.get("sim") or {}).get("ball") or {}
     return ball.get("vel") is not None and math.hypot(*map(float, ball["vel"])) < BALL_REST_MM_S
+
+
+class RestHold:
+    """`wait ball_at_rest`'s predicate: the ball has been under BALL_REST_MM_S for BALL_REST_HOLD_S of frame time (the apex of a bounce is one slow frame, not rest), or it left the world."""
+
+    def __init__(self) -> None:
+        self.since: float | None = None
+
+    def __call__(self, frame: dict) -> bool:
+        if ball_left(frame) is not None:
+            return True
+        if not ball_at_rest(frame):
+            self.since = None
+            return False
+        t = float(frame["t"])
+        self.since = t if self.since is None else self.since
+        return t - self.since >= BALL_REST_HOLD_S
 
 
 def ball_left(frame: dict) -> dict | None:
