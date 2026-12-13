@@ -31,7 +31,8 @@ from twin.buildterms import VERSION, build_terms
 # the old assets as fresh: #795). build_rig (twin/rig.py) writes both keys; the closure also grew by core/rig.py's zero_placement_of.
 # 12-13: VERSION kept (#797): source/provenance.py derives its PATH from core.paths.ASSETS (same file), and main() keeps what it built by
 # signature (source/kept.py joins the closure); the built model is unchanged.
-PIN = (4, "e836b74ac71759be")
+# 12-13: VERSION 5, the rig JSON drops platform.home (#696 step 2): the emitter writes zero_placement alone, so assets at 4 (both keys) are stale.
+PIN = (5, "49a085e50cbaeb19")  # (VERSION 5: the rig JSON's shape changed; the rebuild is the deploy's prepare)
 
 
 def test_the_build_is_versioned_with_the_code_it_runs():
