@@ -9,10 +9,10 @@ import json
 import os
 import signal
 
-from .hub import Hub
+from .hub import Hub, Reads
 
 
-def sweep_run(hub: Hub, axis: str, amp: float, f1: float, secs: float = 6.0) -> dict:
+def sweep_run(hub: Reads, axis: str, amp: float, f1: float, secs: float = 6.0) -> dict:
     """One saved sweep routine played once; the plate is brought home before and after. The CLI's closing document of the run."""
     comp = {"components": [{"axis": axis, "amp": amp, "f0": 0.1, "f1": f1, "law": "linear", "phase": 0.0}], "secs": secs}
     got = hub.cli("routines", "compile", "sweep", "--params", json.dumps(comp))

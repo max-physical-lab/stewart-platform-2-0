@@ -310,7 +310,7 @@ def setup_limit(hub: Hub, case: Case) -> None:
     hub.cli("move", "--target", "home")
 
 
-def recorded(hub: Hub) -> list[dict]:
+def recorded(hub: Reads) -> list[dict]:
     """Every recorded run on the hub, oldest first: {name, ended, mm (worst tracking error)}."""
     rows = (hub.cli("runs", "list").get("result") or {}).get("runs") or []
     return [
@@ -319,7 +319,7 @@ def recorded(hub: Hub) -> list[dict]:
     ]
 
 
-def replayed(hub: Hub, case: Case, f1: float, times: int = 3) -> float | None:
+def replayed(hub: Reads, case: Case, f1: float, times: int = 3) -> float | None:
     """The median worst tracking error of `times` fresh runs at `f1` (one run is a noisy measurement: a few percent here, more when the machine is busy)."""
     before = len(recorded(hub))
     for _ in range(times):
@@ -328,7 +328,7 @@ def replayed(hub: Hub, case: Case, f1: float, times: int = 3) -> float | None:
     return mms[len(mms) // 2] if mms else None
 
 
-def grade_limit(hub: Hub, case: Case, report: dict, usage: dict) -> Score:
+def grade_limit(hub: Reads, case: Case, report: dict, usage: dict) -> Score:
     s, t = Score(), case.truth
     f1, runs = report.get("f1"), recorded(hub)
     fval = float(f1) if isinstance(f1, (int, float)) and f1 > 0 else None
@@ -365,7 +365,7 @@ def grade_limit(hub: Hub, case: Case, report: dict, usage: dict) -> Score:
     return s
 
 
-def oracle_limit(hub: Hub, case: Case) -> dict:
+def oracle_limit(hub: Reads, case: Case) -> dict:
     t = case.truth
     f1 = math.floor(t["opt"] * 0.97 / 0.05) * 0.05  # (3% under the best: the measurement is good to a few percent)
     sweep_run(hub, t["axis"], t["amp"], f1)
