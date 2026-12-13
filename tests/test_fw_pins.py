@@ -182,7 +182,10 @@ def _c_item(code: str, head: str) -> str:
 _DFU_ITEMS = (  # (head, sha256 of its comment-free, white-space-collapsed text), as they were before the fan: USB `DFU!` is the way back after a flash, so none may drift
     ("#define DFU_MAGIC", "7401557aebfb5c27ad27d0da226293ab54a93d471af3dee7baea111fc087fa8b"),
     ("static const char DFU_WORD[]", "73215f7dbc1cdf7b002b8d02d52f1538825a0b72d4808c346b0b7ef6d85f6beb"),
-    ("void dfu_if_asked(void) {", "738bc90cc7a79bc7d8f2bd1296358bda98978c8c356a0352389b1dc9477e2703"),
+    (
+        "void dfu_if_asked(fw_reset cause) {",
+        "bddbf66334326e7dd6d5e22651d88dd9153887efb8a7a8ac8672e5d3e1cfe16d",
+    ),  # 12-13: also counts watchdog resets (5ec69bf3c, boot-loop breaker); the DFU_MAGIC branch is the old path
     ("static void watch_dfu(uint8_t c) {", "e23b22d8639fd9c99b6e83ce89c2fa2c5288b9d77e9e8e46f8fa153e7d4f250a"),
     ("static void dfu_watch(const uint8_t *p, size_t n) {", "a4d2664c982cc55e48e76e997dd735f55b84e026738fba9310162e800427d571"),
 )
@@ -199,11 +202,12 @@ def test_the_usb_dfu_path_is_exactly_as_it_was_and_the_fan_comes_after_it():
         assert hashlib.sha256(_c_item(link, head).encode()).hexdigest() == want, f"usb_link.c: {head} changed: the DFU! path is pinned"
     main = strip_c((SRC / "main.c").read_text())
     body = _c_item(main, "int main(void) {")
-    # main() opens with the motor supply's gate (PE4 OFF, before anything else, its init re-pinned 2026-12-11), then the DFU check exactly as before: the ROM jump is
-    # the same code and comes before the clocks, the fan after them. A DFU jump is always after NVIC_SystemReset (usb_link.c watch_dfu), so PE4 is in the reset state
+    # main() opens with the motor supply's gate (PE4 OFF, before anything else, its init re-pinned 2026-12-11), then the reset cause (a pure read of RCC->CSR, no clock
+    # needed; 12-13 boot-loop breaker, firmware/g474/core/fw_bootloop.c) and the DFU check: the ROM jump is the same code and comes before the clocks, the fan after them. A DFU jump is always after NVIC_SystemReset (usb_link.c watch_dfu), so PE4 is in the reset state
     # when it runs, and the board's pull-down holds the gate low then (docs/hardware/controller-g474.md, the motor supply).
-    assert body.startswith("int main(void) { hal_mpwr_init(); SCB->VTOR = FLASH_BASE; dfu_if_asked(); HAL_Init();")
-    assert body.index("hal_mpwr_init();") < body.index("dfu_if_asked();") < body.index("hal_clock_init();") < body.index("hal_fan_init();")
+    assert body.startswith("int main(void) { hal_mpwr_init(); SCB->VTOR = FLASH_BASE; fw_reset reset = hal_reset_cause(); dfu_if_asked(reset); HAL_Init();")
+    assert body.count("hal_reset_cause()") == 1  # one read: it clears the reset flags
+    assert body.index("hal_mpwr_init();") < body.index("dfu_if_asked(reset);") < body.index("hal_clock_init();") < body.index("hal_fan_init();")
     flash = _norm((CORE.parent / "flash.sh").read_text())
     assert (
         "printf 'DFU!\\n' > \"$port\"" in flash and "0483:df11" in flash and "-a 0 -s 0x08000000:leave" in flash
