@@ -108,6 +108,7 @@ class Keeper:
         self.seq: int = last.seq if last is not None else 0
         self.held: str | None = None  # the hold this keeper set; a seed clears it, nothing else does
         self.doubted: tuple[int, ...] = ()  # the legs that hold names as in doubt, as data (#392: the page offers the IMU for them; () otherwise)
+        self.paused = False  # the session waits for a leg's whole turn: no pass writes, the reference stays the pose before (realreprobe.await_turns)
         self._prev: str | None = None  # the machine's state at the last pass (a stop is a transition out of `on`)
         self._owed = False  # a clean stop's write is due and not yet made
         self._trail: tuple[float, ...] | None = None  # the last sample that did not jump a turn; None until a pass has judged the file
@@ -176,6 +177,8 @@ class Keeper:
 
     def _sample(self) -> tuple[list[float], float, bool, c.Frame] | None:
         """The reads and the frame they are counted in, sampled together, and the write they allow: (q, now, force, frame), or None."""
+        if self.paused:
+            return None
         m = self.machine
         try:
             st = m.status()

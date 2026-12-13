@@ -29,7 +29,7 @@ class Waiting:
 
     legs: list[int]
     why: str
-    finish: tuple
+    finish: tuple | None  # None: the session already ran (await_turns): its keeper is started, and is only asked to check
     heartbeat: bool = (
         False  # the G474 reports the drives that come back (Status.back): a look costs nothing, so the Powerup looks often (realpowerup.FAST_PERIOD)
     )
@@ -109,7 +109,10 @@ def _named_picks(s, st, silent: list[int]):
     """(the silent legs the G474 names ambiguous, one Pick each whose retry is due)."""
     delta = realturn.named_legs(s.machine)
     named = [i for i in silent if i in delta]
-    return named, (realturn.decide(s, s.turns, delta, named, s.clock.now()) if named else [])
+    if not named:
+        return named, []
+    s.turns.gone.update(range(len(st.q)))  # a shaft moved unpowered: a leg whole turns off reads inside the G474's window, unnamed (REAL 12-13, #751)
+    return named, realturn.decide(s, s.turns, delta, named, s.clock.now())
 
 
 def _reboot(s, legs: list[int], silent: list[int]) -> list[int]:
@@ -178,6 +181,25 @@ def _settled_off(machine, clock, wait: float, hold: float = 0.5) -> bool:
     return False
 
 
+def await_turns(s) -> bool:
+    """A running session whose drives came back with a leg the G474 names ambiguous (a motor power-up over a shaft that moved while unpowered: no open
+    comes) waits as an open does: only a waiting session looks for a whole turn (#751: on REAL a hub restart was the way). The keeper writes nothing
+    meanwhile: its reference stays the pose before the gap. True: the session waits now."""
+    if s.machine.lost is not None:
+        return False
+    named = realturn.named_legs(s.machine)
+    st = s.machine.status()
+    ambiguous = sorted(i for i in named if not np.isfinite(st.q[i]))
+    if not ambiguous:
+        return False
+    s.turns = realturn.Turns()
+    if s.keeper is not None:
+        s.keeper.paused = True
+    s.waiting = Waiting(_silent(st), f"the G474 names legs {ambiguous} ambiguous: their drives came back over a moved shaft", None, st.back is not None)
+    s.log.add("waiting_for_turns", legs=ambiguous, why=s.waiting.why)
+    return True
+
+
 def power_step(s) -> bool:
     """One look at a session whose drives gave no read (`s.waiting`): the reprobe again (release what came up enabled, reboot each silent leg), then
     whether every leg reads now. True once the session is ready: its open's remaining step (the keeper) is done, the fault the silent legs left is settled by a
@@ -208,7 +230,11 @@ def power_step(s) -> bool:
     realturn.seed_recovered(s, s.turns)  # a whole turn the host recovered and verified against the camera: the keeper's reference is the reads now
     s.turns = realturn.Turns()
     if s.keeper is not None:  # (before Enable may be asked: a G474 that lost its turns while the drives were off is held here)
-        s.start_keeper(*w.finish)
+        if w.finish is None:
+            s.keeper.check()
+            s.keeper.paused = False
+        else:
+            s.start_keeper(*w.finish)
     s.waiting = None
     s.log.add("drives_ready", legs=w.legs)
     jsonlog.event(_log, logging.INFO, "drives_ready", f"the motor power is back: every leg reads, the machine is drivable (it was waiting on legs {w.legs})")

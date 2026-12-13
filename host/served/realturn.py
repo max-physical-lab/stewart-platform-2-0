@@ -137,7 +137,10 @@ def waiting_view(s) -> dict | None:
     states_ = states(s.turns, s.machine.status(), named_legs(s.machine))
     legs = {str(leg): f"{st.value}: {why}" if why else st.value for leg, (st, why) in states_.items() if st is not Leg.RESOLVED}
     needs = any(st in (Leg.AMBIGUOUS, Leg.UNCONFIRMED, Leg.REFUSED) for st, _ in states_.values())
-    return {"legs": list(w.legs), "why": w.why, "turns": legs, "next": [CAMERA_NEXT] if needs and camera_crank(s) is None else []}
+    out = [CAMERA_NEXT] if needs and camera_crank(s) is None else []
+    if not out and s.turns.bad:
+        out = ["cal vision-apply"]  # (a read the camera disagrees with: re-zeroed from the camera)
+    return {"legs": list(w.legs), "why": w.why, "turns": legs, "next": out}
 
 
 def next_commands(steps: list[str], waiting: dict | None, back: tuple | None) -> list[str]:

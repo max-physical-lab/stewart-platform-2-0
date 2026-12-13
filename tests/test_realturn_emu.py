@@ -16,14 +16,15 @@ import pytest
 
 from evals.collapse import put
 from host.emu.cmachine import CMachine
+from host.link import wire
 from host.link.calmodel import TURN
 from host.safety import continuity as c
 from host.safety.lastpose import Keeper
 from host.safety.turnres import AGREE
 from host.served import realreprobe
-from host.served.realpowerup import FAST_PERIOD, PERIOD
+from host.served.realpowerup import FAST_PERIOD, PERIOD, Powerup
 from host.served.realreprobe import Waiting
-from host.served.realturn import Turns
+from host.served.realturn import Turns, waiting_view
 from kin.crank import ZERO, CrankIK
 from space.trajectory import place
 from tests.livestub import session_stub
@@ -222,6 +223,78 @@ def test_a_plate_moved_on_one_leg_during_the_power_gap_recovers_its_whole_turn_w
     assert rig.kinds("turn_seeded") == 1 and rig.started, "the keeper's reference was not re-seeded from the verified reads"
     assert all(np.isfinite(m.status().q)), "not every leg reads when the session is ready"
     assert latency < 10.0, f"power on to drivable took {latency:.2f} plant s"
+
+
+def _until(m: CMachine, done, plant_s: float = 10.0) -> None:
+    end = m.plant.t + plant_s
+    while not done():
+        assert m.plant.t < end, f"not within {plant_s} plant s: {m.status()}"
+        m.step()
+
+
+def _gap_under_a_running_session(tmp_path, moves: dict[int, float]):
+    """A session that runs (its keeper's reference written), the supply switched off by the G474, the plate moved by `moves`, the supply on, and the
+    Powerup's looks until the session waits. -> (the machine, the rig, the look, the reference before the gap)."""
+    m = _machine(tmp_path)
+    rig = _Rig(m, str(tmp_path / "last_pose.json"), _Camera(m, SEED))
+    rig.s.await_turns = lambda: realreprobe.await_turns(rig.s)
+    rig.s.power_step = lambda: realreprobe.power_step(rig.s)
+    powerup = Powerup(SimpleNamespace(snapshot=lambda: (rig.s, None)))  # (a stand-in hub)
+
+    def look() -> None:
+        powerup.look()
+        rig.s.clock.sleep(FAST_PERIOD)
+
+    rig.keeper.housekeep()
+    before = c.read_last_pose(rig.keeper.path, rig.keeper.frame())
+    assert before is not None
+    m.power("release")
+    m.motor_power(wire.MPWR_OFF)
+    _until(m, lambda: not np.isfinite(m.status().q).any())
+    assert not rig.s.await_turns() and rig.s.waiting is None, "drives that are merely unpowered are no ambiguity"
+    _moved(m, moves)
+    for _ in range(SETTLE):
+        m.step()
+    rig.s.clock.sleep(3.0)  # (the switch's off dwell, FW_MPWR_DWELL_S)
+    m.motor_power(wire.MPWR_ON)
+    end = m.plant.t + 15.0
+    while rig.s.waiting is None:
+        assert m.plant.t < end, f"the running session never waited for the leg: {m.status()}"
+        look()
+    return m, rig, look, before
+
+
+def test_a_running_session_waits_for_a_leg_the_g474_names_ambiguous_after_a_power_up_and_finds_its_turn(tmp_path):
+    """#751 (REAL 12-13: `power motor on` left four legs refused, `waiting` null, and only a hub restart looked for their turns): the supply switched
+    off and on under a session that runs, the plate moved past the G474's window meanwhile. The G474 boots the drives itself and names the leg; no
+    open comes. The Powerup's look starts the wait, the keeper's reference stays the pose before, and the camera names the whole turn."""
+    m, rig, look, before = _gap_under_a_running_session(tmp_path, {LEG: MOVE})
+    assert rig.keeper.paused and rig.s.waiting.finish is None
+    rig.keeper.housekeep()
+    assert c.read_last_pose(rig.keeper.path, rig.keeper.frame()) == before, "the keeper wrote during the wait"
+    looks = 0
+    while rig.s.waiting is not None:
+        look()
+        looks += 1
+        assert looks < 10 * LOOKS, f"not drivable: {rig.s.waiting.why}"
+    assert LEG in rig.reboots and not rig.keeper.paused and rig.keeper.held is None, (rig.reboots, rig.keeper.held)
+    assert rig.kinds("waiting_for_turns") == 1 and rig.kinds("turn_seeded") == 1 and not rig.started
+    assert np.abs(np.asarray(m.status().q) - m.truth()).max() <= AGREE
+    m.power("enable")
+    _until(m, lambda: m.status().state == "on")
+
+
+def test_a_leg_a_whole_turn_off_beside_a_named_one_is_not_trusted(tmp_path):
+    """REAL 12-13 (legs 0, 4 named; leg 5 took a turn two off, its residue inside the window): a leg the G474 does not name reads like the pose
+    before, so only the camera (or the plate IMU) tells it. The wait checks every leg once any is named, and says the way out."""
+    other = (LEG + 3) % 6
+    m, rig, look, _before = _gap_under_a_running_session(tmp_path, {LEG: MOVE, other: TURN})
+    for _ in range(3 * LOOKS):
+        look()
+    assert rig.s.waiting is not None, "the session became drivable with a leg a whole turn off"
+    assert abs(float(m.status().q[other] - m.truth()[other])) > 0.5 * TURN, "the G474 did not take the leg on the wrong turn: nothing tested"
+    assert other in rig.s.turns.bad, (rig.s.turns.bad, rig.s.turns.unconfirmed)
+    assert waiting_view(rig.s)["next"] == ["cal vision-apply"]  # pyright: ignore[reportOptionalSubscript] — the wait is asserted above
 
 
 def test_no_camera_pose_means_no_whole_turn_is_named_and_the_look_waits_without_growing(tmp_path):

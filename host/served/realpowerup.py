@@ -50,9 +50,10 @@ class Powerup:
     def look(self) -> bool:
         """One look at the hub's session as it is now (a demote or an adoption swaps it): True when it was waiting and is ready now."""
         s = self.live.snapshot()[0]
-        if s.waiting is None:
-            return False
         try:
+            if s.waiting is None:
+                s.await_turns()  # (a leg named ambiguous under a running session: the next look is its wait's first)
+                return False
             done = s.power_step()
         except Exception as e:  # noqa: BLE001 -- a look that failed (the link down meanwhile, a keeper that could not start): said once, tried again next period
             if (why := f"{type(e).__name__}: {e}") != self._said:

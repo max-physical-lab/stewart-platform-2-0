@@ -313,6 +313,10 @@ class Session:
         to check after (a power cycle relabels them). -> the legs rebooted."""
         return realreprobe.reprobe(self, settle, off_wait, ping_wait)
 
+    def await_turns(self) -> bool:
+        """Start the wait when the G474 names a leg ambiguous under a running session: see host/served/realreprobe.py await_turns."""
+        return realreprobe.await_turns(self)
+
     def power_step(self) -> bool:
         """One look at a session whose drives gave no read (`waiting`), by the Powerup companion: see host/served/realreprobe.py power_step."""
         return realreprobe.power_step(self)
