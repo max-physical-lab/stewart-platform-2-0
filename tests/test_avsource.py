@@ -1,6 +1,6 @@
 """#550's capture-format experiment (vision/avsource.py, vision/avprobe.py), what runs without a camera: the gray each pixel format gives (planes
 padded to a stride, as CoreVideo holds them), the probe's phases against a fake source, camd's --capture refusals. The CoreVideo half (real
-CVPixelBuffers, no camera) runs where PyObjC is installed (macOS, `uv run --with pyobjc-framework-quartz ...`), and is skipped elsewhere."""
+CVPixelBuffers, no camera) is `python -m vision.avprobe --selftest` (PyObjC is not a declared dependency: no test of the suite imports it)."""
 
 from __future__ import annotations
 
@@ -9,7 +9,7 @@ import sys
 import numpy as np
 import pytest
 
-from vision import avprobe, avsource, camd
+from vision import avprobe, avsource, camd, camopen
 from vision.source import CameraError, Grab, Source
 
 W, H, PAD = 64, 48, 16
@@ -120,34 +120,5 @@ def test_an_av_capture_without_pyobjc_says_so_not_a_crash(monkeypatch):
     avsource.frameworks.cache_clear()
     monkeypatch.setitem(sys.modules, "AVFoundation", None)  # (an import of it fails, as where PyObjC is not installed)
     with pytest.raises(CameraError, match="no 1280x960 camera.*PyObjC"):
-        camd.open_camera(None, 120.0, "av:2vuy")
+        camopen.open_camera(None, 120.0, "av:2vuy")
     avsource.frameworks.cache_clear()
-
-
-def test_a_pixel_buffer_from_corevideo_gives_the_same_gray():
-    """Real CVPixelBuffers (no camera): the stride CoreVideo picks and the planes' layout, per format."""
-    pytest.importorskip("Quartz")
-    fw = avsource.frameworks()
-    quartz, coremedia = fw[2], fw[1]
-    for name, make in {
-        "2vuy": lambda: _interleaved(1)[:, : 2 * W],
-        "yuvs": lambda: _interleaved(0)[:, : 2 * W],
-        "420v": lambda: LUMA,
-        "420f": lambda: LUMA,
-        "bgra": lambda: _bgra()[:, : 4 * W],
-    }.items():
-        src = avsource.AvSource.__new__(avsource.AvSource)
-        src.fmt, src.name, src.cm, src.q = avsource.format_of(name), name, coremedia, quartz
-        err, buf = quartz.CVPixelBufferCreate(None, W, H, src.fmt.code, None, None)
-        assert err == 0
-        quartz.CVPixelBufferLockBaseAddress(buf, 0)
-        if src.fmt.planes == 1:
-            stride = quartz.CVPixelBufferGetBytesPerRow(buf)
-            dst = np.frombuffer(quartz.CVPixelBufferGetBaseAddress(buf).as_buffer(stride * H), np.uint8).reshape(H, stride)
-        else:
-            stride = quartz.CVPixelBufferGetBytesPerRowOfPlane(buf, 0)
-            dst = np.frombuffer(quartz.CVPixelBufferGetBaseAddressOfPlane(buf, 0).as_buffer(stride * H), np.uint8).reshape(H, stride)
-        dst[:, : make().shape[1]] = make()
-        quartz.CVPixelBufferUnlockBaseAddress(buf, 0)
-        expect = LUMA if src.fmt.full_range else STRETCHED
-        assert np.array_equal(src.gray_of_buffer(buf), expect), name

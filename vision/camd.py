@@ -11,15 +11,12 @@ Recordings: <board_dir>/<name>/ (mode video: vision/camd_video.py).
 from __future__ import annotations
 
 import argparse
-import contextlib
 import functools
 import json
 import logging
 import math
-import os
 import queue
 import re
-import sys
 import threading
 import time
 from collections import deque
@@ -33,9 +30,10 @@ from core import durable, paths
 from hwc.ops.jsonlog import configure, event  # (hwc, not host: vision sits below host in the layers, pyproject [tool.importlinter])
 
 from . import camowner, uvc
-from .avsource import FORMATS, AvSource
+from .avsource import FORMATS
+from .camopen import AV, CV2, open_camera_quiet, wait_for_camera
 from .camd_video import Video
-from .source import CameraError, Grab, Source, UsbSource
+from .source import Grab, Source
 from .tap import TapSource
 from .plate import SQUARE, plate_target
 from .target import Target, detect, detector
@@ -53,9 +51,7 @@ WAIT_MAX = 2.0  # s: the longest a /detections call waits for a detection it ask
 WATCH_S = 3.0  # s: a consumer's ask keeps detection at MAX_FPS this long
 SNAP_WAIT_S = 1.0  # s: snap() waits this long for the frame it asked the grab thread to decode (that second decodes every frame)
 PROFILES = {"board": dict(fps=30.0), "ball": dict(fps=120.0)}  # the camera's rate per profile (main: --cam-fps, --ball-fps)
-CV2, AV = "cv2", "av:"  # --capture: OpenCV (camd's capture), or AVFoundation asked for a pixel format (vision/avsource.py)
 EXIT_DEAD = 3  # the exit when the camera died (launchd KeepAlive restarts it)
-CAMERA_RETRY_S = 5.0  # s between tries while no camera is there: a waiting state, not an exit (#527)
 _LOG = logging.getLogger("vision.camd")
 DEATH_NONES = 5  # consecutive empty reads before the stream counts as ended
 REC_MAX_S = 600.0
@@ -76,64 +72,6 @@ class Unavailable(RuntimeError):
 
 def gray(img: np.ndarray) -> np.ndarray:
     return img if img.ndim == 2 else cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)
-
-
-@contextlib.contextmanager
-def stderr_quiet():
-    """fd 2 to /dev/null for the block: OpenCV prints its failed-open lines to the C-level stderr, which redirect_stderr does not reach."""
-    sys.stderr.flush()
-    saved = os.dup(2)
-    with open(os.devnull, "wb") as null:
-        os.dup2(null.fileno(), 2)
-    try:
-        yield
-    finally:
-        os.dup2(saved, 2)
-        os.close(saved)
-
-
-def open_camera_quiet(exposure_ms: float | None, fps: float = 30.0, capture: str = CV2) -> Source:
-    """open_camera with OpenCV's per-try stderr lines silenced: a camera that is not there is retried every CAMERA_RETRY_S, and the
-    reasons are said once, by wait_for_camera (the CameraError text)."""
-    with stderr_quiet():
-        return open_camera(exposure_ms, fps, capture)
-
-
-def wait_for_camera(make: Callable[[], Camd], retry_s: float = CAMERA_RETRY_S) -> Camd:
-    """The first Camd whose camera opens. A missing camera (CameraError from its open) is a waiting state, not an exit: camd stays up and
-    tries again every `retry_s`. One line says the wait began (with the reasons) and one that it ended; the tries in between log nothing.
-    Before this, the exit was a crash every 10 s with a traceback each time (#527-#531)."""
-    began = None
-    while True:
-        try:
-            return _found(make, began)
-        except CameraError as e:
-            if began is None:
-                began = time.monotonic()
-                event(_LOG, logging.WARNING, "camera_wait", f"no camera, waiting (a retry every {retry_s:g} s): {e}")
-            time.sleep(retry_s)
-
-
-def _found(make: Callable[[], Camd], began: float | None) -> Camd:
-    camd = make()
-    if began is not None:
-        event(_LOG, logging.INFO, "camera_found", f"camera found after {time.monotonic() - began:.0f} s")
-    return camd
-
-
-def open_camera(exposure_ms: float | None, fps: float = 30.0, capture: str = CV2) -> Source:
-    """The first camera that gives 1280 × 960 MJPG (the DECXIN; felix's own FaceTime camera does not), asked for `fps`. Frames are
-    decoded only when wanted (Camd._want): decoding every grabbed frame cost 1.3 cores at 120 fps on felix (2026-11-28), and the USB
-    hub is shared with the G474. `capture`: `cv2` (OpenCV, the default) or `av:<format>` (vision/avsource.py, #550's experiment)."""
-    errs = []
-    for i in range(4):
-        try:
-            if capture != CV2:
-                return AvSource(i, fps=fps, pixel_format=capture.removeprefix(AV))
-            return UsbSource(i, fps=fps, exposure_ms=exposure_ms)
-        except CameraError as e:
-            errs.append(f"{i}: {e}")
-    raise CameraError("no 1280x960 camera (is it plugged into felix, and was Allow clicked?): " + "; ".join(errs))
 
 
 @functools.cache

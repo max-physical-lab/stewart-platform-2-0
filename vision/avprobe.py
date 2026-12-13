@@ -3,6 +3,8 @@
     uv run --frozen --with pyobjc-framework-avfoundation --with pyobjc-framework-coremedia --with pyobjc-framework-quartz \
         --with pyobjc-framework-libdispatch python -m vision.avprobe [--formats cv2,bgra,2vuy,yuvs,420v,420f] [--seconds 10] [--fps 120]
 
+`--selftest` first (no camera: the gray of each format on CoreVideo's own buffers).
+
 Run it on felix, **from Terminal.app** (the process a person allowed the camera to; an ssh shell is refused), with camd **stopped** and the
 board still, in a REAL-free window (camd owns the camera; the probe opens it itself, one path after another, closing each).
 
@@ -24,7 +26,7 @@ from collections.abc import Callable
 import numpy as np
 
 from . import camowner
-from .avsource import FORMATS, AvSource
+from .avsource import FORMATS, AvSource, frameworks
 from .source import CameraError, Source, UsbSource
 
 WANTED_HZ = 15.0  # frames decoded a second in the WANTED phase (camd's MAX_FPS)
@@ -94,15 +96,52 @@ def probe(path: str, seconds: float, fps: float) -> tuple[dict, np.ndarray | Non
         src.close()
 
 
+def selftest() -> None:
+    """The gray each format gives from real CVPixelBuffers (CoreVideo's own stride and plane layout), no camera: an AssertionError says which."""
+    fw = frameworks()
+    coremedia, quartz = fw[1], fw[2]
+    w, h = 64, 48
+    luma = np.random.default_rng(550).integers(16, 236, (h, w), dtype=np.uint8)
+    stretched = np.clip(np.round((luma.astype(float) - 16) * 255 / 219), 0, 255).astype(np.uint8)
+    for name, fmt in FORMATS.items():
+        err, buf = quartz.CVPixelBufferCreate(None, w, h, fmt.code, None, None)
+        assert err == 0, f"{name}: no buffer"
+        quartz.CVPixelBufferLockBaseAddress(buf, 0)
+        if fmt.planes == 1:
+            stride = quartz.CVPixelBufferGetBytesPerRow(buf)
+            plane = np.frombuffer(quartz.CVPixelBufferGetBaseAddress(buf).as_buffer(stride * h), np.uint8).reshape(h, stride)
+        else:
+            stride = quartz.CVPixelBufferGetBytesPerRowOfPlane(buf, 0)
+            plane = np.frombuffer(quartz.CVPixelBufferGetBaseAddressOfPlane(buf, 0).as_buffer(stride * h), np.uint8).reshape(h, stride)
+        if name == "bgra":
+            plane[:, : 4 * w].reshape(h, w, 4)[..., :] = np.stack([luma] * 3 + [np.full_like(luma, 255)], axis=-1)
+        elif name == "2vuy":
+            plane[:, 1 : 2 * w : 2] = luma
+        elif name == "yuvs":
+            plane[:, 0 : 2 * w : 2] = luma
+        else:
+            plane[:, :w] = luma
+        quartz.CVPixelBufferUnlockBaseAddress(buf, 0)
+        src = AvSource.__new__(AvSource)
+        src.fmt, src.name, src.cm, src.q = fmt, name, coremedia, quartz
+        expect = luma if fmt.full_range else stretched
+        assert np.array_equal(src.gray_of_buffer(buf), expect), f"{name}: the gray is not the luma"
+        print(f"selftest {name}: ok (stride {stride})")
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=(__doc__ or "").split("\n\n")[0])
     ap.add_argument("--formats", default="cv2," + ",".join(FORMATS), help="the paths, in order; the first is the reference (cv2: OpenCV, camd's today)")
     ap.add_argument("--seconds", type=float, default=10.0)
+    ap.add_argument("--selftest", action="store_true", help="only check the gray of each format on CoreVideo's own buffers (no camera; run it first)")
     ap.add_argument("--fps", type=float, default=120.0, help="the ball profile's rate")
     a = ap.parse_args(argv)
     if sys.platform != "darwin":
         print("avprobe measures AVFoundation: macOS only", file=sys.stderr)
         return 2
+    if a.selftest:
+        selftest()
+        return 0
     camowner.refuse_if_owned("avprobe", "stop camd first (a REAL-free window): the probe opens the camera itself")
     paths = a.formats.split(",")
     rows, ref = [], None
