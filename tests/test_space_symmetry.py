@@ -164,6 +164,20 @@ def test_reseed_climbs_an_objective_again_from_an_image_that_beats_it(scene):
     assert minus in out[2:]
 
 
+def test_reseed_does_not_walk_a_seed_again(scene):
+    """A result whose walk was cut holds what another walk of that stretch would find: a seed starting with it is not run."""
+    from space.reseed import EPS, reseed
+
+    G, zero = symmetries(scene.rig), [0.0] * 6
+    mirror = next(g for g in G if g.name == "mirror 0°")
+    r = lambda o, x: {"objective": o, "pose": [x, 0, 20, 0, 0, 0], "crankDeg": [0.0] * 6, "path": [zero, [x, 0, 20, 0, 0, 0]]}
+    plus, minus = r(("axis", 0, 1), 10.0), r(("axis", 0, -1), -10.0 + EPS + 1)
+    minus["walk"] = [mirror.pose(p) for p in plus["path"]]
+    calls, said = [], []
+    out = reseed([plus, minus], [], G, lambda jobs: calls.append(jobs), lambda o: f"{'+-'[o[2] < 0]}x", log=said.append)
+    assert not calls and out == [plus, minus] and "not run" in said[0]
+
+
 @pytest.mark.slow  # 43 s in the push gate (test:changed 746f2d1, load ~10)
 def test_a_seed_whose_walk_ends_clean_is_climbed_on(machine):
     """ce37fe91^:tests/reseed.test.mjs's first case: a seed is climbed on from where its walk ends, not

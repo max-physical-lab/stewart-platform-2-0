@@ -55,7 +55,7 @@ SCAN = 4.0  # mm: a slice's first mesh pass (finds what stops it; a thinner viol
 
 FAST: Literal["fast"] = "fast"  # meshes=FAST: the bounds alone (space/probe.py)
 Meshes = bool | Literal["fast"]
-SEARCH = 14  # changes to what the search finds from the same inputs (bump it with any such change: CLAUDE.md)
+SEARCH = 15  # changes to what the search finds from the same inputs (bump it with any such change: CLAUDE.md)
 
 
 @cache

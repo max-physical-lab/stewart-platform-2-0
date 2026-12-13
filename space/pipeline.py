@@ -75,6 +75,11 @@ def _extreme(kind: str, index: int, sign: int, seed=None) -> dict:
     return extreme(_space, kind, index, sign, seed)
 
 
+def _cut_walk(path, reached: int):
+    """A walk cut short: the points it depended on (space/reseed.py same_walk). None for a walk that reached the path's end."""
+    return [list(map(float, q)) for q in path[: reached + 2]] if reached < len(path) - 1 else None
+
+
 def extreme(sp, kind: str, index: int, sign: int, seed=None) -> dict:
     """One extreme on space sp (three passes). seed: a path from zero (a symmetric
     image of another result's) to climb from, not the kinematic climb's."""
@@ -101,6 +106,7 @@ def extreme(sp, kind: str, index: int, sign: int, seed=None) -> dict:
         "pose": P.last().tolist(),
         "crankDeg": np.degrees(P.last_q()[:, 0]).tolist(),
         "path": [list(map(float, q)) for q in certified],
+        "walk": _cut_walk(kin["path"], f["reached"]),
         "stop": c["stop"] or mesh["stop"],
         "ms": 1e3 * (time.perf_counter() - t),
         "passes": {

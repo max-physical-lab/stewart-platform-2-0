@@ -20,8 +20,8 @@
   "stmts": 0
  },
  "host/analysis/geomrec.py::main": {
-  "cc": 18,
-  "stmts": 54
+  "cc": 17,
+  "stmts": 53
  },
  "host/analysis/geomrec.py::record": {
   "cc": 17,
@@ -104,7 +104,7 @@
   "stmts": 0
  },
  "host/safety/powerrules.py::verdict": {
-  "cc": 17,
+  "cc": 16,
   "stmts": 0
  },
  "host/safety/wayout.py::Exit.feed": {
@@ -188,7 +188,7 @@
   "stmts": 0
  },
  "plant/plant.py::Plant.__init__": {
-  "cc": 23,
+  "cc": 22,
   "stmts": 0
  },
  "plant/stepper.py::steps": {
@@ -279,10 +279,6 @@
   "cc": 24,
   "stmts": 0
  },
- "space/reseed.py::reseed": {
-  "cc": 20,
-  "stmts": 0
- },
  "space/signature.py::assets_signature": {
   "cc": 17,
   "stmts": 0
@@ -300,7 +296,7 @@
   "stmts": 0
  },
  "tests/fake_g474.py::FakeG474._run": {
-  "cc": 20,
+  "cc": 17,
   "stmts": 0
  },
  "tests/lane_harness.py::reap": {
