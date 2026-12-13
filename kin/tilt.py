@@ -1,7 +1,7 @@
 """The plate tilted about a pivot: the (roll, pitch) that lean it a given way, and the pose that turns the plate by them about a
 point c on its axis (mm, in the pose's frame) without moving c. The certified tilt cone (control/envelope.py, control/cone.py,
-space/oracle.py) is this map; the balancer's command is the same map from the ball's acceleration, compiled (control/ctlkernel.py
-tilt_pose)."""
+space/oracle.py) is this map. The balancer's command (control/balancer.py) is a separate compiled map from the ball's acceleration
+(control/ctlkernel.py tilt_pose, a different signature); it is not this function and is not checked equal to it (#858)."""
 
 from __future__ import annotations
 

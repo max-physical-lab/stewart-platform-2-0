@@ -27,6 +27,7 @@ from host.tapes.runlog import RunLog
 from hw.ball import BALLS
 from hw.camera import Camera
 from kin.crank import pose_rotation
+from kin.tilt import lean
 
 BALL_REST, FAR, HOLD = 20.0, 30.0, 0.3  # mm, mm, s (the ball's rest radius: REST is the crank's, rad/s, powerrules.py)
 
@@ -105,10 +106,15 @@ def returns(events: list[dict[str, Any]], t0: float, ts: np.ndarray, r: np.ndarr
     }
 
 
+def _tilt(pose: np.ndarray) -> np.ndarray:
+    """The plate's tilt per row (deg): kin.tilt.lean, the one owner of it. A row without a pose stays NaN (lean alone would call it 0)."""
+    return np.array([lean(p) if np.isfinite(p[3:5]).all() else np.nan for p in pose])
+
+
 def summary(t: np.ndarray, xy: np.ndarray, pose: np.ndarray) -> dict:
     ok = np.isfinite(xy[:, 0])
     ts, r = t[ok] - t[0], np.hypot(*xy[ok].T)
-    tilt = np.degrees(np.arccos(np.cos(np.radians(pose[:, 3])) * np.cos(np.radians(pose[:, 4]))))
+    tilt = _tilt(pose)
     start = next((float(ts[k]) for k in range(len(ts)) if rests(ts, r, k)), None)
     ev = pushes(ts, r)
     begins = ([] if start is None else [int(np.searchsorted(ts, start))]) + [k for _, k in ev]
@@ -166,7 +172,7 @@ def figure(t: np.ndarray, xy: np.ndarray, pose: np.ndarray, doc: dict, path: Pat
     ax.set_ylim(0, 160)
     ax.set_xlabel("time (s)")
     ax.set_ylabel("distance (mm)")
-    tilt = np.degrees(np.arccos(np.cos(np.radians(pose[:, 3])) * np.cos(np.radians(pose[:, 4]))))
+    tilt = _tilt(pose)
     bx = ax.twinx()
     bx.plot(ts, tilt, color="#c0504d", lw=0.8, alpha=0.6, label="plate tilt")
     bx.set_ylim(0, 2.6 * max(12.0, float(tilt.max())))
