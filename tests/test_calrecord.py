@@ -1,6 +1,7 @@
 """host/calrun/calrecord.py (calrun.record): the RECORDABLE table against ident's steps, the refusals, and the recorders on a
-fake session (the can poll and the h5 repeat write what ident's analysers read; servo's collect refuses a missing tape). Pure."""
+fake session (the can poll and the h5 repeat write what ident's analysers read; a collect hands the tape on and answers later). Pure."""
 
+from concurrent.futures import Future
 from types import SimpleNamespace
 
 from pathlib import Path
@@ -8,7 +9,8 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from host.calrun import calrecord
+from host.calrun import calhandlers, calmarks, calrecord
+from host.tapes.runlog import RunLog
 from host.cal.bringup_steps import H5_REPEATS
 from core import paths
 from host.cal.calfile import STEPS
@@ -117,7 +119,7 @@ def test_no_platform_session_is_refused(cal):
 
 def test_can_writes_the_poll_ident_reads(cal):
     out = calrecord.start(live_of(FakeSession()), None, {"step": "can"})
-    assert out["file"].endswith("can.json")
+    assert isinstance(out, dict) and out["file"].endswith("can.json")
     o = analyse_can(Ctx(dir=cal.parent, mode="real", cal=None))  # type: ignore[arg-type]  # cal=None: the test's input, no calibration file (Ctx types it CalFile)
     assert [c.ok for c in o.checks if not c.warn] and all(c.ok for c in o.checks if not c.warn)
 
@@ -126,7 +128,7 @@ def test_h5_appends_one_repeat_per_call_and_ident_reads_the_file(cal):
     sess = FakeSession()
     for k in (1, 2):
         out = calrecord.start(live_of(sess), None, {"step": "h5"})
-        assert out["repeats"] == k and out["of"] == H5_REPEATS
+        assert isinstance(out, dict) and out["repeats"] == k and out["of"] == H5_REPEATS
     assert sess.state == "off"  # released after each repeat
     o = analyse_h5(Ctx(dir=cal.parent, mode="real", cal=None))  # type: ignore[arg-type]  # cal=None: the test's input, no calibration file (Ctx types it CalFile)
     assert [c.name for c in o.checks if c.name == "repeats"] and not next(c for c in o.checks if c.name == "repeats").ok  # two of ten
@@ -145,7 +147,7 @@ def test_h5_refuses_an_unknown_pose(cal):
 
 
 def test_servo_collect_refuses_a_recording_that_is_not_there(cal):
-    hub = calrecord.Hub(script=_unused, mode=_unused, tape_path=lambda name: Path(f"/nonexistent/{name}.tape.jsonl.gz"))
+    hub = calrecord.Hub(script=_unused, mode=_unused, tape_path=lambda name: Path(f"/nonexistent/{name}.tape.mcap"), collect=_unused)
     with pytest.raises(ValueError, match="no recording of that name"):
         calrecord.start(live_of(FakeSession()), None, {"step": "servo", "scale": 0.25, "collect": True}, hub)
 
@@ -156,9 +158,54 @@ def test_a_served_recording_without_the_served_hub_is_refused(cal):
         calrecord.start(live_of(FakeSession()), None, {"step": "servo", "scale": 1.0})
 
 
-def test_collect_is_only_for_servo(cal):
-    with pytest.raises(ValueError, match="collect: only servo"):
+def test_a_step_that_writes_its_files_as_it_records_has_nothing_to_collect(cal):
+    with pytest.raises(ValueError, match="there is no tape to collect"):
         calrecord.start(live_of(FakeSession()), None, {"step": "can", "collect": True})
+
+
+@pytest.fixture
+def no_read(monkeypatch):
+    """A collect on the hub hands the tape on: it must not read it (#872)."""
+    monkeypatch.setattr(calmarks, "collect_holds", _unused)
+    monkeypatch.setattr(RunLog, "from_tape", _unused)
+    monkeypatch.setattr(RunLog, "read_tape", _unused)
+
+
+@pytest.mark.parametrize(
+    ("msg", "name", "holds"),
+    [
+        ({"step": "servo"}, "servo", False),
+        ({"step": "latency", "k": 2}, "latency_2", False),
+        ({"step": "legmap"}, "legmap_probe", True),
+        ({"step": "camera"}, "camera_holds", True),
+        ({"step": "camera", "part": "still"}, "camera_still", False),
+    ],
+)
+@pytest.mark.usefixtures("no_read")
+def test_a_collect_hands_the_tape_to_the_run_files_child(cal, tmp_path, msg, name, holds):
+    (tmp_path / f"{name}.tape.mcap").write_bytes(b"x")
+    asked, pending = [], Future()
+    hub = calrecord.Hub(script=_unused, mode=_unused, tape_path=lambda n: tmp_path / f"{n}.tape.mcap", collect=lambda *a: asked.append(a) or pending)
+    assert calrecord.start(live_of(FakeSession()), None, msg | {"collect": True}, hub) is pending
+    assert asked == [(str(tmp_path / f"{name}.tape.mcap"), str(cal / f"{name}.npz"), holds)]
+
+
+def test_a_collect_is_answered_when_the_tape_has_been_read(cal, tmp_path):
+    (tmp_path / "servo.tape.mcap").write_bytes(b"x")
+    pending = [Future(), Future()]
+    queue = iter(pending)
+    hub = calrecord.Hub(script=_unused, mode=_unused, tape_path=lambda n: tmp_path / f"{n}.tape.mcap", collect=lambda *a: next(queue))
+    sent, refused = [], []
+    live = SimpleNamespace(**vars(live_of(FakeSession())), _out=sent.append, tell_refused=lambda page, msg, why: refused.append((page, msg["id"], why)))
+    handler = calhandlers.record(hub)
+    msg = {"type": "calrun", "action": "record", "step": "servo", "collect": True}
+    handler(live, 7, msg | {"id": "a"})
+    handler(live, 7, msg | {"id": "b"})
+    assert sent == [] and refused == []  # the command thread is free while the tape is read
+    pending[0].set_result({"file": "servo.npz"})
+    assert sent == [{"type": "calrun", "action": "record", "to": 7, "id": "a", "ok": True, "data": {"file": "servo.npz"}}]
+    pending[1].set_exception(ValueError("collect: a torn tape"))
+    assert refused == [(7, "b", "collect: a torn tape")] and len(sent) == 1
 
 
 def test_the_marker_steps_say_what_is_missing_not_that_the_pattern_is_undecided():

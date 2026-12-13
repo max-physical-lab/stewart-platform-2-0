@@ -76,10 +76,10 @@ def test_the_level_recorder_asks_a_balance_trial_of_the_recipes_length(tmp_path,
     def start(live, page, msg):
         asked.update(msg)
 
-    hub = calrecord.Hub(script=_unused, mode=start, tape_path=_unused)
+    hub = calrecord.Hub(script=_unused, mode=start, tape_path=_unused, collect=_unused)
     out = calrecord.start(SimpleNamespace(session=session_stub(runner=runner_stub(sensor=object()))), "page-1", {"step": "level"}, hub)
     assert asked == {"mode": "balance", "secs": START + WINDOW + 0.2, "record": "hold_level_0"}
-    assert out["record"] == "hold_level_0"
+    assert isinstance(out, dict) and out["record"] == "hold_level_0"
     calrecord.start(SimpleNamespace(session=session_stub(runner=runner_stub(sensor=object()))), "page-1", {"step": "level-final"}, hub)
     assert asked["record"] == "hold_final_0"
 

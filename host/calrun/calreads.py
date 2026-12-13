@@ -7,6 +7,7 @@ the reads import nothing that moves a leg.
 from __future__ import annotations
 
 import time
+from concurrent.futures import Future
 from pathlib import Path
 
 from host.cal import calib as _calib
@@ -139,3 +140,18 @@ def read(msg: dict) -> object:
 def answer(live, page, msg: dict, data: object) -> None:
     """The reply of a cal (or calrun) verb, to its page: `type` and `action` as the verb's, `ok`, the `data`."""
     live._out({"type": msg["type"], "action": msg.get("action"), "to": page, "id": msg.get("id"), "ok": True, "data": jsonable(data)})
+
+
+def answer_later(live, page, msg: dict, pending: Future) -> None:
+    """`answer` of a verb whose work runs elsewhere (a tape read in the run-files child): the reply, or the refusal with why, once `pending`
+    is done. The callback runs on the worker's reader thread and only sends."""
+
+    def done(f: Future) -> None:
+        try:
+            data = f.result()
+        except Exception as e:  # noqa: BLE001 the refusal's text is the reason the page is told (worded as the command loop words one)
+            live.tell_refused(page, msg, str(e) if isinstance(e, ValueError) else f"{type(e).__name__}: {e}")
+            return
+        answer(live, page, msg, data)
+
+    pending.add_done_callback(done)

@@ -277,7 +277,7 @@ class RealLive:
         try:
             self.stops.submit_stop(kind, page, msg)
         finally:
-            self._tell_refused(page, msg, f"{type(e).__name__}: {e}")
+            self.tell_refused(page, msg, f"{type(e).__name__}: {e}")
             self._wake.set()
         return True
 
@@ -360,14 +360,14 @@ class RealLive:
                 if self.policy.key(m) in verbs.stop_now_keys():  # a Stop is never answered 'dropped': its own call runs and answers it
                     self._stopped_here.discard(id(m))
                 else:
-                    self._tell_refused(p, m, why)
+                    self.tell_refused(p, m, why)
         finally:  # (round 11 #137: whatever the answering raised, an admitted Stop is still submitted: its token is never left pending)
             if is_stop:
                 self.stops.submit_stop(kind, page, msg)
             self._wake.set()
         return True
 
-    def _tell_refused(self, page, msg, why: str) -> None:
+    def tell_refused(self, page, msg, why: str) -> None:
         """A command's refusal to its page; an emit that raises is printed, not raised (the Stop's submit is already made, or still goes on)."""
         try:
             self._out(realcmd.refused(msg, why, page))

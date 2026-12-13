@@ -6,9 +6,12 @@ files ident's analysers read.
   header's script_t0: host s, after the way home) by host/session/posehold.py windows.
 - latency.npz (ident/latency.py): the excite run's Run file, as the servo recorder's collect writes it.
 
-Pure given the arrays: `holds` takes the frames' arrival times and their padded pixels; the tape is read in `collect_holds`."""
+Pure given the arrays: `holds` takes the frames' arrival times and their padded pixels; the tape is read in `collect_holds` and `collect`.
+Both read a tape whole: a served hub runs `collect` in its run-files child, never on its own threads (#872)."""
 
 from __future__ import annotations
+
+from pathlib import Path
 
 import numpy as np
 
@@ -80,3 +83,16 @@ def collect_holds(tape: str, dest) -> str:
     poses = offsets + HOME
     durable.write_file(dest, lambda f: np.savez_compressed(f, poses=poses, px=px, frames=count))
     return str(dest)
+
+
+def collect(tape: str, dest: str, holds_only: bool) -> dict[str, str]:
+    """The analyser's file of the finished recording `tape`, written at `dest`: the dwells of a pose-hold routine (collect_holds), or with
+    `holds_only` False the whole Run (host/tapes/runlog.py RunLog.save). The reply of calrun.record's `collect`."""
+    Path(dest).parent.mkdir(parents=True, exist_ok=True)
+    if holds_only:
+        collect_holds(tape, dest)
+    else:
+        from host.tapes.runlog import RunLog  # lazy: defers cv2/numba
+
+        RunLog.from_tape(tape).save(dest)
+    return {"file": dest}

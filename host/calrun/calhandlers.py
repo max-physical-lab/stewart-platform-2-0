@@ -5,6 +5,8 @@ the calibration verbs start, each its own module (loaded when its verb is asked 
 
 from __future__ import annotations
 
+from concurrent.futures import Future
+
 from host.session import leasing
 from host.calrun import calcurrent, calreads, calwrites, skipapply
 from host.cal import calib as _calib
@@ -157,7 +159,11 @@ def record(hub):
     """calrun.record: the bring-up's recordings (host/calrun/calrecord.py), with the served machine's entries the registry passes in (`hub`)."""
 
     def handler(live, page, msg: dict) -> None:
-        calreads.answer(live, page, msg, calrecord.start(live, page, msg, hub))
+        got = calrecord.start(live, page, msg, hub)
+        if isinstance(got, Future):  # (a collect: the reply is sent when the tape has been read, off the command thread)
+            calreads.answer_later(live, page, msg, got)
+        else:
+            calreads.answer(live, page, msg, got)
 
     return handler
 
