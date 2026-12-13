@@ -32,7 +32,7 @@ from typing import TYPE_CHECKING, Literal
 
 import numpy as np
 
-from source.closure import fingerprint, imports
+from source.closure import code_fingerprint, imports
 
 from . import limits as tables  # the module (Space takes a Limits named limits)
 from .terms import CLEAR
@@ -60,9 +60,10 @@ SEARCH = 14  # changes to what the search finds from the same inputs (bump it wi
 
 @cache
 def search_code() -> str:
-    """A hash of the repo files the motion space's search imports (space/pipeline.py's closure, the one the PIN test takes). SEARCH says
+    """A hash of the repo files the motion space's search imports (space/pipeline.py's closure, the one the PIN test takes), by syntax
+    tree: a comment or docstring edit leaves it, a change to what the code does moves it (source/closure.py code_fingerprint). SEARCH says
     what a search's output is; this says which code computed it, so a code change re-searches with no bump and no re-pin (#828)."""
-    return fingerprint(sorted(imports(["space/pipeline.py"])))
+    return code_fingerprint(sorted(imports(["space/pipeline.py"])))
 
 
 def space_signature(rig, catalog, limits_file, margin: float = CLEAR, err=None, assets: Path | None = None) -> str:
