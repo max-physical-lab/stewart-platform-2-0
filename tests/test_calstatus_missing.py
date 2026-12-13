@@ -42,16 +42,27 @@ def test_a_part_absent_is_named_with_its_step_and_title() -> None:
 
 def test_status_says_what_is_missing_and_what_it_blocks(monkeypatch) -> None:
     monkeypatch.setattr(calreads, "store", lambda session=None: Store({}))
-    out = calreads.status()
+    out = calreads.status("real")
     assert [m["part"] for m in out["missing"]] == ["legmap", "sign", "turns", "zero"]
     assert out["blocks"] and "real start refused" in out["blocks"][0]
+    assert out["info"] == []
+
+
+def test_on_the_emulator_the_missing_parts_are_information_not_a_block(monkeypatch) -> None:
+    """The emulator starts with an identity file: its missing parts are said as information, never as a refused start (agentbench round 2)."""
+    monkeypatch.setattr(calreads, "store", lambda session=None: Store({}))
+    out = calreads.status("emu")
+    assert [m["part"] for m in out["missing"]] == ["legmap", "sign", "turns", "zero"]
+    assert out["blocks"] == []
+    assert out["info"] and "identity" in out["info"][0] and "information" in out["info"][0]
 
 
 def test_status_blocks_nothing_when_complete(monkeypatch) -> None:
     monkeypatch.setattr(calreads, "store", lambda session=None: Store(full()))
-    out = calreads.status()
+    out = calreads.status("real")
     assert out["missing"] == []
     assert out["blocks"] == []
+    assert out["info"] == []
 
 
 def test_a_part_that_is_present_but_empty_is_not_missing() -> None:

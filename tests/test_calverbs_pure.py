@@ -23,7 +23,7 @@ cal_file = calfixtures.cal_file  # the shared calibration-file fixture (tests/ca
 def live_in(state: str, out: list, cal=None):
     """A live for the verbs: the session's machine in `state`, and `cal` (the calibration the session holds: restore adopts into it)."""
     machine = SimpleNamespace(status=lambda: SimpleNamespace(state=state))
-    live = SimpleNamespace(session=session_stub(machine=machine, calib=cal), _out=out.append, crank=None)
+    live = SimpleNamespace(spec=SimpleNamespace(kind="real"), session=session_stub(machine=machine, calib=cal), _out=out.append, crank=None)
     live.stops = stops_for(live)  # the Stop admission the restore's commit reads (a real one, as RealLive builds it)
     live.admitted_epoch = lambda: live.stops.epoch
     return live
@@ -45,6 +45,7 @@ def test_status_has_the_golden_keys(cal_file):
         "history",
         "missing",
         "blocks",
+        "info",
     }  # no sign-off (11-30)
     assert doc["rev"] == 1 and doc["turns"] == [0, 1, -2, 0, 0, 3]
     assert doc["missing"] == [] and doc["blocks"] == [], "the fixture has every part: nothing missing, nothing blocked"

@@ -70,13 +70,15 @@ def missing(doc: dict) -> list[dict]:
     return [{"part": p, "step": made_by[p], "title": BY_ID[made_by[p]].title} for p in _calmodel.FIELDS if doc.get(p) is None]
 
 
-def status() -> dict:
+def status(kind: str | None = None) -> dict:
     """cal.status: the file's rev, the host keys a trim or re-zero moves, what is pending, how crooked the IMU sits (`imu`), and which required
-    parts are absent (`missing`) and what that blocks (`blocks`). A read of the last whole write."""
+    parts are absent (`missing`). What the absence does depends on the machine's kind: on the real machine it blocks the start (`blocks`); on the
+    emulator the start uses an identity file, so it is information only (`info`), never a second problem. A read of the last whole write."""
     s = store()
     doc = s.read()
     hist = s.history()
     gone = missing(doc)
+    real = kind == "real"
     return {
         "path": str(_calib.default_path()),
         "rev": doc.get("rev"),
@@ -90,7 +92,8 @@ def status() -> dict:
         "imu": imu_lean(doc, hist),
         "history": len(hist),
         "missing": gone,
-        "blocks": ["real start refused (host/session/machsel.py gate); emu starts with no file (identity)"] if gone else [],
+        "blocks": ["real start refused (host/session/machsel.py gate): the file lacks the parts above"] if gone and real else [],
+        "info": ["emu starts with no file (identity): the parts above are information, nothing is refused"] if gone and not real else [],
     }
 
 
@@ -130,11 +133,12 @@ def job() -> object:
     return caljobs.job_view()
 
 
-def read(msg: dict) -> object:
-    """The cal.* reads (free, any page, the real machine, the emulator and the simulation: the same file). A refusal is raised."""
+def read(msg: dict, kind: str | None = None) -> object:
+    """The cal.* reads (free, any page, the real machine, the emulator and the simulation: the same file). A refusal is raised. `kind`: the
+    machine's kind (emu | real), what cal.status reads its missing parts against."""
     action = msg.get("action")
     if action == "status":
-        return status()
+        return status(kind)
     if action == "next":
         return next_step(whole=msg.get("all") is True)
     if action == "history":

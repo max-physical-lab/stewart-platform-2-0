@@ -30,7 +30,7 @@ def read(live, page, msg: dict) -> None:
     elif msg.get("action") == "wiring":
         calreads.answer(live, page, msg, wiring(live))
     else:
-        out = calreads.read(msg)
+        out = calreads.read(msg, kind=None if live.spec is None else live.spec.kind)
         if isinstance(out, dict) and msg.get("action") == "status":  # (what the drives are booted with: a trial is not in the file)
             s = live.crank.s if live.crank is not None else live.session
             out = {**out, "current_live_ma": list(s.calib.current_ma), **calreads.applied_view(out["rev"], s.applied.rev)}
