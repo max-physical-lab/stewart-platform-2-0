@@ -218,10 +218,14 @@ def _when(step: str, v: View, c: Ctx) -> str:
     return step
 
 
-def check(action: str, v: View, c: Ctx) -> None:
-    """Raise Refused (a ValueError with `.code`) unless the rules let `action` go."""
+def check(action: str, v: View, c: Ctx) -> bool:
+    """Raise Refused (a ValueError with `.code`) unless the rules let `action` go. -> True: there is nothing to do and nothing is sent (a release
+    while off is what it asks for already: the verb is idempotent, so a recovery path that releases blind never gets stuck); False: go."""
     if not (r := verdict(action, v, c)).ok:
+        if action == "release" and r.code == "state_not_allowed" and v.state == "off":
+            return True
         raise Refused(r.message, code=r.code)
+    return False
 
 
 def reboot_legs(v: View) -> list[int]:

@@ -297,27 +297,33 @@ class Session:
         """The power verb on the platform: the rules (`power_rules`), then the machine's action (`send_power`). The energizing verbs call the two
         halves themselves (host/session/powerverb.py energize_locked), so every read is made before their final Stop check (#242).
         A release is asked again (`RELEASE_ASK_S` apart, for `patience` link s) while it is refused for a reason a moment lifts: the platform still
-        settling from a stop (the rules' `moving`, the G474's own at_rest check) or a leg's last read being old (~0.1 s). A refusal that names a
-        state (`not while off`) or any other rule is raised at once; the last refusal is raised when the patience is out."""
+        settling from a stop (the rules' `moving`, the G474's own at_rest check) or a leg's last read being old (~0.1 s). A release is idempotent:
+        with the drives off already it is done (the rules say so: powerrules.check; the machine's `not while off` is the same answer), a
+        success that sends nothing. Any other refusal is raised at once; the last refusal is raised when the patience is out."""
         end = self.clock.now() + patience
         while True:
             try:
-                self.power_rules(action, leg)
-                return self.send_power(action, leg)
+                if not self.power_rules(action, leg):
+                    self.send_power(action, leg)
+                return
             except ValueError as e:
+                if action == "release" and "not while off" in str(e):
+                    return  # (the machine saw the drives off where the rules saw them on: already released, as the rules' own answer)
                 if action != "release" or "not while" in str(e) or (isinstance(e, Refused) and e.code != "moving") or self.clock.now() >= end:
                     raise
                 self.clock.sleep(RELEASE_ASK_S)
 
-    def power_rules(self, action: str, leg: int | None = None) -> None:
+    def power_rules(self, action: str, leg: int | None = None) -> bool:
         """The reads and the rule set (host/safety/powerrules.py) on the View the reads give (host/safety/powerview.py): Refused unless the rules
-        let `action` go. This is I/O (the View): nothing that must follow a Stop check may be placed after it. A Stop is never refused
+        let `action` go; True: nothing to do (a release while off: already released, nothing to send). This is I/O (the View): nothing that must follow a Stop check may be placed after it. A Stop is never refused
         (powerrules.verdict), and its view would wait for the runner's lock (round 10 B1)."""
-        if action != "stop":
-            # (a reboot without a leg is never let through while waiting: the G474's Status.back is read only for the one leg it could exempt)
-            back = self.machine.status().back if self.waiting is not None and action == "reboot" and leg is not None else None
-            realreprobe.refuse_while_waiting(self.waiting, action, leg, back)
-            powerrules.check(action, powerview.view(self.host, self.machine, failed=self.runner.failed, lock=self.runner.lock), powerrules.Ctx("real", leg=leg))
+        if action == "stop":
+            return False
+        # (a reboot without a leg is never let through while waiting: the G474's Status.back is read only for the one leg it could exempt)
+        back = self.machine.status().back if self.waiting is not None and action == "reboot" and leg is not None else None
+        realreprobe.refuse_while_waiting(self.waiting, action, leg, back)
+        view = powerview.view(self.host, self.machine, failed=self.runner.failed, lock=self.runner.lock)
+        return powerrules.check(action, view, powerrules.Ctx("real", leg=leg))
 
     def send_power(self, action: str, leg: int | None = None) -> None:
         """The machine's action: the one write of a power verb, no reads before it."""

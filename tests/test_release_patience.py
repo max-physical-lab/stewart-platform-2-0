@@ -11,7 +11,7 @@ from host.base.refused import Refused
 from host.served.realsession import RELEASE_ASK_S, RELEASE_PATIENCE_S, Session
 
 
-def make(rules_say=(), machine_says=()):
+def make(rules_say=(), machine_says=(), nothing_to_do=False):
     """A session whose rules refuse with the exceptions of `rules_say` (one per ask, then pass) and whose machine does with `machine_says`."""
     log = SimpleNamespace(asks=[], waited=0.0, sent=0)
     t = {"now": 0.0}
@@ -21,6 +21,7 @@ def make(rules_say=(), machine_says=()):
         log.asks.append(action)
         if rules:
             raise rules.pop(0)
+        return nothing_to_do
 
     def send_power(action, leg=None):
         log.sent += 1
@@ -58,9 +59,29 @@ def test_the_patience_bounds_the_asks_and_the_last_refusal_is_raised():
     assert log.sent == 0 and 2 <= len(log.asks) <= 4 and log.waited <= 0.5 + RELEASE_ASK_S
 
 
-def test_a_refusal_that_names_a_state_is_raised_at_once():
+def test_a_release_with_the_drives_off_already_is_a_success_that_sends_nothing():
+    """Idempotent: a recovery path that releases blind must not get stuck on `not while off` (the rules' answer: nothing to do)."""
+    s, log = make(nothing_to_do=True)
+    drive(s)
+    assert len(log.asks) == 1 and log.sent == 0 and log.waited == 0
+
+
+def test_a_release_the_machine_finds_off_where_the_rules_saw_the_drives_on_is_a_success():
     s, log = make(machine_says=[ValueError("release: not while off")])
-    with pytest.raises(ValueError, match="not while off"):
+    drive(s)
+    assert len(log.asks) == 1 and log.sent == 1 and log.waited == 0  # (no second ask: it is done)
+
+
+def test_a_release_with_the_drives_still_on_that_the_machine_refuses_is_a_failure():
+    s, log = make(machine_says=[ValueError("release: the drives would not let go")] * 99)
+    with pytest.raises(ValueError, match="would not let go"):
+        drive(s, patience=0.5)
+    assert log.sent >= 2
+
+
+def test_a_refusal_that_names_another_state_is_raised_at_once():
+    s, log = make(machine_says=[ValueError("release: not while booting")])
+    with pytest.raises(ValueError, match="not while booting"):
         drive(s)
     assert len(log.asks) == 1 and log.waited == 0
 

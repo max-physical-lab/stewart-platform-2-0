@@ -46,11 +46,18 @@ def platform(machine, h) -> Any:
     return s
 
 
-def test_platform_refuses_a_release_before_the_machine_is_told():
+def test_platform_treats_a_release_with_the_drives_off_as_done_and_tells_the_machine_nothing():
     m = Machine(state="off")
     s = platform(m, host(reads=None))  # (no encoder pose: not a reason, 12-01; the state is)
+    s.drive_power("release")
+    assert m.calls == []
+
+
+def test_platform_refuses_an_enable_before_the_machine_is_told_when_the_state_forbids_it():
+    m = Machine(state="booting")
+    s = platform(m, host(reads=None))
     with pytest.raises(Refused) as e:
-        s.drive_power("release")
+        s.drive_power("enable")
     assert e.value.code == "state_not_allowed" and m.calls == []
 
 
@@ -128,8 +135,7 @@ def test_crank_reboot_needs_a_leg_by_the_rule_set_and_reaches_the_machine_when_i
     assert m.calls == [("reboot", 3)]
 
 
-def test_crank_release_is_judged_by_the_crank_rule_set():
+def test_crank_release_with_the_drives_off_is_nothing_to_do():
     eng, m = engine(state="off")
-    with pytest.raises(Refused) as e:
-        rigverbs.crank_power(eng, "release")
-    assert e.value.code == "state_not_allowed" and eng.calls == []
+    rigverbs.crank_power(eng, "release")
+    assert eng.calls == []

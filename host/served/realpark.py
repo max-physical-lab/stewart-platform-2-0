@@ -38,9 +38,9 @@ def settle(live, session, go: realmove.Go) -> None:
     if at_park(pose):
         try:
             with session.runner.lock:
-                session.power_rules("release")  # I/O: every read comes before the Stop check
-                live.stops.check(epoch)
-                session.send_power("release")
+                if not session.power_rules("release"):  # I/O: every read comes before the Stop check (True: already off, nothing to send)
+                    live.stops.check(epoch)
+                    session.send_power("release")
         except (
             ValueError
         ) as e:  # a Stop came (nothing is released: its hold stands), else refused while a crank still moves, or a leg's last read is old: ~0.1 s

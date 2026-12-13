@@ -147,7 +147,7 @@ def test_a_release_gives_up_when_the_patience_is_out(cold, refusing):
     assert 2 <= len(r.calls) <= 4  # asked again 0.2 link s apart, then the last refusal is raised
 
 
-def test_a_release_refused_by_a_state_is_raised_at_once(cold, refusing):
+def test_a_release_the_machine_finds_off_is_done_without_a_second_ask(cold, refusing):
     r = refusing(refusals=0)
 
     def off_refuses(action, *a):
@@ -155,9 +155,8 @@ def test_a_release_refused_by_a_state_is_raised_at_once(cold, refusing):
         raise ValueError("release: not while off")
 
     cold.machine.power = off_refuses
-    with pytest.raises(ValueError, match="not while off"):
-        cold.drive_power("release")
-    assert r.calls == ["release"]  # nothing a moment lifts: no second ask
+    cold.drive_power("release")  # (idempotent: already off is what a release asks for)
+    assert r.calls == ["release"]
 
 
 def test_a_release_the_rules_refuse_while_the_platform_moves_is_asked_again(cold, refusing, monkeypatch):

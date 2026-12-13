@@ -77,14 +77,24 @@ def test_messages_keep_the_substrings_the_old_tests_match():
     assert "not while the pose is unknown" in msg("enable", v(state="off", pose_lost="folded"))
     assert "not while" in msg("enable", GOOD)
     assert "needs a leg 0-5" in msg("reboot", v(state="off"))
-    with pytest.raises(ValueError, match="not while") as e:
-        R.check("release", v(state="off"), Ctx("real"))
-    assert e.value.code == "state_not_allowed"  # pyright: ignore[reportAttributeAccessIssue]  (Refused carries it)
+    with pytest.raises(ValueError, match="no drive is tripped"):
+        R.check("clear", v(state="off"), Ctx("real"))
     assert set(R.WORDS) >= {
         c
         for c in (code(a, w, k, leg=0) for a in ("enable", "release", "clear", "reboot") for k in KINDS for w in (v(state="off"), v(crank_speed=1.0), GOOD))
         if c != "ok"
     }
+
+
+def test_a_release_with_the_drives_off_is_nothing_to_do_and_the_other_verbs_are_still_refused():
+    """Idempotent release: `check` answers True (nothing to send) for it; it never turns another refusal into a go."""
+    for kind in KINDS:
+        assert R.check("release", v(state="off"), Ctx(kind)) is True
+        assert R.check("release", GOOD, Ctx(kind)) is False
+        with pytest.raises(ValueError, match="moving"):
+            R.check("release", v(crank_speed=1.0), Ctx(kind))
+    with pytest.raises(ValueError, match="not while"):
+        R.check("enable", v(state="fault"), Ctx("real"))
 
 
 def test_reboot_legs_follow_the_c_rule():
