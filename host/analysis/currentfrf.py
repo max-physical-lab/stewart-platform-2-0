@@ -5,11 +5,12 @@ The command is the tape's `sent` at its tick's host time; a read's own time is i
 
 from __future__ import annotations
 
-import gzip
 import json
 from pathlib import Path
 
 import numpy as np
+
+from host.tapes import lineio
 
 FS = 500.0  # Hz: the grid both signals are resampled to
 F_LO, F_HI = 0.4, 8.0  # Hz: the band reported
@@ -20,15 +21,13 @@ WINDOW_S = 1.0  # s: a following-error window
 def load_tape(path: Path) -> dict:
     """{t, sent (n, 6), read_t (n, 6), read (n, 6)}: the ticks of a tape (rad, host s)."""
     t, sent, read_t, read = [], [], [], []
-    with gzip.open(path, "rt") as fh:
-        for line in fh:
-            r = json.loads(line)
-            if r.get("kind") != "tick":
-                continue
-            t.append(r["t"])
-            sent.append(r["sent"])
-            read_t.append(np.subtract(r["stamp"], r["theta"]))
-            read.append(r["read_q"])
+    for r in lineio.lines(path):
+        if r.get("kind") != "tick":
+            continue
+        t.append(r["t"])
+        sent.append(r["sent"])
+        read_t.append(np.subtract(r["stamp"], r["theta"]))
+        read.append(r["read_q"])
     return {k: np.array(v, float) for k, v in (("t", t), ("sent", sent), ("read_t", read_t), ("read", read))}
 
 

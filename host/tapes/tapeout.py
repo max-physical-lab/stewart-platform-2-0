@@ -14,6 +14,7 @@ from typing import IO
 import numpy as np
 
 from core import durable
+from host.tapes import sources
 from host.tapes.tape import json_safe
 
 LEGS_CHANNELS = {
@@ -33,25 +34,8 @@ LEGS_CHANNELS = {
 }
 
 SCRIPT_CHANNELS = {
-    "tick": [
-        {"name": "t", "shape": [], "unit": "s", "frame": "host clock"},
-        {"name": "sent", "shape": [6], "unit": "rad", "frame": "crank (sent)"},
-        {"name": "setpoint", "shape": [6], "unit": "mm, deg", "frame": "pose setpoint"},
-        {"name": "stamp", "shape": [6], "unit": "s", "frame": "G474 clock"},
-        {"name": "theta", "shape": [], "unit": "s", "frame": "G474 minus host"},
-        {"name": "read_q", "shape": [6], "unit": "rad", "frame": "crank (read, raw encoder)"},
-    ],
-    "event": {
-        "frame": "camera frame: t_ready (host s it arrived), t_exp (the exposure: the simulated camera's true one; REAL's, arrival − τ, meta.camera.tau_s), px "
-        "(the board's corners at their ChArUco ids, NaN: unseen or not printed; one row: the ball; null: none seen), pose (the plate pose it carries, mm and deg, the host's frame: "
-        "REAL's the camera's own measurement through the judge, SIM's the twin's at the exposure; null: none), simulated (true: the simulated machine's, "
-        "pixels from the virtual camera, host/served/simcam.py; false: a real camera's) (#423; add-only: a tape from before has no `pose` or `simulated`)",
-        "health": "one G474 HEALTH frame: t, core, leg",
-        "sent": "one sent sample of the runner's log: t, q (rad)",
-        "log": "one line of the session's event log (a mode, a move, a power change, a Stop…): t (link s), what (its kind), fields",
-        "stream_in": "one stream target as it reached the host: t (link s), ask (the page's command count), target (mm, deg), omega (the bandwidth it set, rad/s; null: none)",
-        "aux": "one ESP32-C3 line through the G474's AUX as the link filed it: t (link s, its arrival), seq (the G474's 16-bit count), text (raw: `imu ...` samples at the ranges in force: meta.imu_cfg as the run began (absent: no ESP link), then each later `ok imu ...` range answer; boots; not the heartbeat `ESP,...`). Read by host/tapes/imutape.py (one path for a SIM and a REAL tape)",
-    },
+    "tick": [f.channel() for f in sources.TICK_FIELDS],
+    "event": {s.line: s.about for s in sources.EVENT_SOURCES},
 }
 
 

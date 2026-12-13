@@ -8,7 +8,6 @@ hash of the run it replays (`cmd_sha1`, `replay_of`); `command_hash` is the hash
 from __future__ import annotations
 
 import logging
-import gzip
 import hashlib
 import json
 import math
@@ -17,7 +16,7 @@ import queue
 import re
 import socket
 import threading
-from collections.abc import Callable, Iterator
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from functools import cache
 from typing import Any
@@ -30,6 +29,7 @@ from core.rig import rig_bytes
 from host.cal import calstore
 from source import provenance as code
 from host.rules import robotjson
+from host.tapes import lineio
 
 SCHEMA, LEGACY = "sp2.tape/1", "sp2.tape/0"
 # the header's provenance keys: the one list. A document echoes them in its meta (tape_export, realrecord) and a legs document in its header
@@ -169,18 +169,9 @@ class TapeFile:
     schema: str = SCHEMA  # what the file says it is (LEGACY for a tape/0 file, read through `_tape0`)
 
 
-def _lines(path: str) -> Iterator[dict]:
-    """The tape's lines as dicts, one at a time (the file is open while they are read)."""
-    opener = gzip.open if str(path).endswith(".gz") else open
-    with opener(path, "rt") as f:
-        for ln in f:
-            if ln.strip():
-                yield json.loads(ln)
-
-
 def header_of(path: str) -> dict:
     """The tape's header line alone (the first line that is one; {} if there is none): a reader that needs only what the run is, not its samples."""
-    for d in _lines(path):
+    for d in lineio.lines(path):
         if d.get("kind") == "header":
             return d
     return {}
@@ -192,7 +183,7 @@ def read(path: str, *, frames: bool = True, on_tick: Callable[[dict], None] | No
     lists are most of a long run's objects; a reader that does not need them skips them). `on_sent`, when given, takes each `sent` event (one a
     tick) the way `on_tick` takes the ticks: it is not kept in `events`."""
     rec = TapeFile(path)
-    for d in _lines(path):
+    for d in lineio.lines(path):
         kind = d.get("kind")
         if kind == "tick":
             if on_tick is None:
