@@ -80,13 +80,35 @@ def test_the_assets_pipeline_is_the_old_chain_stage_for_stage():
     assert stages.PIPELINES["space"] and len(set(stages.PIPELINES["space"])) == len(stages.PIPELINES["space"])
 
 
-def test_the_same_job_already_running_at_the_same_commit_is_refused_and_listed(tmp_path, capsys):
-    jobreg.register("x", "echo hi", tmp_path, tmp_path, {"commit": sys.modules["stage_status"].provenance()["commit"]})  # (this process stands for it)
+def running(tree, out: Path) -> None:
+    """`echo hi` already running on `tree`: this process's record under a live pid that is not the runner's."""
+    prov = sys.modules["stage_status"].provenance(tree)
+    jobreg.register("x", "echo hi", out, tree, prov)
     me = jobreg.REG / f"{os.getpid()}.json"
     rec = json.loads(me.read_text())
-    rec["pid"] = os.getppid()  # a live pid that is not the runner's
+    rec["pid"] = os.getppid()
     (jobreg.REG / f"{rec['pid']}.json").write_text(json.dumps(rec))
     me.unlink()
+
+
+def test_the_same_command_from_another_tree_is_not_the_same_job(tmp_path):
+    """#887: the commit was read where stages.py sits (lane.sh takes the main checkout's), so two trees looked alike and one was refused."""
+    trees = []
+    for name in ("a", "b"):
+        tree = tmp_path / name
+        tree.mkdir()
+        (tree / "f").write_text(name)
+        for args in (["init", "-q"], ["add", "f"], ["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", name]):
+            subprocess.run(["git", "-C", str(tree), *args], check=True)
+        trees.append(tree)
+    a, b = trees
+    running(a, tmp_path)
+    assert stages.run("t", ["echo hi"], tmp_path / "ob", tick=0.2, ident="echo hi", cwd=b) == 0
+    assert stages.run("t", ["echo hi"], tmp_path / "oa", tick=0.2, ident="echo hi", cwd=a) == stages.DUP_RC
+
+
+def test_the_same_job_already_running_at_the_same_commit_is_refused_and_listed(tmp_path, capsys):
+    running(stages.ROOT, tmp_path)
     assert stages.run("t", ["echo hi"], tmp_path / "o", tick=0.2, ident="echo hi") == stages.DUP_RC
     assert "REFUSED" in capsys.readouterr().err and not (tmp_path / "o" / "01-echo-hi.log").exists()
     assert stages.run("t", ["echo hi"], tmp_path / "o", tick=0.2, ident="echo hi", allow_dup=True) == 0

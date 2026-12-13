@@ -44,7 +44,7 @@ DUP_RC = 17
 PUMP_JOIN_S = 5  # how long the pumps are waited for once the stage's group is dead; a pump still reading after it is held open by a detached process
 
 from core.proc import group_alive, kill_group, leader_start
-from jobreg import _now, duplicates, jobs_table, register  # beside this file: tools/ is not a package
+from jobreg import _now, duplicates, jobs_table, register, same_tree  # beside this file: tools/ is not a package
 from stage_status import Status, _slug, _write_status  # the status file (tools/stage_status.py)
 import jobrec
 import estimate
@@ -317,22 +317,22 @@ def run(
     record_id: str | None = None,
 ) -> int:
     """Run `cmds` as the pipeline `name` from stage `first`; 0 when all pass, else the failing stage's code. `ident` names the job in the
-    registry (default `pipeline:name`): the same ident already running on this machine is refused (DUP_RC) at the same commit and reported
-    at another, unless `allow_dup`. First reaps what dead runners left running (reap_orphans)."""
+    registry (default `pipeline:name`): the same ident already running on this machine is refused (DUP_RC) on the same tree (this folder,
+    or the same commit with both trees clean) and reported otherwise, unless `allow_dup`. First reaps what dead runners left running (reap_orphans)."""
     for msg in reap_orphans():
         say(f"[{name}] {msg}")
     out.mkdir(parents=True, exist_ok=True)
-    st = Status(name, cmds, out)
+    st = Status(name, cmds, out, cwd)
     ident = ident or f"pipeline:{name}"
     for j in duplicates(ident):
-        same = j.get("commit") == st.data["commit"] and not allow_dup
+        same = same_tree(j, cwd, st.data) and not allow_dup
         say(
             f"[{name}] {'REFUSED' if same else 'WARNING'}: pid {j['pid']} already runs `{ident}` (commit {j.get('commit')}, since "
             f"{time.time() - j['started']:.0f}s ago, in {j['cwd']}); status {j['status']}" + ("" if not same else "  (SP2_ALLOW_DUP=1 to run it anyway)")
         )
         if same:
             return DUP_RC
-    reg = register(name, ident, out, ROOT, {"commit": st.data["commit"]})
+    reg = register(name, ident, out, cwd, {"commit": st.data["commit"], "dirty": st.data["dirty"]})
     rec, carry = None, None
     try:
         if record:  # a pipeline run is durable (state/jobs, tools/jobrec.py): a reboot leaves what `resume` needs

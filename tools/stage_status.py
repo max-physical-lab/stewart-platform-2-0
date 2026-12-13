@@ -17,15 +17,17 @@ import estimate_history
 ROOT = Path(__file__).resolve().parent.parent
 
 
-def provenance() -> dict:
+def provenance(cwd: Path = ROOT) -> dict:
+    """The commit of the tree a job runs in: not this file's, which tools/lane.sh may have taken from the main checkout (#887)."""
+
     def git(*a):
-        return subprocess.run(["git", "-C", str(ROOT), *a], capture_output=True, text=True).stdout.strip()
+        return subprocess.run(["git", "-C", str(cwd), *a], capture_output=True, text=True).stdout.strip()
 
     return {"commit": git("rev-parse", "--short", "HEAD"), "dirty": bool(git("status", "--porcelain"))}
 
 
 class Status:
-    def __init__(self, name: str, cmds: list[str], out: Path):
+    def __init__(self, name: str, cmds: list[str], out: Path, cwd: Path = ROOT):
         self.path = out / "status.json"
         self.data = {
             "name": name,
@@ -33,7 +35,7 @@ class Status:
             "state": "running",
             "started": _now(),
             "under_test": estimate_history.in_test_run(),  # read by the backfill: a test's own stage is not history (#320)
-            **provenance(),
+            **provenance(cwd),
             "stages": [{"n": i + 1, "cmd": c, "state": "pending", "log": f"{i + 1:02d}-{_slug(c)}.log"} for i, c in enumerate(cmds)],
         }
 
