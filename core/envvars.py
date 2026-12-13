@@ -39,7 +39,6 @@ REGISTRY: dict[str, str] = {
     "SP2_FELIX_ASSETS": "ship: a felix run gets its own copy of this checkout's web/assets and cad/out instead of links to felix main's, for a job that rewrites them",
     "SP2_FELIX_HEARTBEAT_S": "seconds between the heartbeats of a live felix run (default 600)",
     "SP2_FELIX_SYNC_S": "time bound in seconds for the felix venv's uv sync (default 900)",
-    "SP2_IDENTIFIED": "identified legs file the simulated machine is built on (default <state>/identified.json)",
     "SP2_JOBDESK": "the jobdesk command the lane hands jobs to (default ~/.local/bin/jobdesk; the lane's tests use a fake one)",
     "SP2_LANEWATCH_DIR": "lanewatch's state directory: pid file and log (default ~/tmp/sp2)",
     "SP2_LANEWATCH_MATCH": "the command-line mark that identifies lane jobs (default /tmp/sp2-run-)",

@@ -8,8 +8,7 @@
     uv run python -m host.tools.calcli [--path P] trim-discard --by NAME
     uv run python -m host.tools.calcli [--path P] adopt --by NAME
     uv run python -m host.tools.calcli [--path P] bench [-n 200]
-    uv run python -m host.tools.calcli [--path P] [--rig R] export    REAL's accepted fit -> the identified-legs file (host/emu/geomsim.py)
-    uv run python -m host.tools.calcli [--path P] [--rig R] show      what the identified-legs file holds, or that there is none (CAD)
+    uv run python -m host.tools.calcli [--path P] [--rig R] show      the identified legs the store's accepted fit gives (the simulated machine's), or CAD
 
 Every write names its --by (in the rev's reason; the store records this host and pid). `restamp` moves the geometry stamp to the rig's
 numbers. `restore` takes the rev `status` showed (--expect-rev) and is refused if the file moved since. `--rig` is rig JSON (default:
@@ -28,7 +27,6 @@ from pathlib import Path
 
 import numpy as np
 
-from core import paths
 from core.rig import rig_of
 from host.emu import geomsim
 from host.link import calgeom
@@ -196,29 +194,17 @@ def cmd_bench(st: CalStore, n: int) -> int:
     return 0
 
 
-def cmd_export(st: CalStore, rig: dict | None) -> int:
-    """The accepted identification of the calibration file, written as the identified-legs file (refused, nothing written, if it has none)."""
-    if rig is None:
-        return _refuse("export_needs_rig: no rig.json to stamp the identified legs with (build the assets, or pass --rig): nothing was written")
-    try:
-        rec = geomsim.export(st.path, rig=rig)
-    except ValueError as e:
-        return _refuse(str(e))
-    print(f"exported {paths.identified_path()} from {rec['source']['store']} (rev {rec['source']['rev']}, fit at {rec['source']['at']})")
-    return 0
-
-
-def cmd_show(rig: dict | None) -> int:
+def cmd_show(st: CalStore, rig: dict | None) -> int:
     if rig is None:
         return _refuse("show_needs_rig: no rig.json to check the identified legs against (build the assets, or pass --rig)")
     try:
-        ident = geomsim.load(rig)
+        ident = geomsim.load(rig, st.path)
     except ValueError as e:
         return _refuse(str(e))
     if ident is None:
-        print(f"no identified legs at {paths.identified_path()}: CAD")
+        print(f"no accepted identification in {st.path}: CAD")
         return 0
-    print(f"identified legs: {paths.identified_path()} (from {ident['source']['store']}, fit at {ident['source']['at']})")
+    print(f"identified legs: {ident['source']['store']} (rev {ident['source']['rev']}, fit at {ident['source']['at']})")
     print(f"  largest deviation per entry: {np.abs(ident['legs']).max():.4g} (mm, rad)")
     return 0
 
@@ -246,17 +232,14 @@ def main(argv: list[str] | None = None) -> int:
     _by(sub.add_parser("trim-discard"))
     _by(sub.add_parser("adopt"))
     sub.add_parser("bench").add_argument("-n", type=int, default=200)
-    sub.add_parser("export")
     sub.add_parser("show")
     x = ap.parse_args(argv)
     if getattr(x, "by", "x").strip() == "":  # (argparse: --by is only on some subcommands; its absence is the default name)
         return _refuse("--by needs a name")
     st = CalStore(x.path)
     try:
-        if x.cmd == "export":
-            return cmd_export(st, _rig(x.rig))
         if x.cmd == "show":
-            return cmd_show(_rig(x.rig))
+            return cmd_show(st, _rig(x.rig))
         if x.cmd == "status":
             return cmd_status(st, _rig(x.rig))
         if x.cmd == "restamp":

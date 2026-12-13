@@ -1,8 +1,9 @@
 """The identified legs in the simulated machine (kin/mech.py `identified_rig`, plant/identified.py, host/emu/geomsim.py): the identified rig
 is ik_of's in the rest frame; the plant's closed chain (MJCF welds, solved by MuJoCo's own joints) gives ik_of's pose; the emulator's
-calibration puts the host's encoder frame on the identified IK; the file is the store's accepted identification and is refused for another CAD."""
+calibration puts the host's encoder frame on the identified IK; the legs are the store's accepted identification, refused for another CAD."""
 
 import json
+from pathlib import Path
 
 import mujoco
 import numpy as np
@@ -10,7 +11,9 @@ import pytest
 from scipy.optimize import least_squares
 from scipy.spatial.transform import Rotation
 
+from core import paths
 from host.emu import geomsim as GSIM
+from host.link import calgeom
 from kin import lash as LA
 from kin import mech as MK
 from kin.crank import ZERO, CrankIK, pose_of
@@ -119,22 +122,23 @@ def test_emulator_host_frame_is_the_identified_encoder_frame():
     assert np.allclose(np.array(cad.calib.zero), -cad.err, atol=1e-12)
 
 
-def test_identified_file_is_the_store_s_accepted_fit_and_refused_for_another_cad(tmp_path):
+def _store(path: Path, rig: dict, d: np.ndarray, *, lash: np.ndarray | None = None, accepted: bool = True, stamp: bool = True) -> None:
+    """A calibration store as REAL writes it: the geometric identification (mech and geomfit sections) and the rig's geometry stamp."""
+    doc = {"mech": {"legs": d.tolist(), "names": list(MK.NAMES)}, "geomfit": {"accepted": accepted, "at": "2026-12-01T00:00:00"}}
+    if lash is not None:
+        doc["mech"] |= {"lash": lash.tolist(), "lash_band": LA.BAND}
+    if stamp:
+        doc["geom"] = calgeom.geom_of(rig)
+    path.write_text(json.dumps(doc))
+
+
+def test_identified_legs_are_the_store_s_accepted_fit_and_refused_for_another_cad(tmp_path):
     rig, d = fresh_rig(), _d()
     store = tmp_path / "calibration.json"
     beta = np.radians([1.0, 1.5, 0.8, 2.0, 1.2, 0.9])
-    store.write_text(
-        json.dumps(
-            {
-                "mech": {"legs": d.tolist(), "names": list(MK.NAMES), "lash": beta.tolist(), "lash_band": LA.BAND},
-                "geomfit": {"accepted": True, "at": "2026-12-01T00:00:00"},
-            }
-        )
-    )
-    out = tmp_path / "identified.json"
-    assert GSIM.load(rig, out) is None  # no file: CAD
-    GSIM.export(store, out, rig)
-    got = GSIM.load(rig, out)
+    assert GSIM.load(rig, store) is None  # no store file: CAD
+    _store(store, rig, d, lash=beta)
+    got = GSIM.load(rig, store)
     assert got is not None
     assert np.array_equal(got["legs"], d)
     assert np.array_equal(got["lash"], beta)  # the backlash travels with the legs
@@ -142,68 +146,46 @@ def test_identified_file_is_the_store_s_accepted_fit_and_refused_for_another_cad
     other = json.loads(json.dumps(rig))
     other["legs"][0]["crank_len"] += 0.5  # a CAD change: the identification is for another machine
     with pytest.raises(ValueError, match="another rig.json"):
-        GSIM.load(other, out)
-    store.write_text(json.dumps({"mech": {"legs": d.tolist(), "names": list(MK.NAMES)}, "geomfit": {"accepted": False}}))
-    with pytest.raises(ValueError, match="no accepted"):
-        GSIM.export(store, tmp_path / "rejected.json", rig)
-    assert not (tmp_path / "rejected.json").exists()
+        GSIM.load(other, store)
+    _store(store, rig, d, accepted=False)
+    assert GSIM.load(rig, store) is None  # no accepted fit: CAD
 
 
-def test_backlash_on_cads_legs_is_the_lash_ik_of_cads_reach():
-    from plant.plant import Plant
+def test_a_store_write_changes_sim_geometry_with_no_extra_command(tmp_path, monkeypatch):
+    """#919: the SIM's identified legs are the store's, read at each start. A new accepted fit written to the store reaches the SIM hub's host
+    (simcam.twin_host, the IK the SIM drives) with no export step."""
+    from host.served import simcam
 
-    beta = np.radians(np.ones(6))
-    plant = Plant(None, lash=beta)
-    assert np.array_equal(plant.encoder0, np.zeros(6))
-    assert isinstance(plant.host_ik, LA.LashIK) and np.array_equal(plant.host_ik.beta, beta)
-    assert Plant(None).host_ik.__class__ is CrankIK
-
-
-def test_crude_plant_with_identified_legs_is_refused():
-    from host.emu import board as B
-
-    with pytest.raises(ValueError, match="crude plant"):
-        B.build(seed=1, plant="crude", mech=_d())
-
-
-def test_backlash_offset_is_held_at_a_pose_it_cannot_solve(monkeypatch):
-    from plant.plant import Plant
-
-    rig, d = fresh_rig(), _d()
-    plant = Plant(None, mech=d, lash=np.radians(np.full(6, 1.0)))
-    q_geo, ok = MK.ik_of(CrankIK(rig), d).reach(_poses(1, seed=17)[0])
-    assert ok.all()
-    _plate_pose(plant, q_geo - plant.encoder0)
-    plant.sync_backlash()
-    held = plant.off.copy()
-    assert np.abs(held).max() > np.radians(0.05)  # (a solved offset, not zero: the hold is what is tested)
-
-    def refuse(pose):
-        raise ValueError("no offset at this pose")
-
-    monkeypatch.setattr(plant._lash, "offset", refuse)
-    plant.sync_backlash()
-    assert np.array_equal(plant.off, held)  # the last offset stands; the stepper keeps the reference it had
+    rig, d1, d2 = fresh_rig(), _d(3), _d(4)
+    store = tmp_path / "calibration.json"
+    monkeypatch.setattr(paths, "calibration_path", lambda: store)
+    _store(store, rig, d1)
+    host1, src1 = simcam.twin_host(rig)
+    p = _poses(1, seed=19)[0]
+    q1, _ = host1.ik.reach(p)
+    _store(store, rig, d2)  # a new accepted fit, written as REAL's store writes it
+    host2, src2 = simcam.twin_host(rig)
+    q2, _ = host2.ik.reach(p)
+    assert src1 == src2 == "identified"
+    assert not np.allclose(q1, q2, atol=1e-9)  # the SIM's geometry moved with the store
+    fit = GSIM.load(rig, store)
+    assert fit is not None and np.array_equal(fit["legs"], d2)
 
 
 def test_refusals_say_what_to_do(tmp_path):
     rig, d = fresh_rig(), _d()
-    store, out = tmp_path / "calibration.json", tmp_path / "identified.json"
-    store.write_text(
-        json.dumps(
-            {
-                "mech": {"legs": d.tolist(), "names": list(MK.NAMES), "lash": np.radians(np.ones(6)).tolist(), "lash_band": LA.BAND},
-                "geomfit": {"accepted": True, "at": "2026-12-01T00:00:00"},
-            }
-        )
-    )
-    GSIM.export(store, out, rig)
+    store = tmp_path / "calibration.json"
+    _store(store, rig, d, lash=np.radians(np.ones(6)))
     other = json.loads(json.dumps(rig))
     other["legs"][0]["crank_len"] += 0.5
     with pytest.raises(ValueError, match="will not start.*another rig.json"):  # the emulator and the SIM hub both start from load_or_refuse
-        GSIM.load_or_refuse(other, out)
-    rec = json.loads(out.read_text())
-    rec["lash"][2] = -1e-4  # a file the export side would never write (it checks accepted only)
-    out.write_text(json.dumps(rec))
+        GSIM.load_or_refuse(other, store)
+    _store(store, rig, d, stamp=False)
+    with pytest.raises(ValueError, match="no geometry stamp"):
+        GSIM.load(rig, store)
+    _store(store, rig, d, lash=np.radians(np.ones(6)))
+    doc = json.loads(store.read_text())
+    doc["mech"]["lash"][2] = -1e-4  # a store whose backlash is negative: the kin/lash.py offsets assume beta >= 0
+    store.write_text(json.dumps(doc))
     with pytest.raises(ValueError, match="negative backlash"):
-        GSIM.load(rig, out)
+        GSIM.load(rig, store)

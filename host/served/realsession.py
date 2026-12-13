@@ -213,7 +213,7 @@ class Session:
             s.calib_path = calib_path
             s.applied = Applied.load(calib_path or paths.calibration_path(), s.log)  # (logged: what the host applies)
             if (
-                spec.kind == "emu" and (ident := geomsim.load_or_refuse(rig_of())) is not None
+                spec.kind == "emu" and (ident := geomsim.load_or_refuse(rig_of(), calib_path)) is not None
             ):  # the simulated machine's legs: the file its emulator is built on
                 s.applied = replace(s.applied, geom=geomsim.sections(ident))
             if (ik := s.applied.legs_ik(rig_of())) is not None:  # the identified legs, from this session's start (a later fit: the next session)

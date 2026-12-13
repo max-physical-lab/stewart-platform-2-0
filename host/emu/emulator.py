@@ -362,7 +362,7 @@ def _parse(argv) -> argparse.Namespace:
         "--geometry",
         default="identified",
         choices=("identified", "cad"),
-        help="the legs the machine is built on: identified (host/emu/geomsim.py, when the real machine's fit has exported one) or cad",
+        help="the legs the machine is built on: identified (host/emu/geomsim.py: the calibration store's accepted fit) or cad",
     )
     return ap.parse_args(argv)
 
