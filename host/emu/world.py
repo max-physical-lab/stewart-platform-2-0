@@ -18,7 +18,7 @@ import numpy as np
 from hw.can import buses
 
 from . import lib as c
-from ..link.wiremsg import POWER_STATES
+from ..link.wiremsg import ACTIONS, POWER_STATES
 from .drivelink import Q, DriveLink, Supply
 from .plants import N, CrudePlant, Plant
 from .record import Record, record
@@ -242,7 +242,7 @@ class World:
         self.emit()
 
     def power(self, action: str):
-        ok = self.fw.power(self.p.t, ["enable", "release", "stop", "clear"].index(action))
+        ok = self.fw.power(self.p.t, ACTIONS.index(action))
         self.emit()
         return "" if ok else self.fw.err
 

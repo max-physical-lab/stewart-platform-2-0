@@ -222,6 +222,6 @@ def test_pure_noise_without_a_delimiter_is_dropped_not_buffered_forever():
 def test_the_codecs_names_are_the_firmwares():
     """The states, actions, resets and types are read from the headers (host/link/fwcfg.py enum); the drives' names are written in the
     wire's own order, so their set is pinned to fw_dv's."""
-    assert wire.STATES[:2] == ("booting", "off") and set(wire.ACTIONS) == {"enable", "release", "stop", "clear", "reboot"}
+    assert wire.STATES[:2] == ("booting", "off") and set(wire.ACTIONS) == {"enable", "release", "stop", "clear", "reboot", "inject"}
     assert (wire.T_TARGET, wire.T_STATUS, wire.T_HEALTH) == (0x01, 0x81, 0x83) and wire.RESETS[3] == "watchdog"
     assert set(wire.DRIVES) == {n for n, _ in fwcfg.enum("fw_core.h", "DV_OFF", "DV_")}

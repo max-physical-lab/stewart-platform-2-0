@@ -169,7 +169,7 @@ typedef struct {
     char fault[FW_STATUS_FAULT_LEN];
 } fw_status_t;
 
-enum { FW_POWER_ENABLE, FW_POWER_RELEASE, FW_POWER_STOP, FW_POWER_CLEAR, FW_POWER_REBOOT };
+enum { FW_POWER_ENABLE, FW_POWER_RELEASE, FW_POWER_STOP, FW_POWER_CLEAR, FW_POWER_REBOOT, FW_POWER_INJECT };
 
 /* ---- the port's calls ---- */
 void fw_cfg_default(fw_cfg_t *c);

@@ -24,6 +24,9 @@ STATES: dict[str, tuple[str, ...]] = {
     "release": ("on", "stopped", "fault"),
     "clear": ("fault", "off"),
     "reboot": ("off", "fault"),
+    "inject": (
+        "on",
+    ),  # a fault with nothing wrong, to rehearse the way out of one (#953): the machine on and at rest (the firmware's own rule, fw_power.c power_inject)
 }  # stop: never refused by the host
 # No release guard on the pose (user, 12-01): released at any pose the machine reaches, 2.0's 16:1 gearbox holds the plate by its own
 # friction or lets it sink a little; the 5° tilt guard was 1.0's (no gearbox: it fell 65 mm from 23°), carried over by mistake. The
@@ -139,8 +142,8 @@ def _unreachable_no(action: str, v: View) -> Verdict | None:
 
 
 def _moving(action: str, v: View) -> bool:
-    """The platform moves too fast for the firmware to take Enable or Release (fw_power.c at_rest); a release out of a fault is taken at any speed."""
-    if action not in ("enable", "release") or (action == "release" and v.state == "fault"):
+    """The platform moves too fast for the firmware to take Enable, Release or Inject (fw_power.c at_rest); a release out of a fault is taken at any speed."""
+    if action not in ("enable", "release", "inject") or (action == "release" and v.state == "fault"):
         return False
     return v.crank_speed is not None and v.crank_speed > REST
 

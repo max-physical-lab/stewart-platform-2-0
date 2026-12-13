@@ -137,7 +137,7 @@ def test_a_stream_corrupted_or_joined_late_gives_the_same_messages_and_never_a_w
 def test_other_frames_are_dropped_and_counted_not_half_parsed():
     short = wire.frame(wire.T_TARGET, struct.pack("<q5f", 1, *[0.0] * 5))  # a TARGET one angle short
     action0 = wire.frame(wire.T_POWER, struct.pack("<HB", 1, 0))  # no such action
-    action6 = wire.frame(wire.T_POWER, struct.pack("<HB", 1, 6))
+    action7 = wire.frame(wire.T_POWER, struct.pack("<HB", 1, 7))  # (6 is inject)
     reboot_no_leg = wire.frame(wire.T_POWER, struct.pack("<HB", 1, 5))  # reboot needs its leg
     reboot_leg6 = wire.frame(wire.T_POWER, struct.pack("<HBB", 1, 5, 6))
     stop_extra = wire.frame(wire.T_POWER, struct.pack("<HBB", 1, 3, 0))  # only reboot carries a leg
@@ -146,7 +146,7 @@ def test_other_frames_are_dropped_and_counted_not_half_parsed():
     got = A.decode(
         short
         + action0
-        + action6
+        + action7
         + reboot_no_leg
         + reboot_leg6
         + stop_extra
@@ -154,8 +154,9 @@ def test_other_frames_are_dropped_and_counted_not_half_parsed():
         + up
         + wire.encode(wire.PowerCmd(2, "stop"))
         + wire.encode(wire.PowerCmd(3, "reboot", 5))
+        + wire.encode(wire.PowerCmd(4, "inject"))
     )
-    assert got.bad == 8 and got.frames == 2 and got.msgs[0].action == 2 and (got.msgs[1].action, got.msgs[1].leg) == (4, 5)
+    assert got.bad == 8 and got.frames == 3 and got.msgs[0].action == 2 and (got.msgs[1].action, got.msgs[1].leg) == (4, 5) and got.msgs[2].action == 5
 
 
 @pytest.mark.parametrize(

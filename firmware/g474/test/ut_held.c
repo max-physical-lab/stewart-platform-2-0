@@ -104,7 +104,7 @@ static void an_enable_not_yet_seen_is_no_lost_enable(void) {
 
 /* #953 (user 2026-12-14: a problem that would fail the machine keeps it powered until it is fixed): every way into FAULT through the one owner (fw_fail) leaves every
  * drive enabled, with its F5 target at the pose it was measured in (not at the last command), and sends no F3 0 and no F7 by itself. kind: 0 the owner called
- * directly, 1 a non-finite TARGET, 2 a TARGET out of the envelope. */
+ * directly, 1 a non-finite TARGET, 2 a TARGET out of the envelope, 3 POWER inject (at rest). */
 static void a_fault_keeps_every_drive_enabled_at_the_measured_pose(int kind) {
     booted_and_enabled();
     double q[FW_N] = {0};
@@ -114,9 +114,13 @@ static void a_fault_keeps_every_drive_enabled_at_the_measured_pose(int kind) {
         fw_usb(&w.f, w.now, q, 10.0 + k * 1.25e-3, true);
         ud_run(&w, &b, w.now + 1.25e-3);
     }
+    if (kind == 3) run_for(1.0); /* (inject is taken at rest: the plate comes to where the command is) */
     int at = w.n;
     if (kind == 0) {
         fw_fail(&w.f, "test: any fault", false);
+    } else if (kind == 3) {
+        CHECK(fw_power(&w.f, w.now, FW_POWER_INJECT));
+        CHECK(strstr(w.f.fault, "injected") != NULL);
     } else {
         q[3] = kind == 1 ? NAN : 100.0;
         fw_usb(&w.f, w.now, q, 11.0, true);
@@ -140,10 +144,37 @@ static void a_fault_keeps_every_drive_enabled_at_the_measured_pose(int kind) {
 }
 
 static void every_fault_keeps_the_drives_enabled_at_the_measured_pose(void) {
-    for (int kind = 0; kind < 3; kind++) a_fault_keeps_every_drive_enabled_at_the_measured_pose(kind);
+    for (int kind = 0; kind < 4; kind++) a_fault_keeps_every_drive_enabled_at_the_measured_pose(kind);
+}
+
+/* inject is a rehearsal, never a cause of harm: from on only, at rest only, refused with its reason (and nothing sent) otherwise */
+static void inject_is_taken_from_on_at_rest_only(void) {
+    memset(&b, 0, sizeof b);
+    uw_init_cfg(&w, true);
+    uw_identity_cal(&w);
+    b.done = 0;
+    ud_run(&w, &b, 1.0);
+    CHECK(w.f.state == FW_OFF && !fw_power(&w.f, w.now, FW_POWER_INJECT) && strstr(w.f.err, "inject: not while off") != NULL);
+    CHECK(fw_power(&w.f, w.now, FW_POWER_ENABLE));
+    run_for(0.5);
+    CHECK(w.f.state == FW_ON);
+    double q[FW_N] = {0}, step = 0.25 * FW_SLEW * 1.25e-3;
+    for (int k = 0; k < 200; k++) { /* a leg sent away on a ramp: it is moving */
+        q[3] = k * step;
+        w.f.usb_t = w.now;
+        fw_usb(&w.f, w.now, q, 10.0 + k * 1.25e-3, true);
+        ud_run(&w, &b, w.now + 1.25e-3);
+    }
+    int at = w.n;
+    CHECK(!fw_power(&w.f, w.now, FW_POWER_INJECT) && strstr(w.f.err, "inject: the platform is moving") != NULL);
+    CHECK(w.f.state == FW_ON && w.n == at); /* nothing happened, nothing was sent */
+    run_for(1.0);
+    CHECK(fw_power(&w.f, w.now, FW_POWER_INJECT) && w.f.state == FW_FAULT);
+    CHECK(!fw_power(&w.f, w.now, FW_POWER_INJECT) && strstr(w.f.err, "inject: not while fault") != NULL); /* (a fault is not injected twice) */
 }
 
 void ut_held(void) {
+    inject_is_taken_from_on_at_rest_only();
     every_fault_keeps_the_drives_enabled_at_the_measured_pose();
     held_in_stopped_a_power_cut_forgets_the_angle_and_faults();
     held_in_fault_a_power_cut_forgets_the_angle();

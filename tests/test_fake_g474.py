@@ -34,7 +34,8 @@ def test_a_reply_is_not_lost_behind_a_full_pipe():
     [
         (dict(state="off"), "enable", None, ""),
         (dict(state="off", qok=0x2F), "enable", None, "no crank angle"),
-        (dict(state="fault"), "enable", None, "not while fault"),
+        (dict(state="fault"), "enable", None, ""),  # (a fault resumes where the plate stands, #953)
+        (dict(state="off"), "inject", None, "not while off"),
         (dict(state="fault", supply_on=False), "release", None, "the motor supply is off"),
         (dict(state="fault", supply_on=False), "stop", None, ""),
         (dict(state="off"), "stop", None, "not while off"),

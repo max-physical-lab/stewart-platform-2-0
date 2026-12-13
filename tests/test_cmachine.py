@@ -94,3 +94,27 @@ def test_a_hidden_zero_that_carries_a_residue_across_the_single_turn_wrap_costs_
         m.configure()
         d = np.asarray(m.status().q) - m.truth()  # the firmware's boot angles against where the encoders stand, in the host's frame
         assert np.abs(d).max() < np.radians(1.0), (lash is not None, np.degrees(d).round(2))  # (the backlash's offset is up to 0.6°; a turn is 22.5°)
+
+
+def test_an_injected_fault_holds_the_drives_on_and_enable_resumes_with_no_release():
+    """#953: `power inject` is a fault with nothing wrong, through the firmware's one owner of faults: the drives stay enabled where they stand, nothing is released
+    or braked on the wire, and Enable resumes (the way out of any fault that holds)."""
+    m = CMachine(None, seed=4)
+    for _ in range(2000):  # (at rest on the drives)
+        m.step()
+    assert m.status().state == "on"
+    t0 = m.plant.t
+    m.power("inject")
+    for _ in range(1500):
+        m.step()
+    st = m.status()
+    assert st.state == "fault" and st.fault is not None and "injected" in st.fault
+    assert all(d == "on" for d in st.drives)
+    with pytest.raises(ValueError, match="inject: not while fault"):
+        m.power("inject")  # (a fault is not injected twice)
+    m.power("enable")
+    for _ in range(1500):
+        m.step()
+    st = m.status()
+    assert st.state == "on" and st.fault is None and all(d == "on" for d in st.drives)
+    assert [e for e in m.log if e[0] >= t0 and e[2] in ("f3", "f7")] == []  # no drive was released or braked, then or when it resumed

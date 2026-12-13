@@ -18,7 +18,7 @@ corrupt frame is dropped and counted (`Decoder.bad`), never half-parsed.
 
 Down (PC -> G474), one TARGET every host tick (800 Hz):
   0x01 TARGET  tag i64 µs (the host clock at the frame's tick: g474-delivery.md §2) + q 6 x f32 (crank rad)
-  0x02 POWER   seq u16, action u8 (ACTIONS: enable release stop clear reboot), and for `reboot` only leg u8 (0-5, the
+  0x02 POWER   seq u16, action u8 (ACTIONS: enable release stop clear reboot inject), and for `reboot` only leg u8 (0-5, the
                leg whose drive is rebooted: allowed only in off/fault)           -> REPLY
                (3 bytes of payload, or 4 for reboot; any other length or a leg > 5 is not a frame)
   0x03 CONFIG  seq u16, addr 6 x u8, sign 6 x i8, turns 6 x i16, current 6 x u16 mA [, ref mask u8, q_ref 6 x f32]   -> REPLY

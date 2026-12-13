@@ -252,7 +252,7 @@ static int parse(const uint8_t *b, size_t n, fw_down *m) { /* b: type + payload 
     if (b[0] == WT_TARGET && len == 8 + 4 * FW_N) {
         memcpy(&m->tag_us, p, 8);
         memcpy(m->q, p + 8, 4 * FW_N);
-    } else if (b[0] == WT_POWER && len >= 3 && p[2] >= 1 && p[2] <= 5 &&
+    } else if (b[0] == WT_POWER && len >= 3 && p[2] >= 1 && p[2] <= FW_POWER_INJECT + 1 &&
                len == (p[2] == FW_POWER_REBOOT + 1 ? 4u : 3u) && (p[2] != FW_POWER_REBOOT + 1 || p[3] < FW_N)) {
         /* 3 bytes of payload, or 4 for reboot (the leg, 0-5): any other length, or a leg > 5, is not a frame */
         memcpy(&m->seq, p, 2);

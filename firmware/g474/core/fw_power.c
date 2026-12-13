@@ -7,14 +7,14 @@
  *   fault    something failed: the running drives hold where they were (the heartbeat; after an E-stop no
  *            F5 at all: the F7 stands), the host ignored
  *   clearing 0x3D sent to the tripped drives; stopped once they re-enable and are resynced, else fault again
- * Commands (fw_power): enable, release, stop, clear; a refusal says why in f->err (the Python's ValueError). */
+ * Commands (fw_power): enable, release, stop, clear, inject (a fault with no cause, from on at rest: to rehearse the way out); a refusal says why in f->err (the Python's ValueError). */
 #include <stdio.h>
 #include <string.h>
 
 #include "fw_core.h"
 
 static const char *const STATE[] = {"booting", "off", "enabling", "on", "stopped", "fault", "clearing"};
-static const char *const ACTION[] = {"enable", "release", "stop", "clear", "reboot"};
+static const char *const ACTION[] = {"enable", "release", "stop", "clear", "reboot", "inject"};
 
 static bool at_rest(fw_t *f, const char *action) {
     unsigned stale = fw_stale_legs(f);
@@ -162,6 +162,19 @@ static bool power_clear(fw_t *f, double now, fw_state s, unsigned tripped) {
     return true;
 }
 
+/* POWER inject (#953): a fault with nothing wrong, taken through the one owner (fw_fail) like any other, so that the way out of a fault (Enable resumes where the plate stands,
+ * the drives never released) can be tried on the board without breaking anything. Only from on and only at rest (the same reads as an Enable's): the plate is held where it
+ * is measured, which is where it already stands. */
+static bool power_inject(fw_t *f, fw_state s) {
+    if (s != FW_ON) {
+        snprintf(f->err, sizeof f->err, "inject: not while %s", STATE[s]);
+        return false;
+    }
+    if (!at_rest(f, "inject")) return false;
+    fw_fail(f, "injected: a test fault (power inject): the drives hold where they stand; power enable resumes", false);
+    return true;
+}
+
 bool fw_power(fw_t *f, double now, int action) {
     fw_state s = f->state;
     unsigned tripped = fw_legs_where(f, 0);
@@ -175,6 +188,7 @@ bool fw_power(fw_t *f, double now, int action) {
         return power_enable(f, now, s, tripped);
     }
     if (action == FW_POWER_RELEASE && release_from(s)) return power_release(f, now, s);
+    if (action == FW_POWER_INJECT) return power_inject(f, s);
     if (action == FW_POWER_STOP && stop_from(f, s)) return power_stop(f, s);
     if (action == FW_POWER_CLEAR && tripped && clear_from(s)) return power_clear(f, now, s, tripped);
     if (action == FW_POWER_CLEAR && clear_from(s)) {

@@ -98,6 +98,14 @@ _ROWS: tuple[Verb, ...] = (
     ),
     _power("stop", lease="free", urgent=True, stop_now=True, stop=True, paused_ok=True, summary="brake and hold (every page's, never refused here)"),
     _power("clear", summary="clear stall trips"),
+    Verb(  # an agent's way to rehearse the recovery (#953): no widget, the Power card does not draw it
+        "power",
+        "inject",
+        rigs=BOTH,
+        drives=True,
+        cli="power inject",
+        summary="a fault with nothing wrong (`injected`), taken only while the drives are on and the platform is at rest: the drives stay enabled at the measured pose, nothing is released, and `power enable` resumes. To rehearse the way out of a fault",
+    ),
     Verb(
         "power",
         "recover",
