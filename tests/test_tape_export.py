@@ -343,3 +343,15 @@ def test_the_score_is_over_the_scripts_own_stretch_not_the_way_home_before_it(tm
     inside = [x for x in doc["t"] if 2.5 <= x <= 3.5]
     assert 150 < len(inside) < len(doc["t"]) / 2  # (the window is a part of the run: 1 s of 5 s)
     assert m["tracking"]["samples"] == len(inside) and m["tracking"]["secs"] == 1.0 and res["tracking"] == m["tracking"]
+
+
+def test_a_recording_does_not_take_a_name_an_older_gzip_recording_holds(tmp_path, monkeypatch):
+    from host.served import realrecord
+
+    monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path))
+    (tmp_path / "tapes").mkdir()
+    old = tmp_path / "tapes" / "held1.tape.jsonl.gz"
+    old.write_bytes(b"x")
+    with pytest.raises(FileExistsError):
+        realrecord.make(served_run(10), None, "held1", "synthetic", {"machine": "real:/dev/x"}, str(tmp_path / "runs"))
+    assert old.read_bytes() == b"x" and not (tmp_path / "tapes" / "held1.tape.mcap").exists()
