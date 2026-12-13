@@ -1087,7 +1087,7 @@
     "lease": "lease",
     "urgent": false,
     "widget": "cal-current",
-    "cli": "cal current MA",
+    "cli": "cal current MA [--trial|--no-trial] [--end|--no-end]",
     "drives": true,
     "pausedOk": false,
     "stopNow": false,
