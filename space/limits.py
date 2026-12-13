@@ -25,6 +25,7 @@ from pathlib import Path
 
 import numpy as np
 
+from core.rig import zero_placement_of
 from source.jitcache import fresh
 
 from . import terms
@@ -74,7 +75,7 @@ def partner_signature(rig: dict, catalog: dict, assets: Path | None = None) -> s
         for e in catalog["parts"]
         if e.get("collide") is not False
     ]
-    p = rig["platform"]
+    p, home = rig["platform"], zero_placement_of(rig)
     return fnv(
         stringify(
             [
@@ -82,7 +83,7 @@ def partner_signature(rig: dict, catalog: dict, assets: Path | None = None) -> s
                 p["ids"],
                 _fixed(p["center"]),
                 *slacked(assets),
-                _fixed([*np.ravel(p["home"]["R"]), *p["home"]["t"]]),
+                _fixed([*np.ravel(home["R"]), *home["t"]]),
                 [_fixed([*np.ravel(g["mount"]["R"]), *g["mount"]["t"]]) for g in rig["legs"]],
                 shapes,
             ]
