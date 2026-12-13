@@ -43,6 +43,7 @@ from hwc.serve.app import HUB, Config, make_app as hwc_app
 from .camera import camproxy
 from host.served import playframe
 from host.tools import deployinfo, hubs, inspect, latencyinfo, monitorfeed, routetable, runsinfo
+from host.routines import predict
 from host.session import leasing, machsel, simulate
 from host.rules import place, robotjson
 from host.contract import verbs
@@ -102,10 +103,10 @@ Handlers = dict[tuple[str, str], Handler]  # (path, method) -> the handler a mou
 
 
 def _simulate(c: MountCtx) -> Handlers:
-    simulate.add_routes(c.app)  # the simulator's state (its child process, host/session/simulate.py)
+    simulate.add_routes(c.app, simulate.Simulator(runs=predict.RUNS))  # the simulator's state (its child process, host/session/simulate.py)
     return {
         ("/api/simulate", "GET"): inspect.handler("simulate", lambda a, _body: a[simulate.SIMULATOR].scenarios()),
-        ("/api/simulate", "POST"): inspect.handler("simulate", lambda a, body: a[simulate.SIMULATOR].run(body.get("scenario"))),
+        ("/api/simulate", "POST"): inspect.handler("simulate", lambda a, body: predict.post(a[simulate.SIMULATOR], body)),
     }
 
 

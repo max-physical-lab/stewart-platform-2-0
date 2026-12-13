@@ -7,6 +7,7 @@ A generator is a module with
   SCHEMA    the parameters (host/routines/schema.py Param): kinds num, int, enum, vec6 and table, with units and limits
   build(p)  the Script of the validated parameters `p` (a ValueError for a combination the schema alone cannot judge); it starts at rest at
             home (the first row of a routine is zero)
+  segments(p)  optional: (start, end) s of each part of the path its parameters name (a pose's move and dwell), for the predicted error of each
   f_max(p)  the fastest frequency in Hz the path contains (the spacing of its rows follows from it), or None for a path of moves
 
 To add one: write that module and add it to GENERATORS below. Nothing else changes: the verb, the page's form (built from SCHEMA), the catalogue and

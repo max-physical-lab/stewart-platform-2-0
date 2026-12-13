@@ -1,0 +1,70 @@
+"""What a routine's tracking error will be: its table on the simulated machine (host/session/simulate.py OnMachine: the plant, the G474's C
+firmware, the USB and the host) scored as a recorded run is (host/base/tracking.score: the plate's pose from the encoders' reads against the
+setpoint), whole and segment by segment. One twin, one score: nothing here models the lag.
+
+  POST /api/simulate {predict: {gen, params}}   -> predict() in the simulator's child process (RUNS)"""
+
+from __future__ import annotations
+
+import numpy as np
+
+from host.base import tracking
+from host.base.refused import Refused
+from host.routines import generators
+from host.session import simulate
+
+RUNS = "host.routines.predict:Runs"  # the simulator's child, when it predicts too (host/server.py hands it to the mount)
+
+
+class Runs(simulate.Runs):
+    def predict(self, call, gen: str, params: dict) -> dict:
+        return predict(gen, params, self.spaces)
+
+
+def post(simulator: simulate.Simulator, body: dict) -> dict:
+    """/api/simulate's POST: a scenario's run, or `predict`: {gen, params}."""
+    if "predict" not in body:
+        return simulator.run(body.get("scenario"))
+    asked = body["predict"]
+    gen, params = (asked.get("gen"), asked.get("params")) if isinstance(asked, dict) else (None, None)
+    if not isinstance(gen, str) or not isinstance(params, dict):
+        raise Refused(f"predict {asked!r}: want {{gen: a generator's name, params: an object}}")
+    return simulator.ask("predict", gen, params)
+
+
+def predict(gen: str, params: dict, spaces: dict | None = None) -> dict:
+    """{track_mm: {max, rms, at_s}, track_deg: {max, rms}, segments: [{n, s: [start, end], track_mm_max, track_deg_max}], duration_s, k}: s from
+    the script's start, `k` the slow-down of the speed cap. `segments`: the generator's (generators.segments), else the whole path."""
+    from host.routines.compile import compile_routine  # lazy: scipy
+    from host.session.host import Host  # lazy: numba
+    from host.session.hostframe import block  # lazy: numba
+
+    try:
+        made = compile_routine(gen, params)
+    except ValueError as e:
+        raise Refused(str(e)) from None
+    # (one name: the same parameters give the same prediction)
+    on = simulate.OnMachine("predict", made.routine.script(f"routine {gen}"), spaces)
+    sim = on.sim
+    encoders = Host(sim.plant.rig)  # the FK of the reads: the plate's pose as a recorded run has it
+    t, setpoint, pose = [], [], []
+    for elapsed in on.steps():
+        if elapsed >= 0:
+            h = block(sim.host, sim.machine.status(), sim.machine.hold_enable)
+            t.append(elapsed)
+            setpoint.append(np.array(h["setpoint"], float))
+            pose.append(encoders.fk(np.array(h["q"], float)))
+
+    def score(start: float, end: float) -> dict:
+        return tracking.score(t, pose, setpoint, start=start, end=end)
+
+    whole = score(0.0, on.T)
+    own = generators.GENERATORS[gen]
+    spans = own.segments(made.recipe["params"]) if hasattr(own, "segments") else [(0.0, on.T / on.k)]
+    segments = []
+    for n, (a, b) in enumerate(spans, 1):
+        got = score(a * on.k, b * on.k)
+        if "track_mm" in got:  # (a segment shorter than two samples has no score)
+            most = {"track_mm_max": got["track_mm"]["max"], "track_deg_max": got["track_deg"]["max"]}
+            segments.append({"n": n, "s": [round(a * on.k, 3), round(b * on.k, 3)], **most})
+    return {"duration_s": round(on.T, 3), "k": on.k, "track_mm": whole["track_mm"], "track_deg": whole["track_deg"], "segments": segments}

@@ -6,7 +6,7 @@ from typing import Any, cast
 import pytest
 
 from host.base.refused import Refused
-from host.client import asks, reasons, trials
+from host.client import asks, prediction, reasons, trials
 from host.client.api import Client
 
 
@@ -26,11 +26,20 @@ def test_a_compiled_routines_plot_data_is_said_as_its_size_not_sent_to_an_agent(
     assert other["routines"] == [{"name": "a"}]  # (a row's preview is the pages' drawing: `routines get NAME` keeps it, #792)
 
 
-def test_a_compile_answers_the_id_and_the_verdict_and_names_what_it_left_out():
+def test_a_compile_answers_the_id_and_the_verdict_and_names_what_it_left_out(monkeypatch):
+    asked: list = []
+    monkeypatch.setattr(prediction, "predicted", lambda url, gen, params, tol, wait: asked.append((url, gen, params, tol)) or {"holds": True})
     answer = {"id": "c1", "duration": 6.0, "peak": [1.0], "check": {"bad": None}, "conditions": "sim", "preview": [[0]] * 601, "recipe": {}}
-    got = _ask({"type": "routines", "action": "compile"}, answer)
+    c = cast(Client, SimpleNamespace(ask=lambda m, wait: answer, url="http://hub"))
+    msg = {"type": "routines", "action": "compile", "gen": "waypoints", "params": {"points": []}}
+    got = asks.ask(c, msg, 1.0, {"tol": 0.7})
     assert isinstance(got, dict) and {k: got[k] for k in ("id", "check")} == {"id": "c1", "check": {"bad": None}}
     assert got["omitted"] == ["preview", "recipe"] and "preview" not in got and "routines save" in got["note"]
+    assert got["predicted"] == {"holds": True} and asked == [("http://hub", "waypoints", {"points": []}, 0.7)]
+    answer["duration"] = prediction.AUTO_S + 1  # (a long one costs about its length to predict: only when a tolerance is asked about)
+    assert "--tol" in cast(dict, asks.ask(c, msg, 1.0))["predicted"]["why"] and len(asked) == 1
+    answer["check"] = {"bad": [1.0, [0] * 6]}  # (a routine that may not run has nothing to predict)
+    assert "predicted" not in cast(dict, asks.ask(c, msg, 1.0)) and len(asked) == 1
 
 
 def test_saving_a_routine_that_is_saved_already_answers_its_name():

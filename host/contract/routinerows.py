@@ -18,10 +18,13 @@ ROWS: tuple[Verb, ...] = (
         paused_ok=True,
         data=True,  # a plan drives nothing: it is asked at each pause in editing, paused or not
         args=args("gen:str@ params:json req?:int"),
-        client_opts=(ClientOpt("full", "flag", "print the preview, recipe and stamp too (the command line leaves them out)"),),
-        cli="routines compile GEN --params JSON|FILE|k=v [--req N] [--full]",  # GEN: brown | excite | sweep | wave | waypoints (host/routines/generators/__init__.py; tests/test_routine_generators.py keeps this list)
+        client_opts=(
+            ClientOpt("full", "flag", "print the preview, recipe and stamp too (the command line leaves them out)"),
+            ClientOpt("tol", "num", "the worst tracking error wanted: `predicted.holds` says whether it is predicted to hold", "MM"),
+        ),
+        cli="routines compile GEN --params JSON|FILE|k=v [--req N] [--full] [--tol MM]",  # GEN: brown | excite | sweep | wave | waypoints (host/routines/generators/__init__.py; tests/test_routine_generators.py keeps this list)
         summary="compile a generator's parameters (an object: --params as JSON in place, a FILE holding it, or k=v pairs for its numbers and names; `{}` takes the defaults; `compile --help` lists every generator's parameters and defaults) to a routine and walk it once about home (the motion space, the crank's speed and acceleration) and stamp it with this machine's conditions: a compiled routine, with its own id (the table and the stamp; a recompile for another setup is another routine, never an edit); answered later, "
-        "to the asking page: {type: routines, action: compiled|superseded|interrupted, id, req, ok, data|error} (progress words come before, without id/ok). Not run, not saved. A newer compile of the "
+        "to the asking page: {type: routines, action: compiled|superseded|interrupted, id, req, ok, data|error} (progress words come before, without id/ok). Not run, not saved. On a simulated hub the command line adds `predicted`: the tracking error of a run of it, whole and per segment (a waypoint's move and dwell), from the simulated machine, so a speed can be picked without running (`--tol MM`: whether it holds; a long routine is predicted only with it; the real machine's hub runs no simulation: ask with --hub sim). A newer compile of the "
         "same page replaces one under way (the older is answered superseded). GEN is one of brown, excite, sweep, wave, waypoints (a wrong name is refused with the list)",
     ),
     Verb(

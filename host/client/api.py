@@ -65,6 +65,7 @@ def scored(rows: list, target, t_cmd: float, planned_s: float | None) -> dict:
 class Client:
     def __init__(self, url: str | None = None, timeout: float = 30.0, who: str | None = None):
         url = url or paths.url("dev")  # (None: the dev hub, deploy/ops.json; a default here would read the table at import)
+        self.url = url  # (the hub's address as asked: its HTTP routes are beside the socket)
         self._state(who)
         self._loop = asyncio.new_event_loop()
         self._thread = threading.Thread(target=self._loop.run_forever, name="hwc-client", daemon=True)

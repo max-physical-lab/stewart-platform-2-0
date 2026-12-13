@@ -11,6 +11,7 @@ from ..contract.verbs import rig_of_hello
 from .api import Client
 from .digest import ball_motion, busy, way_out
 from .envelope import Fail
+from .prediction import of_compile
 from .reasons import counts_line, saved_as, stale_reads
 
 COMPILE_WAIT_S = 250.0  # s a `routines compile` may go without a word from the host (its walk's progress stirs the wait, Client.wait_until); the host answers one whose worker is silent COMPILE_S = CERTIFY_S = 120 s (host/served/realroutines.py), and that answer is the reason a compile fails
@@ -170,7 +171,11 @@ def ask(c: Client, msg: dict, timeout: float, opts: dict | None = None) -> objec
         if label != "routines save":
             raise
         return _existing(c, msg, str(e), timeout)
-    return _shown(label, got, opts)
+    shown = _shown(label, got, opts)
+    if label == "routines compile" and isinstance(got, dict) and isinstance(shown, dict):
+        if (predicted := of_compile(c, msg, got, opts.get("tol"), wait)) is not None:
+            return {**shown, "predicted": predicted}
+    return shown
 
 
 RUN_NOTE = (
