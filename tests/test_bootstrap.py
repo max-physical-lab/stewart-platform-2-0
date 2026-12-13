@@ -29,7 +29,7 @@ def test_the_steps_run_in_order_and_fail_closed():
     assert "uv sync --frozen || {" in text and "npm ci --no-audit --no-fund || {" in text
 
 
-def test_a_judge_that_crashes_stops_the_bootstrap_before_anything_is_fetched_or_built(tmp_path):
+def test_a_judge_that_crashes_stops_the_bootstrap_before_anything_is_fetched_or_built(tmp_path: Path):
     """#827: exit 2 from source.assetsfresh is a crash, not a stale product: its traceback is shown, nothing is pulled or built."""
     (tmp_path / "tools").mkdir()
     shutil.copy(ROOT / "tools" / "bootstrap.sh", tmp_path / "tools")
