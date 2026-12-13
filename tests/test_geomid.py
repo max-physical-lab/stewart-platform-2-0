@@ -214,6 +214,16 @@ def test_verdict_is_a_region_within_the_ball_and_each_backlash_seen():
     assert not GF.verdict({**card, "lash_seen": [5, 5, 1, 5, 5, 5]}, lash, reg)[0]  # leg 2's backlash never seen from its other side
 
 
+def test_a_fit_stopped_on_the_evaluation_cap_is_not_accepted():
+    """#903: rev 2009 was written from a fit that hit max_nfev (status 0). Every other gate passing, the cap still refuses it."""
+    card, lash = {"n": 5, "tip_mm": [0.3, 2.0, 3.0], "lash_seen": [5] * 6}, np.ones(6)
+    reg = {"rho": 0.5, "cards": {"0.5": {"n": 6, "tip_mm": [0.2, 1.0, 1.2]}}}
+    assert GF.verdict(card, lash, reg, status=2) == (True, [])  # (a tolerance stop: the verdict stands)
+    assert GF.verdict(card, lash, reg) == (True, [])  # (no status given: as before)
+    ok, why = GF.verdict(card, lash, reg, status=0)
+    assert not ok and why[0].startswith("not converged")
+
+
 def test_a_move_refused_for_the_moment_is_asked_again(monkeypatch):
     from host.client.api import Refused
 

@@ -253,7 +253,7 @@ def lash_seen(ik0, poses) -> tuple[list[int], int]:
     return n.tolist(), untold
 
 
-def verdict(card: dict, lash_deg, reg: dict, gaps: list | None = None) -> tuple[bool, list[str]]:
+def verdict(card: dict, lash_deg, reg: dict, gaps: list | None = None, status: int | None = None) -> tuple[bool, list[str]]:
     """(accepted, why not): a region (`region`) where the held-out crank tip's p95 is within the error ball (space/error.py ERR e), each
     backlash within [0, LASH_MAX] (a dead band's width) and seen from both sides (card lash_seen, LASH_SEEN_MIN). A bound holds only for a finite value at or under
     it (NaN: a leg that does not reach, is not accepted)."""
@@ -283,6 +283,8 @@ def verdict(card: dict, lash_deg, reg: dict, gaps: list | None = None) -> tuple[
         for g in gaps or []
         if not abs(g["fit"] - g["ruler"]) <= GAP_TOL
     ]
+    if status == 0:  # (scipy: the evaluation cap, not a tolerance; the fit stopped where it was, so its verdict is not one)
+        why.insert(0, "not converged: the optimizer stopped on the evaluation cap (status 0); raise max_nfev until it stops on a tolerance")
     return not why, why
 
 
@@ -370,7 +372,7 @@ def fit(
     dev, lash_deg = deviations(legs), np.degrees(f.values[ID.MECH]["lash"])
     card["lash_deg"], card["zero_deg"] = lash_deg.round(3).tolist(), dev["zero_deg"]
     card["lash_seen"], card["load_untold"] = lash_seen(prob.ik0, f.poses[: len(tr)])  # (the train stills', not the rulers')
-    ok, why = verdict(card, lash_deg, reg, gaps)
+    ok, why = verdict(card, lash_deg, reg, gaps, status=f.status)
     cad = cad_dev(prob.ik0, prob.ik(f.values), f.poses[: len(tr)])
     return {
         "prob": prob,
