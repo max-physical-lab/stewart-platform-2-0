@@ -105,9 +105,9 @@ static void follow_widen(fw_leg *l, double r) { /* the window takes in this read
 
 static void follow_fault(fw_t *f, int i, double t, double k) {
     fw_leg *l = &f->leg[i];
-    char s[96];
-    snprintf(s, sizeof s, "leg %d: drive does not follow F5 (reads within %.2f deg for %.0f ms, target moved %.2f deg)", i,
-             (l->fz_rhi - l->fz_rlo) / k, (t - l->fz_t) * 1e3, (l->fz_hi - l->fz_lo) / k);
+    char s[144];
+    snprintf(s, sizeof s, "leg %d: drive does not follow F5 (reads within %.2f deg for %.0f ms, target moved %.2f deg, the last %ld replies carried the same bytes)", i,
+             (l->fz_rhi - l->fz_rlo) / k, (t - l->fz_t) * 1e3, (l->fz_hi - l->fz_lo) / k, (long)l->same);
     l->fz_t = l->fz_c = NAN;
     l->diag = 1;
     fw_fail(f, s, false, true); /* (held at the commands: a read that froze is not where the leg is, so the stale read is no hold point) */
@@ -234,6 +234,17 @@ static double rx_start(const fw_t *f, int leg, const uint8_t *d, uint8_t dlc, do
     return t_end - fw_bits_secs(fw_can_bits(f->addr[leg], dlc, d));
 }
 
+/* the drive's payload bytes against the last reply's: a drive that answers the same 0x31 for 0.5 s (12-13, #341: the cache stood while the drive's own 0x35/0x39 said it had arrived) counts up here, a parse that drops bytes does not */
+static void note_repeat(fw_leg *l, int kind, const uint8_t *d, uint8_t dlc) {
+    if (kind != RQ_POS || dlc != 8) return;
+    if (memcmp(l->raw_p, d + 1, sizeof l->raw_p) == 0) {
+        l->same++;
+        return;
+    }
+    l->same = 0;
+    memcpy(l->raw_p, d + 1, sizeof l->raw_p);
+}
+
 /* a frame from drive `leg` in at t_end (its last bit): the answer to the request out, a late one's
  * (its tick only), or a reply to F3, 0x92, F7, 0x3D that nothing waits for (servo42d-model §1) */
 void fw_can_rx(fw_t *f, double now, int leg, const uint8_t *d, uint8_t dlc, double t_end) {
@@ -261,6 +272,7 @@ void fw_can_rx(fw_t *f, double now, int leg, const uint8_t *d, uint8_t dlc, doub
     l->asked = NAN;
     l->misses = 0;
     if (l->req_ep != l->epoch) return; /* asked before a 0x92 or 0x3D: its reading means another coordinate */
+    note_repeat(l, kind, d, dlc);
     if (kind == RQ_POS) fw_got_pos(f, leg, rad_of(r.val), t_end);
     else if (kind == RQ_EN) fw_got_en(f, leg, r.val != 0);
     else if (kind == RQ_TRIP) fw_got_trip(f, leg, r.val != 0);

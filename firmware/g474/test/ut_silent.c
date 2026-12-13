@@ -5,6 +5,7 @@
  *  - Enable is refused while a leg's position read is old (the zero and the slew base come from it), with the reason and no
  *    frame sent; Release/Enable at rest is not judged on a stale speed. */
 #include <string.h>
+#include <stdlib.h>
 
 #include "ut.h"
 #include "ut_drive.h"
@@ -130,6 +131,8 @@ static void a_drive_that_stops_following_f5_is_a_fault(void) {
     sweep(0.3, 0.6, 1.0, &k);
     CHECK(w.f.state == FW_FAULT && strstr(w.f.fault, "leg 2: drive does not follow F5") != NULL);
     CHECK(w.now - t_hang < 0.6); /* found within the window (0.3 s) and the 2 deg of travel, not after the sweep */
+    const char *same = strstr(w.f.fault, "the last ");
+    CHECK(same != NULL && strstr(same, " replies carried the same bytes") != NULL && atol(same + 9) >= 10); /* a frozen drive repeats its payload: the fault says how often (#341) */
 }
 
 static void a_drive_that_hangs_under_a_slow_small_move_is_a_fault(void) { /* 1 deg in 3 s, under the old 2 deg span */
