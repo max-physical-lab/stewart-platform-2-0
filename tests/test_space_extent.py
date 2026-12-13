@@ -132,3 +132,29 @@ def test_a_kinematic_climb_on_the_machine_restores_its_branch():
     Q = sp.platform()  # the path walks again to the same pose, the same cranks
     f = run(follow(sp, Q, out["path"], meshes=False))
     assert f["reached"] == len(out["path"]) - 1 and np.allclose(Q.last_q(), P.last_q(), atol=1e-6)
+
+
+def apart(sp, fresh):
+    """A `do` as space/pipeline.py's: each call on a platform of its own, here last first, so no call can lean on an earlier one."""
+
+    def do(fn, state, calls, **kw):
+        out = []
+        for args in reversed(calls):
+            P = fresh()
+            P.restore(state)
+            out.append((run(fn(sp, P, *args, **kw)), P.save()))
+        yield
+        return out[::-1]
+
+    return do
+
+
+def test_a_climb_whose_slides_run_apart_is_the_same_climb():
+    toy = ToySpace()
+    scene = load_scene()
+    machine = Space(scene.rig, None, Limits(json.loads((ASSETS / "joint_limits.json").read_text()), scene.rig, scene.catalog))
+    for sp, fresh, obj, kw in ((toy, ToyP, AxisObjective(0, 1), {}), (machine, machine.platform, CrankObjective(2, -1), {"meshes": False})):
+        serial = run(climb(sp, fresh(), obj, **kw))
+        split = run(climb(sp, fresh(), obj, do=apart(sp, fresh), **kw))
+        assert split["value"] == serial["value"] and split["stop"] == serial["stop"]
+        assert len(split["path"]) == len(serial["path"]) and np.array_equal(split["path"], serial["path"])

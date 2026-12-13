@@ -37,6 +37,7 @@ import itertools
 import json
 import os
 import time
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import numpy as np
@@ -47,7 +48,7 @@ from .cleartables import require
 from .collide import CLEAR, Collider
 from .error import ERR
 from .explore import explore, path_to
-from .extent import AxisObjective, CrankObjective, climb, follow
+from .extent import AxisObjective, CrankObjective, climb, follow, here
 from .home import best, tilt
 from .jsjson import fixed, pretty
 from .stops import stop_text
@@ -71,8 +72,35 @@ def _init():
     _space = Space(scene.rig, Collider(scene), limits, err=ERR)
 
 
-def _extreme(kind: str, index: int, sign: int, seed=None) -> dict:
-    return extreme(_space, kind, index, sign, seed)
+def _job(fn, state, args, kw):
+    """One call of an extreme's climb in a worker (space/extent.py `here`'s contract) -> (its value, the state it left, its seconds)."""
+    assert _space is not None
+    t = time.perf_counter()
+    P = _space.platform()
+    P.restore(state)
+    out = run(fn(_space, P, *args, **kw))
+    return out, P.save(), time.perf_counter() - t
+
+
+def _spread(pool, busy: list):
+    """space/extent.py's `do` over the pool's workers: the calls run at once, their results come back in the calls' order; their seconds
+    are added to busy."""
+
+    def do(fn, state, calls, **kw):
+        futs = [pool.submit(_job, fn, state, args, kw) for args in calls]
+        yield  # a `do` is a generator
+        done = [f.result() for f in futs]
+        busy.append(sum(s for _, _, s in done))
+        return [(out, end) for out, end, _ in done]
+
+    return do
+
+
+def _walked(do, P, state, path, **walk) -> dict:
+    """follow(path) from `state`, run by `do`; P ends where it did."""
+    [(f, end)] = run(do(follow, state, [(path,)], **walk))
+    P.restore(end)
+    return f
 
 
 def _cut_walk(path, reached: int):
@@ -80,24 +108,23 @@ def _cut_walk(path, reached: int):
     return [list(map(float, q)) for q in path[: reached + 2]] if reached < len(path) - 1 else None
 
 
-def extreme(sp, kind: str, index: int, sign: int, seed=None) -> dict:
+def extreme(sp, kind: str, index: int, sign: int, seed=None, do=None) -> dict:
     """One extreme on space sp (three passes). seed: a path from zero (a symmetric
-    image of another result's) to climb from, not the kinematic climb's."""
+    image of another result's) to climb from, not the kinematic climb's. do: who runs its walks (space/extent.py `here`)."""
     t = time.perf_counter()
     obj = AxisObjective(index, sign) if kind == "axis" else CrankObjective(index, sign)
     P = sp.platform()
-    kin = {"path": [np.asarray(q, float) for q in seed], "value": None, "stop": None} if seed is not None else run(climb(sp, P, obj, meshes=False))
-    P.reset()
-    f = run(follow(sp, P, kin["path"], step=SCAN))
+    do, zero = do or here(sp, P), P.save()
+    kin = {"path": [np.asarray(q, float) for q in seed], "value": None, "stop": None} if seed is not None else run(climb(sp, P, obj, do=do, meshes=False))
+    f = _walked(do, P, zero, kin["path"], step=SCAN)
     path, mesh = [*kin["path"][: f["reached"] + 1], f["pose"]], kin
     if seed is not None or f["reached"] < len(kin["path"]) - 1 or f["stop"]:
         # the meshes cut the kinematic optimum off, or a seed: an image is no optimum of its own
-        mesh = run(climb(sp, P, obj, step=SCAN))
+        mesh = run(climb(sp, P, obj, do=do, step=SCAN))
         path += mesh["path"][1:]
-    P.reset()
-    c, certified = run(follow(sp, P, path)), path  # at the space's certify step
+    c, certified = _walked(do, P, zero, path), path  # at the space's certify step
     if c["stop"] or c["reached"] < len(path) - 1:  # the scan stepped over something: climb on, certified
-        fine = run(climb(sp, P, obj, h0=5))
+        fine = run(climb(sp, P, obj, h0=5, do=do))
         certified = [*path[: c["reached"] + 1], c["pose"], *fine["path"][1:]]
         c = {"stop": fine["stop"] or c["stop"]}
     value = obj.value(P)
@@ -185,20 +212,38 @@ def unchanged(out: Path = ASSETS / "motion_space.json") -> bool:
         return False
 
 
-def _pool(workers: int, extremes: int, explorers: int, t0: float):
-    """The search's pool, and its submit(label, fn, *args), which says when each task lands: the results are read in submission order, so the
-    log stayed empty until the first 22 tasks were all done (55 min with one worker, 12-13)."""
-    pool = procpool.pool(workers, initializer=_init)
+def _led(pool, kin: Space, task: Task, seed) -> dict:
+    """One extreme led from this thread on the kinematic space kin, its walks in the pool's workers; ms: the workers' seconds."""
+    busy: list = []
+    r = extreme(kin, *task, seed, _spread(pool, busy))
+    return {**r, "ms": 1e3 * sum(busy)}
+
+
+def _pool(workers: int, extremes: int, explorers: int, t0: float, kin: Space):
+    """The search's pool -> (submit, lead, close). submit(label, fn, *args): one job in a worker; lead(label, task, seed): one extreme, led by a
+    thread here, its walks spread over the workers (a single climb is the search's longest chain: one worker alone ran it for 27 min).
+    Both say when each lands: the results are read in submission order, so the log stayed empty until the first 22 tasks were all done
+    (55 min with one worker, 12-13). close(failed): a failure does not wait for, or start, what is queued."""
+    pool, threads = procpool.pool(workers, initializer=_init), ThreadPoolExecutor(extremes)
     done, sent = itertools.count(1), []
 
-    def submit(label: str, fn, *args):
-        fut = pool.submit(fn, *args)
+    def told(label: str, fut):
         sent.append(label)
         fut.add_done_callback(lambda f: f.cancelled() or print(f"  [{next(done)}/{len(sent)}] {label} done at {time.perf_counter() - t0:.0f} s", flush=True))
         return fut
 
+    def submit(label: str, fn, *args):
+        return told(label, pool.submit(fn, *args))
+
+    def lead(label: str, task: Task, seed=None):
+        return told(label, threads.submit(_led, pool, kin, task, seed))
+
+    def close(failed: bool = False):
+        for p in (pool, threads):
+            p.shutdown(wait=not failed, cancel_futures=failed)
+
     print(f"motion space: {workers} workers, {extremes} extreme searches, {explorers} explorers, then the home bases", flush=True)
-    return pool, submit
+    return submit, lead, close
 
 
 def motion_space(
@@ -229,9 +274,9 @@ def motion_space(
     tasks: list[Task] = [(kind, i, s) for kind, n in (("axis", 6), ("crank", len(scene.rig["legs"]))) for i in range(n) for s in (-1, 1)]
     tasks.sort(key=lambda t: t[:2] != ("axis", 5))  # yaw is the long pole: first, so it overlaps the others
     G = symmetries(scene.rig)
-    pool, submit = _pool(workers, len(tasks), budget["explorers"], t0)
+    submit, lead, close = _pool(workers, len(tasks), budget["explorers"], t0, Space(scene.rig))
     try:
-        ext = {task: submit(_label(*task), _extreme, *task) for task in tasks}
+        ext = {task: lead(_label(*task), task) for task in tasks}
         trees = [submit(f"explorer {i + 1}", _explore, budget["explore_n"], i + 1) for i in range(budget["explorers"])]  # first 6: the assets' own
         coarse = {z: submit(f"home base z0 {z}", _base, z) for z in range(0, 65, 5)}
         bases = []
@@ -267,15 +312,15 @@ def motion_space(
         print(f"explorers: {len(nodes)} best nodes, {sum(t['ms'] for t in trees) / 1000:.0f} s", flush=True)
 
         def seeded(jobs: list[tuple[Task, int]]):
-            futs = [submit(f"seeded {_label(*o)}", _extreme, *o, seed) for o, seed in jobs]
+            futs = [lead(f"seeded {_label(*o)}", o, seed) for o, seed in jobs]
             return [_result(f, f"seeded task {_label(*o)}") for f, (o, _) in zip(futs, jobs, strict=True)]
 
         results = reseed(results, nodes, G, seeded, lambda o: _label(*o))
         bases = sorted(bases + [_result(f, f"home base z0 {z}") for z, f in fine.items()], key=lambda r: r["z0"])
     except BaseException:
-        pool.shutdown(wait=False, cancel_futures=True)  # not minutes of the other tasks first
+        close(failed=True)  # not minutes of the other tasks first
         raise
-    pool.shutdown()
+    close()
     h = best(bases)
     home = {
         "pose": [0, 0, h["z0"], 0, 0, 0],

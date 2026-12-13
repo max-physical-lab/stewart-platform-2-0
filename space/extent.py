@@ -61,36 +61,75 @@ class CrankObjective:
         return out
 
 
-def climb(space, P, obj, h0: float = 10, hmin: float = 0.5, **walk):
+def here(space, P):
+    """The `do` that runs calls one after another on this space and P. A `do` is a generator that runs the generator function `fn` once per
+    entry of `calls`, each as fn(space, P, *args, **kw) from the platform state `state` -> [(its return value, the state it left)] in the
+    calls' order. No call sees another, so space/pipeline.py has one that spreads them over processes; P is left anywhere."""
+
+    def do(fn, state, calls, **kw):
+        out = []
+        for args in calls:
+            P.restore(state)
+            r = yield from fn(space, P, *args, **kw)
+            out.append((r, P.save()))
+        return out
+
+    return do
+
+
+def move(space, P, d, h, **walk):
+    """Walk from P's pose toward d·h units (None: d is zero)."""
+    n = np.linalg.norm(d)
+    if n < 1e-12:
+        return None
+    res = yield from space.walk(P, P.last() + d / n * h * UNIT, **walk)
+    yield
+    return res
+
+
+def push(space, P, obj, h, **walk):
+    """Along the gradient while it improves (step doubling) -> (gained, the last walk's stop, the poses reached)."""
+    gained, last, ends, s = False, None, [], h
+    while s <= 1e3:
+        before, v0 = P.save(), obj.value(P)
+        res = yield from move(space, P, obj.grad(P), s, **walk)
+        if not res or obj.value(P) <= v0 + GAIN * h:
+            P.restore(before)
+            break
+        gained, last = True, res["stop"]
+        ends.append(P.last())
+        if res["stop"]:
+            break  # at the boundary
+        s *= 2
+    return gained, last, ends
+
+
+def slide(space, P, obj, k: int, sign: int, back: bool, h, **walk):
+    """One slide from P's pose: h along pose coordinate k (back: also away from the objective, for a boundary that bulges across the
+    slide and stops a straight one within mm), then push -> (value, stop, the poses reached); None where there is no such slide."""
+    d = np.zeros(6)
+    d[k] = sign
+    if back:
+        g = obj.grad(P)
+        if np.linalg.norm(g) < 1e-12:
+            return None
+        d -= g / np.linalg.norm(g)
+        if np.linalg.norm(d) < 1e-9:  # along the gradient's own axis: no slide
+            return None
+    slid = yield from move(space, P, d, h, **walk)
+    mid = P.last()
+    _, stop, ends = yield from push(space, P, obj, h, **walk)
+    return (obj.value(P), stop or slid["stop"], [mid, *ends]) if slid else None
+
+
+def climb(space, P, obj, h0: float = 10, hmin: float = 0.5, do=None, **walk):
     """Climb `obj` from P's pose -> {value, pose, stop, path} (path: the poses
     walked through, from the start). walk: options for every move (step,
-    meshes). P ends at the optimum."""
+    meshes). do: who runs the first push and each round's slides (`here`). P ends at the optimum."""
+    do = do or here(space, P)
     path, best, stop = [P.last()], obj.value(P), None
-
-    def move(d, h):  # walk from P's pose toward d·h units
-        n = np.linalg.norm(d)
-        if n < 1e-12:
-            return None
-        res = yield from space.walk(P, P.last() + d / n * h * UNIT, **walk)
-        yield
-        return res
-
-    def push(h):  # along the gradient while it improves (step doubling)
-        gained, last, ends, s = False, None, [], h
-        while s <= 1e3:
-            before, v0 = P.save(), obj.value(P)
-            res = yield from move(obj.grad(P), s)
-            if not res or obj.value(P) <= v0 + GAIN * h:
-                P.restore(before)
-                break
-            gained, last = True, res["stop"]
-            ends.append(P.last())
-            if res["stop"]:
-                break  # at the boundary
-            s *= 2
-        return gained, last, ends
-
-    gained, first, ends = yield from push(h0)
+    [((gained, first, ends), state)] = yield from do(push, P.save(), [(obj, h0)], **walk)
+    P.restore(state)
     if gained:
         best, stop = obj.value(P), first
         path += ends
@@ -99,27 +138,16 @@ def climb(space, P, obj, h0: float = 10, hmin: float = 0.5, **walk):
         while True:  # the best of every slide, not the first: a gain at the TOL level must not pick the branch
             start, top = P.save(), None
             for back in (False, True):  # straight along a coordinate; else also backing away from the objective
-                g = obj.grad(P) if back else None
-                if g is not None and (top is not None or np.linalg.norm(g) < 1e-12):
+                if back and top is not None:
                     break
-                for k in range(6):
-                    for sign in (1, -1):
-                        d = np.zeros(6)
-                        d[k] = sign
-                        if g is not None:  # a boundary that bulges across the slide stops a straight one within mm
-                            d -= g / np.linalg.norm(g)
-                            if np.linalg.norm(d) < 1e-9:  # along the gradient's own axis: no slide
-                                continue
-                        slid = yield from move(d, h)
-                        mid = P.last()
-                        _, pstop, pends = yield from push(h)
-                        v = obj.value(P)
-                        if slid and v > best + GAIN * h and (top is None or v > top[0]):
-                            top = (v, P.save(), pstop or slid["stop"], [mid, *pends])
-                        P.restore(start)
+                calls = [(obj, k, sign, back, h) for k in range(6) for sign in (1, -1)]
+                for found, state in (yield from do(slide, start, calls, **walk)):
+                    if found and found[0] > best + GAIN * h and (top is None or found[0] > top[0][0]):
+                        top = (found, state)
+            P.restore(start)
             if top is None:
                 break
-            best, state, stop, ends = top
+            (best, stop, ends), state = top
             P.restore(state)
             path += ends
         h /= 2
