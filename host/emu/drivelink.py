@@ -23,6 +23,8 @@ from __future__ import annotations
 import math
 from enum import Enum
 
+import numpy as np
+
 from .record import Record
 
 Q = 16384 / (2 * math.pi)  # absAxis counts per motor rad
@@ -48,6 +50,13 @@ TAKES: dict[Supply, frozenset[str]] = {
 
 def qz(x: float) -> float:
     return math.floor(x * Q + 0.5) / Q
+
+
+def abs_qz(x):
+    """The single-turn absolute angle as the firmware reads it (0x35, rad in [0, 2π)): x (rad, a float or an array) to the nearest whole count,
+    the count mod 16384. The one quantizer: DriveLink.read_abs and board.homing_turns both use it, so a shaft within half a count of a turn
+    boundary reads the same side in the readback and in the homing turn count (#835)."""
+    return (np.floor(np.asarray(x, float) * Q + 0.5) % 16384) / Q
 
 
 class DriveLink:
@@ -81,7 +90,7 @@ class DriveLink:
         return qz(self._d.read_pos() + self.count_off + self.live_off)
 
     def read_abs(self) -> float:
-        return (math.floor(self._d.read_abs() * Q + 0.5) % 16384) / Q
+        return float(abs_qz(self._d.read_abs()))
 
     def f5(self, t, target, speed_rpm, acc):
         self.log.append((t, self.leg, "f5", target, speed_rpm, acc))
