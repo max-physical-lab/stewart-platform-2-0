@@ -45,17 +45,14 @@ SINK = 6e-5  # m: a resting ball's depth in the plate at contact_w 400 (g/w²)
 
 
 def load(path: Path, cam: Camera, rig: dict, radius_mm: float) -> dict:
-    """{t, xy}: the ball's centre on the plate (mm, NaN unseen) per ball frame; {pt, pose}: the measured pose at 200 Hz."""
+    """{t, xy}: the ball's centre on the plate (mm, NaN unseen) per ball frame; {pt, pose}: the measured pose at 200 Hz, each
+    read taken at its own stamp (a tick's row holds the last one, up to 0.5 s old on the tapes before #755: not the plate's motion)."""
     run, rec = RunLog.read_tape(path)
     trim = np.asarray((rec.end or {}).get("trim") or np.zeros(6), float)
     host, center = Host(rig), np.asarray(rig["platform"]["center"], float)
     pt = run.tick_t[::4]
-    pose, last = [], np.zeros(6)
-    for q in run.read_q[::4] + trim:
-        if np.isfinite(q).all():
-            last = host.fk(q)
-        pose.append(last)
-    pose = savgol_filter(np.array(pose), 9, 3, axis=0)  # the encoders' quantum, 45 ms
+    q = np.column_stack([np.interp(pt, *run.reads(leg)) for leg in range(6)]) + trim
+    pose = savgol_filter(np.array([host.fk(x) for x in q]), 9, 3, axis=0)  # the encoders' quantum, 45 ms
     keep = ball_frames(run, float(tape.run_meta(rec.header)["camera"]["tau_s"]))
     t = np.asarray(run.frame_truth_t, float)[keep]
     at = CubicSpline(pt, pose)(np.clip(t, pt[0], pt[-1]))

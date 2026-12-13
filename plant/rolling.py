@@ -33,6 +33,7 @@ from plant.hit import BODY, DOF, MASS, PDOF, QADR, RIN, RP, TOP
 fresh(__file__)
 
 W = 100.0  # rad/s: the bristle's natural frequency (W·dt ≤ 0.05); the breakaway deflection is f_s·g/((1+k)·W²), tens of µm
+# (W = 10, 2.6 mm of give, fits the open-loop replays better but parked a closed-loop balance 14 mm off target, REAL 0.2 mm: #644)
 V_STICK = 0.010  # m/s: a ball whose spring went slack below this is stuck again
 TOUCH = 1e-4  # m: the ball's bottom this close to the plate's top (or inside it) rests on it
 PQADR = 6  # HB slot: the plate's free joint's qpos address (plant/impact.py)
