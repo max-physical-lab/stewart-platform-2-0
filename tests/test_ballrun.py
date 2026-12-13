@@ -3,7 +3,7 @@
 import numpy as np
 import pytest
 
-from bench.ballrun import _steps, clock_offset, goals_at, outside_force, placed, pooled, pushes, returns, summary
+from bench.ballrun import clock_offset, goal_steps, goals_at, outside_force, placed, pooled, pushes, returns, summary
 
 
 def test_a_push_is_a_rest_then_past_far_then_a_rest_and_the_start_is_none():
@@ -65,7 +65,7 @@ def test_only_an_acceleration_the_plate_could_not_give_is_an_outside_force():
 def test_a_step_starts_at_the_moves_own_time_so_no_frame_of_the_next_target_falls_in_it():
     t = np.arange(600) / 60.0 + 100.0
     marks = [(102.0049, 50.0, 0.0), (106.0161, -50.0, 0.0)]
-    steps = _steps(t, goals_at(t - 0.5, marks), marks, np.empty(0))["each"]
+    steps = goal_steps(t, goals_at(t - 0.5, marks), marks, np.empty(0))["each"]
     assert [s["t_s"] for s in steps] == pytest.approx([m[0] - t[0] for m in marks], abs=1e-9)
     ts, goal = t - t[0], goals_at(t, marks)
     first = (ts >= steps[0]["t_s"]) & (ts < steps[1]["t_s"])

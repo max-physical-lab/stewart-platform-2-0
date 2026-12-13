@@ -90,7 +90,9 @@ def summary(trials: list[dict]) -> dict:
         **step_totals(each),
         "final_mm_p90": round(float(np.percentile(finals, 90)), 1) if finals else None,
         "overshoot_mm_p90": round(float(np.percentile(overs, 90)), 1) if overs else None,
-        "failed": [{"seed": t["seed"], **t["ball"], "settled": f"{t['score']['settled']}/{t['score']['n']}", "lost": t["lost"]} for t in trials if not t["passed"]],
+        "failed": [
+            {"seed": t["seed"], **t["ball"], "settled": f"{t['score']['settled']}/{t['score']['n']}", "lost": t["lost"]} for t in trials if not t["passed"]
+        ],
     }
 
 

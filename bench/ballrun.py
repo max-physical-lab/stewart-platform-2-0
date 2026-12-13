@@ -368,12 +368,12 @@ def analyse(name: str, cam: Camera, center: np.ndarray, radius_mm: float) -> tup
         p["outside"] = bool(((kicks > p["t_s"] - 0.5) & (kicks < p["t_s"] + 0.3)).any())
     if marks:
         doc["returns"] = returns(document.events, float(t[0]), t[ok] - t[0], np.hypot(*xy[ok].T))
-        doc["steps"] = _steps(t, xy, marks, kicks)
+        doc["steps"] = goal_steps(t, xy, marks, kicks)
     _add_stalls(doc, document.events, t)
     return ballplots.Run(file.name.split(".")[0], float(t[0]), ts, r, doc), (t, xy, off, pose, [run.frame_px[i] for i in keep])
 
 
-def _steps(t: np.ndarray, xy: np.ndarray, marks: list[tuple[float, float, float]], kicks: np.ndarray) -> dict[str, Any]:
+def goal_steps(t: np.ndarray, xy: np.ndarray, marks: list[tuple[float, float, float]], kicks: np.ndarray) -> dict[str, Any]:
     """host/base/tracking.py step_score of the run, each step with when (s into it) something outside first pushed the ball."""
     ok = np.isfinite(xy[:, 0])
     steps = tracking.step_score(t[ok], xy[ok], marks)
