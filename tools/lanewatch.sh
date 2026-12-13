@@ -5,11 +5,11 @@
 # are energized when the hub says so: its `energized` key, the one predicate (host/tools/deployinfo.py energized: a stopped crank still holds
 # power, and a tripped drive counts as running). While the
 # legs are energized, or a run is under way, or the daemon does not answer within 1 s (unsafe: it may be stalling), every lane job tree (the processes whose command line holds /tmp/sp2-run-, and their descendants) runs under background QoS
-# (`taskpolicy -b -p`, efficiency cores, throttled I/O), every tick, so a job started meanwhile is caught. Back to normal (`taskpolicy -B -p`)
+# (`taskpolicy -b -p`, efficiency cores, throttled I/O), pass after pass, so a job started meanwhile is caught. Back to normal (`taskpolicy -B -p`)
 # once neither holds. An unreachable daemon is unsafe, and logged once per edge (down, back). Nothing is stopped or held; only QoS changes (except the one-time SIGCONT of --continue-stopped).
 # The down line carries curl's exit and clocks of the read that got no answer (no connect: the path to the address; connected, no first byte:
-# the hub); the back line, how many reads missed. The time between the two lines is not the hub's silence: the demotion pass runs between
-# reads and takes seconds on a loaded Mac (#807).
+# the hub); the back line, how many reads missed. A pass over the lane jobs (demote or release) runs beside the reads, one at a time: it takes
+# 8-13 s on a loaded Mac, and run between reads it left the hub unread that long, which the log showed as the hub's silence (#911).
 #
 #   --restore            once, and exit: every lane job tree back to normal QoS (taskpolicy -B -p), and the demotion marker removed.
 #                        deploy/install.sh --uninstall runs it after the watchdog has stopped, so no job is left throttled with nothing watching.
@@ -78,6 +78,18 @@ unsafe() {
   case "$ph" in done | aborted | failed | stopped) return 1 ;; *) return 0 ;; esac
 }
 
+# demote [status]: one pass, every lane job tree to background QoS; the first of an unsafe stretch names the status that caused it
+demote() {
+  count=0
+  for p in $(tree); do "$tp" -b -p "$p" 2>/dev/null && count=$((count + 1)); done
+  [ $# = 0 ] || log "unsafe: $count lane processes demoted to background QoS (status: ${1:-no answer})" # count first: the 400-char cut eats a long status
+}
+release() {
+  for p in $(tree); do "$tp" -B -p "$p" 2>/dev/null; done
+  rm -f "$dir/lanewatch.demoted"
+  log "safe: lane jobs back to normal QoS"
+}
+
 if [ "${1:-}" = --restore ]; then
   for p in $(tree); do "$tp" -B -p "$p" 2>/dev/null; done
   rm -f "$dir/lanewatch.demoted"
@@ -94,6 +106,7 @@ missed=0 # reads with no answer since the down edge; 0 while the daemon answers
 nl='
 '
 n=0
+pass= # the pass under way (a child of this shell)
 log "status: real hub at $url"
 while :; do
   # curl's clocks of this read, on a line after the body; written when there is no answer too
@@ -109,21 +122,23 @@ while :; do
     log "daemon answering again (reads without an answer: $missed)"
     missed=0
   fi
-  if unsafe "$s"; then
-    count=0
-    for p in $(tree); do "$tp" -b -p "$p" 2>/dev/null && count=$((count + 1)); done  # every tick: a job started meanwhile is caught
-    [ "$low" = 0 ] && log "unsafe: $count lane processes demoted to background QoS (status: ${s:-no answer})"  # count first: the 400-char cut eats a long status
-    low=1
-    : >"$dir/lanewatch.demoted"
-  else
-    if [ "$low" = 1 ]; then
-      for p in $(tree); do "$tp" -B -p "$p" 2>/dev/null; done
+  # a pass starts only when the last one is done, so a release never races a demotion; the read after it decides the next
+  if [ -z "$pass" ] || ! kill -0 "$pass" 2>/dev/null; then
+    if unsafe "$s"; then
+      : >"$dir/lanewatch.demoted" # before the pass: a watcher that dies inside it leaves the marker
+      if [ "$low" = 0 ]; then demote "$s" & else demote & fi
+      pass=$!
+      low=1
+    elif [ "$low" = 1 ]; then
+      release &
+      pass=$!
       low=0
-      rm -f "$dir/lanewatch.demoted"
-      log "safe: lane jobs back to normal QoS"
     fi
   fi
   n=$((n + 1))
-  [ -z "$ticks" ] || [ "$n" -lt "$ticks" ] || exit 0
+  if [ -n "$ticks" ] && [ "$n" -ge "$ticks" ]; then
+    wait
+    exit 0
+  fi
   sleep "$period"
 done

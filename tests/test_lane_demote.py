@@ -28,10 +28,12 @@ OFF = {"state": "off", "drives": ["off"] * 6, "energized": False, "fault": "", "
 class Legs:
     def __init__(self, status: dict | None):
         self.status = status
+        self.reads = 0
         legs = self
 
         class H(BaseHTTPRequestHandler):
             def do_GET(self):
+                legs.reads += 1
                 body = json.dumps(legs.status).encode()
                 self.send_response(200)
                 self.send_header("Content-Type", "application/json")
@@ -239,6 +241,33 @@ def test_a_read_with_no_answer_logs_where_its_second_went_and_the_return_counts_
     connect, first_byte, total = (float(v) for v in clocks.groups())
     assert 0 < connect < 0.9 and first_byte == 0 and total >= 0.9, log
     assert "daemon answering again (reads without an answer: 2)" in log, log
+
+
+def test_the_hub_is_read_while_a_demotion_pass_is_under_way(tmp_path):
+    """#911: a pass over the lane jobs takes 8-13 s on a loaded Mac, and run between reads it left the hub unread that long, so the log showed
+    the pass as the hub's silence. Here taskpolicy holds the first pass until the test lets go; the reads go on meanwhile."""
+    tp = _fake_taskpolicy(tmp_path)
+    hold = tmp_path / "hold"
+    hold.write_text("")
+    tp.write_text(f'#!/bin/sh\necho "$@" >>"$FAKE_TP_LOG"\nwhile [ -e "{hold}" ]; do sleep 0.05; done\n')
+    job, _ = _job(tmp_path)
+    legs = Legs({**OFF, "energized": True})
+    w = subprocess.Popen(["sh", str(WATCH)], env=_env(tmp_path, legs.url, 1000))
+    try:
+        wait_until(lambda: "-b -p " in _calls(tmp_path), 20, "the first pass to reach taskpolicy")
+        at = legs.reads
+        wait_until(lambda: legs.reads >= at + 5, 10, "five more reads while the pass is held")
+        assert _calls(tmp_path).count("-b -p ") == 1, _calls(tmp_path)  # still inside that one pass, and no second one beside it
+        legs.status = OFF
+        hold.unlink()
+        wait_until(lambda: f"-B -p {job.pid}" in _calls(tmp_path), 20, "the job released once off")
+    finally:
+        hold.unlink(missing_ok=True)
+        w.terminate()
+        w.wait(timeout=10)
+        legs.close()
+        job.kill()
+        job.wait()
 
 
 def test_off_legs_leave_the_jobs_alone(tmp_path):
