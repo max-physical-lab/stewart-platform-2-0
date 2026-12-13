@@ -365,11 +365,16 @@ def _builtin(c: Client, ns: argparse.Namespace) -> object:
         while time.monotonic() < end:
             print(json.dumps(digest(c.frame(fresh=True), _home(c))), flush=True)  # (one digest a second: the same keys `status` and every command's state say)
             time.sleep(1.0)
-    elif ns.cmd == "wait" and not c.wait(ns.state, ns.timeout):
-        raise Fail("timeout", f"not {ns.state} within {ns.timeout:g} s of wall clock (state.t runs at the machine's own pace, slower under load)")
-    elif ns.cmd == "wait" and ns.state == "ball_at_rest":
-        return {"ball_at_rest_since_t": c.rest_since}  # (state.t when it came to rest: `wait` returns BALL_REST_HOLD_S later)
+    elif ns.cmd == "wait":
+        return wait_answer(c, ns)
     return None
+
+
+def wait_answer(c: Client, ns: argparse.Namespace) -> object:
+    """`wait STATE`: until the machine is; for the ball's rest, the answer says when (state.t) it came to rest, BALL_REST_HOLD_S before `wait` returned."""
+    if not c.wait(ns.state, ns.timeout):
+        raise Fail("timeout", f"not {ns.state} within {ns.timeout:g} s of wall clock (state.t runs at the machine's own pace, slower under load)")
+    return {"ball_at_rest_since_t": c.rest_since} if ns.state == "ball_at_rest" else None
 
 
 # a list that starts with a minus (`--target -12,12,5,0,-8,10`): argparse takes it for an option (only a lone negative number passes)

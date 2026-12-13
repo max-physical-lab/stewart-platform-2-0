@@ -400,8 +400,8 @@ def test_wait_ball_at_rest_says_when_the_ball_came_to_rest():
             return True
 
     ns = cli.parser().parse_args(["wait", "ball_at_rest"])
-    assert cli._builtin(cast(Any, Stub()), ns) == {"ball_at_rest_since_t": 74.0}
-    assert cli._builtin(cast(Any, Stub()), cli.parser().parse_args(["wait", "on"])) is None
+    assert cli.wait_answer(cast(Any, Stub()), ns) == {"ball_at_rest_since_t": 74.0}
+    assert cli.wait_answer(cast(Any, Stub()), cli.parser().parse_args(["wait", "on"])) is None
 
 
 def test_a_leg_that_was_never_read_is_named_and_the_host_is_not_blamed():
