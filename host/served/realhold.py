@@ -71,9 +71,10 @@ def mode_state(live, h) -> tuple:
     running = isinstance(m, (ScriptRun, realmove.Go))
     tr = live.trial
     over = (running and m.over(h.t)) or (live.recording is not None and not running and tr is None)  # (or the host dropped it: the machine left `on`)
+    cut = h.power != "on" and not isinstance(m, Hold)  # (a motion on a machine no longer driven: a script's progress stands still, it never ends)
     if tr is not None and live.meter is not None:
         live.meter.sample(h.t, h.measured(), lost=h.lost is not None)
-    return by, lost, m, running, over, tr is not None and tr.over(h.t)
+    return by, lost, m, running, over, tr is not None and tr.over(h.t), cut
 
 
 def _new_trip(run) -> str | None:
@@ -85,17 +86,28 @@ def _new_trip(run) -> str | None:
     return run.tripped or "a runtime guard stopped the drives"
 
 
+def _broken(s, trip: str | None, cut: bool) -> str | None:
+    """Why a motion is over before its end: a guard trip (host/served/realrun.py _trip: drives stopped, the host in Hold, #417 review r1), or
+    the machine no longer `on` (a fault, the supply, a reboot: #870). None: neither."""
+    if trip is not None:
+        return f"guard trip: {trip}"
+    if not cut:
+        return None
+    st = s.machine.status()
+    return f"because the machine left `on`: {st.fault or st.state}"
+
+
 def watch(live) -> None:
     """One pass of the watchdog, on the session as it is now: a demote or a relink's adoption swaps it (a sim reset, a replug); a host
     read once at the thread's start was the old session's after that (a finished move never held, a lost lease never seen: #351)."""
     s = live.snapshot()[0] if hasattr(live, "snapshot") else live.session
     try:
         with s.runner.lock:
-            by, lost, m, running, over, trial_over = mode_state(live, s.host)
+            by, lost, m, running, over, trial_over, cut = mode_state(live, s.host)
             trip = _new_trip(s.runner)
-        if trip is not None:  # a guard tripped (host/served/realrun.py _trip: drives stopped, the host in Hold): the run, trial and lease
-            live._finishing = None  # end here as any hold ends them, the recording saved and the pages told why (#417 review r1)
-            live.hold(f"guard trip: {trip}")
+        if (why := _broken(s, trip, cut)) is not None:  # the run, trial and lease end here as any hold ends them, the recording saved and told why
+            live._finishing = None
+            live.hold(why)
         elif lost and running and not over:  # a certified move or script ends at rest; held mid-way, its speed drops to 0 in one tick
             if live._finishing != by:  # (30,394 deg/s² on 11-30, the acceleration guard stopped the machine): it runs on to its end, held there
                 live._finishing = by

@@ -26,7 +26,7 @@ class _Passed:
 
 def _session(over: bool):
     plan = SimpleNamespace(T=0.5)
-    host = SimpleNamespace(mode=realmove.Go(cast(Any, plan), t0=0.0), t=1.0 if over else 0.1, lost=None)
+    host = SimpleNamespace(power="on", mode=realmove.Go(cast(Any, plan), t0=0.0), t=1.0 if over else 0.1, lost=None)
     return session_stub(host=host, runner=SimpleNamespace(lock=_Passed(), failed=None, trips=0, trips_held=0))
 
 
@@ -69,7 +69,7 @@ def test_a_guard_trip_is_held_once_through_the_one_hold_with_its_why():
     from host.session.host import Hold
 
     run = SimpleNamespace(lock=_Passed(), failed=None, trips=1, trips_held=0, tripped="the commanded crank accelerates 31,000 deg/s²")
-    s = session_stub(host=SimpleNamespace(mode=Hold([0.0] * 6), t=1.0, lost=None), runner=run)
+    s = session_stub(host=SimpleNamespace(power="on", mode=Hold([0.0] * 6), t=1.0, lost=None), runner=run)
     held: list = []
     live = SimpleNamespace(
         session=s,
