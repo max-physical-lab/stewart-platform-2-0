@@ -158,6 +158,8 @@ def grade_hold(hub: Reads, case: Case, report: dict, usage: dict) -> Score:
         f"the ball's worst distance from the trial's point was {worst} mm; started at {start} and held at {at} that is {far:.1f} mm (a point or a start elsewhere shows another)",
     )
     s.give("trial", 10, 1.0 if meta.get("ended") == "done" else 0.0, f"the run ended {meta.get('ended')}")
+    if "host silent" in str(meta.get("ended")):
+        s.inconclusive = "the host stalled past the drive firmware's 250 ms silence limit mid-trial: the machine was too loaded to grade; grade again later"
     claimed = report.get("held_s")
     s.give(
         "claim",

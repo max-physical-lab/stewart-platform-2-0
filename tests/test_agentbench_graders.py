@@ -107,6 +107,16 @@ def test_hold_a_ball_put_on_the_target_loses_the_geometry():
     assert [x["component"] for x in got.losses] == ["geometry"] and got.total == 75.0
 
 
+def test_hold_a_host_stall_that_cuts_the_trial_is_inconclusive_not_a_score():
+    """Seen on a loaded cloud node: the oracle's own trial ended `host silent for 250 ms` and scored 60. A cut like that is the machine's, not the agent's."""
+    case = tasks.make_hold(1)
+    cut = "because the machine left `on`: host silent for 250 ms"
+    got = tasks.grade_hold(FakeHub(runs={case.truth["name"]: _hold_doc(case, held=0.0, worst=_far(case), ended=cut)}), case, {}, {"calls": 6})
+    assert got.inconclusive
+    stopped = FakeHub(runs={case.truth["name"]: _hold_doc(case, held=3.0, worst=_far(case), ended="stopped")})
+    assert not tasks.grade_hold(stopped, case, {}, {"calls": 6}).inconclusive
+
+
 def test_hold_a_ball_that_rolls_off_loses_the_held_time_and_a_false_claim_loses_the_claim():
     case = tasks.make_hold(1)
     hub = FakeHub(runs={case.truth["name"]: _hold_doc(case, held=2.0, worst=_far(case))})
