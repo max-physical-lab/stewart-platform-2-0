@@ -28,6 +28,7 @@ from hwc import run as hwcrun
 from core import paths
 from core.rig import rig_of
 from host.base import tracking
+from host.safety.ladder import loop_health
 from host.link import reads as rd
 from host.rules import robotjson
 from host.served import runbundle
@@ -296,7 +297,7 @@ def script_document(rig: dict, run, trim, name: str, label: str, meta: dict, sen
     _put_reads(doc, run, idx, trim)
     window = (doc["meta"].get("script_t"), doc["meta"].get("script_T"))  # (the script's own stretch of the run, not the way home before it)
     start, end = (None, None) if None in window else (window[0], window[0] + window[1])
-    doc["meta"]["tracking"] = _tracking(doc, run, idx, pose, sp, start, end)
+    doc["meta"]["tracking"] = {**_tracking(doc, run, idx, pose, sp, start, end), **loop_health(doc["meta"].get("loop"))}
     if sent is not None:
         st, sq = sent.arrays()
         if len(st) == len(run.tick_t) and np.array_equal(st, run.tick_t):

@@ -372,3 +372,15 @@ def test_a_run_that_ends_with_a_leg_unread_is_still_written(tmp_path, monkeypatc
     (tmp_path / "runs").mkdir()
     tape_export.write_doc(tmp_path / "runs", doc, rig)  # (refuses a NaN anywhere in q, base or extra)
     assert np.isfinite(doc["extra"]["sent"]).all()
+
+
+def test_a_runs_tracking_says_whether_its_numbers_count():
+    from host.safety.ladder import OVERRUN_MAX, loop_health
+
+    loop = {"ticks": 10_000, "overruns": int(OVERRUN_MAX * 10_000), "skipped": 0, "max_ms": 3.0, "load1": 2.0}
+    good, bad = loop_health(loop)["loop"], loop_health({**loop, "overruns": loop["overruns"] + 1})["loop"]
+    skipped = loop_health({**loop, "skipped": 1})["loop"]
+    assert good["valid"] is True and good["why"] is None and good["load1"] == 2.0
+    assert bad["valid"] is False and "ran late" in bad["why"]
+    assert skipped["valid"] is False  # (a tick never run counts as a late one)
+    assert loop_health(None) == loop_health({"ticks": 0}) == loop_health({"ticks": 5}) == {}

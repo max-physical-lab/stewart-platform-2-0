@@ -14,10 +14,10 @@ import fcntl
 import hashlib
 import json
 import threading
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
-from typing import TypedDict
+from typing import Any, TypedDict
 
 from core import durable, fileid
 from host.cal.calfile import Check
@@ -73,6 +73,22 @@ def _c(name: str, value: float | str | bool | None, limit: str, ok: object) -> C
 # #606; the late ticks are the OS's wake and the lock the camera thread holds). So the ceiling is the healthy floor and its spread: four REAL runs on felix,
 # 0.487, 0.458, 0.605, 0.586 % (mean 0.534, sd 0.072), mean + 3 sd = 0.75 %. The former 0.5 % (no derivation, 7bc8e4657) failed two of the four.
 OVERRUN_MAX = 0.0075
+
+
+def loop_health(loop: Mapping[str, Any] | None) -> dict[str, Any]:
+    """`{"loop": ...}` to merge into a run's score (`tracking.loop`): how the host loop kept time while it ran, and whether the run's tracking numbers count (`valid`): the share of ticks
+    late or never run within OVERRUN_MAX, the ceiling a balance trial is held to. On eight emulated 4 Hz sweeps (2026-12-13, about 4800 ticks each)
+    the one over it (41 late, 0.85 %) read 30 % high and the seven within it (3 to 19 late) agreed. A load the loop's counts do not show is not
+    judged here; `load1` is kept beside them. `{}`: the run kept no loop counts."""
+    if not loop or not loop.get("ticks") or "overruns" not in loop:  # (a tape from before the loop kept these)
+        return {}
+    share = (loop["overruns"] + (loop.get("skipped") or 0)) / loop["ticks"]
+    ok = share <= OVERRUN_MAX
+    why = (
+        None if ok else f"{share * 100:.2f} % of the host's ticks ran late or never (more than {OVERRUN_MAX * 100:g} %): the computer was loaded, run it again"
+    )
+    return {"loop": {**{k: loop.get(k) for k in ("ticks", "overruns", "skipped", "max_ms", "load1")}, "valid": ok, "why": why}}
+
 
 S1_MIN_SECS = 10.0  # s: the shortest trial that counts (its checks read the second half of a trial this long)
 

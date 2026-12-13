@@ -234,7 +234,8 @@ class ServedRecording:
         self.trim = None if host.trim is None else host.trim.copy()
         if self._runner is not None:
             self._runner.sent_log = None
-            self.meta["loop"] = self._runner.since(self._mark)  # the loop over this run: lateness (ms), overruns, skipped, ticks
+            # the loop over this run: lateness (ms), overruns, skipped, ticks, and the computer's load as it ended (host/safety/ladder.py loop_health)
+            self.meta["loop"] = {**self._runner.since(self._mark), "load1": round(os.getloadavg()[0], 2)}
         self._stop_imu()  # (off the tick's lock: the stop's send waits on a thread of its own, recimu.py)
 
     def _start_video(self) -> None:
