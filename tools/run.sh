@@ -134,17 +134,22 @@ if [ $forced = 1 ] && [ "$place" = "$me" ]; then go_local "SP2_PLACE=$me"; fi
 # the assets first (header): a stale copy here is replaced by the other Mac's when that is fresh for this checkout; the verdict line
 # (note) is said in the placement's reason. Status 0: fresh here, or absent with nothing fresh there; 75: the other Mac's copy is fresh but
 # a lane job of this checkout runs here (busy_peer); 71: fresh there, the move here failed (busy_peer); 1 / 69: stale here, nothing to take.
-case $peer in
-  felix | oscar) av=$(sh "$here/assets-pull.sh" ${dry:+--dry} "$peer"); ap=$? ;;
-  *)  # a node holds no products of its own: felix-run ships this checkout's. A checkout with none or stale ones (a fresh worktree) takes them
-    # first: a set on this Mac, else the other Mac's. Never a refusal: what reads a product judges it on the node as it would here
-    av=$(sh "$here/assets-pull.sh" ${dry:+--dry} local) || :
-    case $av in
-      '' | *pulled* | *'would pull'* | *'fresh here'*) ;;  # silent: they were fresh already
-      *) other=felix; [ "$me" != felix ] || other=oscar
-         av=$(sh "$here/assets-pull.sh" ${dry:+--dry} "$other") || : ;;
-    esac
-    ap=0 ;;
+# The lint reads no built product: no copy is pulled for it (a lint placed on felix waited 15 min on 65 MB it never read, 12-13)
+case "${CMD[*]}" in
+  *tools/lint.sh*) av= ap=0 ;;
+  *)
+    case $peer in
+      felix | oscar) av=$(sh "$here/assets-pull.sh" ${dry:+--dry} "$peer"); ap=$? ;;
+      *)  # a node holds no products of its own: felix-run ships this checkout's. A checkout with none or stale ones (a fresh worktree) takes them
+        # first: a set on this Mac, else the other Mac's. Never a refusal: what reads a product judges it on the node as it would here
+        av=$(sh "$here/assets-pull.sh" ${dry:+--dry} local) || :
+        case $av in
+          '' | *pulled* | *'would pull'* | *'fresh here'*) ;;  # silent: they were fresh already
+          *) other=felix; [ "$me" != felix ] || other=oscar
+             av=$(sh "$here/assets-pull.sh" ${dry:+--dry} "$other") || : ;;
+        esac
+        ap=0 ;;
+    esac ;;
 esac
 [ -z "$av" ] || note=$av
 if [ $forced = 1 ]; then

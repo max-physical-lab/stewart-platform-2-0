@@ -224,6 +224,17 @@ def test_stale_assets_here_and_a_fresh_copy_on_felix_are_pulled_and_the_job_goes
     assert (b.repo / "cad" / "out" / "moving_plate.step").exists()
 
 
+def test_the_lint_reads_no_built_product_so_none_is_pulled_for_it(tmp_path):
+    """12-13: every lint placed on felix first copied felix's products back, 15 minutes on a slow link, and read none of them."""
+    b = Box(tmp_path)
+    mark_stale(b)
+    remote_copy(b)
+    r = b.run("-m", "0.5", "2", "sh", "-c", "sh tools/lint.sh")
+    assert r.returncode == 0 and b.stub_args()[0] == "REMOTE=felix", (r.stderr, b.stub_args())
+    assert not [c for c in b.ssh_calls() if "tar -cf" in c], b.ssh_calls()
+    assert is_stale(b)
+
+
 def test_stale_assets_here_and_no_fresh_copy_on_felix_the_job_runs_here_and_says_why(tmp_path):
     """Both Macs stale for this checkout: the job runs here (a remote run would refuse the assets), and the reason says so."""
     b = Box(tmp_path)
