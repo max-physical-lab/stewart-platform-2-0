@@ -182,13 +182,16 @@ def test_a_request_never_scans_the_process_table_itself(monkeypatch, tmp_path):
     asyncio.run(go())
 
 
+READ_S = 0.2  # s: how long the stubbed read takes (git describe and the assets' judge take 1 s on felix)
+
+
 def _counting_facts(monkeypatch, tmp_path):
     """/api/deploy's fixed facts as a stub that counts its reads and takes a moment (`git describe` and the assets' judge take 1 s on felix)."""
     monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path))
     reads: list[float] = []
 
     def git():
-        time.sleep(0.2)
+        time.sleep(READ_S)
         reads.append(time.perf_counter())
         return "3ba6e4174bd5"
 
@@ -210,11 +213,11 @@ def test_the_first_request_after_a_restart_finds_the_facts_read(monkeypatch, tmp
 
     async def go():
         async with TestClient(TestServer(_deploy_app(warm=True))) as c:
-            await asyncio.sleep(0.6)  # (a hub is up for a moment before a request comes)
+            await asyncio.sleep(3 * READ_S)  # (a hub is up for a moment before a request comes)
             assert len(reads) == 1
             t0 = time.perf_counter()
             d = await (await c.get("/api/deploy")).json()
-            assert time.perf_counter() - t0 < 0.15 and d["sha"] == "3ba6e4174bd5"
+            assert time.perf_counter() - t0 < READ_S / 2 and d["sha"] == "3ba6e4174bd5"
             assert len(reads) == 1
 
     asyncio.run(go())
