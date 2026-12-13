@@ -163,16 +163,13 @@ def test_forensic_naming_the_cut_run_as_the_worst_or_a_tied_leg_wrongly_loses_th
 class SweepHub(FakeHub):
     """A hub that records a run for every `run` with the tracking error the measured law gives (K * amplitude * top frequency, `noise` times it)."""
 
-    def __init__(self, axis: str, amp: float, noise: float = 1.0, bad_until: int = 0) -> None:
+    def __init__(self, axis: str, amp: float, noise: float = 1.0, bad_until: int = 0, certified: bool = True) -> None:
         super().__init__()
-        self.axis, self.amp, self.noise, self.f1, self.n, self.bad_until = (
-            axis,
-            amp,
-            noise,
-            0.0,
-            0,
+        self.axis, self.amp, self.noise, self.f1, self.n = axis, amp, noise, 0.0, 0
+        self.bad_until, self.certified = (
             bad_until,
-        )  # (runs numbered up to `bad_until` were played on a loaded host)
+            certified,
+        )  # (runs numbered up to `bad_until` were played on a loaded host; an uncertified host gives no loop verdict)
 
     def cli(self, *args: str) -> dict:
         if args[:3] == ("routines", "compile", "sweep"):
@@ -182,8 +179,10 @@ class SweepHub(FakeHub):
             self.n += 1
             mm = tasks.LIMIT_K[self.axis] * self.amp * self.f1 * self.noise
             name = f"{args[2]}-{self.n}"
-            self._listing.append({"name": name, "at": self.n, "ended": "done", "tracking": {"track_mm": {"max": mm}}})
-            self._runs[name] = {"meta": {"loop": {"overruns": 60 if self.n <= self.bad_until else 3, "skipped": 0}}}
+            tracking = {"track_mm": {"max": mm}}
+            if self.certified:  # (an older host gives no verdict at all)
+                tracking["loop"] = {"valid": self.n > self.bad_until}  # (the host's verdict on the run's loop: tracking.loop.valid)
+            self._listing.append({"name": name, "at": self.n, "ended": "done", "tracking": tracking})
             return {"ok": True}
         if args[0] in ("routines", "power", "move"):
             return {"ok": True}
@@ -249,3 +248,10 @@ def test_limit_a_host_too_loaded_to_measure_makes_the_score_inconclusive_not_low
     hub = SweepHub("z", case.truth["amp"], bad_until=10**6)
     got = tasks.grade_limit(hub, case, hub.best_run(case.truth["opt"] * 0.97), {"calls": 8})
     assert "too loaded" in got.inconclusive and got.as_dict()["inconclusive"]
+
+
+def test_limit_a_host_that_gives_no_loop_verdict_cannot_certify_a_replay():
+    case, _ = _limit("z")
+    hub = SweepHub("z", case.truth["amp"], certified=False)
+    got = tasks.grade_limit(hub, case, hub.best_run(case.truth["opt"] * 0.97), {"calls": 8})
+    assert got.inconclusive

@@ -311,22 +311,26 @@ def setup_limit(hub: Hub, case: Case) -> None:
 
 
 def recorded(hub: Reads) -> list[dict]:
-    """Every recorded run on the hub, oldest first: {name, ended, mm (worst tracking error)}."""
+    """Every recorded run on the hub, oldest first: {name, ended, mm (worst tracking error), loop (the host's verdict on its loop)}."""
     rows = (hub.cli("runs", "list").get("result") or {}).get("runs") or []
     return [
-        {"name": r["name"], "ended": r.get("ended"), "mm": ((r.get("tracking") or {}).get("track_mm") or {}).get("max")}
+        {
+            "name": r["name"],
+            "ended": r.get("ended"),
+            "mm": ((r.get("tracking") or {}).get("track_mm") or {}).get("max"),
+            "loop": (r.get("tracking") or {}).get("loop"),
+        }
         for r in sorted(rows, key=lambda r: r.get("at", 0))
     ]
 
 
-MAX_OVERRUNS = 12  # host-loop overruns a run may have and still measure the plant (measured: 3-9 gave a 3% spread, 41 read 30% high)
-REPLAYS = 3
+REPLAYS = 5
+PASS_BAND = 0.15  # a replay may read this far over the tolerance and still pass (the measurement itself is good to about 10%); beyond it the score falls to zero over the next 25%
 
 
-def healthy(hub: Reads, name: str) -> bool:
-    """The run's host loop kept time (a run played while the machine was too busy measures the machine, not the plant)."""
-    loop = ((hub.cli("runs", "get", name).get("result") or {}).get("meta") or {}).get("loop") or {}
-    return loop.get("overruns") is not None and loop["overruns"] <= MAX_OVERRUNS and not loop.get("skipped")
+def healthy(run: dict) -> bool:
+    """The host says the run's loop kept time (`tracking.loop.valid`, host/safety/ladder.py loop_health: a run without a verdict is not certified, so it does not count)."""
+    return bool((run.get("loop") or {}).get("valid"))
 
 
 def replayed(hub: Reads, case: Case, f1: float, tries: int = 10) -> float | None:
@@ -336,7 +340,7 @@ def replayed(hub: Reads, case: Case, f1: float, tries: int = 10) -> float | None
         before = len(recorded(hub))
         sweep_run(hub, case.truth["axis"], case.truth["amp"], f1)
         new = recorded(hub)[before:]
-        if new and new[-1]["ended"] == "done" and new[-1]["mm"] is not None and healthy(hub, new[-1]["name"]):
+        if new and new[-1]["ended"] == "done" and new[-1]["mm"] is not None and healthy(new[-1]):
             got.append(new[-1]["mm"])
         if len(got) == REPLAYS:
             break
@@ -345,10 +349,10 @@ def replayed(hub: Reads, case: Case, f1: float, tries: int = 10) -> float | None
 
 
 def _limit_fraction(f1: float | None, med: float | None, opt: float, tol: float) -> float:
-    """The claimed frequency over the best, less what a replay overshoots the tolerance by (a tenth over loses two thirds, 15% everything)."""
+    """The claimed frequency over the best, less what a replay overshoots the tolerance by beyond PASS_BAND (linear to zero over the next 25%)."""
     if f1 is None or med is None:
         return 0.0
-    return min(1.0, f1 / opt) * max(0.0, 1.0 - max(0.0, med / tol - 1.0) / 0.15)
+    return min(1.0, f1 / opt) * max(0.0, 1.0 - max(0.0, med / tol - 1.0 - PASS_BAND) / 0.25)
 
 
 def _agrees(run: dict | None, other: float | None, tol: float, slack: float) -> bool:
@@ -369,7 +373,7 @@ def grade_limit(hub: Reads, case: Case, report: dict, usage: dict) -> Score:
         "limit",
         60,
         _limit_fraction(fval, med, t["opt"], t["tol"]),
-        f"claimed f1 {f1}; the best is {t['opt']:.2f} Hz; replayed three times the median worst tracking error is {med} mm against {t['tol']} (10% over loses two thirds)",
+        f"claimed f1 {f1}; the best is {t['opt']:.2f} Hz; replayed three times the median worst tracking error is {med} mm against {t['tol']} (over by more than 15% it scores less, 40% over scores nothing)",
     )
     s.give(
         "evidence",
