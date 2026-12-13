@@ -28,6 +28,7 @@ import numpy as np
 
 from hw.camera import Camera
 from kin.crank import CrankIK
+from core.gaussnewton import gauss_newton
 from core.rig import rig_bytes
 from vision.intrinsics import Intrinsics, to_model
 from vision.plate import plate_target
@@ -149,14 +150,7 @@ class Model:
             return pixels(self.ik.forward(q + e, guess=g), self.cam, self.L[ids]).ravel()
 
         def solve(e):
-            for _ in range(iters):
-                r0 = f(e)
-                J = np.stack([(f(e + 1e-5 * d) - r0) / 1e-5 for d in np.eye(6)], 1)
-                st = np.linalg.lstsq(J, y - r0, rcond=None)[0]
-                e = e + st
-                if np.abs(st).max() < 1e-7:
-                    break
-            return e
+            return gauss_newton(f, y, e, [1e-5] * 6, iters)[0]
 
         try:
             e = solve(np.zeros(6))
@@ -186,14 +180,7 @@ def fit_baseline(rig: dict, recs: list[tuple[list[BC.Still], Intrinsics]], targe
         k, c, L = with_rods(ik, p[10:]), moved(cam1, [*p[:6], 0.0]), placed(base, p[6:10])
         return np.concatenate([pixels(k.forward(q, guess=g), c, L[ids]).ravel() for (q, ids, _), g in zip(obs, guess, strict=True)])
 
-    for k in range(iters):
-        r0 = f(p)
-        J = np.stack([(f(p + h * e) - r0) / h for e, h in zip(np.eye(16), step, strict=True)], 1)
-        st = np.linalg.lstsq(J, y - r0, rcond=None)[0]
-        p = p + st
-        report("baseline", (k + 1) / iters)
-        if np.abs(st / step).max() < 1e-2:
-            break
+    p = gauss_newton(f, y, p, step, iters, on_step=lambda k, _: report("baseline", (k + 1) / iters))[0]
     report("baseline", 1.0)
     rms = float(np.sqrt(np.mean((y - f(p)) ** 2)))
     return Baseline(p[:6].tolist(), p[6:10].tolist(), p[10:].tolist(), recs[-1][1].to_json(), rms, len(obs), asdict(target))

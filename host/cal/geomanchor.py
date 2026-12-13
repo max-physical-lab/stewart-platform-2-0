@@ -12,6 +12,8 @@ from __future__ import annotations
 
 import numpy as np
 
+from core.gaussnewton import gauss_newton
+
 W = np.array([1.0, 1.0, 1.0, 4.0, 4.0, 4.0])  # a pose difference's weights (mm; deg as ~4 mm: the camera's ~240 mm lever)
 STEP = 0.5  # the finite difference on the camera's entries (mm, deg)
 ITERS = 3  # Gauss-Newton steps (12-01: the first lands within 1e-3 of the last)
@@ -38,17 +40,16 @@ def differences(vb, p: dict, ik, stills: list) -> tuple[np.ndarray, np.ndarray]:
 def refit(vb, p0: dict, ik, stills: list, iters: int = ITERS) -> tuple[np.ndarray, list[float]]:
     """The camera (6) whose plate poses best match the encoders' FK (Gauss-Newton on the weighted differences of `stills`), and the rms
     weighted difference before each step and after the last."""
-    cam, hist = np.asarray(p0["camera"], float).copy(), []
+    hist = []
     start = [(s, g[1]) for s in stills if (g := difference(vb, p0, ik, s)) is not None]
 
     def r(c) -> np.ndarray:  # (a still the camera stops placing at c keeps its start's row: the same rows at every c)
         p = {**p0, "camera": c}
         return np.concatenate([(g[1] if (g := difference(vb, p, ik, s)) is not None else d) * W for s, d in start])
 
-    for _ in range(iters):
-        r0 = r(cam)
+    def note(r0) -> None:
         hist.append(round(float(np.sqrt(np.mean(r0**2))), 4))
-        J = np.column_stack([(r(cam + STEP * np.eye(6)[k]) - r0) / STEP for k in range(6)])
-        cam = cam - np.linalg.lstsq(J, r0, rcond=None)[0]
-    hist.append(round(float(np.sqrt(np.mean(r(cam) ** 2))), 4))
+
+    cam = gauss_newton(r, 0.0, p0["camera"], [STEP] * 6, iters, tol=0.0, on_step=lambda _, r0: note(r0))[0]
+    note(r(cam))
     return cam, hist

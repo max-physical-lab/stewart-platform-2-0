@@ -20,6 +20,7 @@ from dataclasses import asdict, dataclass
 
 import numpy as np
 
+from core.gaussnewton import gauss_newton
 from hw.camera import Camera
 from kin.crank import pose_rotation
 from vision.target import PAPER_BOARD, Target, nominal, placed
@@ -102,14 +103,7 @@ def fit(cam0: Camera, target: Target, obs: list, through_cover: bool = True, sd_
 
     d = np.zeros(10)
     d[6:] = initial_place(cam1, base, *obs[0])
-    J = np.zeros((len(y), 10))
-    for _ in range(iters):
-        r0 = f(d)
-        J = np.stack([(f(d + h * e) - r0) / h for e, h in zip(np.eye(10), STEP, strict=True)], 1)
-        step = np.linalg.lstsq(J, y - r0, rcond=None)[0]
-        d = d + step
-        if np.abs(step / STEP).max() < 1e-2:
-            break
+    d, J = gauss_newton(f, y, d, STEP, iters)
     r = y - f(d)
     rms = float(np.sqrt(np.mean(r**2)))
     cov = np.linalg.inv(J.T @ J) * max(sd_px, rms) ** 2

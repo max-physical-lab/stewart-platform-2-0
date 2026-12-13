@@ -34,6 +34,7 @@ import numpy as np
 
 from hw.camera import Camera
 from kin.crank import CrankIK
+from core.gaussnewton import gauss_newton
 from core.rig import rig_bytes
 from vision.intrinsics import Intrinsics, calibrate, to_model
 from vision.plate import plate_target
@@ -170,15 +171,7 @@ def selfcal(cam0: Camera, ik: CrankIK, target: Target, sts: list[Still], intr: I
         c, L = moved(cam1, [*p[:6], 0.0]), placed(base, p[6:10])
         return np.concatenate([pixels(ik.forward(q + p[10:], guess=g), c, L[ids]).ravel() for (q, ids, _), g in zip(obs, guess, strict=True)])
 
-    J = np.zeros((len(y), 16))
-    for k in range(iters):
-        r0 = f(p)
-        J = np.stack([(f(p + h * e) - r0) / h for e, h in zip(np.eye(16), STEP, strict=True)], 1)
-        step = np.linalg.lstsq(J, y - r0, rcond=None)[0]
-        p = p + step
-        report("selfcal", (k + 1) / iters)
-        if np.abs(step / STEP).max() < 1e-2:
-            break
+    p, J = gauss_newton(f, y, p, STEP, iters, on_step=lambda k, _: report("selfcal", (k + 1) / iters))
     report("selfcal", 1.0)
     r = y - f(p)
     rms = float(np.sqrt(np.mean(r**2)))

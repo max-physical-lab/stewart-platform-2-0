@@ -21,6 +21,7 @@ from plant.cameras import ExtCam
 
 from ..sense.marker import pixels
 from ..sense.geometry import moved
+from core.gaussnewton import gauss_newton
 from core.rot import rotvec
 
 STEP = np.array([0.01, 0.01, 0.01, 1e-3, 1e-3, 1e-3, 1e-5, 0.01, 0.01])  # mm, deg, relative, px: the finite-difference steps
@@ -37,14 +38,7 @@ def solve(cam0: Camera, obs: list, local=None, sd_px: float = 0.3, iters: int = 
         return np.concatenate([pixels(pose, c, local).ravel() for pose, _ in obs])[ok]
 
     n = 9 if principal_point else 7
-    d = np.zeros(n)
-    for _ in range(iters):
-        r0 = f(d)
-        J = np.stack([(f(d + h * e) - r0) / h for e, h in zip(np.eye(n), STEP[:n], strict=True)], 1)
-        step = np.linalg.lstsq(J, y[ok] - r0, rcond=None)[0]
-        d = d + step
-        if np.abs(step / STEP[:n]).max() < 1e-2:
-            break
+    d, J = gauss_newton(f, y[ok], np.zeros(n), STEP[:n], iters)
     r = y[ok] - f(d)
     return d, np.linalg.inv(J.T @ J) * sd_px**2, float(np.sqrt(np.mean(r**2)))
 
@@ -77,19 +71,11 @@ def solve_ext(cam0: ExtCam, pts, px, sd_px: float = 0.4, iters: int = 8) -> tupl
     """(δ (6), covariance, rms px): the mount offset that makes `cam0` show the jig points `pts` (n × 3, plate frame mm) at
     the pixels `px` (n × 2)."""
     pts, y = np.asarray(pts, float), np.asarray(px, float).ravel()
-    h = np.array([0.01, 0.01, 0.01, 1e-3, 1e-3, 1e-3])
 
     def f(d):
         return moved_ext(cam0, d).project(pts)[0].ravel()
 
-    d = np.zeros(6)
-    for _ in range(iters):
-        r0 = f(d)
-        J = np.stack([(f(d + k * e) - r0) / k for e, k in zip(np.eye(6), h, strict=True)], 1)
-        step = np.linalg.lstsq(J, y - r0, rcond=None)[0]
-        d = d + step
-        if np.abs(step / h).max() < 1e-2:
-            break
+    d, J = gauss_newton(f, y, np.zeros(6), STEP[:6], iters)
     return d, np.linalg.inv(J.T @ J) * sd_px**2, float(np.sqrt(np.mean((y - f(d)) ** 2)))
 
 

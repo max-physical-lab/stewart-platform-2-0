@@ -16,6 +16,7 @@ from dataclasses import dataclass
 
 import numpy as np
 
+from core.gaussnewton import gauss_newton
 from kin.crank import pose_rotation
 from hw.camera import Frame
 from vision.plate import PLATE_TARGET
@@ -89,7 +90,7 @@ def pose_from_pixels(px, cam, local, guess, sd_px: float = 0.3, iters: int = 6) 
     local = local_of(cam) if local is None else local
     if len(px) != len(local):
         raise ValueError(f"pose_from_pixels: {len(px)} pixel rows for {len(local)} corners (one board's ids on another's?)")
-    x, y = np.asarray(guess, float).copy(), np.asarray(px, float).ravel()
+    y = np.asarray(px, float).ravel()
     ok = np.isfinite(y)
     if ok.sum() < 6:
         raise ValueError(f"pose_from_pixels: {int(ok.sum())} coordinates seen, 6 needed for a pose")
@@ -99,11 +100,5 @@ def pose_from_pixels(px, cam, local, guess, sd_px: float = 0.3, iters: int = 6) 
     local = np.asarray(local, float)[rows]
     ok = ok.reshape(-1, 2)[rows].ravel()
     y = y.reshape(-1, 2)[rows].ravel()
-    for _ in range(iters):
-        f0 = pixels(x, cam, local).ravel()[ok]
-        J = np.stack([(pixels(x + h * e, cam, local).ravel()[ok] - f0) / h for e, h in zip(np.eye(6), STEP, strict=True)], 1)
-        step = np.linalg.lstsq(J, y[ok] - f0, rcond=None)[0]
-        x += step
-        if np.abs(step / STEP).max() < 1e-2:
-            break
+    x, J = gauss_newton(lambda x: pixels(x, cam, local).ravel()[ok], y[ok], guess, STEP, iters)
     return x, np.linalg.inv(J.T @ J) * sd_px**2
