@@ -105,6 +105,20 @@ def test_the_gear_ratio_is_the_rigs_and_the_firmwares_and_the_hosts():
     assert tap.RATIO is wiremsg.RATIO and tap.LSB == 2 * np.pi / 16384 / wiremsg.RATIO  # the tap's count scale reads the host's ratio
 
 
+def test_the_whole_turn_refusal_fraction_is_the_firmwares_and_the_hosts_continuity_constant():
+    """The refusal limit (a residue more than this fraction of a turn from the reference: fw_turn_pick) has one owner, the firmware. Host
+    continuity (host/safety/continuity.py AMBIGUOUS) must equal it. The #define is found wherever the firmware keeps it (header or source):
+    exactly one, so a move cannot leave two copies that drift apart."""
+    from host.safety import continuity
+
+    hits = []
+    for f in [*CORE.glob("*.h"), *CORE.glob("*.c")]:
+        for m in re.finditer(r"#define\s+(?:FW_)?AMBIGUOUS\s+([0-9.]+)", strip_c(f.read_text())):
+            hits.append((f.name, float(m.group(1))))
+    assert len(hits) == 1, f"the firmware must define AMBIGUOUS once: {hits}"
+    assert hits[0][1] == continuity.AMBIGUOUS, f"{hits[0][0]} says {hits[0][1]}, host continuity says {continuity.AMBIGUOUS}"
+
+
 # ---- the cooling fan on PC7 (firmware/g474/core/fw_fan.c, firmware/g474/src/hal_pwm.c): the pin and the timer are its alone; TIM2 (the clock) and TIM3 (the FDCAN timestamp counter) are untouched ----
 SRC = CORE.parent / "src"
 BOARD = CORE.parent / "include" / "board.h"

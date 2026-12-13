@@ -20,6 +20,13 @@ from typing import Any, TypeIs, TypedDict
 from core import durable
 from host.link.fwcfg import QOK_ALL  # the firmware's qok mask (fwcfg is stdlib only, as this module is)
 
+# Of a turn: the refusal limit for a leg's residue from its reference. The firmware owns it (fw_turn_pick); tests/test_fw_pins.py pins this copy
+# to the firmware's #define, so the two move together.
+# Bound (#938, one release): a fold is wrong only when the true move d has |d| >= 22.5 deg - T, so T < 22.5 deg - max(sag + lash) keeps it safe.
+# Planned resets land before the reset (the flash verb), so only unplanned ones (crash, IWDG) count: they start from the on-pose reference,
+# where max(sag + lash) = 11.97 deg (leg 1: 10.33 + 1.64), so T < 10.53 deg. Settled-reference sag (planned stop) is at most 4.36 deg: no gain.
+# The one-sample band (5.625, 10.53) is not honest to use: leg 0 crept 3.56 deg over ~135 s with no read, and that creep is unbounded here.
+# Decision: keep 0.25 (T = 5.625 deg). A refusal sends the user to the board. The gravity-rest pick is a tie-breaker only (#907).
 AMBIGUOUS = 0.25  # of a turn: beyond it the two nearest whole turns are almost equally far and a wrong pick is a whole-turn error
 MAX_AGE_S, MIN_PERIOD_S, MIN_STEP = 0.25, 2.0, math.radians(0.05)  # a write needs a read this fresh, <= 0.5 Hz, and a q that moved this much
 
