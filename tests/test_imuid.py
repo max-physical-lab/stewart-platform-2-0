@@ -4,13 +4,13 @@ mount. And the section it stores (host/cal/imucal.py section_of_identity)."""
 
 from __future__ import annotations
 
-from types import SimpleNamespace
+from pathlib import Path
 
 import numpy as np
 import pytest
 from scipy.spatial.transform import Rotation
 
-from host.cal import imucal, imuid
+from host.cal import calhist, imucal, imuid
 from host.cal import imudyn as D
 from host.emu import imusim as S
 from host.sense import imumount as IM
@@ -140,7 +140,12 @@ def test_stills_that_yaw_the_plate_give_the_bases_level_and_not_the_bias():
 
 def test_the_level_is_applied_only_while_nothing_it_was_measured_through_has_changed():
     doc = {imucal.KEY: {"level_rad": np.radians([0.4, -1.6]).tolist()}}
-    history = [SimpleNamespace(rev=1, actor="ident:imu", keys=("imu",))]
+
+    def entry(rev, actor, keys, source=""):  # (the history's own row type: a field the product reads must exist on it)
+        return calhist.Entry(rev, "", actor, "", keys, "", Path("."), None, source)
+
+    history = [entry(1, "ident:imu", ("imu",), "imu")]
     assert np.allclose(imucal.trim_deg(doc, history), [0.4, -1.6])
-    assert np.allclose(imucal.trim_deg(doc, [*history, SimpleNamespace(rev=2, actor="vision:zero", keys=("zero",))]), 0.0)
+    assert np.allclose(imucal.trim_deg(doc, [*history, entry(2, "vision:zero", ("zero",), "vision")]), 0.0)
+    assert np.allclose(imucal.trim_deg(doc, [*history, entry(2, "slip:zero", ("zero",), "slip")]), [0.4, -1.6])  # the IMU's own write agrees with it
     assert np.allclose(imucal.trim_deg({}, history), 0.0)
