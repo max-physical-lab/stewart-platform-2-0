@@ -28,7 +28,7 @@ def test_legs_read_again_away_from_home_with_no_camera_are_confirmed_by_the_last
             assert away > 20.0, f"the plate is only {away:.1f} mm under home: nothing tested"
             await asyncio.sleep(1.0)  # (the keeper writes the rest: the last pose is this one)
             s.emulator.command("reboot 2")  # the G474 loses its power with the plate there
-            await settled(port, s.clock, 30.0, lambda st: st["power"] == "off")
+            await settled(port, s.clock, 30.0, lambda st: st["power"] in ("off", "fault"))  # (the reboot reads as a fault)
             s.turns.gone.update(range(6))  # what an open's looks record of a G474 that had lost power: every leg silent, then read
             s.waiting = Waiting(list(range(6)), "the G474 lost power", None, True)
             after = await settled(port, s.clock, 30.0, lambda _st: s.waiting is None)
