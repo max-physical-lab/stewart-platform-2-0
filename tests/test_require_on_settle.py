@@ -5,6 +5,7 @@ runner's lock, waits for that tick first (`settle`). Measured before: 11 of 56 e
 
 import threading
 from types import MethodType, SimpleNamespace
+from typing import Any, cast
 
 import pytest
 
@@ -37,20 +38,20 @@ def session(*, host_sees_on_after: float | None):
 def test_a_caller_under_the_lock_is_refused_while_the_host_has_not_taken_the_drives_in():
     s, now = session(host_sees_on_after=0.1)
     with pytest.raises(ValueError, match="host has not taken that in yet"):
-        Session.require_on(s)
+        Session.require_on(cast(Any, s))
     assert now[0] == 0.0  # (refused at once: it cannot wait, the tick that would take it in needs the lock it holds)
 
 
 def test_a_caller_outside_the_lock_settles_until_the_host_has_taken_them_in():
     s, now = session(host_sees_on_after=0.3)
-    Session.require_on(s, settle=True)
+    Session.require_on(cast(Any, s), settle=True)
     assert s.host.power == "on" and 0.3 <= now[0] < ON_SETTLE_S
 
 
 def test_a_host_that_never_takes_them_in_is_refused_after_the_settle_time():
     s, now = session(host_sees_on_after=None)
     with pytest.raises(ValueError, match="host has not taken that in yet"):
-        Session.require_on(s, settle=True)
+        Session.require_on(cast(Any, s), settle=True)
     assert ON_SETTLE_S <= now[0] < ON_SETTLE_S + 0.1
 
 

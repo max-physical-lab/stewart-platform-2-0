@@ -27,7 +27,7 @@ import numpy as np
 from host.link import calgeom, wire
 from host.emu import geomsim
 from host.calrun import reconcile, zerocheck
-from host.session import hostframe, machsel
+from host.session import machsel
 from core import paths
 from ..safety import powerrules, powerview
 from host.rules.opening import Opening
@@ -43,7 +43,7 @@ from host.session.ready import NotReady, await_ready
 from .realrun import RealRunner
 from .realsensor import check_spec as check_camera  # (the camera spec, judged here and by host/tools/preflight.py)
 from host.session.homeplan import home_plan  # the certified, planned way home (host/safety/certify.py and host/session/simulate.py use it there too)
-from . import realreprobe, realturn
+from . import realreport, realreprobe, realturn
 from .realreprobe import Waiting
 from .realtwin import Twin
 from core.rig import rig_of  # (core/rig.py: the same read the deploy check gates with, host/tools/preflight.py)
@@ -367,10 +367,9 @@ class Session:
         self.log.add("mode", mode="idle")
 
     def wait_driving(self, timeout: float = ON_SETTLE_S) -> bool:
-        """The drives on AND the host's tick has taken that in (False after `timeout` link s). The one wait for it: the machine says `on` a tick
-        or more before the host does, and the tick that first sees it replaces the host's mode with a Hold (host/session/host.py `_truth`), so a
-        motion installed in between is silently dropped (#833: 4 of 32 probes; a stream or a Balance started right after an Enable the same).
-        Never call it holding the runner's lock: that tick takes it."""
+        """The drives on AND the host's tick has taken that in (False after `timeout` link s): the one wait for it. The machine says `on` a tick
+        before the host does, and that tick replaces `host.mode` with a Hold (host/session/host.py `_truth`): a motion installed before it is
+        dropped (#833, #863). Never call it holding the runner's lock: that tick takes it."""
         end = self.clock.now() + timeout
         if not self.wait("on", timeout):
             return False
@@ -378,14 +377,13 @@ class Session:
             self.clock.sleep(0.01)
         if self.host.power != "on":
             return False
-        with self.runner.lock:  # (host.power turns on at the head of the tick that takes it in; the Hold that tick installs is written under this lock)
+        with self.runner.lock:  # (host.power turns on at the head of that tick, its Hold is written under this lock: the tick is done)
             return True
 
     def require_on(self, planning: bool = False, settle: bool = False) -> None:
-        """What anything that drives needs (ValueError: not): the machine on and the host's tick has taken that in, and the pose known.
-        `settle`: wait ON_SETTLE_S for that tick (wait_driving; for a caller outside the runner's lock, before it plans); else it refuses at once, the
-        form for a caller holding the lock, where that tick cannot run: a mode installed under it is never overwritten by the tick's Hold.
-        `planning`: a plan that drives nothing (a dry move) also goes ahead on a lost pose when the camera saw the plate lately (plan_start)."""
+        """What anything that drives needs (ValueError: not): the machine on, the host's tick past it, and the pose known. `settle`: wait for that
+        tick (wait_driving; outside the runner's lock); else refuse at once, the form under the lock, where that tick cannot run. `planning`: a
+        plan that drives nothing (a dry move) also goes ahead on a lost pose when the camera saw the plate lately (plan_start)."""
         realreprobe.refuse_while_waiting(self.waiting, "drive")
         if self.machine.status().state != "on":
             raise ValueError(f"the machine is {self.machine.status().state}: Enable it first")
@@ -419,32 +417,8 @@ class Session:
         return self.twin.get()
 
     def report(self) -> dict:
-        """The session's state for an agent (`next`: the power verbs that take now, in the order that leads back to `on`, host/safety/powerrules.py)."""
-        st = self.machine.status()
-        with self.runner.lock:
-            pose = self.host.measured()
-        recal = hostframe.recal_legs(self.calib, self.keeper)
-        steps = hostframe.next_steps(self.host, self.machine, "real", failed=self.runner.failed, lock=self.runner.lock, recal=recal)
-        waiting = realturn.waiting_view(self)
-        return {
-            "t": round(self.clock.now(), 3),
-            "state": st.state,
-            "drives": list(st.drives),
-            "fault": st.fault,
-            "clearable": st.clearable,
-            "next": realturn.next_commands(steps, waiting, st.back),
-            "waiting": waiting,
-            "mode": self.mode if self.runner.sensor_fault is None else "idle",
-            "pose": np.round(pose, 3).tolist(),
-            "lost": self.host.lost,
-            "q_deg": np.round(np.degrees(st.q), 3).tolist(),
-            "link": dict(self.machine.stats),
-            "tick": self.runner.jitter(),
-            "failed": self.runner.failed,
-            "tripped": self.runner.tripped,
-            "camera": None if self.runner.sensor is None else self.runner.sensor.report(),
-            "camera_fault": self.runner.sensor_fault,
-        }
+        """The session's state for an agent (host/served/realreport.py)."""
+        return realreport.report(self)
 
     @classmethod
     def absent(cls, why: str, cause: str = "no_board", twin: Twin | None = None) -> Session:
