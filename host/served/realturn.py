@@ -233,7 +233,7 @@ def settle(s, turns: Turns, st) -> None:
     turn: a relabelled leg against the angle it was given (`expect`), any other against the fresh camera pose now. Within turnres.AGREE it is
     verified; past it, refused and said (`bad`, kept for the wait). With no camera angle for the leg it stays unconfirmed (`unconfirmed`, said)
     on a bench session: the G474 takes a silent leg's wrong whole turn without a name, and the keeper's flip test (0.75 turn) cannot see an alias
-    inside its window. An emulator keeps the keeper's judgment (see _gated)."""
+    inside its window. An emulator keeps the keeper's judgment (see gated)."""
     gone = [leg for leg in range(len(st.q)) if not math.isfinite(st.q[leg])]
     turns.gone.update(gone)
     for leg in gone:  # (a leg silent again is confirmed again when it reads: its unconfirmed reason is for a read)
@@ -249,7 +249,7 @@ def settle(s, turns: Turns, st) -> None:
             continue
         ref = _reference(turns, leg, cam)
         if ref is None:
-            if _gated(s):
+            if gated(s):
                 turns.unconfirmed[leg] = _unconfirmed_why(s, leg, cam)
             continue
         turns.unconfirmed.pop(leg, None)
@@ -286,7 +286,7 @@ def vouch_at_rest(s, turns: Turns, st) -> None:
     jsonlog.event(_LOG, logging.INFO, "turns_vouched", f"whole-turn recovery: legs {legs} continue the last pose and fit the plate IMU ({tilt:.2f}°)")
 
 
-def _gated(s) -> bool:
+def gated(s) -> bool:
     """Whether a read-again leg with no camera angle waits (unconfirmed). True on the bench (`s.emulator` None). An emulator does not wait: it has no
     bench plate to check a whole turn against (its camera is no evidence), so its keeper judges the leg as before. Its camera still judges a leg
     when it has a fresh pose (settle)."""
