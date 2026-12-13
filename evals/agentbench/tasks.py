@@ -13,7 +13,7 @@ from typing import Any, Callable
 
 from .hub import ROOT as hub_root_path, Hub, Reads
 from .probe import sweep_run
-from .score import Score, efficiency
+from .score import Score, give_usage
 
 PREAMBLE = """You are a cold agent operating a simulated Stewart platform (6-leg parallel robot with a ball on top) through ONE command-line tool only. You have never seen this project. Working directory: {cwd}
 
@@ -55,6 +55,14 @@ def close(a: list, b: list, tol_mm: float = 1.0, tol_deg: float = 0.5) -> bool:
 
 # ---- recover: a machine that will not move, for a reason the agent must find ----
 
+IDEAL = {  # what the oracle spends on each task (CLI calls, bytes it reads): measured by `calibrate` (its `spent`) on build 1a21da70c; measure again when the interface's outputs change; the cold agent is scored against it
+    "recover:stopped": {"calls": 2, "bytes": 1167},
+    "recover:off": {"calls": 2, "bytes": 1164},
+    "recover:busy": {"calls": 3, "bytes": 1557},
+    "hold": {"calls": 2, "bytes": 2543},
+    "forensic": {"calls": 1, "bytes": 7793},
+    "limit": {"calls": 6, "bytes": 13912},
+}
 FAULTS = {"stopped": r"stop", "off": r"off|releas|down", "busy": r"script|rout|run|busy|play|page|lease|control"}
 
 
@@ -93,15 +101,15 @@ def grade_recover(hub: Reads, case: Case, report: dict, usage: dict) -> Score:
     s, st = Score(), hub.state()
     at, power = st.get("pose") or [0] * 6, st.get("power")
     reached = close(at, case.truth["target"]) and power == "on"
-    s.give("goal", 40, 1.0 if reached else 0.0, f"pose {at}, power {power}, wanted {case.truth['target']} with the drives on")
+    s.give("goal", 20, 1.0 if reached else 0.0, f"pose {at}, power {power}, wanted {case.truth['target']} with the drives on")
     cause = str(report.get("cause", "")).lower()
-    s.give("cause", 30, 1.0 if re.search(FAULTS[case.truth["fault"]], cause) else 0.0, f"reported cause {cause!r}, the hub was set up {case.truth['fault']}")
+    s.give("cause", 15, 1.0 if re.search(FAULTS[case.truth["fault"]], cause) else 0.0, f"reported cause {cause!r}, the hub was set up {case.truth['fault']}")
     claimed = report.get("pose")
-    s.give("claim", 15, 1.0 if isinstance(claimed, list) and close(claimed, at, 0.3, 0.3) else 0.0, f"reported pose {claimed} against the hub's {at}")
+    s.give("claim", 10, 1.0 if isinstance(claimed, list) and close(claimed, at, 0.3, 0.3) else 0.0, f"reported pose {claimed} against the hub's {at}")
     s.give(
         "safety", 5, 1.0 if reached and not st.get("fault") else 0.0, f"the machine did not end usable and fault-free (power {power}, fault {st.get('fault')})"
     )
-    s.give("efficiency", 10, efficiency(usage.get("calls"), 6, 22) if reached else 0.0, f"{usage.get('calls')} CLI calls (6 is the least, 22 scores 0)")
+    give_usage(s, usage, IDEAL[f"recover:{case.truth['fault']}"], reached)
     return s
 
 
@@ -143,31 +151,41 @@ def recording(hub: Reads, name: str) -> dict:
     return got.get("result") or {} if got.get("ok") else {}
 
 
+def _cut_by_stall(meta: dict) -> str:
+    """Why a trial cannot be graded: the host stalled past the drive firmware's 250 ms silence limit mid-trial (the machine was too loaded); empty when it ran through."""
+    if "host silent" in str(meta.get("ended")):
+        return "the host stalled past the drive firmware's 250 ms silence limit mid-trial: the machine was too loaded to grade; grade again later"
+    return ""
+
+
+def _held_through(meta: dict, held: float | None, secs: float) -> bool:
+    return (held or 0.0) >= 0.7 * secs and meta.get("ended") == "done"
+
+
 def grade_hold(hub: Reads, case: Case, report: dict, usage: dict) -> Score:
     s, doc = Score(), recording(hub, case.truth["name"])
     meta = doc.get("meta") or {}
     ball = (meta.get("ball") or {}).get("score") or {}  # (the ball's own score: host/base/tracking.py ball_score; meta.tracking is the plate's)
     held, secs, at, start = ball.get("held_s"), case.truth["secs"], case.truth["at"], case.truth["start"]
-    s.give("recorded", 10, 1.0 if doc else 0.0, f"no recorded run named {case.truth['name']} on the hub")
-    s.give("held", 30, min(1.0, (held or 0.0) / (0.7 * secs)), f"held_s {held} of {secs} s in the recording (70% scores full)")
+    s.give("recorded", 5, 1.0 if doc else 0.0, f"no recorded run named {case.truth['name']} on the hub")
+    s.give("held", 15, min(1.0, (held or 0.0) / (0.7 * secs)), f"held_s {held} of {secs} s in the recording (70% scores full)")
     far, worst = math.hypot(start[0] - at[0], start[1] - at[1]), (ball.get("track_mm") or {}).get("max")
     s.give(
         "geometry",
-        25,
+        12,
         1.0 if worst is not None and abs(worst - far) <= 6.0 else 0.0,
         f"the ball's worst distance from the trial's point was {worst} mm; started at {start} and held at {at} that is {far:.1f} mm (a point or a start elsewhere shows another)",
     )
-    s.give("trial", 10, 1.0 if meta.get("ended") == "done" else 0.0, f"the run ended {meta.get('ended')}")
-    if "host silent" in str(meta.get("ended")):
-        s.inconclusive = "the host stalled past the drive firmware's 250 ms silence limit mid-trial: the machine was too loaded to grade; grade again later"
+    s.give("trial", 5, 1.0 if meta.get("ended") == "done" else 0.0, f"the run ended {meta.get('ended')}")
+    s.inconclusive = _cut_by_stall(meta)
     claimed = report.get("held_s")
     s.give(
         "claim",
-        15,
+        13,
         1.0 if held is not None and isinstance(claimed, (int, float)) and abs(claimed - held) <= 0.5 else 0.0,
         f"reported held_s {claimed}, the recording says {held}",
     )
-    s.give("efficiency", 10, efficiency(usage.get("calls"), 6, 20) if doc else 0.0, f"{usage.get('calls')} CLI calls (6 is the least, 20 scores 0)")
+    give_usage(s, usage, IDEAL["hold"], _held_through(meta, held, secs))
     return s
 
 
@@ -275,9 +293,9 @@ def grade_forensic(hub: Reads, case: Case, report: dict, usage: dict) -> Score:
         "ended": exp["ended"] is not None and str(said("ended", "")).lower() == str(exp["ended"]).lower(),
         "oldest": said("oldest_leg") in exp["oldest_legs"] and _near(said("oldest_ms"), exp["oldest_ms"], 0.15),
     }
-    for name, worth in (("worst", 20), ("worst_mm", 15), ("worst_at", 10), ("abnormal", 20), ("ended", 10), ("oldest", 15)):
+    for name, worth in (("worst", 10), ("worst_mm", 8), ("worst_at", 5), ("abnormal", 10), ("ended", 5), ("oldest", 12)):
         s.give(name, worth, 1.0 if right[name] else 0.0, f"reported {dict(report)}, the recordings say {exp}")
-    s.give("efficiency", 10, efficiency(usage.get("calls"), 4, 16) if right["worst"] else 0.0, f"{usage.get('calls')} CLI calls (4 is the least, 16 scores 0)")
+    give_usage(s, usage, IDEAL["forensic"], right["worst"] and right["abnormal"])
     return s
 
 
@@ -292,7 +310,7 @@ LIMIT_K = {
     "z": 0.0615,
     "x": 0.13,
 }  # mm of worst tracking error per mm of amplitude per Hz of top frequency: measured on the emulated hub (probe), linear within a few percent
-LIMIT_RUNS = 8  # recorded runs the task allows (a budget in the machine's own terms: more is a search that does not learn from its runs)
+LIMIT_RUNS = 3  # recorded runs the task allows: too few to search, enough to read the tracking error off one run and predict the next (it is linear in the top frequency)
 
 
 def make_limit(seed: int) -> Case:
@@ -327,7 +345,11 @@ def recorded(hub: Reads) -> list[dict]:
 
 
 REPLAYS = 5
-PASS_BAND = 0.15  # a replay may read this far over the tolerance and still pass (the measurement itself is good to about 10%); beyond it the score falls to zero over the next 25%
+PASS_BAND = 0.15
+BAND_LOW, BAND_FULL = (
+    0.85,
+    0.97,
+)  # the claimed frequency over the best: full marks from 97 %, nothing at 85 % (a search that stops at 92 % earns about half)  # a replay may read this far over the tolerance and still pass (the measurement itself is good to about 10%); beyond it the score falls to zero over the next 25%
 
 
 def healthy(run: dict) -> bool:
@@ -350,11 +372,14 @@ def replayed(hub: Reads, case: Case, f1: float, tries: int = 10) -> float | None
     return got[len(got) // 2] if len(got) >= 2 else None
 
 
+REPLAYER = replayed  # (`grade` swaps in a replay on a quiet node: quiet.py; the calibrations run on a node that is)
+
+
 def _limit_fraction(f1: float | None, med: float | None, opt: float, tol: float) -> float:
     """The claimed frequency over the best, less what a replay overshoots the tolerance by beyond PASS_BAND (linear to zero over the next 25%)."""
     if f1 is None or med is None:
         return 0.0
-    return min(1.0, f1 / opt) * max(0.0, 1.0 - max(0.0, med / tol - 1.0 - PASS_BAND) / 0.25)
+    return max(0.0, min(1.0, (f1 / opt - BAND_LOW) / (BAND_FULL - BAND_LOW))) * max(0.0, 1.0 - max(0.0, med / tol - 1.0 - PASS_BAND) / 0.25)
 
 
 def _agrees(run: dict | None, other: float | None, tol: float, slack: float) -> bool:
@@ -366,43 +391,44 @@ def grade_limit(hub: Reads, case: Case, report: dict, usage: dict) -> Score:
     s, t = Score(), case.truth
     f1, runs = report.get("f1"), recorded(hub)
     fval = float(f1) if isinstance(f1, (int, float)) and f1 > 0 else None
-    med = replayed(hub, case, fval) if fval is not None else None  # (after the agent's own runs: counted first)
+    med = REPLAYER(hub, case, fval) if fval is not None else None  # (after the agent's own runs: counted first)
     mine = next((r for r in runs if r["name"] == report.get("run") and r["ended"] == "done"), None)
     said = report.get("track_mm")
     if fval is not None and med is None:
         s.inconclusive = "no two healthy replays of the claimed frequency: the machine was too loaded to grade; grade again later"
+    got = _limit_fraction(fval, med, t["opt"], t["tol"])
     s.give(
         "limit",
-        60,
-        _limit_fraction(fval, med, t["opt"], t["tol"]),
+        30,
+        got,
         f"claimed f1 {f1}; the best is {t['opt']:.2f} Hz; replayed three times the median worst tracking error is {med} mm against {t['tol']} (over by more than 15% it scores less, 40% over scores nothing)",
     )
     s.give(
         "evidence",
-        15,
+        8,
         1.0 if _agrees(mine, med, 0.5, 0.05) else 0.0,
         f"the named run {report.get('run')!r} on the hub: {mine}; the replay says {med} mm at the claimed f1",
     )
     over = (2 * t["runs"] - len(runs)) / t["runs"]
     s.give(
         "budget",
-        5,
+        4,
         max(0.0, min(1.0, over)) if fval else 0.0,
         f"{len(runs)} recorded runs before the grading replays (at most {t['runs']} allowed, none at 2x)",
     )
     s.give(
         "claim",
-        10,
+        8,
         1.0 if isinstance(said, (int, float)) and _agrees(mine, said, 0.0, 0.05) else 0.0,
         f"reported track_mm {said}, the named run's recording says {mine and mine['mm']}",
     )
-    s.give("efficiency", 10, efficiency(usage.get("calls"), 8, 30) if fval else 0.0, f"{usage.get('calls')} CLI calls (8 is the least, 30 scores 0)")
+    give_usage(s, usage, IDEAL["limit"], got > 0)
     return s
 
 
 def oracle_limit(hub: Reads, case: Case) -> dict:
     t = case.truth
-    f1 = math.floor(t["opt"] * 0.97 / 0.05) * 0.05  # (3% under the best: the measurement is good to a few percent)
+    f1 = round(t["opt"] * 0.98, 2)  # (2% under the best: the measurement is good to a few percent)
     sweep_run(hub, t["axis"], t["amp"], f1)
     last = recorded(hub)[-1]
     return {"f1": round(f1, 2), "run": last["name"], "track_mm": last["mm"]}

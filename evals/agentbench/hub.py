@@ -32,6 +32,7 @@ class Hub:
         self.state_dir = Path(tempfile.mkdtemp(prefix="sp2bench."))
         self.proc: subprocess.Popen | None = None
         self.later: list[subprocess.Popen] = []  # (commands setup left running: stopped with the hub)
+        self.used = {"calls": 0, "failed": 0, "bytes": 0}  # what the CLI calls through this object cost: the oracle's are the task's ideal
 
     @property
     def url(self) -> str:
@@ -82,13 +83,18 @@ class Hub:
     def cli(self, *args: str, timeout: float = 300.0) -> dict:
         """The CLI's own closing JSON document ({ok: false, error} when it printed none)."""
         try:
-            out = subprocess.run(self.argv(*args), cwd=ROOT, capture_output=True, text=True, timeout=timeout).stdout.strip().splitlines()
+            text = subprocess.run(self.argv(*args), cwd=ROOT, capture_output=True, text=True, timeout=timeout).stdout.strip()
         except subprocess.TimeoutExpired:
             return {"ok": False, "error": {"code": "bench_timeout"}}
+        out = text.splitlines()
+        self.used["calls"] += 1
+        self.used["bytes"] += len(text)
         try:
-            return json.loads(out[-1])
+            got = json.loads(out[-1])
         except (IndexError, ValueError):
-            return {"ok": False, "error": {"code": "no_json", "message": "\n".join(out[-3:])}}
+            got = {"ok": False, "error": {"code": "no_json", "message": "\n".join(out[-3:])}}
+        self.used["failed"] += 0 if got.get("ok") else 1
+        return got
 
     def background(self, *args: str) -> None:
         """A command left running (a script playing): the machine is busy when the agent arrives."""

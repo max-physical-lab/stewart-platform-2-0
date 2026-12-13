@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass, field
 
 
@@ -27,8 +28,28 @@ class Score:
         return {"total": self.total, "of": sum(self.worth.values()), "earned": self.earned, "losses": self.losses, "inconclusive": self.inconclusive}
 
 
-def efficiency(calls: int | None, ideal: int, cap: int) -> float:
-    """1.0 at `ideal` CLI calls or fewer, falling linearly to 0 at `cap` (None: not measured counts as the cap)."""
-    if calls is None:
+USAGE_WORTH = {"calls": 20, "bytes": 15, "failed": 15}  # the half of a task's score that is the interface's: how little a cold agent spends to get it done
+USAGE_CAP = {"calls": 8.0, "bytes": 30.0}  # times the oracle's spend at which a component scores 0 (log scale: every doubling costs the same)
+FAILED_CAP = 5  # failed calls at which the component scores 0
+
+
+def leanness(used: float | None, ideal: float, cap: float) -> float:
+    """1.0 at the oracle's spend or less, falling with the logarithm of the ratio to 0 at `cap` times it (None: not measured counts as the cap)."""
+    if used is None:
         return 0.0
-    return max(0.0, min(1.0, (cap - calls) / (cap - ideal)))
+    return max(0.0, min(1.0, 1.0 - math.log(max(used, ideal) / ideal) / math.log(cap)))
+
+
+def give_usage(s: Score, usage: dict, ideal: dict, done: bool) -> None:
+    """The calls, bytes read and failed calls of an agent that got the task done, against the oracle's own (`ideal`); nothing for one that did not."""
+    for name in ("calls", "bytes"):
+        used = usage.get(name)
+        frac = leanness(used, max(ideal[name], 1), USAGE_CAP[name]) if done else 0.0
+        s.give(name, USAGE_WORTH[name], frac, f"{used} {name}; the oracle needs {ideal[name]} (0 at {USAGE_CAP[name]:g} times that)")
+    failed = usage.get("failed")
+    s.give(
+        "failed",
+        USAGE_WORTH["failed"],
+        (1.0 - (failed or 0) / FAILED_CAP) if done and failed is not None else 0.0,
+        f"{failed} calls failed (0 at {FAILED_CAP})",
+    )

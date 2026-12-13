@@ -17,10 +17,16 @@ import time
 from pathlib import Path
 
 from .hub import ROOT, Hub
-from .tasks import TASKS, Case, Task
+from . import tasks as tasks_mod
+from .quiet import replay_on_quiet_node
+from .tasks import TASKS, Case, Task, replayed
+from .usage import measure
 
 
 def _usage(text: str) -> dict:
+    """`calls=9,failed=1,bytes=20000`, or the path of the agent's transcript (measured: evals/agentbench/usage.py)."""
+    if text and Path(text).is_file():
+        return measure(text)
     return {k: int(v) for k, v in (kv.split("=") for kv in text.split(",") if kv)} if text else {}
 
 
@@ -51,8 +57,11 @@ def calibrate(task: Task, case: Case, port: int, scale: float, ns_name: str = ""
     for who in ("oracle", "null"):
         with Hub(port, scale) as hub:
             task.setup(hub, case)
+            hub.used.update(calls=0, failed=0, bytes=0)  # (setup is the harness's: only the oracle's own calls are the task's ideal)
             report = task.oracle(hub, case) if who == "oracle" else {}
-            out[who] = task.grade(hub, case, report, {"calls": 0 if who == "oracle" else None}).as_dict()
+            spent = {**hub.used} if who == "oracle" else {}
+            out[who] = task.grade(hub, case, report, spent).as_dict()
+            out[who]["spent"] = spent
             if out[who]["inconclusive"]:
                 out[who]["kept"] = keep(
                     hub.state_dir, f"{ns_name}-{who}"
@@ -65,6 +74,7 @@ def calibrate(task: Task, case: Case, port: int, scale: float, ns_name: str = ""
             "lost": [(x["component"], x["lost"], x["evidence"][:160]) for x in r["losses"]],
             "inconclusive": r["inconclusive"],
             "kept": r.get("kept", ""),
+            "spent": r["spent"],
         }
         for w, r in out.items()
     }
@@ -76,11 +86,13 @@ def calibrate(task: Task, case: Case, port: int, scale: float, ns_name: str = ""
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="evals.agentbench")
-    ap.add_argument("cmd", choices=["prepare", "grade", "calibrate"])
+    ap.add_argument("cmd", choices=["prepare", "grade", "calibrate", "replay"])
     ap.add_argument("task", choices=sorted(TASKS))
     ap.add_argument("--seed", type=int, default=1)
     ap.add_argument("--port", type=int, default=8801)
     ap.add_argument("--scale", type=float, default=0.5)
+    ap.add_argument("--f1", type=float)
+    ap.add_argument("--local-replay", action="store_true", help="grade: replay on this hub, not on a quiet node")
     ap.add_argument("--report")
     ap.add_argument("--usage", default="")
     ns = ap.parse_args(argv)
@@ -89,6 +101,14 @@ def main(argv: list[str] | None = None) -> int:
     pidfile = Path(f"/tmp/sp2bench-{ns.port}.json")
     if ns.cmd == "calibrate":
         return calibrate(task, case, ns.port, ns.scale, ns.task)
+    if ns.cmd == "replay":
+        with Hub(ns.port, ns.scale) as hub:
+            task.setup(hub, case)
+            load = os.getloadavg()[0]
+            print("REPLAY " + json.dumps({"median": replayed(hub, case, ns.f1), "load1": [round(load, 1), round(os.getloadavg()[0], 1)]}))
+        return 0
+    if ns.cmd == "grade" and ns.task == "limit" and not ns.local_replay:
+        tasks_mod.REPLAYER = lambda hub, case, f1: replay_on_quiet_node(hub, case, f1, ns.seed)
     if ns.cmd == "prepare":
         hub = Hub(ns.port, ns.scale).start()
         task.setup(hub, case)
