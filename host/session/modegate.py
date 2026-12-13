@@ -149,7 +149,7 @@ class Snapshot:
     tilt_cap: float | None = None  # deg, the Balance cone of this ball (the twin's), None: not known
     tilt_why: str | None = None  # why the cap cannot be read (modectx.tilt_cap's reason), when it cannot
     planner: bool = False  # the twin (plan and lag fit) is built
-    zero: ZeroFact | None = None  # where the encoders' zero came from (the readiness shows it: _zero_fact)
+    zero: ZeroFact | None = None  # where the encoders' zero came from (the readiness shows it: zero_fact)
     sig: str = "none"  # the calibration signature the ladder's evidence must match (host/safety/ladder.py signature)
     ladder: Ladder | None = None
     delivery: str | None = None  # why no motion can be planned on the delivery measurement (the planner's own refusal, delivery_fault), or None
@@ -277,12 +277,12 @@ def _session_snapshot(snap: Snapshot, s: SessionLike, kind: str) -> Snapshot:
         planner=twin is not None,
         tilt_cap=cap,
         tilt_why=why,
-        zero=_zero_fact(doc),
+        zero=zero_fact(doc),
         sig=signature(doc.get("legmap"), doc.get("sign"), doc.get("turns"), doc.get("zero"), doc.get("current_ma")),
     )
 
 
-def _zero_fact(doc: dict) -> ZeroFact | None:
+def zero_fact(doc: dict) -> ZeroFact | None:
     """The zero's provenance from the store's `host_writes` (host/cal/calstore.py), or None when no host writer has written it."""
     w = (doc.get("host_writes") or {}).get("zero")
     if not isinstance(w, dict) or not isinstance(w.get("rev"), int):
@@ -404,7 +404,7 @@ def report(live: LiveLike, revs: Revisions) -> Readiness:
     snap = snapshot(live)
     modes = {m: _mode_view(snap, m) for m in MODES}
     content = {"kind": snap.kind, "rig": snap.rig, "modes": modes, "zero": snap.zero}
-    return {"rev": revs.stamp(content), **content}
+    return {"rev": revs.stamp(content), "kind": snap.kind, "rig": snap.rig, "modes": modes, "zero": snap.zero}
 
 
 def require(snap: Snapshot, mode: str, msg: Mapping[str, object]) -> tuple[str | None, float | None]:

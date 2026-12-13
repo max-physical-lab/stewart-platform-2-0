@@ -11,10 +11,10 @@ import numpy as np
 from core import durable
 from host.cal import calibrate as C
 from host.cal.calfile import Outcome
-from host.cal.camnoise import AGREE_DEG, SIGMA_STILL_DEG, SIGMA_STILL_RAD
+from host.cal.camnoise import AGREE_DEG, SIGMA_STILL_DEG
 from .ctx import Ctx
+from .stills import N_STILLS, cal_of, still_errors
 
-N_STILLS = 2  # visionzero's two stills
 TILT_DEG = 0.1  # the target: residual tilt 1 sigma over the test poses
 GATE_MM, GATE_DEG = 0.5, 0.12  # plate pose, 1 sigma over the test poses
 CRANK_SD_DEG = 0.25  # Catch's pingpong tolerance on a crank's zero (half of it, 0.125, is the aim: a warning)
@@ -23,16 +23,6 @@ RECIPE = (
     "takes two trusted stills. Write <dir>/runs/zero_stills.npz with e_deg (2, 6): per still, each leg's error in degrees (the crank the camera\n"
     "sees minus the crank the encoder reads, `e_deg` of the still)."
 )
-
-
-def still_errors(w) -> np.ndarray:
-    """(2, 6) deg: the two stills the sim's camera gives of the machine `w` before any re-zero (its hidden zero error plus one still's noise)."""
-    return np.degrees(w.zero + np.random.default_rng(w.seed + 7919).normal(0.0, SIGMA_STILL_RAD, (N_STILLS, 6)))
-
-
-def cal_of(e_deg: np.ndarray) -> C.Cal:
-    """The zero the stills give (their mean, rad) and its covariance (one still's sd over the number of stills)."""
-    return C.Cal(np.radians(e_deg.mean(axis=0)), np.eye(6) * SIGMA_STILL_RAD**2 / len(e_deg), len(e_deg))
 
 
 def record_zero(ctx: Ctx) -> None:

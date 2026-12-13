@@ -65,7 +65,9 @@ def test_host_save_keeps_every_bringup_section(tmp_path):
     path = tmp_path / "calibration.json"
     bringup_file(path)
     before = json.loads(path.read_text())
-    assert {"can", "h5", "leg_map", "homing", "vision_zero", "zero_cov", "servo", "latency", "camera", "ball", "rally", "validation", "steps", "seq"} <= set(before)
+    assert {"can", "h5", "leg_map", "homing", "vision_zero", "zero_cov", "servo", "latency", "camera", "ball", "rally", "validation", "steps", "seq"} <= set(
+        before
+    )
     c = calib.load(path)
     seed_cal(replace(c, turns=(1, 1, -2, 0, 0, 3)), path)
     after = json.loads(path.read_text())

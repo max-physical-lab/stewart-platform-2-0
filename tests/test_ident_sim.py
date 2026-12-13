@@ -34,7 +34,7 @@ def pool():
 
 def test_the_vision_zero_calibrates_the_machine(pool):
     """Two stills of the plate at rest (ident/step_zero.py) → the zero error → the plate stands where it is told."""
-    from ident.step_zero import cal_of, still_errors
+    from ident.stills import cal_of, still_errors
 
     cals = {s: cal_of(still_errors(sim.World(zero=zero(s), seed=s))) for s in SEEDS}
     jobs = [(s, j, None) for s in SEEDS for j in range(len(C.TESTS))] + [(s, j, cals[s].zero) for s in SEEDS for j in range(len(C.TESTS))]

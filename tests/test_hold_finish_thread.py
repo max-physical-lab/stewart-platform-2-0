@@ -50,9 +50,7 @@ def test_after_the_shutdown_closes_the_finishers_a_trial_ending_is_finished_on_t
     """Round 9 nit 7: the shutdown closes the finish list and joins what it holds; a hold after that finishes its trial on its own thread (no
     thread can start after the join), while a hold before it starts a tracked finish thread."""
     ran_on: list = []
-    monkeypatch.setattr(
-        realmodes, "finish_trial", lambda live_, tr, mt, ended, sig, kind, overrun: ran_on.append(threading.current_thread())
-    )
+    monkeypatch.setattr(realmodes, "finish_trial", lambda live_, tr, mt, ended, sig, kind, overrun: ran_on.append(threading.current_thread()))
     runner = SimpleNamespace(lock=threading.RLock(), since=lambda mark: {"overruns": 0, "ticks": 1}, mark=lambda: 0)
     live: Any = real_live(None, lambda m: None)
     live.session = session_stub(

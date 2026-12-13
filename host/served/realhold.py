@@ -53,9 +53,7 @@ def after(live, end, why: str | None, session=None) -> None:
             rec.meta["ball"] = mt.ball()  # (before save_soon below: in the tape's header and the document's meta)
         # The finish (judge, the Ladder's F_FULLFSYNC: up to ~260 ms measured) runs on its own thread, so a Stop that
         # called hold (on the StopQueue thread) is not delayed by it. Its evidence message follows when it is written.
-        realmodes.start_finisher(
-            live, live.end.guarded(lambda: realmodes.finish_trial(live, tr, mt, ended, sig, kind, overrun), "trial-finish")
-        )
+        realmodes.start_finisher(live, live.end.guarded(lambda: realmodes.finish_trial(live, tr, mt, ended, sig, kind, overrun), "trial-finish"))
     if rec is not None:
         realrecord.save_soon(live, rec, "done" if done else why or "stopped")
     if why is not None:

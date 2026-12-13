@@ -54,7 +54,7 @@ def with_board(path: Path, model: dict, lens: dict, baseline: str = "done") -> N
 def test_only_done_steps_are_applied(tmp_path):
     ap = Applied.load(make(tmp_path, "servo"))
     assert ap.servo == {"kp": 100.0, "kv": 2.0, "td": 0.004} and ap.j0 == 3e-5
-    assert np.allclose(ap.zero, 0.02)  # the zero step is done, so its zero is applied
+    assert ap.zero is not None and np.allclose(ap.zero, 0.02)  # the zero step is done, so its zero is applied
     assert ap.cam_delta is None and ap.tau is None and ap.noise_px is None
     assert "camera pose, focal scale, principal point" in ap.placeholders()
 

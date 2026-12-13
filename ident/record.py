@@ -7,6 +7,7 @@ from __future__ import annotations
 from host.cal import calibrate as C
 from .dossier import BALANCE, BALANCE_S, HOLDOUT, SCRIPTS, Dossier
 from .sim import World
+from .stills import cal_of, still_errors
 from host.rules import excite as stream
 
 
@@ -33,9 +34,7 @@ def job(a):
 
 
 def calibrate(w: World) -> C.Cal:
-    """The zero error of the machine `w` as the vision zero reads it (ident/step_zero.py: two stills of the plate at rest, their mean)."""
-    from .step_zero import cal_of, still_errors  # lazy: defers coal/mujoco/numba/scipy
-
+    """The zero error of the machine `w` as the vision zero reads it (ident/stills.py: two stills of the plate at rest, their mean)."""
     return cal_of(still_errors(w))
 
 

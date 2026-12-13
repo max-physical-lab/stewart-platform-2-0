@@ -174,7 +174,7 @@ def test_the_delivery_judge_is_asked_again_only_when_a_file_changed(monkeypatch,
 
 def test_the_readiness_says_where_the_zero_came_from_and_moves_its_rev_with_it():
     """No `tier` label: the facts instead (#899): the store rev the zero was written at, its writer and when (host_writes), None when no host wrote it."""
-    assert modegate._zero_fact({}) is None and modegate._zero_fact({"host_writes": {"turns": {"rev": 3}}}) is None
-    fact = modegate._zero_fact({"host_writes": {"zero": {"rev": 7, "actor": "host:rezero", "at": "2026-12-13T10:00:00"}}})
+    assert modegate.zero_fact({}) is None and modegate.zero_fact({"host_writes": {"turns": {"rev": 3}}}) is None
+    fact = modegate.zero_fact({"host_writes": {"zero": {"rev": 7, "actor": "host:rezero", "at": "2026-12-13T10:00:00"}}})
     assert fact == {"rev": 7, "actor": "host:rezero", "at": "2026-12-13T10:00:00"}
     assert modegate.Snapshot().zero is None and "tier" not in modegate.Snapshot.__dataclass_fields__
