@@ -144,6 +144,10 @@ class Scene:
         dd.qpos[a : a + 3], dd.qpos[a + 3 : a + 7] = X + R.apply(local), [1, 0, 0, 0]
         dd.qvel[o : o + 3] = dd.qvel[po : po + 3] + np.cross(w, R.apply(local)) + rel
         dd.qvel[o + 3 : o + 6] = w + np.cross(n, rel) / self.r  # rolling on the plate
+        if law == "new" and not np.any(v0):  # a rest: its spring already carries gravity's pull along the plate (static equilibrium)
+            e = R.inv().apply(m.opt.gravity)[:2] / ((1 + self.ball.k) * rolling.W**2)
+            hits[rolling.STATE] = rolling.STUCK
+            hits[rolling.AX], hits[rolling.AY] = local[:2] - e
         b, out, t, k = self.m.body("ball").id, np.zeros((len(ts), 2)), t0, 0
         while k < len(ts):
             X, R = set_plate(t)
