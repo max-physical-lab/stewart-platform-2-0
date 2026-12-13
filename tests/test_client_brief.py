@@ -76,7 +76,11 @@ def test_a_score_keeps_the_errors_and_the_oldest_read_and_whether_the_loop_kept_
     }
     bad = {**SCORE, "left_out": 4, "read": {**READ, "stale_share": 0.2}, "loop": {**LOOP, "valid": False, "why": "loaded"}}
     said = _said({"score": bad})["result"]["score"]
-    assert said["left_out"] == 4 and said["read"] == bad["read"] and said["loop"] == bad["loop"]  # (numbers that cannot be trusted keep why)
+    assert said["left_out"] == 4 and said["read"] == bad["read"] and said["loop"] == {"valid": False, "why": "loaded"}
+    counted = _said({"score": bad, "counts": "no (1 of 2 late): loaded"})["result"]
+    assert counted["score"]["loop"] == {"valid": False}  # (said once)
+    framed = {**SCORE, "read": {"limit_ms": 100.0, "age_ms": {"max": 13.0}, "stale_share": 0.0}}
+    assert _said({"score": framed})["result"]["score"]["read"] == {"age_ms": {"max": 13.0}}
 
 
 def test_a_recorded_run_in_a_list_keeps_what_tells_it_apart():
@@ -92,7 +96,9 @@ def test_a_recorded_run_in_a_list_keeps_what_tells_it_apart():
         "tape": {"bytes": 1},
     }
     row |= {"routine": {"name": "a", "id": "c1"}, "tracking": SCORE, "ball": {"secs": 2.0, "held_s": 1.5, "tol": {"mm": 10.0}, "track_mm": {"max": 40.0}}}
-    got = _said({"runs": [row]})["result"]["runs"][0]
+    both = _said({"runs": [row], "routines": [ROUTINE]})["result"]
+    assert set(both) == {"runs"}  # (`routines list` has the routines)
+    got = both["runs"][0]
     assert set(got) == {"name", "ended", "duration_s", "at", "routine", "tracking", "ball"} and got["routine"] == {"name": "a"}
     assert got["ball"]["held_s"] == 1.5 and got["ball"]["tol"] == {"mm": 10.0}
 

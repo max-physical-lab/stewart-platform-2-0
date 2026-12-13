@@ -62,7 +62,9 @@ def _shaped(v: Any, listed: bool = False) -> Any:
 
 
 def _bundle(v: dict, listed: bool) -> dict:
-    """A recorded run in a list: what tells it apart, how it ended and what it scored."""
+    """A recorded run in a list: what tells it apart, how it ended and what it scored. A list of runs goes without the routines beside it."""
+    if "runs" in v and "routines" in v:
+        return {k: x for k, x in v.items() if k != "routines"}
     if v.get("schema") != "sp2.bundle/1":
         return v
     out = {k: x for k, x in v.items() if k in RECORDING and x is not None}
@@ -106,6 +108,8 @@ def _once(out: dict) -> dict:
     if isinstance(routine := out.get("routine"), dict) and "name" in out and routine.get("name") == out["name"]:
         del out["routine"]
     score, made = out.get("score"), out.get("recorded")
+    if isinstance(score, dict) and isinstance(loop := score.get("loop"), dict) and "counts" in out:
+        out["score"] = {**score, "loop": {"valid": loop.get("valid")}}  # (`counts` says why)
     if isinstance(score, dict) and isinstance(made, dict) and (said := made.get("tracking")) and said.get("track_mm") == score.get("track_mm"):
         out["recorded"] = {k: x for k, x in made.items() if k != "tracking"}
     return out
@@ -115,9 +119,11 @@ def _score(v: dict) -> dict:
     out = {k: _rounded(v[k]) for k in SCORE_KEEPS if v.get(k) is not None}
     out.update({k: _rounded(v[k]) for k in SCORE_NONZERO if v.get(k)})
     if (read := out.get("read")) and not read.get("stale_share"):  # every read was fresh: how old the oldest was, and whose
-        out["read"] = {"age_ms": {"max": (read.get("age_ms") or {}).get("max")}, "oldest_legs": read.get("oldest_legs")}
-    if (loop := out.get("loop")) and loop.get("valid"):
-        out["loop"] = {"valid": True}
+        out["read"] = {"age_ms": {"max": (read.get("age_ms") or {}).get("max")}}
+        if read.get("oldest_legs") is not None:  # (a score from the hub's frames knows no legs)
+            out["read"]["oldest_legs"] = read["oldest_legs"]
+    if loop := out.get("loop"):
+        out["loop"] = {"valid": True} if loop.get("valid") else {k: loop.get(k) for k in ("valid", "why")}
     return out
 
 
