@@ -45,12 +45,25 @@ def main(argv: list[str] | None = None) -> int:
     pidfile = Path(f"/tmp/sp2bench-{ns.port}.json")
     if ns.cmd == "calibrate":
         out = {}
+        load = [os.getloadavg()[0]]
         for who in ("oracle", "null"):
             with Hub(ns.port, ns.scale) as hub:
                 task.setup(hub, case)
                 report = task.oracle(hub, case) if who == "oracle" else {}
                 out[who] = task.grade(hub, case, report, {"calls": 0 if who == "oracle" else None}).as_dict()
-        print(json.dumps(out, indent=1))
+        load.append(os.getloadavg()[0])
+        brief = {
+            w: {
+                "total": r["total"],
+                "earned": r["earned"],
+                "lost": [(x["component"], x["lost"], x["evidence"][:160]) for x in r["losses"]],
+                "inconclusive": r["inconclusive"],
+            }
+            for w, r in out.items()
+        }
+        print("CAL " + json.dumps({"load1": [round(x, 1) for x in load], **brief}))  # (one short last line: a job's output keeps only its tail)
+        if any(r["inconclusive"] for r in out.values()):
+            return 3  # (the machine was too loaded to measure: take it again, it is not a score)
         return 0 if out["oracle"]["total"] >= 95 and out["null"]["total"] <= 5 else 1
     if ns.cmd == "prepare":
         hub = Hub(ns.port, ns.scale).start()

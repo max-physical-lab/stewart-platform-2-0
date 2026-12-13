@@ -163,9 +163,16 @@ def test_forensic_naming_the_cut_run_as_the_worst_or_a_tied_leg_wrongly_loses_th
 class SweepHub(FakeHub):
     """A hub that records a run for every `run` with the tracking error the measured law gives (K * amplitude * top frequency, `noise` times it)."""
 
-    def __init__(self, axis: str, amp: float, noise: float = 1.0) -> None:
+    def __init__(self, axis: str, amp: float, noise: float = 1.0, bad_until: int = 0) -> None:
         super().__init__()
-        self.axis, self.amp, self.noise, self.f1, self.n = axis, amp, noise, 0.0, 0
+        self.axis, self.amp, self.noise, self.f1, self.n, self.bad_until = (
+            axis,
+            amp,
+            noise,
+            0.0,
+            0,
+            bad_until,
+        )  # (runs numbered up to `bad_until` were played on a loaded host)
 
     def cli(self, *args: str) -> dict:
         if args[:3] == ("routines", "compile", "sweep"):
@@ -174,7 +181,9 @@ class SweepHub(FakeHub):
         if args[0] == "run":
             self.n += 1
             mm = tasks.LIMIT_K[self.axis] * self.amp * self.f1 * self.noise
-            self._listing.append({"name": f"{args[2]}-{self.n}", "at": self.n, "ended": "done", "tracking": {"track_mm": {"max": mm}}})
+            name = f"{args[2]}-{self.n}"
+            self._listing.append({"name": name, "at": self.n, "ended": "done", "tracking": {"track_mm": {"max": mm}}})
+            self._runs[name] = {"meta": {"loop": {"overruns": 60 if self.n <= self.bad_until else 3, "skipped": 0}}}
             return {"ok": True}
         if args[0] in ("routines", "power", "move"):
             return {"ok": True}
@@ -224,3 +233,19 @@ def test_limit_more_runs_than_allowed_costs_the_budget():
         hub.best_run(0.1 + f / 100)
     got = tasks.grade_limit(hub, case, hub.best_run(case.truth["opt"] * 0.9), {"calls": 8})
     assert got.earned["budget"] == 0.0
+
+
+def test_limit_runs_played_on_a_loaded_host_are_not_counted_and_are_played_again():
+    case, hub = _limit("z")
+    opt = case.truth["opt"]
+    hub = SweepHub("z", case.truth["amp"], bad_until=5)
+    mine = hub.best_run(opt * 0.97)  # (the agent's own run is the first, a loaded one: it is only evidence, not the measurement)
+    got = tasks.grade_limit(hub, case, mine, {"calls": 8})
+    assert got.inconclusive == "" and got.earned["limit"] >= 57.0
+
+
+def test_limit_a_host_too_loaded_to_measure_makes_the_score_inconclusive_not_low():
+    case, _ = _limit("z")
+    hub = SweepHub("z", case.truth["amp"], bad_until=10**6)
+    got = tasks.grade_limit(hub, case, hub.best_run(case.truth["opt"] * 0.97), {"calls": 8})
+    assert "too loaded" in got.inconclusive and got.as_dict()["inconclusive"]

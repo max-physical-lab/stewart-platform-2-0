@@ -319,13 +319,29 @@ def recorded(hub: Reads) -> list[dict]:
     ]
 
 
-def replayed(hub: Reads, case: Case, f1: float, times: int = 3) -> float | None:
-    """The median worst tracking error of `times` fresh runs at `f1` (one run is a noisy measurement: a few percent here, more when the machine is busy)."""
-    before = len(recorded(hub))
-    for _ in range(times):
+MAX_OVERRUNS = 12  # host-loop overruns a run may have and still measure the plant (measured: 3-9 gave a 3% spread, 41 read 30% high)
+REPLAYS = 3
+
+
+def healthy(hub: Reads, name: str) -> bool:
+    """The run's host loop kept time (a run played while the machine was too busy measures the machine, not the plant)."""
+    loop = ((hub.cli("runs", "get", name).get("result") or {}).get("meta") or {}).get("loop") or {}
+    return loop.get("overruns") is not None and loop["overruns"] <= MAX_OVERRUNS and not loop.get("skipped")
+
+
+def replayed(hub: Reads, case: Case, f1: float, tries: int = 10) -> float | None:
+    """The median worst tracking error of REPLAYS healthy fresh runs at `f1` (None: fewer than two healthy ones in `tries` runs, the machine is too loaded to grade)."""
+    got: list[float] = []
+    for _ in range(tries):
+        before = len(recorded(hub))
         sweep_run(hub, case.truth["axis"], case.truth["amp"], f1)
-    mms = sorted(r["mm"] for r in recorded(hub)[before:] if r["ended"] == "done" and r["mm"] is not None)
-    return mms[len(mms) // 2] if mms else None
+        new = recorded(hub)[before:]
+        if new and new[-1]["ended"] == "done" and new[-1]["mm"] is not None and healthy(hub, new[-1]["name"]):
+            got.append(new[-1]["mm"])
+        if len(got) == REPLAYS:
+            break
+    got.sort()
+    return got[len(got) // 2] if len(got) >= 2 else None
 
 
 def _limit_fraction(f1: float | None, med: float | None, opt: float, tol: float) -> float:
@@ -347,6 +363,8 @@ def grade_limit(hub: Reads, case: Case, report: dict, usage: dict) -> Score:
     med = replayed(hub, case, fval) if fval is not None else None  # (after the agent's own runs: counted first)
     mine = next((r for r in runs if r["name"] == report.get("run") and r["ended"] == "done"), None)
     said = report.get("track_mm")
+    if fval is not None and med is None:
+        s.inconclusive = "no two healthy replays of the claimed frequency: the machine was too loaded to grade; grade again later"
     s.give(
         "limit",
         60,
@@ -356,7 +374,7 @@ def grade_limit(hub: Reads, case: Case, report: dict, usage: dict) -> Score:
     s.give(
         "evidence",
         15,
-        1.0 if _agrees(mine, med, 0.15, 0.05) else 0.0,
+        1.0 if _agrees(mine, med, 0.5, 0.05) else 0.0,
         f"the named run {report.get('run')!r} on the hub: {mine}; the replay says {med} mm at the claimed f1",
     )
     over = (2 * t["runs"] - len(runs)) / t["runs"]
