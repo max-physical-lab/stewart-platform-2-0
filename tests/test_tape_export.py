@@ -375,12 +375,14 @@ def test_a_run_that_ends_with_a_leg_unread_is_still_written(tmp_path, monkeypatc
 
 
 def test_a_runs_tracking_says_whether_its_numbers_count():
-    from host.safety.ladder import OVERRUN_MAX, loop_health
+    from host.safety.ladder import EMU_LATE_MAX, OVERRUN_MAX, loop_health
 
     loop = {"ticks": 10_000, "overruns": int(OVERRUN_MAX * 10_000), "skipped": 0, "max_ms": 3.0, "load1": 2.0}
-    good, bad = loop_health(loop)["loop"], loop_health({**loop, "overruns": loop["overruns"] + 1})["loop"]
-    skipped = loop_health({**loop, "skipped": 1})["loop"]
-    assert good["valid"] is True and good["why"] is None and good["load1"] == 2.0
-    assert bad["valid"] is False and "ran late" in bad["why"]
-    assert skipped["valid"] is False  # (a tick never run counts as a late one)
-    assert loop_health(None) == loop_health({"ticks": 0}) == loop_health({"ticks": 5}) == {}
+    real, over = loop_health(loop, "real:/dev/x")["loop"], loop_health({**loop, "skipped": 1}, "real:/dev/x")["loop"]
+    assert real["valid"] is True and real["why"] is None and real["load1"] == 2.0
+    assert over["valid"] is False and "ran late" in over["why"]  # (a tick never run counts as a late one)
+    at = {**loop, "overruns": int(EMU_LATE_MAX * 10_000)}
+    assert loop_health(at, "emu")["loop"]["valid"] is True
+    assert loop_health({**at, "overruns": at["overruns"] + 1}, "emu")["loop"]["valid"] is False  # (the emulator's ceiling is the lower one)
+    assert loop_health(loop, "emu")["loop"]["valid"] is False
+    assert loop_health(None, "emu") == loop_health({"ticks": 0}, "emu") == loop_health({"ticks": 5}, "emu") == {}
