@@ -30,7 +30,7 @@ from host.tools.routetable import ROUTES, Route
 import host.client.envelope as envelope  # (the module itself: `from host.client import` would make the package and this module import each other)
 from .argtypes import TYPES, JsonOrPairs, bounded, json_file, blob_file, params
 from .api import Client, Refused
-from .asks import BUILTIN_USAGE, STATUS_HELP, WAIT_STATES, route_usage, ask, help_with_generators, readiness_power, run_brief
+from .asks import BUILTIN_USAGE, STATUS_HELP, wait_late, WAIT_STATES, route_usage, ask, help_with_generators, readiness_power, run_brief
 from host.base import tracking
 from .digest import digest
 from .envelope import Fail
@@ -375,8 +375,8 @@ def _builtin(c: Client, ns: argparse.Namespace) -> object:
 def wait_answer(c: Client, ns: argparse.Namespace) -> object:
     """`wait STATE`: until the machine is; for the ball's rest, the answer says when (state.t) it came to rest, BALL_REST_HOLD_S before `wait` returned."""
     if not c.wait(ns.state, ns.timeout):
-        raise Fail("timeout", f"not {ns.state} within {ns.timeout:g} s of wall clock (state.t runs at the machine's own pace, slower under load)")
-    return {"ball_at_rest_since_t": c.rest_since} if ns.state == "ball_at_rest" else None
+        raise Fail("timeout", wait_late(c, ns.state, ns.timeout))
+    return {"ball_at_rest_since_t": c.rest_since, "seen_moving": c.rest_moving} if ns.state == "ball_at_rest" else None
 
 
 # a list that starts with a minus (`--target -12,12,5,0,-8,10`): argparse takes it for an option (only a lone negative number passes)

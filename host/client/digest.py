@@ -52,20 +52,42 @@ def ball_at_rest(frame: dict) -> bool:
 
 
 class RestHold:
-    """`wait ball_at_rest`'s predicate: the ball has been under BALL_REST_MM_S for BALL_REST_HOLD_S of frame time (the apex of a bounce is one slow frame, not rest), or it left the world."""
+    """`wait ball_at_rest`'s predicate: the ball has been under BALL_REST_MM_S for BALL_REST_HOLD_S of frame time (the apex of a bounce is one slow frame, not rest),
+    or no rest can come (`blocker`: no ball, or the world paused, so frame time stands still). `moving`: a frame saw it moving, so `since` is when it came to rest;
+    False: it was already at rest when the wait began and `since` is the first frame it looked at (it came to rest at or before it)."""
 
     def __init__(self) -> None:
         self.since: float | None = None
+        self.moving = False
+        self.blocker: tuple[str, str] | None = None
 
     def __call__(self, frame: dict) -> bool:
-        if ball_left(frame) is not None:
+        self.blocker = rest_blocker(frame)
+        if self.blocker:
             return True
         if not ball_at_rest(frame):
-            self.since = None
+            self.since, self.moving = None, True
             return False
         t = float(frame["t"])
         self.since = t if self.since is None else self.since
         return t - self.since >= BALL_REST_HOLD_S
+
+
+def rest_blocker(frame: dict) -> tuple[str, str] | None:
+    """Why a rest cannot come, as (error code, words): there is no ball (it left, or none was placed), or the world is paused (frame time stands still)."""
+    if gone := ball_left(frame):
+        return "no_ball", f"there is no ball to rest: it left the world {gone['ago_s']:g} s before the last frame ({gone['why']}); `sim place` puts one back"
+    if not ((frame.get("sim") or {}).get("ball") or {}).get("pos"):
+        return "no_ball", "there is no ball on the machine: `sim place` puts one"
+    if frame.get("paused"):
+        return "paused", "the world is paused: frame time stands still, so a rest cannot be timed (`sim pause` resumes it)"
+    return None
+
+
+def ball_speed(frame: dict) -> float | None:
+    """The ball's speed, mm/s (None: no ball, or no velocity)."""
+    ball = (frame.get("sim") or {}).get("ball") or {}
+    return None if ball.get("vel") is None else math.hypot(*map(float, ball["vel"]))
 
 
 def ball_left(frame: dict) -> dict | None:

@@ -396,18 +396,57 @@ def test_wait_ball_at_rest_needs_half_a_second_of_rest_not_one_slow_frame():
     assert RestHold()({"t": 1.0, "sim": {"gone": {"ago_s": 0.1, "at": [0, 0, 0], "why": "left the plate"}}}) is True  # (nothing to wait for)
 
 
-def test_wait_ball_at_rest_says_when_the_ball_came_to_rest():
-    """Round 11: `sim drop` asked when the ball comes to rest and the tool gave only the time `wait` returned (BALL_REST_HOLD_S later)."""
+def test_wait_ball_at_rest_says_when_it_came_to_rest_and_whether_it_was_seen_moving():
+    """Round 11: the answer carries the time; #824: `since` is the first frame the wait looked at when the ball was at rest already, and says so."""
+    from host.client.digest import RestHold
+
+    still, moving = [0.1, 0, 0], [3.3, 0, 0]
+
+    def ball(t: float, v: list) -> dict:
+        return {"t": t, "sim": {"ball": {"pos": [0, 0, 243.4], "vel": v}}}
+
+    already = RestHold()
+    assert [already(ball(t, still)) for t in (10.0, 10.3, 10.6)] == [False, False, True]
+    assert already.since == 10.0 and already.moving is False  # (at rest when the wait began: it came to rest at or before 10.0)
+    came = RestHold()
+    assert [came(ball(t, v)) for t, v in [(0.0, moving), (0.2, still), (0.4, still), (0.8, still)]] == [False, False, False, True]
+    assert came.since == 0.2 and came.moving is True
+
+
+def test_wait_ball_at_rest_names_a_paused_world_and_a_missing_ball_at_once():
+    """#824: a paused world's frame time stands still and a world without a ball never rests: both return the reason, not after the timeout."""
+    from host.client.digest import RestHold
+
+    paused = {"t": 5.0, "paused": True, "sim": {"ball": {"pos": [0, 0, 243.4], "vel": [0.1, 0, 0]}}}
+    hold = RestHold()
+    assert hold(paused) is True and hold.blocker is not None and hold.blocker[0] == "paused" and "sim pause" in hold.blocker[1]
+    nothing = RestHold()
+    assert nothing({"t": 5.0, "sim": {}}) is True and nothing.blocker is not None and nothing.blocker[0] == "no_ball"
+    gone = RestHold()
+    assert gone({"t": 5.0, "sim": {"gone": {"ago_s": 0.1, "at": [0, 0, 0], "why": "left the plate"}}}) is True
+    assert gone.blocker is not None and "left the plate" in gone.blocker[1]
+
+
+def test_wait_answers_say_when_and_a_timeout_says_what_was_seen():
+    from host.client.asks import wait_late
 
     class Stub:
-        rest_since = 74.0
+        rest_since, rest_moving, frame_ = 74.0, True, {"t": 80.0, "sim": {"ball": {"pos": [0, 0, 243.4], "vel": [3.0, 4.0, 0.0]}}}
 
         def wait(self, state: str, timeout: float) -> bool:
-            return True
+            return state != "on"
+
+        def frame(self) -> dict:
+            return self.frame_
 
     ns = cli.parser().parse_args(["wait", "ball_at_rest"])
-    assert cli.wait_answer(cast(Any, Stub()), ns) == {"ball_at_rest_since_t": 74.0}
-    assert cli.wait_answer(cast(Any, Stub()), cli.parser().parse_args(["wait", "on"])) is None
+    assert cli.wait_answer(cast(Any, Stub()), ns) == {"ball_at_rest_since_t": 74.0, "seen_moving": True}
+    assert cli.wait_answer(cast(Any, Stub()), cli.parser().parse_args(["wait", "off"])) is None
+    with pytest.raises(envelope.Fail) as late:  # (the timeout branch: the message says what the frame said, 5.0 mm/s, and that a paused world stands still)
+        cli.wait_answer(cast(Any, Stub()), cli.parser().parse_args(["wait", "on"]))
+    assert "not on after" in str(late.value)
+    said = wait_late(cast(Any, Stub()), "ball_at_rest", 20.0)
+    assert "still moving (5.0 mm/s)" in said and "paused" in said
 
 
 def test_a_leg_that_was_never_read_is_named_and_the_host_is_not_blamed():

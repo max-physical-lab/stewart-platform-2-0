@@ -9,6 +9,7 @@ from typing import Any
 from host.tools.routetable import ROUTES
 
 from .api import Client
+from .digest import ball_speed
 from .reasons import stale_reads
 
 COMPILE_WAIT_S = 250.0  # s a `routines compile` may go without a word from the host (its walk's progress stirs the wait, Client.wait_until); the host answers one whose worker is silent COMPILE_S = CERTIFY_S = 120 s (host/served/realroutines.py), and that answer is the reason a compile fails
@@ -25,6 +26,14 @@ WAIT_STATES = ("on", "off", "stopped", "fault", "ball_at_rest")  # what `wait` t
 def route_usage() -> list[str]:
     """The usage lines of the commands that are HTTP routes, not hub verbs (`runs get NAME`, `runs frames ...`: host/tools/routetable.py)."""
     return [r.cli for r in ROUTES if r.cli]
+
+
+def wait_late(c: Client, state: str, timeout: float) -> str:
+    """Why `wait STATE` timed out, in what the last frame says (the machine's own clock runs slower than wall time under load, so it is only one of the causes)."""
+    f = c.frame()
+    speed = ball_speed(f) if state == "ball_at_rest" else None
+    what = f"the ball was still moving ({speed:.1f} mm/s)" if speed is not None else f"not {state}"
+    return f"{what} after {timeout:g} s of wall clock (state.t runs at the machine's own pace, slower than wall time under load; it stands still while the world is paused)"
 
 
 BUILTIN_USAGE = (

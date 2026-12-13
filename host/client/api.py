@@ -32,7 +32,7 @@ from host.session.policy import CERTIFY_S
 from host.base import tracking  # the one score of a motion (host/base/tracking.py)
 from host.link import reads  # the firmware's age past which a read is not where the leg is
 from host.base.refused import Refused  # the one refusal (host/base/refused.py)
-from .digest import RestHold, ball_left
+from .digest import RestHold
 from .reasons import short_why, stale_reads
 
 RENEW = 1.0  # s between claims that keep the lease, when the hello does not say (hello.leaseRenewS)
@@ -94,6 +94,7 @@ class Client:
         self.recorded: list[dict] = []  # the server's `recorded` messages: a recording written
         self.previews: list[dict] = []  # the server's `preview` messages: a throw's or drop's predicted flight (`sim preview`'s answer)
         self.planned: list[dict] = []  # the server's `planned` messages: a move's plan (move's answer)
+        self.rest_moving = False  # a frame of the last `wait ball_at_rest` saw the ball moving (False: it was at rest already)
         self.rest_since: float | None = None  # the frame time the ball at rest was first seen at rest (the last `wait ball_at_rest`)
         self.trials: list[dict] = []  # the server's `trial` messages: a timed trial's end and its evidence
         self.ready_doc: dict | None = None  # the latest `readiness` message (host/session/modegate.py)
@@ -226,12 +227,9 @@ class Client:
         if state == "ball_at_rest":
             hold = RestHold()
             ok = self.wait_for(hold, timeout)
-            self.rest_since = hold.since
-            if ok and (gone := ball_left(self.frame())):
-                raise Refused(
-                    f"there is no ball to rest: it left the world {gone['ago_s']:g} s before the last frame ({gone['why']}); `sim place` puts one back",
-                    code="no_ball",
-                )
+            self.rest_since, self.rest_moving = hold.since, hold.moving
+            if ok and hold.blocker:
+                raise Refused(hold.blocker[1], code=hold.blocker[0])
             return ok
         want = (state,) if isinstance(state, str) else state
         return self.wait_for(lambda f: f["host"]["power"]["state"] in want, timeout)
