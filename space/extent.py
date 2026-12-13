@@ -16,6 +16,9 @@ before searching on its own). Generators: they yield after each walk.
 
 from __future__ import annotations
 
+import os
+import time
+
 import numpy as np
 
 from core.angle import DEG
@@ -122,7 +125,7 @@ def slide(space, P, obj, k: int, sign: int, back: bool, h, **walk):
     return (obj.value(P), stop or slid["stop"], [mid, *ends]) if slid else None
 
 
-def climb(space, P, obj, h0: float = 10, hmin: float = 0.5, do=None, **walk):
+def climb(space, P, obj, h0: float = 10, hmin: float = 0.5, do=None, restart: dict | None = None, **walk):
     """Climb `obj` from P's pose -> {value, pose, stop, path} (path: the poses
     walked through, from the start). walk: options for every move (step,
     meshes). do: who runs the first push and each round's slides (`here`). P ends at the optimum."""
@@ -136,6 +139,13 @@ def climb(space, P, obj, h0: float = 10, hmin: float = 0.5, do=None, **walk):
     h = h0
     while h >= hmin:
         while True:  # the best of every slide, not the first: a gain at the TOL level must not pick the branch
+            if restart is not None:  # EXPERIMENT #949
+                restart["passed"] = restart["passed"] or best > restart["beat"]
+                cap = int(os.environ.get("SP2_CLIMB_GIVEUP", "0"))
+                if cap and not restart["passed"] and restart["rounds"] >= cap:
+                    return {"value": best, "pose": P.last(), "stop": stop, "path": path}
+                restart["rounds"] += 1
+                print(f"TRACE {type(obj).__name__} {getattr(obj, 'axis', getattr(obj, 'leg', '?'))} {obj.sign} h0 {h0} mesh_step {walk.get('step')} round {restart['rounds']} h {h} best {best:.3f} beat {restart['beat']:.3f} t {time.perf_counter():.1f}", flush=True)
             start, top = P.save(), None
             for back in (False, True):  # straight along a coordinate; else also backing away from the objective
                 if back and top is not None:
