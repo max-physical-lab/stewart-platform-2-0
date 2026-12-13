@@ -89,3 +89,9 @@ def test_a_wait_that_times_out_says_who_holds_it_up_and_which_wait_would_work():
     # state.t ran 18 s in 30 s of wall clock: the 101 s left need 202 s of --timeout
     assert "`--timeout 202` covers it" in asks.wait_late(c, "idle", 30.0, 62.0)
     assert "still moving after" in asks.wait_late(c, "idle", 30.0)
+
+
+def test_saving_a_routine_answers_without_the_pages_drawing_of_it():
+    """A cold agent's save answered with 4 KB of preview points."""
+    got = _ask({"type": "routines", "action": "save"}, {"name": "a", "id": "c1", "routine": {"peak": [1], "preview": {"t": [0.0]}}})
+    assert got == {"name": "a", "id": "c1", "routine": {"peak": [1]}}

@@ -134,6 +134,8 @@ def _shown(label: str, got: object, opts: dict) -> object:
         got = _listed(label, got)
     if label == "runs list":
         return runs_picked(got, opts.get("name"), opts.get("last"), bool(opts.get("brief")))
+    if label == "routines save" and isinstance(got.get("routine"), dict):  # (the preview is the pages' drawing, 4 KB: `routines get NAME` keeps it)
+        return {**got, "routine": {k: v for k, v in got["routine"].items() if k != "preview"}}
     if label == "routines compile" and not opts.get("full"):
         return compiled_brief(got)
     if label == "routines compile" and isinstance(got.get("plot"), dict):  # (the page's plot data is 9/10 of the answer: not an agent's)
