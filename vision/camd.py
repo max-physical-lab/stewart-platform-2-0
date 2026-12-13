@@ -51,7 +51,6 @@ PNG_QUEUE = 16  # saved images waiting for the writer thread (#491): a full queu
 WAIT_MAX = 2.0  # s: the longest a /detections call waits for a detection it asked past
 WATCH_S = 3.0  # s: a consumer's ask keeps detection at MAX_FPS this long
 SNAP_WAIT_S = 1.0  # s: snap() waits this long for the frame it asked the grab thread to decode (that second decodes every frame)
-NICE = 10  # below the host
 PROFILES = {"board": dict(fps=30.0), "ball": dict(fps=120.0)}  # the camera's rate per profile (main: --cam-fps, --ball-fps)
 EXIT_DEAD = 3  # the exit when the camera died (launchd KeepAlive restarts it)
 CAMERA_RETRY_S = 5.0  # s between tries while no camera is there: a waiting state, not an exit (#527)
@@ -469,7 +468,6 @@ def main() -> None:
     ap.add_argument("--ball-fps", type=float, default=PROFILES["ball"]["fps"], help="the ball profile's camera rate")
     a = ap.parse_args()
     configure()  # the log lines are JSON on stderr (launchd's .err.log, camd.command's camd.err.log): a fatal line says why it died
-    os.nice(NICE)
     cv2.setNumThreads(1)  # no bursts across felix's cores next to the host
     rates = {"board": a.cam_fps, "ball": a.ball_fps}
     camd = wait_for_camera(lambda: Camd(lambda p: uvc.open_source(open_camera_quiet, a.exposure_ms, a.gain, rates[p]), plate_target(a.square), a.max_fps))
