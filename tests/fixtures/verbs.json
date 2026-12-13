@@ -87,6 +87,11 @@
   "args": {}
  },
  {
+  "verb": "power.inject",
+  "widget": null,
+  "args": {}
+ },
+ {
   "verb": "power.recover",
   "widget": null,
   "args": {}

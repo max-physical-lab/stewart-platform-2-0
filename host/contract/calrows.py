@@ -124,8 +124,9 @@ CAL_ROWS: tuple[Verb, ...] = (
         power="off-or-stopped",
         widget="cal-vision-apply",
         cli="cal vision-apply",
-        summary="calibrate from the camera: the legs it sees off by more than its own error bound (2.5°) re-zeroed to where it sees them, then checked "
-        "(host/camera/visionzero.py: two stills, rezero, one more still; off or stopped, refused on (calwrites.zero_from_truth), nothing moves); progress in cal.vision",
+        summary="calibrate from the camera. Precondition: the board is placed in the camera's view (each still needs its corners, at least 12) and the "
+        "machine is off or stopped; refused otherwise, nothing moves. The legs it sees off by more than its own error bound (2.5°) are re-zeroed "
+        "to where it sees them, then checked (host/camera/visionzero.py: two stills, rezero, one more still); progress in cal.vision",
     ),
     Verb(
         "calrun",
