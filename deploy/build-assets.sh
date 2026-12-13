@@ -4,13 +4,16 @@
 # kept set in seconds (deploy/ops.json assets.repair_cmd). It builds in a worktree of its own (~/.cache/sp2-build/<sha12>, removed once the
 # set is kept, left for a look when the build fails); a set this Mac already holds for the commit is not built again.
 #   sh deploy/build-assets.sh --resolve <sha|main>   prints the commit's full sha (main: origin/main, fetched), so build and prepare agree
+#   sh deploy/build-assets.sh --ship <sha|main>      the same, then the kept set to felix's product cache (deploy/ship-set.sh): the build is this Mac's
+#                                                    (`jobdesk deploy-build`: oscar), felix's prepare only takes the set and its switch is seconds (#836)
 # Exit: 0 kept | 1 a step failed | 4 built and still not fresh | 64 usage | 75 this commit is being built.
 set -u
 here=$(cd "$(dirname "$0")" && pwd)
 . "$here/../tools/plat.sh" || exit 78
 say() { echo "build-assets: $*" >&2; }
-resolve=0
+resolve=0 ship=
 [ "${1:-}" != --resolve ] || { resolve=1; shift; }
+[ "${1:-}" != --ship ] || { ship=1; shift; }
 ref=${1:-}
 [ -n "$ref" ] || { say "usage: sh deploy/build-assets.sh [--resolve] <sha|main>"; exit 64; }
 repo=$(hwc_env REPO "$HOME/$(ops_get .checkout_rel)")
@@ -22,7 +25,7 @@ sha12=$(printf '%s' "$sha" | cut -c1-12)
 state=$(ops_state)
 mkdir -p "$state/run" "$state/logs"
 if [ -z "${SP2_BUILD_LOCKED:-}" ]; then  # one build of a commit at a time
-  SP2_BUILD_LOCKED=1 exec $(plat_lockf_cmd "$HWC_OPS_SH") -k -t 0 "$state/run/build-$sha12.lock" sh "$0" "$sha"
+  SP2_BUILD_LOCKED=1 exec $(plat_lockf_cmd "$HWC_OPS_SH") -k -t 0 "$state/run/build-$sha12.lock" sh "$0" ${ship:+--ship} "$sha"
 fi
 dir=$(hwc_env BUILD_DIR "$HOME/.cache/sp2-build")/$sha12
 git -C "$repo" worktree remove --force "$dir" >/dev/null 2>&1
@@ -46,6 +49,11 @@ if ! judge; then
   sh -c "$cmd" >"$log" 2>&1 </dev/null || { say "the build failed (the worktree stays at $dir): tail of $log:"; tail -n 20 "$log" >&2; exit 1; }
   judge || { say "built, and still not fresh: $said"; exit 4; }
 fi
-uv run python -m source.publish --require-set || { say "the set was not kept (the worktree stays at $dir)"; exit 1; }
+kept=$(uv run python -m source.publish --require-set 2>&1 >/dev/null) || { echo "$kept" >&2; say "the set was not kept (the worktree stays at $dir)"; exit 1; }
+echo "$kept" >&2
 cd "$repo" && git worktree remove --force "$dir"
 say "the set of $sha12 is in the product cache"
+[ -z "$ship" ] && exit 0
+set_dir=$(printf '%s\n' "$kept" | sed -n 's/^publish: set kept in //p' | tail -n 1)
+[ -d "$set_dir" ] || { say "publish named no kept set directory: '$set_dir'"; exit 1; }
+sh "$here/ship-set.sh" "$set_dir"

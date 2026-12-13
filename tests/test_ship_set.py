@@ -1,0 +1,94 @@
+"""deploy/ship-set.sh (#836): a kept set of built products goes into felix's product cache whole or not at all, so felix's prepare takes it and builds
+nothing. The remote side is a shim of ssh that runs the command under another HOME."""
+
+import json
+import os
+import subprocess
+from pathlib import Path
+
+from tests.deploy_harness import DEPLOY, ROOT, shims
+
+SSH = """while [ "$1" = -o ]; do shift 2; done
+shift
+HOME="$FAKE_FELIX" exec sh -c "$*\""""
+
+
+def felix_addr() -> str:
+    ops = json.loads((DEPLOY / "ops.json").read_text())
+    return next(h["ssh"] for h in ops["hosts"].values() if h.get("role") == "primary")
+
+
+def a_set(tmp: Path, name: str = "abc123", whole: bool = True) -> Path:
+    e = tmp / "mine" / ".cache/sp2-products/sets" / name
+    (e / "web/assets").mkdir(parents=True)
+    (e / "web/assets/rig.json").write_text('{"rig": 1}')
+    (e / "cad/out").mkdir(parents=True)
+    (e / "cad/out/a.step").write_text("step")
+    if whole:
+        (e / ".whole").write_text("")
+    return e
+
+
+def ship(tmp: Path, entry: Path, ssh: str = SSH, ifconfig: str = ":"):
+    (tmp / "felix").mkdir(exist_ok=True)
+    (tmp / "mine").mkdir(exist_ok=True)
+    env = {**shims(tmp, ssh=ssh, ifconfig=ifconfig), "HOME": str(tmp / "mine"), "FAKE_FELIX": str(tmp / "felix")}
+    env.pop("SP2_PRODUCT_CACHE", None)
+    return subprocess.run(["sh", str(DEPLOY / "ship-set.sh"), str(entry)], env=env, capture_output=True, text=True, timeout=60, cwd=ROOT)
+
+
+def theirs(tmp: Path) -> Path:
+    return tmp / "felix/.cache/sp2-products/sets"
+
+
+def test_a_whole_set_arrives_whole_and_leaves_no_staging(tmp_path):
+    r = ship(tmp_path, a_set(tmp_path))
+    assert r.returncode == 0 and "shipped the set abc123" in r.stderr, r.stdout + r.stderr
+    got = theirs(tmp_path) / "abc123"
+    assert (got / ".whole").is_file() and (got / "web/assets/rig.json").read_text() == '{"rig": 1}' and (got / "cad/out/a.step").read_text() == "step"
+    assert [p.name for p in theirs(tmp_path).iterdir()] == ["abc123"]  # (no .in.* staging dir stays)
+
+
+def test_a_set_felix_holds_whole_is_not_sent_again(tmp_path):
+    (theirs(tmp_path) / "abc123").mkdir(parents=True)
+    (theirs(tmp_path) / "abc123/.whole").write_text("")
+    (theirs(tmp_path) / "abc123/marker").write_text("theirs")
+    r = ship(tmp_path, a_set(tmp_path))
+    assert r.returncode == 0 and "holds the set abc123 already" in r.stderr, r.stderr
+    assert (theirs(tmp_path) / "abc123/marker").read_text() == "theirs" and not (theirs(tmp_path) / "abc123/web").exists()
+
+
+def test_a_half_entry_left_by_a_dead_maker_is_replaced(tmp_path):
+    (theirs(tmp_path) / "abc123/web").mkdir(parents=True)  # no .whole: a maker that died
+    r = ship(tmp_path, a_set(tmp_path))
+    assert r.returncode == 0, r.stderr
+    assert (theirs(tmp_path) / "abc123/.whole").is_file() and (theirs(tmp_path) / "abc123/web/assets/rig.json").is_file()
+
+
+def test_a_set_without_its_marker_is_not_shipped(tmp_path):
+    r = ship(tmp_path, a_set(tmp_path, whole=False))
+    assert r.returncode == 1 and "not a finished set" in r.stderr and not theirs(tmp_path).exists(), r.stderr
+
+
+def test_a_transfer_that_dies_places_nothing(tmp_path):
+    cut = 'case "$*" in *"set -e"*) cat >/dev/null; exit 7;; esac\nexit 1'  # the held check says no; the transfer dies before it finishes
+    r = ship(tmp_path, a_set(tmp_path), ssh=cut)
+    assert r.returncode == 1 and "transfer to" in r.stderr, r.stderr
+    assert not (theirs(tmp_path) / "abc123").exists()
+
+
+def test_felix_not_answering_is_69(tmp_path):
+    r = ship(tmp_path, a_set(tmp_path), ssh="exit 255")
+    assert r.returncode == 69 and "does not answer ssh" in r.stderr, r.stderr
+
+
+def test_on_felix_itself_nothing_is_shipped(tmp_path):
+    host = felix_addr().split("@")[-1]
+    r = ship(tmp_path, a_set(tmp_path), ifconfig=f"echo '\tinet {host} netmask 0xffffffff'")
+    assert r.returncode == 0 and "nothing to ship" in r.stderr and not theirs(tmp_path).exists(), r.stderr
+
+
+def test_the_deploy_build_task_builds_on_oscar_and_ships():
+    """The declaration: the build needs the Mac named oscar (felix is not it) and runs the shipping build."""
+    block = (ROOT / ".jobdesk.toml").read_text().split("[task.deploy-build]")[1].split("\n[")[0]
+    assert 'needs = ["oscar"]' in block and "deploy/build-assets.sh --ship" in block and os.path.exists(ROOT / "deploy/ship-set.sh")
