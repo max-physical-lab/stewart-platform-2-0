@@ -135,7 +135,7 @@ def test_a_set_is_made_under_its_lock_and_named_by_cad_out_too(tmp_path, monkeyp
     sets = tmp_path / "cache" / "sets"
     publish.keep_set(assets, tmp_path / "co", refusals=list)
     [first] = [p for p in sets.iterdir() if p.is_dir()]
-    held = open(sets / f"{first.name}.lock", "w")  # noqa: SIM115 closed by the waiter's sleep
+    held = open(sets / f"{first.name}.lock", "w")  # closed by the waiter's sleep
     fcntl.flock(held, fcntl.LOCK_EX)
     waited = []
     monkeypatch.setattr(kept.time, "sleep", lambda s: (waited.append(s), held.close()))
