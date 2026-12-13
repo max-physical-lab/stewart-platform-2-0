@@ -134,6 +134,7 @@ strict = [
     "host/cal/__init__.py",
     "host/cal/camnoise.py",
     "host/cal/skiprule.py",
+    "host/cal/visionlimits.py",
     "host/calrun/__init__.py",
     "host/camera/__init__.py",
     "host/clock/__init__.py",

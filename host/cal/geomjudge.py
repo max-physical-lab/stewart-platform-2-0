@@ -16,7 +16,7 @@ from __future__ import annotations
 import numpy as np
 
 from host.cal import geomstore as GS
-from host.cal.skiprule import TRUST_PX
+from host.cal.visionlimits import TRUST_PX
 
 from host.emu import geomread
 from space.scene import home_pose

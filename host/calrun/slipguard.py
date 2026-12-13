@@ -21,7 +21,7 @@ import time
 import numpy as np
 
 from host import jsonlog
-from host.cal.skiprule import TRUST_PX
+from host.cal.visionlimits import TRUST_PX
 from host.calrun import calreads, zerocheck
 
 K = 3  # rows in a row (Live: ~0.2 s at camd's 15 Hz): one row's bad pairing or a stray detection does not stop the machine

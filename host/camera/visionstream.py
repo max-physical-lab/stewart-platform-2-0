@@ -32,7 +32,7 @@ from host.camera import visiondelay as VD
 from host.link.readhist import ReadFeed, ReadHistory
 from host.base.stopthread import join as join_thread
 from host.base.worker import Worker
-from host.cal.skiprule import TRUST_PX
+from host.cal.visionlimits import TRUST_PX
 from host.cal.stills import MIN_IDS
 
 ROW_SIGMA_DEG = 0.15  # deg: a streamed row's uncertainty limit (the camera's still noise; see the module doc)

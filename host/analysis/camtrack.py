@@ -24,7 +24,7 @@ import numpy as np
 from scipy.signal import csd, welch
 
 from core import paths
-from host.cal.skiprule import TRUST_PX
+from host.cal.visionlimits import TRUST_PX
 from host.camera import visiondelay as VD
 
 BANDS = ((0.1, 1.0), (1.0, 3.0), (3.0, 7.5))  # Hz: the camera's ~15 Hz frames

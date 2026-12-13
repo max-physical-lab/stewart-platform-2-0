@@ -45,7 +45,7 @@ from host.base.stopthread import join as join_thread
 from host.camera.visiontrim import VisionTrim
 from host.camera.visionwork import applied_geom, judge_worker
 from host.base.worker import Worker
-from host.cal.skiprule import LIMIT, TRUST_PX
+from host.cal.visionlimits import LIMIT, TRUST_PX
 from host.rules.applied import TAU_NOMINAL, latency_of
 
 ROWS = 20000  # rows kept for the page: Live streams at camd's detection rate (15 Hz: ~22 min); every row is also in the log

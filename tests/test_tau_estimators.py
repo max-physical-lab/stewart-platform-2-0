@@ -11,7 +11,7 @@ import numpy as np
 
 from host.calrun import skipwatch as SW
 from host.sense.marker import BOARD
-from host.cal.skiprule import TRUST_PX
+from host.cal.visionlimits import TRUST_PX
 from host.cal.stills import MIN_IDS
 from host.camera import visiondelay as VD
 from host.link.readhist import ReadHistory

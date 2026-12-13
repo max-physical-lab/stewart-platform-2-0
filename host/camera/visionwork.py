@@ -28,7 +28,7 @@ import numpy as np
 
 from host.base.worker import Worker, idle_after
 from host.emu import geomread
-from host.cal.skiprule import LIMIT, TRUST_PX
+from host.cal.visionlimits import LIMIT, TRUST_PX
 from host.cal.geomjudge import GeomModel as _Geom
 
 

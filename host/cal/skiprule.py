@@ -12,10 +12,9 @@ import numpy as np
 
 from host.cal.camnoise import STILL  # a leg that moved more than this between the stills is not at rest: no skip is applied from it
 from host.cal import camnoise  # the camera's measured noise, one place for both lanes (host/cal/camnoise.py)
+from host.cal.visionlimits import LIMIT, TRUST_PX  # (the vision judgement's limits, host/cal/visionlimits.py)
 
 TOOTH = (1.125, 4.5)  # deg of crank: one tooth of belt stage 1, of stage 2
-LIMIT = 0.6  # deg: a crank moved against its motor (one still's worst on the baseline recordings: 0.53°)
-TRUST_PX = 2.0  # a still whose rms is above this is not judged (the board moved on the plate, glare, a hand in view)
 SIGMA_STILL = camnoise.SIGMA_STILL_DEG  # deg: one still's per-leg crank-angle sd (the 38-still baseline's upper end, 0.16°)
 SIGMA_STILL_RAD = camnoise.SIGMA_STILL_RAD
 SIGMA_SOURCE = camnoise.SIGMA_SOURCE

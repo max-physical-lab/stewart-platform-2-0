@@ -32,7 +32,7 @@ from host.calrun import calwrites
 from host.calrun.trusted import trusted_still
 from host.calrun.zerocheck import threshold
 from host.cal.calstore import origin_of
-from host.cal.skiprule import LIMIT
+from host.cal.visionlimits import LIMIT
 
 from ..cal.camnoise import AGREE_DEG, STILL
 from host.cal import calhist
