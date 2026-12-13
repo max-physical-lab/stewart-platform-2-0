@@ -108,23 +108,24 @@ def _cut_walk(path, reached: int):
     return [list(map(float, q)) for q in path[: reached + 2]] if reached < len(path) - 1 else None
 
 
-def extreme(sp, kind: str, index: int, sign: int, seed=None, do=None) -> dict:
+def extreme(sp, kind: str, index: int, sign: int, seed=None, do=None, beat: float | None = None) -> dict:
     """One extreme on space sp (three passes). seed: a path from zero (a symmetric
     image of another result's) to climb from, not the kinematic climb's. do: who runs its walks (space/extent.py `here`)."""
     t = time.perf_counter()
     obj = AxisObjective(index, sign) if kind == "axis" else CrankObjective(index, sign)
     P = sp.platform()
     do, zero = do or here(sp, P), P.save()
+    restart = {"rounds": 0, "beat": beat, "passed": False} if beat is not None else None  # EXPERIMENT #949
     kin = {"path": [np.asarray(q, float) for q in seed], "value": None, "stop": None} if seed is not None else run(climb(sp, P, obj, do=do, meshes=False))
     f = _walked(do, P, zero, kin["path"], step=SCAN)
     path, mesh = [*kin["path"][: f["reached"] + 1], f["pose"]], kin
     if seed is not None or f["reached"] < len(kin["path"]) - 1 or f["stop"]:
         # the meshes cut the kinematic optimum off, or a seed: an image is no optimum of its own
-        mesh = run(climb(sp, P, obj, do=do, step=SCAN))
+        mesh = run(climb(sp, P, obj, do=do, step=SCAN, restart=restart))
         path += mesh["path"][1:]
     c, certified = _walked(do, P, zero, path), path  # at the space's certify step
     if c["stop"] or c["reached"] < len(path) - 1:  # the scan stepped over something: climb on, certified
-        fine = run(climb(sp, P, obj, h0=5, do=do))
+        fine = run(climb(sp, P, obj, h0=5, do=do, restart=restart))
         certified = [*path[: c["reached"] + 1], c["pose"], *fine["path"][1:]]
         c = {"stop": fine["stop"] or c["stop"]}
     value = obj.value(P)
@@ -212,10 +213,10 @@ def unchanged(out: Path = ASSETS / "motion_space.json") -> bool:
         return False
 
 
-def _led(pool, kin: Space, task: Task, seed) -> dict:
+def _led(pool, kin: Space, task: Task, seed, beat=None) -> dict:
     """One extreme led from this thread on the kinematic space kin, its walks in the pool's workers; ms: the workers' seconds."""
     busy: list = []
-    r = extreme(kin, *task, seed, _spread(pool, busy))
+    r = extreme(kin, *task, seed, _spread(pool, busy), beat)
     return {**r, "ms": 1e3 * sum(busy)}
 
 
@@ -235,8 +236,8 @@ def _pool(workers: int, extremes: int, explorers: int, t0: float, kin: Space):
     def submit(label: str, fn, *args):
         return told(label, pool.submit(fn, *args))
 
-    def lead(label: str, task: Task, seed=None):
-        return told(label, threads.submit(_led, pool, kin, task, seed))
+    def lead(label: str, task: Task, seed=None, beat=None):
+        return told(label, threads.submit(_led, pool, kin, task, seed, beat))
 
     def close(failed: bool = False):
         for p in (pool, threads):
@@ -312,8 +313,8 @@ def motion_space(
         print(f"explorers: {len(nodes)} best nodes, {sum(t['ms'] for t in trees) / 1000:.0f} s", flush=True)
 
         def seeded(jobs: list[tuple[Task, int]]):
-            futs = [lead(f"seeded {_label(*o)}", o, seed) for o, seed in jobs]
-            return [_result(f, f"seeded task {_label(*o)}") for f, (o, _) in zip(futs, jobs, strict=True)]
+            futs = [lead(f"seeded {_label(*o)}", o, seed, beat) for o, seed, beat in jobs]
+            return [_result(f, f"seeded task {_label(*o)}") for f, (o, _, _) in zip(futs, jobs, strict=True)]
 
         results = reseed(results, nodes, G, seeded, lambda o: _label(*o))
         bases = sorted(bases + [_result(f, f"home base z0 {z}") for z, f in fine.items()], key=lambda r: r["z0"])

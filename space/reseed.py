@@ -78,7 +78,7 @@ def reseed(results: list, nodes: list, G: list, run_seeded, label, log=print, se
         jobs = _jobs(results, pool, G, tried, seeds, rnd, label, log)
         if not jobs:
             break
-        found = run_seeded([(o, seed) for _, o, _, _, seed in jobs])
+        found = run_seeded([(o, seed, worth(o, results[n])) for n, o, _, _, seed in jobs])  # EXPERIMENT #949: and what it has to beat
         for (n, o, r, g, _), x in zip(jobs, found, strict=True):
             x = {**x, "objective": o, "via": f"{name(r, label)} via {g.name}"}
             log(
