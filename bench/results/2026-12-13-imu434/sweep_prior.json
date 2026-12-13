@@ -1,0 +1,87 @@
+{
+ "D_OK_DEG": 0.17,
+ "poses": {
+  "home": {
+   "q_rad": [
+    -0.0,
+    -0.0,
+    -0.0,
+    -0.0,
+    -0.0,
+    -0.0
+   ],
+   "cases": 160
+  },
+  "real-1205": {
+   "q_rad": [
+    -0.260447,
+    0.257961,
+    -0.198228,
+    0.184798,
+    -0.18112,
+    0.197519
+   ],
+   "cases": 160
+  },
+  "real-rest": {
+   "q_rad": [
+    0.010762,
+    -0.125619,
+    -0.081109,
+    0.39325,
+    -0.302602,
+    0.072552
+   ],
+   "cases": 158
+  }
+ },
+ "sweep": {
+  "0.20": {
+   "home": {
+    "noise_free": {
+     "n": 160,
+     "ok": 160,
+     "wrong": 0,
+     "refused": 0,
+     "refused_next_deg": []
+    },
+    "noisy": {
+     "trials": 640,
+     "ok": 640,
+     "wrong": 0,
+     "refused": 0
+    }
+   },
+   "real-1205": {
+    "noise_free": {
+     "n": 160,
+     "ok": 160,
+     "wrong": 0,
+     "refused": 0,
+     "refused_next_deg": []
+    },
+    "noisy": {
+     "trials": 640,
+     "ok": 640,
+     "wrong": 0,
+     "refused": 0
+    }
+   },
+   "real-rest": {
+    "noise_free": {
+     "n": 158,
+     "ok": 158,
+     "wrong": 0,
+     "refused": 0,
+     "refused_next_deg": []
+    },
+    "noisy": {
+     "trials": 632,
+     "ok": 632,
+     "wrong": 0,
+     "refused": 0
+    }
+   }
+  }
+ }
+}

@@ -1,0 +1,93 @@
+{
+  "issue": 434,
+  "chosen": [
+    0.17,
+    0.2
+  ],
+  "prior": [
+    0.17,
+    0.2
+  ],
+  "decision": "12-13 (Coordinator): D_OK 0.30 fixed; D_APART = the largest of 0.20/0.22/0.25/0.28 that passes (a) home noise-free resolved, (b) home noisy acceptance >= 85%, (c) leg-model wrong accepts <= the prior limits' (1/7/9) at 1.0/1.5/2.0 x scale. None passes: the prior 0.17/0.20 ships.",
+  "sweep": {
+    "D_OK_DEG": 0.3,
+    "rows": {
+      "0.20": {
+        "home_noise_free_refused": 0,
+        "home_noisy_ok_of_640": 640,
+        "leg_wrong_1.0_1.5_2.0": [
+          3,
+          33,
+          86
+        ]
+      },
+      "0.22": {
+        "home_noise_free_refused": 0,
+        "home_noisy_ok_of_640": 592,
+        "leg_wrong_1.0_1.5_2.0": [
+          1,
+          30,
+          76
+        ]
+      },
+      "0.25": {
+        "home_noise_free_refused": 0,
+        "home_noisy_ok_of_640": 496,
+        "leg_wrong_1.0_1.5_2.0": [
+          1,
+          24,
+          59
+        ]
+      },
+      "0.28": {
+        "home_noise_free_refused": 0,
+        "home_noisy_ok_of_640": 492,
+        "leg_wrong_1.0_1.5_2.0": [
+          1,
+          17,
+          44
+        ]
+      },
+      "0.30": {
+        "home_noise_free_refused": 16,
+        "home_noisy_ok_of_640": 488,
+        "leg_wrong_1.0_1.5_2.0": [
+          0,
+          8,
+          27
+        ]
+      }
+    },
+    "prior_0.17_0.20_same_run": {
+      "home_noise_free_refused": 0,
+      "home_noisy_ok_of_640": 640,
+      "leg_wrong_1.0_1.5_2.0": [
+        0,
+        4,
+        15
+      ]
+    },
+    "files": [
+      "sweep_home.json (D_OK 0.30; D_APART 0.20-0.30)",
+      "sweep_prior.json (D_OK 0.17, D_APART 0.20)"
+    ]
+  },
+  "zero_sd_deg": 1.6,
+  "imu_floor_deg": 0.004,
+  "scripts": [
+    "bench/imu434/sweep434.py",
+    "bench/imu434/mc434.py",
+    "bench/imu434/probe_mc.py"
+  ],
+  "records": {
+    "corners": "corners/ (felix corners434-1213: header, report, probes)",
+    "poses_extra": "poses_extra.jsonl (home, 12-05's pose, REAL's rest pose: one probe per leg, the 12-07 run's probe set)",
+    "rest_pose": "rest_last_pose.json (felix ~/sp2-state/last_pose.json: the host's crank angles at REAL's rest, cal_rev 2009)",
+    "sweep": "sweep_home.json, sweep_prior.json (sweep434.py)",
+    "zero_model_run_a": "mc_zero_sd_run_a.json (zero sd 0.8/1.2/1.6/2.6 deg, full grid, corners)",
+    "zero_model_run_b": "mc_zero_sd_run_b.json (zero sd 1.6 deg, grid 0.17/0.30/0.35, corners)",
+    "zero_model_home": "mc_zero_sd_home.json (zero sd 1.6 deg, D_OK 0.17 and 0.30 x D_APART 0.20-0.30, corners + home + 12-05 + rest; wrong_all 0 everywhere; truth availability home 0.625 (0.17/0.20) vs 0.925 (0.30/0.20), rest 0.50 vs 0.95)",
+    "leg_model_old": "probe_mc_leg.jsonl (probe_mc.py, seed 434, random poses only)",
+    "leg_model": "probe_mc_leg2.jsonl (probe_mc.py, seed 434, 20 random + home, 12-05, rest poses per draw, 60 draws, scales 1.0/1.5/2.0)"
+  }
+}

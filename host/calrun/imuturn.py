@@ -54,10 +54,10 @@ TAKEUP_DEG, PROBE_DEG, NUDGE_S, SETTLE_S = (
 ACC_DEG_S2 = 40.0  # deg/s²: the Nudge's peak acceleration (8° in 1 s = 39.5, REAL 12-07), the bound a larger step's time is taken from
 GAIN = (0.8, 1.2)  # the probe's step as made / as asked: the range its fitted factor may take
 D_OK_DEG, D_APART_DEG = 0.17, 0.20  # the probes' combined misfit: the best's at most, every other's at least (the one choice the error bound leaves).
-# Model (CAD legs, all 64 gravity-ambiguous 3-leg mislabels at home and REAL's 12-05 pose): the truth ≤ 0.025° with the step 15% off, the next
-# ≥ 0.20° (home), ≥ 0.355° (12-05). REAL 12-07 (six doubted legs, the rest pose, CAD legs, the stored IMU calibration, 3 runs): the truth 0.134,
-# 0.129, 0.113°, the next (±1 alternating) 0.247, 0.253, 0.273°; the truth's misfit is the CAD legs' (refitting the mount and level leaves
-# 0.104°), 0.01-0.09° a probe of a 3.5° change. D_OK = the largest measured + 3.5× the runs' spread (0.01°). One pose measured (#434)
+# Derivation (bench/results/2026-12-13-imu434/): CAD legs, all 64 gravity-ambiguous 3-leg mislabels at home and 12-05: the truth ≤ 0.025° (step 15% off),
+# the next ≥ 0.20° (home), ≥ 0.355° (12-05). REAL 12-07: truth 0.113-0.134°, next 0.247-0.273°; D_OK = its largest truth + 3.5× the runs' spread (0.01°).
+# #434 sweep (D_OK 0.30; D_APART 0.20|0.22|0.25|0.28|0.30): home noise-free refused 0|0|0|0|16; home noisy ok of 640: 640|592|496|492|488; leg wrong at 1.0/1.5/2.0×:
+#   3,33,86 | 1,30,76 | 1,24,59 | 1,17,44 | 0,8,27. None passes all three: the prior 0.17/0.20 ships (same run: noisy 640/640, leg wrong 0,4,15). Pinned: tests/test_imuturn_limit_mc.py
 STREAM_HZ, SECS, MIN_SAMPLES = 100, 1.0, 50  # Hz, s of gravity read at rest, samples it needs
 WINDOWS = 3  # reads of SECS at most until MIN_SAMPLES (REAL 12-07, the drives on in the probe: one read gave 45; off and stopped: 100/s)
 EZ = np.array([0.0, 0.0, 1.0])
