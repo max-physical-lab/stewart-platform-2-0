@@ -205,6 +205,11 @@ class LinkCore:
             self.stats["sent"] += 1
             self.gap.note(now, self.last_state == "on")
 
+    def beats(self) -> dict[str, Callable[[], float | None]]:
+        """The stall watch's (host/base/stallwatch.py): the reader's turn, and the last TARGET written with the drives on. That silence is what
+        the G474 faults on, whether the tick was late or `send` refused on a stale STATUS (#945)."""
+        return {"real-link": lambda: self.beat_at, "target": lambda: self.gap.beat if self.lost is None else None}
+
     def target_gap_ms(self) -> float:
         with self._stats_lock:
             return self.gap.ms(self.clock.now(), self.lost is None)

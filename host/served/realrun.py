@@ -25,6 +25,7 @@ from host import jsonlog
 import numpy as np
 
 from host.base import heap
+from host.base.stallctx import Snapshot
 from host.base.stallwatch import StallWatch
 from host.base.threadguard import guarded
 from host.machine.machine import ServedMachine
@@ -146,7 +147,7 @@ class RealRunner:
         self.sent_log: SentLog | None = None  # while a recording runs: (link s, crank angles sent) per tick (host/served/realrecord.py ServedRecording)
         self._stop = threading.Event()
         self.thread: threading.Thread | None = None
-        self.stalls = StallWatch(self._stalled)  # the process's run gaps (#342): who held it, or whether it was run at all
+        self.stalls = StallWatch(self._stalled, snapshot=Snapshot(self._stalled).take)  # run gaps (#342) and silences (#945): who held it, or was it run
         self.beat_at: float | None = None  # perf_counter of the tick thread's last turn (the stall watch's, as link.beat_at)
 
     def attach(self, host) -> None:
@@ -171,7 +172,7 @@ class RealRunner:
         self.thread.start()
         self.stalls.beats = {"host-tick": lambda: self.beat_at}
         if (link := self.machine.link) is not None:
-            self.stalls.beats["real-link"] = lambda: link.beat_at
+            self.stalls.beats.update(link.beats())
         self.stalls.start()
 
     def stop(self) -> None:
@@ -183,7 +184,7 @@ class RealRunner:
 
     def _stalled(self, **fields) -> None:
         if self.log is not None:
-            self.log.add("thread_stall" if "thread" in fields else "process_stall", **fields)
+            self.log.add("stall_context" if "context" in fields else "thread_stall" if "thread" in fields else "process_stall", **fields)
 
     @staticmethod
     def late_cause(waited: float, worked: float, period: float) -> str:

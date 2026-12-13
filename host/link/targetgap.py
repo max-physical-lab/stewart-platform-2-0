@@ -4,12 +4,15 @@ only while it is well inside that bound. LinkCore calls it under its stats lock.
 
 from __future__ import annotations
 
+import time
+
 WINDOW_S = 10
 
 
 class TargetGap:
     def __init__(self) -> None:
         self.last: float | None = None  # link time of the last TARGET written with the drives on; None: none to measure from
+        self.beat: float | None = None  # perf_counter beside `last`: the stall watch's (link time is the emulator's own clock there)
         self.worst: dict[int, float] = {}  # whole second of link time -> the largest gap that ended in it (s)
 
     def note(self, now: float, on: bool) -> None:
@@ -20,6 +23,7 @@ class TargetGap:
                 self.worst = {k: v for k, v in self.worst.items() if k > second - WINDOW_S}
             self.worst[second] = max(self.worst.get(second, 0.0), now - self.last)
         self.last = now if on else None
+        self.beat = time.perf_counter() if on else None
 
     def ms(self, now: float, up: bool) -> float:
         """The figure at `now` in ms. `up`: the link stands, so the gap still open counts too (a sender stalled right now); on a lost link

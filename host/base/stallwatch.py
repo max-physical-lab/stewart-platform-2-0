@@ -8,7 +8,12 @@ and on 12-05 its C thread spun in that walk (_PyFrame_SafeGetCode, its dump cut 
 hub stopped answering and took SIGKILL to stop (#372). The stacks taken when the watch gets back in (under the interpreter) are the record.
 
 Each stall also carries `gc_ms`, `gc_gens`: the cyclic collector's time inside its span, and the generations it ran (gc.callbacks times every
-collection: the dumps show a different thread each time, which a collection run by whichever thread allocated would; #344).
+collection: the dumps show a different thread each time, which a collection run by whichever thread allocated would; #344). And `majflt`, `vcsw`,
+`ivcsw` over it (host/base/stallctx.py Usage).
+
+A `thread_stall` is a watched beat gone quiet while the watch itself runs: a thread's turn, or the last TARGET written with the drives on
+(host/link/linkcore.py beats: what the G474 faults on, whichever thread is to blame, #945). `snapshot(why)`, where given, is asked for the
+machine's picture while such a silence lasts, and after a process stall of SNAPSHOT_S.
 
 `LoopWatch` is the same for the hub's event loop (#807), which can be held while every thread runs: a blocking call that let the interpreter go
 (a lock, a file, a socket) answers no HTTP request and no stall above says so."""
@@ -24,11 +29,14 @@ import threading
 import time
 from collections.abc import Callable
 
+from host.base.stallctx import Usage
+
 
 PERIOD = 0.005  # s between wakes
 STALL_S = 0.04  # s late that is a stall: over half of the G474's USB_FAULT silence budget less the worst loop gap (host/link/linkio.py REAL_WRITE_TIMEOUT 0.08)
 THREAD_STALL_S = 0.1  # s without a beat before a watched thread's stacks are taken: the link reader's pump waits at most a quarter of LINK_TIMEOUT (12.5 ms)
 # and the G474 faults after 250 ms of host silence
+SNAPSHOT_S = 0.15  # s a process stall asks for the machine's picture: over half that budget
 FRAMES = 4  # innermost frames kept per thread
 LOOP_BEAT = 0.1  # s between the event loop's beats
 LOOP_STALL_S = 0.5  # s late: half of the second the watchdog waits for /api/deploy (tools/lanewatch.sh)
@@ -128,8 +136,9 @@ class StallWatch:
     """`report(ms=, cpu_ms=, load1=, stacks=)` is called (from the watch's thread) for each stall of the process, `report(thread=, ms=, load1=, stacks=)`
     for one of a thread in `beats` while the process ran; `start()`, `stop()`."""
 
-    def __init__(self, report: Callable[..., object], period: float = PERIOD, stall_s: float = STALL_S):
-        self.report, self.period, self.stall_s = report, period, stall_s
+    def __init__(self, report: Callable[..., object], period: float = PERIOD, stall_s: float = STALL_S, snapshot: Callable[[str], None] | None = None):
+        self.report, self.period, self.stall_s, self.snapshot = report, period, stall_s, snapshot
+        self.usage = Usage()
         self.n, self.max_ms = 0, 0.0
         self._stop = threading.Event()
         self.thread: threading.Thread | None = None
@@ -153,8 +162,10 @@ class StallWatch:
     def _run(self) -> None:
         me = threading.get_ident()
         last, cpu = time.perf_counter(), time.process_time()
+        self.usage.note(last)
         while not self._stop.wait(self.period):
             now, cpu_now = time.perf_counter(), time.process_time()
+            self.usage.note(now)
             late = now - last - self.period
             if late >= self.stall_s:
                 self.n, self.max_ms = self.n + 1, max(self.max_ms, late * 1e3)
@@ -167,7 +178,10 @@ class StallWatch:
                         gc_ms=gc_ms,
                         gc_gens=gc_gens,
                         stacks=stacks(me),
+                        **self.usage.since(last),
                     )
+                    if late >= SNAPSHOT_S and self.snapshot is not None:
+                        self.snapshot("process")
                 except Exception:  # noqa: BLE001 a watch never takes the hub down; its counts still say what it saw
                     pass
                 self._grace = time.perf_counter() + THREAD_STALL_S
@@ -184,9 +198,11 @@ class StallWatch:
                 at, held = beat(), self._held.get(name)
                 if held is not None and at != held[0]:
                     del self._held[name]
-                    if at is not None:
-                        self.report(thread=name, ms=round((at - held[0]) * 1e3, 1), load1=round(os.getloadavg()[0], 2), stacks=held[1])
+                    ms = round(((now if at is None else at) - held[0]) * 1e3, 1)  # (no beat since: a link lost, drives off: counted to here)
+                    self.report(thread=name, ms=ms, load1=round(os.getloadavg()[0], 2), stacks=held[1], **self.usage.since(held[0]))
                 elif held is None and at is not None and now >= self._grace and now - at >= THREAD_STALL_S:
                     self._held[name] = (at, stacks(me))
+                    if self.snapshot is not None:
+                        self.snapshot(name)
             except Exception:  # noqa: BLE001 as above
                 pass

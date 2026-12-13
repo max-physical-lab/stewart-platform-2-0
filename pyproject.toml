@@ -127,6 +127,7 @@ strict = [
     "host/base/lowthread.py",
     "host/base/rate.py",
     "host/base/rigdata.py",
+    "host/base/stallctx.py",
     "host/base/stopthread.py",
     "host/base/threadguard.py",
     "host/cal/__init__.py",

@@ -13,6 +13,7 @@ from pathlib import Path
 
 import pytest
 
+from host.base.stallctx import Snapshot
 from host.base.stallwatch import LoopWatch, StallWatch
 
 ROOT = str(Path(__file__).resolve().parent.parent)
@@ -183,3 +184,36 @@ def test_a_watched_thread_stuck_on_a_lock_is_reported_with_its_frame_while_the_p
     r = next(r for r in got if r.get("thread") == "reader")
     assert r["ms"] >= 300, r
     assert any("pumping" in f for f in r["stacks"]["reader"]), r
+
+
+def test_a_silence_with_no_beat_after_it_is_still_reported_with_the_counters_and_asks_for_the_picture():
+    """#945: the last TARGET with the drives on. The G474 faults on the silence, the drives go off and no further beat comes."""
+    got: list[dict] = []
+    asked: list[str] = []
+    w = StallWatch(lambda **kw: got.append(kw), snapshot=asked.append)
+    beat: list[float | None] = [None]
+    w.beats = {"target": lambda: beat[0]}
+    w.start()
+    try:
+        time.sleep(0.05)
+        beat[0] = time.perf_counter()
+        _until(lambda: "target" in asked, 5)
+        time.sleep(0.2)
+        beat[0] = None
+        _until(lambda: any(r.get("thread") == "target" for r in got), 5)
+    finally:
+        w.stop()
+    r = next(r for r in got if r.get("thread") == "target")
+    assert r["ms"] >= 200 and {"majflt", "vcsw", "ivcsw", "stacks"} <= set(r), r
+    assert asked.count("target") == 1, asked
+
+
+def test_a_snapshot_says_our_threads_the_busiest_processes_and_the_pager_once_in_a_while():
+    got: list[dict] = []
+    s = Snapshot(lambda **kw: got.append(kw))
+    s.take("target")
+    s.take("process")  # (within EVERY_S: the same picture)
+    _until(lambda: got, 10)
+    time.sleep(0.2)
+    assert len(got) == 1 and got[0]["context"] == "target", got
+    assert all(len(got[0][k]) > 1 for k in ("threads", "processes", "vm")), got
