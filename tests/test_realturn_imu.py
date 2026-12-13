@@ -80,6 +80,20 @@ def test_the_imu_waits_until_every_other_leg_reads(tmp_path, ik, monkeypatch):
     assert picks[0].q_ref is None and "legs [1] give no read yet" in picks[0].why and windows == []
 
 
+def test_a_named_leg_without_a_delta_is_refused_not_guessed(tmp_path, ik, monkeypatch):
+    s, delta, _, windows = session(tmp_path, ik, monkeypatch, {0: -8.887, 1: 1.529})
+    picks = realturn.decide(s, realturn.Turns(), {0: delta[0]}, [0, 1], 10.0)
+    assert [p.q_ref for p in picks] == [None, None] and "leg 1 has no Δ" in picks[0].why and windows == []
+
+
+def test_the_imu_chooses_nothing_while_a_camera_re_zero_is_under_way(tmp_path, ik, monkeypatch):
+    s, delta, _, windows = session(tmp_path, ik, monkeypatch, {0: math.degrees(TRUE[0]) - 15.0})
+    turns = realturn.Turns()
+    turns.rezeroing = True
+    picks = realturn.decide(s, turns, delta, [0], 10.0)
+    assert picks[0].q_ref is None and "no fresh trusted camera pose" in picks[0].why and windows == []
+
+
 def test_a_leg_given_its_turn_does_not_stop_the_others_being_vouched(tmp_path, ik, monkeypatch):
     s, _, _, _ = session(tmp_path, ik, monkeypatch, {0: math.degrees(TRUE[0]) - 22.5})
     s.machine.status = lambda: SimpleNamespace(q=list(TRUE))

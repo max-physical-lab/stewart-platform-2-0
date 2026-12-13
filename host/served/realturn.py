@@ -182,7 +182,7 @@ def decide(s, turns: Turns, delta: dict[int, float], legs: list[int], now: float
     """One Pick per leg of `legs` (the ambiguous ones the fault text names) whose retry is due. No writes."""
     cam = camera_crank(s)
     due = [leg for leg in legs if now - turns.attempts.get(leg, -math.inf) >= turnres.RETRY_S]
-    if cam is None and due:
+    if cam is None and due and not turns.rezeroing:  # (a re-zero is replacing the zero gravity is read with: the camera alone decides)
         got = _by_gravity(s, turns, delta, legs)
         return [turnres.pick_gravity(leg, got if isinstance(got, str) else got[leg]) for leg in due]
     out = []
@@ -201,10 +201,12 @@ def _by_gravity(s, turns: Turns, delta: dict[int, float], legs: list[int]) -> di
         return f"legs {silent} give no read yet (the pose needs them)"
     q = reads.copy()
     for leg in legs:
-        ref = basis(s, turns, leg)
+        ref, step = basis(s, turns, leg), delta.get(leg)
         if ref is None:
             return f"leg {leg} has no reference angle (no last pose, no CONFIG q_ref sent)"
-        q[leg] = ref + delta[leg]
+        if step is None:
+            return f"leg {leg} has no Δ from the G474 (its HEALTH tail does not name it): its residue is not known"
+        q[leg] = ref + step
     if turns.judged is not None:
         was_legs, was, said = turns.judged
         if was_legs == tuple(legs) and np.abs(q - was).max() < SAME_POSE_RAD:
