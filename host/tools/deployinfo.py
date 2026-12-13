@@ -57,7 +57,13 @@ def assets() -> dict:
 
     try:
         robot_hash = robotjson.robot_hash(rig_of())
-    except (OSError, ValueError, LookupError, TypeError, RuntimeError):  # (a rig JSON an older build wrote lacks today's keys: zero_placement_of raises RuntimeError (#810); `stale` says so)
+    except (
+        OSError,
+        ValueError,
+        LookupError,
+        TypeError,
+        RuntimeError,
+    ):  # (a rig JSON an older build wrote lacks today's keys: zero_placement_of raises RuntimeError (#810); `stale` says so)
         robot_hash = None
     try:
         stale = assetsfresh.refusals()
