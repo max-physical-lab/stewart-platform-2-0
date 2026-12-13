@@ -162,7 +162,7 @@ def start(live, page, msg: dict) -> None:
             except Exception:  # the Balance is installed: it never drives without its trial (its watchdog only holds a started one)
                 live.hold()
                 raise
-        s.log.add("mode", mode=p.request.mode, stage=p.stage, scale=p.scale, level=ctx.level[3:5].tolist())
+        s.log.add("mode", mode=p.request.mode, stage=p.stage, scale=p.scale, level=ctx.level[3:5].tolist(), level_why=modectx.level_why())
         if p.request.at is not None:  # (as realtarget.target logs it: bench/ballrun.py reads the returns from these)
             s.log.add("target", x=p.request.at[0], y=p.request.at[1])
     finally:

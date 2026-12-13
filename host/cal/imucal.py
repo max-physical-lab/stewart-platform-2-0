@@ -88,6 +88,30 @@ def stale(history) -> bool:
     return imuid.freshness(history)["stale"]
 
 
+def stale_why(history) -> str | None:
+    """Why a stored section no longer stands, in the words every refusal and log line uses (None: it stands, or none is stored): the one place
+    that names the revs that changed what the IMU was measured through."""
+    from . import imuid  # lazy: scipy
+
+    f = imuid.freshness(history)
+    if not f["stale"]:
+        return None
+    what = "; ".join(f"rev {c['rev']} changed {', '.join(c['keys'])}" for c in f["changed_after"])
+    return f"the IMU calibration (rev {f['fitted_at_rev']}) is older than the zeros ({what}): measure it again (imurec level) first"
+
+
+def refuse_stale(history, verb: str) -> None:
+    """ValueError `verb: <stale_why>` when the stored section no longer stands: a fit through it would write what the newer zeros disagree with (#789, #812)."""
+    why = stale_why(history)
+    if why is not None:
+        raise ValueError(f"{verb}: {why}")
+
+
+def trim_why(doc: dict, history) -> str | None:
+    """Why `trim_deg` gives none while a section is stored (None: it is applied, or there is no section to apply)."""
+    return stale_why(history) if isinstance(doc.get(KEY), dict) else None
+
+
 def trim_deg(doc: dict, history) -> np.ndarray:
     """(roll, pitch) deg to command so that the plate is level to gravity: the stored section's `level_rad` (the true vertical in the encoders'
     frame) while it is fresh (`stale`), else none."""

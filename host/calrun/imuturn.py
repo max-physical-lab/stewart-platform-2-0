@@ -428,6 +428,7 @@ def truth(s, legs: list[int], voided: Callable[[], bool] = lambda: False) -> np.
     q = np.asarray(st.q, float) + s.calib.zero_error
     from host.calrun.calreads import store  # lazy: the store
 
+    imucal.refuse_stale(store(s).history(), "calrun.zero.apply imu")  # (as the slip path: zeros written through axes the newer zeros disagree with, #812)
     ik, axes = s.host.ik, imucal.of(store(s).read())
     table = fits(ik, q, legs, axes, gravity(s.machine, axes))
     _closes(table)

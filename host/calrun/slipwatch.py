@@ -39,7 +39,7 @@ K = 3  # holds over CLEAN_DEG in a row make a slip (slipguard's K)
 REUSE_S = 2 * realesp.STREAM_LIVE_S
 LOG = "slipwatch.jsonl"
 CORRECT = "cal zero --source slip --legs all"  # the IMU names the leg and re-zeros it (host/calrun/slipflow.py); several legs: cal vision-apply
-REMEASURE = "python -m host.analysis.imurec level NAME"  # a stale IMU calibration judges nothing until measured again
+REMEASURE = "uv run python -m host.analysis.imurec level NAME"  # a stale IMU calibration judges nothing until measured again
 
 
 def judge(tilt: float, streak: int) -> tuple[str, int]:

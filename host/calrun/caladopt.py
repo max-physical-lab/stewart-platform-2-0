@@ -43,14 +43,34 @@ def _latency(r: dict, name: str, stamp: str):
     return "ident:lamp", said, put
 
 
+def _drift(fitted: dict, now: dict) -> list[str]:
+    """What the level's record was fitted through that the store no longer holds: the calibration keys the IMU section depends on, and the mount's own
+    matrix and accelerometer gain (the level is measured through both)."""
+    from host.cal import imuid  # lazy: scipy
+
+    keys = [k for k in imuid.DEPENDS if fitted.get(k) != now.get(k)]
+    a, b = fitted.get(imucal.KEY) or {}, now.get(imucal.KEY) or {}
+    if a.get("A") != b.get("A") or (a.get("accel") or {}).get("k") != (b.get("accel") or {}).get("k"):
+        keys.append("imu mount")
+    return keys
+
+
 def _level(r: dict, name: str, stamp: str):
     if r["why"]:
         raise ValueError("the level did not pass its gate: " + "; ".join(r["why"]))
     x, y = r["level_deg"]
+    head = paths.imu_dir(name) / "header.json"
+    if not head.is_file():
+        raise ValueError(f"no header.json beside the level record {name}: it cannot say what it was fitted through (imurec level records it again)")
+    fitted = json.loads(head.read_text())["store"]
 
     def put(d: dict) -> None:
         if imucal.KEY not in d:
             raise ValueError(f"no `{imucal.KEY}` section: identify the mount first (imurec calibrate)")
+        if moved := _drift(fitted, d):  # (a level fitted through zeros or a mount the store has left is not the plate's level now, #817)
+            raise ValueError(
+                f"the level {name} was fitted through rev {fitted.get('rev')} but {', '.join(moved)} changed since (now rev {d.get('rev')}): measure it again (imurec level)"
+            )
         imucal.put_level(d[imucal.KEY], r, name, stamp)
 
     return imucal.ACTOR, f"base level {x:+.2f}° {y:+.2f}° (roll, pitch to command to be level), from {name}", put

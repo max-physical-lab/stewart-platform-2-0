@@ -110,6 +110,15 @@ def level_pose() -> np.ndarray:
     return out
 
 
+def level_why() -> str | None:
+    """Why `level_pose` is zero while a base level is stored (None: it is applied, or none is stored): the same calibration file, `imucal.trim_why`."""
+    path = paths.calibration_path()
+    if not path.exists():
+        return None
+    st = CalStore(path)
+    return imucal.trim_why(st.read(), st.history())
+
+
 class TiltPlant(Protocol):
     """A plant the Balance tilt cap is read from: its certified cone (None: not set, the spec's limit stands)."""
 

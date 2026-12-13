@@ -22,11 +22,19 @@ def _write(path, doc) -> None:
     path.write_text(json.dumps(doc))
 
 
+def _header(name: str, store: CalStore, **changed) -> dict:
+    """The record's header.json: the store the level was fitted through (what `imurec level` keeps), `changed` keys differing from the store's now."""
+    doc = store.read() | changed
+    _write(paths.imu_dir(name) / "header.json", {"store": doc})
+    return doc
+
+
 def test_a_passed_record_is_stored_and_a_failed_one_refused(tmp_path, monkeypatch):
     monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path))
     store = CalStore(tmp_path / "calibration.json", fullsync=False)
     store.update(imucal.ACTOR, "a mount", lambda d: d.update({imucal.KEY: {"A": np.eye(3).tolist(), "level_rad": [0.0, 0.0]}}), create=True)
     _write(paths.imu_dir("lv") / "level.json", LEVEL)
+    _header("lv", store)
     _write(paths.board_dir() / "lp" / "latency.json", {"verdict": "PASS", "tau": 0.02, "sd": 0.001, "n": 40})
     assert "base level +0.40° -1.60°" in caladopt.adopt(store, "level", "lv", None, "test")
     assert "20.0" in caladopt.adopt(store, "latency", "lp", None, "test")
@@ -62,9 +70,29 @@ def test_a_lamp_measurement_that_said_stop_is_refused_though_its_numbers_are_the
 def test_a_level_needs_the_mount_it_is_stored_in_and_an_imu_record_needs_its_gate(tmp_path, monkeypatch):
     store = _store(tmp_path, monkeypatch, mount=False)
     _write(paths.imu_dir("lv") / "level.json", LEVEL)
+    _header("lv", store)
     with pytest.raises(ValueError, match="identify the mount first"):
         caladopt.adopt(store, "level", "lv", None, "test")
     _write(paths.imu_dir("id") / "identity.json", {"gate": {"pass": False, "why": ["the gyro fit is loose"]}})
     with pytest.raises(ValueError, match="gyro fit is loose"):
         caladopt.adopt(store, "imu", "id", None, "test")
     assert imucal.KEY not in store.read()
+
+
+def test_a_level_fitted_through_other_zeros_or_another_mount_is_refused_and_names_the_rev(tmp_path, monkeypatch):
+    """#817: the level is a lean measured through the zeros and the mount of the record's day; adopting it after either moved applies it to a state it was not
+    measured in, and the adoption itself restarts the freshness clock, so nothing would ever flag it."""
+    store = _store(tmp_path, monkeypatch)
+    _write(paths.imu_dir("lv") / "level.json", LEVEL)
+    before = store.read()
+    _header("lv", store, zero=[0.01] * 6, rev=3)  # (the record's day: other zeros)
+    with pytest.raises(ValueError, match=r"rev 3.*zero changed since \(now rev \d+\)"):
+        caladopt.adopt(store, "level", "lv", None, "test")
+    _header("lv", store, imu={**before[imucal.KEY], "A": (np.eye(3) * 0.9).tolist()})  # (another mount)
+    with pytest.raises(ValueError, match="imu mount changed since"):
+        caladopt.adopt(store, "level", "lv", None, "test")
+    assert store.read() == before
+    (paths.imu_dir("lv") / "header.json").unlink()
+    with pytest.raises(ValueError, match="cannot say what it was fitted through"):
+        caladopt.adopt(store, "level", "lv", None, "test")
+    assert store.read() == before

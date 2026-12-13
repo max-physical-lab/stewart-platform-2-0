@@ -109,3 +109,19 @@ def test_a_stop_during_the_probe_ends_it_and_puts_everything_back(mislabelled):
     with pytest.raises(Refused, match="the probe ended"):
         T.truth(s, legs, voided)
     assert s.runner.failed is None and s.machine.status().state == "stopped" and s.machine.hold_enable == HELD
+
+
+def test_an_imu_calibration_older_than_the_zeros_turns_nothing(mislabelled, monkeypatch):
+    """#812: the slip path refuses a fit through an IMU calibration the zeros have moved on from (#789); the whole-turn fit writes zeros as well, so it refuses the same."""
+    from pathlib import Path
+
+    from host.cal import calhist
+    from host.calrun import calreads
+
+    s, legs, _ = mislabelled
+    real = calreads.store(s)
+    past = [calhist.Entry(1, "", "a", "", ("imu",), "", Path("."), None, ""), calhist.Entry(2, "", "b", "", ("zero",), "", Path("."), None, "vision")]
+    monkeypatch.setattr(calreads, "store", lambda _s: SimpleNamespace(read=real.read, history=lambda: past))
+    with pytest.raises(ValueError, match=r"zero.apply imu: the IMU calibration \(rev 1\) is older than the zeros \(rev 2 changed zero\)"):
+        T.truth(s, legs)
+    assert s.machine.status().state != "on"  # (refused before any drive moved)
