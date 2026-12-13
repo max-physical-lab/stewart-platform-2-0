@@ -10,6 +10,7 @@ A proof is the AST fact of its kind, so an exemption's reason is a property of t
 - "publish": every reference is in a unit that holds a `with ...lock` block (the re-check under the lock after the unlocked write).
 - "delegates": every writer the unit calls is already proven (or guarded): its writes all come through proven units.
 - "non_machine": its source names no zero, current or trim: a tau, lens or geometry section only, which no Stop has to void.
+- "sections": the unit's module changes the stored document `d` only at the sections in MEASURED (by item assignment, never a mutating method).
 
 Limits, stated not hidden: a method is referenced by its attribute name anywhere (conservative); a module function by `<module alias>.name`
 in the files that import it; a dynamic call (getattr, a stored callable not handed in by keyword) is not seen.
@@ -207,6 +208,16 @@ def _p_non_machine(rel: str, name: str, guarded: frozenset, done: frozenset) -> 
     return "tau" in text and not any(w in text for w in ("zero", "current"))
 
 
+MEASURED = {"'latency'", "imucal.KEY"}  # the camera's stamp lag and the plate IMU's section: no motion command reads a zero or current there
+
+
+def _p_sections(rel: str, name: str, guarded: frozenset, done: frozenset) -> bool:
+    nodes = list(ast.walk(_index(rel)[0]))
+    doc = [n for n in nodes if isinstance(n, ast.Subscript) and ast.unparse(n.value) == "d"]
+    mutators = [n for n in nodes if isinstance(n, ast.Attribute) and ast.unparse(n.value) == "d" and n.attr in ("update", "setdefault", "pop", "clear")]
+    return bool(doc) and not mutators and all(ast.unparse(n.slice) in MEASURED for n in doc)
+
+
 _CHECKS = {
     "locked": lambda rel, name, guarded, done: _held(rel, name, frozenset(), frozenset()),
     "guarded": lambda rel, name, guarded, done: _held(rel, name, frozenset(guarded), frozenset()),
@@ -214,6 +225,7 @@ _CHECKS = {
     "publish": _p_publish,
     "delegates": _p_delegates,
     "non_machine": _p_non_machine,
+    "sections": _p_sections,
 }
 
 

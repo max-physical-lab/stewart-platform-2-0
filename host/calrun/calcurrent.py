@@ -62,9 +62,9 @@ def _checked(s, m, ma: list[float]) -> list[int]:
     return vals
 
 
-def _publish(s, m, ma) -> None:
-    """The session's calibration with this current, to its memory and the off G474 (under the writer's lock)."""
-    new = replace(s.calib, current_ma=tuple(ma))
+def _publish(s, m, new: calmodel.Calib) -> None:
+    """The one way a current reaches the machine, under the writer's lock: the session's calibration and the off G474's CONFIG (the supervision
+    sends it at once: RealMachine.set_calib)."""
     s.calib = m.calib = new
     m.set_calib(new)
 
@@ -77,7 +77,7 @@ def _trial(live, ma: list[float], epoch: int | None, page: int | None) -> str:
     def publish() -> None:
         t = live.current_trial
         back = t.back if t is not None and t.session is s else s.calib.current_ma
-        _publish(s, s.machine, vals)
+        _publish(s, s.machine, replace(s.calib, current_ma=tuple(vals)))
         live.current_trial = Trial(page, s, tuple(back))
 
     try:
@@ -102,7 +102,7 @@ def end_trial(live) -> bool:
         with s.runner.lock:
             if s.machine.status().state != "off":
                 return False
-            _publish(s, s.machine, t.back)
+            _publish(s, s.machine, replace(s.calib, current_ma=tuple(t.back)))
         s.log.add("current_trial_end", ma=list(t.back))
     live.current_trial = None
     return True
@@ -142,9 +142,8 @@ def write(s, m, lock, ma: list[float], origin: dict | None = None, stops=None, e
         raise _conflict(e) from e
     new = calibio.adopt(base, doc, base.zero)
 
-    def publish() -> None:  # under the lock: the memory, the CONFIG to the off G474 (the supervision sends it at once: RealMachine.set_calib)
-        s.calib = m.calib = new
-        m.set_calib(new)
+    def publish() -> None:
+        _publish(s, m, new)
 
     try:
         if stops is None:

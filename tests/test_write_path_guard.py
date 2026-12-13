@@ -132,6 +132,22 @@ EXEMPT = {
         "_roll_back_current",
     ): "the undo of a current whose publish a Stop refused: it restores the current_ma the file held before the command; nothing is sent to the G474",
     (
+        "host/calrun/calcurrent.py",
+        "_publish",
+    ): "the one publication of a current (memory and the off G474's CONFIG): reached from write and _trial under the Stop check, and from end_trial under the runner lock",
+    (
+        "host/calrun/calcurrent.py",
+        "end_trial",
+    ): "a trial current's end publishes the value the file and the operator already had, only while the G474 is off: nothing moves, so a Stop has nothing to void",
+    (
+        "host/calrun/calcurrent.py",
+        "expire",
+    ): "the watch loop's end of an abandoned trial (no command admits it): it releases the drives, which no Stop forbids, and ends the trial (end_trial)",
+    (
+        "host/calrun/caladopt.py",
+        "adopt",
+    ): "stores a measurement (the camera's stamp lag, the plate IMU's section): no zero, current or trim of the drives moves and nothing is sent to the machine",
+    (
         "host/calrun/rezero.py",
         "_revert_published",
     ): "the undo of a committed re-zero that a Stop voided before its publish: the G474's relabel goes back to the whole turns it read before (nothing moves) and the file's legs return to the base",
@@ -142,7 +158,7 @@ EXEMPT = {
     (
         "host/machine/realmachine.py",
         "set_calib",
-    ): "the G474's calibration expectation: only calcurrent.write's publish calls it, under the Stop check (stops.commit); it sends nothing itself (#214: a def named as a primitive is a writer)",
+    ): "the G474's calibration expectation: calcurrent._publish and calwrites.restore call it, each under its own check; it sends nothing itself (#214: a def named as a primitive is a writer)",
     (
         "host/rules/applied.py",
         "trim",
@@ -173,6 +189,10 @@ PROVEN = {
     ("host/calrun/calwrites.py", "_roll_back_zero"): "guarded",
     ("host/calrun/calcurrent.py", "_roll_back_current"): "guarded",
     ("host/calrun/rezero.py", "_revert_published"): "guarded",
+    ("host/calrun/calcurrent.py", "_publish"): "guarded",
+    ("host/calrun/calcurrent.py", "end_trial"): "delegates",
+    ("host/calrun/calcurrent.py", "expire"): "delegates",
+    ("host/calrun/caladopt.py", "adopt"): "sections",
     ("host/camera/visioncal.py", "measure_tau"): "non_machine",
     ("host/camera/visioncal.py", "verb"): "non_machine",
     ("host/camera/visioncal.py", "_store_tau"): "non_machine",
@@ -191,10 +211,10 @@ PENDING = {  # key: (reason, ((path, unit, token), ...)). The test below confirm
     # and contains its token (the call or name the reason relies on); the reason itself is not proven by an AST fact. Units, not line numbers:
     # an insertion above must not turn the guard red. PENDING may only shrink.
     ("host/machine/realmachine.py", "set_calib"): (
-        "the G474's calibration expectation (the link's CONFIG check): its callers are calcurrent.write's publish (under the Stop check: stops.commit) and calwrites.restore (under the runner lock, #525)",
+        "the G474's calibration expectation (the link's CONFIG check): its callers are calcurrent._publish (proven above) and calwrites.restore (under the runner lock, #525)",
         (
             ("host/machine/realmachine.py", "set_calib", "def set_calib("),
-            ("host/calrun/calcurrent.py", "write", "m.set_calib(new)"),
+            ("host/calrun/calcurrent.py", "_publish", "m.set_calib(new)"),
             ("host/calrun/calwrites.py", "restore", "m.set_calib(sess.calib)"),
         ),
     ),
@@ -278,9 +298,9 @@ def test_every_exemption_has_a_machine_checked_reason_or_is_pending():
         done.add(key)
     assert set(EXEMPT) == set(PROVEN) | set(PENDING), f"exempt without a proof or a pending entry: {sorted(set(EXEMPT) - set(PROVEN) - set(PENDING))}"
     for key, (reason, refs) in PENDING.items():
-        assert not any(gp.proven(k, *key, guarded, done, writers) for k in ("locked", "guarded", "offline", "publish", "delegates", "non_machine")), (
-            f"{key} now has a proof: move it from PENDING to PROVEN"
-        )
+        assert not any(
+            gp.proven(k, *key, guarded, done, writers) for k in ("locked", "guarded", "offline", "publish", "delegates", "non_machine", "sections")
+        ), f"{key} now has a proof: move it from PENDING to PROVEN"
         assert reason and refs, f"{key}: a pending entry needs a reason and at least one cited check"
         for path, unit, token in refs:
             assert any(token in src for src in unit_sources(path, unit)), f"{key}: {path} {unit} does not contain {token!r} (the call or name the reason cites)"
