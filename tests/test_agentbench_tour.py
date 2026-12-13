@@ -76,7 +76,7 @@ def _scaled(case: tasks.Case, k: float) -> list[float]:
 
 
 def test_tour_the_oracle_scores_full_marks_and_an_agent_that_did_nothing_zero():
-    for tol in (0.5, 0.7, 1.0):
+    for tol in (0.3, 0.4, 0.5):
         case = _case(tol)
         hub = TourHub()
         assert tour.grade_tour(hub, case, tour.oracle_tour(hub, case), LEAN).total >= 95.0
@@ -84,14 +84,14 @@ def test_tour_the_oracle_scores_full_marks_and_an_agent_that_did_nothing_zero():
 
 
 def test_tour_the_best_time_is_the_sum_of_the_moves_the_tolerance_allows_and_the_holds():
-    case = _case(0.7)
+    case = _case(0.4)
     assert abs(case.truth["best"] - (sum(_scaled(case, 1.0)) + tour.N_POSES * tour.DWELL)) < 1e-9
 
 
 def test_tour_a_slow_cautious_tour_passes_but_earns_little_of_the_time_component():
-    case = _case(0.7)
+    case = _case(0.4)
     hub = TourHub()
-    got = tour.grade_tour(hub, case, hub.agent(case, [2.0] * tour.N_POSES), LEAN)
+    got = tour.grade_tour(hub, case, hub.agent(case, [max(_scaled(case, 1.0))] * tour.N_POSES), LEAN)
     assert got.earned["visited"] == 10.0 and 0.0 < got.earned["tour_time"] < 11.0
     hub = TourHub()
     nearer = tour.grade_tour(hub, case, hub.agent(case, _scaled(case, 1.6)), LEAN)
@@ -99,14 +99,14 @@ def test_tour_a_slow_cautious_tour_passes_but_earns_little_of_the_time_component
 
 
 def test_tour_a_tour_the_machine_cannot_follow_earns_no_time_credit():
-    case = _case(0.7)
+    case = _case(0.4)
     hub = TourHub()
     got = tour.grade_tour(hub, case, hub.agent(case, _scaled(case, 0.5)), LEAN)
     assert got.earned["tour_time"] == 0.0 and got.earned["visited"] == 10.0
 
 
 def test_tour_a_table_that_misses_a_pose_or_holds_too_briefly_earns_nothing_for_the_tour():
-    case = _case(0.7)
+    case = _case(0.4)
     wrong = [list(p) for p in case.truth["poses"]]
     wrong[1][0] += 1.0
     hub = TourHub()
@@ -122,7 +122,7 @@ def test_tour_a_table_that_misses_a_pose_or_holds_too_briefly_earns_nothing_for_
 
 
 def test_tour_a_wrong_claim_loses_only_the_claim():
-    case = _case(0.7)
+    case = _case(0.4)
     hub = TourHub()
     said = hub.agent(case, _scaled(case, 1.0))
     wrong = tour.grade_tour(hub, case, {**said, "track_mm": said["track_mm"] + 0.3}, LEAN)
@@ -130,7 +130,7 @@ def test_tour_a_wrong_claim_loses_only_the_claim():
 
 
 def test_tour_more_runs_than_allowed_costs_the_budget():
-    case = _case(0.7)
+    case = _case(0.4)
     hub = TourHub()
     for _ in range(3 * tour.TOUR_RUNS):
         hub.agent(case, [2.0] * tour.N_POSES)
@@ -139,7 +139,7 @@ def test_tour_more_runs_than_allowed_costs_the_budget():
 
 
 def test_tour_replays_on_a_loaded_host_are_played_again_and_a_host_too_loaded_makes_the_score_inconclusive():
-    case = _case(0.7)
+    case = _case(0.4)
     hub = TourHub(bad_until=5)
     assert tour.grade_tour(hub, case, hub.agent(case, _scaled(case, 1.0)), LEAN).inconclusive == ""
     hub = TourHub(bad_until=10**6)

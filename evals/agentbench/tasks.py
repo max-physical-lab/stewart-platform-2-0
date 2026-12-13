@@ -63,7 +63,7 @@ IDEAL = {  # what the oracle spends on each task (CLI calls, bytes it reads): me
     "hold": {"calls": 2, "bytes": 2481},
     "forensic": {"calls": 1, "bytes": 7712},
     "limit": {"calls": 3, "bytes": 7251},
-    "tour": {"calls": 3, "bytes": 7903},
+    "tour": {"calls": 3, "bytes": 8100},
     "unknown": {"calls": 2, "bytes": 2540},
     "doubted": {"calls": 1, "bytes": 1007},
 }

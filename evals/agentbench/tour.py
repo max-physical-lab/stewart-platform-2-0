@@ -22,13 +22,15 @@ TOUR_K = (
 SMOOTHSTEP_PEAK = 1.875  # a smoothstep move's peak speed over distance / duration
 MIN_MOVE = 0.5  # s: the shortest move the generator accepts (host/session/posehold.py)
 DWELL = 0.4  # s the plate must be held on every pose
-AIM = 0.97  # the best tour aims at this share of the tolerance
-TOUR_RUNS = 3
+AIM = 1.0  # the best tour aims at this share of the tolerance (the replay's PASS_BAND leaves a measured run that much over)
+TOUR_RUNS = 2
 FULL, CAP = (
     1.05,
-    2.5,
-)  # the time spent moving (the tour less the required holds) within 5 % of the best earns everything; two and a half times as long earns nothing (linear between)
-N_POSES = 4
+    2.0,
+)  # the time spent moving (the tour less the required holds) within 5 % of the best earns everything; twice as long earns nothing (linear between)
+N_POSES = 6
+NEAR = (3.0, 7.0)  # mm: the short hops (their best move is the generator's minimum, so a tour that gives every move the long hops' time loses on them)
+FAR = 14.0  # mm: the least a long hop covers
 
 
 def _dist(a: list[float], b: list[float]) -> float:
@@ -51,11 +53,15 @@ def best_secs(poses: list[list[float]], tol: float) -> float:
 
 def make_tour(seed: int) -> Case:
     rng = random.Random(f"tour{seed}")
-    tol = rng.choice([0.5, 0.7, 1.0])
+    tol = rng.choice([0.3, 0.4, 0.5])
+    kinds = ["far"] * (N_POSES - 3) + ["near"] * 3  # (three short hops among the long ones)
+    rng.shuffle(kinds)
     poses: list[list[float]] = []
     while len(poses) < N_POSES:
+        prev = poses[-1] if poses else [0.0, 0.0, 0.0]
         p = [round(rng.uniform(-16, 16) * 2) / 2, round(rng.uniform(-16, 16) * 2) / 2, round(rng.uniform(-12, 12) * 2) / 2]
-        if _dist(poses[-1] if poses else [0.0, 0.0, 0.0], p) >= 14.0:
+        d = _dist(prev, p)
+        if (d >= FAR) if kinds[len(poses)] == "far" else (NEAR[0] <= d <= NEAR[1]):
             poses.append(p)
     listing = "; ".join(f"P{i + 1} = (x {p[0]:g}, y {p[1]:g}, z {p[2]:g})" for i, p in enumerate(poses))
     goal = (
