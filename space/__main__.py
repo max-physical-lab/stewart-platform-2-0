@@ -191,7 +191,14 @@ if __name__ == "__main__":
                 from .pipeline import tasks_path
                 from .scene import ASSETS
                 from .signature import assets_signature
+                from .space import search_code
 
-                kept.make("motion_space.json", [ASSETS / "motion_space.json", tasks_path()], assets_signature, lambda: motion_space(n or workers()))
+                # the shared cache's key carries the search's code (#832: the judge above does not): an entry is never reused across code
+                kept.make(
+                    "motion_space.json",
+                    [ASSETS / "motion_space.json", tasks_path()],
+                    lambda: [assets_signature(), search_code()],
+                    lambda: motion_space(n or workers()),
+                )
     else:
         sys.exit(__doc__)

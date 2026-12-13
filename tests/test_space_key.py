@@ -1,6 +1,7 @@
-"""The motion space's key carries the code that searches (#828). space/space.py search_code() hashes space/pipeline.py's import closure, and
-space_signature (the stored signature) and assets_signature (the shared cache's key) both take it, so a code change re-searches with no SEARCH
-bump and no re-pin. Mutation check: an identical copy of that closure hashes the same; a change to one of its files changes the hash."""
+"""The shared product cache's key carries the code that searches (#828, judge split #832). space/space.py search_code() hashes space/pipeline.py's
+import closure; space/__main__.py takes it into the kept.make key, so an entry is never reused across code. It is not in the judge
+(space_signature, assets_signature): a code change keeps a stored search, and the behavioral pin (tests/test_space_search.py) catches a
+changed output. Mutation check: an identical copy of that closure hashes the same; a change to one of its files changes the hash."""
 
 SELECTED_BY = (
     "space/*.py",

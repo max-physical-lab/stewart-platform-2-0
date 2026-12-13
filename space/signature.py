@@ -12,16 +12,16 @@ from pathlib import Path
 from .terms import CLEAR, SLACK, SLACK_RULE
 from .error import ERR
 from .scene import ASSETS, mesh_key
-from .space import SEARCH, search_code, space_signature
+from .space import SEARCH, space_signature
 
 INPUTS = ("rig.json", "catalog.json", "joint_limits.json")
 _cache: dict = {}
 
 
 def assets_signature(assets: Path = ASSETS) -> str:
-    """space_signature of the space `assets` define (CLEAR, ERR and the search as this code has them).
-    Remembered per directory while its three files (and the collision meshes' key) stay as they are and the code constants it
-    hashes (CLEAR, SLACK, SLACK_RULE, ERR, SEARCH, the search's code) are the same: a long-lived process that edits them notices."""
+    """space_signature of the space `assets` define (CLEAR, ERR and SEARCH as this code has them; not the search's code, #832).
+    Remembered per directory while its three files (and the collision meshes' key) stay as they are and the constants it
+    hashes (CLEAR, SLACK, SLACK_RULE, ERR, SEARCH) are the same: a long-lived process that edits them notices."""
     files = [Path(assets) / f for f in INPUTS]
     for f in files:
         if not f.exists():
@@ -37,7 +37,7 @@ def assets_signature(assets: Path = ASSETS) -> str:
             if isinstance(e, ValueError) and "has no key" in str(e):  # built before keys were stored: mesh_key's own advice
                 raise RuntimeError(str(e)) from e
             raise RuntimeError(f"{Path(assets).name}/collision.npz is unreadable ({e.__class__.__name__}): run `npm run assets`") from e
-    code = (CLEAR, SLACK, SLACK_RULE, tuple(sorted(ERR.items())), SEARCH, search_code())
+    code = (CLEAR, SLACK, SLACK_RULE, tuple(sorted(ERR.items())), SEARCH)
     keyed = [f for f in (Path(assets) / "collision.npz",) if f.exists()]  # the meshes' key slacked reads (mesh_key): these assets' own
     stamp = (code, tuple((s.st_mtime_ns, s.st_size) for s in (f.stat() for f in files + keyed)))
     key = Path(assets).resolve()

@@ -61,8 +61,10 @@ SEARCH = 15  # changes to what the search finds from the same inputs (bump it wi
 @cache
 def search_code() -> str:
     """A hash of the repo files the motion space's search imports (space/pipeline.py's closure, the one the PIN test takes), by syntax
-    tree: a comment or docstring edit leaves it, a change to what the code does moves it (source/closure.py code_fingerprint). SEARCH says
-    what a search's output is; this says which code computed it, so a code change re-searches with no bump and no re-pin (#828)."""
+    tree: a comment or docstring edit leaves it, a change to what the code does moves it (source/closure.py code_fingerprint). It keys the
+    shared product cache (space/__main__.py, source/kept.py), so an entry is never reused across code. It is not in the judge
+    (space_signature): a code change keeps a stored search, and the behavioral pin (tests/test_space_search.py PIN_OUTPUT, #832) fails
+    instead when the search's output moves."""
     return code_fingerprint(sorted(imports(["space/pipeline.py"])))
 
 
@@ -70,7 +72,7 @@ def space_signature(rig, catalog, limits_file, margin: float = CLEAR, err=None, 
     """What a motion space was computed for (motion_space JSON): the assembly,
     the joint and partner tables, the clearance and the meshes' slack on it, the
     operational error, and by
-    which search (SEARCH: an older search's file is refused) and which code (search_code). `assets`: the directory whose collision.npz key is the meshes'
+    which search (SEARCH: an older search's file is refused). `assets`: the directory whose collision.npz key is the meshes'
     (default: the built assets)."""
     return fnv(
         stringify(
@@ -82,7 +84,6 @@ def space_signature(rig, catalog, limits_file, margin: float = CLEAR, err=None, 
                 err,
                 *tables.slacked(assets),
                 SEARCH,
-                search_code(),
             ]
         )
     )
