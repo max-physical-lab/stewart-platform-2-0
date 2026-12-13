@@ -7,9 +7,10 @@ from types import SimpleNamespace
 import pytest
 
 from host.base.refused import Refused
+from host.camera import visioncal
 from host.calrun import calcurrent, calhandlers
 from host.link.calmodel import Calib
-from tests.livestub import session_stub
+from tests.livestub import live_stub, session_stub
 
 FILE = (3000,) * 6
 
@@ -20,7 +21,7 @@ def _rig(state: str = "off"):
     sent: list = []
     machine = SimpleNamespace(status=lambda: st, set_calib=sent.append)
     session = session_stub(calib=calib, machine=machine)
-    live = SimpleNamespace(session=session, crank=None, current_trial=None, lease=SimpleNamespace(holder=1), stops=None)
+    live = live_stub(session=session, crank=None, current_trial=None, lease=SimpleNamespace(holder=1), stops=None)
     return live, st, sent
 
 
@@ -144,8 +145,8 @@ def test_cal_status_says_what_the_drives_are_booted_with(monkeypatch):
     live, _, _ = _rig()
     calcurrent.apply(live, {"ma": 800, "trial": True}, page=1)
     said: list = []
-    monkeypatch.setattr(calhandlers.calreads, "read", lambda msg: {"rev": 1, "current_ma": list(FILE)})
+    monkeypatch.setattr(calhandlers.calreads, "read", lambda msg, kind=None: {"rev": 1, "current_ma": list(FILE)})
     monkeypatch.setattr(calhandlers.calreads, "answer", lambda live, page, msg, data: said.append(data))
     calhandlers.read(live, 1, {"type": "cal", "action": "status"})
     applied = calhandlers.calreads.applied_view(1, live.session.applied.rev)  # (status also says which rev the session applied)
-    assert said == [{"rev": 1, "current_ma": list(FILE), "current_live_ma": [800] * 6, **applied}]
+    assert said == [{"rev": 1, "current_ma": list(FILE), "current_live_ma": [800] * 6, **applied, "board": visioncal.board_view(live)}]
