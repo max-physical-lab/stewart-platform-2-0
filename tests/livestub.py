@@ -87,7 +87,7 @@ def session_stub(**fields: Any) -> SimpleNamespace:
     from host.served.realturn import Turns  # lazy: the served session's import is heavy
 
     base = {"runner": runner_stub(), "log": SimpleNamespace(add=lambda *a, **k: None), "machine": SimpleNamespace(), "host": None}
-    base |= {"calib": None, "geom": None, "waiting": None, "turns": Turns(), "clock": SimpleNamespace(now=time.monotonic, sleep=time.sleep)}
+    base |= {"calib": None, "geom": None, "waiting": None, "keeper": None, "turns": Turns(), "clock": SimpleNamespace(now=time.monotonic, sleep=time.sleep)}
     return SimpleNamespace(**{**base, **fields})  # (a test sets its own host, mode or close beside the shape)
 
 

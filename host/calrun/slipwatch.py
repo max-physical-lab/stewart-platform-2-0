@@ -80,7 +80,8 @@ def gravity_window(s, st) -> tuple | str:
             gate.release()
     q1 = np.asarray(s.machine.status().q, float) + s.calib.zero_error
     qs.append(q1)
-    if np.degrees(np.abs(np.array(qs) - q0)).max() > STILL_DEG:  # (every look in the window, not only its ends: a move and back is seen)
+    moved = np.nanmax(np.abs(np.array(qs) - q0), initial=0.0)  # (a leg with no read, one waiting for its whole turn, is not one that moved)
+    if np.degrees(moved) > STILL_DEG:  # (every look in the window, not only its ends: a move and back is seen)
         return "moved"
     return cal, q1, f
 

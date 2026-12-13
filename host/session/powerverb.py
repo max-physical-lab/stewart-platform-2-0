@@ -109,17 +109,17 @@ def _motor_on_refused(s) -> str | None:
 
 def motor(live, msg: dict) -> dict:
     """`power motor on|off|ask` (host/machine/mpwr.py): one MPWR to the G474 -> the state it answers (mpwr.state); a refusal (the G474's words) is a ValueError. OFF is
-    always taken and logged with who (the lease holder), then the platform holds (as every verb but Enable does); ON is refused here while a mode
+    preceded by the last-pose write (Keeper.flush), is always taken and logged with who (the lease holder), then the platform holds (as every verb but Enable does); ON is refused here while a mode
     runs or a drive is on, and by the G474 within its off-dwell."""
     state = msg.get("state")
     if state not in mpwr.STATES:
         raise ValueError(f"power motor: {state!r}: one of {mpwr.STATES}")
     s = live.session
+    if state == "off" and s.keeper is not None:  # (the reads end with the supply; outside the tick's lock: it waits and fsyncs, #907)
+        s.keeper.flush()
     with s.runner.lock:
         if state == "on" and (why := _motor_on_refused(s)) is not None:
             raise ValueError(f"power motor on: {why}")
-        if state == "off" and s.keeper is not None:
-            s.keeper.write_now()  # the reference the drives stand at, written before the supply goes (#907: a sag after a release is not yet in the file)
         said = mpwr.state(s.machine.motor_power(mpwr.LEVEL[state]))
     if state == "off":
         jsonlog.event(_LOG, logging.WARNING, "motor_power_off", f"motor power off: who={live.lease.holder}")

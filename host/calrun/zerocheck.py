@@ -280,6 +280,14 @@ def mark_unsafe(store: CalStore, e, why: str) -> dict:
     return store.update(ACTOR, f"zeros unsafe: {why}", fn, origin=origin_of("slipguard"))
 
 
+def owe(s, why: str) -> None:
+    """Every leg's whole turn to be proven again before Enable (a turn the plate IMU picked with no camera, #907): the machine refuses at once,
+    then the file's marker, so a restart refuses too."""
+    with s.runner.lock:
+        s.machine.zeros_unverified = why
+    adopt_rev(s, mark_unsafe(calreads.store(s), (), why))
+
+
 def _mark(store: CalStore, z: dict, e, accurate: bool, by: str = "camera") -> dict:
     """The marker `z` (as `run` read it before its still) marked safe (and accurate). Compare-and-set: a marker changed since (a re-zero, or
     the slip guard marking it unsafe while the still was taken) is a Conflict, and nothing is written."""

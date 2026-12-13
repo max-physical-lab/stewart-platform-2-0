@@ -2,7 +2,9 @@
 
     check()     at open and before every Enable: the G474's angles against the file, in the calibration's frame. A leg that is a whole
                 turn away (flipped), or between two turns (ambiguous), or no file (or another frame): Enable is held until a rezero.
-    housekeep() on the housekeeping thread, never the control tick: the periodic writes (paced, <= 0.5 Hz) and the write at a clean stop.
+    housekeep() on the housekeeping thread, never the control tick: the periodic writes (paced, <= 0.5 Hz), the write at a clean stop, and one when
+                the reads of drives that are not on have come to rest elsewhere (a release sags after the stop's write, #907).
+    flush()     before `power motor off` (the reads end with the supply): waits for drives that are not on to come to rest, then writes.
                 A write follows the live reads while no relabel came since the last sample (the link's `jumps`: each leg's read is judged
                 against its own last one, by their G474 stamps: a step the crank cannot make in that time), so a crank that moves, however
                 fast, keeps its reference current, across lost STATUS too; the file is judged against the reads only before the first sample.
@@ -31,10 +33,9 @@ from ..link.linkio import LinkError
 from ..link.wiremsg import Status
 
 HOUSEKEEP = 0.1  # s (wall) between housekeeping passes; the file itself is written at most every continuity.MIN_PERIOD_S
-SETTLE_RAD = math.radians(0.05)  # rad: a pass that moves a crank less than this is at rest (the sag after a release ends here, #907)
-SETTLE_S = 0.3  # s at rest before the reads are written, when they differ from the file's pose by MIN_STEP
-SETTLE_WATCH_S = 5.0  # s after a stop the watch ends: a crank that keeps moving that long is the periodic path's to write
 NO_REFERENCE = "turn_doubt: no last_q — confirm landing"
+SETTLE_S = 0.5  # s of STATUS time the reads must hold still, in one state, to be at rest
+FLUSH_WAIT_S = 3.0  # s (wall) `flush` waits at most for that: the supply's cut is never held longer
 
 
 class Clock(Protocol):
@@ -87,8 +88,10 @@ class Pacer:
     def due(self, now: float, q: Sequence[float], force: bool = False) -> bool:
         if force:
             return True
-        if now - self.t < c.MIN_PERIOD_S:
-            return False
+        return now - self.t >= c.MIN_PERIOD_S and self.moved(q)
+
+    def moved(self, q: Sequence[float]) -> bool:
+        """Some leg is >= MIN_STEP from the last written (or nothing was written yet)."""
         return self.q is None or max(abs(a - b) for a, b in zip(q, self.q, strict=True)) >= c.MIN_STEP
 
     def wrote(self, now: float, q: Sequence[float]) -> None:
@@ -114,11 +117,9 @@ class Keeper:
         self.paused = False  # the session waits for a leg's whole turn: no pass writes, the reference stays the pose before (realreprobe.await_turns)
         self._prev: str | None = None  # the machine's state at the last pass (a stop is a transition out of `on`)
         self._owed = False  # a clean stop's write is due and not yet made
+        self._still: tuple[str, tuple[float, ...], float] | None = None  # (state, reads, STATUS time) the reads have held still since
         self._trail: tuple[float, ...] | None = None  # the last sample that did not jump a turn; None until a pass has judged the file
         self._jumps = 0  # the link's relabel count at that sample (host/link/linkcore.py `jumps`)
-        self._watch_t: float | None = None  # when the settle watch began (a stop, #907); None: not watching
-        self._watch_q: tuple[float, ...] | None = None  # the reads at the watch's last pass
-        self._rest_t: float | None = None  # when the reads last stood still within the watch; None while they move
         self._lk = threading.Lock()  # the in-memory state and check (Enable): never held across a durable write (its fsync can take hundreds of ms)
         self._wlk = threading.Lock()  # every write of the reference (a pass, a seed), one at a time: a seed never lands between a pass's sample and its write
         self._stop = threading.Event()
@@ -173,16 +174,50 @@ class Keeper:
         self._note("hold", why=msg)
 
     # ---- the writes ----
-    def housekeep(self) -> None:
-        """One pass: the sample and the decision under `_lk`, then the write (if any) outside it, so Enable's check never waits for the fsync."""
+    def housekeep(self, flush: bool = False) -> None:
+        """One pass: the sample and the decision under `_lk`, then the write (if any) outside it, so Enable's check never waits for the fsync.
+        `flush`: write now if a write is allowed at all, moved or not."""
         with self._wlk:
             with self._lk:
-                plan = self._sample()
+                plan = self._sample(flush)
             if plan is not None:
                 self._write(*plan)
 
-    def _sample(self) -> tuple[list[float], float, bool, c.Frame] | None:
-        """The reads and the frame they are counted in, sampled together, and the write they allow: (q, now, force, frame), or None."""
+    def flush(self) -> None:
+        """Before the motor supply is cut: the reads end with it, so where the drives have sagged to goes to disk now. Drives that are not on get
+        at most FLUSH_WAIT_S to come to rest first; on ones are held where they are. Never raises: the cut goes on whatever became of the write."""
+        end = time.monotonic() + FLUSH_WAIT_S
+        try:
+            while time.monotonic() < end:
+                m = self.machine
+                st = m.status()
+                if st.state == "on" or m.qok != wire.QOK_ALL:
+                    break
+                with self._lk:
+                    if self._settled(st.state, _legs(st.q), m.rx):
+                        break
+                time.sleep(HOUSEKEEP)
+            self.housekeep(flush=True)
+        except Exception as e:  # noqa: BLE001 (the supply is cut whatever became of the write)
+            self._note("flush_failed", why=repr(e))
+
+    def _settled(self, state: str, q: Sequence[float], rx: float) -> bool:
+        """The reads have held within MIN_STEP for SETTLE_S of STATUS time in this state. A change of state starts over: a just released
+        crank is still for a moment before it sags."""
+        s = self._still
+        if s is None or s[0] != state or max(abs(a - b) for a, b in zip(q, s[1], strict=True)) >= c.MIN_STEP:
+            self._still = (state, tuple(q), rx)
+            return False
+        return rx - s[2] >= SETTLE_S
+
+    def _unpaced(self, state: str, q: Sequence[float], rx: float, flush: bool) -> str | None:
+        """Why this pass's write does not wait for the pacer ('flush', 'stop', 'rest'), or None."""
+        rest = self._settled(state, q, rx) and state != "on" and self.pacer.moved(q)  # (every pass keeps the rest's clock, so it is asked first)
+        return "flush" if flush else "stop" if self._owed else "rest" if rest else None
+
+    def _sample(self, flush: bool = False) -> tuple[list[float], float, str | None, c.Frame] | None:
+        """The reads and the frame they are counted in, sampled together, and the write they allow: (q, now, why, frame), or None.
+        `why` names a write the pacing does not hold back ('stop', 'rest', 'flush'); None: a periodic one."""
         if self.paused:
             return None
         m = self.machine
@@ -192,59 +227,22 @@ class Keeper:
             return None
         if self._prev == "on" and st.state in ("stopped", "off"):
             self._owed = True  # (the stop's write is owed until one is made: a pass with qok not ALL does not forfeit it)
-            self._watch_t, self._watch_q, self._rest_t = self.clock.now(), None, None  # (the sag after it is watched, #907)
         self._prev = st.state
         q, qok, now, frame = _legs(st.q), m.qok, self.clock.now(), self.frame()
         if qok != wire.QOK_ALL or not all(math.isfinite(x) for x in q):
             return None  # (never a write over a leg whose angle is unknown: may_write would refuse it too)
-        if self._settled(q, now):
-            self._owed = True  # the reads came to rest after the stop, away from the file's pose: that pose is written (#907)
-        force = self._owed
+        why = self._unpaced(st.state, q, m.rx, flush)
         jumps: int = m.jumps  # (after the sample: a relabel between the two is counted against it, never missed)
         ok = self._continuous(q, frame, jumps)
         if ok:
             self._trail, self._jumps = tuple(q), jumps
         if self.pacer.failed_last and now - self.pacer.t < c.MIN_PERIOD_S:
             return None  # (a failed write is not retried faster than the period, a stop's included)
-        if not (force or self.pacer.due(now, q)):
+        if not (why or self.pacer.due(now, q)):
             return None
         if c.may_write(linked=m.lost is None, state=st.state, qok=qok, q=q, age_s=now - m.rx, reference_ok=ok):
-            return (q, now, force, frame)
+            return (q, now, why, frame)
         return None
-
-    def _settled(self, q: Sequence[float], now: float) -> bool:
-        """True when, within the watch after a stop, the reads have stood still for SETTLE_S and differ from the file's pose by MIN_STEP. The
-        watch is judged pass by pass and ends after SETTLE_WATCH_S; a still that differs from nothing written is not asked for again."""
-        if self._watch_t is None:
-            return False
-        if now - self._watch_t > SETTLE_WATCH_S:
-            self._watch_t = None
-            return False
-        moved = self._watch_q is None or max(abs(a - b) for a, b in zip(q, self._watch_q, strict=True)) >= SETTLE_RAD
-        self._watch_q = tuple(q)
-        if moved:
-            self._rest_t = None
-            return False
-        if self._rest_t is None:
-            self._rest_t = now
-            return False
-        if now - self._rest_t < SETTLE_S:
-            return False
-        self._rest_t = None  # (the next rest is timed from its own start)
-        return self.pacer.q is None or max(abs(a - b) for a, b in zip(q, self.pacer.q, strict=True)) >= c.MIN_STEP
-
-    def write_now(self) -> bool:
-        """The reads written now, as they are, before the motor supply is cut (`power motor off`, #907): the periodic period is not waited for,
-        so the file holds the pose the drives stand at, not the last periodic write. False: no write (the reads are not good enough to
-        write, as `may_write` says; the cut goes on regardless)."""
-        with self._wlk:
-            with self._lk:
-                self._owed = True
-                plan = self._sample()
-            if plan is None:
-                return False
-            self._write(*plan)
-            return True
 
     def _continuous(self, q: Sequence[float], frame: c.Frame, jumps: int) -> bool:
         """The reference may follow q: no hold pending, and no relabel since the last sample (before the first one, q as the file)."""
@@ -254,7 +252,7 @@ class Keeper:
             return c.reference_ok(c.read_last_pose(self.path, frame), q, TURN, hold_pending=False)
         return jumps == self._jumps
 
-    def _write(self, q: Sequence[float], now: float, force: bool, frame: c.Frame) -> None:
+    def _write(self, q: Sequence[float], now: float, why: str | None, frame: c.Frame) -> None:
         """The durable write, called under `_wlk` and not `_lk`: `seq` is read and written only under `_wlk`, the state under `_lk`."""
         seq = self.seq + 1
         try:
@@ -268,8 +266,8 @@ class Keeper:
             self.seq = seq
             self.pacer.wrote(now, q)
             self._owed = False
-        if force:
-            self._note("write", seq=seq, why="forced")  # (a stop, a settle after one, or a write_now before a motor cut)
+        if why:
+            self._note("write", seq=seq, why=why)
 
     def seed(self, calib: Calib, rev: int | None, legs: Sequence[float] | None = None) -> None:
         """A rezero commit: the reference becomes the G474's angles (its turns are `calib`'s, the commit's). `legs`: the angles a simulated

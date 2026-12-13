@@ -4,8 +4,10 @@ The decision is host/safety/turnres.py's (pure); this module gathers its inputs 
     camera_crank(s)   the camera's crank for every leg, in the G474 frame: the plate's pose (the fresh, trusted one: host/sense/campose.py) through
                       the host's own IK (host/session/host.py `ik`), minus the calibration's zero error (the frame the reads are in).
     decide(...)       one Pick per ambiguous leg whose retry is due: the reference (the q_ref the host last named, else the last-pose file),
-                      the G474's Δ (its HEALTH tail: named_legs), the camera's crank.
-    send(...)         CONFIG with the accepted q_refs (drives off: the G474 takes it only then), recording each attempt.
+                      the G474's Δ (its HEALTH tail: named_legs), the camera's crank; with no fresh camera pose, the plate IMU's choice of every
+                      ambiguous leg's turn at once (_by_gravity).
+    send(...)         CONFIG with the accepted q_refs (drives off: the G474 takes it only then), recording each attempt. A turn the IMU chose
+                      first owes the zero check (host/calrun/zerocheck.py owe): its probes prove every leg before Enable.
     settle(...)       after the reads: a leg that was silent in this wait (or relabelled) and reads again is checked against the camera's whole turn
                       (the G474's structured angle, not its text; a relabelled leg against the angle it was given). A disagreement is refused and
                       said: a silent G474 can take a wrong whole turn without naming it (k turns of displacement with a residue inside the window
@@ -29,6 +31,7 @@ import math
 import numpy as np
 
 from host import jsonlog
+from host.base.refused import Refused
 from host.link.calmodel import TURN
 from host.link.linkio import LinkError
 from host.safety import continuity as c
@@ -66,6 +69,7 @@ class Turns:
         self.applied: dict[int, float] = {}
         self.expect: dict[int, float] = {}
         self.verified: set[int] = set()
+        self.by_imu: set[int] = set()  # the legs whose turn the plate IMU chose (no camera, #907)
         self.refused: dict[int, str] = {}  # a leg not relabelled: the pick's reason (pruned once the leg is not silent)
         self.bad: dict[int, str] = {}  # a relabelled leg whose angle disagrees with its camera: kept until the session ends
         self.said: tuple[str, ...] = ()
@@ -76,6 +80,7 @@ class Turns:
         self.slipped: dict[int, str] = {}  # a leg relabelled off the camera (turnres.Pick.slip): unconfirmed once it reads, until a re-zero
         self.rezeroing = False  # a camera re-zero is under way (host/camera/visionzero.py): a disagreeing leg may be relabelled (turnres.pick)
         self.rested: np.ndarray | None = None  # the reads the plate IMU last judged (vouch_at_rest: one gravity window per pose)
+        self.judged: tuple | None = None  # (legs, reads, the IMU's choice or why none): one gravity window per pose (_by_gravity)
 
     def confirm(self, legs) -> list[int]:
         """A re-zero of what these legs read (a landing zero at home: host/calrun/calwrites.py platform_zero, at its publish; a camera re-zero:
@@ -108,7 +113,7 @@ def states(turns: Turns, st, named: dict[int, float]) -> dict[int, tuple[Leg, st
             if leg in turns.bad:
                 out[leg] = (Leg.REFUSED, turns.bad[leg])
             elif leg in turns.verified:
-                out[leg] = (Leg.RESOLVED, "verified against the camera")
+                out[leg] = (Leg.RESOLVED, "reads the turn the plate IMU chose" if leg in turns.by_imu else "verified against the camera")
             elif leg in turns.unconfirmed:
                 out[leg] = (Leg.UNCONFIRMED, turns.unconfirmed[leg])
             else:
@@ -174,50 +179,53 @@ def basis(s, turns: Turns, leg: int) -> float | None:
 
 
 def decide(s, turns: Turns, delta: dict[int, float], legs: list[int], now: float) -> list[Pick]:
-    """One Pick per leg of `legs` (the ambiguous ones the fault text names) whose retry is due. A named leg with a fresh camera angle is
-    turnres's; a named leg without one (and no camera re-zero under way) is the plate IMU's (imu_picks, #907). No writes."""
+    """One Pick per leg of `legs` (the ambiguous ones the fault text names) whose retry is due. No writes."""
     cam = camera_crank(s)
-    out, by_imu = [], []
-    for leg in legs:
-        if now - turns.attempts.get(leg, -math.inf) < turnres.RETRY_S:
-            continue
-        crank = None if cam is None or not math.isfinite(cam[leg]) else float(cam[leg])
-        if crank is None and delta.get(leg) is not None and not turns.rezeroing:
-            by_imu.append(leg)
-        else:
-            out.append(turnres.pick(leg, basis(s, turns, leg), delta.get(leg), crank, turns.rezeroing))
-    if by_imu:
-        out += imu_picks(s, by_imu)
-    return out
-
-
-def imu_picks(s, legs: list[int]) -> list[Pick]:
-    """The whole turns of `legs` (named ambiguous, no fresh camera pose) that the plate IMU's gravity alone fits: imuturn.choose, with its gates
-    (OK_DEG for the best, APART_DEG for every other choice), refused unless the answer is unique (#907). The read is one gravity window at rest
-    (slipwatch.gravity_window: a crank that moved in it gives none). q_ref is the G474's read plus the chosen whole turns. The zero's IMU check
-    before Enable is not changed here: the keeper's continuity check still judges the legs after the CONFIG."""
-    from host.base.refused import Refused  # lazy: the calibration's imports
-    from host.calrun import imuturn, slipwatch  # lazy: defers numba and scipy
-
-    win = slipwatch.gravity_window(s, s.machine.status())
-    if isinstance(win, str):
-        return [Pick(leg, None, f"leg {leg}: no plate IMU window at rest ({win}): no whole turn chosen") for leg in legs]
-    cal, q1, f = win
-    try:
-        q_cal, table = imuturn.choose(s.host.ik, q1, legs, cal, f)
-    except Refused as e:
-        return [Pick(leg, None, f"leg {leg}: {e}") for leg in legs]
-    read = q1 - s.calib.zero_error  # (the G474 frame: the calibrated reads less the zero error)
+    due = [leg for leg in legs if now - turns.attempts.get(leg, -math.inf) >= turnres.RETRY_S]
+    if cam is None and due:
+        got = _by_gravity(s, turns, delta, legs)
+        return [turnres.pick_gravity(leg, got if isinstance(got, str) else got[leg]) for leg in due]
     out = []
-    for leg in legs:
-        k = round((q_cal[leg] - q1[leg]) / TURN)
-        q_ref = float(read[leg]) + k * TURN
-        if abs(q_ref) > turnres.QREF_MAX:
-            out.append(Pick(leg, None, f"leg {leg}: IMU whole turn {k:+d} puts the crank beyond what a CONFIG can name"))
-            continue
-        nxt = table[1][0] if len(table) > 1 else math.inf
-        out.append(Pick(leg, q_ref, f"leg {leg}: whole turn {k:+d} by the plate IMU alone (best {table[0][0]:.2f}°, next {nxt:.2f}°)"))
+    for leg in due:
+        crank = None if cam is None or not math.isfinite(cam[leg]) else float(cam[leg])
+        out.append(turnres.pick(leg, basis(s, turns, leg), delta.get(leg), crank, turns.rezeroing))
     return out
+
+
+def _by_gravity(s, turns: Turns, delta: dict[int, float], legs: list[int]) -> dict[int, float] | str:
+    """{leg: its G474-frame q_ref} for every leg of `legs` (the ambiguous ones) by the plate IMU's gravity alone, or why there is none: every other
+    leg reads, each of `legs` has its residue (reference + Δ), and one choice of whole turns fits alone (imuturn.choose). One gravity window per
+    pose: the same reads get the same answer without asking the IMU again."""
+    reads = np.asarray(s.machine.status().q, float)
+    if silent := [i for i in range(len(reads)) if i not in legs and not math.isfinite(reads[i])]:
+        return f"legs {silent} give no read yet (the pose needs them)"
+    q = reads.copy()
+    for leg in legs:
+        ref = basis(s, turns, leg)
+        if ref is None:
+            return f"leg {leg} has no reference angle (no last pose, no CONFIG q_ref sent)"
+        q[leg] = ref + delta[leg]
+    if turns.judged is not None:
+        was_legs, was, said = turns.judged
+        if was_legs == tuple(legs) and np.abs(q - was).max() < SAME_POSE_RAD:
+            return said
+    from host.calrun import imuturn, slipwatch  # lazy: defers scipy
+
+    try:
+        held = slipwatch.gravity_window(s, s.machine.status())
+    except ValueError as e:  # (too few IMU samples, or the ESP's refusal: Refused is one; the next look asks again)
+        return str(e)
+    if isinstance(held, str):  # (the IMU's stream is someone else's, or a crank moved: the next look asks again)
+        return f"no gravity window ({held})"
+    cal, _, f = held
+    zero = s.calib.zero_error
+    try:
+        out, _ = imuturn.choose(s.host.ik, q + zero, list(legs), cal, f)
+        said = {leg: float(out[leg] - zero[leg]) for leg in legs}
+    except Refused as e:
+        said = str(e)
+    turns.judged = (tuple(legs), q, said)
+    return said
 
 
 def _gave(turns: Turns, took: list[tuple[int, float]], slips: dict[int, str]) -> None:
@@ -238,11 +246,31 @@ def _say_refused(turns: Turns, picks: list[Pick], refused: dict[int, str]) -> No
             turns.refused.pop(p.leg, None)
 
 
+def _owe_imu(s, turns: Turns, picks: list[Pick], took: list[tuple[int, float]]) -> tuple[list[tuple[int, float]], dict[int, str]]:
+    """A turn the plate IMU chose owes the zero check before the G474 gets it, so no Enable can come between (host/calrun/zerocheck.py owe).
+    Returns (the q_refs that may go, the refusals): the IMU's legs are refused when the check could not be recorded (a restart would forget it)."""
+    imu = sorted(p.leg for p in picks if p.by == "imu" and p.q_ref is not None)
+    if not imu:
+        return took, {}
+    from host.calrun import zerocheck  # lazy: the calibration store
+
+    try:
+        zerocheck.owe(s, f"legs {imu}: whole turns chosen by the plate IMU with no camera: the zero check proves every leg before Enable")
+    except Exception as e:  # noqa: BLE001 (any failure to record it: the turn is not given)
+        why = {leg: f"leg {leg}: the zero check could not be recorded ({e}): the IMU's turn is not given" for leg in imu}
+        return [(leg, q) for leg, q in took if leg not in why], why
+    turns.by_imu |= set(imu)
+    s.log.add("turns_by_imu", legs=imu, q_ref=[round(math.degrees(q), 3) for leg, q in took if leg in imu])
+    return took, {}
+
+
 def send(s, turns: Turns, picks: list[Pick], now: float) -> list[int]:
     """CONFIG with the accepted picks' q_refs (drives off; the caller ensures it). A refused CONFIG is said and paced like any attempt. Returns the
     legs the G474 took the reference for: the caller reboots those."""
     refused: dict[int, str] = {p.leg: p.why for p in picks if p.q_ref is None}
     took: list[tuple[int, float]] = [(p.leg, p.q_ref) for p in picks if p.q_ref is not None]
+    took, unowed = _owe_imu(s, turns, picks, took)
+    refused.update(unowed)
     if took:
         try:
             s.machine.config_ref(dict(took))
@@ -298,15 +326,15 @@ SAME_POSE_RAD = math.radians(0.1)  # crank: reads within this of the ones the IM
 
 def vouch_at_rest(s, turns: Turns, st) -> None:
     """Confirms the unconfirmed legs on two witnesses that need no camera and no person (a plate with no board on it never gets a camera pose):
-    the reads continue the keeper's last pose (every crank's residue within a quarter turn of it) and the plate IMU's gravity fits them (within
+    the reads continue the keeper's last pose (every crank not already given a turn here, within a quarter turn of it) and the plate IMU's gravity fits them (within
     slipsolve.CLEAN_DEG; one leg a whole turn off leans the plate ≥ 7.7°). What neither sees: several legs moved by whole turns while unpowered,
     ending with the tilt and the residues as they were. Either witness silent: nothing changes, the legs stay unconfirmed."""
     reads = np.asarray(st.q, float)
     if s.keeper is None or not np.isfinite(reads).all() or (turns.rested is not None and np.abs(reads - turns.rested).max() < SAME_POSE_RAD):
         return
     last = c.read_last_pose(s.keeper.path, s.keeper.frame())
-    if last is None or any(v.holds for v in c.classify(last.q, st.q, TURN)):
-        return
+    if last is None or any(v.holds for i, v in enumerate(c.classify(last.q, st.q, TURN)) if i not in turns.verified):
+        return  # (a leg already given its turn differs from the last pose by design; the IMU's tilt below is over every read, it included)
     from host.calrun import slipsolve, slipwatch  # lazy: defers scipy
 
     tilt = slipwatch.rest_tilt(s)

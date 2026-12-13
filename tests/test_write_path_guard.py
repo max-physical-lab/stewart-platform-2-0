@@ -105,6 +105,10 @@ EXEMPT = {
         "mark_unsafe",
     ): "the slip guard marks the zeros unsafe (#374): only the zeros marker (safe and checked false) is written, no zero angle or current, and no leg moves; it makes Enable refuse, so a Stop has nothing to void",
     (
+        "host/calrun/zerocheck.py",
+        "owe",
+    ): "a whole turn the plate IMU chose with no camera (#907): Enable is refused at once, then mark_unsafe; no zero angle or current is written and no leg moves, so a Stop has nothing to void",
+    (
         "host/calrun/boardcal.py",
         "write_lens",
     ): "the lens fit's section, written by the fit job's child process (caljobs): a Stop kills the job (caljobs.stop, from the Stop run), and no zero or current is written",
@@ -172,7 +176,8 @@ PROVEN = {
     (
         "host/calrun/zerocheck.py",
         "mark_unsafe",
-    ): "publish",  # its one caller (SlipGuard.consume) sets the session's refusal under its lock, then writes the marker
+    ): "publish",  # its callers (SlipGuard.consume, owe) set the session's refusal under a lock, then write the marker
+    ("host/calrun/zerocheck.py", "owe"): "delegates",  # its one write is mark_unsafe (above)
     ("host/calrun/calwrites.py", "fold_zero_apply"): "delegates",
     ("host/calrun/caltrim.py", "update_with_retry"): "publish",
     (
