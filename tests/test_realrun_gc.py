@@ -6,11 +6,13 @@ moves a later session's objects there."""
 from __future__ import annotations
 
 import gc
+from dataclasses import replace
 from typing import Any, cast
 
 import pytest
 
 from host.base import heap
+from tests.test_jump_guard_stale_status import _runner
 from tests.test_real_jump_guard import Machine, runner
 
 
@@ -48,3 +50,34 @@ def test_settle_freezes_once_and_only_where_the_server_enabled_it():
     # (not ==: a frozen object still dies by refcount, and threads left by earlier tests in the batch free a few, #478;
     # a second freeze would add the session's 1000 lists and more)
     assert gc.get_freeze_count() <= frozen and len(session) == 1000
+
+
+@pytest.mark.usefixtures("fresh_heap")
+def test_no_full_collection_runs_by_itself_while_the_drives_follow():
+    """A full collection of a session's objects takes 150–200 ms on a loaded felix, against the G474's 250 ms (REAL 12-13, two faults)."""
+    was = gc.get_threshold()
+    heap.enable()
+    r, m, _ = _runner()
+    try:
+        r.tick(0.0)  # the drives follow
+        assert gc.get_threshold() == (was[0], was[1], heap.NEVER)
+        full = gc.get_stats()[2]["collections"]
+        keep: list = []
+        for i in range(600_000):  # long-lived containers: many times what would start a full collection
+            keep.append([i])
+        assert gc.get_stats()[2]["collections"] == full
+        m.st = replace(m.st, state="fault", fault="link lost")  # the host's own stale read while the G474 still plays: still held
+        r.tick(0.19)
+        assert gc.get_threshold()[2] == heap.NEVER
+        m.st, m.g474 = replace(m.st, state="stopped"), "stopped"
+        r.tick(0.2)
+        assert gc.get_threshold() == was
+    finally:
+        gc.set_threshold(*was)
+
+
+@pytest.mark.usefixtures("fresh_heap")
+def test_a_library_user_keeps_the_collector_as_it_is():
+    was = gc.get_threshold()
+    heap.powered(True)
+    assert gc.get_threshold() == was

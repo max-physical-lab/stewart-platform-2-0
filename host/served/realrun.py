@@ -25,6 +25,7 @@ from typing import TYPE_CHECKING, Protocol, runtime_checkable
 from host import jsonlog
 import numpy as np
 
+from host.base import heap
 from host.base.stallwatch import StallWatch
 from host.base.threadguard import guarded
 from host.machine.machine import ServedMachine
@@ -178,6 +179,7 @@ class RealRunner:
         self.stalls.stop()
         if self.thread is not None:
             self.thread.join(2.0)
+        heap.powered(False)
 
     def _stalled(self, **fields) -> None:
         if self.log is not None:
@@ -245,6 +247,7 @@ class RealRunner:
         except LinkError:
             self.skipped += 1
             return
+        heap.powered(self._said(st) in ("enabling", "on"))
         if (sensor := self.sensor) is not None:
             self._look(sensor)
         q = self.host.tick(t, st)
@@ -273,20 +276,24 @@ class RealRunner:
                 self.accel.push(t, q)  # raises past the cap: a trip (`_trip`: the drives told to stop), not a smoothed angle
             finally:
                 self.note_step(t, q)
-        elif (m := self.machine.msg) is None or m.status.state != "on":  # the G474 says its drives do not follow: the next Enable starts over
+        elif self._said(st) != "on":  # the G474 says its drives do not follow: the next Enable starts over
             self._sent = None  # (a host-side stale status, its own stall past LINK_TIMEOUT, reads `fault` while the G474 still plays: kept,
             self.accel.reset()  # 12-05 c1205g; a real loss writes `stop` (host/link/linksup.py _lose), so a STATUS says so before any Enable)
         self.machine.send(q, t)
         if self.sent_log is not None:
             self.sent_log.append((t, np.array(q, float)))
 
+    def _said(self, st) -> str:
+        """The drives' state in the G474's own latest word, not `st`'s: a stale or lost link reads `fault` there while they may still follow."""
+        m = self.machine.msg
+        return st.state if m is None else m.status.state
+
     def _halting(self, st) -> bool:
         """A trip's stop on its way: nothing is sent while the G474 itself still says `on` (it plays out FW_HOLD and holds; a stop it did not
-        hear: its 250 ms silence faults it). Its own word, not `st`: a stale or lost link reads `fault` there while the drives may still follow."""
+        hear: its 250 ms silence faults it)."""
         if not self._halt:
             return False
-        m = self.machine.msg
-        if (st.state if m is None else m.status.state) == "on":
+        if self._said(st) == "on":
             return True
         self._halt = False
         return False

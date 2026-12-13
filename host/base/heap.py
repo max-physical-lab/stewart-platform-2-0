@@ -9,12 +9,17 @@ open of a REAL hub with motor power off kept ~50 MB until felix ran out of memor
 So the heap is frozen once, warm (`warm` imports and builds what every session shares: the plant's and the guard's modules, the motion
 space's collider), and before any machine session is opened: what is frozen is the process's, and every session stays the
 collector's. It runs at the hub's build (host/served/realbuild.py), before its first session, present or absent. It is the
-server's policy (host/server.py `enable()`): a library user (tests, scripts) keeps the collector as it is, and settle() is a no-op there."""
+server's policy (host/server.py `enable()`): a library user (tests, scripts) keeps the collector as it is, and settle() is a no-op there.
+
+While the drives follow (`powered`), no full collection runs on its own: a session's objects make one take 150–200 ms on a loaded felix, and the
+G474 faults after 250 ms without a TARGET (REAL 12-13, twice). The young generations go on; the full one runs once the drives stop."""
 
 from __future__ import annotations
 
 import gc
 import threading
+
+NEVER = 1 << 30  # a generation-2 threshold no process reaches: no automatic full collection
 
 
 class Heap:
@@ -24,6 +29,19 @@ class Heap:
         self.lock = threading.Lock()
         self.enabled = False
         self.settled = False
+        self.held: tuple[int, int, int] | None = None  # the collector's thresholds as they were, while the drives follow
+
+    def powered(self, on: bool) -> None:
+        """The drives follow (`on`) or do not: the full collection is held off while they do. Called every tick: a change only acts."""
+        if on == (self.held is not None) or not self.enabled:
+            return
+        with self.lock:
+            if on and self.held is None:
+                self.held = gc.get_threshold()
+                gc.set_threshold(self.held[0], self.held[1], NEVER)
+            elif not on and self.held is not None:
+                gc.set_threshold(*self.held)
+                self.held = None
 
     def settle(self, warm=None) -> bool:
         with self.lock:
@@ -49,6 +67,10 @@ def settle(warm=None) -> bool:
     """Once per process, with no session alive: `warm()` (what every session shares, built now), then the heap out of the collector.
     -> True when this call froze it (False: settled before, or not enabled in this process)."""
     return PROCESS.settle(warm)
+
+
+def powered(on: bool) -> None:
+    PROCESS.powered(on)
 
 
 def settled() -> bool:
