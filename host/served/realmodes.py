@@ -132,6 +132,7 @@ def start(live, page, msg: dict) -> None:
     s.require_on(settle=True)
     assert p.scale is not None  # (a ball mode has a stage, so a rung: plan)
     ctx = modectx.from_real(live, p.scale)  # (refused: ValueError, nothing started)
+    level_why = modectx.level_why()  # (every read of the calibration file is before the install: after it nothing may fail, #867)
     epoch = live.admitted_epoch()  # (a Stop after this command was admitted voids this trial: checked again under the lock, before anything is installed)
     # the way home is certified (seconds) in the certify worker, said in the frames as `certifying` (kind balance) and cancelled by a Stop;
     # the Watch exists before the worker is made, so a Stop from here on is seen
@@ -163,7 +164,7 @@ def start(live, page, msg: dict) -> None:
             except Exception:  # the Balance is installed: it never drives without its trial (its watchdog only holds a started one)
                 live.hold()
                 raise
-        s.log.add("mode", mode=p.request.mode, stage=p.stage, scale=p.scale, level=ctx.level[3:5].tolist(), level_why=modectx.level_why())
+        s.log.add("mode", mode=p.request.mode, stage=p.stage, scale=p.scale, level=ctx.level[3:5].tolist(), level_why=level_why)
         if p.request.at is not None:  # (as realtarget.target logs it: bench/ballrun.py reads the returns from these)
             s.log.add("target", x=p.request.at[0], y=p.request.at[1])
     finally:

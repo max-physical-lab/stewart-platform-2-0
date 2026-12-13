@@ -170,6 +170,35 @@ def test_a_balance_is_not_installed_when_the_drives_were_taken_in_only_after_the
     assert calls == [True, False] and s.host.mode is None
 
 
+def test_a_calibration_file_that_cannot_be_read_is_refused_before_the_balance_is_installed(monkeypatch):
+    """#867: the log line's level_why was read after the install: a file that broke in between made the command fail with the Balance driving."""
+    import host.session.modectx as modectx
+
+    live, worker = _balance_live(monkeypatch, [])
+    s = live.session
+
+    def broken():
+        raise ValueError("the calibration cannot be read")
+
+    monkeypatch.setattr(modectx, "level_why", broken)
+    live.start_trial = lambda *a, **k: pytest.fail("a trial must not start")
+    with pytest.raises(ValueError, match="cannot be read"):
+        realmodes.start(live, "page", {"type": "mode", "mode": "balance"})
+    assert s.host.mode is None and live.planning is None
+
+
+def test_the_balance_is_logged_with_the_level_why_read_before_it_was_installed(monkeypatch):
+    import host.session.modectx as modectx
+
+    live, worker = _balance_live(monkeypatch, [])
+    s = live.session
+    seen: list = []
+    s.log = SimpleNamespace(add=lambda *a, **k: seen.append((a, k)))
+    monkeypatch.setattr(modectx, "level_why", lambda: "no base level")
+    realmodes.start(live, "page", {"type": "mode", "mode": "balance"})
+    assert [k["level_why"] for a, k in seen if a[0] == "mode"] == ["no base level"]
+
+
 def test_within_one_call_the_percent_never_goes_back():
     w = certify.Watch({"kind": "move", "name": "move"}, cast(Any, FakeWorker({})))
     w.attach(cast(Any, _Call()))
