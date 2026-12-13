@@ -1317,7 +1317,7 @@
     "args": {
       "params?": "params"
     },
-    "summary": "let the ball go above the plate. No keys: within 40 mm of the center, 30 mm high, rolling inward at 120 mm/s. Or xy=X,Y (plate mm, default 0,0), height=H (mm from the plate's top to the ball's bottom, its centre is the ball's radius higher, 21.3 mm for the default golf ball; default 30), v=VX,VY (mm/s, default 0,0). roll=verified (alone): a random drop Balance is verified for. Nothing catches it unless balance runs; a ball that reaches the table is removed. There is one ball: a drop (or a throw) replaces the one on the plate",
+    "summary": "let the ball go above the plate. No keys: within 40 mm of the center, 30 mm high, rolling inward at 120 mm/s. Or xy=X,Y (plate mm, default 0,0), height=H (mm from the plate's top to the ball's bottom, its centre is the ball's radius higher, 21.3 mm for a golf ball; default 30), v=VX,VY (mm/s, default 0,0). roll=verified (alone): a random drop Balance is verified for. Nothing catches it unless balance runs; a ball that reaches the table is removed. There is one ball: a drop (or a throw) replaces the one on the plate",
     "open": true
   },
   {
