@@ -6,7 +6,7 @@ import numpy as np
 import pytest
 from numpy.typing import NDArray
 
-from control.balancer import Balancer, ControlSpec, gains
+from control.balancer import Balancer, ControlSpec, _at_rest, gains
 from core.angle import DEG
 from core.units import G_MM
 
@@ -63,3 +63,14 @@ def test_whatever_the_estimate_does_the_command_stays_within_its_bounds(tilt_max
         assert acc[regular].max() <= 2 * law.omega * law.w_cap * (1 + 1e-9)
         assert acc.max() <= 4 * law.omega * law.w_cap * (1 + 1e-9)
         assert acc.max() > law.omega * law.w_cap  # the walk gets near the bound: a test that can fail
+
+
+@pytest.mark.parametrize(
+    ("speed", "lean", "rest_lean", "off"),
+    [(0.0, 0.0, 120.0, 5.0), (0.0, 200.0, 120.0, 0.0), (40.0, 200.0, 120.0, 5.0), (0.0, 0.0, 0.0, 0.0)],
+    ids=["a free ball, level plate: chased", "held under a lean: left", "rolling: chased", "no lean asked: left"],
+)
+def test_the_rest_zone_takes_the_error_only_from_a_ball_friction_holds(speed: float, lean: float, rest_lean: float, off: float) -> None:
+    spec = ControlSpec(rest=8.0, rest_lean=rest_lean)
+    e = _at_rest(np.array([5.0, 0.0]), np.array([speed, 0.0]), np.array([0.0, lean]), spec)
+    assert np.hypot(*e) == pytest.approx(off)
