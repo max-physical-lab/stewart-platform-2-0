@@ -143,11 +143,6 @@ def server_cli(argv) -> tuple[int, str, MachineSpec, Opening]:
     return args.port, args.addr, spec, Opening(args.scale, args.log, args.ball, args.booted, args.camera or "none", args.stage_max, args.powered)
 
 
-def server_args(argv) -> tuple[int, str, MachineSpec]:
-    """(port, addr, spec) of `server_cli`."""
-    return server_cli(argv)[:3]
-
-
 def gate(spec: MachineSpec, path=None, rig: dict | None = None) -> Calib | None:
     """What the machine must have before it starts: the calibration for `real` (MachineRefused if it is absent, invalid, or made for another
     geometry than `rig`, rig JSON's; no stamp is a warning, in its `warnings`), IDENTITY for `emu`."""

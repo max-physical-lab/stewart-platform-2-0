@@ -76,12 +76,6 @@ def _ok_runs(runs: list[dict]) -> list[dict]:
     return ok
 
 
-def _slots(run: dict) -> int | None:
-    """The lane slots a run held (2 per GB, tools/lane.sh); None outside a lane."""
-    lane = run.get("lane")
-    return int(round(float(lane.split()[0]) * 2)) if lane else None
-
-
 @dataclass(frozen=True)
 class Est:
     median: float

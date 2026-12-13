@@ -18,7 +18,7 @@ BUDGET = {  # package directory -> unannotated function-level first-party import
     "host/served": 0,
     "host/session": 30,
     "host/tools": 2,
-    "ident": 2,
+    "ident": 1,
     "ident/geomstudy": 4,
     "space": 25,
 }

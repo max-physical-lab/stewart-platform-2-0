@@ -153,12 +153,6 @@ def fit(run, ratio: float, vdc: float = MACHINE_VDC, rpm: float = RPM_CAP, start
     return Fit(kp, kv, c_acc, c_brk, x[4 : 4 + n], x[4 + n :], {"kp": sd1[0], "kv": sd1[1], "c_acc": sd2[0], "td": sd2[1 : 1 + n], "gamma": sd2[1 + n :]}, rms)
 
 
-# What the joint fit allows each source for (log-sd, relative): the multisine's kp, kv_eff carry a model bias the tap does not
-# (the cascade copy leaves a little out: kp reads 5–10 % low), so they are the loose priors; the ceilings' J0 is good to a few
-# per cent (docs/bringup.md §3); the tap's waveform is matched to SD_WAVE of its own rms per read.
-SD_MULTISINE, SD_J0, SD_WAVE = 0.10, 0.06, 0.02
-
-
 def params(f: Fit, rig: dict, run) -> np.ndarray:
     """A fit as the parameter vector of indirect inference: [kp, kv (the plant's, at the fit's J0), J0 (kg·m²), td (s, the leg mean: host
     tick → shaft starts)]."""

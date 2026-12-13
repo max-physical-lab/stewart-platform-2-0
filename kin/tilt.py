@@ -1,6 +1,7 @@
-"""The plate tilted about a pivot: a plate normal's (roll, pitch), and the pose that turns the plate by them about a point
-c on its axis (mm, in the pose's frame) without moving c. The balancer's command (control/balancer.py) and the certified tilt
-cone (control/envelope.py, control/cone.py, space/oracle.py) are both this map."""
+"""The plate tilted about a pivot: the (roll, pitch) that lean it a given way, and the pose that turns the plate by them about a
+point c on its axis (mm, in the pose's frame) without moving c. The certified tilt cone (control/envelope.py, control/cone.py,
+space/oracle.py) is this map; the balancer's command is the same map from the ball's acceleration, compiled (control/ctlkernel.py
+tilt_pose)."""
 
 from __future__ import annotations
 
@@ -8,19 +9,11 @@ import math
 
 import numpy as np
 
-from core.angle import DEG
 from kin.crank import pose_rotation
 
 
-def normal_tilt(n) -> tuple[float, float]:
-    """(roll, pitch) deg of a plate whose unit normal's horizontal part is n = (sin pitch, −sin roll·cos pitch)."""
-    pitch = np.arcsin(n[0])
-    return float(np.arcsin(-n[1] / np.cos(pitch)) / DEG), float(pitch / DEG)
-
-
 def toward(theta: float, push: float) -> tuple[float, float]:
-    """(roll, pitch) deg whose plate normal leans θ deg toward azimuth `push` deg: normal_tilt's map in math.degrees rounding (not
-    / DEG), the rounding motion_space JSON's certified home.balance caps were computed with (1 ulp apart on 22 % of the grid)."""
+    """(roll, pitch) deg whose plate normal leans θ deg toward azimuth `push` deg, in math.degrees rounding (not / DEG): the rounding motion_space JSON's certified home.balance caps were computed with (1 ulp apart on 22 % of the grid)."""
     n = math.sin(math.radians(theta)) * np.array([math.cos(math.radians(push)), math.sin(math.radians(push))])
     pitch = math.asin(n[0])
     return math.degrees(math.asin(-n[1] / math.cos(pitch))), math.degrees(pitch)

@@ -82,10 +82,6 @@ class Solution:
     def sd_z(self) -> np.ndarray:
         return np.sqrt(np.diag(self.cov)[:6])
 
-    @property
-    def sd_level(self) -> np.ndarray:
-        return np.sqrt(np.diag(self.cov)[6:8])
-
 
 def _guesses(ik, stills) -> list:
     return [ik.forward(np.asarray(s.q, float), ZERO) for s in stills]
@@ -127,15 +123,6 @@ def solve(ik, cal: IMUCal, stills, sd_g=2e-3, prior_z: float = PRIOR_Z, prior_le
     J = central_jacobian(model, theta, H) * w[:, None]
     cov = np.linalg.inv(J.T @ J + P0)
     return Solution(theta[:6].copy(), theta[6:8].copy(), cov, y - model(theta), used, guesses)
-
-
-def pose_sd(ik, sol: Solution, sp) -> np.ndarray:
-    """1σ of the plate's pose (mm, deg) at setpoint `sp` that the solution's covariance leaves: the host's FK(IK(sp) + z) with z's
-    covariance pushed through its Jacobian (host/cal/homing.py `residual_pose`, here on the same CrankIK)."""
-    q = ik.solve(np.asarray(sp, float), ZERO)
-    f = lambda zz: ik.forward(q + zz, np.asarray(sp, float))
-    J = central_jacobian(f, sol.z, H)
-    return np.sqrt(np.diag(J @ sol.cov[:6, :6] @ J.T))
 
 
 def _unpack(p) -> tuple[IMUCal, np.ndarray]:

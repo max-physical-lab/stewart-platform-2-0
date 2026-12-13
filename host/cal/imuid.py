@@ -38,7 +38,6 @@ GATE_TURN_SD_DEG = 0.5  # deg: a turn the data pins to better than this (the pri
 GATE_RUN_SCATTER_DEG = 1.0  # deg: the runs' own mounts agree to this (the largest turn's sd over runs)
 GATE_PREDICT_MG = 8.0  # mg: a run's stills predicted from the others' fit to this rms (≈ 0.46°; the in-sample rms of the real records: 1.1–2.6 mg)
 GATE_LEAN_DEG = float(np.degrees(D.ROT_TOL))  # deg: a board further from the CAD's than its prior says is a different board or a wrong frame
-G_DEG = float(np.degrees(1.0))  # 1 g of a horizontal axis is this many degrees (small angles: 1 mg = 0.0573°)
 AXES = ("x", "y", "z")
 
 

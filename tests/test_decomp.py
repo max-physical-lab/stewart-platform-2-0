@@ -4,7 +4,7 @@ points with a margin: the contact proxy never lies inside the part it guards (th
 import numpy as np
 from scipy.spatial import ConvexHull
 
-from twin.decomp import MAX_PIECES, convex_pieces
+from twin.decomp import MAX_PIECES, convex_pieces_many
 from twin.outer import outer
 from twin.tessellation import CHORD
 
@@ -35,7 +35,7 @@ def depth(verts: np.ndarray, x: np.ndarray) -> float:
 
 def test_an_l_is_cut_into_convex_pieces_within_the_limit():
     V, F = l_prism()
-    pieces = convex_pieces(V, F)
+    [pieces] = convex_pieces_many([(V, F, MAX_PIECES)])
     assert 2 <= len(pieces) <= MAX_PIECES
     assert sum(ConvexHull(p).volume for p in pieces) < 2 * ConvexHull(V).volume  # the cut hugs the L, not its hull
 
@@ -44,7 +44,7 @@ def test_every_mesh_point_is_inside_its_grown_piece_with_the_pad_margin():
     # the bound is measured, not fixed: a mesh point the pieces leave out by u mm sits PAD - u inside its grown proxy
     # (the margin the proxies keep, twin/proxies.py: PAD). The pieces' own cover error u is the measured one.
     V, F = l_prism()
-    pieces = convex_pieces(V, F)
+    [pieces] = convex_pieces_many([(V, F, MAX_PIECES)])
     worst = np.full(len(V), np.inf)  # least outside distance over the pieces (> 0: outside every piece)
     for p in pieces:
         eq = ConvexHull(p).equations

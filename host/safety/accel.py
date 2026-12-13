@@ -64,11 +64,6 @@ def plannable(acc: float) -> bool:
     return acc <= A_PLAN * (1 + 1e-9)
 
 
-def move_peak_accel(dq_max: float, T: float) -> float:
-    """The peak acceleration (deg/s²) of a min-jerk move of `dq_max` deg over T s (host/rules/plan.py's profile)."""
-    return MIN_JERK_PEAK * dq_max / (T * T)
-
-
 def cosine_peak_accel(far: float, dur: float, cycles: float) -> float:
     """The peak acceleration (deg/s²) of a cosine move θ = far/2·(1 − cos(2π·cycles·t/dur)): cycles ½ (an arrive), 1 (a roundtrip)."""
     return far / 2 * (2 * math.pi * cycles / dur) ** 2

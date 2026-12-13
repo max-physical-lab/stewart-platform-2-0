@@ -73,8 +73,3 @@ def convex_pieces_many(inputs: list[tuple[np.ndarray, np.ndarray, int]]) -> list
                 out[i] = pieces
                 _store(CACHE / f"{keys[i]}.npz", pieces)
     return out  # type: ignore[return-value]  # every entry is set: from the cache or the pool
-
-
-def convex_pieces(pts: np.ndarray, faces: np.ndarray, max_pieces: int = MAX_PIECES) -> list[np.ndarray]:
-    """The convex pieces of one closed mesh (pts mm, faces outward)."""
-    return convex_pieces_many([(pts, faces, max_pieces)])[0]

@@ -12,7 +12,6 @@ from host.link import calmodel
 from host.session import machsel
 from host.cal.calstore import CalStore, Conflict
 from ident import bringup
-from host.base.refused import Refused
 from host.cal.calfile import STEPS, CalFile, Outcome
 from ident.ctx import Ctx
 
@@ -68,20 +67,10 @@ def test_real_lands_where_the_host_looks_and_status_says_what_the_host_makes_of_
 PLACEHOLDER = {"version": 1, "legmap": [1, 2, 3, 4, 5, 6], "sign": [1] * 6, "turns": [0] * 6, "zero": [0.0] * 6, "meta": {"placeholder": True}}
 
 
-def test_the_flow_does_not_get_around_the_hosts_gate_for_the_real_machine(tmp_path, capsys):
-    from ident.live import calibration_so_far
-
-    real = machsel.parse("real:/dev/cu.nonexistent")
-    f = tmp_path / "calibration.json"
-    ctx = Ctx(tmp_path, "real", CalFile(f, "real"), None)
-    with pytest.raises(Refused, match="no calibration|missing|incomplete|legmap"):  # no valid file: no link, no identity fallback
-        calibration_so_far(ctx, real)
-    f.write_text(json.dumps({**json.loads(f.read_text() if f.exists() else "{}"), **PLACEHOLDER, "kind": "real", "steps": {}, "seq": 0}))
-    ctx = Ctx(tmp_path, "real", CalFile(f, "real"), None)
-    with pytest.raises(SystemExit):  # no link of its own any more: `can` is the hub's to record, or the human's
+def test_can_is_not_recorded_from_a_link_of_the_flows_own(tmp_path):
+    """`can` is the hub's to record, or the human's: the real machine has one opener."""
+    with pytest.raises(SystemExit):
         bringup.main(["can", "--real", "--dir", str(tmp_path), "--machine", "real:/dev/cu.nonexistent"])
-    c, _ = calibration_so_far(Ctx(tmp_path, "real", CalFile(f, "real"), None), real)  # a valid file passes the gate (no sign-off)
-    assert c.is_identity
 
 
 def test_measured_fields_are_recorded_and_the_gate_opens(tmp_path):

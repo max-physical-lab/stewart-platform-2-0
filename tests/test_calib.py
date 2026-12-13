@@ -107,10 +107,10 @@ def test_the_gate_lets_a_valid_calibration_and_the_emulator_and_the_simulator_th
 
 
 def test_the_server_command_line_keeps_its_positional_port_and_addr(capsys):
-    assert machsel.server_args([]) == (8710, "127.0.0.1", machsel.MachineSpec("emu"))
-    assert machsel.server_args(["9000", "100.1.2.3", "--machine", "emu"]) == (9000, "100.1.2.3", machsel.MachineSpec("emu"))
+    assert machsel.server_cli([])[:3] == (8710, "127.0.0.1", machsel.MachineSpec("emu"))
+    assert machsel.server_cli(["9000", "100.1.2.3", "--machine", "emu"])[:3] == (9000, "100.1.2.3", machsel.MachineSpec("emu"))
     with pytest.raises(SystemExit):
-        machsel.server_args(["--machine", "real"])
+        machsel.server_cli(["--machine", "real"])
     assert "needs the device" in capsys.readouterr().err
 
 
