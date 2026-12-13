@@ -414,17 +414,24 @@ def main() -> None:
         ended = _close(c, ended)
         (d / "link.json").write_text(json.dumps({"ended": ended}, indent=1))
         print(json.dumps({"ended": ended, "dir": str(d)}), flush=True)
-    after = {"calibrate": _identify, "level": _level}.get(a.step)
+    after = {"calibrate": store_identity, "level": store_level}.get(a.step)
     if after is not None and ended.startswith("done"):
-        raise SystemExit(after(d, c))
+        # closed before the analysis: it runs longer than the hub waits on a silent page, and the store goes over a connection of its own (#869)
+        c.close()
+        raise SystemExit(after(d, lambda: Client(hub_url(a.hub), who="imurec")))
 
 
-def _adopt(c, kind: str, d: Path) -> None:
-    """The hub stores the record (host/calrun/caladopt.py: it holds the calibration); a refusal raises."""
-    print(c.ask({"type": "calrun", "action": "adopt", "kind": kind, "name": d.name}, timeout=30.0), flush=True)
+def _adopt(connect, kind: str, d: Path) -> None:
+    """The hub stores the record (host/calrun/caladopt.py: it holds the calibration), asked over a connection opened now; a refusal raises."""
+    c = connect()
+    try:
+        c.claim()
+        print(c.ask({"type": "calrun", "action": "adopt", "kind": kind, "name": d.name}, timeout=30.0), flush=True)
+    finally:
+        c.close()
 
 
-def _level(d: Path, c) -> int:
+def store_level(d: Path, connect) -> int:
     """The record's stills through `imuana.level`; stored when they pass their gate. 0 stored, 1 not (the reasons are printed)."""
     from . import imuana  # lazy: the analysis pulls numba
 
@@ -433,11 +440,11 @@ def _level(d: Path, c) -> int:
     print(json.dumps(doc), flush=True)
     if doc["why"]:
         return 1
-    _adopt(c, "level", d)
+    _adopt(connect, "level", d)
     return 0
 
 
-def _identify(d: Path, c) -> int:
+def store_identity(d: Path, connect) -> int:
     """The record's runs through the identification (host/analysis/imuana.py): its words, the run's identity record, and the calibration file's `imu` section when
     its gate passes. 0 stored, 1 not (the reasons are printed)."""
     from host.cal import imuid  # lazy: scipy
@@ -449,7 +456,7 @@ def _identify(d: Path, c) -> int:
     print("\n".join(imuid.lines(doc)), flush=True)
     if not doc["gate"]["pass"]:
         return 1
-    _adopt(c, "imu", d)
+    _adopt(connect, "imu", d)
     return 0
 
 
