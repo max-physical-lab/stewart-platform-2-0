@@ -1,19 +1,19 @@
 """What the machine was doing at a stall of the hub (#945), recorded by host/base/stallwatch.py. It only looks.
 
-`Usage`: this process's page faults and context switches over a span (getrusage, microseconds, every wake of the watch): a stall of page-ins
-(`majflt`) reads apart from one where the scheduler took the processor away (`ivcsw`) or a thread went to sleep on something (`vcsw`).
+`Usage`: this process's page faults and context switches over a span (getrusage, microseconds, every wake of the watch): `majflt` sets a stall of
+page-ins apart. `csw` is every switch, slept or preempted: macOS counts both as nivcsw (measured 12-14: 1000 sleeps gave nvcsw 0, nivcsw 1031).
 `Snapshot`: what only another program can say (each of our threads' scheduler state and priority, the busiest processes, the pager's counters),
 read by `ps` and `vm_stat` on a thread of its own, at most once per EVERY_S."""
 
 from __future__ import annotations
 
+import _thread
 import collections
 import math
 import os
 import resource
 import subprocess
 import sys
-import threading
 import time
 from collections.abc import Callable
 
@@ -26,11 +26,11 @@ class Usage:
     """The process's counters as the watch read them, and their growth since a time."""
 
     def __init__(self) -> None:
-        self.seen: collections.deque[tuple[float, int, int, int]] = collections.deque(maxlen=KEEP)
+        self.seen: collections.deque[tuple[float, int, int]] = collections.deque(maxlen=KEEP)
 
     def note(self, now: float) -> None:
         r = resource.getrusage(resource.RUSAGE_SELF)
-        self.seen.append((now, r.ru_majflt, r.ru_nvcsw, r.ru_nivcsw))
+        self.seen.append((now, r.ru_majflt, r.ru_nvcsw + r.ru_nivcsw))
 
     def since(self, t: float) -> dict[str, int]:
         """The counts' growth from the last reading at or before `t` (the oldest kept, when `t` is older) to the last one; {} before any."""
@@ -38,7 +38,7 @@ class Usage:
             return {}
         base = next((row for row in reversed(self.seen) if row[0] <= t), self.seen[0])
         end = self.seen[-1]
-        return {"majflt": end[1] - base[1], "vcsw": end[2] - base[2], "ivcsw": end[3] - base[3]}
+        return {"majflt": end[1] - base[1], "csw": end[2] - base[2]}
 
 
 def _programs() -> dict[str, list[str]]:
@@ -64,7 +64,7 @@ class Snapshot:
         if now - self._at < EVERY_S:
             return
         self._at = now
-        threading.Thread(target=self._run, args=(why,), name="stall-snapshot", daemon=True).start()
+        _thread.start_new_thread(self._run, (why,))  # (not Thread.start: it waits for the new thread to run, and the caller is the watch, mid-stall)
 
     def _run(self, why: str) -> None:
         out = {}

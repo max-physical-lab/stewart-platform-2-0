@@ -204,8 +204,23 @@ def test_a_silence_with_no_beat_after_it_is_still_reported_with_the_counters_and
     finally:
         w.stop()
     r = next(r for r in got if r.get("thread") == "target")
-    assert r["ms"] >= 200 and {"majflt", "vcsw", "ivcsw", "stacks"} <= set(r), r
+    assert r["ms"] >= 200 and {"majflt", "csw", "blind_ms", "stacks"} <= set(r), r
     assert asked.count("target") == 1, asked
+
+
+def test_a_silence_that_does_not_end_is_reported_while_it_is_still_open():
+    got: list[dict] = []
+    w = StallWatch(lambda **kw: got.append(kw))
+    at = time.perf_counter()
+    w.beats = {"target": lambda: at}
+    w.start()
+    try:
+        _until(lambda: any(r.get("open") for r in got), 5)
+        time.sleep(0.1)
+    finally:
+        w.stop()
+    said = [r for r in got if r.get("thread") == "target"]
+    assert len(said) == 1 and said[0]["open"] and said[0]["ms"] >= 1000 and said[0]["stacks"], said
 
 
 def test_a_snapshot_says_our_threads_the_busiest_processes_and_the_pager_once_in_a_while():

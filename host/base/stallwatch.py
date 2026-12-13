@@ -12,7 +12,9 @@ collection: the dumps show a different thread each time, which a collection run 
 `ivcsw` over it (host/base/stallctx.py Usage).
 
 A `thread_stall` is a watched beat gone quiet while the watch itself runs: a thread's turn, or the last TARGET written with the drives on
-(host/link/linkcore.py beats: what the G474 holds on and, long enough, lets go on, whichever thread is to blame, #945). `snapshot(why)`, where given, is asked for the
+(host/link/linkcore.py beats: what the G474 holds on and, long enough, lets go on, whichever thread is to blame, #945). Its `ms` runs to the latest beat the watch has seen:
+`blind_ms` is how long the watch had not looked before that, so the silence itself was at least `ms - blind_ms`. A silence still open after OPEN_S
+is reported as `open` (a beat may never come again), and again when it ends. `snapshot(why)`, where given, is asked for the
 machine's picture while such a silence lasts, and after a process stall of SNAPSHOT_S.
 
 `LoopWatch` is the same for the hub's event loop (#807), which can be held while every thread runs: a blocking call that let the interpreter go
@@ -36,6 +38,7 @@ PERIOD = 0.005  # s between wakes
 STALL_S = 0.04  # s late that is a stall: over half of the G474's USB_QUIET silence budget less the worst loop gap (host/link/linkio.py REAL_WRITE_TIMEOUT 0.08)
 THREAD_STALL_S = 0.1  # s without a beat before a watched thread's stacks are taken: the link reader's pump waits at most a quarter of LINK_TIMEOUT (12.5 ms)
 # and the G474 holds (host_quiet) after 250 ms of host silence
+OPEN_S = 1.0  # s a thread's silence lasts before it is reported while still open
 SNAPSHOT_S = 0.15  # s a process stall asks for the machine's picture: over half that budget
 FRAMES = 4  # innermost frames kept per thread
 LOOP_BEAT = 0.1  # s between the event loop's beats
@@ -146,6 +149,8 @@ class StallWatch:
         self.beats: dict[str, Callable[[], float | None]] = {}  # thread name: the perf_counter of its last beat (None: it is not at its loop), set by the owner
         self._held: dict[str, tuple[float, dict]] = {}  # a thread quiet past THREAD_STALL_S: its last beat, every thread's stacks as they were then
         self._grace = 0.0  # perf_counter before which no thread is judged: the whole process was just held
+        self._said: set[str] = set()  # held threads already reported as open
+        self._looked = 0.0  # perf_counter of the last look at the beats
 
     def start(self) -> None:
         self._stop.clear()
@@ -190,19 +195,27 @@ class StallWatch:
 
     def _threads(self, me: int) -> None:
         """A watched thread that has not beaten for THREAD_STALL_S while this one runs is held by something of its own (a lock, a call, the OS),
-        which no gap of the whole process says (12-13: the link reader sat 250 ms, the host stopped sending and the G474 faulted, no stall logged).
-        The stacks are taken while it is held; the report comes when it beats again."""
+        which no gap of the whole process says (12-13: the link reader sat 250 ms, the host stopped sending and the G474 faulted on the silence, no stall logged).
+        The stacks are taken while it is held; the report comes when it beats again, or at OPEN_S."""
         now = time.perf_counter()
+        blind, self._looked = now - self._looked if self._looked else 0.0, now
         for name, beat in list(self.beats.items()):
             try:
                 at, held = beat(), self._held.get(name)
                 if held is not None and at != held[0]:
                     del self._held[name]
-                    ms = round(((now if at is None else at) - held[0]) * 1e3, 1)  # (no beat since: a link lost, drives off: counted to here)
-                    self.report(thread=name, ms=ms, load1=round(os.getloadavg()[0], 2), stacks=held[1], **self.usage.since(held[0]))
+                    self._said.discard(name)
+                    ms = (now if at is None else at) - held[0]  # (no beat since: a link lost, drives off: counted to here)
+                    self._silence(name, held, ms, blind_ms=round(blind * 1e3, 1))
                 elif held is None and at is not None and now >= self._grace and now - at >= THREAD_STALL_S:
                     self._held[name] = (at, stacks(me))
                     if self.snapshot is not None:
                         self.snapshot(name)
+                elif held is not None and name not in self._said and now - held[0] >= OPEN_S:
+                    self._said.add(name)
+                    self._silence(name, held, now - held[0], open=True)
             except Exception:  # noqa: BLE001 as above
                 pass
+
+    def _silence(self, name: str, held: tuple[float, dict], secs: float, **more) -> None:
+        self.report(thread=name, ms=round(secs * 1e3, 1), load1=round(os.getloadavg()[0], 2), stacks=held[1], **more, **self.usage.since(held[0]))
