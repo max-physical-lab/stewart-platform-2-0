@@ -86,7 +86,7 @@ WHOLE='web/assets $( [ -d cad/out ] && echo cad/out )'
 # part is there (checked on its side, so a transfer that dies midway is not mistaken for that); 4 did not unpack; otherwise the ssh or tar status
 download() {
   case $2 in leaf) _part=$LEAF ;; *) _part=$WHOLE ;; esac
-  ssh_ "$target" "cd $1 && { [ -d web/assets ] || exit 3; set -- $_part; [ \$# -gt 0 ] || exit 3; tar -c${z}${th}f - \"\$@\"; }" </dev/null >"$3/pull.tar" 2>/dev/null || return
+  ssh_ "$target" "cd $1 && { [ -d web/assets ] || exit 3; set -- $_part; [ \$# -gt 0 ] || exit 3; tar -c${z}${th}f - \"\$@\"; }" </dev/null >"$3/pull.tar" || return  # (ssh's own words reach the job's output: two 255s in one evening could not be told apart)
   tar -C "$3" -xf "$3/pull.tar" && rm -f "$3/pull.tar" || return 4
 }
 if [ -n "$fetching" ]; then  # one download on this Mac, at <dir> whole or not at all; a waiter finds it there
