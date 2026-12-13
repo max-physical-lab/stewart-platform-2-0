@@ -10,6 +10,7 @@ from kin.crank import CrankIK
 from host.cal import imucal
 from host.calrun import slipsolve, slipwatch
 from host.client.digest import digest
+from host.sense import imumount as IM
 from tests.built import fresh_rig
 
 
@@ -209,3 +210,22 @@ def test_the_sentinels_floor_for_a_one_leg_slip_rises_with_the_plates_tilt(rig, 
     assert (min(resid) > slipsolve.CLEAN_DEG) is seen, resid
     if tilt == 0:
         assert min(resid) >= 1.7
+
+
+def test_rest_tilt_holds_one_window_off_the_wire_against_the_calibrated_reads(monkeypatch, rig):
+    """The reader the whole-turn recovery shares with the sentinel (#721): the ESP's sample lines, the IMU calibration, the reads plus the zero error."""
+    truth, zero = np.zeros(6), np.array([0.1, 0, 0, 0, 0, 0])
+    x, y, z = np.round(sensor_g(rig, truth) / IM.RANGE.g_per_count).astype(int)
+    lines = [{"text": f"imu {x} {y} {z} 0 0 0 0 {1000 * k:07d}"} for k in range(100)]
+    status = SimpleNamespace(q=truth - zero)  # (G474 frame: the calibrated reads are these plus the zero error)
+    machine = SimpleNamespace(status=lambda: status, link=None, esp=lambda cmd, wait=None: {"lines": lines})
+    s = SimpleNamespace(machine=machine, calib=SimpleNamespace(zero_error=zero), host=SimpleNamespace(ik=rig[0]))
+    monkeypatch.setattr(slipwatch, "store", lambda s: SimpleNamespace(read=lambda: {}))
+    monkeypatch.setattr(slipwatch.imucal, "of", lambda doc: rig[1])
+    monkeypatch.setattr(slipwatch.realesp, "streaming", lambda m: False)
+    fits = slipwatch.rest_tilt(s)
+    status.q = status.q + np.array([0, 0, np.radians(15.0), 0, 0, 0])
+    off = slipwatch.rest_tilt(s)
+    assert fits is not None and off is not None and fits < 0.1 < slipsolve.CLEAN_DEG < off, (fits, off)
+    monkeypatch.setattr(slipwatch.realesp, "streaming", lambda m: True)
+    assert slipwatch.rest_tilt(s) is None  # the stream is someone else's: no window, no verdict
