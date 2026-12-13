@@ -32,7 +32,7 @@ import numpy as np
 from core import durable, paths
 from hwc.ops.jsonlog import configure, event  # (hwc, not host: vision sits below host in the layers, pyproject [tool.importlinter])
 
-from . import camowner
+from . import camowner, uvc
 from .camd_video import Video
 from .source import CameraError, Grab, Source, UsbSource
 from .tap import TapSource
@@ -390,6 +390,7 @@ class Camd:
                 "camera": "dead" if self.dead else "ok",
                 "error": self.dead,
                 "profile": self.profile,
+                "camera_params": self.src.info.get("uvc"),  # what the camera answered to the exposure/gain camd set (vision/uvc.py); None: its own auto
                 "fps": round(self.n / max(time.monotonic() - self.t0, 1e-9), 1),
                 "frames": self.n,
                 "corners": corners,
@@ -460,7 +461,8 @@ def main() -> None:
     ap = argparse.ArgumentParser(description="The board camera's daemon (vision/camd.py).")
     ap.add_argument("--bind", default=BIND)
     ap.add_argument("--port", type=int, default=PORT)
-    ap.add_argument("--exposure-ms", type=float, default=None, help="manual exposure (still frames tolerate auto)")
+    ap.add_argument("--exposure-ms", type=float, default=None, help="manual exposure (still frames tolerate auto); macOS: uvc-util (vision/uvc.py)")
+    ap.add_argument("--gain", type=float, default=None, help="manual gain in the camera's units (macOS, uvc-util only)")
     ap.add_argument("--square", type=float, default=SQUARE, help="the print's measured square, mm")
     ap.add_argument("--max-fps", type=float, default=MAX_FPS, help="frames detected per second (the rest are dropped)")
     ap.add_argument("--cam-fps", type=float, default=PROFILES["board"]["fps"], help="the board profile's camera rate")
@@ -470,7 +472,7 @@ def main() -> None:
     os.nice(NICE)
     cv2.setNumThreads(1)  # no bursts across felix's cores next to the host
     rates = {"board": a.cam_fps, "ball": a.ball_fps}
-    camd = wait_for_camera(lambda: Camd(lambda p: open_camera_quiet(a.exposure_ms, rates[p]), plate_target(a.square), a.max_fps))
+    camd = wait_for_camera(lambda: Camd(lambda p: uvc.open_source(open_camera_quiet, a.exposure_ms, a.gain, rates[p]), plate_target(a.square), a.max_fps))
     print(f"camd: {camd.src.info['size']} {camd.src.info['fourcc']} {camd.src.info['fps']:g} fps; http://{a.bind}:{a.port}/status", flush=True)
 
     def watch() -> None:  # the process ends when the camera died: launchd restarts it
