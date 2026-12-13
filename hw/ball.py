@@ -88,7 +88,9 @@ BALLS = {
     # Am. J. Phys. 70, 482 (2002), a tennis ball's horizontal restitution ≈ 0 when it grips); μ_s 0.6; Cd 0.55 (Mehta &
     # Pallis 2001, Sports Eng. 4, 177: fuzzy ball, Re 10⁵); contact ~5 ms on a rigid face (Cross 1999, Sports Eng. 2,
     # 23) and soft below that: its own spring, not CONTACT_W, at low speed (contact_w 400 rad/s ≈ π/τ(1 m/s)); rolling C_rr ~0.02.
-    "tennis": Ball("tennis", 0.0335, 0.0577, 0.55, 0.75, mu=0.5, ex=0.0, mu_s=0.6, roll=6e-4, roll_s=1.4e-3, cd=0.55, tau=5.0e-3, tau_v=10.0, contact_w=400.0),
+    # roll_s 2.3e-3 m = breakaway 3.9° (#644): the one value at which the closed-loop SIM ball stalls where 14 REAL balance trials did
+    # (median 8.5 mm from the target, range 6.3–11.4); the REAL breakaway differs by spot, so one value is a compromise (docs/simulation.md).
+    "tennis": Ball("tennis", 0.0335, 0.0577, 0.55, 0.75, mu=0.5, ex=0.0, mu_s=0.6, roll=6e-4, roll_s=2.3e-3, cd=0.55, tau=5.0e-3, tau_v=10.0, contact_w=400.0),
 }
 BENCH = "tennis"  # the ball on the bench (#781, #816): the one default of the hubs, ident and the replays
 
