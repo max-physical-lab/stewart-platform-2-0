@@ -123,3 +123,40 @@ def test_a_frame_ahead_of_the_filter_takes_the_level_off_its_input_too():
     mode.est.predict = lambda t, u: seen.append(np.asarray(u, float))  # pyright: ignore[reportAttributeAccessIssue] — a spy on predict
     mode.frame(SimpleNamespace(t=mode.est.t + 0.01, px=None), SimpleNamespace(setpoint=base.copy()))
     assert len(seen) == 1 and np.allclose(seen, 0.0)
+
+
+def test_level_pose_is_the_stored_base_level_while_fresh_and_base_adds_it(monkeypatch, tmp_path):
+    """#784: the calibration's measured base level (`imu.level_rad`, rad) is the context's `level` (mm, deg: roll, pitch at 3:5), and `base` is
+    home made level; a stale section or no file gives none (the one owner the mode and the planned way home read, host/served/realmodes.py)."""
+    from pathlib import Path
+
+    from host.cal import calhist
+
+    def entry(rev: int, actor: str, keys: tuple[str, ...], source: str = "") -> Any:
+        return calhist.Entry(rev, "", actor, "", keys, "", Path("."), None, source)
+
+    path = tmp_path / "calibration.json"
+    path.write_text("{}")
+    doc: dict = {"imu": {"level_rad": [0.0208, -0.0187]}}
+    history = [entry(1, "ident:imu", ("imu",), "imu")]
+
+    class Store:  # a calibration file stand-in: the section and its history
+        def __init__(self, p):
+            assert p == path
+
+        def read(self):
+            return doc
+
+        def history(self):
+            return history
+
+    monkeypatch.setattr(modectx, "CalStore", Store)
+    monkeypatch.setattr(modectx.paths, "calibration_path", lambda: path)
+    want = np.array([0, 0, 0, np.degrees(0.0208), np.degrees(-0.0187), 0])
+    assert modectx.level_pose() == pytest.approx(want)
+    assert modectx.level_why() is None
+    history.append(entry(2, "vision:zero", ("zero",), "vision"))  # a zero changed after it was measured through them
+    assert modectx.level_pose() == pytest.approx(np.zeros(6))
+    assert modectx.level_why()
+    path.unlink()
+    assert modectx.level_pose() == pytest.approx(np.zeros(6))
