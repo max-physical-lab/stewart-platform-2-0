@@ -265,8 +265,7 @@ def test_only_the_spaces_refusal_skips_a_pose():
 @pytest.mark.slow
 def test_the_judge_on_an_accepted_fit_is_the_fits_own_crank_error(rig_json):
     """host/cal/geomjudge.py GeomModel.crank_error = camera_cranks − q (the same quantity the fit judged held out), and the vision
-    companion takes it only when the store's fit is accepted (host/camera/visionwork.py model_kind)."""
-    from host.camera.visionwork import model_kind
+    companion takes it only when the store's fit is accepted (host/camera/visionwork.py _model_of, host/cal/geomjudge.py GeomModel)."""
     from host.cal.geomjudge import GeomModel
 
     vb, ik0 = _board(rig_json), CrankIK(rig_json)
@@ -275,11 +274,9 @@ def test_the_judge_on_an_accepted_fit_is_the_fits_own_crank_error(rig_json):
     d = rng.normal(0, np.tile([0.3, 0.3, 0.3, np.radians(0.3), np.radians(0.3), np.radians(1), 0.2, 0.3, 0.3, 0.3, 0.3], 6))
     beta = np.radians([1.0, 2.0, 0.5, 1.5, 0.8, 2.2])
     doc = json.loads(json.dumps(GS.sections(vb, p, d, {"accepted": False}, beta)))
-    assert model_kind(doc) is None
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError):  # not accepted: no model, so no judgement
         GeomModel(doc, rig_json)
     doc[geomread.FIT]["accepted"] = True
-    assert model_kind(doc) == "geom"
     m = GeomModel(doc, rig_json)
     prob = ID.Problem({"board": vb}, {"board": p, ID.MECH: {"legs": d, "lash": beta}}, [], ik0)
     for r in _record(vb, ik0, {"board": p, "legs": d, "lash": beta}, 3, 0, seed=4):

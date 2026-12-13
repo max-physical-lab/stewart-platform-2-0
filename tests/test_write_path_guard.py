@@ -103,11 +103,19 @@ EXEMPT = {
     (
         "host/calrun/zerocheck.py",
         "mark_unsafe",
-    ): "the slip guard marks the zeros unsafe (#374): only the zeros marker (safe and checked false) is written, no zero angle or current, and no leg moves; it makes Enable refuse, so a Stop has nothing to void",
+    ): "the slip guard marks the zeros unsafe (#374): only the zeros state (doubted, with its reason and legs) is written, no zero angle or current, and no leg moves; it makes Enable refuse, so a Stop has nothing to void",
     (
         "host/calrun/zerocheck.py",
         "owe",
     ): "a whole turn the plate IMU chose with no camera (#907): Enable is refused at once, then mark_unsafe; no zero angle or current is written and no leg moves, so a Stop has nothing to void",
+    (
+        "host/calrun/zerostate.py",
+        "trust_by_board",
+    ): "the board calibration's trust, on the vision thread after the calibrate job (visioncal._run): its one store write is the zeros state (trusted, rev-guarded by Conflict); no leg moves and no zero or current is written, so a Stop has nothing to void",
+    (
+        "host/tools/zerosmigrate.py",
+        "migrate",
+    ): "the one-shot migration of the legacy zeros marker (calcli migrate-zeros, run once by deploy): writes only the zeros block, rev-guarded (expect_rev); no zero, current or trim moves, and no served machine runs in this process",
     (
         "host/calrun/boardcal.py",
         "write_lens",
@@ -211,6 +219,7 @@ PROVEN = {
     ("host/tools/calcli.py", "cmd_restore"): "offline",
     ("host/tools/calcli.py", "cmd_restamp"): "offline",
     ("host/tools/calcli.py", "cmd_trim_discard"): "offline",
+    ("host/tools/zerosmigrate.py", "migrate"): "offline",
 }
 PENDING = {  # key: (reason, ((path, unit, token), ...)). The test below confirms each cited unit (a def, or a module constant) exists in its file
     # and contains its token (the call or name the reason relies on); the reason itself is not proven by an AST fact. Units, not line numbers:
@@ -230,6 +239,13 @@ PENDING = {  # key: (reason, ((path, unit, token), ...)). The test below confirm
     ("host/cranklevel/rigfold.py", "_persist"): (
         "the fold's worker (fold_zero starts it on the tick, #255): it calls the injected persist_zero (a writer by name) and then begin_enable under the lock with the fold's start epoch",
         (("host/cranklevel/rigfold.py", "_persist", "def _persist("), ("host/cranklevel/rigfold.py", "_persist", "eng.persist_zero(eng")),
+    ),
+    ("host/calrun/zerostate.py", "trust_by_board"): (
+        "the board calibration's trust, on the vision thread after the calibrate job (visioncal._run): its one store write is the zeros state (trusted, rev-guarded by Conflict); no leg moves and no zero or current is written, so a Stop has nothing to void",
+        (
+            ("host/camera/visioncal.py", "_run", "zerostate.trust_by_board(self)"),
+            ("host/calrun/zerostate.py", "trust_by_board", "store.update("),
+        ),
     ),
     ("host/calrun/zerocheck.py", "run"): (
         "runs on the vision thread (visioncal.py:236), moves no leg; its only store write is _mark",

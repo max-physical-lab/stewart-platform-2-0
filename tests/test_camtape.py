@@ -172,7 +172,7 @@ class _Judge:
     def __init__(self, pose, rms_px=0.2):
         self.pose, self.rms_px = pose, rms_px
 
-    def call(self, name, store, still, geom=None):
+    def call(self, name, still, geom=None):
         f: Future = Future()
         f.set_result(
             {"e_deg": [0.0] * 6, "rms_px": self.rms_px, "corners": len(still["ids"]), "bad": [], "q_rad": [0.0] * 6, "mono": 0.0, "plate": list(self.pose)}
@@ -227,7 +227,9 @@ class _Runner:
 def _recording(monkeypatch, tmp_path, machine="real:/dev/x"):
     monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path))
     monkeypatch.setattr(tape, "calibration_identity", lambda: {"calibration_sha": "cafe"})
-    host = SimpleNamespace(tick=lambda t, st: np.zeros(6), frame=lambda f: None, setpoint=np.zeros(6), sync=SimpleNamespace(theta=0.0), t=1000.0, trim=None)
+    host = SimpleNamespace(
+        tick=lambda t, st: np.zeros(6), frame=lambda f: None, setpoint=np.zeros(6), sync=SimpleNamespace(theta=0.0), t=1000.0, trim=None, legs_geom=None
+    )  # (legs_geom None: CAD's legs, no mechanism section to record, host/served/realrecord.py _legs_meta)
     mach = SimpleNamespace(msg=None, link=None, has_firmware=False, health=lambda: [])
     return host, mach, realrecord.ServedRecording("cam1", "cam test", {"kind": "script", "machine": machine})
 

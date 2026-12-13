@@ -38,6 +38,7 @@ from host.link.calmodel import (
     CalibrationError,
 )  # (one crank turn, the motor's through the 1:16 belt: host/link/calmodel.py has the one definition)
 from host.calrun import zerocheck
+from host.rules import zeros
 from host.cal.calstore import CalStore, origin_of
 from host.cal.camnoise import STILL  # a leg that moved more than this while it was watched is not at rest: no zero is taken from it
 from host.safety.continuity import whole_turn  # the one whole-turn rule (host/safety/turnres.py decides with it too)
@@ -133,12 +134,13 @@ def set_legs(legs, new: Calib, raw):
         doc["turns"], doc["zero"] = turns, zero
         if kept:
             return
-        doc["zeros"] = {
-            "rev": int(doc.get("rev", 0)) + 1,
-            "checked": False,
-            "legs": zerocheck.owed(doc.get("zeros"), legs),
-            "pose_deg": None if raw is None else [round(math.degrees(float(x)), 4) for x in raw],
-        }
+        doc["zeros"] = zeros.Zeros(
+            zeros.DOUBTED,
+            reason=f"re-zeroed legs {sorted(legs)}: the board calibration must verify them",
+            legs=tuple(zerocheck.owed(doc.get("zeros"), legs)),
+            rev=int(doc.get("rev", 0)) + 1,
+            pose_deg=None if raw is None else tuple(round(math.degrees(float(x)), 4) for x in raw),
+        ).to_doc()
 
     return apply
 
@@ -186,7 +188,6 @@ class _Prior:
 
     calib: Calib
     zeros_unverified: str | None
-    zeros_accuracy: str | None
     host_cal: np.ndarray | None
 
 
@@ -411,7 +412,7 @@ def _commit_zero(
 def _snapshot(session) -> _Prior:
     """The in-memory state a publish is about to replace (taken under R, right before the publish writes)."""
     m = session.machine
-    return _Prior(session.calib, m.zeros_unverified, m.zeros_accuracy, session.host.cal)
+    return _Prior(session.calib, m.zeros_unverified, session.host.cal)
 
 
 def _publish(session, new: Calib, doc: dict, base: Calib) -> None:
@@ -422,7 +423,7 @@ def _publish(session, new: Calib, doc: dict, base: Calib) -> None:
     m, host = session.machine, session.host
     running = new.zero_error if host.cal is None else new.zero_error + (np.asarray(host.cal, float) - base.zero_error)
     session.calib = replace(new, rev=doc["rev"])
-    m.zeros_unverified, m.zeros_accuracy = zerocheck.flags(doc.get("zeros"))  # (the checks are the hub's: see host/calrun/zerocheck.py)
+    m.zeros_unverified = zerocheck.flags(doc.get("zeros"))  # (the checks are the hub's: see host/calrun/zerocheck.py)
     host.cal = running if np.abs(running).max() > 0 else None
 
 
@@ -471,14 +472,9 @@ def _restore_memory(session, base: Calib, prior: _Prior | None, doc: dict | None
     `base`'s); with the file's `doc` the calibration adopts its rev and `zeros_unverified` is what the restored file says."""
     m = session.machine
     if prior is not None:
-        session.calib, m.zeros_unverified, m.zeros_accuracy, session.host.cal = (
-            prior.calib,
-            prior.zeros_unverified,
-            prior.zeros_accuracy,
-            prior.host_cal,
-        )
+        session.calib, m.zeros_unverified, session.host.cal = (prior.calib, prior.zeros_unverified, prior.host_cal)
     else:
         session.calib = replace(session.calib, zero=base.zero)
     if doc is not None:
         session.calib = replace(base, rev=doc["rev"])
-        m.zeros_unverified, m.zeros_accuracy = zerocheck.flags(doc.get("zeros"))
+        m.zeros_unverified = zerocheck.flags(doc.get("zeros"))

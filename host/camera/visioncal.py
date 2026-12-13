@@ -35,7 +35,7 @@ from hwc.serve.deployinfo import energized
 
 from host.cal.calstore import CalStore
 from host.camera import visionzero
-from host.calrun import zerocheck
+from host.calrun import zerocheck, zerostate
 from host.calrun.slipguard import SlipGuard
 from host.cal import calib
 from host.calrun.skipmonitor import FRAMES, acquire
@@ -291,7 +291,7 @@ class VisionCal:
             try:
                 if job == "calibrate":
                     self.result = {"at": time.time(), **visionzero.calibrate(self, self.issuer, self.epoch)}
-                    self._checked(zerocheck.run(self))  # the re-zero's zeros, checked by a still taken after it
+                    self._checked(zerostate.trust_by_board(self))  # the board calibration is the proof of its zeros (no still after it)
                 elif job == "zerocheck":
                     self._checked(zerocheck.run(self))
                 else:
@@ -328,7 +328,7 @@ class VisionCal:
             if "q" not in st:
                 return {**row, "corners": st["corners"], "why": no_still(st)}
             self.step(f"{label}: judging", FRAMES, FRAMES)
-            v = self._judge().call("judge", self.store_path, st, geom).result()
+            v = self._judge().call("judge", st, geom).result()
         except Exception as e:  # noqa: BLE001 camd down, the judge failed: a row that says so; the thread lives
             return {**row, "why": f"{type(e).__name__}: {e}"}
         e_deg = [round(float(x), 4) for x in v["e_deg"]]

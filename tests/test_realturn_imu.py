@@ -37,7 +37,9 @@ def session(tmp_path, ik, monkeypatch, refs: dict[int, float]):
     monkeypatch.setattr(slipwatch, "gravity_window", lambda s, st: windows.append(1) or (EYE, np.asarray(st.q), f))
     monkeypatch.setattr(zerocheck, "owe", lambda s, why: calls.append("owe"))
     s = SimpleNamespace(
-        machine=SimpleNamespace(status=lambda: SimpleNamespace(q=list(reads)), config_ref=lambda refs: calls.append(("config", refs))),
+        machine=SimpleNamespace(
+            status=lambda: SimpleNamespace(q=list(reads), back=()), health=lambda: [], config_ref=lambda refs: calls.append(("config", refs))
+        ),
         keeper=SimpleNamespace(path=path, frame=lambda: FRAME),
         calib=SimpleNamespace(zero_error=ZERO),
         host=SimpleNamespace(t=0.0, ik=ik, camera=SimpleNamespace(fresh=lambda t: None, age=lambda t: None)),

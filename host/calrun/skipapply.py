@@ -18,6 +18,7 @@ from host.cal import calib as _calib
 from host.calrun import calwrites
 from host.cal.calstore import CalStore, origin_of
 from host.base.refused import Refused
+from host.rules.applied import APPLY_NEXT
 from host.rules.rigmap import to_target
 from host.cranklevel.rigverbs import legs_of
 from host.cal.camnoise import STILL
@@ -48,7 +49,7 @@ def apply(live, eng, msg: dict, origin: dict | None = None, epoch: int | None = 
         bm = CalStore(_calib.default_path()).read().get("board", {}).get("model")
         if not isinstance(bm, dict) or bm.get("twin_suspect"):
             raise Refused(
-                "no usable vision model (the session drives no identification, and the store's board model is none or a twin): run calrun.fit baseline, or fit geom and restart the hub"
+                f"no usable vision model (the session drives no identification, and the store's board model is none or a twin): run calrun.fit baseline, or fit geom ({APPLY_NEXT})"
             )
     truth_q = q_now.copy()
     for i in legs:

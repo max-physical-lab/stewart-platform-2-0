@@ -86,7 +86,7 @@ def test_the_visionwork_child_judges_reads_without_an_fk_pose(rig_json, judge_do
     with pytest.raises(ValueError, match="FK did not converge"):
         ik.forward(q + turns, guess=home_pose())
     still = {"q": (q + turns).tolist(), "ids": frame.ids.tolist(), "px": frame.marks.tolist(), "mono": 1.0}
-    row = VisionWork(rig_json).judge(None, "unused.json", still, doc)
+    row = VisionWork(rig_json).judge(None, still, doc)
     assert row["bad"] == list(range(6)) and np.allclose(row["e_deg"], -np.degrees(turns), atol=0.5)
     assert row["plate"] is not None and np.abs(np.asarray(row["plate"]) - pose)[:3].max() < 1.5
 

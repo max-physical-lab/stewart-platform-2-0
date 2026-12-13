@@ -81,10 +81,10 @@ def _write(op: dict | None, zeros: dict | None, new_zero: float) -> dict:
 def test_a_write_keeps_the_zeros_verdict_only_when_the_zeros_and_every_running_legs_whole_turn_are_as_they_were():
     """#728: ORIGIN gave a leg another whole turn than the board held (`k_of` is not `floor0`): its zeros read against a different turn, so the
     verdict of the file they replace says nothing of them, though the zero numbers are equal."""
-    checked = {"rev": 3, "checked": True, "safe": True}
+    trusted = {"state": "trusted", "source": "vision", "rev": 3}
     same = {"k_of": {"0": 1}, "floor0": {"0": 1}}
     relabelled = {"k_of": {"0": 2}, "floor0": {"0": 1}}
-    assert _write(same, checked, 0.25)["zeros"] == checked  # (the same zeros and the same turn: the verdict stays)
-    got = _write(relabelled, checked, 0.25)["zeros"]  # (the same zeros, another turn: unverified)
-    assert got["checked"] is False and got["rev"] == 4 and got["legs"] == [0]
-    assert _write(same, checked, 0.5)["zeros"]["checked"] is False  # (another zero: unverified too)
+    assert _write(same, trusted, 0.25)["zeros"] == trusted  # (the same zeros and the same turn: the verdict stays)
+    got = _write(relabelled, trusted, 0.25)["zeros"]  # (the same zeros, another turn: doubted until a still reads them)
+    assert got["state"] == "doubted" and got["rev"] == 4 and got["legs"] == [0]
+    assert _write(same, trusted, 0.5)["zeros"]["state"] == "doubted"  # (another zero: doubted too)

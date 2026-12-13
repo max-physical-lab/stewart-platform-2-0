@@ -209,7 +209,7 @@ class SkipMonitor:
             return None
         if self._worker is None:
             self._worker = judge_worker(self._rig)
-        v = self._worker.call("judge", self.store_path, still, applied_geom(self.live)).result()  # a judge that fails raises here: check() says not_judged
+        v = self._worker.call("judge", still, applied_geom(self.live)).result()  # a judge that fails raises here: check() says not_judged
         return Judgement(
             state=state,
             theta=np.degrees(still["q"]).tolist(),

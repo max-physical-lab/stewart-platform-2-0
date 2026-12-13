@@ -179,7 +179,7 @@ class VisionStream:
                 self._pending.append((meta, None))
                 return
             # the plate's pose is from pixels only, so it is still judged: the whole-turn recovery needs it exactly when a leg has no read
-        fut = self._worker.call("judge", self.store_path, {"q": q[0].tolist(), "ids": d["ids"], "px": d["px"], "mono": d["mono"]}, self.geom())
+        fut = self._worker.call("judge", {"q": q[0].tolist(), "ids": d["ids"], "px": d["px"], "mono": d["mono"]}, self.geom())
         self._pending.append((meta, fut))
 
     def collect(self) -> None:

@@ -10,7 +10,9 @@ import pytest
 from host.cal.calstore import CalStore
 from host.calrun import slipguard as SG
 from host.calrun import zerocheck
+from host.rules import zeros
 from tests.calfixtures import GOOD
+from tests.livestub import session_stub
 
 SLIP = [0.1, 0.0, 36.0, 0.2, -0.1, 0.0]
 
@@ -23,9 +25,12 @@ def _row(e, rms_px=0.8, sigma=0.0, ok=True):
 def live(tmp_path):
     path = tmp_path / "calibration.json"
     CalStore(path, fullsync=False).update("host:save", "seed", lambda d: d.update(GOOD), create=True)
-    CalStore(path, fullsync=False).update(zerocheck.ACTOR, "re-zeroed", lambda d: d.update({"zeros": {"rev": 5, "safe": True, "checked": False}}))
+    CalStore(path, fullsync=False).update(
+        zerocheck.ACTOR, "re-zeroed", lambda d: d.update({"zeros": zeros.Zeros(zeros.DOUBTED, reason="re-zeroed", rev=5).to_doc()})
+    )
     held = []
-    session = SimpleNamespace(machine=SimpleNamespace(zeros_unverified=None), calib_path=str(path), geom=None)
+    # (no calibration in memory: adopt_rev skips it; the guard's write is the file's)
+    session = session_stub(machine=SimpleNamespace(zeros_unverified=None), calib_path=str(path), calib=SimpleNamespace(rev=None))
     return SimpleNamespace(session=session, slip=None, hold=held.append, held=held, path=path)
 
 
@@ -38,7 +43,8 @@ def test_k_rows_of_one_leg_hold_refuse_and_mark_the_file(live):
     assert len(live.held) == 1 and "legs [2] slipped" in live.held[0]
     assert live.session.machine.zeros_unverified == live.held[0]
     z = CalStore(live.path).read()["zeros"]
-    assert (z["rev"], z["safe"], z["checked"]) == (5, False, False) and zerocheck.flags(z)[0] is not None  # (a restart refuses Enable too)
+    assert (z["state"], z["rev"]) == ("doubted", 5) and "legs [2] slipped" in z["reason"] and zerocheck.flags(z) is not None  # (a restart refuses too)
+    assert g.unwritten is False  # (the file's marker was written: no slip_marker_not_written)
     g.consume(_row(SLIP))
     assert len(live.held) == 1  # (already refused: held once)
 
@@ -103,7 +109,9 @@ def test_a_claim_the_imu_denies_at_rest_trips_nothing_and_is_asked_once_a_minute
     asked = _with_imu(live, (0.96, 19.76))
     g = SG.SlipGuard(live)
     assert _rows(g, 2 * SG.K) == [False] * (2 * SG.K)
-    assert live.held == [] and live.session.machine.zeros_unverified is None and CalStore(live.path).read()["zeros"]["safe"] is True
+    assert (
+        live.held == [] and live.session.machine.zeros_unverified is None and CalStore(live.path).read()["zeros"]["reason"] == "re-zeroed"
+    )  # (not marked unsafe)
     assert len(asked) == 1 and g.denied is not None and g.denied["legs"] == [2] and g.denied["claim_deg"] == 19.76
 
 

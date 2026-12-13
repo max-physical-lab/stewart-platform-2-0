@@ -24,7 +24,7 @@ N_IDS = 12  # corners per detection (host/cal/stills.py MIN_IDS: fewer are not j
 class SlippedJudge:
     """The child's state: what VisionWork.judge answers for a still whose leg 0 is 20° off its read."""
 
-    def judge(self, call, store_path, still, geom=None):
+    def judge(self, call, still, geom=None):
         q = np.asarray(still["q"], float)
         return {
             "e_deg": [20.0, 0, 0, 0, 0, 0],

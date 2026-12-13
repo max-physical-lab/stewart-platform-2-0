@@ -24,7 +24,7 @@ class FakeWorker:
         self.e, self.rms_px, self.fail, self.hold = list(e), rms_px, fail, hold
         self.calls, self.futures, self.geoms = [], [], []
 
-    def call(self, name, store, still, geom=None):
+    def call(self, name, still, geom=None):
         self.calls.append(still)
         self.geoms.append(geom)
         f = Future()
@@ -169,7 +169,7 @@ class SinJudge(FakeWorker):
         super().__init__()
         self.tau_true = tau_true
 
-    def call(self, name, store, still, geom=None):
+    def call(self, name, still, geom=None):
         q = np.asarray(still["q"], float)
         e = np.degrees(sin_truth(still["mono"] - self.tau_true) - q)
         f = Future()

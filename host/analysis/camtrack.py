@@ -128,7 +128,7 @@ def frames(cam_dir: Path, off: float, every: int = 1) -> tuple[np.ndarray, list]
     return np.array([r["mono"] + off for r in rows]), [(np.asarray(r["ids"], int), np.asarray(r["px"], float).reshape(-1, 2)) for r in rows]
 
 
-def motion(work, store_path: str, geom, row: dict, off: float, tau0: float, every: int) -> dict:
+def motion(work, geom, row: dict, off: float, tau0: float, every: int) -> dict:
     """One motion of the record: its tape's reads, its camd frames judged at the reads at arrival − tau0, compared."""
     from host.tapes.runlog import RunLog  # lazy: the tape reader
     from vision.camd import OUT  # lazy: the daemon's module (cv2)
@@ -151,7 +151,7 @@ def motion(work, store_path: str, geom, row: dict, off: float, tau0: float, ever
         if not np.isfinite(q0[k]).all():
             continue
         try:
-            j = work.judge(None, store_path, {"q": q0[k], "ids": ids, "px": px, "mono": float(t_recv[k])}, geom)
+            j = work.judge(None, {"q": q0[k], "ids": ids, "px": px, "mono": float(t_recv[k])}, geom)
         except ValueError:  # (a frame no flat fits, too few corners: not judged, as the hub's stream drops it)
             continue
         if j["rms_px"] <= TRUST_PX:
@@ -184,8 +184,17 @@ def analyse(d: Path, every: int = 1) -> dict:
         path = Path(tmp) / "calibration.json"
         path.write_text(json.dumps(store))
         geom = Applied.load(path).geom  # (the identification the hub drove and judged by when the record was taken)
+        if geom is None:  # the judge takes only an accepted identification (visionwork): a record without one is not analysed, and says so
+            return {
+                "record": d.name,
+                "tau0_s": tau0,
+                "judge": None,
+                "every": every,
+                "motions": [],
+                "why": "no accepted identification in this record: nothing to judge by",
+            }
         rows = [json.loads(x) for x in (d / "motions.jsonl").read_text().splitlines()]
-        out = [motion(work, str(path), geom, r, off, tau0, every) for r in rows if r.get("camd") and r["camd"].get("ok")]
+        out = [motion(work, geom, r, off, tau0, every) for r in rows if r.get("camd") and r["camd"].get("ok")]
     return {"record": d.name, "tau0_s": tau0, "judge": work.kind, "every": every, "motions": out}
 
 

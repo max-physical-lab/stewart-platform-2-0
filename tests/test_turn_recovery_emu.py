@@ -76,7 +76,9 @@ def test_a_leg_that_jumped_under_drive_stays_held_until_itself_re_zeroed_and_che
     assert np.abs(_read(s) - truth).max() < math.radians(1.0), np.degrees(_read(s) - truth)  # no leg a turn (22.5 deg) off; they rest a sag away
     with mock.patch.object(zerocheck, "trusted_still", side_effect=ValueError("no board in view")):
         out = zerocheck.run(check_vc(s))
-    assert out["ok"] and out["by"] == "imu", out
+    assert not out["ok"] and out["by"] == "imu", out  # no leg a turn off, but the IMU never trusts a zero: doubted until a camera still does
+    assert s.machine.zeros_unverified is not None
+    verify_zeros(s)  # the camera still verifies them (the hub's own check, no person)
     s.clock.sleep(0.3)
     assert s.keeper.held is None and s.machine.hold_enable is None, (s.keeper.held, s.machine.hold_enable)
     s.drive_power("enable")

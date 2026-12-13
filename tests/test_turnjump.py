@@ -45,3 +45,16 @@ def test_the_first_read_of_a_session_opens_the_settle_too():
     assert _judge(tj, 0.0, 0.0) == []
     assert _judge(tj, TURN, 0.047) == [0]
     assert _judge(tj, TURN + 0.001, SETTLE + 0.5) == []
+
+
+def test_a_repeated_stamp_is_no_going_back_so_it_does_not_reopen_the_settle():
+    """#943: the G474 repeats one read's stamp across several reads (seven at one stamp on the bench). A repeat judges as its one copy does."""
+    for gap in (0.030, 0.200):  # 22.5 deg in 30 or 200 ms is motion the crank could make, once or repeated
+        verdicts: list[list[int]] = []
+        for copies in (1, 7):
+            tj = TurnJumps(N)
+            _judge(tj, 0.0, 1.0)  # the first read opens the settle to 2.0
+            for _ in range(copies):
+                _judge(tj, 0.0, 2.1)  # settled, and its stamp repeated
+            verdicts.append(_judge(tj, TURN, 2.1 + gap))
+        assert verdicts == [[], []], f"gap {gap}: {verdicts}"

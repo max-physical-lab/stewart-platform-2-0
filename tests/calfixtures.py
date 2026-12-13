@@ -52,12 +52,22 @@ def check_vc(s):
 
 
 def trusted_row(s) -> dict:
-    """A trusted still that reads every leg on the camera (zero error): what host/camera/visioncal.py gives the zero check, with the raw crank
-    read it carries (taken at another pose than the re-zero's own: a read the same as it would only agree with itself)."""
+    """A trusted still that reads every leg on the camera (zero error) with its plate at home: what host/camera/visioncal.py gives the zero
+    check. The raw crank read is taken at another pose than the re-zero's own (a read the same as it would only agree with itself). Trust needs
+    the accuracy the check verifies, which needs a still near home (zerocheck._accuracy_refusal)."""
+    import numpy as np
+
     from host.calrun import calreads, zerocheck
+    from space.scene import home_pose
 
     pose = (zerocheck.pending(calreads.store(s).read()) or {}).get("pose_deg")
-    return {"e_deg": [0.0] * 6, "ok": True, "trusted": True, "read_deg": [x + 3.0 for x in pose] if pose is not None else [3.0] * 6}
+    return {
+        "e_deg": [0.0] * 6,
+        "ok": True,
+        "trusted": True,
+        "read_deg": [x + 3.0 for x in pose] if pose is not None else [3.0] * 6,
+        "plate": np.asarray(home_pose(), float).tolist(),
+    }
 
 
 def verify_zeros(s) -> None:

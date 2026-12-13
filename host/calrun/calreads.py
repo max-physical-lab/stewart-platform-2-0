@@ -16,6 +16,7 @@ from host.cal.bringup_steps import BY_ID, PRODUCES, STEPS, next_info, step_list
 from host.cal.calstore import CalStore
 from host.cal.calfile import CalFile
 from host.link import calmodel as _calmodel
+from host.rules.applied import APPLY_NEXT
 
 
 def store(session=None) -> CalStore:
@@ -91,6 +92,14 @@ def status() -> dict:
         "missing": gone,
         "blocks": ["real start refused (host/session/machsel.py gate); emu starts with no file (identity)"] if gone else [],
     }
+
+
+def applied_view(file_rev: int | None, applied_rev: int | None) -> dict:
+    """The live session's part of cal.status: the rev it applied (read when it opened) against the file's. A write after that leaves the file
+    ahead, and only a new session applies it (APPLY_NEXT). `stale` says the file moved since the session opened: a trim the session applied
+    live moves it too, so the restart is what `applies` names for every write, not a verdict on the legs."""
+    stale = file_rev != applied_rev
+    return {"applied_rev": applied_rev, "stale": stale, "applies": APPLY_NEXT if stale else None}
 
 
 def history(limit: int = 50) -> list[dict]:

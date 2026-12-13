@@ -56,7 +56,7 @@ def test_a_leg_a_turn_off_after_an_mcu_reset_is_put_back_by_the_imu_and_enable_r
     s.clock.sleep(0.3)
     assert np.abs(_read(s) - truth).max() < math.radians(0.05)  # the turn back, every leg as it was
     assert s.machine.zeros_unverified is not None  # (a re-zero's zeros wait for the check)
-    with pytest.raises(ValueError, match="unverified"):
+    with pytest.raises(ValueError, match="zeros doubted"):
         s.drive_power("enable")
     verify_zeros(s)
     s.clock.sleep(0.3)

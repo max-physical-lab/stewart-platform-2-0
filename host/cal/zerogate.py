@@ -1,7 +1,7 @@
-"""The zeros gate: a zero-dependent act (enable, a move that drives, a script) is refused while the machine's zeros may have a whole turn wrong
-(`zeros_unverified`, the safety bound of host/calrun/zerocheck.py). A zero that is safe but not yet verified to its accuracy
-(`zeros_accuracy`) is not refused: the check is asked for, and the flag shows until a near-home still clears it. The check is asked for from the
-vision thread, which falls back to the plate IMU for the safety bound when it takes no still (camd down, the dark)."""
+"""The zeros gate: a zero-dependent act (enable, a move that drives, a script) is refused while the machine's zeros are doubted
+(`zeros_unverified`, host/rules/zeros.py). Only a camera still trusts a zero (host/calrun/zerocheck.py, or the board vision calibration). The
+check is asked for from the vision thread; with no camera still it falls back to the plate IMU, which can refuse a zero but never trust one
+(camd down, the dark)."""
 
 from __future__ import annotations
 
@@ -9,10 +9,8 @@ from __future__ import annotations
 def gate(live) -> str | None:
     """Why a zero-dependent act (enable, a move that drives, a script) is refused now, or None. Asks for the check when camd is up; the
     refusal names what is missing when it is not."""
-    m = live.session.machine
-    why = m.zeros_unverified
+    why = live.session.machine.zeros_unverified
     if why is None:
-        kick(live)
         return None
     kick(live)
     if live.vision is None:
@@ -21,10 +19,9 @@ def gate(live) -> str | None:
 
 
 def kick(live) -> None:
-    """Ask the vision thread for the check while either flag holds; a busy thread takes the next ask."""
+    """Ask the vision thread for the check while the zeros are doubted; a busy thread takes the next ask."""
     vc = live.vision
-    m = live.session.machine
-    if vc is None or (m.zeros_unverified is None and m.zeros_accuracy is None):
+    if vc is None or live.session.machine.zeros_unverified is None:
         return
     try:
         vc.check_zeros()

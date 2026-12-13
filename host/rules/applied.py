@@ -25,6 +25,11 @@ from host.emu import geomread
 
 
 TAU_NOMINAL = 0.020  # s: the camera latency assumed until one is measured (plant/sensor.py CameraSpec). Applied.latency applies it
+# What applies a store write to the real machine: a session reads the store when it opens and never again, so only a new session takes it (#924).
+APPLY_NEXT = (
+    "takes effect at the hub's next session (a session reads the store when it opens): release the drives (`power release`), then restart the "
+    "real hub on felix with `sh deploy/deploy-felix.sh real main` (its switch kickstarts com.stewart2.real)"
+)
 
 
 def latency_of(doc: dict) -> tuple[float, float] | None:
@@ -73,6 +78,7 @@ class Applied:
     geom: dict | None = None  # the accepted geometric identification's sections {sense, mech, geomfit} (host/cal/geomstore.py): the legs the
     # host drives and the vision judge reads (`legs_ik`); None: CAD's
     done: tuple = ()  # the steps whose results are in here
+    rev: int | None = None  # the store's rev these sections were read at (`cal status`'s applied rev: a write after it leaves the file ahead)
 
     @classmethod
     def load(cls, path, log=None) -> Applied:
@@ -113,6 +119,7 @@ class Applied:
             lens=lens if ok else None,
             tau=None if lat is None else lat[0],
             done=("zero",) if has_zero else (),
+            rev=doc.get("rev"),
         )
 
     @classmethod
@@ -141,6 +148,7 @@ class Applied:
             d.get("lens") if model_ok else None,
             geom,
             tuple(sorted(ok)),
+            rev=d.get("rev"),
         )
 
     # the host

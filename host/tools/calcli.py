@@ -194,6 +194,22 @@ def cmd_bench(st: CalStore, n: int) -> int:
     return 0
 
 
+def cmd_migrate_zeros(st: CalStore) -> int:
+    """The one-shot migration of the legacy zeros marker (host/tools/zerosmigrate.py): prints what it did; a second run changes nothing.
+    A store that does not exist yet has no marker to migrate: nothing is written (the hub's launch runs this on every start)."""
+    from host.tools import zerosmigrate  # lazy: the migration's writer
+
+    if not st.path.exists():
+        print(json.dumps({"ok": True, "changed": False, "why": "no calibration file yet"}))
+        return 0
+    try:
+        out = zerosmigrate.migrate(st)
+    except Conflict as e:
+        return _refuse(f"migrate-zeros: the file moved while it ran ({e}); run it again")
+    print(json.dumps({"ok": True, **out}))
+    return 0
+
+
 def cmd_show(st: CalStore, rig: dict | None) -> int:
     if rig is None:
         return _refuse("show_needs_rig: no rig.json to check the identified legs against (build the assets, or pass --rig)")
@@ -233,6 +249,7 @@ def main(argv: list[str] | None = None) -> int:
     _by(sub.add_parser("adopt"))
     sub.add_parser("bench").add_argument("-n", type=int, default=200)
     sub.add_parser("show")
+    sub.add_parser("migrate-zeros")  # the rewrite of a legacy zeros marker to the zeros state (every hub start runs it: deploy/hooks/launch.sh; idempotent)
     x = ap.parse_args(argv)
     if getattr(x, "by", "x").strip() == "":  # (argparse: --by is only on some subcommands; its absence is the default name)
         return _refuse("--by needs a name")
@@ -240,6 +257,8 @@ def main(argv: list[str] | None = None) -> int:
     try:
         if x.cmd == "show":
             return cmd_show(st, _rig(x.rig))
+        if x.cmd == "migrate-zeros":
+            return cmd_migrate_zeros(st)
         if x.cmd == "status":
             return cmd_status(st, _rig(x.rig))
         if x.cmd == "restamp":

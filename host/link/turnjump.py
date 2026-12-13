@@ -53,7 +53,7 @@ class TurnJumps:
                 self.gap[i] = prev is not None
                 continue
             ti = float(t[i])
-            fresh = prev is None or self.gap[i] or ti <= prev[1]
+            fresh = prev is None or self.gap[i] or ti < prev[1]  # a repeated stamp is no going back: the G474's 800 Hz STATUS repeats one (#943)
             if prev is not None:
                 step, dt = abs(float(q[i]) - prev[0]), ti - prev[1]
                 if step >= TURN / 2 and (driven or fresh or ti < self.until[i] or step > V_MAX * dt):

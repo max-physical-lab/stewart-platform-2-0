@@ -21,7 +21,7 @@ WHOLE_TURN = np.radians(360.0 / 16.0)  # one crank turn at the gear's ratio 16: 
 
 
 def test_trusted_zeros_name_their_source_and_rev():
-    z = zeros.Zeros(zeros.TRUSTED, source=zeros.BOARD, rev=2011)
+    z = zeros.Zeros(zeros.TRUSTED, source=zeros.VISION, rev=2011)
     assert z.refusal() is None
     with pytest.raises(ValueError, match="source and rev"):
         zeros.Zeros(zeros.TRUSTED, source=None, rev=2011)  # a zero with no writer is not a zero
@@ -41,7 +41,7 @@ def test_doubted_zeros_refuse_enable_and_name_the_board_remedy():
 
 def test_the_state_round_trips_through_the_store_document():
     """to_doc() is the `zeros` block of the store document; from_doc() reads the whole document (the block sits under `zeros`)."""
-    t = zeros.Zeros(zeros.TRUSTED, source=zeros.BOARD, rev=7)
+    t = zeros.Zeros(zeros.TRUSTED, source=zeros.VISION, rev=7)
     assert zeros.Zeros.from_doc({"zeros": t.to_doc()}) == t
     d = zeros.Zeros(zeros.DOUBTED, reason="tilt watch", legs=(0, 4))
     assert zeros.Zeros.from_doc({"zeros": d.to_doc()}) == d
@@ -142,3 +142,37 @@ def test_alternating_and_tri_symmetric_patterns_are_tilt_blind():
         assert np.isfinite(r) and r < 0.01, f"{pattern} should be invisible to tilt: {r}"
         _, status = zeroswatch.step(zeroswatch.Watch(threshold_deg=0.5), r)
         assert status == zeroswatch.OK
+
+
+# --- the Enable gate reads the zeros state (phase 2: the consumer switch) ----------------------------------------
+
+
+class _Store:
+    def __init__(self, doc: dict) -> None:
+        self._doc = doc
+
+    def read(self) -> dict:
+        return self._doc
+
+
+def _restored(doc: dict):
+    """The machine's flags as the hub restores them at open, from a store document."""
+    from types import SimpleNamespace
+
+    from host.calrun import zerocheck
+
+    m = SimpleNamespace(zeros_unverified=None)
+    zerocheck.restore_flags(m, lambda: _Store(doc))
+    return m
+
+
+def test_a_legacy_zeros_marker_with_no_state_refuses_enable_as_doubted():
+    """The old marker (checked, safe, no state) read as safe and refused nothing. Only a board-written state is trusted: a marker with none is doubted."""
+    m = _restored({"zeros": {"rev": 2011, "safe": True, "checked": True, "by": "camera"}})
+    assert m.zeros_unverified is not None
+    assert "board" in m.zeros_unverified
+
+
+def test_a_board_written_trusted_state_lets_enable_through():
+    m = _restored({"zeros": {"state": "trusted", "source": "vision", "rev": 2011}})
+    assert m.zeros_unverified is None

@@ -287,7 +287,7 @@ BUSY_WAIT_S = 2 * 3 * (4.0 + 2.0)  # s: the hub's own zero check holds the visio
 
 def still(c, frames: int = FRAMES) -> dict:
     """The hub's `cal.vision.still`. Refused while the vision thread is busy with the hub's own job (the zero check every gate asks for while
-    the zeros' accuracy flag holds, host/cal/zerogate.py kick; 12-05 c1205e stopped at its first hold on "busy (zerocheck)"): asked again,
+    the zeros are doubted, host/cal/zerogate.py kick; 12-05 c1205e stopped at its first hold on "busy (zerocheck)"): asked again,
     0.5 s apart, for up to BUSY_WAIT_S."""
     from host.client.api import Refused  # lazy: defers aiohttp
 

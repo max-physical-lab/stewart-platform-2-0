@@ -48,6 +48,7 @@ from core.rig import rig_of
 from host.cal.calstore import CalStore
 from host.cal.geomanchor import refit
 from source import provenance
+from host.rules.applied import APPLY_NEXT
 
 LASH_MAX = 5.0  # deg: a drive's backlash past this is a broken drive, not one to compensate (measured 0.7-2.3, 12-01)
 LASH_SEEN_MIN = 2  # train stills with a leg's load on its other side than at home: fewer, its backlash is the prior's, not measured
@@ -476,6 +477,7 @@ def main() -> None:
                 "why": rep["why"],
                 "ended": ended,
                 "rev": wrote,
+                "applies": APPLY_NEXT if wrote is not None else None,
             }
         ),
         flush=True,
