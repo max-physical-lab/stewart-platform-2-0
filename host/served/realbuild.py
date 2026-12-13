@@ -22,6 +22,7 @@ from .emurate import RateGovernor
 from .realpowerup import Powerup
 from host.rules.opening import Opening
 from host.base.rate import HOST_HZ
+from . import tickwarm
 from .realsession import Session
 from .realtwin import Twin, shared
 from host.base.worker import Worker
@@ -160,10 +161,12 @@ def absent(spec: machsel.MachineSpec, opening: Opening, emit, lease, e: BaseExce
 
 
 def _settle() -> None:
-    """The server's heap frozen, warm, before this process's first session, present or absent (host/base/heap.py). Stale assets (the motion
-    space refuses: SpaceError) freeze it cold: an absent hub is still served, and a present one's open refuses with the same SpaceError."""
+    """What the tick calls, loaded (host/served/tickwarm.py), then the server's heap frozen, warm, before this process's first session, present or
+    absent (host/base/heap.py). Stale assets (the motion space refuses: SpaceError) freeze it cold: an absent hub is still served, and a present
+    one's open refuses with the same SpaceError."""
     from space.runtime import SpaceError  # lazy: defers coal and the space package (until the build)
 
+    tickwarm.warm()
     try:
         heap.settle(shared)
     except SpaceError as e:
