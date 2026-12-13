@@ -281,8 +281,7 @@ class Sift:
         return math.degrees(math.sqrt(self.e2[ks])) < D_APART_DEG
 
     def next(self) -> tuple[int, int] | None:
-        """The most telling probe (`plan`, choices still in) of the legs not probed yet. None: the choices are told apart (a further probe only
-        adds the model's error to the one left), or none is left to make. Refused: not even a first."""
+        """The most telling probe (`plan`, choices still in) of the legs left. None: told apart (more probes only add model error), or none closes."""
         live = [ks for ks in self.e2 if self._in(ks)]
         left = [leg for leg in self.legs if leg not in {g for g, _ in self.probes}]
         if not left or (self.probes and len(live) < 2):
