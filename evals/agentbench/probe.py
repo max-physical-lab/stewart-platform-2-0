@@ -23,6 +23,19 @@ def sweep_run(hub: Hub, axis: str, amp: float, f1: float, secs: float = 6.0) -> 
     return hub.cli("run", "--routine", name)
 
 
+def _summary(hub: Hub, row: dict) -> dict:
+    """A run's name, how it ended, its tracking error (max, rms) and how well the host's loop kept time while it played (the stored recording's `loop`)."""
+    meta = (hub.cli("runs", "get", row["name"]).get("result") or {}).get("meta") or {}
+    loop = meta.get("loop") or {}
+    return {
+        "name": row["name"],
+        "ended": row.get("ended"),
+        "track_mm": (row.get("tracking") or {}).get("track_mm"),
+        "loop": {k: loop.get(k) for k in ("overruns", "skipped", "late_by", "max_ms", "mean_ms")},
+        "age_ms_max": (((row.get("tracking") or {}).get("read") or {}).get("age_ms") or {}).get("max"),
+    }
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="evals.agentbench.probe")
     ap.add_argument("--port", type=int, default=8821)
@@ -40,10 +53,7 @@ def main(argv: list[str] | None = None) -> int:
                 res = sweep_run(hub, ns.axis, amp, f1)
                 out["rows"].append({"axis": ns.axis, "amp": amp, "f1": f1, "ok": res.get("ok")})
         listing = (hub.cli("runs", "list").get("result") or {}).get("runs") or []
-        out["runs"] = [
-            {"name": r["name"], "ended": r.get("ended"), "track_mm": (r.get("tracking") or {}).get("track_mm"), "at": r.get("at")}
-            for r in sorted(listing, key=lambda r: r["at"])
-        ]
+        out["runs"] = [_summary(hub, r) for r in sorted(listing, key=lambda r: r["at"])]
     out["load1_end"] = os.getloadavg()[0]
     print("PROBE " + json.dumps(out, default=str))
     return 0
