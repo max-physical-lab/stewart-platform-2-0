@@ -54,7 +54,6 @@ def test_after_the_shutdown_closes_the_finishers_a_trial_ending_is_finished_on_t
     runner = SimpleNamespace(lock=threading.RLock(), since=lambda mark: {"overruns": 0, "ticks": 1}, mark=lambda: 0)
     live: Any = real_live(None, lambda m: None)
     live.session = session_stub(
-        ticks=(),
         host=SimpleNamespace(ticks=(), mode=None, setpoint=None, t=1.0, trim=None),
         runner=runner,
         mode="trial",

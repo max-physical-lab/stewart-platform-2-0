@@ -141,7 +141,7 @@ def test_a_new_drive_installed_after_a_stop_moves_the_trim_again(rig_json):
     h.trim_frozen = True
     run(h, 20, drive)
     assert h.trim is not None and np.array_equal(h.trim, np.zeros(6))
-    stub = live_stub(session=session_stub(host=h), spec=SimpleNamespace(kind="emu"), check_stop=lambda e: None, started_by=None)
+    stub = live_stub(session=session_stub(host=h), spec=SimpleNamespace(kind="emu"), started_by=None)
     stub.stops = stops_for(stub)
     stub.snapshot = snapshot_of(stub)
     reallive.RealLive.drive(cast(Any, stub), "page", drive, None)  # the install: the freeze is released under the lock

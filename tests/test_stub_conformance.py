@@ -1,0 +1,131 @@
+"""The shared stand-ins (tests/livestub.py) follow the product classes they stand for: the product is the one source.
+
+A stand-in is built by its class's own constructor, so a field or method the product adds is on it in the same commit (#961 was a hand-written
+Host that lacked a field the recording had begun to read). What can still drift is the other way, a name the product renamed or removed that
+a stand-in or a test still sets: that is read from the source. No built assets are read, so lint's ratchets stage runs this."""
+
+from __future__ import annotations
+
+import ast
+from pathlib import Path
+
+from tests import livestub
+
+ROOT = Path(__file__).resolve().parent.parent
+LIVE = ("host/served/reallive.py", "RealLive")
+STUBS = {  # builder in tests/livestub.py -> the product file and class it stands for
+    "live_stub": LIVE,
+    "real_live": LIVE,
+    "double_live": LIVE,
+    "power_live": LIVE,
+    "session_stub": ("host/served/realsession.py", "Session"),
+    "runner_stub": ("host/served/realrun.py", "RealRunner"),
+    "host_stub": ("host/session/host.py", "Host"),
+}
+OTHERS = {"snapshot_of", "stops_for", "CommandEpoch", "LeaseStub"}  # no product class of this repo behind them (LeaseStub: hwc's Lease)
+RECORDS = {"session_stub": {"started", "sent", "logged"}}  # a test's own records, hung on the stand-in and read back by the test
+
+
+def _tree(path: str) -> ast.Module:
+    return ast.parse((ROOT / path).read_text(encoding="utf-8"), filename=path)
+
+
+def _class(path: str, name: str) -> ast.ClassDef:
+    return next(n for n in _tree(path).body if isinstance(n, ast.ClassDef) and n.name == name)
+
+
+def _self_stores(node: ast.AST) -> set[str]:
+    return {
+        n.attr
+        for n in ast.walk(node)
+        if isinstance(n, ast.Attribute) and isinstance(n.ctx, ast.Store) and isinstance(n.value, ast.Name) and n.value.id == "self"
+    }
+
+
+def _class_names(cls: ast.ClassDef) -> set[str]:
+    """What the class body itself defines: methods, properties and class attributes."""
+    names = {n.name for n in cls.body if isinstance(n, ast.FunctionDef)}
+    names |= {n.target.id for n in cls.body if isinstance(n, ast.AnnAssign) and isinstance(n.target, ast.Name) and n.value is not None}
+    return names | {t.id for n in cls.body if isinstance(n, ast.Assign) for t in n.targets if isinstance(t, ast.Name)}
+
+
+def _surface(path: str, name: str) -> set[str]:
+    cls = _class(path, name)
+    return _class_names(cls) | _self_stores(cls)
+
+
+def _fresh(path: str, name: str) -> set[str]:
+    """The names a newly constructed object has."""
+    cls = _class(path, name)
+    init = next((n for n in cls.body if isinstance(n, ast.FunctionDef) and n.name == "__init__"), None)
+    return _class_names(cls) | (_self_stores(init) if init else set())
+
+
+def _builders() -> dict[str, ast.FunctionDef]:
+    return {n.name: n for n in _tree("tests/livestub.py").body if isinstance(n, ast.FunctionDef) and n.name in STUBS}
+
+
+def _unknown(tree: ast.AST, surfaces: dict[str, set[str]], own: dict[str, set[str]]) -> list[str]:
+    """`line builder.name` for every keyword a call passes to a stand-in that neither its class nor the builder's parameters have."""
+    bad = []
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id in surfaces:
+            builder = node.func.id
+            known = surfaces[builder] | own[builder] | RECORDS.get(builder, set())
+            bad += [f"{node.lineno} {builder}.{k.arg}" for k in node.keywords if k.arg is not None and k.arg not in known]
+    return bad
+
+
+def _params(f: ast.FunctionDef) -> set[str]:
+    return {a.arg for a in [*f.args.args, *f.args.kwonlyargs]}
+
+
+def test_every_shared_stand_in_is_mapped_to_its_class() -> None:
+    public = {n.name for n in _tree("tests/livestub.py").body if isinstance(n, (ast.FunctionDef, ast.ClassDef))}
+    assert public == set(STUBS) | OTHERS, "map a new stand-in of tests/livestub.py to the product class it stands for (STUBS)"
+
+
+def test_a_stand_in_is_built_by_its_class() -> None:
+    builders = _builders()
+    reaches = {
+        name: {n.id if isinstance(n, ast.Name) else n.attr for n in ast.walk(f) if isinstance(n, (ast.Name, ast.Attribute))} for name, f in builders.items()
+    }
+    built = {name for name, used in reaches.items() if STUBS[name][1] in used}
+    built |= {name for name, used in reaches.items() if used & built}  # (live_stub and power_live build on double_live)
+    assert built == set(STUBS), f"not built from the product class (a hand-written shape drifts): {sorted(set(STUBS) - built)}"
+
+
+def test_no_stand_in_carries_a_name_its_class_does_not_have() -> None:
+    surfaces = {name: _surface(*where) for name, where in STUBS.items()}
+    own = {name: _params(f) for name, f in _builders().items()}
+    bad = {p.name: b for p in sorted((ROOT / "tests").glob("*.py")) if (b := _unknown(ast.parse(p.read_text(encoding="utf-8")), surfaces, own))}
+    assert not bad, f"the product has no such field or method (renamed or removed): {bad}"
+    for name, f in _builders().items():  # (and the builder's own defaults)
+        keys = {k.value for d in ast.walk(f) if isinstance(d, ast.Dict) for k in d.keys if isinstance(k, ast.Constant) and isinstance(k.value, str)}
+        unknown = keys - surfaces[name] - set(livestub.END_METHODS)
+        assert not unknown, f"{name} defaults names its class does not have: {sorted(unknown)}"
+
+
+def test_the_session_end_overrides_name_its_methods() -> None:
+    """double_live forwards these `body` overrides to the live's SessionEnd (host/served/realend.py), by the method's name there."""
+    gone = set(livestub.END_METHODS.values()) - _surface("host/served/realend.py", "SessionEnd")
+    assert not gone, f"SessionEnd has no such method: {sorted(gone)}"
+
+
+def test_a_stand_in_has_every_field_of_a_new_object() -> None:
+    """(host_stub is left to the constructor check above: a Host reads the built rig.)"""
+    made = {
+        "live_stub": livestub.live_stub(),
+        "real_live": livestub.real_live(None, lambda m: None),
+        "double_live": livestub.double_live(lambda m: None),
+        "session_stub": livestub.session_stub(),
+        "runner_stub": livestub.runner_stub(),
+    }
+    missing = {name: sorted(_fresh(*STUBS[name]) - set(dir(stub))) for name, stub in made.items()}
+    assert not any(missing.values()), missing
+
+
+def test_a_removed_name_is_seen() -> None:
+    surfaces, own = {"session_stub": {"close"}}, {"session_stub": set()}
+    src = "session_stub(close=1, sent=[])\nsession_stub(do_release=1)\nother(do_release=1)\n"
+    assert _unknown(ast.parse(src), surfaces, own) == ["2 session_stub.do_release"]

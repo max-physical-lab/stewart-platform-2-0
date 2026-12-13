@@ -248,7 +248,6 @@ def test_a_hold_that_ends_the_trial_releases_the_camera(monkeypatch):
     freed: list[int] = []
     live: Any = real_live(None, lambda m: None)
     live.session = session_stub(
-        ticks=(),
         host=SimpleNamespace(ticks=(), mode=None, setpoint=None, t=1.0, trim=None),
         runner=SimpleNamespace(lock=threading.RLock(), since=lambda mark: {"overruns": 0, "ticks": 1}, mark=lambda: 0),
         mode="trial",

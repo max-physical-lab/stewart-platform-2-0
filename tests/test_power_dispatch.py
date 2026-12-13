@@ -15,6 +15,7 @@ from host.cranklevel import rigverbs
 from host.served.realsession import Session
 from host.base.refused import Refused
 from host.session.host import Hold
+from host.cranklevel.rigengine import Engine
 from host.link.calmodel import IDENTITY
 from host.link.linkio import Clock, EventLog
 from host.link.wiremsg import QOK_ALL
@@ -96,16 +97,12 @@ def engine(machine_text="real:dev", state="off") -> tuple[Any, Machine]:
         calls.append(("stop", why))
         return lambda: None
 
-    return session_stub(
-        machine=machine_text,
-        m=m,
-        calls=calls,
-        last_t=None,
-        clock=SimpleNamespace(now=lambda: 0.0),
-        begin_enable=lambda epoch=None: calls.append("begin_enable"),
-        do_release=lambda: calls.append("release"),
-        stop_state=stop_state,
-    ), m
+    session = session_stub(machine=m, calib=SimpleNamespace(zero_error=np.zeros(6)), clock=SimpleNamespace(now=lambda: 0.0))
+    eng: Any = Engine(session, "", machine_text)  # the crank rig's own engine; the two calls below are what a test observes
+    eng.calls = calls
+    eng.begin_enable = lambda epoch=None: calls.append("begin_enable")
+    eng.stop_state = stop_state
+    return eng, m
 
 
 def test_crank_enable_is_refused_by_the_rule_set_and_never_begun():

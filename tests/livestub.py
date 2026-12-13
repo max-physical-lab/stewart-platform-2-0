@@ -1,6 +1,5 @@
-"""The served session's admission surface, stood in for a test that calls a verb with a fake live (host/served/reallive.py RealLive):
-`admitted_epoch` (the Stop count the command was admitted under: 0, no Stop in the test) and `check_stop` (a Stop since that count:
-none here). A test passes its own fields beside them; a test that needs a Stop builds its own check_stop."""
+"""The shared stand-ins of the served classes: each built from the product class it stands for, which is the one source of its fields and
+methods (tests/test_stub_conformance.py keeps it so)."""
 
 from functools import partial
 from types import SimpleNamespace
@@ -8,26 +7,17 @@ import threading
 import time
 from typing import Any, cast
 
+import numpy as np
 
-def live_stub(**fields: Any) -> SimpleNamespace:
-    """`vision` None by default: camd down, as host/cal/zerogate.py kick reads it (a test passes its own to stand one in). The state groups
-    RealLive has (`port`, `trials`, `recs`: host/served/livestate.py) are the real classes at rest, and `snapshot()` reads the stub's own
-    `session` and `spec` at each call, so the code under test has one shape to read."""
-    from host.served.livestate import PortClaimState, RecordingState, TrialState  # lazy: the served session's import is heavy
 
-    live = SimpleNamespace(
-        **{
-            "admitted_epoch": lambda: 0,
-            "check_stop": lambda epoch: None,
-            "vision": None,
-            "port": PortClaimState(),
-            "trials": TrialState(),
-            "recs": RecordingState(),
-            **fields,
-        }
-    )
-    if "snapshot" not in fields:
-        live.snapshot = snapshot_of(live)
+def live_stub(**fields: Any) -> Any:
+    """A RealLive built by its own constructor (double_live), so every field the product reads is there, admitted under no Stop
+    (`admitted_epoch`), camd down (`vision` None). A test passes its own fields and methods beside them; a test that needs a Stop passes its
+    own `stops`. It is constructed with no session (as before one is up) and the test's is assigned after: the constructor's Stop trim would
+    otherwise bind to the fake's host."""
+    live = double_live(lambda msg: None)
+    for name, value in {"admitted_epoch": lambda: 0, "vision": None, **fields}.items():
+        setattr(live, name, value)
     return live
 
 
@@ -80,19 +70,21 @@ def snapshot_of(stub: Any) -> Any:
     return lambda: (stub.session, getattr(stub, "spec", None))
 
 
-def runner_stub(**fields: Any) -> SimpleNamespace:
-    """The served session's runner (host/served/realrun.py RealRunner) at rest: its lock (re-entrant, as the real one), not failed or
-    tripped, no camera, 800 Hz, and the mark and since the verbs read. A test passes what it drives beside them."""
-    base = {"lock": threading.RLock(), "failed": None, "tripped": None, "sensor": None, "sensor_fault": None, "rate": 800.0, "next": 0.0}
-    base |= {"mark": lambda: 0, "since": lambda m: {"overruns": 0, "ticks": 1}, "attach": lambda host: None}
-    return SimpleNamespace(**{**base, **fields})
+def runner_stub(**fields: Any) -> Any:
+    """The served session's runner (host/served/realrun.py RealRunner), built by its own constructor, at rest: not failed or tripped, no
+    camera, 800 Hz, and a mark and since a test reads without a tick. A test passes what it drives beside them."""
+    from host.served.realrun import RealRunner  # lazy: the served session's import is heavy
+
+    runner = RealRunner(cast(Any, None), cast(Any, None), SimpleNamespace(now=lambda: 0.0), 800.0)
+    base = {"mark": lambda: 0, "since": lambda m: {"overruns": 0, "ticks": 1}, "attach": lambda host: None}
+    for name, value in {**base, **fields}.items():
+        setattr(runner, name, value)
+    return runner
 
 
 def host_stub(**fields: Any) -> Any:
     """A real Host, built by its own constructor (so every attribute the product reads is there), whose tick and frame move nothing: what
     a recording taps. A test passes Host's own fields; a name Host does not have is refused."""
-    import numpy as np  # lazy: the served host's import is heavy
-
     from core.rig import rig_of
     from host.session.host import Host
 
@@ -111,25 +103,25 @@ def host_stub(**fields: Any) -> Any:
     return host
 
 
-def session_stub(**fields: Any) -> SimpleNamespace:
-    """The served session's teardown surface, as a real Session has it (host/served/realsession.py): `runner` (runner_stub), `log` (`add`),
-    `machine` and `host` (none: no trim to bind), `calib` and `geom` (none), `waiting` (none: its drives read), `turns` (the whole-turn state
-    a camera job marks: a new one), `applied` (no calibration applied), `clock` (`now`, `sleep`: the wall's). A test passes its own `close` beside it."""
-    from host.rules.applied import Applied
-    from host.served.realturn import Turns  # lazy: the served session's import is heavy
+def session_stub(**fields: Any) -> Any:
+    """A served Session (host/served/realsession.py), built by its own constructor, so every field the product reads is there, at rest:
+    `runner` (runner_stub), `log` (`add`), `machine`, `host`, `calib`, `geom`, `waiting`, `keeper`, `supply` (none), `clock` (the wall's).
+    A test passes its own fields and methods beside them. The constructor builds no host and reads no rig file: a test that needs one passes it."""
+    from unittest import mock  # lazy: only the stub needs it
 
-    base = {"runner": runner_stub(), "log": SimpleNamespace(add=lambda *a, **k: None), "machine": SimpleNamespace(), "host": None}
-    base |= {
-        "calib": None,
-        "geom": None,
-        "waiting": None,
-        "keeper": None,
-        "supply": None,
-        "turns": Turns(),
-        "applied": Applied(),
-        "clock": SimpleNamespace(now=time.monotonic, sleep=time.sleep),
-    }
-    return SimpleNamespace(**{**base, **fields})  # (a test sets its own host, mode or close beside the shape)
+    from host.served import realsession  # lazy: the served session's import is heavy
+
+    # where the class computes a field from its machine or host, a test's own value stands instead
+    own = {"calib": None, "mode": None} | {k: None for k in ("_twin",) if k in fields}
+    cls = type("SessionStub", (realsession.Session,), own)
+    clock = SimpleNamespace(now=time.monotonic, sleep=time.sleep)
+    log = SimpleNamespace(add=lambda *a, **k: None)
+    with mock.patch.object(realsession, "rig_of", lambda: {}), mock.patch.object(realsession, "Host", lambda rig, rate: SimpleNamespace(cal=None)):
+        session = cls(SimpleNamespace(), SimpleNamespace(zero_error=np.zeros(6)), clock, log)
+    base = {"runner": runner_stub(), "machine": SimpleNamespace(), "host": None, "calib": None}
+    for name, value in {**base, **fields}.items():  # (a test sets its own host, mode or close beside the shape)
+        setattr(session, name, value)
+    return session
 
 
 def double_live(

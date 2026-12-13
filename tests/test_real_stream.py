@@ -107,7 +107,6 @@ def test_a_running_stream_sends_a_retarget_to_the_wall_not_to_the_host():
         session=session,
         wall=wall,
         admitted_epoch=lambda: 0,
-        check_stop=lambda epoch: None,
         drive=lambda *a, **k: pytest.fail("a running stream is re-targeted, not reinstalled"),
     )
     live.stops = stops_for(live)
@@ -124,7 +123,7 @@ def test_a_session_recording_keeps_each_stream_target_as_it_arrived():
     session = session_stub(host=SimpleNamespace(mode=mode), clock=SimpleNamespace(now=lambda: 12.5))
     wall = SimpleNamespace(mode=mode, stream=lambda t: None)
     rec = ServedRecording("r390", "session", {})
-    live = live_stub(recs=RecordingState(session_rec=rec), crank=None, session=session, wall=wall, admitted_epoch=lambda: 0, check_stop=lambda epoch: None)
+    live = live_stub(recs=RecordingState(session_rec=rec), crank=None, session=session, wall=wall, admitted_epoch=lambda: 0)
     live.stops = stops_for(live)
     streamverb.stream(live, 1, {"type": "stream", "target": [0.1, 0, 0, 0, 0, 0], "ask": 7})
     live.recs.session_rec = None
