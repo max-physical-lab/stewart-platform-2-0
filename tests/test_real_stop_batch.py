@@ -11,10 +11,11 @@ from types import SimpleNamespace
 from typing import Any
 
 from host.contract import verbs
-from tests.livestub import double_live
+from tests.livestub import double_live, session_stub
 from tests.waiting import Budget
 from host.link.linkcore import REPLY_TIMEOUT
 from host.served import reallive
+from host.session import powerverb
 from host.served.realstops import StopQueue
 
 HANG_GUARD_S = 60 * REPLY_TIMEOUT  # a stuck queue, not a speed claim: 30 s of awake wall time (tests/waiting.py), 15 times the two silent runs the batch needs
@@ -291,3 +292,41 @@ def test_a_submit_racing_a_returning_loop_never_runs_a_second_loop_beside_the_fi
         t.join(2.0)
     assert observed == 1, f"two StopQueue loops ran calls at once (peak {observed})"
     assert peak[0] == 1
+
+
+def test_a_stop_does_not_wait_behind_a_motor_off_that_is_writing_the_last_pose(monkeypatch):
+    """`power motor off` holds the command thread while the keeper waits for the drives to rest and writes the pose (Keeper.flush, up to
+    FLUSH_WAIT_S, #907): the E-stop and the Script Stop run on their own threads and reach the G474 meanwhile."""
+    entered, written, returned = threading.Event(), threading.Event(), threading.Event()
+    sent: list = []
+    flush = lambda: (entered.set(), written.wait(4 * HANG_GUARD_S), returned.set())  # (a write that outlasts every wait below)
+    session = session_stub(
+        keeper=SimpleNamespace(flush=flush),
+        drive_power=lambda action, leg=None: sent.append(action),
+        machine=SimpleNamespace(motor_power=lambda level: SimpleNamespace(on=False, ms=0, dwell_ms=0)),
+    )
+    quiet = lambda self, *a, **k: None  # (the platform hold has its own tests)
+    live: Any = double_live(
+        lambda msg: None, body={"_guarded": lambda self, fn, name: fn, "hold": quiet, "hold_locked": quiet, "hold_after": quiet}, session=session
+    )
+    live.policy = verbs.policy_for("real")
+    live.inbox = reallive.Inbox(live.policy)
+    live.lease = SimpleNamespace(holder=None, clock=lambda: 0.0, last=0.0)
+    live.crank = None
+    monkeypatch.setattr(reallive.realcmd, "admit", lambda live, msg, page: True)
+    monkeypatch.setattr(reallive.realcmd, "run", lambda live, page, msg: powerverb.power(live, msg) if msg["type"] == "power" else sent.append(msg["type"]))
+    commands = threading.Thread(target=live.commands_body, daemon=True)
+    commands.start()
+    try:
+        live.command({"type": "power", "action": "motor", "state": "off"}, 1)
+        assert entered.wait(HANG_GUARD_S), "the command thread never reached the write"
+        live.command(dict(POWER_STOP), 2)
+        live.command(dict(STOP_SCRIPT), 3)
+        budget = Budget(HANG_GUARD_S)
+        while not budget.out() and not {"stop", "stopScript"} <= set(sent):
+            time.sleep(0.005)
+        assert {"stop", "stopScript"} <= set(sent) and not returned.is_set(), sent  # (both reached the G474 with the write still going)
+    finally:
+        written.set()
+        live.stop_loops()
+        commands.join(HANG_GUARD_S)
