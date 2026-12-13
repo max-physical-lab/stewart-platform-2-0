@@ -16,6 +16,8 @@ class Clock:
 
 
 class Machine:
+    link = None  # no device (ServedMachine.link)
+
     def __init__(self, state="on"):
         self.read, self.state, self.sent, self.stopped = np.zeros(6), state, [], False
 

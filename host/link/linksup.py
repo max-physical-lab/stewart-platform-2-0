@@ -19,6 +19,7 @@ reports `fault` and the host stops driving, the pipe closed, and a reconnect wit
 from __future__ import annotations
 
 import logging
+import time
 import traceback
 
 from . import wire
@@ -183,6 +184,7 @@ class Supervisor:
                 if link.lost is None:
                     self.watch()
                     continue
+                link.beat_at = None  # (waiting to connect again is not a stuck reader)
                 link.clock.sleep(wait)
                 if self.closing:
                     break
@@ -209,6 +211,7 @@ class Supervisor:
 
     def watch(self) -> None:
         link = self.link
+        link.beat_at = time.perf_counter()
         try:
             with link.pump_lock:  # (a diagnosis read owns the pipe while it holds this: host/machine/realdiag.py)
                 got = link.pump(link.clock.wall(link.link_timeout / 4))

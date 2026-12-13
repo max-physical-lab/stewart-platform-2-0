@@ -146,6 +146,7 @@ class RealRunner:
         self._stop = threading.Event()
         self.thread: threading.Thread | None = None
         self.stalls = StallWatch(self._stalled)  # the process's run gaps (#342): who held it, or whether it was run at all
+        self.beat_at: float | None = None  # perf_counter of the tick thread's last turn (the stall watch's, as link.beat_at)
 
     def attach(self, host) -> None:
         """The one tick's host from now on (the platform's Host, or a rig's own host object with the same `tick(t, status)`, `frame`, `mode`
@@ -167,6 +168,9 @@ class RealRunner:
         self.next = self.clock.now() + 1 / self.rate
         self.thread = threading.Thread(target=guarded(self.loop, self._died), name="host-tick", daemon=True)
         self.thread.start()
+        self.stalls.beats = {"host-tick": lambda: self.beat_at}
+        if (link := self.machine.link) is not None:
+            self.stalls.beats["real-link"] = lambda: link.beat_at
         self.stalls.start()
 
     def stop(self) -> None:
@@ -177,7 +181,7 @@ class RealRunner:
 
     def _stalled(self, **fields) -> None:
         if self.log is not None:
-            self.log.add("process_stall", **fields)
+            self.log.add("thread_stall" if "thread" in fields else "process_stall", **fields)
 
     @staticmethod
     def late_cause(waited: float, worked: float, period: float) -> str:
@@ -196,6 +200,7 @@ class RealRunner:
         most SLICE wall s, so a slow clock (sim.timescale near 0: one period is long in wall time) still sees a new scale and a stop that soon."""
         c = self.clock
         while (now := c.now()) < t and not self._stop.is_set():
+            self.beat_at = time.perf_counter()  # (a paused or held clock is waited out here: still a turn)
             time.sleep(min(c.wall(t - now), SLICE))
 
     def loop(self) -> None:
@@ -209,6 +214,7 @@ class RealRunner:
             self.wait_until(self.next)
             if self._stop.is_set():  # (stopped in the wait: no tick after stop)
                 break
+            self.beat_at = time.perf_counter()
             now = self.clock.now()
             if prev is not None:
                 self.period.observe(now - prev)

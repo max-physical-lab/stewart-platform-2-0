@@ -56,6 +56,7 @@ class Machine:
     test_the_stub_has_what_the_rig_reads pins the names against the real served machines."""
 
     msg = None  # the newest STATUS message: none kept (the engine reads q, not the message)
+    link = None  # no device (ServedMachine.link: the runner's stall watch reads it)
     qok = wire.QOK_ALL
     lost = None
     hold_enable = None

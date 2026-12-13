@@ -16,6 +16,8 @@ class Boom(BaseException):
 
 
 class StubMachine:
+    link = None  # no device (ServedMachine.link)
+
     def __init__(self):
         self.powered: list[str] = []
         self.reader_failed: str | None = None

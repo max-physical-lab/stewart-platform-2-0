@@ -35,6 +35,8 @@ PERIOD = 0.005  # s between wakes
 STALL_S = 0.04  # s late that is a stall: over half of the G474's USB_FAULT silence budget less the worst loop gap (host/link/linkio.py REAL_WRITE_TIMEOUT 0.08)
 GC_TICKS = 32  # host ticks: a generation-2 collection this long holds the loop as long as a stall does (32 / 800 Hz = STALL_S)
 GC_DIAG_S = GC_TICKS / HOST_HZ  # s: a generation-2 collection at least this long is diagnosed (gc2)
+THREAD_STALL_S = 0.1  # s without a beat before a watched thread's stacks are taken: the link reader's pump waits at most a quarter of LINK_TIMEOUT (12.5 ms)
+# and the G474 faults after 250 ms of host silence
 TOP = 8  # the census names this many of the commonest types and the largest containers
 SIZED = (list, dict, set, tuple, collections.deque)  # the containers whose length is their size (exact types: a subclass may not be sized so)
 FRAMES = 4  # innermost frames kept per thread
@@ -186,7 +188,8 @@ class GcTimes:
 
 
 class StallWatch:
-    """`report(ms=, cpu_ms=, load1=, stacks=)` is called (from the watch's thread) for each stall; `start()`, `stop()`."""
+    """`report(ms=, cpu_ms=, load1=, stacks=)` is called (from the watch's thread) for each stall of the process, `report(thread=, ms=, load1=, stacks=)`
+    for one of a thread in `beats` while the process ran; `start()`, `stop()`."""
 
     def __init__(self, report: Callable[..., object], period: float = PERIOD, stall_s: float = STALL_S):
         self.report, self.period, self.stall_s = report, period, stall_s
@@ -194,6 +197,9 @@ class StallWatch:
         self._stop = threading.Event()
         self.thread: threading.Thread | None = None
         self.gc = GcTimes()
+        self.beats: dict[str, Callable[[], float | None]] = {}  # thread name: the perf_counter of its last beat (None: it is not at its loop), set by the owner
+        self._held: dict[str, tuple[float, dict]] = {}  # a thread quiet past THREAD_STALL_S: its last beat, every thread's stacks as they were then
+        self._grace = 0.0  # perf_counter before which no thread is judged: the whole process was just held
 
     def start(self) -> None:
         self._stop.clear()
@@ -236,4 +242,23 @@ class StallWatch:
                     )
                 except Exception:  # noqa: BLE001 a watch never takes the hub down; its counts still say what it saw
                     pass
+                self._grace = time.perf_counter() + THREAD_STALL_S
+            self._threads(me)
             last, cpu = time.perf_counter(), time.process_time()
+
+    def _threads(self, me: int) -> None:
+        """A watched thread that has not beaten for THREAD_STALL_S while this one runs is held by something of its own (a lock, a call, the OS),
+        which no gap of the whole process says (12-13: the link reader sat 250 ms, the host stopped sending and the G474 faulted, no stall logged).
+        The stacks are taken while it is held; the report comes when it beats again."""
+        now = time.perf_counter()
+        for name, beat in list(self.beats.items()):
+            try:
+                at, held = beat(), self._held.get(name)
+                if held is not None and at != held[0]:
+                    del self._held[name]
+                    if at is not None:
+                        self.report(thread=name, ms=round((at - held[0]) * 1e3, 1), load1=round(os.getloadavg()[0], 2), stacks=held[1])
+                elif held is None and at is not None and now >= self._grace and now - at >= THREAD_STALL_S:
+                    self._held[name] = (at, stacks(me))
+            except Exception:  # noqa: BLE001 as above
+                pass

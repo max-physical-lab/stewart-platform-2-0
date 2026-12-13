@@ -213,3 +213,34 @@ def test_a_held_event_loop_is_reported_with_where_it_was_held_and_an_idle_one_is
 
     asyncio.run(go())
     assert len(seen) == 1 and seen[0]["ms"] >= 500 and any("blocking_call" in row for row in seen[0]["stack"])
+
+
+def test_a_watched_thread_stuck_on_a_lock_is_reported_with_its_frame_while_the_process_runs():
+    got: list[dict] = []
+    w = StallWatch(lambda **kw: got.append(kw))
+    lock, stop = threading.Lock(), threading.Event()
+    beat: list[float | None] = [None]
+
+    def pumping():
+        while not stop.is_set():
+            beat[0] = time.perf_counter()
+            with lock:
+                pass
+            time.sleep(0.005)
+
+    w.beats = {"reader": lambda: beat[0]}
+    th = threading.Thread(target=pumping, name="reader")
+    w.start()
+    th.start()
+    try:
+        time.sleep(0.05)
+        with lock:
+            time.sleep(0.4)  # (the lock is held asleep: the process runs, only the reader does not)
+        _until(lambda: any(r.get("thread") == "reader" for r in got), 5)
+    finally:
+        stop.set()
+        th.join()
+        w.stop()
+    r = next(r for r in got if r.get("thread") == "reader")
+    assert r["ms"] >= 300, r
+    assert any("pumping" in f for f in r["stacks"]["reader"]), r

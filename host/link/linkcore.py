@@ -68,6 +68,7 @@ class LinkCore:
         self.expect_fw = calib.expected_fw  # the firmware hash it must report, if the calibration names one
         self.lock, self.wlock = threading.Lock(), threading.Lock()  # state; writes
         self.pump_lock = threading.Lock()  # held by the reader while it pumps the pipe; a diagnosis read takes it (host/machine/realdiag.py)
+        self.beat_at: float | None = None  # perf_counter of the reader's last turn (None: the link is down), for the stall watch (host/base/stallwatch.py)
         self.cond = threading.Condition(self.lock)
         self.tp: Transport | None = None
         self.dec = wire.Decoder()
