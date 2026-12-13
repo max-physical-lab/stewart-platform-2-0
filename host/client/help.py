@@ -27,6 +27,7 @@ STATUS_HELP = "the machine as an agent needs it: t (the machine's own clock, s; 
 ZSH_NOTE = (
     'zsh does not split a variable into words: keep this client in a function, `h() { uv run python -m host.client --hub HUB "$@"; }`, not in `H="..."; $H`'
 )
+NOTES = f"A reply says what the next step needs: `--full` on any command prints all of it. {ZSH_NOTE}"
 
 
 def grouped_usage(rows: list[dict]) -> dict:
@@ -41,7 +42,7 @@ def grouped_usage(rows: list[dict]) -> dict:
         key = 1 if r.get("stop") else 3 if r["type"] == "sim" else 0 if r.get("drives") else 2 if (r["type"], r.get("action")) in reads else 4
         out[keys[key]].append(r["cli"])
     out["reads"] += [*(r.cli for r in ROUTES if r.cli), *BUILTIN_USAGE]
-    return {**out, "note": ZSH_NOTE}
+    return {**out, "note": NOTES}
 
 
 def _parameter(p: dict) -> str:

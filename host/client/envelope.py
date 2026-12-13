@@ -7,6 +7,8 @@ stdout carries exactly one JSON document, at the end of every command:
 
 `error.cause` is the hub's own stable code for a refusal when it gave one (host/safety/powerrules.py: tripped, not_clearable, qok_bad, …).
 
+What is printed is its short form (host/client/brief.py); `--full` on any command prints all of it.
+
 `result` is what the verb returned (left out when it returns nothing: its effect is in `state`); `state` is host/client/digest.py's digest of
 the machine as the command left it (left out when no frame came). stderr carries the one-line banner and a long command's progress, one JSON
 per line. The exit code says
@@ -21,6 +23,8 @@ from __future__ import annotations
 import json
 import os
 import sys
+
+from .brief import short
 
 OK, FAILED, REFUSED, TIMEOUT, CONNECTION, USAGE, INTERNAL, INTERRUPTED = 0, 1, 2, 3, 4, 64, 70, 130
 CODES = {
@@ -58,6 +62,7 @@ def failure(verb: str, code: str, message: str, state: dict | None, result: obje
 
 
 _EMITTED = False  # a document has been printed: one command, one document (cli.main reads it)
+_FULL = False  # print the whole document, not its short form
 
 
 def emitted() -> bool:
@@ -66,15 +71,21 @@ def emitted() -> bool:
 
 def begin() -> None:
     """A command starts (cli.main): nothing is printed yet."""
-    global _EMITTED
-    _EMITTED = False
+    global _EMITTED, _FULL
+    _EMITTED = _FULL = False
+
+
+def keep_full(full: bool) -> None:
+    """The command line said `--full`: its document is printed whole."""
+    global _FULL
+    _FULL = full
 
 
 def emit(doc: dict) -> None:
     """The document, one line on stdout; a failed one also leaves the process with its code."""
     global _EMITTED
     try:
-        print(json.dumps(doc), flush=True)
+        print(json.dumps(doc if _FULL else short(doc)), flush=True)
     except BrokenPipeError:  # (the reader had what it wanted and left: `| head`; the exit code still says how it ended)
         os.dup2(os.open(os.devnull, os.O_WRONLY), sys.stdout.fileno())  # (the interpreter flushes stdout once more on its way out)
     _EMITTED = True

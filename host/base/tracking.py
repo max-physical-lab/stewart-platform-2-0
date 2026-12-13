@@ -302,5 +302,5 @@ BALL_HELP = (
     "rest: track_mm = {max, rms, at_s: when the worst was}; reach_s = s until first within tol.mm; settle_s = s until within it to the end; held_s = longest unbroken stretch "
     "seen within it; unseen_s = time no frame saw a ball (not filled in); untracked_s = further time frames saw one and the gate took none (in the air, sunk, far), which breaks a hold too; final_mm = where it stood at the trial's last sighting, last_seen_s before the end (null, as settle_s, when that is over BALL_END_S = 0.5 s: the ball was lost; the `state.ball` printed after the command is read later, once the plate is let go and the ball rolls on); tol.mm is the band reach_s, settle_s and held_s are judged in. Without "
     'sightings: {"measured": false, "why"}. The recording keeps the sightings (meta.ball.off; the times of the untaken frames in meta.ball.unread), so the score can be computed again from it. '
-    "`runs list --brief` repeats held_s, final_mm and reach_s of each recorded trial."
+    "`runs list` repeats held_s, final_mm and reach_s of each recorded trial."
 )

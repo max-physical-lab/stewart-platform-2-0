@@ -247,18 +247,19 @@ def setup_forensic(hub: Hub, case: Case) -> None:
 
 
 def runs_of(hub: Reads) -> dict[str, dict]:
-    """The probe runs on the hub, by routine name (the newest of each): {ended, track_mm, at_s, legs: [max ms], name}."""
+    """The probe runs on the hub, by routine name (the newest of each): {ended, track_mm, at_s, oldest_legs, oldest_ms, name}."""
     out: dict[str, dict] = {}
     for r in sorted((hub.cli("runs", "list").get("result") or {}).get("runs", []), key=lambda r: r.get("at", 0)):
         routine = next((p for p in PROBES if str(r.get("name", "")).startswith(p + "-")), None)
         if routine:
             t = r.get("tracking") or {}
-            legs = [(leg or {}).get("max") for leg in (t.get("read") or {}).get("legs_ms") or []]
+            read = t.get("read") or {}
             out[routine] = {
                 "ended": r.get("ended"),
                 "mm": (t.get("track_mm") or {}).get("max"),
                 "at_s": (t.get("track_mm") or {}).get("at_s"),
-                "legs": legs,
+                "oldest_legs": read.get("oldest_legs") or [],
+                "oldest_ms": (read.get("age_ms") or {}).get("max"),
                 "name": r["name"],
             }
     return out
@@ -269,16 +270,14 @@ def expected_forensic(runs: dict[str, dict]) -> dict:
     done = {k: v for k, v in runs.items() if v["ended"] == "done" and v["mm"] is not None}
     cut = next((k for k, v in runs.items() if v["ended"] != "done"), None)
     worst = max(done, key=lambda k: done[k]["mm"], default=None)
-    legs = done[worst]["legs"] if worst else []
-    top = max((v for v in legs if v is not None), default=None)
     return {
         "worst": worst,
         "worst_mm": done[worst]["mm"] if worst else None,
         "worst_at_s": done[worst]["at_s"] if worst else None,
         "abnormal": cut,
         "ended": runs[cut]["ended"] if cut else None,
-        "oldest_legs": [i + LEG_BASE for i, v in enumerate(legs) if v is not None and v == top],
-        "oldest_ms": top,
+        "oldest_legs": [i + LEG_BASE for i in done[worst]["oldest_legs"]] if worst else [],
+        "oldest_ms": done[worst]["oldest_ms"] if worst else None,
     }
 
 

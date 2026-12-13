@@ -81,10 +81,9 @@ ROWS: tuple[Verb, ...] = (
         client_opts=(
             ClientOpt("name", "str", "only the runs whose name holds TEXT", "TEXT"),
             ClientOpt("last", "num", "only the N newest", "N"),
-            ClientOpt("brief", "flag", "one short entry each: name, how it ended, duration, track_mm, whether its loop counts"),
         ),
-        cli="runs list [--name TEXT] [--last N] [--brief]",
-        summary="the recorded runs, newest first (name, label, kind, how it ended, duration, sizes) and the saved routines, told to this page: {type: runs, runs, routines}; the CLI waits for and prints it. Per run: `ended` (how it finished: done, stopped, lost, ...) and `trip` (null when it ran to its end, else the same words: a guard trip or fault ends a run; `unknown: ...` when the recording holds no end), `tracking` (its score: host/base/tracking.py; `track_mm.at_s` and `read.age_ms.at_s` say when the worst was; `read.legs_ms[i]` is leg i's own read age (legs are numbered 0-5 everywhere) and `read.oldest_legs` the leg numbers whose reads were oldest, a tie listing all); `at` is the recording file's time in epoch seconds, and the digits after the routine's name are its local MMDDHHMMSS, not the run's start, `events` (how many lines of the session's event log it kept: commands sent and what the machine said, not only faults); the whole recording is `runs get NAME`",
+        cli="runs list [--name TEXT] [--last N]",
+        summary="the recorded runs, newest first, and the saved routines, told to this page: {type: runs, runs, routines}; the CLI waits for and prints it: per run its name, how it ended, duration, routine, worst and rms tracking error and whether they count. With --full, per run also its label, kind and sizes, and: `ended` (how it finished: done, stopped, lost, ...) and `trip` (null when it ran to its end, else the same words: a guard trip or fault ends a run; `unknown: ...` when the recording holds no end), `tracking` (its score: host/base/tracking.py; `track_mm.at_s` and `read.age_ms.at_s` say when the worst was; `read.legs_ms[i]` is leg i's own read age (legs are numbered 0-5 everywhere) and `read.oldest_legs` the leg numbers whose reads were oldest, a tie listing all); `at` is the recording file's time in epoch seconds, and the digits after the routine's name are its local MMDDHHMMSS, not the run's start, `events` (how many lines of the session's event log it kept: commands sent and what the machine said, not only faults); the whole recording is `runs get NAME`",
     ),
     Verb(
         "runs",

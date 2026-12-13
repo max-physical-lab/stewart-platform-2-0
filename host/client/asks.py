@@ -83,12 +83,9 @@ def tripped(got: dict) -> dict:
 
 
 def _listed(label: str, got: dict) -> dict:
-    """`runs list` and `routines list` as an agent reads them: the runs' trips, no routine `preview` (the pages' drawing of it, half of their
-    bytes; `routines get NAME` keeps it, #792), and what to do when no routine is saved."""
+    """`runs list` and `routines list` with the runs' trips, and what to do when no routine is saved."""
     if label == "runs list":
         got = tripped(got)
-    if "routines" in got:
-        got = {**got, "routines": [{k: v for k, v in r.items() if k != "preview"} for r in got["routines"]]}
     if label == "routines list" and not got.get("routines"):
         got = {
             **got,
@@ -97,35 +94,17 @@ def _listed(label: str, got: dict) -> dict:
     return got
 
 
-COMPILE_SHOWN = ("id", "duration", "peak", "check", "conditions")  # what an agent needs of a compile's answer; `--full`: the rest
+COMPILED_NOTE = "`routines save NAME --compiled <id>` keeps it (check.bad null: it may run); `peak` is an offset from home"
 
 
-def compiled_brief(got: dict) -> dict:
-    note = "`routines save NAME --compiled <id>` keeps it (check.bad null: it may run); `peak` is an offset from home; `--full` prints the rest"
-    return {**{k: got[k] for k in COMPILE_SHOWN if k in got}, "omitted": sorted(set(got) - set(COMPILE_SHOWN)), "note": note}
-
-
-def runs_picked(got: dict, name: str | None = None, last: float | None = None, brief: bool = False) -> dict:
-    """`runs list --name/--last/--brief`: the runs asked for (they come newest first), without the routines (`routines list` has them)."""
-    if name is None and last is None and not brief:
+def runs_picked(got: dict, name: str | None = None, last: float | None = None) -> dict:
+    """`runs list --name/--last`: the runs asked for (they come newest first), without the routines (`routines list` has them)."""
+    if name is None and last is None:
         return got
-    runs = [r for r in got.get("runs", []) if name is None or name in r.get("name", "")]
-    runs = runs if last is None else runs[: max(int(last), 0)]
-    if brief:
-        runs = [_run_line(r) for r in runs]
+    runs = [r for r in got.get("runs", []) if name is None or name in str(r.get("name", ""))]
+    if last is not None:
+        runs = runs[: max(0, int(last))]
     return {"runs": runs, "of": len(got.get("runs", []))}
-
-
-def _run_line(r: dict) -> dict:
-    score = r.get("tracking") or {}
-    out = {k: r.get(k) for k in ("name", "ended", "duration_s")}
-    if mm := score.get("track_mm"):
-        out["track_mm"] = {k: mm[k] for k in ("max", "rms") if k in mm}
-    if line := counts_line(score):
-        out["counts"] = line
-    if ball := r.get("ball"):
-        out["ball"] = {k: ball[k] for k in ("held_s", "final_mm", "reach_s", "tol", "measured", "why") if k in ball}
-    return out
 
 
 def _existing(c: Client, msg: dict, why: str, timeout: float) -> dict:
@@ -139,19 +118,17 @@ def _existing(c: Client, msg: dict, why: str, timeout: float) -> dict:
 
 
 def _shown(label: str, got: object, opts: dict) -> object:
-    """What of an answer the command line prints."""
+    """An answer with what the command line adds to it (what of it is printed: host/client/brief.py)."""
     if not isinstance(got, dict):
         return got
     if label in ("runs list", "routines list"):
         got = _listed(label, got)
     if label == "runs list":
-        return runs_picked(got, opts.get("name"), opts.get("last"), bool(opts.get("brief")))
-    if label == "routines save" and isinstance(got.get("routine"), dict):  # (the preview is the pages' drawing, 4 KB: `routines get NAME` keeps it)
-        return {**got, "routine": {k: v for k, v in got["routine"].items() if k != "preview"}}
-    if label == "routines compile" and not opts.get("full"):
-        return compiled_brief(got)
-    if label == "routines compile" and isinstance(got.get("plot"), dict):  # (the page's plot data is 9/10 of the answer: not an agent's)
-        return {**got, "plot": {"omitted": "the control page's plot data", "samples": len(got["plot"].get("t") or [])}}
+        return runs_picked(got, opts.get("name"), opts.get("last"))
+    if label == "routines compile":
+        if isinstance(got.get("plot"), dict):  # (the page's plot data is 9/10 of the answer: not an agent's, with `--full` either)
+            got = {**got, "plot": {"omitted": "the control page's plot data", "samples": len(got["plot"].get("t") or [])}}
+        return {**got, "note": COMPILED_NOTE}
     return got
 
 
@@ -179,9 +156,8 @@ def ask(c: Client, msg: dict, timeout: float, opts: dict | None = None) -> objec
 
 
 RUN_NOTE = (
-    "the recording's sample arrays are left out (`--out FILE` writes the whole document). meta.ended = `done`: it ran to its end; anything else is why it stopped "
-    "(a guard trip or fault says so there, and in meta.events, the session's event log lines it kept; both empty/done = nothing tripped; no meta.ended at all: how it ended is unknown, the recording was cut off or is older than the field). meta.tracking = its score (host/base/tracking.py; read.legs_ms[i] is leg i's own read age (legs are numbered 0-5 everywhere), null = never read; read.oldest_legs = the leg numbers with the largest max, so the oldest read ([] = no leg was read); read.age_ms counts only the samples where all six had been read, at_s = when its max was); "
-    "meta.loop = the 800 Hz loop: overruns = ticks that started over a period late, late_by = what held the tick before, lock (a command or plan held it), work (its own computing) or wake (the OS did not run it in time); skipped = ticks never run"
+    "the sample arrays are left out (`--out FILE` writes the whole document). meta.ended = `done`: it ran to its end; anything else is why it stopped "
+    "(a guard trip or fault says so there and in meta.events). meta.tracking = its score; meta.loop = the 800 Hz loop's overruns. `--full` prints both whole"
 )
 
 

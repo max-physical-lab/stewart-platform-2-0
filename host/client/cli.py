@@ -12,6 +12,7 @@ line says `--hub real` literally. Each command first prints `[KIND device rig=R 
 from __future__ import annotations
 
 import argparse
+import contextlib
 import json
 import os
 import re
@@ -33,7 +34,7 @@ from .api import Client, Refused
 from .asks import WAIT_STATES, ask, hello_said, new_emulator, readiness_holder, readiness_power, route_brief, wait_answer
 from .digest import digest, way_out
 from .envelope import Fail
-from .help import BUILTIN_USAGE, STATUS_HELP, ZSH_NOTE, about, grouped_usage, help_with_generators, unsplit, usage_hint
+from .help import BUILTIN_USAGE, NOTES, STATUS_HELP, about, grouped_usage, help_with_generators, unsplit, usage_hint
 from .trials import DISTURB_MIN, claim_for, run_script, run_trial, timed_trial
 
 
@@ -102,18 +103,21 @@ class AgentParser(argparse.ArgumentParser):
 
 
 def parser() -> argparse.ArgumentParser:
-    ap = AgentParser(prog="host.client", description=(__doc__ or "").splitlines()[0], epilog=ZSH_NOTE)
+    ap = AgentParser(prog="host.client", description=(__doc__ or "").splitlines()[0], epilog=NOTES)
     ap.add_argument("--hub", default="dev", help="dev (default) | sim | real | emu:<port> | URL")
     ap.add_argument("--timeout", type=float, default=30.0, help="s to connect, and for a command to take effect")
     ap.add_argument("--who", help="what a claim calls this client (shown to the pages)")
     sub = ap.add_subparsers(dest="cmd", required=True)
     sub.add_parser("hello", help="machine, rig, home, modes, build").add_argument("--full", action="store_true", help="every key but verbs")
-    sub.add_parser("frame")
-    sub.add_parser("watch").add_argument("secs", nargs="?", type=float, default=10.0)
+    _full(sub.add_parser("frame"))
+    watch = sub.add_parser("watch")
+    watch.add_argument("secs", nargs="?", type=float, default=10.0)
+    _full(watch)
     wait = sub.add_parser("wait", help="until the power state is STATE (ball_at_rest: the ball rests; idle: nothing moves), within --timeout")
     wait.add_argument("state", choices=WAIT_STATES, help="on/off/stopped/fault: the drives' power state; idle: no motion (a script has ended); ball_at_rest")
     wait.add_argument("--timeout", type=float, default=argparse.SUPPRESS, help="s to wait (default 30)")
-    sub.add_parser("status", help=STATUS_HELP)
+    _full(wait)
+    _full(sub.add_parser("status", help=STATUS_HELP))
     sub.add_parser("verbs", help="what this hub takes: each command's usage line (`<command> --help`: its summary; --full: the wire rows)").add_argument(
         "--full", action="store_true", help="the hub's whole rows (type, action, lease, args, ...) as the pages read them"
     )
@@ -134,7 +138,14 @@ def parser() -> argparse.ArgumentParser:
         for o in row.client_opts if isinstance(row, verbs.Verb) else ():  # (the client's own, never in the message: the row names them, #725)
             kw: dict[str, Any] = {"action": "store_true"} if o.kind == "flag" else {"type": str if o.kind == "str" else float, "metavar": o.metavar}
             sp.add_argument(f"--{o.name}", dest=o.name.replace("-", "_"), help=o.help, **kw)
+        _full(sp)
     return ap
+
+
+def _full(sp: argparse.ArgumentParser) -> None:
+    """`--full` on every command (the module's epilog says it once; a command that has its own says it in its usage)."""
+    with contextlib.suppress(argparse.ArgumentError):
+        sp.add_argument("--full", action="store_true", help=argparse.SUPPRESS)
 
 
 def message(ns: argparse.Namespace) -> dict:
@@ -223,7 +234,7 @@ def _route(url: str, r: Route, ns: argparse.Namespace, timeout: float) -> None:
             result: object = json.loads(data)
         except ValueError:  # (a route that answers text)
             result = {"text": data.decode(errors="replace")}
-        envelope.emit(envelope.success(_label(ns, r), route_brief(r.path, result, bool(a.get("full"))), None))
+        envelope.emit(envelope.success(_label(ns, r), route_brief(r.path, result, bool(vars(ns).get("full"))), None))
 
 
 CLAIM_NOTE = "held while this command runs: every command claims by itself, so a claim alone leaves no holder"
@@ -461,6 +472,7 @@ def main(argv=None) -> None:
     ap = parser()
     ns = ap.parse_args(argv)
     row = vars(ns).get("row")  # watch and wait are subcommands without a verb row
+    envelope.keep_full(bool(vars(ns).get("full")))
     try:
         url = hub_url(ns.hub)
     except ValueError as e:
