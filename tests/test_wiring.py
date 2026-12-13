@@ -37,7 +37,7 @@ def test_the_bus_names_come_from_board_h():
 
 def test_a_healthy_wiring_passes_and_says_what_it_could_not_see(healthy):
     assert W.passed(healthy), _failing(healthy)
-    assert any(x["warn"] and x["name"] == "rest pose vs landing" for x in healthy)  # the swap the check cannot see is said, not passed silently
+    assert any(x["warn"] and x["name"] == W.REST_NAME for x in healthy)  # the swap the check cannot see is said, not passed silently
     assert sum(x["name"].startswith("ID ") for x in healthy) == 6
 
 
@@ -97,8 +97,8 @@ def test_the_check_writes_nothing(tmp_path):
 
 
 def _cold(addr=None):
-    """A cold machine lying on its stops (ident/step_can.py `cold`'s recipe), configured, its drives off: the rest pose the file records.
-    hold=0: the free fall onto the stops the landing lines assume (the machine's gearbox holds where it was released: #297)."""
+    """A cold machine at rest, configured, its drives off: the pose the host's last rest file would record. hold=0: free fall onto the stops
+    (the real gearbox holds where it was released: #297, so a real rest is wherever it was last left; the check only compares it with itself)."""
     from plant.plant import Plant  # lazy: defers the MuJoCo model
 
     p = Plant(None, powered=False, hold=0.0)
@@ -108,64 +108,94 @@ def _cold(addr=None):
     return m
 
 
-def _check_cold(m, landing):
+def _last(ref):
+    """The host's last pose as `ref` stood at it (host/safety/lastpose.py's file, read back)."""
+    from host.safety import continuity as c
+
+    frame = c.Frame(sign=list(ref.calib.sign), turns=list(ref.calib.turns), cal_rev=ref.calib.rev)
+    return c.LastPose(tuple(float(x) for x in ref.status().q), frame, 1, 0.0, True)
+
+
+def _check_cold(m, rest):
     def wait(dt):
         t = m.plant.t + dt
         while m.plant.t < t:
             m.step()
 
-    return W.check(m, m.calib, wait, landing=landing)
+    return W.check(m, m.calib, wait, rest=rest)
 
 
-def test_a_cold_machine_at_its_recorded_landing_passes_every_leg():
-    import numpy as np
-
+def test_a_cold_machine_at_its_last_rest_passes_every_leg():
     ref = _cold()
-    lines = _check_cold(ref, W.landing_of({"homing": {"landing_deg": np.degrees(ref.status().q).tolist(), "landing_spread_deg": 0.1}}))
+    lines = _check_cold(ref, _last(ref))
     assert W.passed(lines), [(x["name"], x["value"]) for x in lines if not x["ok"]]
     assert W.complete(lines)
-    assert sum(x["name"].endswith("at landing") for x in lines) == 6
+    assert sum(x["name"].endswith(W.REST_SUFFIX) for x in lines) == 6
 
 
-def test_two_swapped_drives_fail_their_landing_lines_by_id():
-    """IDs 4 and 5 exchanged on legs 3 and 4 against the identity machine's landing: those two legs fail, named by ID."""
-    import numpy as np
-
+def test_two_swapped_drives_fail_their_last_rest_lines_by_id():
+    """IDs 4 and 5 exchanged on legs 3 and 4 against the identity machine's last rest: those two legs fail, named by ID."""
     ref = _cold()
-    landing = W.landing_of({"homing": {"landing_deg": np.degrees(ref.status().q).tolist(), "landing_spread_deg": 0.1}})
+    last = _last(ref)
     swapped = _cold(addr=[1, 2, 3, 5, 4, 6])
-    bad = {x["name"] for x in _check_cold(swapped, landing) if not x["ok"]}
-    assert {"ID 4 (leg 3) at landing", "ID 5 (leg 4) at landing"} <= bad, sorted(bad)
-    assert "ID 1 (leg 0) at landing" not in bad
+    bad = {x["name"] for x in _check_cold(swapped, last) if not x["ok"]}
+    assert {f"ID 4 (leg 3){W.REST_SUFFIX}", f"ID 5 (leg 4){W.REST_SUFFIX}"} <= bad, sorted(bad)
+    assert f"ID 1 (leg 0){W.REST_SUFFIX}" not in bad
 
 
-def test_no_landing_section_is_a_warning_not_a_pass_or_a_fail():
-    """Non-blocking (the motion tier does not refuse a REAL machine that lacks homing), but the check is incomplete: not a clean pass (#693)."""
-    ref = _cold()
-    lines = _check_cold(ref, W.landing_of({}))
-    landing_line = next(x for x in lines if x["name"] == "rest pose vs landing")
-    assert landing_line["ok"] and landing_line["warn"] and not landing_line["checked"]
-    assert W.passed(lines) and not W.complete(lines)
+def test_a_last_pose_that_cannot_be_judged_is_a_warning_with_its_reason_not_a_swap():
+    """A pose written while holding (power cut: the plate sags after it), none at all, or another frame: the check says it did not judge (#693)."""
+    swapped = _cold(addr=[1, 2, 3, 5, 4, 6])  # (what would read as a swap against a good reference)
+    for word in ("not written from a settled rest", "no readable last pose file"):  # (W.rest_reference's reasons, tested below)
+        rest = word
+        lines = _check_cold(swapped, rest)
+        line = next(x for x in lines if x["name"] == W.REST_NAME)
+        assert line["ok"] and line["warn"] and not line["checked"] and word in line["value"], line
+        assert W.passed(lines) and not W.complete(lines)
+        assert not any(x["name"].endswith(W.REST_SUFFIX) for x in lines)  # (no per-leg line: nothing was compared)
 
 
-def test_a_turn_in_the_calibration_is_not_a_landing_failure_but_a_residue_is():
-    """The CONFIG's turns count moves a leg's reading by whole crank turns (22.5 deg at ratio 16): a leg one turn off its landing's frame
-    passes, as after bring-up or a rezero that moves turns; a residue of a few degrees does not."""
+def test_rest_reference_reads_the_file_and_says_why_it_cannot(tmp_path):
+    from types import SimpleNamespace
+
+    from host.safety import continuity as c
+
+    def _why(path, calib) -> str:
+        why = W.rest_reference(path, calib)
+        assert isinstance(why, str), why
+        return why
+
+    calib = SimpleNamespace(sign=[1] * 6, turns=[0] * 6, rev=3)
+    path = str(tmp_path / "last_pose.json")
+    assert "no readable" in _why(path, calib)
+    frame = c.Frame(sign=[1] * 6, turns=[0] * 6, cal_rev=3)
+    c.write_last_pose(path, [0.1] * 6, frame, 1, 0.0)
+    assert "settled rest" in _why(path, calib)  # (a periodic write, or a file from before the mark)
+    c.write_last_pose(path, [0.1] * 6, frame, 2, 0.0, rest=True)
+    ref = W.rest_reference(path, calib)
+    assert not isinstance(ref, str) and ref.rest
+    other = SimpleNamespace(sign=[1] * 6, turns=[1] * 6, rev=3)
+    assert "other signs or turns" in _why(path, other)
+
+
+def test_a_leg_a_whole_turn_or_a_residue_off_its_last_rest_fails_and_a_hair_passes():
+    """The continuity check's own comparison (host/safety/continuity.py classify): a whole-turn relabel and a few degrees both fail; creep passes."""
     from types import SimpleNamespace
 
     import numpy as np
 
     ref = _cold()
     q0 = np.asarray(ref.status().q)
-    landing = W.landing_of({"homing": {"landing_deg": np.degrees(q0).tolist(), "landing_spread_deg": 0.1}})
-    turned = q0.copy()
-    turned[2] += np.radians(W.TURN_DEG)
-    residue = q0.copy()
+    turned, residue, hair = q0.copy(), q0.copy(), q0.copy()
+    turned[2] += W.TURN
     residue[4] += np.radians(5.0)
-    lines = W.landing_lines(landing, SimpleNamespace(state="off"), W.buses(), [1, 2, 3, 4, 5, 6], np.array([turned, residue]))
-    bad = {x["name"] for x in lines if not x["ok"]}
-    assert "ID 3 (leg 2) at landing" not in bad, bad
-    assert bad == {"ID 5 (leg 4) at landing"}, bad
+    hair[1] += np.radians(0.3)
+    lines = W.rest_lines(_last(ref), SimpleNamespace(state="off"), W.buses(), [1, 2, 3, 4, 5, 6], np.array([turned]))
+    assert {x["name"] for x in lines if not x["ok"]} == {f"ID 3 (leg 2){W.REST_SUFFIX}"}
+    lines = W.rest_lines(_last(ref), SimpleNamespace(state="off"), W.buses(), [1, 2, 3, 4, 5, 6], np.array([residue]))
+    assert {x["name"] for x in lines if not x["ok"]} == {f"ID 5 (leg 4){W.REST_SUFFIX}"}
+    lines = W.rest_lines(_last(ref), SimpleNamespace(state="off"), W.buses(), [1, 2, 3, 4, 5, 6], np.array([hair]))
+    assert all(x["ok"] for x in lines)
 
 
 def test_the_esp_link_line_warns_when_absent_or_silent_and_passes_with_its_rate_when_fresh():

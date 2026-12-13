@@ -5,8 +5,10 @@ the calibration verbs start, each its own module (loaded when its verb is asked 
 
 from __future__ import annotations
 
+import logging
 from concurrent.futures import Future
 
+from host import jsonlog
 from host.session import leasing
 from host.calrun import calcurrent, calreads, calwrites, skipapply
 from host.cal import calib as _calib
@@ -15,6 +17,8 @@ from host.cal.calstore import origin_of
 from host.calrun import calrecord
 from host.calrun.runfiles import session_of
 from host.link.calmodel import CalibrationError
+
+_LOG = logging.getLogger("host.calrun.calhandlers")
 
 
 def read(live, page, msg: dict) -> None:
@@ -40,7 +44,12 @@ def wiring(live) -> dict:
 
     s = session_of(live)
     try:
-        lines = W.check(s.machine, _calib.load(), s.clock.sleep, landing=W.landing_of(calreads.store().read()))
+        calib = _calib.load()
+        rest = W.rest_reference(s.keeper.path, calib) if s.keeper is not None else "this session keeps no last pose"
+        lines = W.check(s.machine, calib, s.clock.sleep, rest=rest)
+        for x in lines:
+            if not x.get("checked", True):  # (said in the log too: a check that did not judge must leave a trace of why)
+                jsonlog.event(_LOG, logging.INFO, "wiring_not_judged", f"{x['name']}: {x['value']}")
     except CalibrationError as e:
         lines = [
             W.line(

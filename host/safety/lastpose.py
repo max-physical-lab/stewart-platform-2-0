@@ -112,6 +112,7 @@ class Keeper:
         self.pacer = Pacer()
         last = c.read_last_pose(path)  # (any frame: only the sequence number carries on from it)
         self.seq: int = last.seq if last is not None else 0
+        self._marked = last is not None and last.rest  # the file says its pose is a settled rest
         self.held: str | None = None  # the hold this keeper set; a seed clears it, nothing else does
         self.doubted: tuple[int, ...] = ()  # the legs that hold names as in doubt, as data (#392: the page offers the IMU for them; () otherwise)
         self.paused = False  # the session waits for a leg's whole turn: no pass writes, the reference stays the pose before (realreprobe.await_turns)
@@ -210,13 +211,19 @@ class Keeper:
             return False
         return rx - s[2] >= SETTLE_S
 
-    def _unpaced(self, state: str, q: Sequence[float], rx: float, flush: bool) -> str | None:
-        """Why this pass's write does not wait for the pacer ('flush', 'stop', 'rest'), or None."""
-        rest = self._settled(state, q, rx) and state != "on" and self.pacer.moved(q)  # (every pass keeps the rest's clock, so it is asked first)
-        return "flush" if flush else "stop" if self._owed else "rest" if rest else None
+    def _at_rest(self, state: str, q: Sequence[float], rx: float) -> bool:
+        """The drives are not on and the reads have held still: what a write marks `rest` (host/safety/continuity.py LastPose.rest). Every pass keeps
+        the rest's clock, so it is asked first."""
+        return self._settled(state, q, rx) and state != "on"
 
-    def _sample(self, flush: bool = False) -> tuple[list[float], float, str | None, c.Frame] | None:
-        """The reads and the frame they are counted in, sampled together, and the write they allow: (q, now, why, frame), or None.
+    def _unpaced(self, rest: bool, q: Sequence[float], flush: bool) -> str | None:
+        """Why this pass's write does not wait for the pacer ('flush', 'stop', 'rest'), or None. A rest is written when the pose moved, and once more when
+        the file does not yet say it is a rest (a stop's or a periodic write, or a file from before the mark): a reader (the wiring check) judges only those."""
+        due = rest and (self.pacer.moved(q) or not self._marked)
+        return "flush" if flush else "stop" if self._owed else "rest" if due else None
+
+    def _sample(self, flush: bool = False) -> tuple[list[float], float, str | None, c.Frame, bool] | None:
+        """The reads and the frame they are counted in, sampled together, and the write they allow: (q, now, why, frame, rest), or None.
         `why` names a write the pacing does not hold back ('stop', 'rest', 'flush'); None: a periodic one."""
         if self.paused:
             return None
@@ -231,7 +238,8 @@ class Keeper:
         q, qok, now, frame = _legs(st.q), m.qok, self.clock.now(), self.frame()
         if qok != wire.QOK_ALL or not all(math.isfinite(x) for x in q):
             return None  # (never a write over a leg whose angle is unknown: may_write would refuse it too)
-        why = self._unpaced(st.state, q, m.rx, flush)
+        rest = self._at_rest(st.state, q, m.rx)
+        why = self._unpaced(rest, q, flush)
         jumps: int = m.jumps  # (after the sample: a relabel between the two is counted against it, never missed)
         ok = self._continuous(q, frame, jumps)
         if ok:
@@ -241,7 +249,7 @@ class Keeper:
         if not (why or self.pacer.due(now, q)):
             return None
         if c.may_write(linked=m.lost is None, state=st.state, qok=qok, q=q, age_s=now - m.rx, reference_ok=ok):
-            return (q, now, why, frame)
+            return (q, now, why, frame, rest)
         return None
 
     def _continuous(self, q: Sequence[float], frame: c.Frame, jumps: int) -> bool:
@@ -252,11 +260,11 @@ class Keeper:
             return c.reference_ok(c.read_last_pose(self.path, frame), q, TURN, hold_pending=False)
         return jumps == self._jumps
 
-    def _write(self, q: Sequence[float], now: float, why: str | None, frame: c.Frame) -> None:
+    def _write(self, q: Sequence[float], now: float, why: str | None, frame: c.Frame, rest: bool) -> None:
         """The durable write, called under `_wlk` and not `_lk`: `seq` is read and written only under `_wlk`, the state under `_lk`."""
         seq = self.seq + 1
         try:
-            c.write_last_pose(self.path, q, frame, seq, time.time())
+            c.write_last_pose(self.path, q, frame, seq, time.time(), rest)
         except (OSError, ValueError) as e:
             with self._lk:
                 self.pacer.failed(now)
@@ -265,6 +273,7 @@ class Keeper:
         with self._lk:
             self.seq = seq
             self.pacer.wrote(now, q)
+            self._marked = rest
             self._owed = False
         if why:
             self._note("write", seq=seq, why=why)
@@ -287,6 +296,7 @@ class Keeper:
                 self.seq += 1
                 self._trail, self._jumps = tuple(legs), m.jumps
                 self.pacer.wrote(self.clock.now(), legs)
+                self._marked = False  # (seed_last_pose writes it unmarked: the plate may still move)
                 if self.held is not None:
                     if m.hold_enable == self.held:
                         m.hold_enable = None

@@ -110,3 +110,41 @@ def test_motor_off_is_never_held_longer_than_the_wait(tmp_path, monkeypatch, cas
     t0 = time.monotonic()
     motor_off(b)  # (asserts the cut was made)
     assert time.monotonic() - t0 < 10 * lastpose.FLUSH_WAIT_S  # (the bound that ends it, ten times over)
+
+
+def _marked(b: Bench) -> bool:
+    lp = c.read_last_pose(b.path, b.keeper.frame())
+    assert lp is not None
+    return lp.rest
+
+
+def _settle(b: Bench, until: float = 1.9) -> None:
+    while b.t < until:
+        b.keeper.housekeep()
+        b.tick()
+
+
+def test_a_pose_written_at_a_settled_rest_is_marked_and_one_written_while_driving_is_not(tmp_path):
+    """#693: the wiring check judges only a pose the host saw standing still; a plate that held and then lost its power sags after the cut."""
+    b = Bench(tmp_path, sag)
+    assert not _marked(b)  # (a seed: the plate may still move)
+    b.tick()
+    b.release()
+    _settle(b)
+    assert b.written() == pytest.approx(SAG) and _marked(b)
+    b.state = "on"  # driven again: the periodic write follows the reads, and says nothing of rest
+    _settle(b, b.t + 3.0)
+    assert b.written() == pytest.approx(0.0) and not _marked(b)
+
+
+def test_a_rest_that_did_not_move_is_marked_once_when_the_file_does_not_say_it(tmp_path):
+    """A file from before the mark (or a stop's write) is upgraded when the plate has stood still, without a move, and only once."""
+    b = Bench(tmp_path, lambda t: 0.0)
+    assert not _marked(b)
+    b.tick()
+    b.release()
+    seq = b.keeper.seq
+    _settle(b)
+    assert _marked(b) and b.keeper.seq == seq + 2  # (the stop's write, then the rest's)
+    _settle(b, b.t + 2.0)
+    assert b.keeper.seq == seq + 2

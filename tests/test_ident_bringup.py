@@ -14,7 +14,6 @@ from host.rules.applied import Applied
 from ident.sim import world_of
 from host.cal.calfile import STEPS, CalFile, Check, NeedsData, Outcome
 from ident.ctx import Ctx
-from host.calrun.wiring import landing_of
 from host.tapes.runlog import Health, RunLog
 
 
@@ -81,10 +80,9 @@ def test_can_and_h5_gates_read_the_recordings(tmp_path):
     for land, want in ((drop(0.4), True), (drop(8.0), False), (home + 0.3, False)):  # tight blocks; loose blocks; it never fell
         c.path("h5.json").write_text(json.dumps({"home_deg": home.tolist(), "landing_deg": land.tolist(), "creep_deg_per_h": None}))
         assert analyse_h5(c).ok == want
-    tight = drop(0.4)  # the landing H5 writes is the one wiring reads back, in degrees
+    tight = drop(0.4)  # the landing H5 writes, in degrees: the mean of its repeats
     c.path("h5.json").write_text(json.dumps({"home_deg": home.tolist(), "landing_deg": tight.tolist(), "creep_deg_per_h": None}))
-    got = landing_of({"homing": analyse_h5(c).sections["homing"]})
-    assert got is not None and np.allclose(got["deg"], tight.mean(0))
+    assert np.allclose(analyse_h5(c).sections["homing"]["landing_deg"], tight.mean(0))
 
 
 def test_the_homing_step_writes_no_second_landing(tmp_path, rig_json):

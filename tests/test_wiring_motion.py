@@ -58,22 +58,22 @@ def test_no_analysed_legmap_is_one_failing_line():
 
 def _no_motion(*failing):
     names = ["link up", "firmware hash", "CONFIG crc", "fault", "encoders still", "FDCAN1 (PD0 rx, PD1 tx, IDs 4–6) drives"]
-    names += [f"ID {i + 1} (leg {i})" for i in range(6)] + [f"ID {i + 1} (leg {i}) at landing" for i in range(6)]
+    names += [f"ID {i + 1} (leg {i})" for i in range(6)] + [f"ID {i + 1} (leg {i}) vs last rest" for i in range(6)]
     return [{"name": n, "ok": n not in failing, "warn": False, "value": "", "expect": "", "wire": ""} for n in names]
 
 
-def test_a_swaps_failing_landing_lines_carry_over_and_the_move_proceeds():
-    """A swap of two IDs: their drives answer (drive lines pass), their landing lines fail, and so does encoders still. The motion tier
+def test_a_swaps_failing_last_rest_lines_carry_over_and_the_move_proceeds():
+    """A swap of two IDs: their drives answer (drive lines pass), their last-rest lines fail, and so does encoders still. The motion tier
     resolves those: it proceeds, and carries them as warnings."""
-    blocking, carried = WM.gate(_no_motion("ID 4 (leg 3) at landing", "ID 5 (leg 4) at landing", "encoders still"))
+    blocking, carried = WM.gate(_no_motion("ID 4 (leg 3) vs last rest", "ID 5 (leg 4) vs last rest", "encoders still"))
     assert blocking == []
-    assert {x["name"].split(": ", 1)[1] for x in carried} == {"ID 4 (leg 3) at landing", "ID 5 (leg 4) at landing", "encoders still"}
+    assert {x["name"].split(": ", 1)[1] for x in carried} == {"ID 4 (leg 3) vs last rest", "ID 5 (leg 4) vs last rest", "encoders still"}
     assert all(x["ok"] and x["warn"] for x in carried)
 
 
-def test_a_silent_drive_refuses_even_though_its_landing_line_fails():
-    blocking, _ = WM.gate(_no_motion("ID 5 (leg 4)", "ID 5 (leg 4) at landing"))
-    assert {x["name"] for x in blocking} == {"ID 5 (leg 4)", "ID 5 (leg 4) at landing"}
+def test_a_silent_drive_refuses_even_though_its_last_rest_line_fails():
+    blocking, _ = WM.gate(_no_motion("ID 5 (leg 4)", "ID 5 (leg 4) vs last rest"))
+    assert {x["name"] for x in blocking} == {"ID 5 (leg 4)", "ID 5 (leg 4) vs last rest"}
 
 
 def test_link_fault_crc_and_bus_lines_refuse():
@@ -85,7 +85,7 @@ def test_link_fault_crc_and_bus_lines_refuse():
 # ---- run() against a fake hub: every way out of the energized part releases, and the exit code says what happened ----
 
 
-OK_LINES = [{"name": n, "ok": True, "warn": False, "value": "", "expect": "", "wire": ""} for n in ("link up", "ID 1 (leg 0)", "ID 1 (leg 0) at landing")]
+OK_LINES = [{"name": n, "ok": True, "warn": False, "value": "", "expect": "", "wire": ""} for n in ("link up", "ID 1 (leg 0)", "ID 1 (leg 0) vs last rest")]
 
 
 ROUTINE_ID = "0123456789abcdef"  # (the id the fake hub gives a compiled routine; saved as `legmap-<its first 10>`)

@@ -162,7 +162,6 @@ OWNERS: dict[str, str | None] = {
     "AT_HOME_DEG": None,  # retired (#854): calrecord reads HOME_TOL, the one home tolerance
     "TURN": "host/link/calmodel.py",  # one crank turn, rad; wiring, zerocheck and the rest import it
     "TURN_DEG": "host/link/calmodel.py",  # the same turn in degrees (#854: wiring and zerocheck had their own copies)
-    "wrapped_deg": "host/calrun/wiring.py",
     "REST": "host/safety/powerrules.py",  # rad/s of crank at rest (the firmware's); one meaning per name (#854)
     "REST_HOLD_S": "host/machine/timing.py",  # s held at rest after the boot (was timing.REST)
     "SAME_POSE_RAD": "host/served/realturn.py",  # rad: reads this close are the same pose (was realturn.REST)

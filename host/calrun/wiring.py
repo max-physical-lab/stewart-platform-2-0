@@ -5,9 +5,10 @@ returns one line per fact: {name, ok, warn, value, expect, wire}. A failing line
 the pins from firmware/g474/include/board.h). It runs the same on the simulated machine (host/emu/cmachine.py), the emulator behind its
 pty and the real link, since it only uses the Machine protocol (host/machine/machine.py).
 
-What it cannot see: two drives whose IDs are swapped, when the calibration holds no landing pose to compare the cranks with (a swap moves
-each crank only by the difference of the two legs' landing angles, and the drives answer with their own IDs, so the bus is silent about
-it). That is the motion tier's job (legmap), not this check's; the line for it says so and passes with a warning.
+Two drives whose IDs are swapped: the drives answer with their own IDs, so the bus is silent about it, but a swap moves each crank by the
+difference of the two legs' rest angles. The cranks are compared with the host's last pose (host/safety/lastpose.py) when it was written from a
+settled rest, by the same comparison the continuity check makes (host/safety/continuity.py classify). When there is no such pose (none, another
+frame, or power was cut while holding), the line says it did not judge and passes with a warning; the motion tier (legmap) is what proves a swap.
 """
 
 from __future__ import annotations
@@ -16,10 +17,10 @@ import math
 
 import numpy as np
 
-from host.cal.bringup_steps import H5_PASS
 from host.calrun.canpoll import STILL_DEG
 from host.link.fwcfg import const, drive_can_buses
-from host.link.calmodel import TURN_DEG
+from host.link.calmodel import TURN
+from host.safety.continuity import LastPose, classify, read_last_pose
 from host.link.wiremsg import AUX_NEVER, N
 
 WINDOW_S = 1.0  # s the check reads over (the no-motion test: a machine at rest shows no encoder change beyond STILL_DEG)
@@ -31,7 +32,7 @@ COUNTERS = ("misses", "giveups")
 
 
 def line(name: str, ok: bool, value, expect: str, wire: str = "", warn: bool = False, checked: bool = True) -> dict:
-    """`checked` False: the line did not test what it names (no landing reference, drives not off): it passes as a warning, and the
+    """`checked` False: the line did not test what it names (no last rest to compare with, drives not off): it passes as a warning, and the
     verdict says the check is incomplete (complete)."""
     return {"name": name, "ok": bool(ok), "warn": bool(warn), "checked": bool(checked), "value": value, "expect": expect, "wire": wire}
 
@@ -211,76 +212,73 @@ def esp_line(frames: list) -> dict:
     return line(name, True, value, expect)
 
 
-def landing_of(doc: dict) -> dict | None:
-    """The rest pose the bring-up recorded (the calibration file's `homing` section, host/link/calmodel.py: host q in deg, and its spread), or None while the section lacks it."""
-    h = doc.get("homing") or {}
-    if "landing_deg" not in h:
-        return None
-    return {"deg": [float(x) for x in h["landing_deg"]], "spread": float(h.get("landing_spread_deg", 0.0))}
+REST_TOL_DEG = 0.6  # deg: a settled rest stays within this of itself (measured 12-13: 0.3 deg of creep in 10 min after a release); the closest two legs' rest angles differ by 1.5 deg
+REST_NAME = "rest pose against the last rest"  # the line that says the check could not judge
 
 
 def qs_of(samples: list) -> np.ndarray:
     return np.array([st.q for st, _ in samples], float)
 
 
-def wrapped_deg(d: float) -> float:
-    """The distance d (deg) modulo one crank turn, to the nearest: a leg whose turns count differs from the landing's by k shows 0."""
-    return abs((d + TURN_DEG / 2) % TURN_DEG - TURN_DEG / 2)
+def rest_reference(path: str, calib) -> LastPose | str:
+    """What the cranks are compared with: the host's last pose (host/safety/lastpose.py, in `calib`'s frame) when it was written from a settled
+    rest, else why this check cannot judge. A plate whose power was cut while it held sags after the cut (up to ~8 deg), and a file from before
+    the rest mark says nothing about it: neither may ever read as a swap."""
+    if read_last_pose(path) is None:
+        return "no readable last pose file (the host has not yet seen the plate stand still)"
+    last = read_last_pose(path, {"sign": list(calib.sign), "turns": list(calib.turns), "cal_rev": calib.rev})
+    if last is None:
+        return "the last pose was recorded under other signs or turns than this calibration's"
+    if not last.rest:
+        return "the last pose was not written from a settled rest (power may have been cut while holding: the plate sags after a cut)"
+    return last
 
 
-def landing_lines(landing: dict | None, st, buses: list[dict], ids: list[int], qs: np.ndarray) -> list[dict]:
-    """Each leg's crank against the recorded landing, with the drives off and still, modulo one crank turn (wrapped_deg: the CONFIG's turns
-    count is not part of the landing, and a later rezero moves it). A leg off its landing by more than the tolerance
-    (max of H5_PASS, the owner's bound on a repeatable landing, and twice the recorded spread) names its ID: two drives swapped (their
-    magnets' zeros differ, a residue mod one turn) or a plate not on its blocks. The motion tier is what tells which. No section: one warning."""
-    if landing is None:
+def rest_lines(rest: LastPose | str, st, buses: list[dict], ids: list[int], qs: np.ndarray) -> list[dict]:
+    """Each leg's crank against the last rest, with the drives off: the same comparison the continuity check makes at Enable (continuity.classify:
+    a leg a whole turn away, or between two, or off by a residue). A leg off by more than REST_TOL_DEG names its ID: two drives swapped (a swap
+    moves each crank by the difference of the two legs' rest angles), a leg that slipped a turn, or a plate moved since. The motion tier tells
+    which. Three results: pass, fail, and a warning that did not judge (`checked` False) with its reason."""
+    if isinstance(rest, str) or st.state != "off":
+        why = rest if isinstance(rest, str) else f"the drives are {st.state}: the rest is compared with them off"
         return [
             line(
-                "rest pose vs landing",
+                REST_NAME,
                 True,
-                "not checked",
-                "the calibration's homing.landing_deg",
-                "the calibration holds no landing reference: a swap of two drives is not seen here, the motion tier (legmap) is",
+                f"not judged: {why}",
+                "the cranks at the last rest",
+                "a swap of two drives is not seen here, the motion tier (legmap) is",
                 warn=True,
                 checked=False,
             )
         ]
-    if st.state != "off":
-        return [
-            line(
-                "rest pose vs landing",
-                True,
-                f"not checked: {st.state}",
-                "the drives off",
-                "the landing is compared with the drives off",
-                warn=True,
-                checked=False,
-            )
-        ]
-    tol = max(H5_PASS, 2 * landing["spread"])
-    q = np.degrees(qs[-1])
     out = []
-    for i in range(N):
-        d = wrapped_deg(float(q[i]) - landing["deg"][i])
-        bus = _bus_of(buses, ids[i])
+    for i, v in enumerate(classify(rest.q, [float(x) for x in qs[-1]], TURN)):
+        d = math.degrees(v.delta)
+        bad = v.kind != "ok" or abs(d) > REST_TOL_DEG
+        value = (
+            "no angle"
+            if v.kind == "no_data"
+            else f"{d:+.2f} deg" + (f", {v.k:+d} whole turn" if v.kind == "flipped" else ", between two turns" if v.kind == "ambiguous" else "")
+        )
         out.append(
             line(
-                f"ID {ids[i]} (leg {i}) at landing",
-                d <= tol,
-                f"{d:.2f} deg off (tol {tol:.2f})",
-                f"within {tol:.2f} deg",
-                f"two drives swapped on {bus['inst']} (their magnets' zeros differ), or the plate is not on its blocks; the motion tier proves which"
-                if d > tol
+                f"ID {ids[i]} (leg {i}){REST_SUFFIX}",
+                not bad,
+                value,
+                f"within {REST_TOL_DEG:.1f} deg of the last rest",
+                f"two drives swapped on {_bus_of(buses, ids[i])['inst']}, a leg slipped a turn, or the plate moved since it last stood still; the motion tier proves which"
+                if bad
                 else "",
             )
         )
     return out
 
 
-def check(machine, calib, wait, seconds: float = WINDOW_S, polls: int = POLLS, landing: dict | None = None) -> list[dict]:
+def check(machine, calib, wait, seconds: float = WINDOW_S, polls: int = POLLS, rest: LastPose | str = "no last pose was given") -> list[dict]:
     """The wiring lines of `machine` against `calib` (the calibration the host would send: its legmap, sign, turns, current, and the
-    firmware hash it pins). `wait(dt)` lets time pass (the clock's sleep, or the simulation's advance). `landing`: landing_of(the file), the
-    rest pose the cranks are compared with when the drives are off. Writes nothing."""
+    firmware hash it pins). `wait(dt)` lets time pass (the clock's sleep, or the simulation's advance). `rest`: rest_reference(...), the
+    last rest the cranks are compared with when the drives are off, or why it cannot be judged. Writes nothing."""
     if machine.lost is not None:
         return [line("link up", False, machine.lost, "the link is up", "the USB cable, or the host process that holds the pipe")]
     if not machine.has_firmware:
@@ -297,19 +295,19 @@ def check(machine, calib, wait, seconds: float = WINDOW_S, polls: int = POLLS, l
             lines.append(_drive_line(i, ids[i], _bus_of(bus_rows, ids[i]), silent[i], msg1, frames, tripped, seconds))
     lines += _bus_error_lines(bus_rows, frames)
     lines.append(esp_line(frames))
-    lines += landing_lines(landing, st1, bus_rows, ids, qs_of(samples))
+    lines += rest_lines(rest, st1, bus_rows, ids, qs_of(samples))
     return lines
 
 
-# The lines the motion tier (ident/wiring_motion.py) resolves: a landing line ("ID k (leg i) at landing") that fails while its drive's own
+# The lines the motion tier (ident/wiring_motion.py) resolves: a rest line ("ID k (leg i) vs last rest") that fails while its drive's own
 # line passes (a swap: the drive answers, from the wrong leg; or a plate off its blocks), and the encoders' stillness: the camera decides which. A failing line of any other name is a fact that
 # makes a move unsafe or meaningless, so the motion tier refuses (one owner: this module; the motion tier imports it).
-LANDING_SUFFIX = " at landing"
+REST_SUFFIX = " vs last rest"
 RESOLVED_BY_MOTION = ("encoders still",)
 
 
 def resolved_by_motion(name: str) -> bool:
-    return name in RESOLVED_BY_MOTION or name.endswith(LANDING_SUFFIX)
+    return name in RESOLVED_BY_MOTION or name.endswith(REST_SUFFIX)
 
 
 def passed(lines: list[dict]) -> bool:
@@ -318,5 +316,5 @@ def passed(lines: list[dict]) -> bool:
 
 
 def complete(lines: list[dict]) -> bool:
-    """Every line tested what it names: False while a line is unchecked (a passing warning that is not a verdict, e.g. no landing)."""
+    """Every line tested what it names: False while a line is unchecked (a passing warning that is not a verdict, e.g. a last rest that cannot be judged)."""
     return all(x.get("checked", True) for x in lines)

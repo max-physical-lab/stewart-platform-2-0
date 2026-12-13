@@ -6,7 +6,7 @@ wiring gives leg_of_address == [0..5] and sign == +1 for every leg. Nothing is w
 
 Run it on the hub's own host (felix for the REAL hub): the recorded tape is read from that host's state directory, not over the link.
 Before any move it runs the no-motion `cal wiring` and refuses unless every failing line is one the motion tier resolves
-(wiring.resolved_by_motion: a landing line whose drive answers, and the encoders' stillness); those are carried as warnings.
+(wiring.resolved_by_motion: a last-rest line whose drive answers, and the encoders' stillness); those are carried as warnings.
 
     uv run python -m ident.wiring_motion --hub emu:<port>|sim|real|URL [--out DIR]
 
@@ -32,7 +32,7 @@ from host.client.cli import hub_url
 from host.calrun import calmarks
 from host.calrun.calrecord import CAM_DWELL, CAM_MOVE
 from host.calrun.calroutine import holds
-from host.calrun.wiring import LANDING_SUFFIX, line, resolved_by_motion
+from host.calrun.wiring import REST_SUFFIX, line, resolved_by_motion
 from host.cal import legmap_pose
 from host.cal.calibrate import HOME
 from host.base.refused import Refused
@@ -93,13 +93,13 @@ def _doc(x: object) -> dict:
 
 def gate(lines: list[dict]) -> tuple[list[dict], list[dict]]:
     """(blocking, carried): the failing lines that refuse a move, and the failing lines the motion tier resolves (wiring.resolved_by_motion),
-    carried as warnings. A landing line is carried only when its drive's own line passed: a silent drive fails both, and refuses."""
+    carried as warnings. A last-rest line is carried only when its drive's own line passed: a silent drive fails both, and refuses."""
     passing = {x["name"] for x in lines if x["ok"]}
     blocking, carried = [], []
     for x in lines:
         if x["ok"]:
             continue
-        drive = x["name"][: -len(LANDING_SUFFIX)] if x["name"].endswith(LANDING_SUFFIX) else x["name"]
+        drive = x["name"][: -len(REST_SUFFIX)] if x["name"].endswith(REST_SUFFIX) else x["name"]
         if resolved_by_motion(x["name"]) and (drive == x["name"] or drive in passing):
             carried.append({**x, "ok": True, "warn": True, "name": f"carried over (the motion tier resolves it): {x['name']}"})
         else:
