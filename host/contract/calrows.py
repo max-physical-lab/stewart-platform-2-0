@@ -51,7 +51,7 @@ CAL_ROWS: tuple[Verb, ...] = (
         "next",
         rigs=BOTH,
         lease="free",
-        cli="cal next [--all]",
+        cli="cal next [--all|--no-all]",
         args=args("all?:bool"),
         summary="the bring-up's next step (step, title, human, gate); all=true: the whole list with each status (host/cal/bringup_steps: next_info, step_list)",
     ),
@@ -197,7 +197,7 @@ CAL_ROWS: tuple[Verb, ...] = (
         drives=True,
         lease="lease",
         args=args("step:str@ scale?:num collect?:bool"),
-        cli="cal record STEP [--scale S] [--collect]",
+        cli="cal record STEP [--scale S] [--collect|--no-collect]",
         summary="one bring-up step recorded through the hub into runs/ (host/calrun/calrecord.py RECORDABLE; the others say why not). The machine state is per step, not in this row: h5 takes on or off only (calrecord.h5); the others are named there. No page control sends it (the CLI: cal record)",
     ),
     Verb(
@@ -230,7 +230,7 @@ CAL_ROWS: tuple[Verb, ...] = (
         power="off-or-stopped",
         widget="cal-zero-apply-<source>",
         args=args("source:enum(host.calrun.calwrites:ZERO_SOURCES) legs:legs truth_deg?:deg6 expect_rev?:int keep_fraction?:bool"),
-        cli="cal zero --source S --legs L [--truth-deg a,b,c,d,e,f] [--expect-rev N] [--keep-fraction]",
+        cli="cal zero --source S --legs L [--truth-deg a,b,c,d,e,f] [--expect-rev N] [--keep-fraction|--no-keep-fraction]",
         summary="make legs read the given theta (host/calrun/rezero.py: the only re-zero)",
     ),
     Verb(
@@ -249,7 +249,7 @@ CAL_ROWS: tuple[Verb, ...] = (
         drives=True,
         lease="lease",
         args=args("on:bool apply?:bool"),
-        cli="cal skip-watch --on|--no-on [--apply]",
+        cli="cal skip-watch --on|--no-on [--apply|--no-apply]",
         summary="the skip monitor: each landing at pose 0 is checked with two stills; with apply, an agreeing skip waits for zero.apply source skip (never automatic). No page control sends it (the CLI: cal skip-watch)",
     ),
     Verb(

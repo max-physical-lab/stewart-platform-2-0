@@ -468,3 +468,15 @@ def test_a_ball_that_left_is_told_so_a_wait_for_its_rest_can_stop():
     gone = {"ago_s": 1.5, "at": [1, 2, 3], "why": "left the plate and reached the table"}
     assert ball_left({"sim": {"ball": None, "gone": gone}}) == gone
     assert ball_left({"sim": {"ball": {"pos": [0, 0, 243.4]}, "gone": gone}}) is None and ball_left({}) is None
+
+
+def test_wait_ball_at_rest_counts_the_hold_inclusive_of_its_last_instant():
+    """Exactly BALL_REST_HOLD_S of rest is rest (`>=`); a hair under it is not."""
+    from host.client.digest import BALL_REST_HOLD_S, RestHold
+
+    def frame(t: float) -> dict:
+        return {"t": t, "sim": {"ball": {"pos": [0, 0, 243.4], "vel": [0.1, 0, 0]}}}
+
+    hold = RestHold()
+    assert hold(frame(2.0)) is False and hold(frame(2.0 + BALL_REST_HOLD_S - 1e-3)) is False
+    assert hold(frame(2.0 + BALL_REST_HOLD_S)) is True

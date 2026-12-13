@@ -195,3 +195,21 @@ def test_a_motion_with_no_fresh_reads_is_not_scored():
     s = tracking.score([0.0, 0.1, 0.2], _z(0, 9, 9), _z(0, 0, 0), age=[0.01, 0.4, 0.4], fresh_s=0.1)
     assert s["measured"] is False and "track_mm" not in s and "only 1 of 3" in s["why"]
     assert s["read"]["stale_share"] == 0.6667 and s["secs"] == 0.2
+
+
+def test_a_window_that_ends_on_stale_reads_says_how_much_it_left_out():
+    """The numbers rest on the last fresh sample; `secs` runs to the window's last one: `left_out` and `tail_s` are the difference."""
+    t = [i / 10 for i in range(11)]
+    pose = _z(*[min(10.0, 20 * x) for x in t])
+    age = np.array([0.01] * 7 + [0.3] * 4)  # (the last four reads are past the 0.1 s limit)
+    s = tracking.score(t, pose, pose, target=[0, 0, 10, 0, 0, 0], t_cmd=0.0, age=age, fresh_s=0.1)
+    assert s["secs"] == 1.0 and s["samples"] == 7 and s["left_out"] == 4 and s["tail_s"] == 0.4
+    whole = tracking.score(t, pose, pose, target=[0, 0, 10, 0, 0, 0], t_cmd=0.0, age=np.full(11, 0.01), fresh_s=0.1)
+    assert whole["left_out"] == 0 and whole["tail_s"] == 0.0
+    assert "left_out" not in tracking.score(t, pose, pose, t_cmd=0.0)  # (no ages given: nothing was judged, nothing left out)
+
+
+def test_a_read_exactly_at_the_limit_is_still_fresh():
+    t = [i / 10 for i in range(5)]
+    s = tracking.score(t, _z(*[0.0] * 5), _z(*[0.0] * 5), t_cmd=0.0, age=np.full(5, 0.1), fresh_s=0.1)
+    assert s["samples"] == 5 and s["left_out"] == 0

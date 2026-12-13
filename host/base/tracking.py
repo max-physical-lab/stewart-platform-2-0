@@ -15,6 +15,9 @@ Fields, one name and one unit each, present only when measured (a motion with fe
   late_s      settle_s less `planned_s` (a move's own T): how much slower than planned (null without a plan or a settle)
   and, when the samples say how old the encoders' reads were (`age`, the oldest leg's, per sample): `read`, because the measured pose is the
   encoders' FK, so a leg read late shows as an error of the plate that is the read's, not the plate's:
+  left_out    with `read`: how many samples of the window were left out for a read past its limit (`samples` counts the others)
+  tail_s      with `read`: s from the last sample the numbers rest on to the window's last sample (> 0: the window ended on stale reads, so final_mm,
+              final_deg and settle_s are of an earlier moment than `secs` says)
   read        {limit_ms, age_ms{max,p95,at_s}, stale_share, legs_ms}: the age of the reads against the firmware's own limit (a read older than it is "not where
               the leg is", so a sample with one is left out of track_*, final_*, reach_s and settle_s, and `samples` counts the others, #635; fewer than two
               left: `measured: false` with `read`); legs_ms: each leg's own {max, p95}, legs_ms[i] is leg i's, legs are numbered 0-5 everywhere (a recording only; null: that leg was never read); oldest_legs: the leg numbers whose max is the largest ([] when no leg was read; a tie lists them all); and, with the legs' cranks (`lag_deg`, `follow_deg`, the worst leg's, per sample), also
@@ -157,10 +160,14 @@ def score(
     if n < 2:
         why = f"only {n} of {len(ts)} samples had every encoder read within its age limit: the plate's pose was not measured"
         return {"measured": False, "why": why, "secs": secs, "read": read}
+    window_end = float(ts[-1])
     ts, p, d = ts[fresh], p[fresh], p[fresh] - s[fresh]
     out: dict = {
         "secs": secs,
         "samples": n,
+        **(
+            {} if read is None else {"left_out": len(fresh) - n, "tail_s": round(window_end - float(ts[-1]), 3)}
+        ),  # (what `samples` and the numbers do not rest on)
         "track_mm": _stat(np.linalg.norm(d[:, :3], axis=1), ts - t0),
         "track_deg": _stat(np.abs(d[:, 3:]).max(axis=1)),
         **({} if read is None else {"read": read}),
@@ -175,7 +182,7 @@ HELP = (
     "age_ms = {max, p95, at_s} of the oldest leg's read (at_s: when the oldest was, s from the window's start), stale_share = share of samples past the limit; lag_deg = {max, p95} how far the command moved while "
     "that read aged, follow_deg = {max, rms} how far the legs' reads stood from the command at the time they were taken (the age taken out; crank deg): "
     "lag_deg large with follow_deg small = late reads; both large = the legs did not follow. A sample with a read past limit_ms is left out of "
-    "track_*, final_*, reach_s and settle_s (samples counts the others). "
+    "track_*, final_*, reach_s and settle_s (samples counts the others; left_out = how many samples were left out for a stale read, tail_s = s of the machine's clock from the last sample counted to the window's last one: > 0 means final_* is of an earlier moment; both absent = no age data, nothing was judged). "
     "A score with too few samples is "
     '{"measured": false, "why"}.'
 )

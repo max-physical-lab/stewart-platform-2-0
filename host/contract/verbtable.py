@@ -166,7 +166,7 @@ _ROWS: tuple[Verb, ...] = (
         args=args("target:pose|deg6|num legs?:legs speed?:num[0,1] dry?:bool"),
         widget="move.go",
         client_opts=(ClientOpt("no-wait", "flag", "return with the plan, not when the plate has arrived"),),
-        cli="move --target x,y,z,roll,pitch,yaw|home [--legs L] [--speed S] [--dry] [--no-wait]",
+        cli="move --target x,y,z,roll,pitch,yaw|home [--legs L] [--speed S] [--dry|--no-dry] [--no-wait]",
         summary="Go: a certified move; the target is a pose (platform: mm and deg, comma-separated in the order x,y,z,roll,pitch,yaw; `home`: the hub's home pose) or the crank-level rig's theta (one, or six); speed: the share (0, 1] of the rig's own budget the plan uses, "
         f"default {MOVE_SPEED['platform']:g} on the platform; dry: planned only. A platform target is absolute, not an offset: z too (home is `hello.home`, z about 32.5), so a few mm from home is home's z plus them. "
         "The reply's `T` is the planned seconds, `Tmin` the shortest at full speed and `binding` the limit that sets it ({kind: speed|torque|accel, leg: 0-5, tau: 0-1, how far along the motion the limit bites}). A plate that tilts rolls a ball on it off (its reply does not say: `state.ball_gone` does)",
@@ -178,7 +178,7 @@ _ROWS: tuple[Verb, ...] = (
         power="on",
         args=args("speed?:num[0,1] dry?:bool"),
         widget="power.park",
-        cli="park [--speed S] [--dry]",
+        cli="park [--speed S] [--dry|--no-dry]",
         summary="Park: a certified move to the park pose (host/base/rigdata.py PARK_POSE: not home), then the drives released: the machine ends off, there is nothing more to release (`power release` answers `not while off`); to use it again `power enable`, then `move --target home`; dry: planned only",
     ),
     Verb(

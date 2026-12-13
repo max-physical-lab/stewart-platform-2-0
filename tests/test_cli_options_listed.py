@@ -29,8 +29,8 @@ def help_options(words: list[str]) -> list[set[str]]:
 
 @pytest.mark.parametrize("words, row", COMMANDS, ids=[" ".join(w) for w, _ in COMMANDS])
 def test_every_option_is_in_the_rows_usage_line(words, row):
-    usage = {t.split("|")[0].strip("[]") for t in row.cli.split()} | {t.strip("[]") for t in row.cli.split()}
-    missing = [sorted(n) for n in help_options(words) if not n & usage]
+    usage = set(re.findall(r"--[\w-]+", row.cli))  # (every name, an alternative after `|` too: `--on|--no-on` names both forms)
+    missing = [sorted(n - usage) for n in help_options(words) if not n <= usage]
     assert not missing, (
         f"`{row.cli}` does not name {missing}: add it to the row's cli (host/contract/verbtable.py), with a ClientOpt when the client alone acts on it"
     )

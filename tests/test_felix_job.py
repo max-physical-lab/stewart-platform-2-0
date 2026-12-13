@@ -312,3 +312,16 @@ def test_a_cut_git_transfer_takes_everything_it_started(tmp_path, form):
     assert run(1, f"git -C {tmp_path} fetch -q ssh://h/x main").returncode == 124 and gone(tmp_path / "ssh.pid")
     r = run(10, f"sh -c 'sleep 30 & echo $! > {tmp_path}/left.pid; exit 3'")  # the parent ends first: what it left goes with it
     assert r.returncode == 3 and gone(tmp_path / "left.pid")
+
+
+def test_a_send_says_where_its_time_went_in_one_line_of_named_steps(tmp_path):
+    """The `send steps (s):` line (jobdesk keeps it in its ledger): once per launched job, every step named in order with its seconds."""
+    s = Sandbox(tmp_path)
+    (tmp_path / "node" / "node_modules").mkdir(parents=True)
+    r = subprocess.run(["sh", str(FELIX_RUN), "1", "HEAD", "true"], cwd=s.client, env=s.env, capture_output=True, text=True, timeout=120)
+    assert r.returncode == 0, r.stderr
+    lines = [x for x in r.stderr.splitlines() if x.startswith("felix-run: send steps (s):")]
+    assert len(lines) == 1, r.stderr
+    names = [kv.split("=")[0] for kv in lines[0].split(":", 2)[2].split()]
+    assert names == ["hold", "main", "sweep", "push", "worktree", "main_push", "products", "venv", "node", "start"], lines[0]
+    assert all(re.fullmatch(r"\d+\.\d", kv.split("=")[1]) for kv in lines[0].split(":", 2)[2].split()), lines[0]
