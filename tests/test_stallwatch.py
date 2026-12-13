@@ -2,6 +2,7 @@
 descheduled) and the holder's frame; a sleeping process is not one."""
 
 import ast
+import asyncio
 import os
 import signal
 import subprocess
@@ -12,7 +13,7 @@ from pathlib import Path
 
 import pytest
 
-from host.base.stallwatch import StallWatch
+from host.base.stallwatch import LoopWatch, StallWatch
 
 ROOT = str(Path(__file__).resolve().parent.parent)
 
@@ -193,3 +194,22 @@ def test_census_lists_the_largest_containers_first():
     assert [r["len"] for r in c["largest"]] == sorted((r["len"] for r in c["largest"]), reverse=True)
     assert c["largest"][0]["len"] >= 50 and len(c["gc_count"]) == 3 and c["tracked"] > 0
     del keep
+
+
+def test_a_held_event_loop_is_reported_with_where_it_was_held_and_an_idle_one_is_not():
+    """#807: a call that blocks the loop with the interpreter let go (time.sleep here) stalls no thread, so StallWatch is silent."""
+    seen: list = []
+
+    def blocking_call():
+        time.sleep(0.6)
+
+    async def go():
+        task = asyncio.create_task(LoopWatch(lambda **f: seen.append(f), beat=0.02, stall_s=0.3).run())
+        await asyncio.sleep(0.5)
+        assert not seen
+        blocking_call()
+        await asyncio.sleep(0.2)
+        task.cancel()
+
+    asyncio.run(go())
+    assert len(seen) == 1 and seen[0]["ms"] >= 500 and any("blocking_call" in row for row in seen[0]["stack"])

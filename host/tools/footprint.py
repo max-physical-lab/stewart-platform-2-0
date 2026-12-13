@@ -166,7 +166,7 @@ class Watch:
         period_s: float = PERIOD_S,
         ceiling_mb: float = HEAVY_MB,
         repeat_s: float = REPEAT_S,
-        take=sample,
+        take: Callable[[], dict] = sample,
         window_s: float = WINDOW_S,
         growth_mb: float = GROWTH_MB,
         peers: Callable[[], dict[str, float | None]] = dict,
@@ -175,6 +175,7 @@ class Watch:
         self.period_s, self.ceiling_mb, self.repeat_s, self.take = period_s, ceiling_mb, repeat_s, take
         self.window_s, self.growth_mb, self.peers, self.idle_mb = window_s, growth_mb, peers, idle_mb
         self.last: dict | None = None
+        self._first = threading.Lock()  # one asker takes the sample before the thread's first
         self.together_mb: float | None = None  # this tree and the answering siblings' now
         self.over_since: float | None = None  # monotonic: when the two went over the ceiling and it was last said (None: they are under)
         self.idle_at: float | None = None  # monotonic: when the combined floor over the idle limit was last said (None: it is not)
@@ -184,6 +185,13 @@ class Watch:
         self._grown_at: float | None = None  # monotonic: when growth was last said (None: not growing)
         self._stop = threading.Event()
         self._thread = threading.Thread(target=self._run, name="footprint", daemon=True)
+
+    def latest(self) -> dict:
+        """The tree as last sampled (at most period_s old while the thread runs); before its first sample, one taken now, by one asker."""
+        with self._first:
+            if self.last is None:
+                self.last = self.take()
+            return self.last
 
     def start(self) -> None:
         self._thread.start()

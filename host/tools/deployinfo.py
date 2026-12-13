@@ -9,8 +9,11 @@ the two hubs' `sha` side by side. Imports no simulator (tests/test_real_no_sim_i
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import hashlib
 import json
+import logging
+import time
 from collections.abc import Awaitable, Callable
 
 from aiohttp import web
@@ -18,6 +21,8 @@ from hwc.serve import deployinfo as hwc_deployinfo
 
 from core import paths
 from core.rig import rig_of
+from host import jsonlog
+from host.base.stallwatch import LoopWatch
 from host.base.rigdata import PLATFORM
 from host.rules import robotjson
 from host.session import leasing
@@ -29,6 +34,8 @@ SCHEMA = "sp2.deploy/1"
 SERVICE_ENV = "SP2_SERVICE"  # deploy/sp2-host.sh sets it (sim | real | camd); a hand-started server is `dev`
 DRIVING = hwc_deployinfo.DRIVING
 energized = hwc_deployinfo.energized  # the one power predicate (hwc/serve/deployinfo.py): served, and read by the deploy gate and tools/lanewatch.sh
+SLOW_S = 0.5  # s: an answer this slow is logged with what took it (#807: the watchdog gives up after 1 s)
+_LOG = logging.getLogger(__name__)
 
 
 def describe(spec, rig: str | None = None) -> dict:
@@ -92,13 +99,18 @@ def _git() -> str | None:
     return provenance.commit()  # the string runs carry: `git describe --always --dirty --abbrev=12`
 
 
+def _loop_stalled(**fields) -> None:
+    jsonlog.event(_LOG, logging.WARNING, "loop_stall", f"the event loop was held {fields['ms']:.0f} ms (no request answered meanwhile)", **fields)
+
+
 def handler(
-    spec, live: Callable[[], object], rig: str | None = None, app: web.Application | None = None, siblings: tuple[int, ...] = ()
+    spec, live: Callable[[], object], rig: str | None, app: web.Application, siblings: tuple[int, ...] = ()
 ) -> Callable[[web.Request], Awaitable[web.Response]]:
     """The GET /api/deploy handler (host/server.py registers it, inside the access guard as every route): `live()` is the hub's session, or None.
-    It adds `footprint`: the hub's process tree's memory per pid and role, sampled for the request (host/tools/footprint.py). Given the `app`, a
-    watch of that tree runs with it, judging every sample, together with the `siblings` hubs' (their ports; each one's own tree from its /api/deploy), against the
-    limits and saying so in the log."""
+    It adds `footprint`: the hub's process tree's memory per pid and role (host/tools/footprint.py), the newest sample of the watch that runs
+    with `app` and judges every one, together with the `siblings` hubs' (their ports; each one's own tree from its /api/deploy), against the
+    limits, saying so in the log. A request never scans the process table itself: that was 93-97 % of its time and grew with the machine's load
+    (#807). The event loop is watched too (`loop_stall`), and a slow answer logged (`deploy_slow`)."""
     inner = hwc_deployinfo.handler(
         paths.ROOT,
         lambda: paths.state_dir(),
@@ -110,23 +122,39 @@ def handler(
         claim_status=lambda: leasing.claim_info(live()),
     )
 
-    if app is not None:
-        origins = {r["name"]: r["origin"] for r in hubs.table() if r["port"] in siblings}
-        watch = footprint.Watch(peers=footprint.peers_of(origins))
+    origins = {r["name"]: r["origin"] for r in hubs.table() if r["port"] in siblings}
+    watch = footprint.Watch(peers=footprint.peers_of(origins))
+    beats: list[asyncio.Task] = []
 
-        async def start(_app: web.Application) -> None:
-            watch.start()
+    async def start(_app: web.Application) -> None:
+        watch.start()
+        beats.append(asyncio.get_running_loop().create_task(LoopWatch(_loop_stalled).run()))
 
-        async def stop(_app: web.Application) -> None:
-            await asyncio.get_running_loop().run_in_executor(None, watch.stop)
+    async def stop(_app: web.Application) -> None:
+        for task in beats:
+            task.cancel()
+            with contextlib.suppress(asyncio.CancelledError):
+                await task
+        await asyncio.get_running_loop().run_in_executor(None, watch.stop)
 
-        app.on_startup.append(start)
-        app.on_cleanup.append(stop)
+    app.on_startup.append(start)
+    app.on_cleanup.append(stop)
 
     async def serve(request: web.Request) -> web.Response:
+        t0 = time.perf_counter()
         resp = await inner(request)
+        t1 = time.perf_counter()
         out = json.loads(resp.text or "{}")
-        out["footprint"] = await asyncio.get_running_loop().run_in_executor(None, footprint.sample)  # (a few ms of libproc calls: off the loop)
+        out["footprint"] = watch.last or await asyncio.get_running_loop().run_in_executor(None, watch.latest)
+        if (t2 := time.perf_counter()) - t0 >= SLOW_S:
+            jsonlog.event(
+                _LOG,
+                logging.WARNING,
+                "deploy_slow",
+                f"/api/deploy took {(t2 - t0) * 1e3:.0f} ms (facts and power {(t1 - t0) * 1e3:.0f}, footprint {(t2 - t1) * 1e3:.0f})",
+                status_ms=round((t1 - t0) * 1e3, 1),
+                footprint_ms=round((t2 - t1) * 1e3, 1),
+            )
         return web.json_response(out)
 
     return serve

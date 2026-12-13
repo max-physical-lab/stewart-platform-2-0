@@ -161,3 +161,16 @@ def test_a_combined_floor_over_the_idle_limit_is_said_and_a_transient_is_not(cap
     for i in range(12, 18):  # the floor rises to 550 together
         w.step(now=i * 25)
     assert len(idle()) >= 1 and "550 MB" in idle()[0].getMessage()
+
+
+def test_the_latest_sample_is_taken_once_by_whoever_asks_before_the_thread_has_one():
+    taken = []
+
+    def take():
+        taken.append(1)
+        return {"total_mb": float(len(taken)), "processes": []}
+
+    w = Watch(take=take)
+    assert [w.latest()["total_mb"] for _ in range(5)] == [1.0] * 5 and len(taken) == 1
+    w.step()  # (the thread's sample replaces it)
+    assert w.latest()["total_mb"] == 2.0

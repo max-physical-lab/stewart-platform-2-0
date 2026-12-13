@@ -13,10 +13,14 @@ collection: the dumps show a different thread each time, which a collection run 
 A generation-2 collection of GC_DIAG_S or more is diagnosed (#496): the stall that holds for it carries `gc2` — the collection's duration(s), the
 collector's counts (gc.get_count) and a census of the tracked objects (census(): counts per type, the largest containers and what they hold),
 so the next stall names the container that makes the collection slow. The census runs only for such a collection, once, in the watch's thread
-after the stall is over; the collector's callback does one comparison per collection and nothing else."""
+after the stall is over; the collector's callback does one comparison per collection and nothing else.
+
+`LoopWatch` is the same for the hub's event loop (#807), which can be held while every thread runs: a blocking call that let the interpreter go
+(a lock, a file, a socket) answers no HTTP request and no stall above says so."""
 
 from __future__ import annotations
 
+import asyncio
 import collections
 import gc
 import os
@@ -34,6 +38,8 @@ GC_DIAG_S = GC_TICKS / HOST_HZ  # s: a generation-2 collection at least this lon
 TOP = 8  # the census names this many of the commonest types and the largest containers
 SIZED = (list, dict, set, tuple, collections.deque)  # the containers whose length is their size (exact types: a subclass may not be sized so)
 FRAMES = 4  # innermost frames kept per thread
+LOOP_BEAT = 0.1  # s between the event loop's beats
+LOOP_STALL_S = 0.5  # s late: half of the second the watchdog waits for /api/deploy (tools/lanewatch.sh)
 
 
 def stacks(skip: int) -> dict:
@@ -43,12 +49,47 @@ def stacks(skip: int) -> dict:
     for ident, frame in sys._current_frames().items():  # (the one stdlib way to read other threads' frames)
         if ident == skip:
             continue
-        rows, f = [], frame
-        while f is not None and len(rows) < FRAMES:  # (the frames' own fields: no source lines read, which traceback's extract does through linecache)
-            rows.append(f"{os.path.basename(f.f_code.co_filename)}:{f.f_lineno} {f.f_code.co_name}")
-            f = f.f_back
-        out[names.get(ident, str(ident))] = rows[::-1]
+        out[names.get(ident, str(ident))] = _innermost(frame)
     return out
+
+
+def _innermost(f) -> list[str]:
+    """[file:line function, innermost last] of a thread's frame: its FRAMES innermost."""
+    rows: list[str] = []
+    while f is not None and len(rows) < FRAMES:  # (the frames' own fields: no source lines read, which traceback's extract does through linecache)
+        rows.append(f"{os.path.basename(f.f_code.co_filename)}:{f.f_lineno} {f.f_code.co_name}")
+        f = f.f_back
+    return rows[::-1]
+
+
+class LoopWatch:
+    """`run()` is a task of the loop it watches, beating every `beat`; a thread that finds the beat `stall_s` late takes the loop thread's frames
+    while it is still held there; `report(ms=, stack=, load1=)` is called on the loop once it is back."""
+
+    def __init__(self, report: Callable[..., object], beat: float = LOOP_BEAT, stall_s: float = LOOP_STALL_S):
+        self.report, self.beat, self.stall_s = report, beat, stall_s
+        self._at = 0.0  # perf_counter of the last beat
+        self._held: list[str] | None = None  # the loop thread's frames during the stall under way
+
+    async def run(self) -> None:
+        stop = threading.Event()
+        self._at, self._held = time.perf_counter(), None
+        threading.Thread(target=self._watch, args=(threading.get_ident(), stop), name="loop-watch", daemon=True).start()
+        try:
+            while True:
+                await asyncio.sleep(self.beat)
+                now = time.perf_counter()
+                late, self._at = now - self._at - self.beat, now
+                held, self._held = self._held, None
+                if late >= self.stall_s:
+                    self.report(ms=round(late * 1e3, 1), stack=held, load1=round(os.getloadavg()[0], 2))
+        finally:
+            stop.set()
+
+    def _watch(self, loop_thread: int, stop: threading.Event) -> None:
+        while not stop.wait(self.beat):
+            if self._held is None and time.perf_counter() - self._at - self.beat >= self.stall_s:
+                self._held = _innermost(sys._current_frames().get(loop_thread))
 
 
 def census(top: int = TOP) -> dict:

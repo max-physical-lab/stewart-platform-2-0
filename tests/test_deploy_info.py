@@ -4,6 +4,7 @@ import asyncio
 import subprocess
 from types import SimpleNamespace
 
+import psutil
 import pytest
 from aiohttp.test_utils import TestClient, TestServer
 
@@ -159,5 +160,21 @@ def test_api_deploy_serves_the_hubs_process_tree_and_runs_its_watch(monkeypatch,
             fp = d["footprint"]
             assert fp["processes"][0]["role"] == "hub" and fp["total_mb"] > 0  # (a tree is served alone: the limits are the hubs' together, the watch's)
             assert d["schema"] == "sp2.deploy/1" and "uptime_s" in d  # (the hwc facts are all still there)
+
+    asyncio.run(go())
+
+
+def test_a_request_never_scans_the_process_table_itself(monkeypatch, tmp_path):
+    """#807: the scan was nearly all of a request's time and grew with the machine's load. The watch's sample is served."""
+    monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path))
+    scans = []
+    children = psutil.Process.children
+    monkeypatch.setattr(psutil.Process, "children", lambda self, *a, **k: scans.append(1) or children(self, *a, **k))
+
+    async def go():
+        async with TestClient(TestServer(make_app())) as c:
+            for _ in range(20):
+                assert (await (await c.get("/api/deploy")).json())["footprint"]["total_mb"] > 0
+            assert len(scans) <= 2  # (the watch's own; a request's own scan made it 20 or more)
 
     asyncio.run(go())
