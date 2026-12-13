@@ -143,7 +143,7 @@ def balance_fakes(monkeypatch, live):
     import host.session.automodes as automodes
     import host.session.modectx as modectx
 
-    monkeypatch.setattr(modectx, "from_real", lambda live_, scale: SimpleNamespace())
+    monkeypatch.setattr(modectx, "from_real", lambda live_, scale: SimpleNamespace(level=np.zeros(6)))
     monkeypatch.setattr(automodes, "build", lambda ctx, mode, way: SimpleNamespace())
     monkeypatch.setattr(automodes, "rebase", lambda mode, t: None)
 
