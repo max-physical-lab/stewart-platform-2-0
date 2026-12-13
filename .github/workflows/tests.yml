@@ -1,41 +1,104 @@
-# Post-merge CI on felix (user 12-01: merge first, keep cleaning up after; GitHub's own checks are the red/green record per commit).
-# The runner: the official actions/runner, org max-physical-lab, name `felix`, a launchd service from its svc.sh. Nothing here re-implements
-# the repo's own rules: test selection is tools/test-changed.sh (source/affected.py), memory and slots are felix's lane (tools/lane.sh),
-# and the build products are felix main's (never rebuilt in CI).
+# The test sweep runs on GitHub's hosted Linux runners, off felix, which also drives the real bench (#838): the default tier on every push
+# to main, the slow tier too every night. Only what a Mac alone can judge runs on felix, nightly (job `mac`). One runner a run, never a
+# matrix (the org was flagged for Actions volume, 12-03). Every push run takes the whole tier, so a push replaced while it waits loses
+# nothing: the newer run covers it. Products: the published set (products.yml, six-hourly); none fresh for the commit means each
+# model-loading test fails naming the fix and the rest are judged (docs/pitfalls.md#missing-product). Codemap reads the `junit` artifacts.
 name: tests
 
 on:
   push:
     branches: [main]
   schedule:
-    - cron: "0 18 * * *"  # 02:00 Taipei: the whole suite, slow tier included
+    - cron: "0 18 * * *"  # 02:00 Taipei: Linux, slow tier included
+    - cron: "30 19 * * *"  # 03:30 Taipei: the Mac-only files on felix
   workflow_dispatch:
+    inputs:
+      mac:
+        description: run the Mac-only files on felix instead of the Linux sweep
+        type: boolean
+        default: false
 
 permissions:
   contents: read
   checks: write  # the test report's check run
-  actions: read  # the last tested commit (gh run list)
 
-# Pushes come faster than a selection runs (sessions push every few minutes, a run takes 10-60 min): one push run at a time and one
-# waiting, a newer push replacing the waiting one. No commit goes untested: a push run's range starts at the commit the state of the
-# last push run that finished covers, so it covers the commits of replaced runs and of runs that failed. A failed run leaves the test
-# files that failed in it in the state, and the next run selects them whatever its range (a red streak adds only its new commits).
-# Stale built assets do not stop the run: the light tests are judged, each model-loading test refuses with the fix, and the gate
-# fails with the stale assets named (tools/test-changed.sh). The nightly has its own group.
+# at most one running and one waiting of each kind (a push, each nightly, a manual run)
 concurrency:
-  group: tests-${{ github.event_name == 'push' && 'push' || github.run_id }}
+  group: tests-${{ github.event.schedule || github.event_name }}
   cancel-in-progress: false
 
 jobs:
-  pytest:
+  linux:
+    if: ${{ github.event_name == 'push' || github.event.schedule == '0 18 * * *' || (github.event_name == 'workflow_dispatch' && !inputs.mac) }}
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: ${{ github.event_name == 'push' && 180 || 360 }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683  # v4.2.2
+        with:
+          fetch-depth: 0  # tests read git history
+
+      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2  # v10.3.3
+        with:
+          enable-cache: true
+          cache-dependency-glob: uv.lock
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020  # v4.4.0
+        with:
+          node-version: "22"
+
+      - name: Install the locked environment and the node packages
+        run: |
+          uv sync --frozen
+          npm ci
+
+      - name: Published products
+        run: sh tools/products-fetch.sh || echo "::warning::no fresh published products for this commit - model-loading tests fail naming the fix"
+
+      - name: Pytest
+        env:
+          MARKS: ${{ github.event_name == 'push' && 'not slow and not timing' || 'not timing' }}  # timing bounds need a quiet machine
+        run: |
+          mkdir -p test-results
+          sh tools/pytest-run.sh -q -n 2 --dist worksteal -m "$MARKS" --junitxml="$PWD/test-results/junit.xml" --durations=60 --durations-min=5
+          # exit 0 is pytest's word only with its report: it is written at the session's end, so a run that ended early has none
+          [ -s test-results/junit.xml ] || { echo "pytest exited 0 without writing its report: it ended before its last test" >&2; exit 1; }
+
+      - name: Node tests
+        if: ${{ !cancelled() }}
+        run: sh tools/node-test.sh --test-concurrency=2 tests/*.test.mjs
+
+      - name: G474 C unit tests
+        if: ${{ !cancelled() }}
+        run: make -s -C firmware/g474 test
+
+      - name: Test report
+        if: ${{ !cancelled() }}
+        uses: dorny/test-reporter@a43b3a5f7366b97d083190328d2c652e1a8b6aa2  # v3.0.0
+        with:
+          name: pytest
+          path: test-results/junit.xml
+          reporter: java-junit
+          fail-on-empty: false  # a run that ended early: the pytest step says so
+
+      - name: Keep the report (the code map's tests layer reads it)
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        with:
+          name: junit
+          path: test-results/junit.xml
+          retention-days: 14
+          if-no-files-found: ignore
+
+  mac:
+    if: ${{ github.event.schedule == '30 19 * * *' || (github.event_name == 'workflow_dispatch' && inputs.mac) }}
     runs-on: [self-hosted, felix]
-    timeout-minutes: 1440  # a push's selection is minutes to hours; the nightly whole suite runs in one process when two never fit
+    timeout-minutes: 360  # the job waits in felix's queue while the bench is in use
     env:
       SP2_PLACE: local  # stays on felix: tools/run.sh never forwards a CI job to oscar
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683  # v4.2.2
         with:
-          fetch-depth: 0  # the push's range needs its history
+          fetch-depth: 0  # provenance (git describe) and the selection read the history
 
       - name: Build products and venv from felix main
         run: |
@@ -52,59 +115,21 @@ jobs:
           echo "UV_FROZEN=1" >> "$GITHUB_ENV"
           echo "UV_NO_SYNC=1" >> "$GITHUB_ENV"
 
-      - name: Rebuild a stale delivery.json in this checkout (#123)
+      - name: Tests only a Mac can judge (.jobdesk.toml's darwin rules)
         run: |
-          # tools/ci_products.py judges the copied products (source.assetsfresh). A stale delivery.json alone (~86 s) is rebuilt in this
-          # checkout (a copy-on-write clone: felix main is untouched), then judged again. Any other stale product stays stale: the test gate
-          # judges it and fails the run with its reason, as before. Exit 2 (the judge crashed) fails this step; 1 does not stop the run.
-          uv run python -I tools/ci_products.py || [ $? -eq 1 ]
-
-      - name: Tests (the push's selection, or every test nightly)
-        shell: bash  # (-o pipefail: test:changed's exit through the tee)
-        env:
-          BEFORE: ${{ github.event.before }}
-          EVENT: ${{ github.event_name }}
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          junit="--junitxml=$PWD/test-results/junit.xml --durations=60 --durations-min=5"  # the time per test too: what to speed up first
           rm -f test-results/junit.xml  # a report from an earlier run here would stand for this one
-          if [ "$EVENT" = push ]; then
-            # The push gate's state (source/affected.py --record): the commit the last run that finished covered, and the test files
-            # that failed in it. The range starts there and those files ride along, so a red streak adds only its new commits.
-            # A commit that is not an ancestor here (a rewritten history): the range is this push alone, the carry still applies.
-            state=$HOME/.cache/sp2-ci/tests-state.json
-            mkdir -p "$(dirname "$state")"
-            if [ -s "$state" ]; then
-              last=$(uv run python -m source.affected --state-sha "$state")
-              carry=$(uv run python -m source.affected --carry "$state")
-            else
-              # until a run has written the state: the last green push run's commit (the rule before the state)
-              last=$(gh run list -R "$GITHUB_REPOSITORY" --workflow tests.yml --branch main --event push --status success -L 1 \
-                --json headSha --jq '.[0].headSha // empty')
-              carry=
-            fi
-            [ -n "$last" ] && git merge-base --is-ancestor "$last" "$GITHUB_SHA" 2>/dev/null && BEFORE=$last
-            git cat-file -e "$BEFORE^{commit}" 2>/dev/null || BEFORE=$GITHUB_SHA~1
-            echo "range: $BEFORE..$GITHUB_SHA ($(git rev-list --count "$BEFORE..$GITHUB_SHA") commits), carried: $(echo "$carry" | tr '\n' ' ')"
-            SP2_TESTS_STATE=$state SP2_JUNIT=$PWD/test-results/junit.xml PYTEST_ADDOPTS=$junit \
-              sh tools/test-changed.sh "$BEFORE..$GITHUB_SHA" $carry 2>&1 | tee test-results/test-changed.log
-          else
-            # tests/conftest.py named as changed selects every test file (source/affected.py); -m '' adds the slow tier
-            PYTEST_ADDOPTS="$junit -m ''" sh tools/test-changed.sh HEAD tests/conftest.py 2>&1 | tee test-results/test-changed.log
-          fi
-          # exit 0 is pytest's word only with its report: pytest writes the junit at its session's end, so a run that ended early
-          # (a test that replaced or exited the process: 12-01, 349 files "passed" with 8 % never run) has none
-          grep -q '^test:changed: 0 pytest files' test-results/test-changed.log || [ -s test-results/junit.xml ] || {
-            echo "pytest exited 0 without writing its report (test-results/junit.xml): it ended before its last test" >&2; exit 1; }
+          sh tools/run.sh -m 1 1 sh tools/pytest-run.sh -q -rs --junitxml="$PWD/test-results/junit.xml" \
+            tests/test_lane_place.py tests/test_deploy_scripts.py
+          [ -s test-results/junit.xml ] || { echo "pytest exited 0 without writing its report: it ended before its last test" >&2; exit 1; }
 
       - name: Test report
         if: ${{ !cancelled() }}
         uses: dorny/test-reporter@a43b3a5f7366b97d083190328d2c652e1a8b6aa2  # v3.0.0
         with:
-          name: pytest
+          name: pytest (Mac)
           path: test-results/junit.xml
           reporter: java-junit
-          fail-on-empty: false  # a push that selects no pytest file
+          fail-on-empty: false  # a run that ended early: the pytest step says so
 
       - name: Keep the report (the code map's tests layer reads it)
         if: ${{ !cancelled() }}

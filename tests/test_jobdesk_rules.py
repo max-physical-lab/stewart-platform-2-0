@@ -90,3 +90,11 @@ def test_a_test_of_what_only_a_mac_does_runs_on_a_mac(path):
 def test_a_product_build_is_never_sized_by_one_core_of_history(cmd, size):
     hit = [r for r in RULES if re.search(r["match"], cmd)]
     assert tuple(max((r.get(k, 0) for r in hit), default=0) for k in ("cpu", "gb")) == size
+
+
+def test_the_nightly_mac_job_runs_every_test_file_only_a_mac_can_judge():
+    mac_job = (paths.ROOT / ".github" / "workflows" / "tests.yml").read_text().split("\n  mac:\n")[1]
+    darwin = [r["match"] for r in RULES if "darwin" in r.get("needs", [])]
+    names = [f"tests/{p.name}" for p in (paths.ROOT / "tests").glob("test_*.py")]
+    only_mac = [n for n in names if any(re.search(m, f"sh tools/test-one.sh {n}") for m in darwin)]
+    assert only_mac and [n for n in only_mac if n not in mac_job] == []

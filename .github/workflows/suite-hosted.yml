@@ -1,5 +1,5 @@
 # The whole pytest suite fanned out over GitHub-hosted arm64 runners (public repo: free, unlimited minutes), off the two 16 GB Macs.
-# Manual only (workflow_dispatch): the nightly and the push gate stay on felix (tests.yml). Nothing here re-implements the repo's rules:
+# Manual only (workflow_dispatch): the per-push and nightly runs are tests.yml's, one runner each. Nothing here re-implements the repo's rules:
 # the build products are never rebuilt in CI: the `fetch` job takes the published release (tools/products-fetch.sh), and only when it has
 # no fresh one does felix main's copy run through `products`; either way they are judged for this commit by source.assetsfresh, the way
 # tools/test-changed.sh judges them. The shards run the default tier (pyproject.toml addopts, -m 'not slow') split by pytest-split.

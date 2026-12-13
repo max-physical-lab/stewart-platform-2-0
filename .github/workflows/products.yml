@@ -1,22 +1,22 @@
-# Publish the built products (#166): felix main's web/assets and cad/out, judged fresh for the pushed commit by tools/ci_products.py, go to the
+# Publish the built products (#166): felix main's web/assets and cad/out, judged fresh for main's commit by tools/ci_products.py, go to the
 # public GitHub release `products` as one gzip archive named by its UTC stamp and commit, with its sha256 and a LATEST asset that names it.
-# LATEST's second line is the products' content digest (#499): a push whose products equal the published ones uploads nothing. A digest
+# LATEST's second line is the products' content digest (#499): a run whose products equal the published ones uploads nothing. A digest
 # of the archive's bytes cannot do this (a copy and a tar stamp every file with the time it was made), so the digest is over the files'
 # names and sha256s. A fresh clone fetches that copy over HTTPS (tools/products-fetch.sh, called by tools/bootstrap.sh; it reads only
 # LATEST's first line). Stale products are a warning in the summary and upload nothing: this job never fails main's CI for that. Only a
 # crashed judge (exit 2, a bug) fails it. The job runs on felix, the only machine with the built products; its runs queue behind felix's
-# other jobs.
+# other jobs. Every six hours, not on a push: felix also drives the real bench, and the products change far less often than main (#838).
 name: products
 
 on:
-  push:
-    branches: [main]
+  schedule:
+    - cron: "30 */6 * * *"
   workflow_dispatch:
 
 permissions:
   contents: read
 
-# One publish at a time, and a newer push replaces only a queued one (GitHub keeps one pending run per group), so LATEST moves forward.
+# One publish at a time, and a newer run replaces only a queued one (GitHub keeps one pending run per group), so LATEST moves forward.
 concurrency:
   group: products-publish
   cancel-in-progress: false

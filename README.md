@@ -110,7 +110,7 @@ npm run serve          # http://127.0.0.1:8710 → /control.html（你的操作�
 | `docs/` | 文檔：架構、機構、力學、模擬、實機、坑、硬體、過程紀錄 | 本頁〈文檔〉 |
 | `.dependency-cruiser.cjs` | 代理頁（`agent.html`）的 import 規則：不得觸及 hwc 的 ui kit 與 `web/control/ui.js`（CLAUDE.md 鐵律 6） | [`architecture.md`](docs/architecture.md)（控制頁守衛）、`CLAUDE.md` |
 | `.dependency-cruiser.control.cjs` | 控制頁的模組圖：`web/control` 無循環、視窗資料夾互不 import（`tools/lint.sh` 的 depcruise 步驟） | [`architecture.md`](docs/architecture.md)（控制頁守衛）、[`workflow.md`](docs/workflow.md)（推送閘） |
-| `.github/` | CI 設定：`tests.yml`（felix 上的推送後測試）、`suite-hosted.yml`（手動分片）、`codemap.yml`（地圖）與 `codemap.toml` | [`workflow.md`](docs/workflow.md)、[`compute.md`](docs/compute.md) |
+| `.github/` | CI 設定：`tests.yml`（push 與每晚在 GitHub hosted Linux；Mac 限定的檔每晚在 felix）、`suite-hosted.yml`（手動分片）、`codemap.yml`（地圖）與 `codemap.toml` | [`workflow.md`](docs/workflow.md)、[`compute.md`](docs/compute.md) |
 | `.gitignore` | 不進版控的生成物與本地目錄（`cad/out/`、`web/assets/`、`.venv/`、`node_modules/`、`.pio/`） | [`workflow.md`](docs/workflow.md)（生成物） |
 | `.python-version` | uv 使用的 Python 版本（3.13） | README〈快速開始〉（`uv sync`） |
 | `.basedpyright/` | basedpyright 的 baseline（`baseline.json`，目前沒有任何債） | [`workflow.md`](docs/workflow.md)（推送閘） |

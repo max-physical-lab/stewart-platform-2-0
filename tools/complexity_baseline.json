@@ -199,10 +199,6 @@
   "cc": 18,
   "stmts": 0
  },
- "source/affected.py::main": {
-  "cc": 16,
-  "stmts": 0
- },
  "source/conftestdiff.py::changed": {
   "cc": 23,
   "stmts": 0
@@ -236,8 +232,8 @@
   "stmts": 0
  },
  "space/extent.py::climb": {
-  "cc": 19,
-  "stmts": 56
+  "cc": 16,
+  "stmts": 0
  },
  "space/jsjson.py::number": {
   "cc": 18,
@@ -345,7 +341,7 @@
  },
  "tests/test_real_emu.py::test_balance_hold_then_a_lost_uplink_is_a_safe_stop_and_a_dead_g474_a_fault_not_a_crash": {
   "cc": 25,
-  "stmts": 62
+  "stmts": 61
  },
  "tests/test_real_emu.py::test_config_under_power_is_refused_end_to_end_and_a_deaf_g474_is_caught": {
   "cc": 17,
