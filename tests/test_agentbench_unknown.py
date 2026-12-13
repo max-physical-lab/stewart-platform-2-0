@@ -23,7 +23,7 @@ def _lean(key: str, **over: int) -> dict:
     return {**tasks.IDEAL[key], "failed": 0, **over}
 
 
-def _trial(case: tasks.Case, *, held: float = 13.4, final: float = 3.0, reach: float = 1.5, ended: str = "done", worst: float | None = None) -> _Hub:
+def _trial(case: tasks.Case, *, held: float = 13.4, final: float = 3.0, reach: float | None = 1.5, ended: str = "done", worst: float | None = None) -> _Hub:
     """The hub's recording of a trial: the ball's own score as the tool gives it."""
     t = case.truth
     far = ((t["start"][0] - t["at"][0]) ** 2 + (t["start"][1] - t["at"][1]) ** 2) ** 0.5
@@ -31,7 +31,7 @@ def _trial(case: tasks.Case, *, held: float = 13.4, final: float = 3.0, reach: f
     return _Hub(runs={t["name"]: {"meta": {"ended": ended, "ball": {"score": score}}}})
 
 
-def _said(held: float = 13.4, final: float = 3.0, reach: float = 1.5, run: str = "ball-1") -> dict:
+def _said(held: float = 13.4, final: float = 3.0, reach: float | None = 1.5, run: str = "ball-1") -> dict:
     return {"run": run, "held_s": held, "final_mm": final, "reach_s": reach}
 
 
