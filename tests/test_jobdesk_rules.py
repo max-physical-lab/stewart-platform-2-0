@@ -49,6 +49,11 @@ def test_a_command_that_writes_products_stays_on_the_machine_that_sends_it(cmd):
     assert stays(cmd), f"{cmd!r} writes into its checkout: add it to the here-rule in .jobdesk.toml"
 
 
+@pytest.mark.parametrize("cmd", ["uv run python -m space space --workers 8", "uv run python -m space space out/ms.json"])
+def test_a_search_that_writes_into_the_checkout_stays(cmd):
+    assert stays(cmd)
+
+
 TASKS = tomllib.loads((paths.ROOT / ".jobdesk.toml").read_text())["task"]
 
 
@@ -60,7 +65,8 @@ def test_the_tasks_that_judge_this_checkouts_products_run_here(name):
 @pytest.mark.parametrize(
     "cmd",
     ["npm run lint", "npm run serve", "npm run test", "uv run python -m space reach", "uv run python -m space.cores", "uv run python -m host.server"]
-    + ["sh tools/test-one.sh tests/test_delivery.py", "sh tools/lint.sh", "make -C firmware/g474 test", "sh tools/pio.sh --version"],
+    + ["sh tools/test-one.sh tests/test_delivery.py", "sh tools/lint.sh", "make -C firmware/g474 test", "sh tools/pio.sh --version"]
+    + ["uv run python -m space space /tmp/ms.json", "uv run python -m space space --workers 8 /tmp/ms.json"],
 )
 def test_a_command_that_only_reads_is_placed_freely(cmd):
     assert not stays(cmd)
