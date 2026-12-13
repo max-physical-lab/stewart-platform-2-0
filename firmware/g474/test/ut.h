@@ -51,5 +51,6 @@ void ut_mpwr(void);
 void ut_mpwr_hal(void);
 void ut_halt_hal(void);
 void ut_bootloop(void);
+void ut_bootdrill(void);
 void ut_isr(void);
 #endif

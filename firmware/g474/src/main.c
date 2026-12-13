@@ -2,6 +2,9 @@
  * the watchdog and the stall/crash notes hal_stall.c. */
 #include "app_priv.h"
 #include "fw_bootloop.h"
+#ifdef HAL_BOOT_DRILL
+#include "fw_bootdrill.h"
+#endif
 #include "hal_port.h"
 
 #ifndef FW_ID
@@ -51,7 +54,12 @@ int main(void) {
     crash_report();
     hal_can_init();
 #ifdef HAL_BOOT_DRILL
-    __builtin_trap(); /* the boot-loop drill (bench: env drg_st10_bootdrill only, `sh firmware/g474/bootdrill.sh`): a fault before the USB is up, on every boot */
+    { /* the boot-loop drill (bench: env drg_st10_bootdrill only, `sh firmware/g474/bootdrill.sh`): a fault before the USB is up on every boot, until the drill's own count
+       * (BKP31R, from the raw reset flags: firmware/g474/core/fw_bootdrill.h) passes FW_BOOTDRILL_MAX; then the image boots normally, so a breaker that failed leaves a board the host can reach */
+        bool trap;
+        TAMP->BKP31R = fw_bootdrill_next(TAMP->BKP31R, (hal_drill_csr & (RCC_CSR_IWDGRSTF | RCC_CSR_WWDGRSTF)) != 0U, &trap);
+        if (trap) __builtin_trap();
+    }
 #endif
     hal_usb_init();
     hal_aux_init();

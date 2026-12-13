@@ -1,5 +1,6 @@
 /* The boot-loop breaker (firmware/g474/core/fw_bootloop.c): N watchdog resets in a row go to DFU, anything else clears the count, a register that holds no count
  * (power-up garbage, the DFU magic) is a count of zero, and a count never reaches N without N consecutive watchdog resets. */
+#include "fw_bootdrill.h"
 #include "fw_bootloop.h"
 #include "ut.h"
 
@@ -46,4 +47,28 @@ void ut_bootloop(void) {
     dfu = false; /* a count at the top of the byte (a corrupted register): no wrap, no DFU on the first reset except by the rule */
     w = fw_bootloop_next(FW_BOOTLOOP_TAG | 0xFFU, FW_RESET_WATCHDOG, &dfu);
     CHECK(dfu); /* (255 + 1 >= N) */
+}
+
+/* The drill's own escape (firmware/g474/core/fw_bootdrill.h): FW_BOOTDRILL_MAX faulting boots in a row of watchdog resets, then a normal one; any other cause starts it again; garbage is a fresh start. */
+void ut_bootdrill(void) {
+    bool trap;
+    uint32_t w = fw_bootdrill_next(0x12345678U, false, &trap); /* a fresh flash: power-up garbage, a non-watchdog boot */
+    CHECK(trap && w == (FW_BOOTDRILL_TAG | 1U));
+    for (unsigned i = 2; i <= FW_BOOTDRILL_MAX; i++) {
+        w = fw_bootdrill_next(w, true, &trap);
+        CHECK(trap && w == (FW_BOOTDRILL_TAG | i));
+    }
+    w = fw_bootdrill_next(w, true, &trap);
+    CHECK(!trap); /* the (MAX+1)-th boot in a row boots normally */
+    for (int i = 0; i < 3; i++) {
+        w = fw_bootdrill_next(w, true, &trap);
+        CHECK(!trap); /* and keeps doing so on later watchdog resets */
+    }
+    w = fw_bootdrill_next(w, false, &trap);
+    CHECK(trap && w == (FW_BOOTDRILL_TAG | 1U)); /* a power-on, the pin or the ROM's leave starts the run again */
+    CHECK(FW_BOOTDRILL_MAX > FW_BOOTLOOP_N + 2); /* clearly above the breaker's N: only a failed breaker reaches the drill's own limit */
+    w = fw_bootdrill_next(FW_BOOTDRILL_TAG | 0x00FFFFFFU, true, &trap);
+    CHECK(!trap && w == (FW_BOOTDRILL_TAG | 0x00FFFFFFU)); /* saturates, never wraps into the faulting range */
+    w = fw_bootdrill_next(0xDF0DF0A5U, true, &trap); /* the DFU magic or another tag with a watchdog flag: a fresh count */
+    CHECK(trap && w == (FW_BOOTDRILL_TAG | 1U));
 }

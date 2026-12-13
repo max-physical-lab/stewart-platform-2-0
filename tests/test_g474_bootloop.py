@@ -1,6 +1,7 @@
 """The boot-loop breaker's glue on the G474 (firmware/g474/core/fw_bootloop.c is unit-tested in firmware/g474/test/ut_bootloop.c; the port is not host-built, so this reads it): main() takes the
 reset cause before the DFU check and hands it over, the check counts through fw_bootloop_next, the count is cleared once the main loop has run FW_BOOTLOOP_OK_S, BKP0R has
-no other writer, and the drill (a fault before the USB is up) is in its own PlatformIO env and nowhere else. Run on mutated copies of src/ too: each broken variant is red."""
+no other writer, and the drill (a fault before the USB is up) is in its own PlatformIO env and nowhere else, with an escape of its own (firmware/g474/core/fw_bootdrill.h: it stops faulting after
+FW_BOOTDRILL_MAX boots, counted from the raw reset flags, so a failed breaker leaves a board the host can reach). Run on mutated copies of src/ too: each broken variant is red."""
 
 from __future__ import annotations
 
@@ -15,9 +16,26 @@ from tests.test_g474_halt import code, functions
 G474 = Path(__file__).resolve().parent.parent / "firmware" / "g474"
 
 
-def findings(root: Path) -> list[str]:
-    src, bad = root / "src", []
-    main = functions(code((src / "main.c").read_text())).get("main", "")
+def outside_drill(text: str) -> bool:
+    """True when the drill's escape (fw_bootdrill, hal_drill_csr) appears on a line that is not inside an `#ifdef HAL_BOOT_DRILL` block (comments ignored)."""
+    stack: list[bool] = []  # per open #if: is it the drill's
+    for line in re.sub(r"/\*.*?\*/|//[^\n]*", "", text, flags=re.S).splitlines():
+        word = line.strip()
+        if re.match(r"#\s*if", word):
+            stack.append(bool(re.match(r"#\s*ifdef\s+HAL_BOOT_DRILL\b", word)))
+        elif re.match(r"#\s*endif", word) and stack:
+            stack.pop()
+        elif re.search(r"fw_bootdrill|hal_drill_csr|FW_BOOTDRILL", line) and not any(stack):
+            return True
+    return False
+
+
+def main_body(src: Path) -> str:
+    return functions(code((src / "main.c").read_text())).get("main", "")
+
+
+def breaker_findings(src: Path) -> list[str]:
+    bad, main = [], main_body(src)
     order = [main.find(x) for x in ("hal_reset_cause()", "dfu_if_asked(reset)", "HAL_Init()")]
     if min(order) < 0 or order != sorted(order):
         bad.append("main.c: the reset cause is not taken and handed to dfu_if_asked before HAL_Init (the check counts watchdog resets by it)")
@@ -29,12 +47,31 @@ def findings(root: Path) -> list[str]:
     for path in sorted(src.glob("*.c")):
         if path.name not in ("usb_link.c", "main.c") and re.search(r"BKP0R\s*=[^=]", code(path.read_text())):
             bad.append(f"{path.name}: writes BKP0R (the DFU magic and the boot-loop count live there: usb_link.c, main.c only)")
+    return bad
+
+
+def drill_findings(root: Path) -> list[str]:
+    src, bad, main = root / "src", [], main_body(root / "src")
     drill = main.find("__builtin_trap()")
     if drill < 0 or "#ifdef HAL_BOOT_DRILL" not in (src / "main.c").read_text():
         bad.append("main.c: the drill (a trap behind HAL_BOOT_DRILL) is gone")
     elif drill > main.find("hal_usb_init()"):
         bad.append("main.c: the drill is not before hal_usb_init(): it must fault before the USB is up")
+    elif not re.search(r"if\s*\(trap\)\s*__builtin_trap\(\)", main) or "fw_bootdrill_next(TAMP->BKP31R," not in main or "hal_drill_csr" not in main:
+        bad.append(
+            "main.c: the drill does not fault only while its own count (BKP31R, fw_bootdrill_next, the raw flags hal_drill_csr) says so: a failed breaker would leave a loop"
+        )
+    clock = code((src / "hal_clock.c").read_text())
+    if not re.search(r"#ifdef HAL_BOOT_DRILL\s*hal_drill_csr = csr;\s*#endif\s*__HAL_RCC_CLEAR_RESET_FLAGS", clock):
+        bad.append("hal_clock.c: the raw RCC->CSR is not kept (for the drill only) before hal_reset_cause clears the flags")
+    for path in sorted(src.glob("*.[ch]")) + sorted((root / "include").glob("*.h")):
+        if outside_drill(path.read_text()):
+            bad.append(f"{path.name}: the drill's escape is used outside #ifdef HAL_BOOT_DRILL (the production image must not carry it)")
     return bad
+
+
+def findings(root: Path) -> list[str]:
+    return breaker_findings(root / "src") + drill_findings(root)
 
 
 @pytest.fixture
@@ -82,6 +119,33 @@ def test_another_writer_of_the_register_is_caught(copy: Path) -> None:
 
 def test_a_drill_after_the_usb_init_is_caught(copy: Path) -> None:
     text = (copy / "src" / "main.c").read_text()
-    drill = text[text.index("#ifdef HAL_BOOT_DRILL") : text.index("#endif", text.index("#ifdef HAL_BOOT_DRILL")) + 7]
+    start = text.index("#ifdef HAL_BOOT_DRILL\n    {")  # (the first #ifdef HAL_BOOT_DRILL is the include)
+    drill = text[start : text.index("#endif", start) + 7]
     (copy / "src" / "main.c").write_text(text.replace(drill, "").replace("    hal_usb_init();\n", "    hal_usb_init();\n" + drill, 1))
     assert any("before hal_usb_init" in f for f in findings(copy))
+
+
+def test_a_drill_that_always_faults_is_caught(copy: Path) -> None:
+    mutate(copy / "src" / "main.c", "if (trap) __builtin_trap();", "__builtin_trap();")
+    assert any("own count" in f for f in findings(copy))
+
+
+def test_a_drill_escape_that_reads_the_breakers_cause_is_caught(copy: Path) -> None:
+    mutate(copy / "src" / "main.c", "(hal_drill_csr & (RCC_CSR_IWDGRSTF | RCC_CSR_WWDGRSTF)) != 0U", "reset == FW_RESET_WATCHDOG")
+    assert any("own count" in f for f in findings(copy))
+
+
+def test_the_raw_flags_kept_after_they_are_cleared_are_caught(copy: Path) -> None:
+    mutate(
+        copy / "src" / "hal_clock.c",
+        "    hal_drill_csr = csr;\n#endif\n    __HAL_RCC_CLEAR_RESET_FLAGS();",
+        "#endif\n    __HAL_RCC_CLEAR_RESET_FLAGS();\n    hal_drill_csr = csr;",
+    )
+    assert any("raw RCC->CSR" in f for f in findings(copy))
+
+
+def test_an_escape_in_the_production_image_is_caught(copy: Path) -> None:
+    mutate(
+        copy / "src" / "main.c", '#ifdef HAL_BOOT_DRILL\n#include "fw_bootdrill.h"\n#endif\n', '#include "fw_bootdrill.h"\nint drill_leak = FW_BOOTDRILL_MAX;\n'
+    )
+    assert any("outside #ifdef HAL_BOOT_DRILL" in f for f in findings(copy))

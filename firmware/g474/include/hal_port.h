@@ -29,6 +29,9 @@ void hal_wake_arm(double t);                           /* the TIM2 compare: hal_
 /* what the core needs from the chip, and the chip's events into the core (main.c) */
 void hal_clock_init(void);
 fw_reset hal_reset_cause(void);
+#ifdef HAL_BOOT_DRILL
+extern uint32_t hal_drill_csr; /* RCC->CSR as it was before hal_reset_cause cleared the flags (the drill's own escape, firmware/g474/core/fw_bootdrill.h) */
+#endif
 void hal_pump(void);                                   /* re-arm the wake for the core's next due time */
 void hal_tick_event(void);                             /* the wake fired */
 void hal_core_can_rx(int bus, uint32_t id, const uint8_t *d, uint8_t dlc, uint16_t ts16);
