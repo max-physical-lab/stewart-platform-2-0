@@ -14,6 +14,7 @@ import numpy as np
 from host.base import stopthread
 from host.base.rigdata import REST_DEG
 from host.calrun import skipmonitor as sm
+from host.camera import visionacquire as va
 from host.rules.rigmap import to_target
 from host.calrun.skipmonitor import SkipMonitor, due
 
@@ -91,10 +92,10 @@ def test_a_still_pairs_each_frame_with_the_reads_at_its_exposure(monkeypatch):
     ids = list(range(20))
     px = [[10.0 + i, 20.0 + i] for i in ids]
     dets = [{"seq": k, "mono": 1.0 + 0.1 * k, "wall": 0.0, "ids": ids, "px": px} for k in range(1, 9)]
-    monkeypatch.setattr(sm, "machine_feed", lambda session: Reads())
-    monkeypatch.setattr(sm.camdfeed, "head", lambda: 0)
-    monkeypatch.setattr(sm.camdfeed, "detections", lambda since, wait=0.0: {"head": 8, "gap": 0, "dets": dets})
-    st = sm.acquire(_live(), tau=0.03)
+    monkeypatch.setattr(va, "machine_feed", lambda session: Reads())
+    monkeypatch.setattr(va.camdfeed, "head", lambda: 0)
+    monkeypatch.setattr(va.camdfeed, "detections", lambda since, wait=0.0: {"head": 8, "gap": 0, "dets": dets})
+    st = va.acquire(_live(), tau=0.03)
     assert st["frames"] == 8 and np.allclose(st["q"], 0.1)
     assert np.allclose(sorted(asked), sorted(d["mono"] - 0.03 for d in dets))
 

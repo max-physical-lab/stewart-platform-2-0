@@ -38,7 +38,7 @@ from host.camera import visionzero
 from host.calrun import zerocheck, zerostate
 from host.calrun.slipguard import SlipGuard
 from host.cal import calib
-from host.calrun.skipmonitor import FRAMES, acquire
+from host.camera.visionacquire import FRAMES, acquire
 from host.link.readhist import machine_feed
 from host.camera.visionstream import VisionStream
 from host.base.stopthread import join as join_thread
@@ -222,7 +222,7 @@ class VisionCal:
         self._ask("measure")
 
     def still(self, frames: int = FRAMES) -> dict:
-        """One still now, as it is taken (host/calrun/skipmonitor.py acquire: {q rad, ids, px raw, mono, frames}), not judged: the geometric
+        """One still now, as it is taken (host/camera/visionacquire.py acquire: {q rad, ids, px raw, mono, frames}), not judged: the geometric
         identification's (host/analysis/geomrec.py). No still: {why, seen, corners, paired}. Taken on the caller's thread (at most ACQUIRE_S)."""
         if self.busy or self._asked.is_set():
             raise ValueError(f"cal.vision.still: busy ({(self.progress or {}).get('job', 'measuring')}): wait for it")
@@ -398,7 +398,7 @@ def _store_tau(store_path: str, lag) -> str | None:
 
 
 def no_still(st: dict) -> str:
-    """Why acquire took no still (host/calrun/skipmonitor.py acquire's {seen, corners, paired})."""
+    """Why acquire took no still (host/camera/visionacquire.py acquire's {seen, corners, paired})."""
     if not st["seen"]:
         return "board not detected"
     if not st.get("paired"):

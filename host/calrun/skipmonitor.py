@@ -22,23 +22,18 @@ from pathlib import Path
 
 import numpy as np
 
-from host.camera import camdfeed
 from core import paths
 from host.cal import calib
-from host.link.readhist import machine_feed
 from host.rules.rigmap import to_target
 from host.base.stopthread import join as join_thread
 from host.camera.visionwork import applied_geom, judge_worker
+from host.camera.visionacquire import FRAMES, acquire
 from host.cal.skiprule import SIGMA_SOURCE, SIGMA_STILL, TOL, Decision, Judgement, chance_of_tooth, correction, decide, verdict
-from host.cal.stills import stills
 from host.base.rigdata import HOME_TOL
 
 LEAVE = 2.0  # deg of θ: a crank this far from its last check's θ re-arms the check
 HELD = ("on", "stopped")
 POLL = 0.2  # s: the thread's period while it waits for the rig to land
-FRAMES = 8  # frames per still (host/cal/stills.py keeps a run of at least this many: at camd's detection rate, 15 Hz, a still lasts ~0.55 s)
-ACQUIRE_S = 4.0  # s: the frames must come by then (camd detects at its MAX_FPS while asked, 15 Hz): else no still
-POLL_WAIT = 0.05  # s: one /detections call waits this long for a new detection; the crank is sampled between calls
 LOG = "skiplog.jsonl"
 
 
@@ -72,50 +67,6 @@ def due(state: str, theta, busy: bool, last: tuple[str, np.ndarray] | None) -> b
 def _busy(live, st) -> bool:
     eng = live.crank  # the crank rig's Engine (None on the platform rig)
     return (eng is not None and eng.ramp_deg is not None) or live.session.mode != "idle" or bool(st.fault)
-
-
-def acquire(live, frames: int = FRAMES, on_frame=None, tau: float = 0.0) -> dict:
-    """One still: the next `frames` detections camd makes from now, each paired with the crank angles at its exposure (arrival − tau) from
-        the machine's stamped encoder reads (host/link/readhist.py: the status is fed in as it is polled; a frame with no trusted reads around its
-        exposure has no q, and a still cannot run through it).
-        -> the still as the worker takes it (q, ids, px, mono, frames), or, when no still of `frames` frames was taken, {seen, corners, paired}:
-        whether any frame saw the board, the most corners one saw, and how many frames had the encoders' reads around their exposure (not seen:
-        the board is not in view; seen but none paired: no reads to pair; else the plate moved; host/camera/visioncal.py why). on_frame(k): after
-    each frame (k of `frames`). The skip monitor's and the vision calibration's (host/camera/visioncal.py)."""
-    reads = machine_feed(lambda: live.session)
-    since = camdfeed.head()  # the frames from now on: nothing kept from before
-    rows = []
-    reads.start()
-    try:
-        end = time.monotonic() + ACQUIRE_S
-        while len(rows) < frames and time.monotonic() < end:
-            got = camdfeed.detections(since, POLL_WAIT)
-            for d in got["dets"][: frames - len(rows)]:
-                since = d["seq"]
-                rows.append({"t": d["mono"], "mono": d["mono"], "ids": d["ids"], "px": d["px"]})
-                if on_frame is not None:  # (the caller's progress: frame k of `frames`)
-                    on_frame(len(rows))
-        reads.feed_once()  # the last frame's exposure needs the reads after it
-    finally:
-        reads.stop()
-    rows = rows[:frames]
-    if len(rows) < frames:  # (the frames did not come in ACQUIRE_S: no still)
-        return {"seen": any(len(r["ids"]) for r in rows), "corners": max((len(r["ids"]) for r in rows), default=0), "paired": 0}
-    for r in rows:
-        q, _ = reads.at([r["mono"] - tau])
-        if np.isfinite(q).all():
-            r["q"] = q[0].tolist()
-    found = stills(rows)
-    if not found:
-        paired = sum("q" in r for r in rows)
-        return {
-            "seen": any(len(r["ids"]) for r in rows),
-            "corners": max(len(r["ids"]) for r in rows),
-            "paired": paired,
-            **({} if paired else {"reads": reads.why(rows[-1]["mono"] - tau)}),
-        }
-    s = max(found, key=lambda s: s.frames)
-    return {"q": s.q.tolist(), "ids": s.ids.tolist(), "px": s.px.tolist(), "mono": float(s.t[1]), "frames": s.frames}
 
 
 class SkipMonitor:
