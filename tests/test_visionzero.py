@@ -1,4 +1,5 @@
-"""host/camera/visionzero.py: Calibrate from the camera. Two trusted stills that agree give the truth (read + e); the legs off by LIMIT or more are
+"""host/camera/visionzero.py: Calibrate from the camera. Two trusted stills that agree give the truth (read + e); the legs off by
+zerocheck.threshold() or more (the camera model's own error; a smaller offset is reported, not written: #878) are
 re-zeroed through calwrites.zero_from_truth (the one rezero), and a third still checks them. Stills that disagree, or no trusted still, apply nothing.
 The stills and the re-zero are faked (no camera, no machine here)."""
 
@@ -11,9 +12,9 @@ import numpy as np
 import pytest
 
 from host.calrun import trusted
+from host.calrun.zerocheck import threshold
 from host.camera import visionzero
 from host.served import realturn
-from host.cal.skiprule import LIMIT
 from tests.livestub import session_stub
 
 
@@ -67,19 +68,20 @@ class Fake:
 
 
 def test_the_legs_off_are_re_zeroed_to_the_mean_truth_and_checked(monkeypatch, tmp_path):
-    off = (0.1, -0.2, 0.0, 0.3, -21.7, -1.2)
+    off = (0.1, -0.2, 0.0, 1.2, -21.7, -3.2)  # (leg 3: past LIMIT, inside the camera model's own error)
     calls = []
     monkeypatch.setattr(
         visionzero.calwrites,
         "zero_from_truth",
         lambda s, legs, truth, rev, kf, src, _lt, origin=None, stops=None, epoch=None: calls.append((legs, truth, rev, kf)) or {"rev": 8, "turns": {4: 1}},
     )
-    vc = Fake([_row(off), _row(off), _row((0.1, -0.2, 0.0, 0.3, 0.2, -0.1))], tmp_path / "calib.json")
+    vc = Fake([_row(off), _row(off), _row((0.1, -0.2, 0.0, 1.2, 0.2, -0.1))], tmp_path / "calib.json")
     r = visionzero.calibrate(vc)
     ((legs, truth, rev, kf),) = calls
-    assert legs == [4, 5] and rev == 7 and not kf  # (|e| ≥ LIMIT only; the file's rev at the apply; the full truth, not a whole turn)
-    assert truth[4] == pytest.approx(10.0 - 21.7) and truth[5] == pytest.approx(-10.0 - 1.2)
-    assert r["ok"] and r["rev"] == 8 and "every leg now within" in r["msg"] and len(vc.recorded) == 3
+    assert legs == [4, 5] and rev == 7 and not kf  # (|e| ≥ threshold() only; the file's rev at the apply; the full truth, not a whole turn)
+    assert truth[4] == pytest.approx(10.0 - 21.7) and truth[5] == pytest.approx(-10.0 - 3.2)
+    assert "legs [3] read" in r["msg"] and "not written" in r["msg"]
+    assert r["ok"] and r["rev"] == 8 and "each now within" in r["msg"] and len(vc.recorded) == 3
     assert vc.steps[:2] == ["still 1 of 2", "still 2 of 2"] and "apply" in vc.steps and "verify" in vc.steps
 
 
@@ -137,7 +139,7 @@ def test_disagreeing_stills_or_none_trusted_apply_nothing(monkeypatch, tmp_path)
     r = visionzero.calibrate(Fake([bad] * trusted.TRIES, calib))
     assert not r["ok"] and "no trusted still" in r["msg"]
     r = visionzero.calibrate(Fake([_row((0.1,) * 6), _row((0.1,) * 6)], calib))
-    assert r["ok"] and r["legs"] == [] and str(LIMIT) in r["msg"]
+    assert r["ok"] and r["legs"] == [] and str(threshold()) in r["msg"]
 
 
 def test_it_lets_a_slipped_leg_be_read_waits_for_it_then_confirms_it(monkeypatch, tmp_path):
