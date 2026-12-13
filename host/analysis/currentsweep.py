@@ -17,8 +17,8 @@ The thresholds are in the header before the first move. On every way out the dri
     SP2_STATE_DIR=~/sp2-state uv run python -m host.analysis.currentsweep run NAME [--hub real] [--levels 3000,2000,...] [--hold 3] [--plan]
     SP2_STATE_DIR=~/sp2-state uv run python -m host.analysis.currentsweep report NAME
 
-Out: <state>/current/<name>/: header.json, samples.jsonl (one held frame per line), levels.jsonl (each level's holds, verdict and tapes'
-names), link.json (how it ended); `report` (where the tapes are) adds report.json and the figures."""
+Out: <state>/current/<name>/ takes the run's header, its samples (one held frame per line), its levels (each level's holds, verdict and
+tapes' names) and how it ended; `report` (where the tapes are) adds its table and the figures."""
 
 from __future__ import annotations
 

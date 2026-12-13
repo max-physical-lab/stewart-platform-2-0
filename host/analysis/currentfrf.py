@@ -48,12 +48,11 @@ def response(cmd: np.ndarray, read: np.ndarray) -> dict:
     from scipy import signal  # lazy: scipy
 
     n = int(SEGMENT_S * FS)
-    pxx = pxy = pyy = 0.0
-    for i in range(6):
-        x, y = cmd[:, i] - cmd[:, i].mean(), read[:, i] - read[:, i].mean()
-        f, a = signal.welch(x, FS, nperseg=n)
-        pxx, pyy = pxx + a, pyy + signal.welch(y, FS, nperseg=n)[1]
-        pxy = pxy + signal.csd(x, y, FS, nperseg=n)[1]  # (conj(command) x read: a leg's own sign cancels)
+    x, y = cmd - cmd.mean(axis=0), read - read.mean(axis=0)
+    f, per_leg = signal.welch(x, FS, nperseg=n, axis=0)
+    pxx = np.sum(per_leg, axis=1)
+    pyy = np.sum(signal.welch(y, FS, nperseg=n, axis=0)[1], axis=1)
+    pxy = np.sum(signal.csd(x, y, FS, nperseg=n, axis=0)[1], axis=1)  # (conj(command) x read: a leg's own sign cancels)
     band = (f >= F_LO) & (f <= F_HI) & (pxx > 0.02 * np.max(pxx[(f >= F_LO) & (f <= F_HI)]))
     h = pxy[band] / pxx[band]
     return {
