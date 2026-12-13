@@ -72,13 +72,13 @@ CAD 檔裡的頂座只是順著連桿擺著，**沒有組裝到頂板**。真正
 
 **動作空間**（判定在 `space/`，見 [`architecture.md`](architecture.md#動作空間的-python-實作space)）是**機器的**：操作誤差球（`ERR` e = 1.5 mm、ρ 150，`space/error.py`）裡每個姿態都要可行（球上讀 27 個狀態，二階加每項自己來源的比值：`space/nbfall.py`、`space/error.py` `ratios`），還要守**條件邊際**：桿線的 σ_min(Ã) ≥ 0.25（`space/condition.py`，版本見 `space/space.py` 的 `SEARCH`；約等於線性重力下垂 ≤ 0.5 mm，[`impulse-singularity.md`](impulse-singularity.md) §6），姿態本身的 σ 須 ≥ 0.25 + 0.08（誤差球內 σ 最多掉 0.072，取樣）。用姿態本身的 σ 而不是球上取樣的狀態，因為後者固定在世界軸上，在機器對稱下不變性會破。`uv run python -m space.audit`（真實誤差球邊界取樣，每點 IK 加完整精確檢查）：現行極限 8f4908f6 的 210 個宣稱全部乾淨（699 萬個取樣）。
 
-**現行邊界**（8f4908f6，`motion_space.json`；局部搜尋的下界，不是證明）。從零位單軸（`npm run reach -- 0,0,0,0,0,0`，認證，括號是 `--no-err` 的設計幾何）：x −105.4（L5 曲柄叉 × 馬達座）／+104.9 mm（L2 × L3 夾板）（±107.2）、y −42.8／+84.6（L0、L1 的 `rod_yoke` 夾板）（−44.5／+86.2）、z −18.6（R1 − 1.4° 誤差）／+88.5（夾板）（−20.3／+90.9）、roll −9.5／+15.6°（−10.4／+17.25）、pitch ±10.2°（R1）（±11.2）、yaw −56.4／+55.6°（夾板）（±57.1）。其他五軸自由時：x −125.4／+124.0、y −119.7／+132.9、z −47.5／+91.9 mm；roll −45.0／+33.5°、pitch −40.2／+39.5°、yaw −57.5／+56.1°，多停在跨腿夾板、曲柄叉 × 馬達座，−z 是 L1 R1。
+**現行邊界**（`motion_space.json`；局部搜尋的下界，不是證明）。從零位單軸跑 `npm run reach -- 0,0,0,0,0,0`（認證，E = 1.5 mm；加 `--no-err` 是設計幾何）：輸出給停下的 u、姿態與擋住它的 stop 原因。其他五軸自由時的各軸範圍是 `motion_space.json` 的 `extents`（每軸 `min`／`max`、極點姿態 `at`、擋的原因 `stop`）。本文不抄數字：建置或幾何一改就過期，以這兩處為準。
 
 **搜尋卡住，不是機器空間碎了**：−y 的牆是 L0、L1 的 `rod_yoke` 夾板間隙（y ∈ [−44, −98] 低於 `CLEAR` 1.5 mm，−65 處 0.98 mm），E = 0 一樣，牆是彎的。修法（`space/extent.py`、`pipeline.py`、`explore.py`、`symmetry.py`、`reseed.py`）：沿座標橫移時同時往反方向退（`back` 變體）；每個目標由對稱像重新起跑（腿 3 重對稱加 x 鏡像，`tests/test_space_symmetry.py`）；隨機樹的各目標最佳節點當種子。`probe` 的查詢歷史不影響判定（`tests/test_space_history.py`）。結果仍是下界。
 
-曲柄包絡（MJCF 的 ctrlrange，軟限位，不是可行判定；plant 關掉了 `ctrllimited`）：認證姿態與隨機樹（含機器對稱像）上的曲柄角再放寬 10°：偶數腿 −150.0…+95.2°、奇數腿 −95.2…+150.0°（8f4908f6）。仍是下界加 10°，沒有證明：曲柄關節 A 沒有夥伴範圍，夾住它的是曲柄叉 × 馬達座（誤差下需 10–14 mm）。耦合很強：設計幾何在 [10, −5, 20, 3, −4, 8] 處 roll 可到 −19.5…+25.9°，零位只有 −10.4…+17.25°。
+曲柄包絡（MJCF 的 ctrlrange，軟限位，不是可行判定；plant 關掉了 `ctrllimited`）：`motion_space.json` 的 `crank`（每腿曲柄角的 `min`／`max`，度；認證姿態與隨機樹（含機器對稱像）上的曲柄角再放寬 `crankMargin` 度）。仍是下界加放寬量，沒有證明：曲柄關節 A 沒有夥伴範圍，夾住它的是曲柄叉 × 馬達座。耦合很強：零位的 roll 範圍隨其他軸的位置而變，要看 `npm run reach` 在該姿態附近的輸出，本文不列。
 
-現行頂板（r=117.5、β=8.9°、e=5）只剩 R1 極限擋住：最差方向 s=0.52（212 條射線），各軸 z −20.3 mm、roll −10.4°、pitch ±11.2°，其餘超過任務空間（±25 mm / ±15° / ±20°，見 [`mechanics.md`](mechanics.md) §5）。
+現行頂板（r=117.5、β=8.9°、e=5）的各軸極限見 `motion_space.json` 的 `extents`（`stop` 指出擋住的限制）；與任務空間（±25 mm / ±15° / ±20°，見 [`mechanics.md`](mechanics.md) §5）的比較由 `extents` 與 `npm run reach` 給，本文不抄數字。
 
 ## Home（停靠姿態，`space/home.py`）
 
@@ -88,7 +88,7 @@ CAD 檔裡的頂座只是順著連桿擺著，**沒有組裝到頂板**。真正
 
 - 綁住的：z0 ≤ 10 是 R1（L3，φ 315°，含 1.4° 誤差）；15–55 是跨腿夾板 L0 `rod_yoke/clamp_a` × L1 `rod_yoke/clamp_a`（φ 180°，需 1.6 mm）；60 是 L0 `crank_yoke/clamp_a` × `motor_block`（φ 345°）。只看 IK 與關節表時 z0 35 最好（29.2°，reach 擋），網格與誤差把 15 mm 以上壓平在 ~18°：**傾斜的瓶頸是跨腿夾板的間隙**（CAD 槓桿）。
 - **home = (0, 0, z0, 0, 0, 0)**：z0 由 `space/home.py` 搜出（傾斜錐最寬）；現值只看 `web/assets/motion_space.json` 的 `home.pose`。早期建置的錐與面積數字已不作現值，本文不再抄。
-- 代價：home 的平移比零位窄（`npm run reach -- 0,0,30,0,0,0` 與 `0,0,0,0,0,0`，認證、E = 1.5、單軸，8f4908f6；括號是零位）：x −43.8／+43.8 mm（−105.4／+104.9）、y −34.7／+80.7（−42.8／+84.6）；z 往下 48.6、往上 58.5 mm；roll −17.9／+29.2°（−9.5／+15.6）、pitch ±26.9°（±10.2）、yaw −53.1／+53.1°（L3、L4 曲柄叉 × 馬達座，含誤差需 8.4 mm）（−56.4／+55.6）。x 是夾板擋（L2 × L3、L4 × L5 需 1.8 mm）：設計幾何（E = 0）的 home x 到 ±90.8（reach），夾板間隙在 x 44–90 mm 一路停在 1.5–1.8 mm，誤差的 ~0.3 mm 閉合剛好把它切掉。
+- 代價：home 的平移比零位窄。以 `npm run reach -- 0,0,30,0,0,0` 與 `npm run reach -- 0,0,0,0,0,0` 比較（認證、E = 1.5、單軸）：兩者的停點與 stop 原因由輸出給，本文不抄數字。x 方向被跨腿夾板擋住（stop 原因指名哪一對）；設計幾何（E = 0）的 x 範圍跑 `--no-err` 版本。
 - 24 個方向是取樣：最窄的方向可能落在取樣點之間，錐是估計，不是保證。
 - 誰用 home：腳本與模擬情境是相對 home 的偏移（`host/session/scenarios.py`；`ScriptRun` 以回程的終點為中心）；剛體模型從 home 靜止起跑（`mech/rigid.py` `simulate(home=…)`）；agent 頁的模擬是主機的 Script（`host/session/simulate.py`）；主機的 Script 先回 home、Balance 先到 home 再繞它平衡（`Plant.home`，連同簽章讀 `motion_space.json`）。plant 開機仍在零位（R1 頂點的放手姿態），plant 對剛體模型的交叉驗證（`evals/validate.py`）兩邊都從零位起跑、走同一條 min-jerk 到 home 再跑情境。情境是原本的振幅（tilt 12°／−8°、sway 15 mm／8 mm／6°／10°、fast 3 Hz z 15 mm／roll 8°）：繞零位會越過 R1，繞 home 可行，`tests/test_space_assets.py` 在 home 認證（從零位走到 home，再直線走到情境的兩端，E = 1.5）。
 - **平衡器在 home 的傾斜上限**（`control/envelope.py` → `motion_space.json` 的 `home.balance`）：Balance 繞球的樞軸 c 傾斜（`control/balancer.py` `pivot`：頂面上 (1+k)·r，距 Pose 原點 golf 72.87、pingpong 76.07 mm），姿態 = home + [c − R·c, roll, pitch, 0]，比 home 的錐多出 (I − R)·c 的平移；上限管板法向量的傾角 θ。每顆球沿平衡器自己的姿態從 home 認證地走 72 個方向（θ 每 0.25° 一段折線），再在最窄方向兩側每 1° 細化；推球方向 `push` 211°（板座標）被 L2 × L3 `rod_yoke/clamp_a` 擋。區域證明 `control/cone.py` `certify_cone` 給的 `cap`：**golf 11.27°、pingpong 11.07°**（`home.balance.balls[*].cap`；走法取樣值 `sampled` 為 11.30／11.09），兩顆都低於平衡器規格 12°，所以實際上限是它們自己。`Plant` 拒讀沒有 `cone` 紀錄的檔（要跑 `uv run python -m control.envelope`），主機與 LQR 讀的都是這個值；`tests/test_balance_envelope.py` 驗證。
