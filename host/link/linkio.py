@@ -84,11 +84,11 @@ class LinkBusy(LinkError):
 
 PAUSED_POLL = 0.005  # wall s a sleeper on a paused clock looks again (a resume is seen within it)
 MAX_K = 4.0  # the fastest timescale a simulated machine takes (sim.timescale: the SIM's and the emulator's)
-AHEAD = 0.02  # link s the link time may run ahead of the emulator's world before it is held (the cap, Clock.now). Every read and frame the host
-# takes from a held world is this much older than it says, so it must stay far under the firmware's read limit (FW_READ_FRESH 0.1 s): at 0.1,
-# an emulator behind real time made every move stop short, its reads 113-117 ms old for all of it; at 0.02 the same moves finished, p95 32-41 ms
-# (12-13, emu at scale 1 and 2: #653). It stays above the emulator's lag when nothing loads the machine (host/emu/timing.py; felix 2026-12-01:
-# at most 15.4 ms over 99 966 passes), so it does not bind there.
+AHEAD = 0.002  # link s the link time may run ahead of the emulator's world before it is held (the cap, Clock.now). Every read and frame the host
+# takes from a held world is this much older than it says, and a command meets the plant this much late. The real machine has no such lead (its physics
+# never waits for a CPU), so it is kept near the emulator's own step: measured 12-13 (#897, a 6 mm sweep to 2.6 Hz, the emulator stopped 30 ms in every
+# 150 ms), at 20 ms the tracking error rose with the host's load (rms 0.41-0.42 against 0.34 mm, peak 1.7-1.8 against 0.9) and 75-82 of 4800 ticks were
+# late; at 2 ms the error is the unloaded one and 13-20 are late; unloaded, 0-5 late either way. Far under the firmware's read limit (FW_READ_FRESH 0.1 s).
 EMU_HANG = 8.0  # wall s without the emulator's world advancing before the link is lost (the emulator stopped running). Derived from the same
 # measurements: the worst pass gap was 2.49 s (one run on an overloaded felix; 110 ms with 8 spinners, 15.6 ms unloaded); 8 s is about 3.2 times
 # that, rounded up. A SIGSTOP shorter than this is latency, not a loss. Same caveat: re-derive under a stated load.
