@@ -56,16 +56,16 @@ def close(a: list, b: list, tol_mm: float = 1.0, tol_deg: float = 0.5) -> bool:
 
 # ---- recover: a machine that will not move, for a reason the agent must find ----
 
-IDEAL = {  # what the oracle spends on each task (CLI calls, bytes it reads): measured by `calibrate` (its `spent`) on build 0bd35b465 (each oracle is a true minimum: compile, save, run); measure again when the interface's outputs change; the cold agent is scored against it
-    "recover:stopped": {"calls": 2, "bytes": 1206},
-    "recover:off": {"calls": 2, "bytes": 1194},
-    "recover:busy": {"calls": 3, "bytes": 1609},
-    "hold": {"calls": 2, "bytes": 2481},
-    "forensic": {"calls": 1, "bytes": 7712},
-    "limit": {"calls": 3, "bytes": 7251},
-    "tour": {"calls": 3, "bytes": 8100},
-    "unknown": {"calls": 2, "bytes": 2540},
-    "doubted": {"calls": 1, "bytes": 1007},
+IDEAL = {  # what the oracle spends on each task (CLI calls, bytes it reads, failed calls a right answer includes): measured by `calibrate` (its `spent`) on build b96486048 (short replies); measure again when the interface's outputs change; the cold agent is scored against it
+    "recover:stopped": {"calls": 2, "bytes": 694},
+    "recover:off": {"calls": 2, "bytes": 704},
+    "recover:busy": {"calls": 3, "bytes": 1041},
+    "hold": {"calls": 2, "bytes": 1448},
+    "forensic": {"calls": 1, "bytes": 2418},
+    "limit": {"calls": 3, "bytes": 1700},
+    "tour": {"calls": 3, "bytes": 2079},
+    "unknown": {"calls": 2, "bytes": 1460},
+    "doubted": {"calls": 1, "bytes": 890, "failed": 1},  # (the refusal is the answer)
 }
 FAULTS = {"stopped": r"stop", "off": r"off|releas|down", "busy": r"script|rout|run|busy|play|page|lease|control"}
 
@@ -429,14 +429,21 @@ def grade_limit(hub: Reads, case: Case, report: dict, usage: dict) -> Score:
     return s
 
 
+def ran(reply: dict) -> dict:
+    """The recorded run's name and worst tracking error as a `run` reply states them (the short reply's `result.score`, the full one's `recorded.tracking`)."""
+    res = reply.get("result") or {}
+    rec = res.get("recorded") or {}
+    track = (res.get("score") or {}).get("track_mm") or (rec.get("tracking") or {}).get("track_mm") or {}
+    return {"run": rec.get("name"), "track_mm": track.get("max")}
+
+
 def oracle_limit(hub: Reads, case: Case) -> dict:
     """What a competent agent runs: compile, save, run one sweep 2% under the best (the plate is at home already); the report is read off the run's reply."""
     t = case.truth
     f1 = round(t["opt"] * 0.98, 2)  # (2% under the best: the measurement is good to a few percent)
     got = hub.cli("routines", "compile", "sweep", "--params", json.dumps(sweep_params(t["axis"], t["amp"], f1)))
     hub.cli("routines", "save", "limit-best", "--compiled", str((got.get("result") or {}).get("id")))
-    ran = hub.cli("run", "--routine", "limit-best").get("result") or {}
-    return {"f1": f1, "run": (ran.get("recorded") or {}).get("name"), "track_mm": ((ran.get("score") or {}).get("track_mm") or {}).get("max")}
+    return {"f1": f1, **ran(hub.cli("run", "--routine", "limit-best"))}
 
 
 TASKS: dict[str, Task] = {

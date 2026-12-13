@@ -14,7 +14,7 @@ from typing import Any
 from .hub import Hub, Reads
 from .probe import play
 from .score import Score, give_usage
-from .tasks import IDEAL, PASS_BAND, REPLAYS, Case, Task, close, healthy, recorded
+from .tasks import IDEAL, PASS_BAND, REPLAYS, Case, Task, close, healthy, ran, recorded
 
 TOUR_K = (
     0.013  # s: worst tracking error (mm) per mm/s of a move's peak speed; measured on the emulated hub for x, y, z and the diagonal, within 15 % of each other
@@ -202,9 +202,7 @@ def oracle_tour(hub: Reads, case: Case) -> dict:
     plan = table(t["poses"], moves)
     got = hub.cli("routines", "compile", "waypoints", "--params", json.dumps(plan))
     hub.cli("routines", "save", "tour-best", "--compiled", str((got.get("result") or {}).get("id")))
-    ran = hub.cli("run", "--routine", "tour-best").get("result") or {}
-    run, mm = (ran.get("recorded") or {}).get("name"), ((ran.get("score") or {}).get("track_mm") or {}).get("max")
-    return {"run": run, "secs": round(secs_of(plan["points"]), 3), "track_mm": mm}
+    return {**ran(hub.cli("run", "--routine", "tour-best")), "secs": round(secs_of(plan["points"]), 3)}
 
 
 TASK = Task("tour", 4, make_tour, setup_tour, grade_tour, oracle_tour)

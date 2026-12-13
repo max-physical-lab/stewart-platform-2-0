@@ -148,7 +148,7 @@ def _listing(case: tasks.Case) -> list[dict]:
                 "name": f"{name}-1213094434",
                 "at": i,
                 "ended": "stopped" if i == case.truth["cut"] else "done",
-                "tracking": {"track_mm": {"max": mm, "at_s": 2.0 + i}, "read": {"legs_ms": [{"max": v} for v in (10, 40, 40, 5, 5, 5)]}},
+                "tracking": {"track_mm": {"max": mm, "at_s": 2.0 + i}, "read": {"oldest_legs": [1, 2], "age_ms": {"max": 40.0}}},
             }
         )
     return out
@@ -374,3 +374,23 @@ def test_a_replay_on_a_quiet_node_is_read_back_from_the_queued_task(monkeypatch)
     assert calls[0][:2] == ["jobdesk", "submit"] and "--alone" not in calls[0] and calls[1] == ["jobdesk", "wait", "4242"]
     monkeypatch.setattr(quiet.subprocess, "run", lambda argv, **_: Done("nothing useful"))
     assert quiet.replay_on_quiet_node(FakeHub(), case, 2.5, 1) is None
+
+
+def test_ran_reads_the_run_reply_in_its_short_and_its_full_form():
+    short = {"result": {"recorded": {"name": "r1", "ended": "done"}, "score": {"track_mm": {"max": 0.31}}}}
+    full = {"result": {"recorded": {"name": "r2", "tracking": {"track_mm": {"max": 0.42}}}}}
+    assert (
+        tasks.ran(short) == {"run": "r1", "track_mm": 0.31}
+        and tasks.ran(full) == {"run": "r2", "track_mm": 0.42}
+        and tasks.ran({}) == {"run": None, "track_mm": None}
+    )
+
+
+def test_a_refusal_the_right_answer_includes_is_not_a_failed_call():
+    from evals.agentbench.score import Score, give_usage
+
+    s = Score()
+    give_usage(s, {"calls": 1, "bytes": 890, "failed": 1}, tasks.IDEAL["doubted"], True)
+    assert s.earned["failed"] == 15.0
+    give_usage(s, {"calls": 1, "bytes": 890, "failed": 3}, tasks.IDEAL["doubted"], True)
+    assert s.earned["failed"] == 15.0 * (1 - 2 / 5)

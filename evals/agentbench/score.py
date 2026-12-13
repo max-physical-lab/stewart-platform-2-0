@@ -55,6 +55,7 @@ def give_usage(s: Score, usage: dict, ideal: dict, done: bool) -> None:
         frac = leanness(used, max(ideal[name], 1), USAGE_CAP[name]) if done else 0.0
         s.give(name, USAGE_WORTH[name], frac, f"{used} {name}; the oracle needs {ideal[name]} (0 at {USAGE_CAP[name]:g} times that)")
     failed = usage.get("failed")
+    failed = None if failed is None else max(0, failed - ideal.get("failed", 0))  # (a task whose right answer is a refusal: that call is not a failure)
     s.give(
         "failed",
         USAGE_WORTH["failed"],
