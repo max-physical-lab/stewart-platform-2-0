@@ -8,8 +8,9 @@ source declaration) reads them there, not from here.
 
 The order is the camera's: auto-exposure-mode to 1 (manual exposure and iris) first, then the exposure time (a write while an auto mode is on stalls: 0xe000404f), then the gain.
 The exposure time is in the UVC unit of 100 us. A value the camera does not take back as written (it clamps to its own range) is an error: a camera on other numbers than asked is not a
-fixed exposure. The binary is `$SP2_UVC_UTIL`, else `uvc-util` on PATH, else ~/.local/bin/uvc-util; a build is `gcc -o uvc-util -framework IOKit -framework Foundation uvc-util.m
-UVCController.m UVCType.m UVCValue.m` in the project's src/."""
+fixed exposure. The binary is `$SP2_UVC_UTIL`, else `uvc-util` on PATH, else ~/.local/bin/uvc-util; deploy/install-uvc-util.sh builds it at a pinned commit.
+Measured on felix's DECXIN (2026-12-13): exposure-time-abs 1..10000 (default 156), gain 0..255 (default 110), auto-exposure-mode default 8; manual mode 1 was taken and read
+back; an exposure write in mode 8 was refused ("unable to write"), so the order above is the camera's, not a style."""
 
 from __future__ import annotations
 
