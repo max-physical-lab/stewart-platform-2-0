@@ -71,6 +71,7 @@ bool fw_tx(fw_t *f, int leg, const fw_frame *fr) {
     double start = fw_gt(f->now, b->free) ? f->now : b->free;
     double dt = fw_bits_secs(fw_can_bits(fr->id, fr->dlc, fr->d)); /* (the frame's wire time: the table of fw_canbits.c) */
     b->free = start + dt;
+    FW_PROBE_FREE(fw_bus_of(f, leg), fr->d[0]); /* (an own frame: its command byte) */
     span(b, b->free - dt, b->free);
     txq_push(b, b->span_n - 1, dt);
     b->txq++;
@@ -88,7 +89,10 @@ bool fw_tx(fw_t *f, int leg, const fw_frame *fr) {
  * `go` waits for it. The Python bus knows a drive's reply from the moment the drive sends it; the silicon can
  * only tell at the frame's end (fw_can_rx), so what the port can know earlier is the port's to say */
 void fw_bus_busy(fw_t *f, int bus, double until) {
-    if (until > f->bus[bus].free) f->bus[bus].free = until;
+    if (until > f->bus[bus].free) {
+        f->bus[bus].free = until;
+        FW_PROBE_FREE(bus, 0x104);
+    }
 }
 
 /* the port's TX event: the oldest queued frame has left, its last bit at t_end. Its span gets that end (the frame's start is
@@ -100,7 +104,11 @@ void fw_tx_done(fw_t *f, int bus, double t_end) {
     double dt;
     if (fw_txq_pop(b, &seq, &dt)) span_set(b, seq, t_end - dt, t_end);
     if (--b->txq == 0) {
-        if (t_end > b->free) b->free = t_end; /* a busy mark later than the frame's end (fw_bus_busy) stands: the wire is busy to the later of the two */
+        /* a busy mark later than the frame's end (fw_bus_busy) stands: the wire is busy to the later of the two */
+        if (t_end > b->free) {
+            b->free = t_end;
+            FW_PROBE_FREE(bus, 0x105);
+        }
         fw_txq_clear(b);
     }
 }

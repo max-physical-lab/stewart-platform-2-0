@@ -221,6 +221,7 @@ void fw_dispatch(fw_t *f, int bus, double t) {
         double wire = wire_of(f, j), dead = f->leg[j].slot_t - FW_LATE_GUARD;
         double go = t > b->free ? t : b->free;
         if (go + wire > dead) {
+            FW_PROBE_SKIP(bus, j, f->leg[j].slot_k < f->f5n, t, go, wire, dead, f->leg[j].send_at, f->leg[j].slot_t);
             f->leg[j].skips++;
             slot(f, j, true);
             continue;

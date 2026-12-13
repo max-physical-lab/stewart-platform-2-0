@@ -84,6 +84,60 @@ void prof_event(uint32_t late_ticks, uint32_t isr_end, uint32_t isr_cyc, uint32_
     sk_blk[k][d].skips += dskips;
     if (dskips) sk_blk[k][d].ev_skip++;
 }
+/* #939 (what a skip is made of): at each skipped slot (fw_slots.c, FW_PROBE_SKIP) whether the bus was free at the dispatch (go = t: late) or held (go = free: busy), for an F5 or a read request; the last mover of that bus's `free`
+ * (an own F5 / own 0x31 request / other own frame / a drive's frame seen (fw_bus_busy) / TX complete / bus-off); and histograms (us; upper bounds 50 100 200 400 800 1600, then more) of the margin by which it missed
+ * (go + wire - dead), of how long past its send_at the bus let it go (go - send_at) and of the dispatch's lateness (t - send_at). The last SK_RING skips whole. Lines "SKC busy f5 n", "SKF cause f5 n", "SKM|SKG|SKT bucket n",
+ * "SKR leg f5 t-send_at go-send_at margin slot_t-t cause" (us). */
+#define SK_H 7U
+#define SK_RING 24U
+static uint8_t fr_cause[FW_NB];
+static uint32_t sk_cls[2][2], sk_cause[7][2], sk_marg[SK_H], sk_go[SK_H], sk_lt[SK_H], sk_n;
+static struct { int32_t t_late, go_send, marg, slot_dt; uint8_t leg, f5, cause; } sk_ring[SK_RING];
+void prof_free(int bus, unsigned cause) {
+    unsigned c = cause >= 0x100U ? cause - 0x100U : cause == 0xF5U ? 1U : cause == 0x31U ? 2U : 3U;
+    fr_cause[bus] = (uint8_t)c;
+}
+static int32_t us_of(double s) { return (int32_t)(s * 1e6); }
+static void sk_bucket(uint32_t *h, int32_t us) {
+    unsigned b = 0;
+    while (b < SK_H - 1U && us >= (50 << b)) b++;
+    h[b]++;
+}
+void prof_skip(int bus, int leg, bool f5, double t, double go, double wire, double dead, double send_at, double slot_t) {
+    unsigned busy = go > t ? 1U : 0U, c = fr_cause[bus];
+    sk_cls[busy][f5]++;
+    sk_cause[c][f5]++;
+    int32_t marg = us_of(go + wire - dead), gs = us_of(go - send_at), tl = us_of(t - send_at);
+    sk_bucket(sk_marg, marg);
+    sk_bucket(sk_go, gs);
+    sk_bucket(sk_lt, tl);
+    unsigned i = sk_n++ % SK_RING;
+    sk_ring[i].t_late = tl;
+    sk_ring[i].go_send = gs;
+    sk_ring[i].marg = marg;
+    sk_ring[i].slot_dt = us_of(slot_t - t);
+    sk_ring[i].leg = (uint8_t)leg;
+    sk_ring[i].f5 = f5;
+    sk_ring[i].cause = (uint8_t)c;
+}
+#define SK2_LINES (4U + 14U + 3U * SK_H + SK_RING)
+static int sk2_hist(const char *w, uint32_t *h, unsigned x, char *line, size_t n) {
+    return h[x] ? snprintf(line, n, "%s %u %u\n", w, x, (unsigned)h[x]) : 0;
+}
+static int sk2_line(unsigned x, char *line, size_t n) {
+    if (x < 4U) return snprintf(line, n, "SKC %u %u %u\n", x >> 1, x & 1U, (unsigned)sk_cls[x >> 1][x & 1U]);
+    x -= 4U;
+    if (x < 14U) return snprintf(line, n, "SKF %u %u %u\n", x >> 1, x & 1U, (unsigned)sk_cause[x >> 1][x & 1U]);
+    x -= 14U;
+    if (x < SK_H) return sk2_hist("SKM", sk_marg, x, line, n);
+    x -= SK_H;
+    if (x < SK_H) return sk2_hist("SKG", sk_go, x, line, n);
+    x -= SK_H;
+    if (x < SK_H) return sk2_hist("SKT", sk_lt, x, line, n);
+    x -= SK_H;
+    if (x >= sk_n) return 0;
+    return snprintf(line, n, "SKR %u %u %d %d %d %d %u\n", sk_ring[x].leg, sk_ring[x].f5, (int)sk_ring[x].t_late, (int)sk_ring[x].go_send, (int)sk_ring[x].marg, (int)sk_ring[x].slot_dt, sk_ring[x].cause);
+}
 /* the x-th statistics line of the skip histogram (0 chars when its bucket is empty) */
 static int sk_line(unsigned x, char *line, size_t n) {
     if (x < SK_LATE) { /* SKL <bucket> <upper us> <events> <events with a skip> <skips> */
@@ -95,11 +149,12 @@ static int sk_line(unsigned x, char *line, size_t n) {
         if (!sk_blk[k][d].ev) return 0;
         return snprintf(line, n, "SKB %u %u %u %u %u %u\n", k, d, d < SK_DUR - 1U ? (unsigned)sk_dur_us[d] : 0U, (unsigned)sk_blk[k][d].ev, (unsigned)sk_blk[k][d].ev_skip, (unsigned)sk_blk[k][d].skips);
     }
+    if (x > SK_LATE + (ISR_N + 1U) * SK_DUR) return sk2_line(x - (SK_LATE + (ISR_N + 1U) * SK_DUR + 1U), line, n);
     int64_t all = 0; /* SKO <skips counted in a tick event> <the legs' skips in all> */
     for (int i = 0; i < FW_N; i++) all += g_app.core.leg[i].skips;
     return snprintf(line, n, "SKO %u %u\n", (unsigned)sk_in_tick, (unsigned)all);
 }
-#define SK_LINES (SK_LATE + (ISR_N + 1U) * SK_DUR + 1U)
+#define SK_LINES (SK_LATE + (ISR_N + 1U) * SK_DUR + 1U + SK2_LINES)
 #else
 #define SK_LINES 0U
 #endif

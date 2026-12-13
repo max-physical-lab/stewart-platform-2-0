@@ -21,6 +21,7 @@ void fw_bus_off(fw_t *f, double now, int bus) {
     b->txq = 0; /* whatever was queued is gone with the controller's reset */
     fw_txq_clear(b);
     b->free = b->quiet_until;
+    FW_PROBE_FREE(bus, 0x106);
     for (int k = 0; k < BUS_OFF_MAX - 1; k++) b->bus_offs[k] = b->bus_offs[k + 1];
     b->bus_offs[BUS_OFF_MAX - 1] = (uint32_t)(now * 1e3);
     int recent = 0;
