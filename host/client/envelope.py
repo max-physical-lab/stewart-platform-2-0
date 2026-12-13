@@ -19,6 +19,7 @@ it is; `state` says where). Whatever ends a command, stdout ends with this one d
 from __future__ import annotations
 
 import json
+import os
 import sys
 
 OK, FAILED, REFUSED, TIMEOUT, CONNECTION, USAGE, INTERNAL, INTERRUPTED = 0, 1, 2, 3, 4, 64, 70, 130
@@ -72,7 +73,10 @@ def begin() -> None:
 def emit(doc: dict) -> None:
     """The document, one line on stdout; a failed one also leaves the process with its code."""
     global _EMITTED
-    print(json.dumps(doc), flush=True)
+    try:
+        print(json.dumps(doc), flush=True)
+    except BrokenPipeError:  # (the reader had what it wanted and left: `| head`; the exit code still says how it ended)
+        os.dup2(os.open(os.devnull, os.O_WRONLY), sys.stdout.fileno())  # (the interpreter flushes stdout once more on its way out)
     _EMITTED = True
     if not doc["ok"]:
         sys.exit(CODES.get(doc["error"]["code"], FAILED))
