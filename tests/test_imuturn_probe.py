@@ -151,3 +151,17 @@ def test_the_probes_that_close_only_for_the_survivors_are_made_after_the_first(r
     while (ask := sift.next()) is not None:
         sift.add(ask, T.change(ik, Q_1213, *ask, CAL_1213))  # (the truth's own change, as the model has it)
     assert len(sift.probes) > 1 and sift.choose()[0][1] == (0, 0, 0, 0)
+
+
+def test_a_sagged_rest_where_no_path_closes_for_every_choice_probes_the_plausible_ones(rig):
+    """REAL 12-13, later (motors off, the plate sagged): every leg's probe was blocked by some choice gravity puts 3.5° or more off."""
+    _, ik, _ = rig
+    q = ik.solve(np.array([-3.246, 3.272, 22.162, -3.456, 0.324, 0.776]))
+    table = T.fits(ik, q, LEGS_1213, CAL_1213, T.vertical(ik, q, CAL_1213))
+    cands = T.candidates(table)
+    with pytest.raises(Refused, match="closes for every"):
+        T.plan(ik, q, LEGS_1213, cands, CAL_1213)
+    sift = T.Sift(ik, q, LEGS_1213, cands, CAL_1213, [ks for a, ks in table if a <= T.OK_DEG])
+    while (ask := sift.next()) is not None:
+        sift.add(ask, T.change(ik, q, *ask, CAL_1213))
+    assert sift.choose()[0][1] == (0, 0, 0, 0)

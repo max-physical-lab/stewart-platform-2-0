@@ -6,8 +6,7 @@ calibration's pose, so a plate at rest elsewhere can read a turn off on a leg, w
 frame, host/sense/imumount.py), independent of the reads and of the last-pose file: each choice of whole turns in [−MAX_DOUBT, MAX_DOUBT] on the doubted
 legs gives a pose by the FK, and its vertical, seen through the sensor's axes, is compared with the one the IMU reads. A turn moves the
 plate by degrees (one leg's 22.5° crank: ≥ 7.7° of tilt on the bench, 12-04), the IMU and the FK agree to ~1° (the zeros, backlash, the
-base's level), so a choice is taken only when it alone fits: the best within OK_DEG and every other at least APART_DEG off.
-The result is the truth a re-zero applies (keep_fraction: only the whole turns change).
+base's level), so a choice is taken only when it alone fits: the best within OK_DEG and every other at least APART_DEG off. That is what a re-zero applies.
 
 Gravity carries tilt only (#340): a choice over two or more legs that moves the plate mostly in yaw or translation fits as well as the right
 one (12-05, REAL near home: 3 doubted legs 0/20 told apart). Then the plate is probed (`probe`): each doubted leg moved by a few degrees
@@ -267,22 +266,21 @@ def _misfit(dv: np.ndarray, f: np.ndarray) -> float:
 
 
 class Sift:
-    """The probes' verdict, one probe at a time (`next`, `add`, `choose`). A choice's misfit sums over the probes and only grows, so one at
-    D_APART_DEG or more is out for good: the later probes need not close for it. REAL 12-13: with all 48 choices only one leg of four closed
-    and told the truth from the next by 0.05°; its probe ruled out 46, and for the two left every leg closed (0.4-0.6° apart)."""
+    """The probes' verdict, one probe at a time. A choice's misfit only grows, so at D_APART_DEG it is out for good. A probe must close for the choices
+    still in that gravity allows as the truth (`plausible`, ≤ OK_DEG); another it cannot close for is out. REAL 12-13: for all 48-53, one leg or none."""
 
-    def __init__(self, ik, q: np.ndarray, legs: list[int], cands: list[tuple[int, ...]], axes: Axes):
+    def __init__(self, ik, q: np.ndarray, legs: list[int], cands: list[tuple[int, ...]], axes: Axes, plausible=None):
         self.ik, self.q, self.legs, self.axes = ik, q, legs, axes
+        self.plausible = set(cands if plausible is None else plausible)
         self.e2: dict[tuple[int, ...], float] = dict.fromkeys(cands, 0.0)  # each choice's squared misfit over the probes
-        self.probes: list[tuple[int, int]] = []
-        self.df: list[np.ndarray] = []  # gravity's measured change, per probe
+        self.probes, self.df = [], []  # the probes made, and gravity's measured change per probe
 
     def _in(self, ks) -> bool:
         return math.degrees(math.sqrt(self.e2[ks])) < D_APART_DEG
 
     def next(self) -> tuple[int, int] | None:
         """The most telling probe (`plan`, choices still in) of the legs left. None: told apart (more probes only add model error), or none closes."""
-        live = [ks for ks in self.e2 if self._in(ks)]
+        live = [ks for ks in self.e2 if self._in(ks) and ks in self.plausible]
         left = [leg for leg in self.legs if leg not in {g for g, _ in self.probes}]
         if not left or (self.probes and len(live) < 2):
             return None
@@ -297,9 +295,11 @@ class Sift:
         for ks in self.e2:
             try:
                 self.e2[ks] += _misfit(change(self.ik, turned(self.q, self.legs, ks), *probe, self.axes), f)
-            except ValueError:  # (a choice already out need not close: its misfit stands. One still in closes: `plan`)
+            except ValueError:  # (no path for this choice: one out already keeps its misfit; a plausible one still in closes, `plan`)
                 if self._in(ks):
-                    raise
+                    if ks in self.plausible:
+                        raise
+                    self.e2[ks] = math.pi**2  # (180°: out)
         self.probes.append(probe)
         self.df.append(f)
 
@@ -307,7 +307,7 @@ class Sift:
         """Every choice's combined error (deg, sorted), the first the fit. Refused: none within D_OK_DEG, or two closer than D_APART_DEG."""
         table = sorted((math.degrees(math.sqrt(e2)), ks) for ks, e2 in self.e2.items())
         best, nxt = table[0][0], table[1][0] if len(table) > 1 else math.inf
-        if not (best <= D_OK_DEG and nxt >= D_APART_DEG):
+        if not (best <= D_OK_DEG and nxt >= D_APART_DEG and table[0][1] in self.plausible):
             raise Refused(
                 f"zero.apply imu: the probes fit no whole turns alone (best {best:.3f}°, next {nxt:.3f}°; want ≤ {D_OK_DEG}° and ≥ {D_APART_DEG}°): {table[:4]}"
             )
@@ -476,7 +476,7 @@ def truth(s, legs: list[int], voided: Callable[[], bool] = lambda: False, writes
     if table[0][0] <= OK_DEG and len(cands) == 1:
         out = turned(q, legs, table[0][1])
     elif table[0][0] <= OK_DEG:
-        sift = Sift(ik, q, legs, cands, axes)
+        sift = Sift(ik, q, legs, cands, axes, [ks for a, ks in table if a <= OK_DEG])
         probe(s, sift, voided, axes)
         if s.log is not None:  # (what the probes measured, refused or not: REAL's misfit is model error to be explained, #340)
             s.log.add(
