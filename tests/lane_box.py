@@ -39,7 +39,7 @@ exit $(cat {tmp}/stub-rc 2>/dev/null || echo 0)
 echo "$*" >> {tmp}/ssh-calls
 cat > /dev/null
 [ ! -e {tmp}/ssh-down ] || exit 255
-case "$*" in *"tar -cf"*) cat {tmp}/remote-assets.tar 2>/dev/null || exit 3 ;; esac  # 3: the peer has no built assets (tools/assets-pull.sh's remote check)
+case "$*" in *"tar -c"*) cat {tmp}/remote-assets.tar 2>/dev/null || exit 3 ;; esac  # 3: the peer has no built assets (tools/assets-pull.sh's remote check)
 """,
         )
         # the judge of a built-assets directory (both steps of tools/assets-pull.sh): stale when its motion_space JSON reads STALE
@@ -112,7 +112,7 @@ def is_stale(b: Box) -> bool:
 
 def remote_copy(b: Box, stale: bool = False) -> None:
     """Felix's main checkout as tools/assets-pull.sh reads it over ssh: a tar of web/assets and cad/out (what the Box's ssh stub returns for
-    `tar -cf`). `stale`: its motion_space JSON reads STALE, which the test judge refuses at the leaf step."""
+    `tar -czf`). `stale`: its motion_space JSON reads STALE, which the test judge refuses at the leaf step."""
     src = b.t / "peer"
     (src / "web" / "assets").mkdir(parents=True, exist_ok=True)
     (src / "web" / "assets" / "rig.json").write_text("peer\n")

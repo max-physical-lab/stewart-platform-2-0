@@ -5,7 +5,10 @@
 # Judged in two steps, cheapest first. The local state and the peer's copy are judged by the leaf judge (source.assetsfresh: the motion space,
 # the build's input hashes, the delivery; it reads four small files, so a stale copy costs seconds). Only a copy the leaf judge accepts is
 # fetched whole (cad/out too) and judged by the pair check (host.tools.assetspair: rig JSON and stewart XML close together). The whole copy
-# is unpacked into a staging dir under design/out/ and renamed into place (the same volume). Before the swap the local copy is judged again
+# is unpacked into a staging dir under design/out/ and renamed into place (the same volume).
+# What is taken from the other Mac is downloaded once per Mac and kept by the contents of the source (~/.cache/sp2-assets-pulled/<hash of every file>,
+# SP2_ASSETS_PULL_CACHE): every checkout that wants the same copy waits for the one download and copies it, gzipped on the wire (12-13: five pulls of
+# one copy ran at once for 15 min; alone it is 138 MB and 60 s, gzipped 60 MB). The judges still run every time, on this checkout's code. Before the swap the local copy is judged again
 # (a build or another run may have made it fresh meanwhile: kept), and no swap happens while a job of the lane on this Mac runs in this
 # checkout (it may read the products across the two renames). A move that fails puts back what this run moved and exits 71 (a move that
 # reports failure after it placed its copy takes that copy back out first); a rollback move that fails keeps the staging dir, which then
@@ -49,7 +52,9 @@
 #   sh tools/assets-pull.sh --dry oscar
 set -u
 here=$(cd "$(dirname "$0")" && pwd)
-dry= repairable=
+dry= repairable= fetching=
+# --fetch <peer> <src> <leaf|whole> <dir> <listing>: this script as the download lock's child (fetch, below), not for callers
+[ "${1:-}" != --fetch ] || { fetching=1; shift; f_src=$2 f_part=$3 f_dir=$4 f_list=$5; }
 [ "${1:-}" != --dry ] || { dry=1; shift; }
 [ "${1:-}" != --repairable ] || { repairable=--repairable; shift; }
 case ${1:-} in local | felix | oscar) peer=$1 ;; *) echo "usage: sh tools/assets-pull.sh [--dry] [--repairable] <local|felix|oscar>" >&2; exit 2 ;; esac
@@ -62,14 +67,38 @@ top=$(cd "$top" && pwd -P)  # the real path: lsof reports cwds that way
 tool=assets-pull
 [ "$peer" = local ] || SP2_REMOTE=$peer  # tools/felix-lib.sh's target: the other Mac (its host table and ssh_)
 . "$here/felix-lib.sh"
-th=  # tar follows links: a checkout whose web/assets is a link to another's is copied, never linked
+th= z=z  # tar follows links: a checkout whose web/assets is a link to another's is copied, never linked. Gzip only for the wire
 if [ "$peer" = local ]; then
   ssh_() { sh -c "$2"; }  # the same commands, here
-  target=local th=h
+  target=local th=h z=
 fi
 ssh_timeout=4
 . "$here/plat.sh"
 lockf_cmd=$(plat_lockf_cmd "$here")  # the lockf command word for this platform (the lock below)
+
+# the two parts of a source's copy, as the peer's shell expands them. leaf: the files the leaf judge reads from the copy (its motion space, the
+# provenance and delivery terms (servo, stewart, rig) and the motion space's signature inputs (rig, catalog, joint limits, the collision key), the
+# collision stamp (collision.npz and the model glb it is the stamp of, #467), and the ball lag the delivery judge reads (#293)); a missing one is
+# left out: the judge then refuses the copy. whole: web/assets, and cad/out when the source has one
+LEAF='$(for f in stewart.xml motion_space.json provenance.json delivery.json ball_lag.json rig.json catalog.json joint_limits.json servo.json collision.npz model.glb model_display.glb; do [ -e "web/assets/$f" ] && echo "web/assets/$f"; done)'
+WHOLE='web/assets $( [ -d cad/out ] && echo cad/out )'
+# download <src> <leaf|whole> <dir>: that part of the peer's copy unpacked into <dir>. Status 0; 3 when <src> has no built assets or none of the
+# part is there (checked on its side, so a transfer that dies midway is not mistaken for that); 4 did not unpack; otherwise the ssh or tar status
+download() {
+  case $2 in leaf) _part=$LEAF ;; *) _part=$WHOLE ;; esac
+  ssh_ "$target" "cd $1 && { [ -d web/assets ] || exit 3; set -- $_part; [ \$# -gt 0 ] || exit 3; tar -c${z}${th}f - \"\$@\"; }" </dev/null >"$3/pull.tar" 2>/dev/null || return
+  tar -C "$3" -xf "$3/pull.tar" && rm -f "$3/pull.tar" || return 4
+}
+if [ -n "$fetching" ]; then  # one download on this Mac, at <dir> whole or not at all; a waiter finds it there
+  [ ! -d "$f_dir" ] || exit 0
+  in=$(mktemp -d "$f_dir.in.XXXXXX") || exit 1
+  trap 'rm -rf "$in"' EXIT
+  download "$f_src" "$f_part" "$in" || exit
+  # what arrived is what was listed: a source rebuilt meanwhile is not kept under the old contents' name (status 5)
+  if (cd "$in" && find web cad -type f -exec cksum {} + 2>/dev/null) | grep -qvxF -f "$f_list"; then exit 5; fi
+  mv "$in" "$f_dir"
+  exit
+fi
 
 judge() {  # judge <dir> <leaf|pair>: 0 fresh, 1 stale (refusals on stderr), any other status: no verdict (the judge crashed, its traceback on
   # stderr; or uv is not on PATH, said on stderr, 73); run from this checkout
@@ -168,21 +197,25 @@ if [ -n "$(find "$memo" -mmin -10 2>/dev/null)" ] && [ "$(sed -n 1p "$memo")" = 
   fail 1 "$(sed -n 2p "$memo") (searched already: neither this checkout nor a source has changed)"
 fi
 
-# peer_tar <src> <paths>: the peer's tar of <paths> (in its directory <src>) into the staging dir's pull.tar. Status 0; 3 when <src> has no built
-# assets or none of <paths> is there (checked on its side, so a transfer that dies midway is not mistaken for that); otherwise the ssh or tar status
-peer_tar() {
-  ssh_ "$target" "cd $1 && { [ -d web/assets ] || exit 3; set -- $2; [ \$# -gt 0 ] || exit 3; tar -c${th}f - \"\$@\"; }" </dev/null >"$stage/pull.tar" 2>/dev/null
-}
-# fetch <src> <paths>: the peer's copy unpacked into the staging dir. Status 0; 1 when <src> has no built assets; exit 73 when it cannot be had (a
-# transfer or an unpack failure: not judged)
+# fetch <src> <leaf|whole>: that part of the peer's copy in the staging dir, from this Mac's kept download of these contents (key) when there is one.
+# Status 0; 1 when <src> has no built assets; exit 73 when it cannot be had (a transfer or an unpack failure, or a wait for another pull's download
+# that ran out: not judged). No key (`local`, or a source that cannot be listed): downloaded straight into the staging dir
 fetch() {
-  peer_tar "$1" "$2"; _rc=$?
+  _rc=5
+  if [ -n "$key" ]; then
+    _dir=$cache/$key/$2
+    mkdir -p "$cache/$key" && touch "$cache/$key" || unjudged "no cache directory $cache/$key: $peer's copy was not judged"
+    $lockf_cmd -k -s -t "$wait_s" "$_dir.lock" sh "$0" --fetch "$peer" "$1" "$2" "$_dir" "$stage/listing"; _rc=$?
+    [ "$_rc" -ne 0 ] || cp -R "$_dir/." "$stage/" || unjudged "the kept copy of $peer's files did not copy: it was not judged"
+    [ "$_rc" -ne 75 ] || unjudged "another pull was still downloading this copy after $wait_s s: it was not judged"
+  fi
+  [ "$_rc" -ne 5 ] || { download "$1" "$2" "$stage"; _rc=$?; }  # (5: not kept, or the source changed under its listing: as it is now)
   case $_rc in
-    0) ;;
+    0) return 0 ;;
     3) return 1 ;;
+    4) unjudged "$peer's copy did not unpack: it was not judged" ;;
     *) unjudged "$peer's copy did not transfer (ssh or tar status $_rc): it was not judged" ;;
   esac
-  tar -C "$stage" -xf "$stage/pull.tar" && rm -f "$stage/pull.tar" || unjudged "$peer's copy did not unpack: it was not judged"
 }
 # peer_verdict <dir> <leaf|pair>: the judge's verdict on the peer's copy: 0 fresh; 1 stale (refusals on stderr); any other status is no verdict
 # (the judge crashed, or uv is missing): the copy was not judged (exit 73), not reported as stale
@@ -201,33 +234,21 @@ peer_verdict() {
   if [ "$_j" -eq 0 ] || [ "$_j" -eq 1 ]; then return "$_j"; fi
   unjudged "$peer's copy was not judged (the $2 judge gave no verdict, status $_j; its message is above)"
 }
-cache=$(cd "$top" && cd "$(git rev-parse --git-common-dir)" && pwd -P)/sp2-assets-leaf  # one for every worktree of this clone
-keep_leaf() {  # the staged leaf files to $kept, whole or not at all; the eight newest stay. A failure here costs only the next download
-  _in=$(mkdir -p "$cache" && mktemp -d "$cache/.in.XXXXXX") || return 0
-  if cp -R "$stage/web" "$_in/web" && [ ! -e "$kept" ]; then mv "$_in" "$kept"; else rm -rf "$_in"; fi
-  ls -dt "$cache"/* 2>/dev/null | tail -n +9 | while IFS= read -r _old; do rm -rf "$_old"; done
-}
+cache=${SP2_ASSETS_PULL_CACHE:-$HOME/.cache/sp2-assets-pulled}  # one for every checkout of this Mac
+# the eight newest stay (a search with no fresh source fetches the leaf files of seven, 67 MB each), and any used within the hour (being copied)
+[ "$peer" = local ] || ls -dt "$cache"/*/ 2>/dev/null | tail -n +9 | while IFS= read -r _old; do [ -z "$(find "$_old" -maxdepth 0 -mmin +60)" ] || rm -rf "$_old"; done
 # take <src>: <src>'s copy staged in $stage and judged. Status 0: fresh; 1: it is not (why: the verdict's text for the source tried last)
 take() {
   rm -rf "$stage/web" "$stage/cad" "$stage/pull.tar"
-  # The leaf files of a source are downloaded once per Mac and kept by what the source holds (#588: some 70 MB, a minute or more, was fetched
-  # again by every job while no copy was fresh). The judge still runs every time, on this checkout's code. A source that cannot be listed
-  # is fetched as before and not kept.
-  held=
-  [ "$peer" = local ] || held=$(ssh_ "$target" "cd $1 && { ls -ln web/assets; cksum web/assets/*.json; } 2>/dev/null" </dev/null 2>/dev/null)
-  kept=
-  [ -z "$held" ] || kept=$cache/$(printf '%s\n' "$peer $1" "$held" | git hash-object --stdin)
-  # step 1: the files the leaf judge reads from the copy (its motion space, the provenance and delivery terms (servo, stewart, rig) and the
-  # motion space's signature inputs (rig, catalog, joint limits, the collision key), the collision stamp (collision.npz and the model glb it is the stamp of, #467), and the ball lag the delivery judge reads (#293)); a missing one is left out: the judge then refuses the copy
-  if [ -n "$kept" ] && [ -d "$kept/web" ]; then cp -R "$kept/web" "$stage/web" || unjudged "the kept copy of $peer's files did not copy: it was not judged"
-  else
-  fetch "$1" '$(for f in stewart.xml motion_space.json provenance.json delivery.json ball_lag.json rig.json catalog.json joint_limits.json servo.json collision.npz model.glb model_display.glb; do [ -e "web/assets/$f" ] && echo "web/assets/$f"; done)' ||
-    { why="$peer has no built assets to copy"; return 1; }
-    [ -z "$kept" ] || keep_leaf
+  key=
+  if [ "$peer" != local ]; then  # the name of its contents: every file's checksum (under 1 s for 138 MB)
+    ssh_ "$target" "cd $1 && [ -d web/assets ] && find -L web/assets cad/out -type f -exec cksum {} + 2>/dev/null | LC_ALL=C sort -k3" </dev/null >"$stage/listing" 2>/dev/null
+    [ ! -s "$stage/listing" ] || key=$(git hash-object "$stage/listing")
   fi
+  # step 1: the leaf files; step 2: the whole copy, then the pair check
+  fetch "$1" leaf || { why="$peer has no built assets to copy"; return 1; }
   peer_verdict "$stage/web/assets" leaf || { why="$peer's copy is not fresh for this checkout (refusals above)"; return 1; }
-  # step 2: the whole copy (web/assets, and cad/out when the source has one), then the pair check
-  fetch "$1" 'web/assets $( [ -d cad/out ] && echo cad/out )' || { why="$peer has no built assets to copy"; return 1; }
+  fetch "$1" whole || { why="$peer has no built assets to copy"; return 1; }
   peer_verdict "$stage/web/assets" pair || { why="$peer's copy is not fresh for this checkout (pair check, refusals above)"; return 1; }
 }
 why= found= judged= crashed=

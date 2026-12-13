@@ -232,7 +232,7 @@ def test_a_transfer_cut_midway_is_not_reported_as_no_built_assets(tmp_path):
     remote_copy(b)
     Box.write(
         b.t / "bin" / "ssh",
-        f'echo "$*" >> {b.t}/ssh-calls\ncat > /dev/null\ncase "$*" in *"tar -cf"*) head -c 2048 {b.t}/remote-assets.tar; exit 255 ;; esac\nexit 0\n',
+        f'echo "$*" >> {b.t}/ssh-calls\ncat > /dev/null\ncase "$*" in *"tar -c"*) head -c 2048 {b.t}/remote-assets.tar; exit 255 ;; esac\nexit 0\n',
     )
     r = pull(b)
     assert r.returncode == 73 and "did not transfer" in r.stderr and "not judged" in r.stderr and "no built assets" not in r.stderr, (r.stdout, r.stderr)
@@ -446,7 +446,7 @@ def test_a_sources_leaf_files_are_downloaded_once_and_judged_every_time(tmp_path
     Box.write(peer / "web" / "assets" / "motion_space.json", "STALE\n")
 
     def downloads() -> int:
-        return sum("tar -cf" in c for c in b.ssh_calls())
+        return sum("tar -c" in c for c in b.ssh_calls())
 
     first = pull(b)
     fetched = downloads()
