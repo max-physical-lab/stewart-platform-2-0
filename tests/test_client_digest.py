@@ -174,9 +174,13 @@ def test_a_stopped_or_tripped_machine_says_what_that_is_and_the_way_on():
     agent's verbs (`power enable`, `power release`), the page's words for the same state are host/safety/boardstate.py's."""
     assert "stopped" not in digest({**_frame(), "board": {"state": "on", "why": None, "legs": []}})
     stopped = digest({**_frame(), "board": {"state": "stopped", "why": None, "legs": []}})["stopped"]
-    assert stopped == STOPPED and "braked and holding" in stopped and "power enable" in stopped and "power release" in stopped
-    assert digest({**_frame(), "board": {"state": "tripped", "why": "acceleration cap at leg 2"}})["stopped"] == "acceleration cap at leg 2"
-    said = digest({**_frame(), "board": {"state": "tripped", "why": None}})["stopped"]
+    why = stopped["why"]
+    assert stopped["cause"] == "unknown" and why == STOPPED and "braked and holding" in why and "power enable" in why and "power release" in why
+    by = digest({**_frame(), "board": {"state": "stopped", "cause": "agent", "why": "w", "legs": []}})["stopped"]
+    assert by == {"cause": "agent", "why": "w"}
+    tripped = digest({**_frame(), "board": {"state": "tripped", "why": "acceleration cap at leg 2"}})["stopped"]
+    assert tripped == {"cause": "trip", "why": "acceleration cap at leg 2"}
+    said = digest({**_frame(), "board": {"state": "tripped", "why": None}})["stopped"]["why"]
     assert STATES["tripped"]["means"] in said and STATES["tripped"]["next"] in said  # (no reason given: what a trip is and the way on)
 
 
@@ -357,10 +361,13 @@ def test_a_run_whose_score_rests_on_old_reads_is_marked():
 def test_readiness_beside_the_drives_that_are_not_on():
     from host.client.asks import readiness_power
 
-    doc = {"modes": {}}
-    assert readiness_power(doc, "on", []) is doc
-    out = readiness_power(doc, "stopped", ["power enable"])
-    assert out["modes"] == {} and "stopped" in out["power"] and "`power enable` first" in out["power"]
+    ok = {"ok": True, "missing": []}
+    doc = {"modes": {"idle": ok, "move": ok, "balance": {"ok": False, "missing": [{"code": "ball"}]}}}
+    assert readiness_power(doc, None, "on", []) is doc
+    out = readiness_power(doc, None, "stopped", ["power enable"])["modes"]
+    assert out["idle"] == ok and out["balance"] == doc["modes"]["balance"]  # (balance's own list says its power)
+    off = {"code": "power", "why": "the machine is stopped: `power enable` first"}
+    assert out["move"] == {"ok": False, "missing": [off]} == readiness_power(ok, "move", "stopped", ["power enable"])
 
 
 def test_runs_list_says_outright_whether_a_run_was_tripped():

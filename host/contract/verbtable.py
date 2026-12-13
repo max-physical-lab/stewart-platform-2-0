@@ -68,10 +68,10 @@ _ROWS: tuple[Verb, ...] = (
         paused_ok=True,
         args=args(f"mode?:{MODE_ENUM}@"),
         cli="readiness [MODE]",
-        summary="which modes may run now, and why not (also hello.readiness): per mode `ok` and `missing` (code + why). move, stream and script list nothing: they are cleared here at any power state, and the machine must still be `on` (a stopped or off one refuses them: `state.next` says how to enable it)",
+        summary="which modes may run now, and why not (also hello.readiness): per mode `ok` and `missing` (code + why). move, stream and script need the drives `on`: while they are not, the command-line client lists them not ok with code `power` (hello.readiness does not)",
     ),
     # ---- power ----
-    _power("enable", summary="the drives on, holding where they stand"),
+    _power("enable", summary="the drives on, holding where they stand (also resumes a `stopped` machine)"),
     _power(
         "release",
         urgent=True,

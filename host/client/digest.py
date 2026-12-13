@@ -121,7 +121,9 @@ def _around(frame: dict) -> dict[str, Any]:
     elif sim.get("gone"):
         out["ball_gone"] = sim["gone"]  # {ago_s, at, why}: the ball is not in the world, and how long ago, where and why it left
     if (board := frame.get("board") or {}).get("state") in ("stopped", "tripped"):  # (the drives are braked, not off: what that is and the way on)
-        out["stopped"] = board.get("why") or (STOPPED if board["state"] == "stopped" else f"{STATES['tripped']['means']}; next: {STATES['tripped']['next']}")
+        stopped = board["state"] == "stopped"
+        why = board.get("why") or (STOPPED if stopped else f"{STATES['tripped']['means']}; next: {STATES['tripped']['next']}")
+        out["stopped"] = {"cause": board.get("cause", "unknown") if stopped else "trip", "why": why}  # (cause: agent, playground, host, trip)
     return out
 
 

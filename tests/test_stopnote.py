@@ -20,17 +20,18 @@ def test_the_first_stop_since_the_machine_was_driven_is_the_one_recorded():
     assert stopnote.written(last, "release", 14.0) is last
     for action in ("enable", "clear"):
         assert stopnote.written(last, action, 15.0) is None, action
-    assert stopnote.noted(STOPPED, Machine(last))["why"] == "stopped by an agent 'alice' (power stop) at t=12.0 s"
+    said = stopnote.noted(STOPPED, Machine(last))
+    assert (said["cause"], said["why"]) == ("agent", "stopped by an agent 'alice' (power stop) at t=12.0 s")
 
 
 def test_a_stop_nobody_claimed_is_the_hosts_own():
     last = stopnote.written(None, "stop", 1.0)
-    assert last is not None and last.by == stopnote.HOST
-    assert stopnote.client("gui", None) == "the playground (power stop)"
+    assert last is not None and (last.cause, last.by) == stopnote.HOST and last.cause == "host"
+    assert stopnote.client("gui", None) == ("playground", "the playground (power stop)")
 
 
 def test_only_a_stopped_board_says_who():
-    last = stopnote.Stop("x", 1.0)
+    last = stopnote.Stop("agent", "x", 1.0)
     for state in ("on", "off", "tripped"):
         board = {"state": state, "why": None, "legs": []}
         assert stopnote.noted(board, Machine(last)) == board, state
@@ -46,7 +47,9 @@ def test_status_names_the_client_that_pressed_stop_on_the_emulated_machine():
             await settled(port, live.session.clock, 60.0, lambda s: "power enable" in s["next"])
             assert (await client(port, "--who alice power enable"))["ok"]
             assert (await client(port, "--who bob power stop"))["ok"]
-            return (await status(port))["stopped"]
+            stopped = (await status(port))["stopped"]
+            assert stopped["cause"] == "agent", stopped
+            return stopped["why"]
 
     said = run(body(), timeout=300)
     assert said.startswith("stopped by an agent 'bob' (power stop) at t="), said
