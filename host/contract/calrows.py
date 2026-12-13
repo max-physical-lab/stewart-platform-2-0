@@ -255,16 +255,6 @@ CAL_ROWS: tuple[Verb, ...] = (
     ),
     Verb(
         "calrun",
-        "skip.watch",
-        rigs=frozenset({CRANK}),
-        drives=True,
-        lease="lease",
-        args=args("on:bool apply?:bool"),
-        cli="cal skip-watch --on|--no-on [--apply|--no-apply]",
-        summary="the skip monitor: each landing at pose 0 is checked with two stills; with apply, an agreeing skip waits for zero.apply source skip (never automatic). No page control sends it (the CLI: cal skip-watch)",
-    ),
-    Verb(
-        "calrun",
         "slip.watch",
         drives=True,
         lease="lease",

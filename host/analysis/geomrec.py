@@ -281,7 +281,7 @@ def _go(c, pose) -> None:
 
 
 BUSY_WAIT_S = 2 * 3 * (4.0 + 2.0)  # s: the hub's own zero check holds the vision thread for up to host/calrun/trusted.py TRIES stills of
-# host/calrun/skipmonitor.py ACQUIRE_S each plus their judging (~2 s), doubled; a still asked meanwhile is refused "busy": asked again until then
+# host/camera/visionacquire.py ACQUIRE_S each plus their judging (~2 s), doubled; a still asked meanwhile is refused "busy": asked again until then
 
 
 def still(c, frames: int = FRAMES) -> dict:

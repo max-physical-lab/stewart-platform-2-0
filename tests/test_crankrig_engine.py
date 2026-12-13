@@ -259,7 +259,7 @@ def test_calibration_verbs_refuse_before_they_touch_the_store():
     eng2 = engine(off)
     with pytest.raises(Refused, match="rev"):
         zero_apply(eng2, [0], [0.0] * 6, expect_rev=9)
-    assert ZERO_SOURCES == ("manual", "skip", "landing", "imu", "slip")
+    assert ZERO_SOURCES == ("manual", "landing", "imu", "slip")
 
 
 def test_the_legs_verbs_on_each_rig():
@@ -306,11 +306,11 @@ def test_the_stub_has_what_the_rig_reads():
 
 
 def test_zero_sources_are_one_table_and_each_machine_names_what_it_takes():
-    """#855: both machines' checks and their messages come from SOURCE_ON; the platform takes four, the crank rig three (skip, its own writer)."""
+    """#855: both machines' checks and their messages come from SOURCE_ON; the platform takes four, the crank rig two."""
     from host.calrun import calwrites
 
     assert set(calwrites.ZERO_SOURCES) == set(calwrites.SOURCE_ON) and all(on and set(on) <= {"platform", "crank"} for on in calwrites.SOURCE_ON.values())
-    for machine, said in (("platform", "manual, landing, imu or slip"), ("crank", "manual, skip or landing")):
+    for machine, said in (("platform", "manual, landing, imu or slip"), ("crank", "manual or landing")):
         taken = [s for s in calwrites.ZERO_SOURCES if machine in calwrites.SOURCE_ON[s]]
         for source in taken:
             calwrites.source_ok({"source": source}, machine)

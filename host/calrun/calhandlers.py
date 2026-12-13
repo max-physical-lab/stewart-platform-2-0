@@ -10,7 +10,7 @@ from concurrent.futures import Future
 
 from host import jsonlog
 from host.session import leasing
-from host.calrun import calcurrent, calreads, calwrites, skipapply
+from host.calrun import calcurrent, calreads, calwrites
 from host.cal import calib as _calib
 from host.cal import zerogate
 from host.cal.calstore import origin_of
@@ -73,7 +73,7 @@ def write(action: str):
 
     def handler(live, page, msg: dict) -> None:
         who, client = issuer(live, page)
-        out = calwrites.crank_write(live, action, msg, who=who, client=client, skip=skipapply.apply)
+        out = calwrites.crank_write(live, action, msg, who=who, client=client)
         zerogate.kick(live)  # a zero the page set is checked by a still once camd is up (host/calrun/zerocheck.py)
         calreads.answer(live, page, msg, out)
 
@@ -177,12 +177,6 @@ def record(hub):
     return handler
 
 
-def skip_watch(live, page, msg: dict) -> None:
-    from host.calrun import skipmonitor  # the skip monitor's arming; the monitor is the rig's companion  # lazy: defers aiohttp
-
-    calreads.answer(live, page, msg, skipmonitor.verb(live, msg))
-
-
 def slip_watch(live, page, msg: dict) -> None:
     from host.calrun import slipwatch  # the slip sentinel's arming; the watcher is the platform rig's companion  # lazy: defers scipy
 
@@ -204,7 +198,6 @@ REAL = {
     "calrun.job.stop": job_stop,
     "calrun.step.run": step_run,
     "calrun.board.record": board_record,
-    "calrun.skip.watch": skip_watch,
     "calrun.slip.watch": slip_watch,
     "cal.vision": read,
     "cal.vision.live": read,

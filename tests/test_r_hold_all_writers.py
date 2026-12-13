@@ -6,7 +6,7 @@ G474), and the 800 Hz tick, taking R once a millisecond while the writer runs, m
 Platform (the emulator): platform zero (calwrites.platform_zero), landing zero (calwrites.zero_from_truth), vision apply (visionzero),
 platform trim and its save (caltrim.trim), the re-zero (rezero.rezero), the zero check (zerocheck.run).
 Crank (the engine stub, the store write slowed to a disk stall): trim, current, settle (trimsettle.settle_trim, the Stop's writer), the skip
-path (calwrites.zero_apply with source skip, the write skipapply.apply ends in), the whole-turn fold (rigfold.fold_zero).
+the whole-turn fold (rigfold.fold_zero).
 
 Not measured here: the board record (host/calrun/boardrec.py). It writes no calibration state; its R holds are the engine's calls under its
 own loop lock, which the record's tests cover. Setup for a writer (a zero to check, a ramp to settle) runs before the recorder is installed,
@@ -192,17 +192,6 @@ def _crank_trim_setup(e) -> None:
     calwrites.trim(e, 0, 2.0)  # a trim leaves a ramp for the Stop to settle
 
 
-def _skip_truth(e) -> list[float]:
-    """A skip's truth: the engine's theta with leg 0 moved 0.2 degrees, as calrun.zero.apply's `skip` carries it."""
-    th = [float(x) for x in e.th_now()]
-    th[0] += 0.2
-    return th
-
-
-def _crank_skip(e):
-    return calwrites.zero_apply(e, [0], _skip_truth(e), e.s.calib.rev, False, source="skip", origin={"source": "skip"})
-
-
 def _crank_settle(e):
     """The Stop's settle as the Stop runs it (powerverb._stop_state): staged under the engine's lock, then saved after it is released (#254)."""
     with e.lock:
@@ -226,7 +215,6 @@ CRANK = {
     "crank_trim": ("on", None, lambda e: calwrites.trim(e, 0, 2.0)),
     "crank_current": ("off", None, lambda e: calcurrent.write(e.s, e.m, e.lock, [1000.0] * 6)),
     "crank_settle": ("on", _crank_trim_setup, _crank_settle),
-    "crank_skip": ("stopped", None, _crank_skip),  # (the skip is judged at rest: zero_apply refuses an Enabled machine)
     "rigfold_fold": ("on", None, _crank_fold),
 }
 

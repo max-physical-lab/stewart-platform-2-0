@@ -62,14 +62,14 @@ def attach(live, rig_kind: str, runs_dir: str) -> list:
     """The served rig's own parts. The crank-level rig: its Engine (host/cranklevel/rigengine.py), which takes over the session's one tick (the runner
     ticks it at 800 Hz; the platform's Host is not ticked) and is a companion (braked when the session closes). The platform rig: its wall
     (host/served/realwall.py: the simulation's stream walks and slider ranges). Both: the vision calibration (host/camera/visioncal.py), and
-    the skip monitor on the crank rig; their one judge child (host/camera/visionwork.py) is shared through its FIFO. Returns the companions it added."""
+    their one judge child (host/camera/visionwork.py) is shared through its FIFO. Returns the companions it added."""
     live.rig_kind = rig_kind
     first = len(live.companions)
     # the vision calibration: both rigs, its stream from the start (the slip guard, #374), Live off
     from ..camera.visioncal import VisionCal  # lazy: defers aiohttp/numba
 
     rig = rig_of()
-    judge = judge_worker(rig)  # one lazy child for all (started by the first judgement): a skip judgement waits at most one Live judge call
+    judge = judge_worker(rig)  # one lazy child for all (started by the first judgement): a judgement waits at most one Live judge call
     try:  # (a failure below closes it: nothing else has started)
         live.vision = VisionCal(live, rig, worker=judge, emulated=live.spec.kind == "emu")
         users: list[Any] = [live.vision]
@@ -100,12 +100,6 @@ def attach(live, rig_kind: str, runs_dir: str) -> list:
             live.crank.check_stop = live.stops.check
             live.crank.stop_pending = live.stops.pending
             live.companions.append(live.crank)
-            # the landings' skip check on the crank rig; off until calrun.skip.watch arms it
-            from host.calrun.skipmonitor import SkipMonitor  # lazy: defers aiohttp
-
-            live.skip = SkipMonitor(live, rig, worker=judge)
-            users.append(live.skip)
-            live.companions.append(live.skip)
         live.companions.append(_Judge(judge, users))  # last: stopped after both users
     except BaseException:
         judge.close()

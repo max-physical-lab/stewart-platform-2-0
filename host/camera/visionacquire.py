@@ -1,5 +1,5 @@
-"""One still for the vision calibration (host/camera/visioncal.py) and the skip monitor: the next frames camd detects while the plate is
-held, each paired with the machine's encoder reads at its exposure. Moved out of the skip monitor (host/calrun/skipmonitor.py) so the vision
+"""One still for the vision calibration (host/camera/visioncal.py): the next frames camd detects while the plate is
+held, each paired with the machine's encoder reads at its exposure. Moved out of the retired skip monitor so the vision
 calibration does not depend on the skip judge."""
 
 from __future__ import annotations

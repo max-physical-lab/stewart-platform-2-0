@@ -1,4 +1,4 @@
-"""host/served/realbuild.attach: one judge child (host/camera/visionwork.py) for Measure, Live and the skip monitor, closed by the session's
+"""host/served/realbuild.attach: one judge child (host/camera/visionwork.py) for Measure and Live, closed by the session's
 own shutdown (reallive.RealLive._shutdown) after its users stopped. It closes only when no user's thread runs: a user that did not stop keeps
 the judge and the port claim. The child is a recorder here: no camera, no process."""
 
@@ -85,7 +85,7 @@ def _attached(monkeypatch, tmp_path, rig_kind) -> tuple[Any, _Child]:
 @pytest.mark.parametrize("rig_kind", [verbs.PLATFORM, verbs.CRANK])
 def test_shutdown_closes_the_shared_judge_last_and_once(monkeypatch, tmp_path, rig_kind):
     live, judge = _attached(monkeypatch, tmp_path, rig_kind)
-    users = [live.vision] + ([live.skip] if rig_kind == verbs.CRANK else [])
+    users = [live.vision]
     for u in users:
         u.start()  # (their threads run: the shutdown must end them before the judge closes)
     alive_at_close = []

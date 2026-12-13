@@ -1,6 +1,6 @@
 """Vision calibration (user 11-30), owned by the served machine: how far each leg's reading is from where the camera sees the plate.
 
-One measurement is one still from camd (host/calrun/skipmonitor.py acquire: the plate held still over FRAMES frames, each paired with the machine's
+One measurement is one still from camd (host/camera/visionacquire.py acquire: the plate held still over FRAMES frames, each paired with the machine's
 crank angles) judged on the board model the calibration store holds (host/camera/visionwork.py, in its own child: the same judge as the skip
 monitor). Its row: per leg e_deg = true − read (deg), their rms, the still's reprojection rms_px, the corners seen, and whether the still is
 trusted (rms_px ≤ TRUST_PX). A measurement that cannot be judged is a row too, with `why`: the board is not in view (no corner in any frame),

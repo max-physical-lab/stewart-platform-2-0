@@ -26,7 +26,7 @@ def test_a_platform_zero_admitted_before_a_stop_writes_nothing(monkeypatch):
     live = _platform(admitted=0)
     live.stops.epoch += 1  # a Stop came after the zero.apply was admitted (epoch 0)
     with pytest.raises(ValueError, match="Stop came"):
-        calwrites.crank_write(live, "zero.apply", dict(MSG), None, None, None)
+        calwrites.crank_write(live, "zero.apply", dict(MSG), None, None)
     assert wrote == [], "a platform zero a Stop voided was written"
 
 
@@ -36,7 +36,7 @@ def test_a_platform_zero_admitted_after_a_stop_writes(monkeypatch):
     live = _platform(admitted=0)
     live.stops.epoch += 1
     live.admitted_epoch = lambda: live.stops.epoch  # admitted after the Stop
-    calwrites.crank_write(live, "zero.apply", dict(MSG), None, None, None)
+    calwrites.crank_write(live, "zero.apply", dict(MSG), None, None)
     assert len(wrote) == 1
 
 
@@ -50,5 +50,5 @@ def test_the_platform_zero_check_is_under_the_runner_lock_and_precedes_its_write
     check = live.stops.check
     live.stops.check = lambda epoch: seen.append(("check", "R" in rec.stack())) or check(epoch)
     monkeypatch.setattr(calwrites, "zero_from_truth", lambda *a, **k: seen.append(("write", "R" in rec.stack())) or {"turns": [0] * 6, "rev": 2})
-    calwrites.crank_write(live, "zero.apply", dict(MSG), None, None, None)
+    calwrites.crank_write(live, "zero.apply", dict(MSG), None, None)
     assert seen == [("check", False), ("write", False)], f"the precheck did not precede the write, or a step ran under R (#230): {seen}"

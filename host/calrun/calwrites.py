@@ -2,7 +2,7 @@
 through host/cal/calstore.py (CalStore.update: under its lock, guarded by the rev the page read), and the drives must be where the verb says.
 Split from the former calverbs module (33c92382): the reads are host/calrun/calreads.py, the other calrun actions host/calrun/calhandlers.py, the dispatch the verb
 registry (host/served/realcmd.py REAL_HANDLERS). The write functions take an Engine (host/cranklevel/rigengine.py) and act on it; `crank_write` is the
-crank-level rig's door (its lock, its own checks; the skip source is host/calrun/skipapply.py's); on the platform rig zero.apply alone goes through,
+crank-level rig's door (its lock, its own checks); on the platform rig zero.apply alone goes through,
 to the same rezero (`platform_zero`: the exit from a continuity hold, host/safety/lastpose.py).
 
 A file that is not there is never created by a verb on an emulator (its default path is the real machine's file): `_no_file`.
@@ -30,10 +30,10 @@ from host.rules.rigmap import to_crank
 from host.cranklevel.rigengine import Engine
 
 MINJERK_PEAK = min_jerk(0.5)[1]  # 1.875: the min-jerk profile's peak speed (du/dτ at τ = ½): a ramp of `dq` lasts `MINJERK_PEAK·|dq|/peak`
-# calrun.zero.apply's sources: manual; skip (host/calrun/skipapply.py); landing (the reads confirmed); imu (host/calrun/imuturn.py: the whole turns by the plate IMU);
+# calrun.zero.apply's sources: manual; landing (the reads confirmed); imu (host/calrun/imuturn.py: the whole turns by the plate IMU);
 # slip (host/calrun/slipflow.py: the legs that slipped, by how much, from the plate IMU; `legs` is the pool)
 # The one table: each source and the machines that take it. (`fold` is the crank rig's own, written by `fold` below, never asked for.)
-SOURCE_ON = {"manual": ("platform", "crank"), "skip": ("crank",), "landing": ("platform", "crank"), "imu": ("platform",), "slip": ("platform",)}
+SOURCE_ON = {"manual": ("platform", "crank"), "landing": ("platform", "crank"), "imu": ("platform",), "slip": ("platform",)}
 ZERO_SOURCES = tuple(SOURCE_ON)
 
 
@@ -388,9 +388,9 @@ def restore(live, msg: dict, origin: dict | None = None) -> dict:
     return {"rev": doc.get("rev")}
 
 
-def crank_write(live, action: str, msg: dict, who: str | None = None, client: str | None = None, skip=None) -> str:
+def crank_write(live, action: str, msg: dict, who: str | None = None, client: str | None = None) -> str:
     """calrun.trim / zero.apply: the trim and zero writers of each rig; the crank-level rig: on its engine. `manual` is the page's measured truth, `landing` the reads the
-    operator confirmed; source `skip` is `skip(live, eng, msg, origin=, epoch=)` (host/calrun/skipapply.apply, passed by the handler). Each
+    operator confirmed. Each
     write takes the engine's lock only for its own O(1) parts (#230); the store writes and the re-zero run outside it."""
     from host.cranklevel.rigverbs import legs_of  # the rig's own vocabulary, loaded for the crank-level writes only  # lazy: defers numba
 
@@ -408,10 +408,6 @@ def crank_write(live, action: str, msg: dict, who: str | None = None, client: st
     epoch = live.admitted_epoch()  # (a Stop admitted after this command voids it: checked before anything is written, and at each publish)
     if action == "trim":
         return trim(eng, int(msg["leg"]), float(msg["deg"]), origin=org, stops=live.stops, epoch=epoch)
-    if msg.get("source") == "skip":
-        if skip is None:
-            raise ValueError("zero.apply source skip: no skip writer on this path")
-        return skip(live, eng, msg, origin=org, epoch=epoch)
     source_ok(msg, "crank")
     rev = msg.get("expect_rev")
     return zero_apply(

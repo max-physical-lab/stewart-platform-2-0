@@ -784,7 +784,6 @@
     "type": "enum",
     "choices": [
      "manual",
-     "skip",
      "landing",
      "imu",
      "slip"
@@ -818,18 +817,6 @@
    },
    "name": {
     "type": "slug"
-   }
-  }
- },
- {
-  "verb": "calrun.skip.watch",
-  "widget": null,
-  "args": {
-   "on": {
-    "type": "bool"
-   },
-   "apply": {
-    "type": "bool"
    }
   }
  },
