@@ -187,7 +187,8 @@ def test_a_routine_run_waits_for_its_recording_and_prints_the_name_the_host_gave
     done = trials.run_script(cast(Client, c), {"type": "script", "routine": "wobble"}, 5.0)  # (no --record: the host stamped the name)
     assert c.waited == ["wobble-1207120000"] and done["recorded"]["name"] == "wobble-1207120000"
     assert c.let == []  # (#840: the script is over, so the lease is let go before the wait for its recording)
-    assert json.loads(capsys.readouterr().out.splitlines()[0])["elapsed"] == 1.0  # (the progress lines come as they are: the document is the command's)
+    said = capsys.readouterr()
+    assert said.out == "" and json.loads(said.err.splitlines()[0])["elapsed"] == 1.0  # (progress is stderr's: stdout is the document's, #791)
     c = Runner({"name": "morning", "kind": "session", "t": 9.0})  # a session recording holds the run: no bundle of its own to wait for
     done = trials.run_script(cast(Client, c), {"type": "script", "routine": "wobble"}, 5.0)
     assert c.waited == [] and done["session_recording"] == "morning" and "recorded" not in done

@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import json
 import math
+import sys
 from collections.abc import Callable
 
 from .api import SETTLE, Client, Refused
@@ -55,7 +56,7 @@ def run_script(c: Client, msg: dict, timeout: float) -> dict:
             rec, session = (r["name"], None) if r["kind"] == "script" else (None, r["name"])
         if f["host"]["script"] is None:
             break
-        print(json.dumps(f["host"]["script"]), flush=True)
+        print(json.dumps(f["host"]["script"]), file=sys.stderr, flush=True)  # (progress: stdout is the one result document, #791)
         if c.wait_for(lambda f: f["host"]["script"] is None, 1.0):
             break
     return _run_ended(c, msg, rec, session, timeout)

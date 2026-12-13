@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from typing import Any
 
+from ..contract.verbs import rig_of_hello
 from .api import Client
 from .digest import ball_speed
 from .reasons import stale_reads
@@ -16,6 +17,7 @@ QUICK = frozenset(
     {("runs", "list"), ("runs", "delete"), ("routines", "list"), ("routines", "get"), ("routines", "save"), ("routines", "delete")}
 )  # answered at once: no estimate line (its "N runs on oscar" is the run history's, not the catalogue's)
 
+DRIVES_ON = ("move", "stream", "script")  # modes whose verbs need the drives on, which hello.readiness does not say
 WAIT_STATES = ("on", "off", "stopped", "fault", "ball_at_rest")  # what `wait` takes: the power states, and the ball's rest (Client.wait)
 
 
@@ -35,6 +37,21 @@ def tripped(got: dict) -> dict:
     return {**got, "runs": [{**r, "trip": None if r.get("ended") == "done" else r.get("ended") or NO_END} for r in got.get("runs", [])]}
 
 
+def _listed(label: str, got: dict) -> dict:
+    """`runs list` and `routines list` as an agent reads them: the runs' trips, no routine `preview` (the pages' drawing of it, half of their
+    bytes; `routines get NAME` keeps it, #792), and what to do when no routine is saved."""
+    if label == "runs list":
+        got = tripped(got)
+    if "routines" in got:
+        got = {**got, "routines": [{k: v for k, v in r.items() if k != "preview"} for r in got["routines"]]}
+    if label == "routines list" and not got.get("routines"):
+        got = {
+            **got,
+            "note": "no routine is saved here: `routines compile GEN --params '{}'` (GEN: see its --help) answers an id, `routines save NAME --compiled ID` keeps it, `run --routine NAME` plays it",
+        }
+    return got
+
+
 def ask(c: Client, msg: dict, timeout: float) -> object:
     from tools.estimate import timed  # the verb's estimate before it runs, and its run recorded (tools/estimate.py)
 
@@ -45,17 +62,12 @@ def ask(c: Client, msg: dict, timeout: float) -> object:
     elif (msg["type"], msg.get("action")) == ("routines", "compile"):
         wait = max(timeout, COMPILE_WAIT_S)
     got = c.ask(msg, wait) if (msg["type"], msg.get("action")) in QUICK else timed(f"client {label}", lambda: c.ask(msg, wait))
-    if label == "runs list" and isinstance(got, dict):
-        got = tripped(got)
+    if label in ("runs list", "routines list") and isinstance(got, dict):
+        got = _listed(label, got)
     if (
         label == "routines compile" and isinstance(got, dict) and isinstance(got.get("plot"), dict)
     ):  # (the page's plot data is 9/10 of the answer: not an agent's)
         got = {**got, "plot": {"omitted": "the control page's plot data", "samples": len(got["plot"].get("t") or [])}}
-    if label == "routines list" and isinstance(got, dict) and not got.get("routines"):
-        got = {
-            **got,
-            "note": "no routine is saved here: `routines compile GEN --params '{}'` (GEN: see its --help) answers an id, `routines save NAME --compiled ID` keeps it, `run --routine NAME` plays it",
-        }
     return got
 
 
@@ -82,10 +94,26 @@ def run_brief(path: str, doc: Any) -> Any:
     return {**brief, **({"warning": mark} if mark else {}), "note": RUN_NOTE}
 
 
-def readiness_power(out: Any, power: str, nxt: list) -> Any:
-    """`readiness`'s answer with the drives' state beside it: it lists move, stream and script as ok at any power (they are offered whatever it is),
-    and the machine must be on to run them."""
+HELLO_BRIEF = ("machine", "kind", "home", "modes", "build")  # what an agent reads of hello (the rest is the pages': 14.7 KB, #793)
+
+
+def hello_said(hello: dict, full: bool) -> dict:
+    """What `hello` prints: HELLO_BRIEF, the rig, and the names of what was left out; `full`: every key but the verbs (2/3 of it: `verbs`
+    lists them)."""
+    doc = {k: v for k, v in hello.items() if k != "verbs"}
+    if full or not (rest := sorted(set(doc) - set(HELLO_BRIEF))):
+        return doc
+    return {"rig": rig_of_hello(hello), **{k: doc[k] for k in HELLO_BRIEF if k in doc}, "omitted": rest, "note": "`hello --full` prints them"}
+
+
+def readiness_power(out: Any, mode: str | None, power: str, nxt: list) -> Any:
+    """`readiness`'s answer (every mode's, or `mode`'s) with the drives in it: the hub lists move, stream and script as ok at any power (a page gates
+    those buttons on the power itself), so off `on` they are not ok here and say why."""
     if power == "on" or not isinstance(out, dict):
         return out
-    how = f" (`{nxt[0]}` first)" if nxt else ""
-    return {**out, "power": f"{power}: move, stream and script are listed ok here whatever the power, but run only with the drives on{how}"}
+    off = {"code": "power", "why": f"the machine is {power}" + (f": `{nxt[0]}` first" if nxt else "")}
+
+    def gated(name: str, view: dict) -> dict:
+        return {**view, "ok": False, "missing": [off, *view.get("missing", [])]} if name in DRIVES_ON else view
+
+    return gated(mode, out) if mode else {**out, "modes": {m: gated(m, v) for m, v in out.get("modes", {}).items()}}

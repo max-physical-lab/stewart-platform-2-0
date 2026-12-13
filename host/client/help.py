@@ -12,7 +12,7 @@ BUILTIN_USAGE = (
     "watch [SECS]",
     "wait on|off|stopped|fault|ball_at_rest",
     "frame",
-    "hello",
+    "hello [--full]",
     "verbs [--full]",
 )  # (the commands that are not hub verbs: cli.py parser)
 

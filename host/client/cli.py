@@ -30,7 +30,7 @@ from host.tools.routetable import ROUTES, Route
 import host.client.envelope as envelope  # (the module itself: `from host.client import` would make the package and this module import each other)
 from .argtypes import TYPES, JsonOrPairs, bounded, json_file, blob_file, params
 from .api import Client, Refused
-from .asks import wait_late, WAIT_STATES, ask, readiness_power, run_brief
+from .asks import wait_late, WAIT_STATES, ask, hello_said, readiness_power, run_brief
 from host.base import tracking
 from .digest import digest
 from .envelope import Fail
@@ -123,7 +123,7 @@ def parser() -> argparse.ArgumentParser:
     ap.add_argument("--timeout", type=float, default=30.0, help="s to connect, and for a command to take effect")
     ap.add_argument("--who", help="what a claim calls this client (shown to the pages)")
     sub = ap.add_subparsers(dest="cmd", required=True)
-    sub.add_parser("hello", help="the hub's opening document (machine, home pose, modes, joints, ...), without its verbs: `verbs` lists those")
+    sub.add_parser("hello", help="machine, rig, home, modes, build").add_argument("--full", action="store_true", help="every key but verbs")
     sub.add_parser("frame")
     sub.add_parser("watch").add_argument("secs", nargs="?", type=float, default=10.0)
     sub.add_parser("wait", help="until the power state is STATE (or the ball is at rest), within --timeout").add_argument("state", choices=WAIT_STATES)
@@ -297,7 +297,7 @@ def _park(x: Ctx) -> object:
 def _readiness(x: Ctx) -> object:
     doc = x.c.readiness(x.timeout)
     p = x.c.frame()["host"]["power"]
-    return readiness_power(doc["modes"][x.msg["mode"]] if x.msg.get("mode") else doc, p["state"], list(p.get("next", [])))
+    return readiness_power(doc["modes"][mode] if (mode := x.msg.get("mode")) else doc, mode, p["state"], list(p.get("next", [])))
 
 
 def _mode(x: Ctx) -> object:
@@ -356,7 +356,7 @@ def _verb(c: Client, msg: dict, timeout: float, disturb: tuple[float, bool] | No
 def _builtin(c: Client, ns: argparse.Namespace) -> object:
     """hello, frame and verbs print the hub's own document (a wire dump, nothing to wrap); status, watch and wait end as every command does."""
     if ns.cmd == "hello":
-        print(json.dumps({k: v for k, v in c.hello().items() if k != "verbs"}))  # (the verbs are 2/3 of it: `verbs` lists them, `verbs --full` has the rows)
+        print(json.dumps(hello_said(c.hello(), ns.full)))
     elif ns.cmd == "frame":
         print(json.dumps(c.frame()))
     elif ns.cmd == "verbs":
