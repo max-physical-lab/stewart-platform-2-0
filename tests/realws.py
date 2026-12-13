@@ -23,6 +23,7 @@ from tests.emufix import powered
 from tests.waiting import Budget, patient
 
 SCALE = float(os.environ.get("SP2_EMU_SCALE", "0.25"))  # link s per wall s (the emulator keeps up on a loaded computer)
+STALL_TICK = 0.2  # s between next_msg's looks at the event loop
 
 
 def loaded(s: float) -> float:
@@ -33,25 +34,47 @@ def loaded(s: float) -> float:
 
 async def next_msg(ws, kind, timeout=30.0, has=None, **want):
     """The next message of `kind` with these fields (and `has` in its message) on the socket; AssertionError after `timeout` s (aiohttp's own
-    receive timeout does not end a wait for a message that never comes: a test must not hang)."""
+    receive timeout does not end a wait for a message that never comes: a test must not hang).
+
+    A failure also says every error the server sent while we waited (a failed save answers with nothing else) and the event loop's longest
+    stall (the hub drops a page whose ping goes unanswered for half of its 10 s HEARTBEAT: a stall that long ends the socket, #758)."""
+    loop = asyncio.get_running_loop()
+    errors: list[str] = []
+    beat = [loop.time(), 0.0]  # the watch's last tick, the longest gap beyond it
+
+    async def watch():
+        while True:
+            await asyncio.sleep(STALL_TICK)
+            now = loop.time()
+            beat[:] = now, max(beat[1], now - beat[0] - STALL_TICK)
+
+    def heard() -> str:
+        stall = max(beat[1], loop.time() - beat[0] - STALL_TICK)  # (the watch may not have run since the stall)
+        said = f"; errors heard: {' | '.join(errors[-3:])}" if errors else ""
+        return f"{said}; the event loop's longest stall: {stall:.1f} s"
 
     async def read():
         reason = "no message yet"  # the server's last text message: what it said before the socket ended
         while True:
             f = await ws.receive()
             if f.type != aiohttp.WSMsgType.TEXT:  # a close frame's data is its code (an int): the socket ended before the message came
-                raise AssertionError(f"the socket closed (code {f.data}) before {kind} {want or ''}: the server's last message: {reason}")
+                raise AssertionError(f"the socket closed (code {f.data}) before {kind} {want or ''}: the server's last message: {reason}{heard()}")
             m = json.loads(f.data)
             if m.get("type") == kind and all(m.get(k) == v for k, v in want.items()) and (has is None or has in m.get("message", "")):
                 return m
             if m.get("type") == "error" and m.get("fatal") and kind != "error":  # the hub stops: no live session (its build failed)
                 raise AssertionError(f"the server stopped before {kind}: {m.get('message')}")
+            if m.get("type") == "error":
+                errors.append(str(m.get("message")))
             reason = m.get("message", m.get("type"))
 
+    watching = asyncio.ensure_future(watch())
     try:
         return await patient(read(), loaded(timeout))
     except TimeoutError:
-        raise AssertionError(f"no {kind} {want or ''}{has or ''} within {loaded(timeout):g} s") from None
+        raise AssertionError(f"no {kind} {want or ''}{has or ''} within {loaded(timeout):g} s{heard()}") from None
+    finally:
+        watching.cancel()
 
 
 async def frame_where(ws, pred, timeout=30.0) -> dict:
