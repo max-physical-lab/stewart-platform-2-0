@@ -3,6 +3,7 @@ commit under that machine's own queue (tools/felix-run.sh); what stays here is s
 The other Mac is a fake ssh, this Mac's jobdesk is tests/fake_jobdesk.sh (`place` answers a name from a file) and felix-run.sh is a stub in a
 copy of tools/ (no real ssh, no real remote)."""
 
+import shutil
 import subprocess
 
 from tests.lane_box import FELIX, OSCAR, ROOT, Box, is_stale, mark_stale, remote_copy
@@ -235,3 +236,35 @@ def test_stale_assets_here_and_felix_not_answering_the_job_runs_here_and_says_wh
     (tmp_path / "ssh-down").touch()
     r = b.run("--dry", "-m", "0.5", "2", "true")
     assert place(r) == "here" and "not answering ssh" in r.stdout, r.stdout
+
+
+def test_a_node_gets_products_the_checkout_did_not_have(tmp_path):
+    """A node holds none of its own, so a checkout with stale or no products takes a fresh set before it is shipped: one on this Mac with no
+    ssh, else the other Mac's. A fresh worktree's tasks read products on the node that were not there."""
+    b = Box(tmp_path)
+    b.set_place("aws1")
+    mark_stale(b)
+    remote_copy(b)
+    r = b.run("-m", "0.5", "2", "sh", "-c", "true", SP2_PLACE="aws1")
+    assert r.returncode == 0 and b.stub_args()[0] == "REMOTE=aws1", (r.stderr, b.stub_args())
+    assert not is_stale(b) and (b.repo / "web" / "assets" / "rig.json").read_text() == "peer\n"  # nothing on this Mac: felix's
+
+    mark_stale(b)
+    kept = tmp_path / "cache" / "sets" / "a1"
+    shutil.copytree(tmp_path / "peer", kept)
+    (kept / "web" / "assets" / "rig.json").write_text("kept\n")
+    (kept / ".whole").touch()
+    before = len(sshes(b))
+    r = b.run("-m", "0.5", "2", "sh", "-c", "true", SP2_PLACE="aws1", SP2_PRODUCT_CACHE=str(tmp_path / "cache"))
+    assert r.returncode == 0, r.stderr
+    assert (b.repo / "web" / "assets" / "rig.json").read_text() == "kept\n" and len(sshes(b)) == before
+
+
+def test_a_node_takes_the_job_when_no_fresh_products_exist_anywhere(tmp_path):
+    """Nothing fresh is not a refusal: what reads a product judges it there."""
+    b = Box(tmp_path)
+    mark_stale(b)
+    remote_copy(b, stale=True)
+    r = b.run("-m", "0.5", "2", "sh", "-c", "true", SP2_PLACE="aws1")
+    assert r.returncode == 0 and b.stub_args()[0] == "REMOTE=aws1", (r.stderr, b.stub_args())
+    assert is_stale(b)

@@ -15,6 +15,7 @@ case $verb in
     grep -qx "$1" "$d/busy" 2>/dev/null && exit 0
     exit 10 ;;
   board) echo "== fake board" ;;
+  node) echo "u@$2" ;;  # `node ssh NAME`: a machine of its table
   exec)
     while [ $# -gt 0 ] && [ "$1" != -- ]; do shift; done
     shift

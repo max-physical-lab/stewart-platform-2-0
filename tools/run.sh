@@ -3,7 +3,8 @@
 # `sh tools/lane.sh [-m GB] <n> <command …>`, which runs the job when it stays here. Where it goes is decided once, by `jobdesk place`
 # (the host table `jobdesk node list`, each machine's measured CPU and memory; felix first, this laptop last: 2026-12-02). What stays
 # here is only what stewart knows and jobdesk does not:
-#   - the built products (web/assets, cad/out; tools/assets-pull.sh): stale here and fresh on the other Mac -> pulled, then placed; stale
+#   - the built products (web/assets, cad/out; tools/assets-pull.sh): for a node, none or stale here -> taken from a set on this Mac, else
+#     from the other Mac, then shipped. For a Mac: stale here and fresh on the other Mac -> pulled, then placed; stale
 #     everywhere -> runs here; fresh there but a lane job of this checkout holds the swap (exit 75) -> felix/oscar, never here on the stale
 #     products; the copy not judged (exit 73, lock held 74) -> refused with that exit status. Absent products are neutral.
 #   - the pins (tools/lane-pin.sh): SP2_LOCAL=1, a job inside a lane job (SP2_LANE_HELD), and on felix a timing or serving command or pytest
@@ -133,7 +134,18 @@ if [ $forced = 1 ] && [ "$place" = "$me" ]; then go_local "SP2_PLACE=$me"; fi
 # the assets first (header): a stale copy here is replaced by the other Mac's when that is fresh for this checkout; the verdict line
 # (note) is said in the placement's reason. Status 0: fresh here, or absent with nothing fresh there; 75: the other Mac's copy is fresh but
 # a lane job of this checkout runs here (busy_peer); 71: fresh there, the move here failed (busy_peer); 1 / 69: stale here, nothing to take.
-case $peer in felix | oscar) av=$(sh "$here/assets-pull.sh" ${dry:+--dry} "$peer"); ap=$? ;; *) av= ap=0 ;; esac  # (a node holds no products of its own: felix-run ships them)
+case $peer in
+  felix | oscar) av=$(sh "$here/assets-pull.sh" ${dry:+--dry} "$peer"); ap=$? ;;
+  *)  # a node holds no products of its own: felix-run ships this checkout's. A checkout with none or stale ones (a fresh worktree) takes them
+    # first: a set on this Mac, else the other Mac's. Never a refusal: what reads a product judges it on the node as it would here
+    av=$(sh "$here/assets-pull.sh" ${dry:+--dry} local) || :
+    case $av in
+      '' | *pulled* | *'would pull'* | *'fresh here'*) ;;  # silent: they were fresh already
+      *) other=felix; [ "$me" != felix ] || other=oscar
+         av=$(sh "$here/assets-pull.sh" ${dry:+--dry} "$other") || : ;;
+    esac
+    ap=0 ;;
+esac
 [ -z "$av" ] || note=$av
 if [ $forced = 1 ]; then
   shippable || { echo "run: SP2_PLACE=$place: $why_not" >&2; exit 69; }
