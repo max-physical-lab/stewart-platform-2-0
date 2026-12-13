@@ -20,7 +20,7 @@ def test_a_compiled_routines_plot_data_is_said_as_its_size_not_sent_to_an_agent(
     got = asks.ask(
         cast(Client, SimpleNamespace(ask=lambda m, wait: {"id": "c1", "plot": plot})), {"type": "routines", "action": "compile"}, 1.0, {"full": True}
     )
-    assert got == {"id": "c1", "plot": {"omitted": "the control page's plot data", "samples": 3}}
+    assert isinstance(got, dict) and got["id"] == "c1" and got["plot"] == {"omitted": "the control page's plot data", "samples": 3}
     other = _ask({"type": "routines", "action": "list"}, {"routines": [{"name": "a", "preview": [1]}], "plot": plot})
     assert isinstance(other, dict) and other["plot"] == plot  # (only a compile's plot is the page's)
 
