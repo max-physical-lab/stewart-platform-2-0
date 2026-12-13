@@ -247,7 +247,7 @@ class RealRunner:
         except LinkError:
             self.skipped += 1
             return
-        heap.powered(self._said(st) in ("enabling", "on"))
+        heap.powered(st.state in ("enabling", "on") or self._said(st) in ("enabling", "on"))  # (either word: a stale link reads `fault` while they follow)
         if (sensor := self.sensor) is not None:
             self._look(sensor)
         q = self.host.tick(t, st)
