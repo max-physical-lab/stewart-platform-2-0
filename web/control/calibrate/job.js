@@ -16,7 +16,6 @@ const FIT_TAG = {
   lens: (b) => tag(b, 'calrun.fit', 'cal-fit-lens'),
   selfcal: (b) => tag(b, 'calrun.fit', 'cal-fit-selfcal'),
   baseline: (b) => tag(b, 'calrun.fit', 'cal-fit-baseline'),
-  geom: (b) => tag(b, 'calrun.fit', 'cal-fit-geom'),
 };
 
 // the Stop's outcome in words, from the host's job_stopped fields: 'Job stopped at <stage>. Calibration <not written | rev a -> b>.'
