@@ -45,8 +45,10 @@ case "$*" in *"tar -cf"*) cat {tmp}/remote-assets.tar 2>/dev/null || exit 3 ;; e
         # the judge of a built-assets directory (both steps of tools/assets-pull.sh): stale when its motion_space JSON reads STALE
         self.write(tmp / "judge.sh", 'grep -qx STALE "$1/motion_space.json" && { echo "judge: $1 is stale (test marker)" >&2; exit 1; }; exit 0' + "\n")
         self.set_place("felix" if me == "oscar" else "here")  # jobdesk says felix from oscar (felix first), here on felix, unless a test says otherwise
+        (tmp / "home").mkdir(exist_ok=True)
         self.env = {k: v for k, v in os.environ.items() if not k.startswith("SP2_")} | {
             "PATH": f"{tmp}/bin:{os.environ['PATH']}",
+            "HOME": str(tmp / "home"),  # the product search reads $HOME's cache and deploys: a Mac's real ones reached the test (#888)
             "SP2_PLAT_MACHINE": me,
             "SP2_LANE_MAIN": "1",
             "SP2_LANE_DIR": str(tmp / "lane"),
