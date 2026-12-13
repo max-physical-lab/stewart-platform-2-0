@@ -102,6 +102,7 @@ def felix_deploy(
     camd_pid: int | None = None,
     repair_msg: str = "",
     felix_copy: str = "",
+    build_args: tuple[str, ...] | None = None,
 ) -> tuple[subprocess.CompletedProcess, Path, str]:
     """deploy/deploy-felix.sh in a sandbox, the two halves in turn: `--prepare-only HEAD *prepare_args`, then (when it passes and not `only_prepare`)
     `<svc> HEAD *args`; returns the first one that fails, else the switch. A repo to deploy, ~/deploy with the twin's sp2-live (a checkout of its own) and
@@ -110,7 +111,8 @@ def felix_deploy(
     the sim hub's /api/deploy and the poll both; camd's /status only, so a camd poll of /api/deploy finds nothing). `camd_pid`: a REAL deploy's
     camd (restart_camd, #368): lsof names that pid as camd's listener, and camd's /status answers the new sha once it is gone. Returns (result, deploy dir, the new sha12). Nothing is loaded into launchd; the calls are in tmp/calls.
     `felix_copy`: the file the asset build's `assets-pull.sh --repairable felix` leaves in web/assets; `repairable` is the one a --repair that
-    succeeds (repair_rc 0) turns fresh (#915)."""
+    succeeds (repair_rc 0) turns fresh (#915). `build_args`: deploy/build-assets.sh alone with them, inside a jobdesk task, instead of the
+    deploy; its jobdesk is a shim that runs a submitted full build when it is waited for."""
     git = ("git", "-c", "user.name=t", "-c", "user.email=t@t")
     repo, deploys = tmp / "repo", tmp / "deploy"
     (repo / "web/assets").mkdir(parents=True)
@@ -182,11 +184,27 @@ def felix_deploy(
     }
     for grant in ("SP2_LANE_HELD", "SP2_WORKERS"):  # the test's own job grant is not the deploy's
         env.pop(grant, None)
-    return _run_halves(tmp, env, repo, deploys, svc, sha12, prepare, only_prepare, prepare_args, args)
+    return _run_halves(tmp, env, repo, deploys, svc, sha12, prepare, only_prepare, prepare_args, args, build_args)
 
 
-def _run_halves(tmp, env, repo, deploys, svc, sha12, prepare, only_prepare, prepare_args, args):
-    """The prepare, then (when it passes and not `only_prepare`) the switch; the first that fails, else the switch."""
+def _run_build(tmp, env, repo, build_args):
+    """deploy/build-assets.sh inside a task, with a jobdesk that runs the submitted full build when it is waited for, as the queue would: without
+    the submitter's exports."""
+    script = DEPLOY / "build-assets.sh"
+    jd = shims(
+        tmp,
+        jobdesk=f'echo "jobdesk $*" >> {tmp}/calls\ncase "$1" in asset-full) echo "$2" > {tmp}/asked; echo 7;;\n'
+        f'wait) env -u SP2_KEPT_BY_JUDGE -u UV_PROJECT_ENVIRONMENT sh {script} --full "$(cat {tmp}/asked)";; esac',
+    )["PATH"]
+    env = env | {"SP2_JOBDESK": f"{jd.split(os.pathsep)[0]}/jobdesk", "JOBDESK_TASK": "outer"}
+    return subprocess.run(["sh", str(script), *build_args], env=env, capture_output=True, text=True, timeout=120, cwd=repo)
+
+
+def _run_halves(tmp, env, repo, deploys, svc, sha12, prepare, only_prepare, prepare_args, args, build_args=None):
+    """The prepare, then (when it passes and not `only_prepare`) the switch; the first that fails, else the switch. With `build_args`, the asset
+    build instead."""
+    if build_args is not None:
+        return _run_build(tmp, env, repo, build_args), deploys, sha12
 
     def run(*a: str) -> subprocess.CompletedProcess:
         return subprocess.run(["sh", str(DEPLOY / "deploy-felix.sh"), *a], env=env, capture_output=True, text=True, timeout=120, cwd=repo)

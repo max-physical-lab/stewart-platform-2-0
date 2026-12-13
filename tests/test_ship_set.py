@@ -2,6 +2,7 @@
 nothing. The remote side is a shim of ssh that runs the command under another HOME."""
 
 import json
+import math
 import os
 import subprocess
 import tomllib
@@ -94,15 +95,21 @@ def test_on_felix_itself_nothing_is_shipped(tmp_path):
 def test_the_deploy_build_task_builds_on_oscar_and_ships():
     """The declaration: the build needs a Mac (any: Linux meshes differ, jobdesk picks one with room) and runs the shipping build, sized for its measured peak."""
     block = (ROOT / ".jobdesk.toml").read_text().split("[task.deploy-build]")[1].split("\n[")[0]
-    assert 'needs = ["darwin"]' in block and "gb = 3 " in block and "deploy/build-assets.sh --ship" in block and os.path.exists(ROOT / "deploy/ship-set.sh")
+    assert 'needs = ["darwin"]' in block and "deploy/build-assets.sh --staged --ship" in block and os.path.exists(ROOT / "deploy/ship-set.sh")
 
 
-DECLARED = tomllib.loads((ROOT / ".jobdesk.toml").read_text())["task"]["deploy-build"]
+TASKS = tomllib.loads((ROOT / ".jobdesk.toml").read_text())["task"]
+DECLARED = TASKS["asset-full"]  # the size of a full build
+
+
+def test_only_the_full_build_is_sized_for_one():
+    """deploy-build was one task sized by its rarest step: a 21 s run that found a fresh copy waited for 5.7 GB and drained oscar (12-14)."""
+    assert TASKS["deploy-build"]["gb"] < 2 < 5 < DECLARED["gb"]
 
 
 @pytest.mark.parametrize(
     ("half_gb", "workers", "refused"),
-    [(2 * DECLARED["gb"], DECLARED["cpu"], False), (4, 2, False), (3, 2, True), (8, 1, True)],
+    [(math.ceil(2 * DECLARED["gb"]), DECLARED["cpu"], False), (4, 2, False), (3, 2, True), (8, 1, True)],
 )
 def test_build_assets_is_refused_only_where_it_would_build_with_one_process(half_gb, workers, refused):
     """The declared deploy-build size passes; no sha is given, so a run that passes the check stops at the usage line."""

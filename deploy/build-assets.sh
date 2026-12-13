@@ -6,16 +6,21 @@
 #   sh deploy/build-assets.sh --resolve <sha|main>   prints the commit's full sha (main: origin/main, fetched), so build and prepare agree
 #   sh deploy/build-assets.sh --ship <sha|main>      the same, then the kept set to felix's product cache (deploy/ship-set.sh): the build is this Mac's
 #                                                    (`jobdesk deploy-build`: a Mac with room), felix's prepare only takes the set and its switch is seconds (#836)
+#   --staged (first, inside a jobdesk task)          a full build is a task of its own (`jobdesk asset-full`), sized by its own history, and this one
+#                                                    waits for it: pulling and repairing take 0.15-1.35 GB, a full build up to 5.7 (#959)
+#   sh deploy/build-assets.sh --full <sha>           that task: the full build, in the worktree the waiting run made and keeps locked
 # Exit: 0 kept | 1 a step failed | 4 built and still not fresh | 64 usage | 75 this commit is being built.
 set -u
 here=$(cd "$(dirname "$0")" && pwd)
 . "$here/../tools/plat.sh" || exit 78
 say() { echo "build-assets: $*" >&2; }
-resolve=0 ship=
+resolve=0 ship= staged= full=
 [ "${1:-}" != --resolve ] || { resolve=1; shift; }
+[ "${1:-}" != --full ] || { full=1; shift; }
+[ "${1:-}" != --staged ] || { staged=1; shift; }
 [ "${1:-}" != --ship ] || { ship=1; shift; }
 ref=${1:-}
-[ -n "$ref" ] || { say "usage: sh deploy/build-assets.sh [--resolve] <sha|main>"; exit 64; }
+[ -n "$ref" ] || { say "usage: sh deploy/build-assets.sh [--resolve|--full|--staged --ship|--ship] <sha|main>"; exit 64; }
 repo=$(hwc_env REPO "$HOME/$(ops_get .checkout_rel)")
 git -C "$repo" fetch -q origin || { say "git fetch failed"; exit 1; }
 [ "$ref" != main ] || ref=origin/main
@@ -24,19 +29,36 @@ sha=$(git -C "$repo" rev-parse --verify -q "$ref^{commit}") || { say "no commit 
 sha12=$(printf '%s' "$sha" | cut -c1-12)
 state=$(ops_state)
 mkdir -p "$state/run" "$state/logs"
-if [ -z "${SP2_BUILD_LOCKED:-}" ]; then  # one build of a commit at a time
-  SP2_BUILD_LOCKED=1 exec $(plat_lockf_cmd "$HWC_OPS_SH") -k -t 0 "$state/run/build-$sha12.lock" sh "$0" ${ship:+--ship} "$sha"
-fi
 dir=$(hwc_env BUILD_DIR "$HOME/.cache/sp2-build")/$sha12
+environment() {  # of a build in the current directory, the worktree
+  venv=$(sh tools/felix-venv.sh ensure "$HOME/.cache/sp2-venv") || { say "the environment for this uv.lock is not ready"; exit 1; }
+  export UV_PROJECT_ENVIRONMENT="$venv" UV_FROZEN=1 UV_NO_SYNC=1
+  # A deploy takes what the judge takes (#832): when no whole set is fresh (a stale delivery table, say), a kept search the judge accepts is not
+  # searched again for 100 minutes because the search's code has since changed (space/__main__.py; a developer's `npm run space` still matches code).
+  export SP2_KEPT_BY_JUDGE=1
+}
+build_all() {  # every product, from an empty tree
+  git clean -qfdx -- web/assets cad/out
+  cmd=$(jq -r '.assets.build_cmd // empty' deploy/ops.json)
+  [ -n "$cmd" ] || { say "deploy/ops.json has no assets.build_cmd"; exit 64; }
+  log=$state/logs/assets-$sha12.log
+  say "building: $cmd (log: $log)"
+  sh -c "$cmd" >"$log" 2>&1 </dev/null || { say "the build failed (the worktree stays at $dir): tail of $log:"; tail -n 20 "$log" >&2; exit 1; }
+}
+if [ -n "$full" ]; then  # (the --staged run that submitted this holds the commit's lock and waits)
+  cd "$dir" || { say "no build worktree $dir: --full runs only as the task deploy-build submits"; exit 64; }
+  environment
+  build_all
+  exit 0
+fi
+if [ -z "${SP2_BUILD_LOCKED:-}" ]; then  # one build of a commit at a time
+  SP2_BUILD_LOCKED=1 exec $(plat_lockf_cmd "$HWC_OPS_SH") -k -t 0 "$state/run/build-$sha12.lock" sh "$0" ${staged:+--staged} ${ship:+--ship} "$sha"
+fi
 git -C "$repo" worktree remove --force "$dir" >/dev/null 2>&1
 rm -rf "$dir"
 git -C "$repo" worktree prune
 mkdir -p "${dir%/*}" && git -C "$repo" worktree add -q --detach "$dir" "$sha" && cd "$dir" || { say "could not make the build worktree $dir"; exit 1; }
-venv=$(sh tools/felix-venv.sh ensure "$HOME/.cache/sp2-venv") || { say "the environment for this uv.lock is not ready"; exit 1; }
-export UV_PROJECT_ENVIRONMENT="$venv" UV_FROZEN=1 UV_NO_SYNC=1
-# A deploy takes what the judge takes (#832): when no whole set is fresh (a stale delivery table, say), a kept search the judge accepts is not
-# searched again for 100 minutes because the search's code has since changed (space/__main__.py; a developer's `npm run space` still matches code).
-export SP2_KEPT_BY_JUDGE=1
+environment
 judge() {  # 0 fresh, 1 stale; a judge that gave no verdict ends the run: a crash is not a stale product (#827)
   said=$(uv run python -m source.assetsfresh 2>&1); rc=$?
   case $rc in 0 | 1) return "$rc" ;; esac
@@ -54,12 +76,16 @@ if ! judge; then
   uv run python -m source.assetsfresh --repair >"$log" 2>&1 </dev/null
 fi
 if ! judge; then
-  git clean -qfdx -- web/assets cad/out
-  cmd=$(jq -r '.assets.build_cmd // empty' deploy/ops.json)
-  [ -n "$cmd" ] || { say "deploy/ops.json has no assets.build_cmd"; exit 64; }
-  log=$state/logs/assets-$sha12.log
-  say "building: $cmd (log: $log)"
-  sh -c "$cmd" >"$log" 2>&1 </dev/null || { say "the build failed (the worktree stays at $dir): tail of $log:"; tail -n 20 "$log" >&2; exit 1; }
+  if [ -n "$staged" ] && [ -n "${JOBDESK_TASK:-}" ]; then  # submitted from this script's checkout: its .jobdesk.toml places and sizes it
+    jd=${SP2_JOBDESK:-$HOME/.local/bin/jobdesk}
+    id=$(cd "$here/.." && "$jd" asset-full "$sha" --why "full asset build $sha12" --no-wait) || { say "the full build could not be submitted"; exit 1; }
+    say "no copy can be repaired: the full build is task $id"
+    trap '"$jd" kill "$id" >/dev/null 2>&1; exit 1' HUP INT TERM
+    "$jd" wait "$id" >&2 || { say "the full build (task $id) failed; the worktree stays at $dir"; exit 1; }
+    trap - HUP INT TERM
+  else
+    build_all
+  fi
   judge || { say "built, and still not fresh: $said"; exit 4; }
 fi
 kept=$(uv run python -m source.publish --require-set 2>&1 >/dev/null) || { echo "$kept" >&2; say "the set was not kept (the worktree stays at $dir)"; exit 1; }

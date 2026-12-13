@@ -45,9 +45,15 @@ cmd = "sh deploy/deploy-felix.sh --prepare-only"
 needs = ["felix"]
 
 [task.deploy-build]     # jobdesk deploy-build <sha>: a commit's assets on a Mac with room, a copy one repair from fresh repaired (#915), else the full rebuild (builds are a Mac's: Linux meshes differ; oscar or felix, jobdesk picks, felix only when it is not paused or energized), the set into the product cache and felix's; then deploy-prepare <sha> takes it (#836)
-cmd = "sh deploy/build-assets.sh --ship"
+cmd = "sh deploy/build-assets.sh --staged --ship"
 cpu = 2   # two workers
-gb = 3    # full builds that passed peaked at 1.95-2.33 GB (12752, 9632, 14390); 10 GB (one failed run of older code, 9426) never got a place
+gb = 1.5  # pulling and repairing only (0.15-1.35 GB measured, 12-14); a full build is the task below
+needs = ["darwin"]
+
+[task.asset-full]   # deploy-build submits it when no copy can be repaired; by hand it has no worktree to build in
+cmd = "sh deploy/build-assets.sh --full"
+cpu = 2
+gb = 5.7  # 5.73 measured with the motion-space search (12-14, task 17721); 1.95-2.33 without it
 needs = ["darwin"]
 
 [task.deploy]           # jobdesk deploy <service> <sha>: the switch only
@@ -97,6 +103,12 @@ match = '''(?x)
 | (?<![\w-])(pio|platformio)(\.sh)?\ +(-\S+\ +)*run(?![\w-])   # a firmware build: .pio/build is what a flash reads here
 | tools/fw-build\.sh
   )'''
+needs = []
+here = true
+
+[[rule]]
+# It builds in deploy-build's worktree on this Mac: sent to another one it finds nothing there.
+match = 'deploy/build-assets\.sh\ +--full'
 needs = []
 here = true
 

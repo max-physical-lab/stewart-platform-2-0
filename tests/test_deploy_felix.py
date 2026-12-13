@@ -276,3 +276,20 @@ def test_a_rolled_back_deploy_leaves_the_camd_launcher_alone(tmp_path):
     r, _, _ = felix_deploy(tmp_path, svc="sim", prev_answers=True)  # the new version does not answer: the twin's checkout does, so the rollback is live (rc 6)
     assert r.returncode == 6, r.stdout + r.stderr
     assert not (tmp_path / "sp2-state" / "camd.command").exists()
+
+
+def test_a_staged_build_submits_the_full_build_as_a_task_of_its_own_and_waits(tmp_path):
+    """deploy-build was one task sized by its rarest step: it waited for 5.7 GB to copy what was already built (12-14)."""
+    r, _, sha12 = felix_deploy(tmp_path, fresh_rc=1, build_args=("--staged", "HEAD"))
+    assert r.returncode == 0, r.stdout + r.stderr
+    calls = (tmp_path / "calls").read_text()
+    full = git_out(tmp_path / "repo", "rev-parse", "HEAD")
+    assert f"jobdesk asset-full {full} --why full asset build {sha12} --no-wait" in calls and "jobdesk wait 7" in calls, calls
+    assert calls.index("jobdesk wait 7") < calls.index("kept-by-judge=1") and calls.count("kept-by-judge=") == 1  # built once, in that task
+    assert not (tmp_path / ".cache/sp2-build" / sha12).exists()
+
+
+def test_a_staged_build_one_repair_from_fresh_submits_nothing(tmp_path):
+    r, _, _ = felix_deploy(tmp_path, fresh_rc=1, felix_copy="repairable", build_args=("--staged", "HEAD"))
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert "jobdesk" not in (tmp_path / "calls").read_text()
