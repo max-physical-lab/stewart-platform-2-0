@@ -13,6 +13,8 @@ import time
 from dataclasses import dataclass, replace
 from pathlib import Path
 
+import numpy as np
+
 from core import paths
 
 from host.base.policyhooks import Policed, Targets
@@ -106,7 +108,7 @@ def finish(tr, meter, ended: str, sig: str, machine: str, store, overrun: float)
 def start(live, page, msg: dict) -> None:
     """{type: mode, mode: balance, secs, scale?, record?}: the real machine's trial. Refused (ValueError, nothing changed) unless the
     readiness gate and the request's limits pass; then the session's Balance at the rung's tilt cap, the trial's clock and meter, and the
-    recording, if asked for. The trial ends in a Hold (reallive: the watchdog's `over`), and its evidence is kept when it ended done."""
+    recording, if asked for. A trial whose time is up goes level and then holds (realhold.watch); its evidence is kept when it ended done."""
     snap = modegate.snapshot(live)
     p = plan(snap, msg)
     if p.request.mode not in TRIAL_MODES:
@@ -152,6 +154,8 @@ def _start(live, page, p, rec, snap, ctx, hold) -> None:
         watch = certify.Watch({"kind": "balance", "name": p.request.mode, "mode": "balance"})
         live.planning = watch
         rig = s.ready()[0].rig  # the twin's rig (the one the way home is planned on, as the session's own way_home plans it)
+        with s.runner.lock:
+            since = s.host.setpoint.copy()  # (where the way home starts: looked at again at the install)
         try:
             walks = watch.worker = certify.planner(s.ready()[0].signature)
             way = s.way_home(lambda start, home, r: ask(walks, "plan_home", start, home + ctx.level, r, rig, watch=watch))
@@ -165,6 +169,8 @@ def _start(live, page, p, rec, snap, ctx, hold) -> None:
         with s.runner.lock:  # one section: the check, the install and the trial's bookkeeping (no Stop lands between them)
             live.stops.check(epoch)  # (a Stop during the build holds the machine: the way home must not be installed over that Hold)
             s.require_on()  # (again, under the lock: the tick that takes an Enable in cannot run now, and would drop this install if it had not)
+            if not np.allclose(s.host.setpoint, since):  # (a Balance still running or going level: the way home would start with a jump)
+                raise ValueError(f"mode {p.request.mode}: not run: the machine moved while it was certified")
             if p.request.at is not None:
                 if not isinstance(mode, Policed) or not isinstance(mode.policy, Targets):
                     raise ValueError(f"mode {p.request.mode}: at: this mode has no target")

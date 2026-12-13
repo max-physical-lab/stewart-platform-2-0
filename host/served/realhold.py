@@ -8,6 +8,7 @@ from __future__ import annotations
 from host.calrun import calcurrent
 from host.session.brake import stop_mode
 from host.session.host import Hold
+from host.session.modes import Balance
 from host.session.scriptrun import ScriptRun
 from . import realmodes, realmove, realpark, realrecord, realsessionrec
 
@@ -70,9 +71,21 @@ def mode_state(live, h) -> tuple:
     tr = live.trials.trial
     over = (running and m.over(h.t)) or (live.recs.recording is not None and not running and tr is None)  # (or the host dropped it: the machine left `on`)
     cut = h.power != "on" and not isinstance(m, Hold)  # (a motion on a machine no longer driven: a script's progress stands still, it never ends)
-    if tr is not None and live.trials.meter is not None:
+    if tr is not None and live.trials.meter is not None and not tr.over(h.t):
         live.trials.meter.sample(h.t, h.measured(), lost=h.lost is not None)
     return by, lost, m, running, over, tr is not None and tr.over(h.t), cut
+
+
+def _level_first(h, lost: bool, running: bool, trial_over: bool) -> tuple[bool, bool]:
+    """(lease lost, trial over) as the watchdog is to act on them. A Balance that is to end (its trial's time is up, or its page
+    left) first brings the plate level (#947: held where it was, the ball rolled off) and is neither until it is there: the
+    watchdog comes back to it. Not with the pose lost (no tick asks a mode for a pose then); a Stop, a guard trip and a machine
+    that left `on` do not wait. Under the runner's lock."""
+    m = h.mode
+    if not ((trial_over or (lost and not running)) and isinstance(m, Balance) and h.lost is None):
+        return lost, trial_over
+    m.end()
+    return (lost, trial_over) if m.levelled else (False, False)
 
 
 def _new_trip(run) -> str | None:
@@ -103,6 +116,7 @@ def watch(live) -> None:
         with s.runner.lock:
             by, lost, m, running, over, trial_over, cut = mode_state(live, s.host)
             trip = _new_trip(s.runner)
+            lost, trial_over = _level_first(s.host, lost, running, trial_over)
         if (why := broken(s, trip, cut)) is not None:  # the run, trial and lease end here as any hold ends them, the recording saved and told why
             live._finishing = None
             live.hold(why)

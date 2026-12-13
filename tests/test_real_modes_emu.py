@@ -6,12 +6,15 @@ import json
 import threading
 from typing import Any, cast
 
+import numpy as np
 import pytest
 
+from control.estimator import BallKF
 from host.served import realmodes
 from host.safety.ladder import Ladder
 from host.session import automodes, modegate
 from host.session.host import Hold
+from host.session.modes import Balance
 from tests import built
 from tests.realws import emu_server, enable_on, next_msg, run, until
 
@@ -164,6 +167,36 @@ def test_a_trial_at_a_point_rests_the_ball_there_from_its_first_tick_and_one_out
             mode = live.session.host.mode
             assert [float(v) for v in cast(Any, mode).policy.r] == [20.0, -10.0]
             assert (await next_msg(a, "trial", timeout=120))["ended"] == "done"
+            await a.close()
+
+    run(go(), 400)
+
+
+def test_a_trials_end_brings_the_plate_level_before_it_holds_and_no_balance_starts_while_it_does(tmp_path, monkeypatch):
+    """#947: the trial held the last commanded tilt, and the ball rolled off. A ball the estimate says is 60 mm off keeps the
+    plate tilted to the end; the Hold that follows is level, with no guard trip. Another balance asked for while it goes level
+    was planned from a tilted pose: refused."""
+    monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path))
+    off = {"ok": True, "pos": np.array([60.0, 0.0]), "vel": np.zeros(2), "bias": np.zeros(2)}
+    monkeypatch.setattr(BallKF, "state", lambda self: off)
+
+    async def go():
+        async with emu_server(booted=True) as (c, hub, live):
+            live.stage_max = "S1"
+            a = await _enabled(c, hub, live)
+            start = json.dumps({"type": "mode", "mode": "balance", "secs": 4})
+            await a.send_str(start)
+            await until(lambda: live.trials.trial is not None, 120)
+            s, trial = live.session, live.trials.trial
+            mode = cast(Balance, s.host.mode)
+            await until(lambda: s.host.t >= trial.t0 + trial.secs - 0.2, 60)
+            assert np.abs(s.host.setpoint - mode.base).max() > 1.0, s.host.setpoint  # tilted while it balances
+            await until(lambda: mode.ending, 60)
+            await a.send_str(start)
+            assert "the machine moved while it was certified" in (await next_msg(a, "refused", re="mode", timeout=120))["message"]
+            await until(lambda: isinstance(s.host.mode, Hold), 60)
+            await until(lambda: np.abs(s.host.setpoint - mode.base).max() < 0.05, 30)
+            assert s.runner.tripped is None and live.trials.trial is None and s.status().state == "on"
             await a.close()
 
     run(go(), 400)

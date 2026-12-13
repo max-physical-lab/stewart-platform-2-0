@@ -36,10 +36,12 @@ Policy = Callable[[float, dict], np.ndarray]  # (t, estimate) -> pose [mm, deg]
 
 
 LOST = 0.5  # s without a sighting
+LEVEL_TOL = 0.02  # mm and deg: an ending Balance this close to its base is level
 
 
 class Balance:
     label = "balance"  # the session mode it is (host/contract/modereg.py)
+    ending = levelled = False  # `end` was called; the plate is level again since
 
     def __init__(
         self,
@@ -72,6 +74,11 @@ class Balance:
         # a trial's meter: each frame that saw a ball, as (exposure s, its offset; None: the gate did not take it)
         self.on_sight: Callable[[float, np.ndarray | None], None] | None = None
 
+    def end(self) -> None:
+        """The balancing is over (a trial's time is up): from the next tick the law has no estimate, so the plate goes level at
+        its `level` rate (then `levelled`), and no frame is scored."""
+        self.ending, self.on_sight = True, None
+
     def pose(self, t: float, host) -> np.ndarray:
         if self.approach is not None:  # going to base first: the filter runs (the camera reads), nothing is balanced
             plan, t0 = self.approach
@@ -92,9 +99,11 @@ class Balance:
         pol = self.policy
         if isinstance(pol, Sees):
             pol.see(host.reads(t, self.base))
-        pose = self.base + np.asarray(self.policy(t, self.est.state()), float)  # a translation: tilts add as they are
+        state = {"ok": False} if self.ending else self.est.state()
+        pose = self.base + np.asarray(self.policy(t, state), float)  # a translation: tilts add as they are
         tracked = self.ball is not None and t - self.ball[0] <= LOST
-        pose[0] += self.nudge(t, None if tracked else self.size.still(t))  # a ball at rest shows itself (control/ballgate.py)
+        pose[0] += self.nudge(t, None if self.ending or tracked else self.size.still(t))  # a ball at rest shows itself (control/ballgate.py)
+        self.levelled = self.ending and bool(np.abs(pose - self.base).max() < LEVEL_TOL)
         return pose
 
     def _advance(self, t: float) -> None:
