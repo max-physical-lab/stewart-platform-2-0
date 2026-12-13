@@ -123,7 +123,7 @@ case $place in
      peer=$place forced=1 ;;  # a node: where jobdesk placed it; tools/felix-run.sh sends it there
 esac
 if [ -n "${SP2_LOCAL:-}${SP2_LANE_HELD:-}" ] || [ -z "$peer" ]; then go_local "pinned here (SP2_LOCAL / inside a lane job / an unknown Mac)"; fi
-why= pin=
+why= pin= failed=
 if timing_cmd; then pin="timing or serving command"; elif may_pin; then pin=$why; fi
 if [ -n "$pin" ]; then
   if [ "$me" = oscar ] && [ "$place" != oscar ]; then place=felix forced=1  # heavy work lives on felix: oscar never runs a timing or serving command (only SP2_PLACE=oscar keeps one here)
@@ -158,9 +158,9 @@ fi
 # stewart knows and jobdesk cannot (the products, the pins). `jobdesk place` prints a machine of its table, or "here".
 total=$(awk -v p="$p" -v g="${gb:-1}" 'BEGIN { printf "%g", p * g }')
 said=$(mktemp "${TMPDIR:-/tmp}/sp2-place.XXXXXX")
-pick=$("${SP2_JOBDESK:-$HOME/.local/bin/jobdesk}" place -c "$p" -m "$total" 2>"$said") || pick=here
+pick=$("${SP2_JOBDESK:-$HOME/.local/bin/jobdesk}" place -c "$p" -m "$total" 2>"$said") || pick=here failed=1
 reason=$(sed 's/^jobdesk place: //' "$said"); rm -f "$said"
-{ [ "$pick" != here ] && [ "$pick" != "$me" ]; } || go_local "${reason:-jobdesk placed it here}"
+{ [ "$pick" != here ] && [ "$pick" != "$me" ]; } || go_local "${reason:-jobdesk placed it here}" ${failed:+"jobdesk place failed (${reason:-no reason given}); running here"}
 peer=$pick
 shippable || go_local "$reason, and $peer cannot take it: $why_not" "$peer not asked: $why_not"
 go_remote "$reason"
