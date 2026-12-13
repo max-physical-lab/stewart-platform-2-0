@@ -3,23 +3,24 @@ CameraSpec.latency): ident/latency.py (the marker pixels through FK and the came
 the production judge reads from each frame, against the encoders). Each checks the other: both recover the injected latency, and they agree
 within TOL. Heavy (a plant run): go through the lane (`sh tools/lane.sh 4 uv run pytest tests/test_tau_estimators.py`)."""
 
+import json
 from types import SimpleNamespace
-
-from dataclasses import asdict
 
 import numpy as np
 
-from host.calrun import skipwatch as SW
-from host.sense.marker import BOARD
+from host.cal import geomstore as GS
+from host.cal.geomjudge import GeomModel
 from host.cal.visionlimits import TRUST_PX
 from host.cal.stills import MIN_IDS
 from host.camera import visiondelay as VD
 from host.link.readhist import ReadHistory
+from host.sense.board import VisionBoard
+from host.sense.lens import Lens
 from ident import latency, sim
 from kin.crank import CrankIK
 from hw.camera import Camera
 from hw.camera import CameraSpec
-from vision.intrinsics import Intrinsics
+from vision.plate import PLATE_TARGET
 
 LAT = 0.025  # s: the sim camera's injected latency (exposure → host arrival)
 STAMP_LAG = 0.5e-3  # s: a read's stamp after the drive's sample, at most (tests/test_ident_sim.py): both estimators are on the reads' clock
@@ -30,12 +31,13 @@ TOL = 0.1e-3  # s: the two agree within this (worst measured 0.063 ms over the 5
 ZERO = np.radians([1.0, -1.0, 1.0, -1.0, 1.0, -1.0])  # a 1° encoder zero error on every leg: a constant the estimators must not see
 
 
-def _judge(rig) -> SW.Model:
-    """The judge the production rows use (host/calrun/skipwatch.py Model.crank_error, run by host/camera/visionwork.py), on the sim's board:
-    the nominal placement, the rig's camera with no slab-free lens, the rods as the rig has them."""
-    cam0 = Camera(rig)
-    intr = Intrinsics(cam0.K, np.zeros(5), (cam0.w, cam0.h), 0.0, 0, False)
-    return SW.Model(rig, SW.Baseline([0.0] * 6, [0.0] * 4, [0.0] * 6, intr.to_json(), 0.0, 0, asdict(BOARD)))
+def _judge(rig) -> GeomModel:
+    """The judge the production rows use (host/cal/geomjudge.py GeomModel, run by host/camera/visionwork.py), on the sim's board: the
+    identification at nominal (the sim's own geometry, no error to find), the rig's camera. The doc is built as test_geomjudge builds its."""
+    cam = Camera(rig)
+    vb = VisionBoard(rig, PLATE_TARGET, Lens(np.array([[cam.f, 0, cam.cx], [0, cam.f, cam.cy], [0, 0, 1.0]]), np.zeros(5)))
+    doc = json.loads(json.dumps(GS.sections(vb, vb.zeros(), np.zeros(66), {"accepted": True}, np.zeros(6))))
+    return GeomModel(doc, rig)
 
 
 def _history(run) -> ReadHistory:
@@ -52,7 +54,7 @@ def _history(run) -> ReadHistory:
     return hist
 
 
-def _rows(run, judge: SW.Model, read_at):
+def _rows(run, judge: GeomModel, read_at):
     """The production rows' crank angles: each frame judged at its arrival's encoder read, θ = read + the judge's error (rad) — the camera's
     crank at its exposure, whatever read it was judged against."""
     t_recv, theta = [], []

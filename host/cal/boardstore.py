@@ -28,7 +28,7 @@ def same_board(a, b) -> bool:
 def mounted(m: dict, yaw: float = 0.0) -> dict:
     """The board model to use for `board.model` m: m itself when it is of the board camd tracks (host/sense/marker.py BOARD), else the
     mounted board with m's camera, on its screws at `yaw` (a flat), CAD's rods (12-05: the plate replaced the paper board, the store's model
-    is the paper board's; the camera did not move). The one rule the judge (skipwatch.Mounted) and the host's camera (applied) share."""
+    is the paper board's; the camera did not move). The one rule the host's camera (applied) uses."""
     from dataclasses import asdict  # lazy: dataclasses only
 
     from host.sense.marker import BOARD  # lazy: defers cv2

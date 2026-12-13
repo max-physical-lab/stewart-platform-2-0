@@ -1,4 +1,4 @@
-"""host/rules/applied.py: the host applies only what a step fitted, and the board's model as skipwatch.Model has it."""
+"""host/rules/applied.py: the host applies only what a step fitted, and the board's model as the calibration store has it."""
 
 import json
 import subprocess
@@ -12,7 +12,8 @@ import pytest
 from hw.ball import BENCH
 from hw.camera import Camera
 from host.rules.applied import TAU_NOMINAL, Applied
-from host.calrun import skipwatch as SW
+from host.cal import boardstore as BS
+from host.cal.boardfit import BoardCal
 from host.cal.calfile import STEPS, CalFile, Outcome
 from vision.intrinsics import Intrinsics, to_model
 from host.sense.marker import BOARD
@@ -77,7 +78,7 @@ def test_kf_noise_comes_from_the_camera_step(tmp_path, rig_json):
 
 
 @pytest.mark.parametrize("stored", ["tracked", "other"])
-def test_real_camera_from_board_model_and_lens_matches_skipwatch(tmp_path, rig_json, stored):
+def test_real_camera_from_board_model_and_lens(tmp_path, rig_json, stored):
     cam0 = Camera(rig_json)
     K = cam0.K
     intr = Intrinsics(K, np.zeros(5), (cam0.w, cam0.h), 0.2, 40, True)
@@ -96,7 +97,8 @@ def test_real_camera_from_board_model_and_lens_matches_skipwatch(tmp_path, rig_j
     with_board(path, model, intr.to_json())
     ap = Applied.load(path)
     assert ap.model is not None
-    want = SW.Model.from_store(json.loads(path.read_text()), rig_json).cam
+    m = BS.mounted(json.loads(path.read_text())["board"]["model"])  # the board the camera sees: the store's, or the mounted one (applied's rule)
+    want = BoardCal.of_baseline(m["cam"], m["board"], m["rms_px"], m["stills"], m.get("target"), intr.through_cover).camera(cam0)
     got = ap.camera(cam0)
     for pt in (np.array([0.0, 0.0, 500.0]), np.array([30.0, -20.0, 480.0])):
         assert np.allclose(got.project(pt, np.eye(3)), want.project(pt, np.eye(3)), rtol=0, atol=1e-9)

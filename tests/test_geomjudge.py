@@ -106,7 +106,7 @@ def test_a_leg_with_no_read_still_gets_the_cameras_pose_and_the_other_legs_their
 
 def test_a_pose_no_leg_reaches_is_not_judged_whatever_its_rms(rig_json, judge_doc):
     """#672: the corners fit a plate that no leg can hold (a board on another flat of the plate reads so): its rms is as good as a true pose's,
-    some legs have no crank angle (NaN), and it must not be handed on as the plate's pose; skipwatch.Model.camera_pose refuses it the same way."""
+    some legs have no crank angle (NaN), and it must not be handed on as the plate's pose; the retired skip judge's camera_pose refused it the same way."""
     cam, doc = judge_doc
     ik, model = CrankIK(rig_json), GeomModel(doc, rig_json)
     far = home_pose() + np.array([0.0, 0.0, 0.0, 0.0, 0.0, 170.0])  # (the plate turned about its axis: all its corners in view)

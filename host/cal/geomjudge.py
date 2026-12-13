@@ -1,5 +1,5 @@
 """The vision judge on the identified model: one still's crank errors from the store's accepted geometric identification
-(host/cal/geomstore.py sense.board, mech), with the interface of host/calrun/skipwatch.py Model (crank_error), so the vision companion
+(host/cal/geomstore.py sense.board, mech), with the crank_error interface the retired skip judge had, so the vision companion
 (host/camera/visionwork.py: Measure, Live, Follow, the skip watch) takes whichever the store holds.
 
     e = the encoder angles the camera implies (the plate's pose from the board alone, through the identified legs' IK) - q
@@ -77,7 +77,7 @@ class GeomModel:
         yield None
 
     def _rms(self, pose: np.ndarray, obs) -> float:
-        """The residual's rms at `pose`, in the model camera's pixels, as skipwatch.Model's (TRUST_PX's basis)."""
+        """The residual's rms at `pose`, in the model camera's pixels (TRUST_PX's basis)."""
         lens, cam0 = self.vb.lens(self.p), self.vb.cam0
         r = lens.to_model(self.vb.predict(pose, self.p, obs.ids), cam0) - lens.to_model(obs.raw, cam0)
         return float(np.sqrt(np.mean(r**2)))

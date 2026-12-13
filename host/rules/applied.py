@@ -104,7 +104,7 @@ class Applied:
     @classmethod
     def _flat(cls, doc: dict) -> Applied:
         """A flat store: its zero, its identification, and its camera: the board's model with its lens, the camera the vision judge reads the same
-        store with (host/calrun/skipwatch.py Model.from_store). Without it Balance read the ball with the CAD's camera, 240 deg off about
+        store with (boardstore.mounted, as `camera` below). Without it Balance read the ball with the CAD's camera, 240 deg off about
         its axis on REAL (2026-12-12)."""
         model = (doc.get("board") or {}).get("model")
         lens = doc.get("lens")
@@ -167,8 +167,8 @@ class Applied:
             host.trim = self.zero.copy()
 
     def camera(self, cam):
-        """The camera the host reads frames with. The board's model (lens, then the pose the board's fit found, as skipwatch.Model
-        builds it) when it is applied; else the camera step's delta; else the rig's own."""
+        """The camera the host reads frames with. The board's model (lens, then the pose the board's fit found, built as
+        BoardCal.of_baseline builds it) when it is applied; else the camera step's delta; else the rig's own."""
         from host.cal.boardfit import BoardCal  # plant.camera: mujoco  # lazy: defers cv2/numba
         from host.sense.geometry import moved  # lazy: defers cv2/numba
 
@@ -176,7 +176,7 @@ class Applied:
         if self.model is not None and intr is not None:
             from host.cal.boardstore import mounted  # lazy: defers cv2
 
-            m = mounted(self.model)  # (a new board on the plate: the camera through its slabs, as the judge's: skipwatch.Mounted)
+            m = mounted(self.model)  # (a new board on the plate: the camera through its slabs, boardstore.mounted)
             return BoardCal.of_baseline(m["cam"], m["board"], m["rms_px"], m["stills"], m.get("target"), intr.through_cover).camera(cam)
         return cam if self.cam_delta is None else moved(cam, self.cam_delta)
 
