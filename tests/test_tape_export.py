@@ -7,6 +7,8 @@ import gzip
 import hashlib
 import json
 from pathlib import Path
+from types import SimpleNamespace
+from typing import Any, cast
 
 import numpy as np
 import pytest
@@ -355,3 +357,18 @@ def test_a_recording_does_not_take_a_name_an_older_gzip_recording_holds(tmp_path
     with pytest.raises(FileExistsError):
         realrecord.make(served_run(10), None, "held1", "synthetic", {"machine": "real:/dev/x"}, str(tmp_path / "runs"))
     assert old.read_bytes() == b"x" and not (tmp_path / "tapes" / "held1.tape.mcap").exists()
+
+
+def test_a_run_that_ends_with_a_leg_unread_is_still_written(tmp_path, monkeypatch):
+    """#880: a lost enable leaves a leg's read and its sent angle NaN on the last ticks; the document holds no NaN, so none of it was written."""
+    from core.rig import rig_of
+
+    monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path))
+    rig = rig_of()
+    run = served_run(1000)
+    run.read_q[900:, 2] = np.nan
+    sent = run.read_q.copy()
+    doc = tape_export.script_document(rig, run, None, "lost", "lost", {}, sent=cast(Any, SimpleNamespace(arrays=lambda: (run.tick_t, sent))))
+    (tmp_path / "runs").mkdir()
+    tape_export.write_doc(tmp_path / "runs", doc, rig)  # (refuses a NaN anywhere in q, base or extra)
+    assert np.isfinite(doc["extra"]["sent"]).all()

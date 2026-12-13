@@ -300,7 +300,8 @@ def script_document(rig: dict, run, trim, name: str, label: str, meta: dict, sen
     if sent is not None:
         st, sq = sent.arrays()
         if len(st) == len(run.tick_t) and np.array_equal(st, run.tick_t):
-            doc["extra"]["sent"] = np.round(sq[idx], 6)  # (the samples' rows: the sent angles, rad, as the host sent them)
+            if (rows_sent := crank_reads(sq[idx])) is not None:  # (NaN for a leg with no read while the pose is lost: the reads' rule, #880)
+                doc["extra"]["sent"] = rows_sent  # (the samples' rows: the sent angles, rad, as the host sent them)
         else:  # the tap and the sends disagree: the run is still recorded, without the sent angles, and says so
             doc["meta"]["sent_mismatch"] = [len(st), len(run.tick_t)]
     return doc
