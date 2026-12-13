@@ -5,7 +5,7 @@ with the change the model (the calibration's geometry, else CAD) predicts. No ca
     SP2_STATE_DIR=~/sp2-state uv run python -m host.analysis.imuprobes NAME [--hub real] [--plan]   # measure (~12 min for the 8 corners)
     SP2_STATE_DIR=~/sp2-state uv run python -m host.analysis.imuprobes NAME --report                  # residual per probe and per pose
 
-Out: <state>/imu/<name>/: header.json (the store, the poses), imu.jsonl (the ESP's lines), clock.jsonl, probes.jsonl (one probe per line)."""
+Out: <state>/imu/<name>/: a header (JSON: the store, the poses), the ESP's lines, the clock pairs and one line per probe (JSON lines)."""
 
 from __future__ import annotations
 
