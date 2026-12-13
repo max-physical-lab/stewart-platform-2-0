@@ -1,14 +1,16 @@
-"""The strict-typing ratchet (#160): basedpyright strict over the paths listed in pyproject [tool.basedpyright] strict.
+"""The Python type gate: basedpyright as pyproject configures it, and the strict-typing ratchet (#160) over the paths listed in
+[tool.basedpyright] strict.
 
-Two checks, both with basedpyright itself:
-  1. every listed path is still strict-clean (0 errors, 0 warnings); a path whose pass is stored under its current key is not checked
-     again: nothing its check reads has changed since (tools/strict_cache.py, #498);
-  2. every candidate (a changed .py, or with --all every tracked .py, that no listed path covers) is NOT strict-clean:
-     a candidate that passes strict has to be listed, so the list keeps every module that can be strict.
+One basedpyright run judges both (#920: two side by side were each a whole program, 3 GB together):
+  - the files the change can break (--scope; with --all the whole repo): no type error;
+  - every listed path whose pass is not stored under its current key (tools/strict_cache.py, #498): still strict-clean
+    (0 errors, 0 warnings). Listed paths are strict by the config itself, so the one run is strict for them and basic for the rest.
+Then a second, smaller run: every candidate (a changed .py, or with --all every tracked .py, that no listed path covers) is NOT
+strict-clean. A candidate that passes strict has to be listed, so the list keeps every module that can be strict.
 
 The list only grows by convention; this gate checks the two facts that make growth safe. No suppressions are added.
 
-    uv run python -I tools/strict_gate.py [--all] [FILE ...]      (tools/lint.sh passes the changed .py files)
+    uv run python -I tools/strict_gate.py [--all] [FILE ...] [--scope FILE ...]      (tools/lint.sh passes both)
 """
 
 from __future__ import annotations
@@ -75,7 +77,8 @@ def tracked_python() -> list[str]:
 
 
 def check(strict: list[str], targets: list[str], cfg: dict) -> dict[str, list[str]]:
-    """basedpyright over `targets` with `strict` as the strict set; -> {file: [messages]} for each file with a diagnostic."""
+    """basedpyright over `targets` (none: the whole project) with `strict` as the strict set; -> {file: [messages]} for each file that
+    fails: an error anywhere, or a warning in a strict file."""
     base = {k: v for k, v in cfg["tool"]["basedpyright"].items() if k not in ("strict", "typeCheckingMode")}
     # A per-run file in ROOT (relative paths in the config resolve against ROOT): two lint runs at once must not share a name (#473).
     with tempfile.NamedTemporaryFile("w", dir=ROOT, prefix="pyrightconfig.strict.", suffix=".tmp.json", encoding="utf-8") as cfgfile:
@@ -91,37 +94,48 @@ def check(strict: list[str], targets: list[str], cfg: dict) -> dict[str, list[st
         report = json.loads(proc.stdout)
     except json.JSONDecodeError:
         sys.exit(f"strict: basedpyright gave no JSON report (exit {proc.returncode}):\n{proc.stderr[-2000:]}")
+    if proc.returncode not in (0, 1):  # a config or internal error: its report judges nothing
+        sys.exit(f"strict: basedpyright failed (exit {proc.returncode}):\n{proc.stderr[-2000:]}")
     hits: dict[str, list[str]] = {}
     for d in report.get("generalDiagnostics", []):
-        if d["severity"] in ("error", "warning"):
-            f = Path(d["file"]).resolve().relative_to(ROOT).as_posix()
-            hits.setdefault(f, []).append(f"{d['range']['start']['line'] + 1}: {d['message'].splitlines()[0]}")
+        f = Path(d["file"]).resolve().relative_to(ROOT).as_posix()
+        if d["severity"] == "error" or (d["severity"] == "warning" and covered(f, strict)):
+            hits.setdefault(f, []).append(f"{d['range']['start']['line'] + 1}: {d['message'].splitlines()[0]} ({d.get('rule', 'syntax')})")
     return hits
 
 
-def report(hits: dict[str, list[str]], what: str) -> bool:
+def report(hits: dict[str, list[str]], what: str, most: int) -> bool:
     for f, msgs in sorted(hits.items()):
         print(f"strict: {f} {what} ({len(msgs)}):", file=sys.stderr)
-        for m in msgs[:5]:
+        for m in msgs[:most]:
             print(f"  {m}", file=sys.stderr)
     return bool(hits)
 
 
-def check_listed(strict: list[str], cfg: dict) -> bool:
-    """1: every listed path exists and stays strict-clean. A path with a stored pass under its current key is not checked again
-    (tools/strict_cache.py: its closure, the config, the lock, the stubs and the checker are unchanged). -> True when it fails."""
+def stale_listed(strict: list[str]) -> tuple[bool, dict[str, str | None], list[str]]:
+    """The listed paths the run must check: a path with a stored pass under its current key is not one (tools/strict_cache.py: its
+    closure, the config, the lock, the stubs and the checker are unchanged). -> (a listed path is missing, the keys, the paths)."""
     existing = [p for p in strict if (ROOT / p).exists()]
     missing = [p for p in strict if p not in existing]
     if missing:
         print(f"strict: listed but missing: {missing}", file=sys.stderr)
     keys = strict_cache.keys(existing)
     todo = strict_cache.stale(keys)
-    hits = check(strict, todo, cfg) if todo else {}
-    # basedpyright reports files: a listed directory passed only when no file under it has a hit
-    passed = [p for p in todo if not any(covered(f, [p]) for f in hits)]
-    strict_cache.store(keys, passed, strict)
     print(f"strict: {len(existing) - len(todo)} of {len(existing)} listed paths unchanged since their pass, not checked", file=sys.stderr)
-    return bool(missing) | report(hits, "is listed but not strict-clean")
+    return bool(missing), keys, todo
+
+
+def check_types(strict: list[str], scope: list[str], cfg: dict, everything: bool = False) -> bool:
+    """The one run: `scope` (`everything`: the whole project) has no type error, and every listed path exists and stays strict-clean.
+    -> True when it fails."""
+    missing, keys, todo = stale_listed(strict)
+    targets = [] if everything else sorted({*scope, *todo})
+    hits = check(strict, targets, cfg) if everything or targets else {}
+    # basedpyright reports files: a listed directory passed only when no file under it has a hit
+    strict_cache.store(keys, [p for p in todo if not any(covered(f, [p]) for f in hits)])
+    listed_hits = {f: m for f, m in hits.items() if covered(f, strict)}
+    failed = report(listed_hits, "is listed but not strict-clean", 5)
+    return missing | failed | report({f: m for f, m in hits.items() if f not in listed_hits}, "has type errors", 50)
 
 
 def check_candidates(candidates: list[str], cfg: dict) -> bool:
@@ -136,13 +150,15 @@ def check_candidates(candidates: list[str], cfg: dict) -> bool:
 
 def main(argv: list[str]) -> int:
     all_files = "--all" in argv
-    changed = [a for a in argv if a != "--all"]
+    cut = argv.index("--scope") if "--scope" in argv else len(argv)
+    changed, scope = [a for a in argv[:cut] if a != "--all"], argv[cut + 1 :]
     cfg = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
     strict = listed(cfg)
     pool = tracked_python() if all_files else [f for f in changed if f.endswith(".py") and (ROOT / f).is_file()]
     candidates = sorted({f for f in pool if not covered(f, strict) and not f.startswith(NOT_SOURCE)})
     checked = [f for f in candidates if not certainly_not_strict((ROOT / f).read_text(encoding="utf-8"))]
-    failed = check_listed(strict, cfg) | check_candidates(checked, cfg)
+    failed = check_types(strict, scope, cfg, all_files)
+    failed |= check_candidates(checked, cfg)  # after it, not beside it: the peak is the larger of the two, not their sum
     print(f"strict: {len(strict)} listed paths, {len(checked)} of {len(candidates)} candidates checked" + (" (failed)" if failed else ""), file=sys.stderr)
     return 1 if failed else 0
 

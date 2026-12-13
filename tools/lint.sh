@@ -7,7 +7,7 @@
 #   ruff format --check .   zero files to reformat, whole repo, ~0.2 s (line-length: pyproject.toml; swept once 2026-12-07, #158)
 #   tsc -p tsconfig.json    zero errors, all of web/ (and the hwc modules it imports), 2–4 s (checkJs, @types/three 0.160 for the CDN's three)
 #   lint-imports            the package layers kept (pyproject.toml [tool.importlinter]: a lower package never imports a higher one), ~2 s
-#   basedpyright            no error beyond .basedpyright/baseline.json. A whole-repo run is 20 s idle and
+#   basedpyright            (tools/strict_gate.py, one run with the strict ratchet below) no error beyond .basedpyright/baseline.json. A whole-repo run is 20 s idle and
 #                           36 s at load 7 (413 files, 1.6 GB), so the default checks the .py files changed
 #                           since BASE (committed, staged, unstaged, untracked); --all
 #                           (npm run lint:all) checks everything: before a sweep, or after changing a
@@ -92,13 +92,6 @@ pyfiles=$( { git diff --name-only --no-renames --diff-filter=ACMR "$base" -- '*.
 step ruff-format uv run ruff format --check .
 # vulture: dead code at >= 80 % (pyproject [tool.vulture]; the whitelist is tools/vulture_whitelist.py, scanned as code)
 step vulture uv run vulture
-# strict typing: the listed paths stay clean and a changed module that passes strict is listed (tools/strict_gate.py, #160)
-if [ -n "$all" ]; then
-  step strict uv run python -I tools/strict_gate.py --all
-else
-  # shellcheck disable=SC2086 — paths in this repo have no spaces
-  step strict uv run python -I tools/strict_gate.py $pyfiles
-fi
 # the JS half (tools/strict_gate_js.py, #160): tsconfig.strict.json's listed web/ modules stay strict-clean and a changed web/ module
 # that passes strict is listed there. The changed web/*.js, as above.
 if [ -n "$all" ]; then
@@ -122,33 +115,28 @@ step guards $pt tests/test_lazy_imports.py tests/test_skip_rules.py tests/test_w
 step hub-imports $pt tests/test_hub_startup_heavy_imports.py
 step real-imports $pt tests/test_real_no_sim_imports.py
 
-# basedpyright (one stage: the scope is computed in it, so the scope's own run is inside the parallel part too). --all: the whole repo.
-# Else the changed files and their importers (tools/pyright_scope.py): a name removed from a module is an error in the files that
-# import it (--no-renames: a moved module's old path comes as deleted, so the files still importing it are checked).
+# The Python types (one stage, tools/strict_gate.py: basedpyright's own check and the strict-typing ratchet in one run, #160 #920; the
+# scope is computed in it, so the scope's own run is inside the parallel part too). The check's scope: the changed files and their
+# importers (tools/pyright_scope.py): a name removed from a module is an error in the files that import it (--no-renames: a moved
+# module's old path comes as deleted, so the files still importing it are checked). --all: the whole repo.
 # basedpyright's environment is the interpreter `uv run` uses: pyproject [tool.basedpyright] venvPath/venv name `.venv` beside it, and a lane copy of
 # the tree (felix: /tmp/sp2-run-*) has none, which pyright reports as an error (#574). `.venv` there is a link to the interpreter's own prefix
 # (gitignored; the lane copy is removed after the job).
 [ -e .venv ] || ln -s "$(uv run python -I -c 'import sys; print(sys.prefix)')" .venv
-pyright() { uv run basedpyright "$@"; }
+types() { uv run python -I tools/strict_gate.py "$@"; }
 stage_basedpyright() {
-  if [ -n "$all" ]; then pyright; return; fi
+  if [ -n "$all" ]; then types --all; return; fi
   changed=$( { git diff --name-only --no-renames --diff-filter=ACMRD "$base" -- '*.py'; git ls-files --others --exclude-standard -- '*.py'; } | sort -u)
-  rc=0
+  rc=0 scoped=
   if [ -n "$changed" ]; then
     # shellcheck disable=SC2086 — paths in this repo have no spaces
-    if scoped=$(uv run python -I tools/pyright_scope.py $changed); then
-      changed=$scoped  # (empty: only deleted files, imported by nothing)
-    else
+    if ! scoped=$(uv run python -I tools/pyright_scope.py $changed); then  # (empty: only deleted files, imported by nothing)
       echo "lint: tools/pyright_scope.py failed: the type check's scope is unknown" >&2; rc=1
-      changed=$(for f in $changed; do [ -f "$f" ] && echo "$f"; done)  # the changed files that still exist, at least
+      scoped=$(for f in $changed; do [ -f "$f" ] && echo "$f"; done)  # the changed files that still exist, at least
     fi
   fi
-  if [ -z "$changed" ]; then
-    echo "lint: basedpyright skipped: no .py changed since $(echo "$base" | cut -c1-8) (npm run lint:all checks everything)" >&2
-    return $rc
-  fi
   # shellcheck disable=SC2086 — paths in this repo have no spaces
-  pyright $changed || rc=1
+  types $pyfiles --scope $scoped || rc=1  # (it runs with nothing changed too: a listed path's closure may have changed under it)
   return $rc
 }
 step basedpyright stage_basedpyright

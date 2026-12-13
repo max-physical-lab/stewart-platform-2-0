@@ -4,7 +4,8 @@ run gives a new key and is not stored; a failing path is never stored; an unread
 
 from __future__ import annotations
 
-import json
+import os
+import shutil
 
 import pytest
 
@@ -36,7 +37,7 @@ def repo(tmp_path, monkeypatch):
         (tmp_path / rel).parent.mkdir(parents=True, exist_ok=True)
         (tmp_path / rel).write_text(text)
     monkeypatch.setattr(sc, "ROOT", tmp_path)
-    monkeypatch.setattr(sc, "CACHE", tmp_path / ".strict-gate-cache.json")
+    monkeypatch.setattr(sc, "CACHE", tmp_path / "passes")
     monkeypatch.setattr(closure, "ROOT", tmp_path)
     monkeypatch.setattr(sc.metadata, "version", lambda name: "1.0.0")  # the checker's version: a fixed one here
     return tmp_path
@@ -46,7 +47,7 @@ def _check(paths: list[str]) -> list[str]:
     """One run that passes every stale path, as check_listed does it: the paths it checked."""
     keys = sc.keys(paths)
     todo = sc.stale(keys)
-    sc.store(keys, todo, paths)
+    sc.store(keys, todo)
     return todo
 
 
@@ -119,7 +120,7 @@ def test_a_file_edited_during_the_run_is_not_stored(repo):
     """The key was taken from x = 1; the file is x = 3 when the check ends. Restored to x = 1, a's pass must not be found."""
     keys = sc.keys(LISTED)
     (repo / "pkg/b.py").write_text("x = 3\n")
-    sc.store(keys, LISTED, LISTED)
+    sc.store(keys, LISTED)
     (repo / "pkg/b.py").write_text("x = 1\n")
     assert sc.stale(sc.keys(LISTED)) == ["pkg/a.py"]
 
@@ -128,21 +129,39 @@ def test_a_path_whose_closure_cannot_be_read_is_never_stored(repo):
     (repo / "pkg/c.py").write_text("def broken(:\n")
     keys = sc.keys(LISTED)
     assert keys["pkg/c.py"] is None
-    sc.store(keys, LISTED, LISTED)
+    sc.store(keys, LISTED)
     assert "pkg/c.py" in sc.stale(sc.keys(LISTED))
-    assert "pkg/c.py" not in json.loads(sc.CACHE.read_text())["passes"]
+    assert len(list(sc.CACHE.iterdir())) == 1  # a's only
 
 
-@pytest.mark.parametrize("text", ["not json", '{"version": 2, "passes": {}}', '{"version": 1, "passes": []}'])
-def test_an_unreadable_or_other_version_cache_is_empty(repo, text):
-    sc.CACHE.write_text(text)
-    assert sc.stale(sc.keys(LISTED)) == LISTED
+def test_the_cache_is_not_inside_the_checkout():
+    assert not sc.CACHE.is_relative_to(sc.ROOT)
 
 
-def test_store_drops_paths_no_longer_listed(repo):
+def test_another_checkout_on_this_machine_finds_the_pass(repo, monkeypatch, tmp_path_factory):
+    """Every new worktree checked all 146 listed paths again (1.65 GB): a pass is the machine's, and one branch's does not replace another's."""
     _check(LISTED)
-    sc.store(sc.keys(["pkg/a.py"]), ["pkg/a.py"], ["pkg/a.py"])
-    assert set(json.loads(sc.CACHE.read_text())["passes"]) == {"pkg/a.py"}
+    other = tmp_path_factory.mktemp("worktree")
+    shutil.copytree(repo, other, dirs_exist_ok=True, ignore=shutil.ignore_patterns("passes"))
+    monkeypatch.setattr(sc, "ROOT", other)
+    monkeypatch.setattr(closure, "ROOT", other)
+    assert _check(LISTED) == []
+    (other / "pkg/c.py").write_text("z = 3\n")
+    assert _check(LISTED) == ["pkg/c.py"]
+    monkeypatch.setattr(sc, "ROOT", repo)
+    monkeypatch.setattr(closure, "ROOT", repo)
+    assert _check(LISTED) == []
+
+
+def test_a_pass_unused_for_long_is_dropped_and_a_used_one_is_kept(repo):
+    _check(LISTED)
+    long_ago = sc.time.time() - sc.KEEP_S - 60
+    for f in sc.CACHE.iterdir():
+        os.utime(f, (long_ago, long_ago))
+    assert _check(["pkg/a.py"]) == []  # asked for: kept from now
+    (repo / "pkg/c.py").write_text("z = 3\n")
+    assert _check(["pkg/c.py"]) == ["pkg/c.py"]  # a store: c's old pass goes
+    assert len(list(sc.CACHE.iterdir())) == 2
 
 
 def test_a_failing_file_under_a_listed_directory_fails_that_directory_again(repo, monkeypatch):
@@ -160,17 +179,17 @@ def test_a_failing_file_under_a_listed_directory_fails_that_directory_again(repo
 
     monkeypatch.setattr(sg, "ROOT", repo)
     monkeypatch.setattr(sg, "check", fake_check)
-    assert sg.check_listed(dirs, {}) is True
-    assert sg.check_listed(dirs, {}) is True
+    assert sg.check_types(dirs, [], {}) is True
+    assert sg.check_types(dirs, [], {}) is True
     assert calls[1] == ["pkg/sub"]  # the c module passed and is kept; the directory failed, so it is checked again
     failing.clear()
-    assert sg.check_listed(dirs, {}) is False
+    assert sg.check_types(dirs, [], {}) is False
     assert calls[2] == ["pkg/sub"]
-    assert sg.check_listed(dirs, {}) is False
+    assert sg.check_types(dirs, [], {}) is False
     assert len(calls) == 3
 
 
-def test_check_listed_checks_only_the_stale_paths_and_stores_only_passes(repo, monkeypatch):
+def test_check_types_checks_only_the_stale_paths_and_stores_only_passes(repo, monkeypatch):
     calls: list[list[str]] = []
     failing = {"pkg/c.py"}
 
@@ -180,12 +199,12 @@ def test_check_listed_checks_only_the_stale_paths_and_stores_only_passes(repo, m
 
     monkeypatch.setattr(sg, "ROOT", repo)
     monkeypatch.setattr(sg, "check", fake_check)
-    assert sg.check_listed(LISTED, {}) is True  # c fails: the gate fails
+    assert sg.check_types(LISTED, [], {}) is True  # c fails: the gate fails
     assert calls == [LISTED]
-    assert sg.check_listed(LISTED, {}) is True  # a's pass is kept; c, which failed, is checked again
+    assert sg.check_types(LISTED, [], {}) is True  # a's pass is kept; c, which failed, is checked again
     assert calls[1] == ["pkg/c.py"]
     failing.clear()
-    assert sg.check_listed(LISTED, {}) is False  # c passes now and is stored
+    assert sg.check_types(LISTED, [], {}) is False  # c passes now and is stored
     assert calls[2] == ["pkg/c.py"]
-    assert sg.check_listed(LISTED, {}) is False
+    assert sg.check_types(LISTED, [], {}) is False
     assert len(calls) == 3  # every path kept: nothing checked, so no basedpyright run

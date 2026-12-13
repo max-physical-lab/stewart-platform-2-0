@@ -72,6 +72,37 @@ def test_a_nested_js_candidate_check_leaves_the_outer_config_alone(monkeypatch):
     assert not list(Path(sgj.ROOT).glob("tsconfig.strict.*.tmp.json"))
 
 
+def test_one_run_judges_the_changes_scope_and_the_stale_listed_paths(monkeypatch, capsys):
+    """#920: the type check and the strict ratchet were two basedpyright programs side by side. Now one: an error fails anywhere, a
+    warning only in a listed (strict) path."""
+    runs = []
+
+    def fake_run(argv, **kwargs):
+        runs.append(argv[argv.index("--outputjson") + 1 :])
+        line = {"start": {"line": 2}}
+        found = [
+            {"file": str(sg.ROOT / f), "severity": sev, "message": f"{sev} in {f}", "rule": "r", "range": line}
+            for f, sev in (("tools/strict_cache.py", "warning"), ("tools/pyright_scope.py", "warning"), ("tools/lizard.py", "error"))
+        ]
+        return subprocess.CompletedProcess(argv, 1, stdout=json.dumps({"generalDiagnostics": found}), stderr="")
+
+    monkeypatch.setattr(sg.subprocess, "run", fake_run)
+    monkeypatch.setattr(sg.strict_cache, "stale", lambda keys: list(keys))
+    monkeypatch.setattr(sg.strict_cache, "store", lambda keys, passed: None)
+    cfg = {"tool": {"basedpyright": {}}}
+    assert sg.check_types(["tools/strict_cache.py"], ["tools/pyright_scope.py", "tools/lizard.py"], cfg) is True
+    assert runs == [["tools/lizard.py", "tools/pyright_scope.py", "tools/strict_cache.py"]]
+    out = capsys.readouterr().err
+    assert "tools/strict_cache.py is listed but not strict-clean" in out and "tools/lizard.py has type errors" in out
+    assert "tools/pyright_scope.py" not in out
+
+
+def test_a_basedpyright_that_failed_itself_passes_nothing(monkeypatch):
+    monkeypatch.setattr(sg.subprocess, "run", lambda argv, **k: subprocess.CompletedProcess(argv, 3, stdout="{}", stderr="bad config"))
+    with pytest.raises(SystemExit, match="exit 3"):
+        sg.check(["a.py"], ["a.py"], _cfg())
+
+
 @pytest.mark.parametrize(
     "source",
     [

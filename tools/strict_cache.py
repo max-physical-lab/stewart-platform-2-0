@@ -7,29 +7,30 @@ the path is checked again. Only passes are stored: a failing path is always chec
 
     keys(paths) -> {path: key}      the key a pass of each path would be stored under now (None: the closure cannot be read: never cached)
     stale(keys) -> [path]           the paths without a stored pass under their key: the ones to check
-    store(keys, passed, listed)     after a run: store the passes whose key is unchanged since keys() (a file edited during the run is not)
+    store(keys, passed)             after a run: store the passes whose key is unchanged since keys() (a file edited during the run is not)
 
-The cache is a gitignored file at the repo root; deleting it costs one full check. Two lint runs at once only ever lose
-each other's entries (a write is atomic), never store a pass for another content.
+The cache is this machine's, shared by every checkout: one empty file per passed key. A key names everything the check reads, so the
+same key is the same answer in any worktree (kept in the checkout, each new one checked all the listed paths again: 1.65 GB). Deleting
+it costs one full check.
 """
 
 from __future__ import annotations
 
 import hashlib
-import json
+import os
 import sys
+import time
 from importlib import metadata
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
-from core import durable
 from source import closure
 from source.closure import imports
 
-CACHE = ROOT / ".strict-gate-cache.json"
-VERSION = 1
+CACHE = Path.home() / ".cache" / "sp2-strict-passes"
+KEEP_S = 14 * 86400  # a pass nothing has asked for this long is dropped
 # what a pyright run reads outside the import closure: the project file (the config), the lock (the versions), the interpreter pin, the
 # stubs and the baseline trees, and the code that makes the keys (this module, the gate, the closure reader)
 INPUT_FILES = ("pyproject.toml", "uv.lock", ".python-version", "tools/strict_gate.py", "tools/strict_cache.py", "source/closure.py")
@@ -95,43 +96,34 @@ def keys(paths: list[str]) -> dict[str, str | None]:
     return out
 
 
-def _load() -> dict[str, str]:
-    """The stored passes {path: key}; a missing, unreadable or other-version cache is empty."""
-    try:
-        data = json.loads(CACHE.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return {}
-    if not isinstance(data, dict) or data.get("version") != VERSION or not isinstance(data.get("passes"), dict):
-        return {}
-    return data["passes"]
-
-
-def _save(passes: dict[str, str]) -> None:
-    """Atomic: a reader sees the old file or the new one, never a half-written one (core/durable.py, the one writer; a cache needs no fsync)."""
-    durable.write_file(CACHE, lambda f: f.write(json.dumps({"version": VERSION, "passes": passes}, indent=1, sort_keys=True).encode()), fullsync=False)
-
-
 def stale(current: dict[str, str | None]) -> list[str]:
-    """The paths with no stored pass under their current key: the ones to check (in the order given)."""
-    passes = _load()
-    return [p for p, k in current.items() if k is None or passes.get(p) != k]
+    """The paths with no stored pass under their current key: the ones to check (in the order given). A pass found is marked as used."""
+    missing = []
+    for p, k in current.items():
+        try:
+            if k is None:
+                raise FileNotFoundError
+            os.utime(CACHE / k)
+        except FileNotFoundError:
+            missing.append(p)
+    return missing
 
 
-def store(before: dict[str, str | None], passed: list[str], listed: list[str]) -> None:
+def store(before: dict[str, str | None], passed: list[str]) -> None:
     """After a run that passed `passed`: store each whose key is unchanged since keys() (a file edited during the run gives it a new key
-    now, so it is not stored), and drop the entries of paths no longer listed. Writes only when the cache changed."""
-    loaded = _load()
-    keep = set(listed)
-    passes = {p: k for p, k in loaded.items() if p in keep}
-    checkable: dict[str, str] = {}
-    for p in passed:
-        k = before.get(p)
-        if k is not None:
-            checkable[p] = k
-    if checkable:
-        after = keys(list(checkable))
-        for p, k in checkable.items():
-            if after[p] == k:
-                passes[p] = k
-    if passes != loaded:
-        _save(passes)
+    now, so it is not stored), and drop the passes unused for KEEP_S."""
+    checkable = {p: k for p in passed if (k := before.get(p)) is not None}
+    if not checkable:
+        return
+    after = keys(list(checkable))
+    CACHE.mkdir(parents=True, exist_ok=True)
+    for p, k in checkable.items():
+        if after[p] == k:
+            (CACHE / k).touch()
+    old = time.time() - KEEP_S
+    for f in CACHE.iterdir():
+        try:
+            if f.stat().st_mtime < old:
+                f.unlink()
+        except FileNotFoundError:  # another lint dropped it first
+            pass
