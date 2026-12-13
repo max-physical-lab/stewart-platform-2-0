@@ -10,7 +10,7 @@ BARE = re.compile(r"(?<!uv run )(?<![\w./-])python3? (-m |[\w./-]+\.py)")
 
 
 def _strings(tree: ast.AST):
-    """Every string constant that is not a docstring or a `prog=` / `PROG` value."""
+    """(line, text) of every string constant that is not a docstring or a `prog=` / `PROG` value."""
     skip = set()
     for n in ast.walk(tree):
         if isinstance(n, (ast.Module, ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)) and n.body and isinstance(n.body[0], ast.Expr):
@@ -19,15 +19,15 @@ def _strings(tree: ast.AST):
             skip.update(id(x) for x in ast.walk(n.value))
         if isinstance(n, ast.Assign) and any(isinstance(t, ast.Name) and t.id == "PROG" for t in n.targets):
             skip.update(id(x) for x in ast.walk(n.value))
-    return [n for n in ast.walk(tree) if isinstance(n, ast.Constant) and isinstance(n.value, str) and id(n) not in skip]
+    return [(n.lineno, n.value) for n in ast.walk(tree) if isinstance(n, ast.Constant) and isinstance(n.value, str) and id(n) not in skip]
 
 
 def test_no_string_in_host_tells_someone_to_run_a_bare_python():
     found = []
     for path in sorted((ROOT / "host").rglob("*.py")):
-        for n in _strings(ast.parse(path.read_text())):
-            if BARE.search(n.value):
-                found.append(f"{path.relative_to(ROOT)}:{n.lineno}: {n.value[:80]!r}")
+        for line, text in _strings(ast.parse(path.read_text())):
+            if BARE.search(text):
+                found.append(f"{path.relative_to(ROOT)}:{line}: {text[:80]!r}")
     assert not found, "write `uv run python …`: " + "; ".join(found)
 
 
