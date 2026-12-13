@@ -26,6 +26,7 @@ from host.contract.modereg import MODES
 from host.rules.opening import Opening
 from host.session.policy import REAL_POLICY
 from host.served import reallive, realscripts
+from tests import built
 from tests.helpers import routine_cmd
 
 # every web/ script (fnmatch: * crosses folders): the hello and frame reads are scanned over all of web/, the host reads over web/control
@@ -69,6 +70,7 @@ def session():
     """(hello, a frame with the simulated world, the live session, its frames' list, its lease)."""
     out: list = []
     lease = Lease(REAL_POLICY)
+    built.fresh_delivery()
     live = reallive.build(machsel.parse("emu"), Opening(SCALE, camera="emu", powered=True), out.append, lease)
     live.start()
     live.gate.watch(True)

@@ -19,6 +19,7 @@ from host.served import reallive
 from host.session import modegate
 from host.rules.opening import Opening
 from host.session.policy import REAL_POLICY
+from tests import built
 from tests.waiting import first_value
 
 SCALE = float(os.environ.get("SP2_EMU_SCALE", "0.25"))  # link s per wall s (the emulator keeps up on a loaded computer)
@@ -27,6 +28,7 @@ SCALE = float(os.environ.get("SP2_EMU_SCALE", "0.25"))  # link s per wall s (the
 @pytest.fixture(scope="module")
 def session():
     out, lease = [], Lease(REAL_POLICY)
+    built.fresh_delivery()
     live = reallive.build(machsel.parse("emu"), Opening(SCALE), out.append, lease)
     live.start()
     live.gate.watch(True)

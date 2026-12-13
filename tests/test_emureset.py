@@ -8,6 +8,7 @@ from types import SimpleNamespace
 import pytest
 from hwc.serve.lease import Lease
 
+from tests import built
 from host.emu import emureset
 from host.session import machsel
 from host.contract import verbs
@@ -55,6 +56,7 @@ def test_an_unknown_ball_or_an_emulator_still_starting_is_refused_and_nothing_is
 def test_a_new_ball_comes_back_as_a_new_emulator_adopted_and_the_old_one_is_gone():
     """End to end on the emulator (lane n = 2): the hub goes absent saying why, the new emulator (pingpong) is adopted, the old process ended."""
     out: list = []
+    built.fresh_delivery()
     live = reallive.build(machsel.parse("emu"), Opening(float(os.environ.get("SP2_EMU_SCALE", "0.25"))), out.append, Lease(verbs.policy_for("emu")))
     live.start()
     try:

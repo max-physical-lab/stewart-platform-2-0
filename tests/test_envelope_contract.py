@@ -21,6 +21,7 @@ from host.served import reallive
 from host.session import machsel
 from host.session.policy import REAL_POLICY
 from host.world.actions import BALL_KEYS
+from tests import built
 from tests.test_verbs_parity import example
 
 SELECTED_BY = ("*.py", "tests/fixtures/verbs.json")  # any handler can start refusing a field of its own row
@@ -51,6 +52,7 @@ def hub(tmp_path_factory):
     os.environ["SP2_STATE_DIR"] = str(tmp_path_factory.mktemp("state"))
     out: list = []
     lease = Lease(REAL_POLICY)
+    built.fresh_delivery()
     live = reallive.build(machsel.parse("emu"), Opening(SCALE, camera="emu", powered=True), out.append, lease)
     live.start()
     live.gate.watch(True)

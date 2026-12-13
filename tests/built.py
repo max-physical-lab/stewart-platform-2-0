@@ -46,6 +46,23 @@ def judged(assets: Path) -> str | None:
     return assetsfresh.stale(assets / "stewart.xml", delivery=False)
 
 
+@cache
+def delivery_refusal(assets: Path) -> str | None:
+    try:
+        assetsfresh.delivery_check(assets / "delivery.json")
+    except RuntimeError as e:
+        return str(e)
+    return None
+
+
+def fresh_delivery() -> None:
+    """Fails the test, in seconds, with `assetsfresh.delivery_check`'s own words when the delivery measurement was made on another timing model (#972).
+    Call it before `reallive.build(`: a live session on a stale delivery never comes on (the planner refuses every motion), so the test's waits run
+    their full stall time (minutes) and fail without saying why. Asked once per process and directory (tests/test_live_session_fresh.py pins that every file builds its session after it)."""
+    if (line := delivery_refusal(ASSETS.resolve())) is not None:
+        pytest.fail(line)
+
+
 def _built(name: str, by: str | None = None) -> Path:
     path = ASSETS / name
     if not path.is_file():
