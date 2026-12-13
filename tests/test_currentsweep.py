@@ -127,7 +127,7 @@ def test_a_run_whose_restore_fails_exits_non_zero_and_records_it(monkeypatch, tm
     monkeypatch.setattr(currentsweep, "restore", lambda *a: "link down")
     monkeypatch.setattr(currentsweep.signal, "signal", lambda *a: None)
     with pytest.raises(SystemExit, match="NOT ended"):
-        currentsweep.run(argparse.Namespace(name="x", hub="dev", levels=None, hold=1.0, plan=False))
+        currentsweep.run(argparse.Namespace(name="x", hub="dev", levels=None, hold=1.0, plan=False, overwrite=False))
     assert "NOT ended" in json.loads((out / "link.json").read_text())["ended"]
 
 

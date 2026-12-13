@@ -119,6 +119,7 @@ strict = [
     "evals/agentbench/__init__.py",
     "host/__init__.py",
     "host/analysis/__init__.py",
+    "host/analysis/runname.py",
     "host/base/__init__.py",
     "host/base/buildid.py",
     "host/base/currents.py",

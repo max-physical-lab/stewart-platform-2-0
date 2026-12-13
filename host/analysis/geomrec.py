@@ -17,8 +17,8 @@ trains on them), each with its leg and its place on the line.
 Out: <board dir>/geom/<name>/stills.jsonl, a header line {header: ...} (the store's rev and zero: the encoders' frame the stills are in)
 then one line per still as it is taken, so the fit can run on what is in while the record goes on:
 
-    uv run python -m host.analysis.geomrec record NAME [--hub real] [--train 40] [--test 16] [--seed 1] [--rho R] [--plan]
-    uv run python -m host.analysis.geomrec scan NAME --legs 0,1,2 [--steps 13] [--seed 1] [--plan]
+    uv run python -m host.analysis.geomrec record [NAME] [--hub real] [--train 40] [--test 16] [--seed 1] [--rho R] [--plan]
+    uv run python -m host.analysis.geomrec scan [NAME] --legs 0,1,2 [--steps 13] [--seed 1] [--plan]
     uv run python -m host.cal.geomfit geom <board dir>/geom/NAME       (or calrun.fit geom geom/NAME through the hub)
 
 Ends at home, then pose 0, then released; stopped early (a fault, a refusal that is not the space's), the legs are left as they are."""
@@ -39,6 +39,7 @@ from space.scene import home_pose  # (the motion space's home: rig-derived, not 
 
 from host.cal.geomsolve import BOX_HI, BOX_LO
 from core.rig import rig_of
+from host.analysis import runname
 from host.cal import geomstore as GS
 from host.calrun.calreads import store
 
@@ -378,7 +379,7 @@ def record(c, rows: list[dict], out: Path, n_train: int, n_test: int, log=print)
 def main() -> None:
     ap = argparse.ArgumentParser(description=(__doc__ or "").split("\n\n")[0])
     ap.add_argument("step", choices=("record", "scan"))
-    ap.add_argument("name")
+    runname.add_arguments(ap)
     ap.add_argument("--hub", default="real")
     ap.add_argument("--train", type=int, default=N_TRAIN)
     ap.add_argument("--test", type=int, default=N_TEST)
@@ -404,9 +405,8 @@ def main() -> None:
     if a.plan:
         json.dump(rows, sys.stdout, indent=1)
         return
+    a.name = runname.settle(a.name, a.step, out_dir, overwrite=a.overwrite)
     d = out_dir(a.name)
-    if d.exists():
-        raise SystemExit(f"{d}: already recorded (a new name)")
     c = Client(hub_url(a.hub), who="geomrec")
     c.claim()  # (before the record's directory: a claim refused leaves no name taken)
     d.mkdir(parents=True)

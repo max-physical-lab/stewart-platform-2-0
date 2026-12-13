@@ -15,7 +15,7 @@ The sweep ends at the first level whose holds sag. Sag, at any pose, judged agai
 The thresholds are in the header before the first move. On every way out the drives are released and the trial ended, retried; if that
 fails the run exits non-zero and says so.
 
-    SP2_STATE_DIR=~/sp2-state uv run python -m host.analysis.currentsweep run NAME [--hub real] [--levels 3000,2000,...] [--hold 3] [--plan]
+    SP2_STATE_DIR=~/sp2-state uv run python -m host.analysis.currentsweep run [NAME] [--hub real] [--levels 3000,2000,...] [--hold 3] [--plan]
     SP2_STATE_DIR=~/sp2-state uv run python -m host.analysis.currentsweep report NAME
 
 Out: <state>/current/<name>/ takes the run's header, its samples (one held frame per line), its levels (each level's holds, verdict and
@@ -33,6 +33,7 @@ from pathlib import Path
 import numpy as np
 
 from core import paths
+from host.analysis import runname
 from space.scene import home_pose
 
 LEVELS: tuple[int, ...] = (3000, 2400, 2000, 1600, 1300, 1000, 800, 650, 500, 400, 300, 200)  # mA, highest first
@@ -229,8 +230,13 @@ def _holds(c, ma: int, out, hold_s: float, log, res: dict) -> None:
         log({"ma": ma, "pose": name, "leg_err_deg": [round(x, 3) for x in res["holds"][name]["leg_err_deg"]]})
 
 
+def tag_of(prefix: str, ma: int, kind: str) -> str:
+    """The hub recording of one level's `kind` (static, or a motion)."""
+    return f"{prefix}-{ma}-{kind}"
+
+
 def _static(c, ma: int, name: str, out, hold_s: float, log, res: dict) -> None:
-    res["tape"] = f"{name}-{ma}-static"
+    res["tape"] = tag_of(name, ma, "static")
     c.command({"type": "rec", "action": "start", "name": res["tape"]})
     try:
         _holds(c, ma, out, hold_s, log, res)
@@ -245,7 +251,7 @@ def _dynamic(c, ma: int, name: str, log, res: dict) -> None:
 
     for motion, params in MOTIONS:
         _go(c, pose_of("home"))
-        tag = f"{name}-{ma}-{motion}"
+        tag = tag_of(name, ma, motion)
         try:
             ran, rec = run_motion(c, tag, "chirp", dict(params), log=lambda s: print(s, flush=True))
         except Exception as e:  # noqa: BLE001 a drive that cannot follow faults the machine: the limit, recorded
@@ -339,9 +345,14 @@ def run(a: argparse.Namespace) -> None:
     if a.plan:
         json.dump(plan, sys.stdout, indent=1)
         return
+    a.name = runname.settle(
+        a.name,
+        "sweep",
+        lambda n: paths.out_dir("current", n),
+        lambda n: [tag_of(f"cur-{n}", ma, kind) for ma in levels for kind in ("static", *(m for m, _ in MOTIONS))],
+        overwrite=a.overwrite,
+    )
     d = paths.out_dir("current", a.name)
-    if d.exists():
-        raise SystemExit(f"{d}: already recorded (a new name)")
     signal.signal(signal.SIGTERM, lambda *_: (_ for _ in ()).throw(KeyboardInterrupt()))  # (a killed job still ends the trial)
     c = connect(a.hub)
     before = current_of(c)
@@ -409,7 +420,7 @@ def main() -> None:
     ap = argparse.ArgumentParser(prog="python -m host.analysis.currentsweep")
     sub = ap.add_subparsers(dest="cmd", required=True)
     r = sub.add_parser("run")
-    r.add_argument("name")
+    runname.add_arguments(r)
     r.add_argument("--hub", default="dev")
     r.add_argument("--levels", default=None, help="mA, highest first")
     r.add_argument("--hold", type=float, default=3.0)
