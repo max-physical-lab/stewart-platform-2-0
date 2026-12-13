@@ -1,15 +1,18 @@
 """The IMU tilt watch: detect only (the calibration rewrite, phase 1; threshold from #992).
 
-One look is a window of reads: each read's crank angles (the encoders) and the accelerometer's raw reading. The look's residual is the mean
-angle (deg) between the gravity the plate IMU sees and the gravity the FK of the reads predicts, both in the plate frame. The prediction uses
-the CAD FK (the rig's geometry, never the zeros) and subtracts the IMU's own acceleration (the second difference of its place along the FK),
-so a moving plate does not read as tilt. A residual over the threshold is a hold over; CONFIRM_HOLDS in a row is a doubt. The watch never
-gates or drives: the machine's zeros state (host/rules/zeros.py) is what it feeds. A look where the reads close no pose says nothing about
-gravity: it is `unclosed`, and it neither counts as clean nor resets.
+One look is a window of reads: each read's crank angles (the encoders) and the accelerometer's raw reading. The look's residual is the angle
+(deg) between the look's mean gravity as the plate IMU sees it and the look's mean gravity the FK of the reads predicts, both in the plate
+frame. The look is judged on a uniform RATE_HZ grid, and the grid's EDGE points at each end are cut (the second difference's one-sided ends).
+The prediction uses the CAD FK (the rig's geometry, never the zeros) and subtracts the IMU's own acceleration (the second difference of its
+place along the FK), so a moving plate does not read as tilt. A residual over the threshold is a hold over; CONFIRM_HOLDS in a row is a doubt.
+The watch never gates or drives: the machine's zeros state (host/rules/zeros.py) is what it feeds. A look where the reads close no pose says
+nothing about gravity: it is `unclosed`, and it neither counts as clean nor resets.
 
-THRESHOLD_DEG is measured in sim (#992): at 2.0 deg the healthy side keeps 0.77 deg of headroom, and a 10 deg one-leg zero error is missed in
-0 of 20000 samples with 3 looks in a row. At 1.5 the headroom was only 0.27 deg. Without the motion term the sweeps reach 4.85 deg, so the
-term is part of the measurement, not an option. An unset threshold makes the watch refuse to judge."""
+The mean is taken over vectors, not over per-sample angles (#994): on a vibrating plate the per-sample angle is always positive and would
+never average out; the vectors do. THRESHOLD_DEG is measured on recorded REAL tapes (#992): at 2.0 deg the healthy looks keep 0.77 deg of
+headroom, and a 10 deg one-leg slip is missed in 0 of 20000 samples with 3 looks in a row; at 1.5 the headroom was only 0.27 deg. Without the
+motion term the sweeps reach 4.85 deg, so the term is part of the measurement, not an option. An unset threshold makes the watch refuse to
+judge."""
 
 from __future__ import annotations
 
@@ -18,6 +21,7 @@ from dataclasses import dataclass, replace
 from typing import Protocol
 
 import numpy as np
+from numpy.typing import NDArray
 
 from core.units import G_MM
 from host.cal import imucal
@@ -28,14 +32,16 @@ SUSPECT = "suspect"  # over the threshold, not yet confirmed
 DOUBT = "doubt"  # CONFIRM_HOLDS holds over the threshold in a row
 UNCLOSED = "unclosed"  # the reads close no pose: no judgement about gravity
 
-THRESHOLD_DEG = 2.0  # deg: the residual a clean look may show (#992, 2.0: healthy headroom 0.77 deg; 1.5 had 0.27)
+THRESHOLD_DEG = 2.0  # deg: the residual a clean look may show (#992, measured on REAL tapes: healthy headroom 0.77 deg at 2.0; 1.5 had 0.27)
 CONFIRM_HOLDS = 3  # holds in a row over the threshold that make a doubt (the slip sentinel's K, kept)
+RATE_HZ = 200.0  # Hz: the uniform grid a look is judged on (#992's table is 200 Hz; the reads arrive at uneven times)
+EDGE = 8  # grid points cut at each end of a look (40 ms at 200 Hz): the one-sided ends of the second difference (#994)
 
 
 class Kinematics(Protocol):
     """The FK a look reads through: crank angles (rad) -> pose [x, y, z mm, roll, pitch, yaw deg] (kin.crank.CrankIK)."""
 
-    def forward(self, q: np.ndarray) -> np.ndarray: ...
+    def forward(self, q: NDArray[np.float64]) -> NDArray[np.float64]: ...
 
 
 @dataclass(frozen=True)
@@ -55,7 +61,7 @@ def step(w: Watch, residual_deg: float) -> tuple[Watch, str]:
     return replace(w, streak=streak), status
 
 
-def look_residual_deg(cal: imucal.Cal, ik: Kinematics, t: np.ndarray, q: np.ndarray, f: np.ndarray, *, fresh: bool) -> float:
+def look_residual_deg(cal: imucal.Cal, ik: Kinematics, t: NDArray[np.float64], q: NDArray[np.float64], f: NDArray[np.float64], *, fresh: bool) -> float:
     """One look's tilt residual (deg; inf: the reads close no pose).
 
     t (n,) s, increasing, n >= 3; q (n, 6) rad: the crank angles the encoders read; f (n, 3) g: the accelerometer's raw reading in its own
@@ -70,19 +76,46 @@ def look_residual_deg(cal: imucal.Cal, ik: Kinematics, t: np.ndarray, q: np.ndar
         raise ValueError("a look needs at least 3 reads at strictly increasing times")
     if q.shape != (len(t), 6) or f.shape != (len(t), 3):
         raise ValueError(f"a look needs q (n, 6) and f (n, 3) for its n reads; got {q.shape} and {f.shape} for n = {len(t)}")
+    tg, qg, fg = _on_grid(t, q, f)
+    if len(tg) <= 2 * EDGE:
+        raise ValueError(f"a look needs more than {2 * EDGE} grid points at {RATE_HZ:.0f} Hz: this one spans {t[-1] - t[0]:.3f} s")
     try:
-        poses = np.array([ik.forward(qi) for qi in q])  # CAD FK: [x, y, z mm, roll, pitch, yaw deg] per read
+        poses = np.array([ik.forward(qi) for qi in qg])  # CAD FK: [x, y, z mm, roll, pitch, yaw deg] per grid point
     except ValueError:
         return math.inf
     rot = np.stack([pose_rotation(p[3], p[4], p[5]) for p in poses])  # (n, 3, 3): plate -> base
     place = poses[:, :3] + np.einsum("nij,j->ni", rot, cal.r_mm)  # mm: the IMU in the base frame
-    accel = np.gradient(np.gradient(place, t, axis=0, edge_order=2), t, axis=0, edge_order=2) / G_MM  # g: the IMU's own acceleration
+    dt = 1.0 / RATE_HZ
+    accel = np.gradient(np.gradient(place, dt, axis=0, edge_order=2), dt, axis=0, edge_order=2) / G_MM  # g: the IMU's own acceleration
     predicted = np.einsum("nji,nj->ni", rot, cal.up + accel)  # R^T (up + a/g): what the accelerometer reads, in the plate frame
-    measured = cal.specific_force(f) @ cal.A.T  # the same, from the reading: (A s) in the plate frame
-    return float(np.mean(_angle_deg(predicted, measured)))
+    measured = cal.specific_force(fg) @ cal.A.T  # the same, from the reading: (A s) in the plate frame
+    k = slice(EDGE, -EDGE)
+    return float(_angle_deg(predicted[k].mean(0)[None], measured[k].mean(0)[None])[0])
 
 
-def _angle_deg(a: np.ndarray, b: np.ndarray) -> np.ndarray:
+def _on_grid(t: NDArray[np.float64], q: NDArray[np.float64], f: NDArray[np.float64]) -> tuple[NDArray[np.float64], NDArray[np.float64], NDArray[np.float64]]:
+    """The reads on the uniform RATE_HZ grid over the look: the crank angles interpolated; the accelerometer averaged over the reads nearest
+    each grid point, and a grid point with none interpolated from its neighbours (the link's arrival times are not uniform)."""
+    n = math.floor((float(t[-1]) - float(t[0])) * RATE_HZ) + 1
+    tg: NDArray[np.float64] = float(t[0]) + np.arange(n, dtype=np.float64) / RATE_HZ
+    qg: NDArray[np.float64] = np.empty((n, q.shape[1]), dtype=np.float64)
+    for j in range(q.shape[1]):
+        qg[:, j] = np.interp(tg, t, q[:, j])
+    nearest: NDArray[np.intp] = np.clip(np.rint((t - t[0]) * RATE_HZ).astype(np.intp), 0, n - 1)
+    sums: NDArray[np.float64] = np.zeros((n, 3), dtype=np.float64)
+    counts: NDArray[np.float64] = np.zeros(n, dtype=np.float64)
+    np.add.at(sums, nearest, f)
+    np.add.at(counts, nearest, 1.0)
+    have = counts > 0
+    if have.sum() < 2:
+        raise ValueError("a look needs accelerometer reads across it: at least two grid points have one")
+    fg: NDArray[np.float64] = np.empty((n, 3), dtype=np.float64)
+    for c in range(3):
+        fg[:, c] = np.interp(tg, tg[have], sums[have, c] / counts[have])
+    return tg, qg, fg
+
+
+def _angle_deg(a: NDArray[np.float64], b: NDArray[np.float64]) -> NDArray[np.float64]:
     """deg between each row of a and the matching row of b."""
     a = a / np.linalg.norm(a, axis=1, keepdims=True)
     b = b / np.linalg.norm(b, axis=1, keepdims=True)

@@ -56,6 +56,19 @@ def test_a_healthy_plate_at_rest_reads_no_tilt_at_a_tilted_pose():
     assert r < 0.01, r
 
 
+def test_zero_mean_accelerometer_noise_on_a_still_level_plate_does_not_read_as_tilt():
+    """The look averages the vectors before the angle (#994). A per-sample angle under 0.1 g zero-mean noise is ~6 deg and always positive, so
+    averaging angles would read a still plate as tilted; the mean vector's angle is ~0.5 deg (the noise over 200 reads, ~0.007 g per axis)."""
+    cal = _cal()
+    rot = np.eye(3)
+    t200 = np.linspace(0.0, 1.0, 201)  # 1 s at 200 Hz
+    q = np.tile(ik.solve(pose_of(rot, [0.0, 0.0, Z])), (len(t200), 1))
+    noise = np.random.default_rng(0).normal(0.0, 0.1, (len(t200), 3))  # g
+    f = _reading(cal, rot) + noise
+    r = zeroswatch.look_residual_deg(cal, ik, t200, q, f, fresh=True)
+    assert r < 1.0, r
+
+
 def test_a_ten_degree_one_leg_zero_error_reads_past_the_threshold_at_every_leg_and_sign():
     cal = _cal()
     rot = pose_rotation(*TILT)
@@ -73,19 +86,22 @@ def test_a_ten_degree_one_leg_zero_error_reads_past_the_threshold_at_every_leg_a
 
 
 def test_the_platforms_own_motion_is_subtracted_so_a_moving_plate_is_not_tilt():
+    """The look compares mean vectors, so a sway averages out over whole cycles: the motion term matters where a look's mean acceleration is
+    nonzero. Half a 1 Hz sway over 0.5 s has a mean of ~0.026 g along x: subtracted, it reads no tilt; left in the prediction only, ~1.5 deg."""
     cal = _cal()
     rot = pose_rotation(*TILT)
     w = 2.0 * np.pi  # rad/s: a 1 Hz sway along the plate's x
-    x = 10.0 * np.sin(w * T)  # mm
+    th = np.linspace(0.0, 0.5, 101)  # s: half a cycle, at 200 Hz
+    x = 10.0 * np.sin(w * th)  # mm
     q = np.array([ik.solve(pose_of(rot, [xi, 0.0, Z])) for xi in x])
-    accel = np.zeros((len(T), 3))
+    accel = np.zeros((len(th), 3))
     accel[:, 0] = -w * w * x  # mm/s²: the sway's own acceleration, which the IMU reads with gravity
     f = np.array([_reading(cal, rot, a) for a in accel])
-    r = zeroswatch.look_residual_deg(cal, ik, T, q, f, fresh=True)
+    r = zeroswatch.look_residual_deg(cal, ik, th, q, f, fresh=True)
     assert r < 0.05, r
-    # the same reads without the sway's acceleration in the reading read as tilt: the term is what makes the sway clean
-    still = np.tile(_reading(cal, rot), (len(T), 1))
-    assert zeroswatch.look_residual_deg(cal, ik, T, q, still, fresh=True) > 1.0
+    # the same FK with the sway's acceleration missing from the reading: the mismatch the look would show had the term not been subtracted
+    still = np.tile(_reading(cal, rot), (len(th), 1))
+    assert zeroswatch.look_residual_deg(cal, ik, th, q, still, fresh=True) > 1.0
 
 
 def test_a_stale_calibration_is_refused_not_judged():
