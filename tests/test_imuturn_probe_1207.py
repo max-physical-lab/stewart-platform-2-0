@@ -101,8 +101,8 @@ def test_the_1207_probes_choose_the_reads_with_the_runs_margins(rig):
     _, ik = rig
     cal = _cal()
     sift = T.Sift(ik, Q, LEGS, [tuple(c) for c in CANDS], cal)
-    for p, f in zip(PROBES, DF, strict=True):
-        sift.add(tuple(p), f)
+    for (leg, d), f in zip(PROBES, DF, strict=True):
+        sift.add((leg, d), f)
     table = sift.choose()
     out = T.turned(Q, LEGS, table[0][1])
     assert table[0][1] == ZERO
