@@ -1,24 +1,24 @@
-"""How low the drives' working current can go before the plate sags, driven through the hub as a client (host/client): each level sets the
-current (`calrun.current`: the released G474 boots the drives with it, RAM only), holds poses that load the legs differently, and reads the
-encoders against the command.
+"""The drives' static and dynamic characteristics against their working current, driven through the hub as a client (host/client): each level
+sets the current (`calrun.current`: the released G474 boots the drives with it, RAM only).
 
-Per level, highest first: release, current, wait for off, Enable, home, `rec start`, each pose: move, settle, hold (frames sampled), then z
-moves down and up at rising speeds (the dynamic load), home, `rec end`, release. The first level is the baseline; every other is judged against it at
-the same pose.
+Per level, highest first: release, current, wait for off, Enable, home, then
+  static   a tape (`rec`) while poses that load the legs differently are held; home is held twice more, reached from below and from above
+           (what is left between the two is friction)
+  dynamic  each chirp of MOTIONS as a recorded script (its own tape): the response to the command and the following error against the torque
+           the motion needs (host/analysis/currentfrf.py)
+then home and release. A fault while moving stops the chirps at every lower current; the static part goes on.
 
-Sag, at any pose of a level (the thresholds are written into the header before the first move):
-  error  the mean plate pose's offset from the setpoint moves by more than ERR_MM (or ERR_DEG) from the baseline's, or any leg's mean
-         crank error moves by more than LEG_DEG
-  drift  over the hold the pose's peak-to-peak exceeds the baseline's by more than DRIFT_MM (or DRIFT_DEG)
-  lag    on the moves at any speed a leg's crank error exceeds the baseline's at that speed by more than DYN_LEG_DEG
+The sweep ends at the first level whose holds sag. Sag, at any pose, judged against the first (highest) level:
+  error  the mean plate pose's offset from the setpoint moves by more than ERR_MM (or ERR_DEG), or a leg's mean crank error by more than LEG_DEG
+  drift  over the hold the pose's peak-to-peak grows by more than DRIFT_MM (or DRIFT_DEG)
   fault  the hub faulted or tripped, the machine left `on`, or a move or Enable was refused
-The first level that sags ends the sweep. On every way out the drives are released and the current goes back to what the file had.
+The thresholds are in the header before the first move. On every way out the drives are released and the current goes back to what it was.
 
     SP2_STATE_DIR=~/sp2-state uv run python -m host.analysis.currentsweep run NAME [--hub real] [--levels 3000,2000,...] [--hold 3] [--plan]
     SP2_STATE_DIR=~/sp2-state uv run python -m host.analysis.currentsweep report NAME
 
-Out: <state>/current/<name>/: header.json, samples.jsonl (one frame in a hold or a move per line), levels.jsonl (each level's verdict and its
-tape's name), link.json (how it ended); `report` adds report.json and the two figures."""
+Out: <state>/current/<name>/: header.json, samples.jsonl (one held frame per line), levels.jsonl (each level's holds, verdict and tapes'
+names), link.json (how it ended); `report` (where the tapes are) adds report.json and the figures."""
 
 from __future__ import annotations
 
@@ -34,31 +34,26 @@ import numpy as np
 from core import paths
 from space.scene import home_pose
 
-LEVELS = (3000, 2400, 2000, 1600, 1300, 1000, 800, 650, 500, 400, 300, 200)  # mA, highest first
-POSES = (  # (name, offset from home: mm and deg): the gravity load per leg differs between them
+LEVELS: tuple[int, ...] = (3000, 2400, 2000, 1600, 1300, 1000, 800, 650, 500, 400, 300, 200)  # mA, highest first
+POSES = (  # (name, offset from home: mm and deg), held in this order: home_up is reached from below, home_down from above
     ("home", (0, 0, 0, 0, 0, 0)),
     ("low", (0, 0, -10.5, 0, 0, 0)),
+    ("home_up", (0, 0, 0, 0, 0, 0)),
     ("high", (0, 0, 11.5, 0, 0, 0)),
+    ("home_down", (0, 0, 0, 0, 0, 0)),
     ("roll+", (0, 0, 0, 8, 0, 0)),
     ("roll-", (0, 0, 0, -8, 0, 0)),
     ("pitch+", (0, 0, 0, 0, 8, 0)),
     ("pitch-", (0, 0, 0, 0, -8, 0)),
 )
-DYNAMIC = ("low", "high", "home")  # moved through at each of SPEEDS, sampled on the way
-SPEEDS = (0.3, 0.6, 1.0)  # the moves' share of the fastest the planner allows
+MOTIONS = (  # (name, params of the sweep routine): the acceleration rises with the frequency; all legs together, then legs against each other
+    ("heave", {"amp": [0, 0, 5.0, 0, 0, 0], "f0": 0.5, "f1": 6.0, "secs": 30.0}),
+    ("roll", {"amp": [0, 0, 0, 2.0, 0, 0], "f0": 0.5, "f1": 6.0, "secs": 30.0}),
+)
 SETTLE = 1.0  # s after a move, before the hold
 ERR_MM, ERR_DEG, LEG_DEG = 0.5, 0.3, 0.30
 DRIFT_MM, DRIFT_DEG = 0.2, 0.15
-DYN_LEG_DEG = 0.5
-CRITERION = {
-    "err_mm": ERR_MM,
-    "err_deg": ERR_DEG,
-    "leg_deg": LEG_DEG,
-    "drift_mm": DRIFT_MM,
-    "drift_deg": DRIFT_DEG,
-    "dyn_leg_deg": DYN_LEG_DEG,
-    "settle_s": SETTLE,
-}
+CRITERION = {"err_mm": ERR_MM, "err_deg": ERR_DEG, "leg_deg": LEG_DEG, "drift_mm": DRIFT_MM, "drift_deg": DRIFT_DEG, "settle_s": SETTLE}
 BOOT_WAIT_S = 60.0  # the G474 boots the drives again after a new CONFIG
 ENABLE_TRIES, ENABLE_GAP_S = 4, 3.0
 
@@ -83,6 +78,7 @@ def hold_stats(rows: list[dict]) -> dict:
         "n": len(rows),
         "pose_err": (pose - sp).mean(axis=0).tolist(),
         "leg_err_deg": np.degrees((q - cmd).mean(axis=0)).tolist(),
+        "q_deg": np.degrees(q.mean(axis=0)).tolist(),
         "pose_p2p": np.ptp(pose, axis=0).tolist(),
         "leg_p2p_deg": np.degrees(np.ptp(q, axis=0)).tolist(),
     }
@@ -91,18 +87,26 @@ def hold_stats(rows: list[dict]) -> dict:
 def judge(stats: dict, base: dict) -> dict:
     """A hold against the baseline's at the same pose: the changes and which criteria they break."""
     d = np.array(stats["pose_err"]) - np.array(base["pose_err"])
-    dp = np.array(stats["pose_p2p"]) - np.array(base["pose_p2p"])
+    dp = np.clip(np.array(stats["pose_p2p"]) - np.array(base["pose_p2p"]), 0.0, None)
     leg = np.array(stats["leg_err_deg"]) - np.array(base["leg_err_deg"])
     out: dict = {
         "err_mm": float(np.linalg.norm(d[:3])),
         "err_deg": float(np.linalg.norm(d[3:])),
         "leg_deg": float(np.abs(leg).max()),
-        "drift_mm": float(np.abs(dp[:3]).max() if np.any(dp[:3] > 0) else 0.0),
-        "drift_deg": float(np.abs(dp[3:]).max() if np.any(dp[3:] > 0) else 0.0),
+        "drift_mm": float(dp[:3].max()),
+        "drift_deg": float(dp[3:].max()),
     }
     limits = {"err_mm": ERR_MM, "err_deg": ERR_DEG, "leg_deg": LEG_DEG, "drift_mm": DRIFT_MM, "drift_deg": DRIFT_DEG}
     out["sag"] = [k for k, v in limits.items() if out[k] > v]
     return out
+
+
+def verdict(res: dict, base: dict) -> dict:
+    """`res` with what its holds break against the baseline level: `judged` per pose, `sag` the criteria broken."""
+    res["judged"] = {p: judge(s, base["holds"][p]) for p, s in res["holds"].items() if p in base["holds"]}
+    broken = {k for j in res["judged"].values() for k in j["sag"]}
+    res["sag"] = sorted(broken | ({"fault"} if res["fault"] else set()))
+    return res
 
 
 def _find_current(doc: object) -> list[int] | None:
@@ -154,9 +158,9 @@ def enable(c) -> None:
             time.sleep(ENABLE_GAP_S)
 
 
-def watch(c, until: float, out, tag: dict) -> list[dict]:
-    """Frames until monotonic `until`, each written with `tag`: the rows that carry the encoders."""
-    rows = []
+def watch(c, secs: float, out, tag: dict) -> list[dict]:
+    """Frames for `secs`, each written with `tag`: the rows that carry the encoders."""
+    rows, until = [], time.monotonic() + secs
     while time.monotonic() < until:
         r = {**tag, **sample(c.frame(fresh=True, timeout=5.0))}
         out.write(json.dumps(r) + "\n")
@@ -177,7 +181,7 @@ def healthy(c) -> str | None:
 
 
 def _holds(c, ma: int, out, hold_s: float, log, res: dict) -> None:
-    """Each pose held and sampled; `res["fault"]` set where the machine stopped driving."""
+    """Each pose held and sampled on the static tape; `res["fault"]` set where the machine stopped driving."""
     from .geomrec import _go, _space_refusal  # lazy: defers numba
 
     for name, _ in POSES:
@@ -189,7 +193,7 @@ def _holds(c, ma: int, out, hold_s: float, log, res: dict) -> None:
                 continue
             raise
         time.sleep(SETTLE)
-        rows = watch(c, time.monotonic() + hold_s, out, {"ma": ma, "pose": name})
+        rows = watch(c, hold_s, out, {"ma": ma, "pose": name})
         if (why := healthy(c)) is not None:
             res["fault"] = f"at {name}: {why}"
             return
@@ -197,36 +201,41 @@ def _holds(c, ma: int, out, hold_s: float, log, res: dict) -> None:
         log({"ma": ma, "pose": name, "leg_err_deg": [round(x, 3) for x in res["holds"][name]["leg_err_deg"]]})
 
 
-def _move_lag(c, ma: int, pose: list[float], speed: float, out) -> float:
-    """One sampled move -> the largest crank error on the way, deg."""
-    plan = c.move(pose, speed)
-    rows = watch(c, time.monotonic() + float(plan.get("T", 1.0)) + 0.3, out, {"ma": ma, "pose": "moving", "speed": speed})
-    while c.frame(fresh=True, timeout=5.0)["host"].get("move") is not None:
-        time.sleep(0.05)
-    return max((float(np.degrees(np.abs(np.subtract(r["q"], r["cmd"])).max())) for r in rows), default=0.0)
+def _static(c, ma: int, name: str, out, hold_s: float, log, res: dict) -> None:
+    res["tape"] = f"{name}-{ma}-static"
+    c.command({"type": "rec", "action": "start", "name": res["tape"]})
+    try:
+        _holds(c, ma, out, hold_s, log, res)
+    finally:
+        c.command({"type": "rec", "action": "end"})
 
 
-def _dynamics(c, ma: int, out, log, res: dict) -> None:
-    """The moves, slowest first, until the machine stops driving."""
+def _dynamic(c, ma: int, name: str, log, res: dict) -> None:
+    """Each chirp as a recorded script, until one leaves the machine not driving (`res["dyn_fault"]`)."""
     from .geomrec import _go  # lazy: defers numba
+    from .imurec import run_motion  # lazy: defers numba
 
-    _go(c, pose_of("home"))
-    for speed in SPEEDS:
-        worst = max(_move_lag(c, ma, pose_of(name), speed, out) for name in DYNAMIC)
-        res["moving_leg_deg"][str(speed)] = worst
-        log({"ma": ma, "speed": speed, "moving_leg_deg": round(worst, 3)})
-        if (why := healthy(c)) is not None:
-            res["fault"] = f"moving at speed {speed}: {why}"
+    for motion, params in MOTIONS:
+        _go(c, pose_of("home"))
+        tag = f"{name}-{ma}-{motion}"
+        try:
+            ran, rec = run_motion(c, tag, "chirp", dict(params), log=lambda s: print(s, flush=True))
+        except Exception as e:  # noqa: BLE001 a drive that cannot follow faults the machine: the limit, recorded
+            res["dyn_fault"] = f"{motion}: {type(e).__name__}: {e}"
+            return
+        why = healthy(c)
+        res["motions"].append({"name": motion, "tag": tag, "params": ran, "ended": rec.get("ended"), "fault": why})
+        log({"ma": ma, "motion": motion, "ended": rec.get("ended"), "fault": why})
+        if why is not None:
+            res["dyn_fault"] = f"{motion}: {why}"
             return
 
 
 def _leave(c, res: dict, log) -> None:
-    """The record ended, home if the level was clean, released: each step tried."""
+    """Home if the level was clean, released: each step tried."""
     from .geomrec import _go, release  # lazy: defers numba
 
-    steps = [lambda: c.command({"type": "rec", "action": "end"})]
-    if res["fault"] is None:
-        steps.append(lambda: _go(c, pose_of("home")))
+    steps = [] if res["fault"] or res["dyn_fault"] else [lambda: _go(c, pose_of("home"))]
     for step in (*steps, lambda: release(c)):
         try:
             step()
@@ -234,19 +243,18 @@ def _leave(c, res: dict, log) -> None:
             log({"ma": res["ma"], "cleanup": f"{type(e).__name__}: {e}"[:300]})
 
 
-def level(c, ma: int, name: str, out, hold_s: float, log) -> dict:
-    """One level from off to off: {ma, tape, holds: {pose: stats}, moving_leg_deg: {speed: deg}, fault}."""
+def level(c, ma: int, name: str, out, hold_s: float, log, moving: bool) -> dict:
+    """One level from off to off: {ma, tape, holds: {pose: stats}, motions: [...], fault (holds), dyn_fault (chirps)}; `moving`: run the chirps."""
     from .geomrec import _go  # lazy: defers numba
 
-    res: dict = {"ma": ma, "tape": f"{name}-{ma}", "holds": {}, "moving_leg_deg": {}, "fault": None}
+    res: dict = {"ma": ma, "tape": None, "holds": {}, "motions": [], "fault": None, "dyn_fault": None}
     set_current(c, [ma] * 6, log)
     try:
         enable(c)
         _go(c, pose_of("home"))
-        c.command({"type": "rec", "action": "start", "name": res["tape"]})
-        _holds(c, ma, out, hold_s, log, res)
-        if res["fault"] is None:
-            _dynamics(c, ma, out, log, res)
+        _static(c, ma, name, out, hold_s, log, res)
+        if res["fault"] is None and moving:
+            _dynamic(c, ma, name, log, res)
     except Exception as e:  # noqa: BLE001 what stopped the level is its fault: a sag trips the drives or refuses the next command
         res["fault"] = f"{type(e).__name__}: {e}"
     finally:
@@ -254,26 +262,14 @@ def level(c, ma: int, name: str, out, hold_s: float, log) -> dict:
     return res
 
 
-def verdict(res: dict, base: dict) -> dict:
-    """`res` with what it breaks against the baseline level: `judged` per pose, `lag_deg` per speed, `sag` the criteria broken."""
-    res["judged"] = {p: judge(s, base["holds"][p]) for p, s in res["holds"].items() if p in base["holds"]}
-    res["lag_deg"] = {s: v - base["moving_leg_deg"][s] for s, v in res["moving_leg_deg"].items() if s in base["moving_leg_deg"]}
-    broken = {k for j in res["judged"].values() for k in j["sag"]}
-    if any(v > DYN_LEG_DEG for v in res["lag_deg"].values()):
-        broken.add("lag")
-    if res["fault"]:
-        broken.add("fault")
-    res["sag"] = sorted(broken)
-    return res
-
-
 def _sweep(c, a: argparse.Namespace, levels: list[int], d: Path, log) -> str:
-    """The levels, highest first, until one sags -> how it ended."""
-    base = None
+    """The levels, highest first, until one's holds sag -> how it ended."""
+    base, moving = None, True
     with (d / "samples.jsonl").open("a") as out, (d / "levels.jsonl").open("a") as lv:
         for ma in levels:
-            res = level(c, ma, f"cur-{a.name}", out, a.hold, log)
+            res = level(c, ma, f"cur-{a.name}", out, a.hold, log, moving)
             out.flush()
+            moving = moving and res["dyn_fault"] is None
             if base is None:
                 if res["fault"] is not None or not res["holds"]:
                     lv.write(json.dumps(res) + "\n")
@@ -282,7 +278,7 @@ def _sweep(c, a: argparse.Namespace, levels: list[int], d: Path, log) -> str:
             verdict(res, base)
             lv.write(json.dumps(res) + "\n")
             lv.flush()
-            log({"ma": ma, "sag": res["sag"], "fault": res["fault"], "lag_deg": res["lag_deg"]})
+            log({"ma": ma, "sag": res["sag"], "fault": res["fault"], "dyn_fault": res["dyn_fault"]})
             if res["sag"]:
                 return f"sag at {ma} mA: {', '.join(res['sag'])}"
     return "done"
@@ -293,10 +289,9 @@ def run(a: argparse.Namespace) -> None:
     from host.client.cli import hub_url  # lazy: defers aiohttp
 
     levels = [int(x) for x in a.levels.split(",")] if a.levels else list(LEVELS)
+    plan = {"levels": levels, "poses": {n: pose_of(n) for n, _ in POSES}, "motions": MOTIONS, "criterion": CRITERION, "hold_s": a.hold}
     if a.plan:
-        json.dump(
-            {"levels": levels, "poses": {n: pose_of(n) for n, _ in POSES}, "speeds": SPEEDS, "criterion": CRITERION, "hold_s": a.hold}, sys.stdout, indent=1
-        )
+        json.dump(plan, sys.stdout, indent=1)
         return
     d = paths.out_dir("current", a.name)
     if d.exists():
@@ -306,17 +301,7 @@ def run(a: argparse.Namespace) -> None:
     c.claim()
     before = current_of(c)
     d.mkdir(parents=True)
-    header = {
-        "name": a.name,
-        "hub": a.hub,
-        "levels": levels,
-        "poses": {n: pose_of(n) for n, _ in POSES},
-        "speeds": SPEEDS,
-        "criterion": CRITERION,
-        "hold_s": a.hold,
-        "current_before": before,
-    }
-    header["at"] = time.strftime("%Y-%m-%dT%H:%M:%S")
+    header = {"name": a.name, "hub": a.hub, **plan, "current_before": before, "at": time.strftime("%Y-%m-%dT%H:%M:%S")}
     (d / "header.json").write_text(json.dumps(header, indent=1))
 
     def log(row: dict) -> None:
@@ -338,33 +323,41 @@ def run(a: argparse.Namespace) -> None:
         c.close()
 
 
-def _row(lv: dict) -> dict:
-    """A level's line of the report: the worst of its holds and moves."""
-    js = lv.get("judged") or {}
+def static_row(lv: dict) -> dict:
+    """A level's holds as one line: the largest leg and plate errors, what is left between reaching home from below and from above."""
+    holds, judged = lv["holds"], lv.get("judged") or {}
+    up, down = holds.get("home_up"), holds.get("home_down")
     return {
         "ma": lv["ma"],
         "sag": lv.get("sag", []),
-        "fault": lv["fault"],
-        "static_leg_deg": max((float(np.abs(s["leg_err_deg"]).max()) for s in lv["holds"].values()), default=None),
-        "lag_deg": max(lv.get("lag_deg", {}).values(), default=None),
-        "moving_leg_deg": lv.get("moving_leg_deg"),
-        **{k: max((j[k] for j in js.values()), default=None) for k in ("err_mm", "err_deg", "leg_deg", "drift_mm", "drift_deg")},
+        "leg_err_deg": max((float(np.abs(s["leg_err_deg"]).max()) for s in holds.values()), default=None),
+        "friction_deg": float(np.abs(np.subtract(up["q_deg"], down["q_deg"])).max()) if up and down else None,
+        **{k: max((j[k] for j in judged.values()), default=None) for k in ("err_mm", "drift_mm", "leg_deg")},
     }
 
 
 def report(a: argparse.Namespace) -> None:
+    from .currentfrf import analyse, torque_model  # lazy: MuJoCo, scipy
     from .currentplot import figures  # lazy: matplotlib
 
     d = paths.out_dir("current", a.name)
     header = json.loads((d / "header.json").read_text())
     levels = [json.loads(x) for x in (d / "levels.jsonl").read_text().splitlines()]
-    rows = [_row(lv) for lv in levels]
-    ok = [r["ma"] for r in rows if not r["sag"]]
-    out = {"criterion": header["criterion"], "ended": json.loads((d / "link.json").read_text())["ended"], "baseline_ma": levels[0]["ma"], "levels": rows}
-    out["lowest_without_sag_ma"] = min(ok) if ok else None
+    model = torque_model(home_pose())
+    dynamic = [
+        {"ma": lv["ma"], "motion": m["name"], "fault": m["fault"], **analyse(paths.tapes_dir() / f"{m['tag']}.tape.jsonl.gz", model)}
+        for lv in levels
+        for m in lv["motions"]
+    ]
+    out = {
+        "criterion": header["criterion"],
+        "ended": json.loads((d / "link.json").read_text())["ended"],
+        "static": [static_row(lv) for lv in levels],
+        "dynamic": dynamic,
+        "faults": [{"ma": lv["ma"], "static": lv["fault"], "moving": lv["dyn_fault"]} for lv in levels if lv["fault"] or lv["dyn_fault"]],
+    }
     (d / "report.json").write_text(json.dumps(out, indent=1))
-    out["figures"] = [str(p) for p in figures(out, d)]
-    print(json.dumps(out))
+    print(json.dumps({"static": out["static"], "faults": out["faults"], "figures": [str(p) for p in figures(out, d)]}))
 
 
 def main() -> None:
