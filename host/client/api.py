@@ -314,8 +314,11 @@ class Client:
         if action == "stop" and self.who:  # (a Stop claims nothing: it says who presses it itself, #777)
             fields = {**fields, "who": self.who}
         state = EXPECT.get(action)
-        until = None if state is None else (lambda: self._frame is not None and self._frame["host"]["power"]["state"] == state)
+        want = (state, "fault") if action == "enable" else (state,)  # (an Enable that ends in a fault is over: said at once, #873)
+        until = None if state is None else (lambda: self._frame is not None and self._frame["host"]["power"]["state"] in want)
         self.command({"type": "power", "action": action, **fields}, until, timeout)
+        if action == "enable" and self._frame is not None and (now := self._frame["host"]["power"])["state"] == "fault":
+            raise Refused(f"enable: the machine faulted: {now['fault']}", re="power")
 
     def mode(self, name: str) -> None:
         self.command({"type": "mode", "mode": name})

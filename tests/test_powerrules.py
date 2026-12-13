@@ -234,3 +234,21 @@ def test_a_wait_keeps_the_switch_in_next():
     waiting = {"next": []}
     assert next_commands(["power motor on"], waiting, ()) == ["power motor on"]
     assert next_commands(["power release", "power reboot 1", "power reboot 2"], waiting, (2,)) == ["power reboot 2"]
+
+
+def test_the_supply_is_named_only_once_the_g474_would_take_it():
+    """#865: with the switch off and a drive tripped, `next` named `power motor on`, which the G474 refuses while it holds any drive."""
+    off = ("off",) * 6
+    tripped = ("off", "tripped", "off", "off", "off", "off")
+    for state in ("off", "fault"):
+        assert R.next_steps(v(state=state, drives=tripped, clearable=True, motor="off"), Ctx("real")) == ["power clear"], state
+        assert R.next_steps(v(state=state, drives=off, motor="off"), Ctx("real")) == ["power motor on"], state
+
+
+def test_an_emulator_with_a_turn_in_doubt_names_the_reset():
+    """#866: no calibration file behind an emulated session, so no re-zero can be made and `next` was []."""
+    doubted = v(state="off", drives=("off",) * 6, held="turn_doubt: continuity leg 1 k=+1")
+    assert R.next_steps(doubted, Ctx("emu")) == ["sim reset"]
+    assert R.next_steps(v(state="off", drives=("off",) * 6, pose_lost="no pose"), Ctx("emu")) == ["sim reset"]
+    assert R.next_steps(doubted, Ctx("real")) == []  # (no reset of the real machine)
+    assert R.next_steps(v(state="off", drives=("off",) * 6, held="cal_pending: a write"), Ctx("emu")) == []

@@ -166,6 +166,7 @@ def next_steps(v: View, c: Ctx) -> list[str]:
     until they are released.) A state that is `on` or that has nothing to do (no drive reads with the supply on: the host asks them again by itself)
     has none. Off or stopped with every leg read but a whole turn not to be trusted (a `turn_doubt` hold, or cranks that fit no pose) no power
     verb mends it: the one step is the IMU's re-zero (#729; it takes a choice of turns only when it alone fits, and says why when it cannot).
+    An emulator with no calibration file takes `sim reset` instead (#866). With the supply off and a drive still tripped, Clear comes first (#865).
     A platform still moving (the brake's settle after a Stop) comes to rest by itself, so it has the steps it will have at rest, those
     refused until then marked `once at rest` (#714: read as none, an agent had no way back)."""
     if (only := _only_step(v, c)) is not None:
@@ -193,18 +194,21 @@ def _only_step(v: View, c: Ctx) -> list[str] | None:
     if v.link is not None:
         return []
     if v.motor == "off" and "on" not in v.drives:
-        return ["power motor on"]
-    if (legs := _turns_to_fix(v, c)) is not None:
-        return [f"cal zero --source imu --legs {','.join(map(str, legs or range(N)))}"]
+        # (the G474 takes no supply ON while it holds any drive, a tripped one too: fw_app.c holds_a_drive, #865)
+        return ["power clear"] if "tripped" in v.drives and verdict("clear", v, c).ok else ["power motor on"]
+    if _turns_doubted(v, c):
+        if v.recal is not None:
+            return [f"cal zero --source imu --legs {','.join(map(str, v.recal or range(N)))}"]
+        if c.kind == "emu":  # (no calibration file to re-zero: a new emulator is the way, #866)
+            return ["sim reset"]
     return None
 
 
-def _turns_to_fix(v: View, c: Ctx) -> tuple[int, ...] | None:
-    """The legs `next_steps` re-zeros (empty: all), None when whole turns are not what stands in the way, or no re-zero can be made."""
-    if v.recal is None or v.state not in ("off", "stopped") or v.qok != QOK_ALL or v.unread:
-        return None
-    doubt = held_code(v.held) == "turn_doubt" if v.held else c.rig == PLATFORM and v.pose_lost is not None
-    return v.recal if doubt else None
+def _turns_doubted(v: View, c: Ctx) -> bool:
+    """Every leg reads, at rest off or stopped, and what stands in the way is a whole turn not to be trusted."""
+    if v.state not in ("off", "stopped") or v.qok != QOK_ALL or v.unread:
+        return False
+    return held_code(v.held) == "turn_doubt" if v.held else c.rig == PLATFORM and v.pose_lost is not None
 
 
 def _when(step: str, v: View, c: Ctx) -> str:
