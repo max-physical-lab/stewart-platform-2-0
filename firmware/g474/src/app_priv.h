@@ -40,7 +40,10 @@ extern volatile uint32_t starve_req_ms;
 /* hal_prof.c */
 #ifdef HAL_PROF
 extern volatile uint32_t wake_tick; /* hal_time.c: the TIM2 count the armed wake is due at */
-void prof_wake(double now, uint32_t wake);
+extern volatile uint32_t wake_arm_at; /* hal_time.c: when that wake was armed, by which path, in which context (#939) */
+extern volatile uint8_t wake_arm_due, wake_arm_ipsr;
+void prof_wake(double now, uint32_t wake, uint32_t arm_at, unsigned arm_due, unsigned arm_ipsr);
+void prof_event_end(void); /* the tick event's end (hal_prof.c: the next skip's prev_end) */
 void prof_event(uint32_t late_ticks, uint32_t isr_end, uint32_t isr_cyc, uint32_t isr_k, uint32_t cyc_now, uint32_t dskips);
 #endif
 #ifdef HAL_PRF

@@ -7,8 +7,8 @@
 #include "fw_core.h"
 
 int ut_failures, ut_checks;
-static double armed_s;
-#define PROBE_ARMED(t) (armed_s = (t))
+static double armed_s, arm_at_s;
+#define PROBE_ARMED(t) (armed_s = (t), arm_at_s = pw.now) /* (the machine's time at that call: when the wake was armed, by the compare path, in a tick event) */
 #include "probe_scn.h"
 
 static skip_send snd[FW_N];
@@ -25,7 +25,8 @@ void prof_skip(int bus, int leg, bool f5, double t, double go, double wire, doub
     (void)bus, (void)go, (void)wire, (void)dead;
     if (nrec < 16) {
         rec[nrec].leg = leg, rec[nrec].f5 = f5, rec[nrec].send_at = send_at, rec[nrec].slot_t = slot_t, rec[nrec].t = t;
-        rec[nrec].why = skip_explain(&snd[leg], armed_s, send_at, slot_t);
+        skip_arm a = {arm_at_s, arm_at_s, 0, SKIP_CTX_TICK};
+        rec[nrec].why = skip_explain(&snd[leg], armed_s, send_at, slot_t, &a);
     }
     nrec++;
 }
@@ -39,6 +40,7 @@ int main(void) {
     /* the stall's first skip: leg 0 (the earliest tick), an F5, 1.1 ms past its tick. Its send_at was set in time, a slot before, by slot(): the compare was armed for it or earlier */
     CHECK(rec[0].leg == 0 && rec[0].f5 && rec[0].why.site == SKIP_SITE_SLOT);
     CHECK(rec[0].why.asg_late < 0 && rec[0].why.asg_lead > 1500 && rec[0].why.arm_gap <= 0);
+    CHECK(rec[0].why.arm_late < 0 && rec[0].why.arm_late > -400 && rec[0].why.prev_end < 0 && !rec[0].why.arm_due && rec[0].why.arm_ctx == SKIP_CTX_TICK); /* armed 0.3 ms before send_at */
     CHECK(rec[0].t - rec[0].slot_t > 1.0e-3 && rec[0].t - rec[0].slot_t < 1.2e-3);
     /* the skips behind it: the slot a skip moves a leg to was due before the stalled event began, so its send_at is set after it was due (asg_late > 0, the tick sometimes already past: asg_lead < 0) */
     int after_due = 0;

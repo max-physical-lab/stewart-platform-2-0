@@ -68,6 +68,9 @@ double hal_ts_to_s(uint16_t ts16, uint64_t ref_ticks) { return (double)hal_ts_to
 
 #ifdef HAL_PROF
 volatile uint32_t wake_tick; /* TIM2 count the armed wake is due at */
+volatile uint32_t wake_arm_at; /* TIM2 count when it was armed (#939: hal_prof.c prof_wake) */
+volatile uint8_t wake_arm_due;  /* 1: by the due-now path */
+volatile uint8_t wake_arm_ipsr; /* the IPSR the arming ran at */
 #endif
 void hal_wake_arm(double t) {
     uint32_t now;
@@ -80,6 +83,9 @@ void hal_wake_arm(double t) {
     if (dt <= 4) { /* due: now, in the interrupt */
 #ifdef HAL_PROF
         wake_tick = now; /* (the profile image: the tick the event was due at, hal_prof.c prof_event) */
+        wake_arm_at = now;
+        wake_arm_due = 1;
+        wake_arm_ipsr = (uint8_t)__get_IPSR();
 #endif
         TIM2->DIER &= ~TIM_DIER_CC1IE;
         HAL_NVIC_SetPendingIRQ(TIM2_IRQn);
@@ -88,6 +94,9 @@ void hal_wake_arm(double t) {
     uint32_t target = now + (uint32_t)dt;
 #ifdef HAL_PROF
     wake_tick = target;
+    wake_arm_at = now;
+    wake_arm_due = 0;
+    wake_arm_ipsr = (uint8_t)__get_IPSR();
 #endif
     TIM2->CCR1 = target;
     TIM2->SR = ~TIM_SR_CC1IF;

@@ -89,7 +89,9 @@ void prof_event(uint32_t late_ticks, uint32_t isr_end, uint32_t isr_cyc, uint32_
  * (an own F5 / own 0x31 request / other own frame / a drive's frame seen (fw_bus_busy) / TX complete / bus-off); and histograms (us; upper bounds 50 100 200 400 800 1600, then more) of the margin by which it missed
  * (go + wire - dead), of how long past its send_at the bus let it go (go - send_at) and of the dispatch's lateness (t - send_at). The last SK_RING skips whole. Lines "SKC busy f5 n", "SKF cause f5 n", "SKM|SKG|SKT bucket n",
  * "SKR leg f5 t-send_at go-send_at margin slot_t-t cause arm_gap asg_late asg_lead site" (us; hal_skip.h: why the dispatch came only then: the compare's target - send_at, when send_at was set - send_at, the tick - when it was set, where
- * it was set), with "SKW"/"SKA" the histograms of arm_gap / asg_late (same buckets as SKM: the first holds everything under 50 us, negatives too) and "SKS site f5 n" the sites. */
+ * it was set), with "SKW"/"SKA" the histograms of arm_gap / asg_late (same buckets as SKM: the first holds everything under 50 us, negatives too) and "SKS site f5 n" the sites.
+ * The second probe (who armed the wake that fired the skipping event, hal_skip.h skip_arm): the SKR row ends with arm_late (when it was armed - send_at), prev_end (when the previous tick event ended - send_at),
+ * arm_due (the arming took the due-now path), arm_ctx (0 main loop, 1 tick event, 2 another interrupt); "SKQ"/"SKE" the histograms of arm_late / prev_end and "SKP due ctx n" the armings. */
 #define SK_H 7U
 #define SK_RING 24U
 static uint8_t fr_cause[FW_NB];
@@ -101,12 +103,22 @@ void prof_free(int bus, unsigned cause) {
 }
 static skip_send sk_snd[FW_N];
 static double sk_armed;
-static uint32_t sk_arm[SK_H], sk_asg[SK_H], sk_site[SKIP_SITES][2];
+static uint32_t sk_arm[SK_H], sk_asg[SK_H], sk_site[SKIP_SITES][2], sk_alate[SK_H], sk_pend[SK_H], sk_how[2][SKIP_CTXS];
+static skip_arm sk_a;
+static double sk_last_end; /* when the previous tick event ended */
+void prof_event_end(void) { sk_last_end = hal_now(); }
 void prof_send(int leg, double now, unsigned site) {
     sk_snd[leg].at = now;
     sk_snd[leg].site = (uint8_t)site;
 }
-void prof_wake(double now, uint32_t wake) { sk_armed = skip_armed(now, (uint32_t)(uint64_t)(now * (double)BOARD_TICK_HZ), wake, (double)BOARD_TICK_HZ); }
+void prof_wake(double now, uint32_t wake, uint32_t arm_at, unsigned arm_due, unsigned arm_ipsr) {
+    uint32_t now_ticks = (uint32_t)(uint64_t)(now * (double)BOARD_TICK_HZ);
+    sk_armed = skip_armed(now, now_ticks, wake, (double)BOARD_TICK_HZ);
+    sk_a.at = skip_armed(now, now_ticks, arm_at, (double)BOARD_TICK_HZ);
+    sk_a.prev_end = sk_last_end;
+    sk_a.due = (uint8_t)arm_due;
+    sk_a.ctx = skip_ctx(arm_ipsr, 16U + (uint32_t)TIM2_IRQn);
+}
 static int32_t us_of(double s) { return skip_us(s); }
 static void sk_bucket(uint32_t *h, int32_t us) {
     unsigned b = 0;
@@ -121,9 +133,12 @@ void prof_skip(int bus, int leg, bool f5, double t, double go, double wire, doub
     sk_bucket(sk_marg, marg);
     sk_bucket(sk_go, gs);
     sk_bucket(sk_lt, tl);
-    skip_why y = skip_explain(&sk_snd[leg], sk_armed, send_at, slot_t);
+    skip_why y = skip_explain(&sk_snd[leg], sk_armed, send_at, slot_t, &sk_a);
     sk_bucket(sk_arm, y.arm_gap);
     sk_bucket(sk_asg, y.asg_late);
+    sk_bucket(sk_alate, y.arm_late);
+    sk_bucket(sk_pend, y.prev_end);
+    sk_how[y.arm_due][y.arm_ctx]++;
     sk_site[y.site][f5]++;
     unsigned i = sk_n++ % SK_RING;
     sk_ring[i].t_late = tl;
@@ -135,7 +150,7 @@ void prof_skip(int bus, int leg, bool f5, double t, double go, double wire, doub
     sk_ring[i].f5 = f5;
     sk_ring[i].cause = (uint8_t)c;
 }
-#define SK2_LINES (4U + 14U + 5U * SK_H + 2U * SKIP_SITES + SK_RING)
+#define SK2_LINES (4U + 14U + 7U * SK_H + 2U * SKIP_CTXS + 2U * SKIP_SITES + SK_RING)
 static int sk2_hist(const char *w, uint32_t *h, unsigned x, char *line, size_t n) {
     return h[x] ? snprintf(line, n, "%s %u %u\n", w, x, (unsigned)h[x]) : 0;
 }
@@ -154,11 +169,18 @@ static int sk2_line(unsigned x, char *line, size_t n) {
     x -= SK_H;
     if (x < SK_H) return sk2_hist("SKA", sk_asg, x, line, n);
     x -= SK_H;
+    if (x < SK_H) return sk2_hist("SKQ", sk_alate, x, line, n);
+    x -= SK_H;
+    if (x < SK_H) return sk2_hist("SKE", sk_pend, x, line, n);
+    x -= SK_H;
+    if (x < 2U * SKIP_CTXS) return snprintf(line, n, "SKP %u %u %u\n", x / SKIP_CTXS, x % SKIP_CTXS, (unsigned)sk_how[x / SKIP_CTXS][x % SKIP_CTXS]);
+    x -= 2U * SKIP_CTXS;
     if (x < 2U * SKIP_SITES) return snprintf(line, n, "SKS %u %u %u\n", x >> 1, x & 1U, (unsigned)sk_site[x >> 1][x & 1U]);
     x -= 2U * SKIP_SITES;
     if (x >= sk_n) return 0;
-    return snprintf(line, n, "SKR %u %u %d %d %d %d %u %d %d %d %u\n", sk_ring[x].leg, sk_ring[x].f5, (int)sk_ring[x].t_late, (int)sk_ring[x].go_send, (int)sk_ring[x].marg, (int)sk_ring[x].slot_dt, sk_ring[x].cause,
-                    (int)sk_ring[x].why.arm_gap, (int)sk_ring[x].why.asg_late, (int)sk_ring[x].why.asg_lead, sk_ring[x].why.site);
+    const skip_why *w = &sk_ring[x].why;
+    return snprintf(line, n, "SKR %u %u %d %d %d %d %u %d %d %d %u %d %d %u %u\n", sk_ring[x].leg, sk_ring[x].f5, (int)sk_ring[x].t_late, (int)sk_ring[x].go_send, (int)sk_ring[x].marg, (int)sk_ring[x].slot_dt, sk_ring[x].cause,
+                    (int)w->arm_gap, (int)w->asg_late, (int)w->asg_lead, w->site, (int)w->arm_late, (int)w->prev_end, w->arm_due, w->arm_ctx);
 }
 /* the x-th statistics line of the skip histogram (0 chars when its bucket is empty) */
 static int sk_line(unsigned x, char *line, size_t n) {
@@ -209,8 +231,9 @@ static int prf_line(unsigned i, char *line, size_t n) {
 void prof_step(void) {
     if (!prf_on) return;
     for (int budget = 24; budget > 0 && prf_i < PRF_END; budget--) {
-        char line[112]; /* (SKR: 11 numbers) */
+        char line[192]; /* (SKR: 15 numbers) */
         int m = prf_line(prf_i, line, sizeof line);
+        if (m >= (int)sizeof line) m = (int)sizeof line - 1; /* (snprintf's length is what it would have written) */
         if (m) {
             __disable_irq();
             bool room = hal_usb_space() > 256U;
