@@ -19,6 +19,7 @@ import warnings
 import numpy as np
 
 from kin.crank import CrankIK, pose_rotation
+from core.peak import parabola_vertex
 from core.profile import smoothstep
 
 from host.cal.calibrate import HOME
@@ -56,9 +57,14 @@ def predict(poses: np.ndarray, cam, local: np.ndarray) -> np.ndarray:
     return out
 
 
+class NoMinimum(ValueError):
+    """The scan of τ did not bracket a minimum: there is no τ to report."""
+
+
 def estimate(run, ik: CrankIK, cam, local: np.ndarray, span=(0.0, 0.1), skip: float = 1.0, trim=None) -> dict:
     """τ (s) and its 1σ from the markers' frames after `skip` s of the track; `local`: the markers (k × 3 mm); `trim`: the encoders'
-    zero error the host takes out of every read (crank rad, 6), so the track is the host's own (None: none)."""
+    zero error the host takes out of every read (crank rad, 6), so the track is the host's own (None: none). NoMinimum: the best τ
+    is at an edge of `span`, or the cost has no minimum there."""
     grid, poses = track(run, ik, trim)
     pred = predict(poses, cam, local)
     keep = [(t, px) for t, px in zip(run.frame_t, run.frame_px, strict=True) if px is not None and t > grid[0] + skip + span[1] and t < grid[-1]]
@@ -78,13 +84,21 @@ def estimate(run, ik: CrankIK, cam, local: np.ndarray, span=(0.0, 0.1), skip: fl
 
     taus = np.arange(span[0], span[1] + GRID / 2, GRID)
     c = np.array([cost(x) for x in taus])
-    i = int(np.clip(np.argmin(c), 1, len(taus) - 2))
+
+    def vertex(x: np.ndarray, y: np.ndarray) -> tuple[int, float]:
+        k = int(np.argmin(y))
+        v = parabola_vertex(y, k)
+        if v is None:
+            raise NoMinimum(f"no minimum of the fit at τ = {x[k]:g} s inside [{span[0]:g}, {span[1]:g}] s: check the clocks and the motion")
+        return k, v
+
+    i, _ = vertex(taus, c)
     fine = np.arange(taus[i - 1], taus[i + 1] + 1e-9, GRID / 8)
     cf = np.array([cost(x) for x in fine])
-    j = int(np.clip(np.argmin(cf), 1, len(fine) - 2))
+    j, v = vertex(fine, cf)
     a, b, d = cf[j - 1], cf[j], cf[j + 1]
     h = fine[1] - fine[0]
-    tau = fine[j] + h * 0.5 * (a - d) / (a - 2 * b + d)
+    tau = fine[j] + h * v
     curv = (a - 2 * b + d) / h**2  # d²cost/dτ²
     sigma2 = b / max(n_seen - m_seen * 2 - 1, 1)  # residual variance, px² (per coordinate seen, less the offsets taken out)
-    return {"tau": float(tau), "sd": float(np.sqrt(2 * sigma2 / curv)) if curv > 0 else float("nan"), "rms_px": float(np.sqrt(sigma2)), "frames": len(ts)}
+    return {"tau": float(tau), "sd": float(np.sqrt(2 * sigma2 / curv)), "rms_px": float(np.sqrt(sigma2)), "frames": len(ts)}

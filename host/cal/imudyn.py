@@ -40,6 +40,8 @@ import numpy as np
 from scipy.optimize import least_squares
 from scipy.spatial.transform import Rotation
 
+from core.peak import parabola_vertex
+
 G0 = 9.80665
 EZ = np.array([0.0, 0.0, 1.0])
 WIN = 0.04  # s: the smoothing window both sides carry (a 2nd-order fit over it passes ~10 Hz flat: past the plate's motion, under the reads' 50 Hz)
@@ -210,11 +212,8 @@ def _lag(fw: np.ndarray, seen, b0: np.ndarray, span: float) -> tuple[float, floa
         yc = y - y.mean()
         c[i] = float(xc @ yc / np.sqrt((xc @ xc) * (yc @ yc) + 1e-300))
     i = int(np.argmax(c))
-    tau0 = float(grid[i])
-    if 0 < i < len(c) - 1:
-        den = c[i - 1] - 2 * c[i] + c[i + 1]
-        tau0 += 0.5 * 1e-3 * (c[i - 1] - c[i + 1]) / den if den < 0 else 0.0
-    return tau0, float(c[i])
+    v = parabola_vertex(-c, i)  # None (the span's edge): only the MAP fit's start, which moves τ on
+    return float(grid[i]) + 1e-3 * (v or 0.0), float(c[i])
 
 
 def fit_gyro(ms: Motion | Sequence[Motion], t: np.ndarray, w: np.ndarray, A0: np.ndarray, span: float = 0.5) -> GyroFit:

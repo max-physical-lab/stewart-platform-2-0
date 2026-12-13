@@ -12,6 +12,8 @@ from __future__ import annotations
 
 import numpy as np
 
+from core.peak import parabola_vertex
+
 from .tap import RING_S, deviations
 
 PRE = 0.01  # s of the baseline kept before the onset
@@ -44,10 +46,9 @@ def profiled(data: list, trace: tuple, scale: float, shifts=SHIFTS) -> tuple[np.
     """(`residuals` at the best shift, that shift s): the shift is a nuisance, so it is solved out (a scan, then a parabola
     through the best three) and the drive's residual stays smooth in the drive."""
     cost = [float(np.sum(residuals(data, trace, s, scale) ** 2)) for s in shifts]
-    k = min(max(int(np.argmin(cost)), 1), len(shifts) - 2)
-    a, b, c = cost[k - 1], cost[k], cost[k + 1]
-    den = a - 2 * b + c
-    best = float(shifts[k] + (0.5 * (a - c) / den if den > 1e-12 else 0.0) * (shifts[1] - shifts[0]))
+    k = int(np.argmin(cost))
+    v = parabola_vertex(cost, k)  # None (the scan's edge): the edge itself, no extrapolation
+    best = float(shifts[k] + (v or 0.0) * (shifts[1] - shifts[0]))
     return residuals(data, trace, best, scale), best
 
 

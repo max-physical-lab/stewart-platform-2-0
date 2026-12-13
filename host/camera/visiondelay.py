@@ -25,6 +25,8 @@ from dataclasses import dataclass
 
 import numpy as np
 
+from core.peak import parabola_vertex
+
 LO, HI, STEP = -0.02, 0.15, 2e-4  # s: the grid (the arrival is never before its exposure: τ ≥ 0 in practice; the grid allows a little less)
 MIN_ROWS = 30  # rows (each with every leg's reading) for an estimate
 MIN_EXCITE = 0.05  # rad/s rms: the encoders' velocity must change this much over the rows (constant velocity: τ is not observable)
@@ -76,18 +78,15 @@ def estimate(t_recv, theta, read_at: Callable[[np.ndarray], tuple[np.ndarray, np
     R = R - R.mean(axis=1, keepdims=True)  # each leg's constant, at each τ
     sse = (R**2).sum(axis=(1, 2))
     k = int(np.argmin(sse))
-    if k == 0 or k == len(grid) - 1:
-        return Lag(
-            False, f"the best τ is at the edge of [{lo:g}, {hi:g}] s: widen the grid or check the clocks", n=n, grid_min=float(grid[k]), excitation=excitation
-        )
-    f0, f1, f2 = sse[k - 1], sse[k], sse[k + 1]
-    den = f0 - 2 * f1 + f2
-    if den <= 0:
-        return Lag(False, "the sum of squares has no minimum here", n=n, grid_min=float(grid[k]), excitation=excitation)
-    tau = float(grid[k] + 0.5 * step * (f0 - f2) / den)
-    curv = den / step**2  # d²SSE/dτ²
+    v = parabola_vertex(sse, k)
+    if v is None:
+        edge = k == 0 or k == len(grid) - 1
+        why = f"the best τ is at the edge of [{lo:g}, {hi:g}] s: widen the grid or check the clocks" if edge else "the sum of squares has no minimum here"
+        return Lag(False, why, n=n, grid_min=float(grid[k]), excitation=excitation)
+    tau = float(grid[k] + step * v)
+    curv = (sse[k - 1] - 2 * sse[k] + sse[k + 1]) / step**2  # d²SSE/dτ²
     dof = n * Q.shape[2] - Q.shape[2] - 1  # rows × legs, less each leg's constant and τ
     s2 = float(sse[k]) / max(dof, 1)
-    sd = math.sqrt(2 * s2 / curv) if curv > 0 else math.nan
+    sd = math.sqrt(2 * s2 / curv)
     rms = float(np.sqrt(sse[k] / (n * Q.shape[2])))
     return Lag(True, None, tau=tau, sd=sd, rms_rad=rms, excitation=excitation, n=n, grid_min=float(grid[k]))

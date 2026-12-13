@@ -158,7 +158,12 @@ def analyse_latency(ctx: Ctx) -> Outcome:
     local = local_of(cam)
     names = ["latency.npz"] + [f"latency_{k}.npz" for k in range(2, REPEATS + 1)]
     o = Outcome(runs=[f"runs/{n}" for n in names])
-    est = [latency.estimate(RunLog.load(ctx.need(n, RECIPE_LAT)), ik, cam, local, trim=ctx.zero) for n in names]
+    runs = [RunLog.load(ctx.need(n, RECIPE_LAT)) for n in names]
+    try:
+        est = [latency.estimate(r, ik, cam, local, trim=ctx.zero) for r in runs]
+    except latency.NoMinimum as e:  # a failed gate: no `latency` section is written
+        o.check("latency found inside the scan", "none", "a minimum", False, note=str(e))
+        return o
     taus = np.array([e["tau"] for e in est])
     tau, spread = float(taus.mean()), float(taus.std(ddof=1))
     use = float(taus.min() if spread > SPREAD_EARLY else tau)  # Balance wants the stamp early rather than late
