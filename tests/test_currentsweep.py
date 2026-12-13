@@ -8,7 +8,7 @@ import json
 import numpy as np
 import pytest
 
-from host.analysis import currentfrf, currentplot, currentsweep, geomrec
+from host.analysis import currentfrf, currentplot, currentsweep
 
 
 def _stats(err_z: float = 0.0, leg: float = 0.0, p2p_z: float = 0.0) -> dict:
@@ -48,7 +48,7 @@ def _swept(monkeypatch, tmp_path, results: dict) -> tuple[str, list[int]]:
         return {"ma": ma, "holds": {"home": stats} if stats else {}, "motions": [], "fault": fault, "dyn_fault": None, "tape": None}
 
     monkeypatch.setattr(currentsweep, "level", level)
-    ended = currentsweep._sweep(None, argparse.Namespace(name="x", hold=1.0), list(results), tmp_path, lambda row: None)
+    ended = currentsweep.sweep(None, argparse.Namespace(name="x", hold=1.0), list(results), tmp_path, lambda row: None)
     return ended, ran
 
 
@@ -79,6 +79,9 @@ class _Link:
             self.fails -= 1
             raise ConnectionError("link down")
 
+    def frame(self, fresh=False):
+        return {"host": {"power": {"state": "off"}}}  # (released: the restore has nothing to release first)
+
     def wait_for(self, *a):
         return True
 
@@ -92,7 +95,6 @@ class _Link:
 
 @pytest.fixture
 def released(monkeypatch):
-    monkeypatch.setattr(geomrec, "_state", lambda c: "off")
     monkeypatch.setattr(currentsweep, "current_of", lambda c: [3000] * 6)
     monkeypatch.setattr(currentsweep.time, "sleep", lambda s: None)
 
@@ -121,7 +123,7 @@ def test_a_run_whose_restore_fails_exits_non_zero_and_records_it(monkeypatch, tm
     monkeypatch.setattr(currentsweep, "pose_of", lambda name: [0.0] * 6)
     monkeypatch.setattr(currentsweep, "connect", lambda hub: None)
     monkeypatch.setattr(currentsweep, "current_of", lambda c: [3000] * 6)
-    monkeypatch.setattr(currentsweep, "_sweep", lambda *a: "done")
+    monkeypatch.setattr(currentsweep, "sweep", lambda *a: "done")
     monkeypatch.setattr(currentsweep, "restore", lambda *a: "link down")
     monkeypatch.setattr(currentsweep.signal, "signal", lambda *a: None)
     with pytest.raises(SystemExit, match="NOT ended"):

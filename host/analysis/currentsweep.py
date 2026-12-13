@@ -290,7 +290,7 @@ def level(c, ma: int, name: str, out, hold_s: float, log, moving: bool) -> dict:
     return res
 
 
-def _sweep(c, a: argparse.Namespace, levels: list[int], d: Path, log) -> str:
+def sweep(c, a: argparse.Namespace, levels: list[int], d: Path, log) -> str:
     """The levels, highest first, until one's holds sag -> how it ended."""
     base, moving = None, True
     with (d / "samples.jsonl").open("a") as out, (d / "levels.jsonl").open("a") as lv:
@@ -354,7 +354,7 @@ def run(a: argparse.Namespace) -> None:
 
     ended, left = "stopped: did not start", None
     try:
-        ended = _sweep(c, a, levels, d, log)
+        ended = sweep(c, a, levels, d, log)
     except BaseException as e:
         ended = f"stopped: {type(e).__name__}: {e}"
         raise

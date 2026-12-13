@@ -1,7 +1,6 @@
 """A trial drive current (host/calrun/calcurrent.py) is published and never written: it ends on `end` or on its page no longer leading, once
 the G474 is off (#821). And the written current a Stop voided goes back (`_roll_back_current`)."""
 
-import threading
 from dataclasses import replace
 from types import SimpleNamespace
 
@@ -10,6 +9,7 @@ import pytest
 from host.base.refused import Refused
 from host.calrun import calcurrent, calhandlers
 from host.link.calmodel import Calib
+from tests.livestub import session_stub
 
 FILE = (3000,) * 6
 
@@ -19,7 +19,7 @@ def _rig(state: str = "off"):
     st = SimpleNamespace(state=state)
     sent: list = []
     machine = SimpleNamespace(status=lambda: st, set_calib=sent.append)
-    session = SimpleNamespace(calib=calib, machine=machine, runner=SimpleNamespace(lock=threading.RLock()), log=SimpleNamespace(add=lambda *a, **k: None))
+    session = session_stub(calib=calib, machine=machine)
     live = SimpleNamespace(session=session, crank=None, current_trial=None, lease=SimpleNamespace(holder=1), stops=None)
     return live, st, sent
 
