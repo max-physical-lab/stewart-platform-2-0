@@ -77,12 +77,15 @@ main() {
   push_cap=${SP2_PUSH_CAP_S:-600}
   cut_text="perl -e $(q "$CUT")"  # the cut as text, for the other Mac's shell
   capped="$cut_text $push_cap"
+  # Where a send's time goes: seconds per step, one line once the job is launched (jobdesk keeps it in its ledger)
+  lap=$(clock_) steps=
   felix_hold  # (the other Mac down: it says so and fails; no job was started: SP2_RUN_STARTED below)
   heartbeat_start  # while the run is alive, felix's queue and locks are named every SP2_FELIX_HEARTBEAT_S (600) s on stderr
   trap 'heartbeat_stop; [ "$launched" = 1 ] || felix_cleanup' EXIT
   trap 'cancel_run 2' INT
   trap 'cancel_run 15' TERM
   trap on_hup HUP
+  step_ hold
 
   # felix main fast-forwarded from origin/main (clean, on main only; every commit is pushed there. It used to fetch oscar's main,
   # a person's checkout that never moves: felix main sat at the plan's base for a day and lane.sh's hand-over ran its old tools),
@@ -104,7 +107,9 @@ main() {
   fi
   # Run worktrees a killed run left behind: felix-gc.sh sweeps them, with its one rule (a worktree goes only when no process holds it and its
   # job is neither running nor has uncollected outputs; tools/felix-gc.sh job_busy). The inline sweep this replaced deleted uncollected outputs.
+  step_ main
   sh "$(dirname "$0")/felix-gc.sh" >/dev/null 2>&1 || :
+  step_ sweep
   # upload-pack serves a sha only when a ref reaches it, and a commit held only by a detached worktree HEAD is reached by none (issue #313):
   # a ref here holds it for the fetch, and goes as soon as the fetch is done
   hold=
@@ -114,19 +119,23 @@ main() {
     ssh_ "$target" "test -d $repo/.git" || { echo "felix-run: $target_name has no checkout at ~/$repo (jobdesk node add makes the machine, then: git push $target:$repo main)" >&2; exit 69; }
     within git push -q "$target:$repo" "$ref:refs/runs/$id/ref" || { echo "felix-run: could not push $short to $target_name" >&2; exit 69; } ;;
   esac
+  step_ push
   ssh_ "$target" "cd $repo && { git cat-file -e $ref 2>/dev/null && git update-ref refs/runs/$id/ref $ref \
     || $fetch; } \
     && git worktree add -q --detach $run $ref" || fetched=$?
   [ -z "$hold" ] || git update-ref -d "$hold" 2>/dev/null || :
   [ "$fetched" = 0 ] || { echo "felix-run: $short could not be fetched on $target_name (not on the other repo or origin?)" >&2; exit 69; }
+  step_ worktree
   # This checkout's origin/main goes too (#700): lint.sh diffs from it and a rule test reads it, a node has no remote to fetch it from
   # and felix's fetch above may have failed. Never forced: a run does not wind back the newer one another run brought (main only grows).
   if om=$(git rev-parse -q --verify refs/remotes/origin/main); then
     err=$(within git push -q "$target:$repo" "$om:refs/remotes/origin/main" 2>&1) \
       || echo "felix-run: origin/main not moved on $target_name: $(printf '%s\n' "$err" | grep -m1 -E 'rejected|fatal|error|no end after')" >&2
   fi
+  step_ main_push
 
   assets_
+  step_ products
   ins_sha=  # the digest of each shipped input, as shipped: a rerun ships the same bytes or refuses (rerun_main)
   if [ -n "$ins" ]; then
     . "$(dirname "$0")/plat.sh"
@@ -146,6 +155,7 @@ main() {
   }
   case $venv in /*) ;; *) echo "felix-run: no venv path from $target_name: got '$venv'" >&2; exit 1 ;; esac
   ssh_ "$target" "cd $run && sh tools/felix-venv.sh gc \$HOME/.cache/sp2-venv" >&2 || :  # the venvs no run has used for 2 days (#349)
+  step_ venv
   # node_modules the same way, keyed by package-lock.json (#367: a run linked felix main's, whatever three it held, and web_imports went red)
   ssh_ "$target" "cd $run && sh tools/felix-venv.sh link-node \$HOME/.cache/sp2-node" || {
     echo "felix-run: node_modules for this package-lock.json are not ready on $target_name (see the lines above)" >&2
@@ -153,6 +163,7 @@ main() {
   }
   ssh_ "$target" "cd $run && sh tools/felix-venv.sh gc \$HOME/.cache/sp2-node" >&2 || :
 
+  step_ node
   # the job runs in the keyed venv, with no sync of its own (the stamp says it matches this uv.lock)
   job="cd $(q "$run") && nice -n 10 env PATH=\$HOME/.local/bin:/opt/homebrew/bin:\$PATH UV_FROZEN=1 UV_NO_SYNC=1 UV_PROJECT_ENVIRONMENT=$(q "$venv") SP2_LOCAL=1 sh tools/lane.sh ${gb:+-m $gb} $n sh -c $(q "$cmd")"
   mkdir -p "$(dirname "$mirror")"
@@ -166,7 +177,15 @@ main() {
     exit 75
   }
   launched=1
+  step_ start
+  echo "felix-run: send steps (s):$steps" >&2
   finish "$@"
+}
+clock_() { perl -MTime::HiRes=time -e 'printf "%.2f", time'; }
+step_() {  # step_ <name>: the seconds since the last one, under that name
+  _now=$(clock_)
+  steps="$steps $1=$(awk -v a="$lap" -v b="$_now" 'BEGIN { printf "%.1f", b - a }')"
+  lap=$_now
 }
 # rjob <verb> [arg …]: tools/felix-job.sh on $target, sent over ssh on stdin (the client's copy runs, whatever commit the job is).
 rjob() {
