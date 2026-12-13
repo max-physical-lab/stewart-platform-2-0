@@ -44,3 +44,23 @@ def test_a_lost_link_offers_nothing():
         r = R.verdict(action, v, ctx)
         assert r.code == "link_down" and "link is down (link lost: silent 250 ms)" in r.message, action
     assert R.verdict("stop", v, ctx).ok and R.verdict("release", v, ctx).ok  # (a release is the machine's to refuse)
+
+
+def test_the_crank_rigs_view_carries_a_lost_link_too():
+    """3090c4329: the crank-level rig's power checks read `crank()`, which must carry `link` as `view()` does: with the link down enable and
+    clear answer link_down there, and `next` offers nothing."""
+    from types import SimpleNamespace
+    from typing import Any, cast
+
+    from host.base.rigdata import CRANK
+
+    st = SimpleNamespace(state="fault", drives=("on",) * 6, clearable=False)
+    machine = SimpleNamespace(status=lambda: st, qok=0x3F, hold_enable=None, motor_supply=lambda: "off", lost="link lost: silent 250 ms")
+    eng = SimpleNamespace(m=machine)  # (the crank rig's engine, not a served Session: `crank` reads its machine and its runner's failure)
+    eng.runner = SimpleNamespace(failed=None)
+    v = powerview.crank(cast(Any, eng), 0.0)
+    ctx = R.Ctx("real", CRANK)
+    assert R.next_steps(v, ctx) == []
+    for action in ("enable", "clear"):
+        r = R.verdict(action, v, ctx)
+        assert r.code == "link_down" and "link is down (link lost: silent 250 ms)" in r.message, action

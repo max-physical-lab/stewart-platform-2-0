@@ -111,3 +111,14 @@ def test_balance_takes_the_level_off_the_filters_input():
     for t in (0.0, 0.005):
         assert np.allclose(mode.pose(t, host), base)
     assert np.allclose(seen, 0.0)
+
+
+def test_a_frame_ahead_of_the_filter_takes_the_level_off_its_input_too():
+    """`frame` predicts up to a frame's stamp with the host's setpoint (modes.py): at a level home that is no ball acceleration, as in `pose` (#784)."""
+    level = np.array([0.0, 0.0, 0.0, 0.4, -1.6, 0.0])
+    base = home_pose() + level
+    mode = Balance(lambda t, est: np.zeros(6), 0.55, 33.5, camera=None, base=base, level=level, log=False)  # pyright: ignore[reportArgumentType] — no frame here
+    seen: list = []
+    mode.est.predict = lambda t, u: seen.append(np.asarray(u, float))  # pyright: ignore[reportAttributeAccessIssue] — a spy on predict
+    mode.frame(SimpleNamespace(t=mode.est.t + 0.01, px=None), SimpleNamespace(setpoint=base.copy()))
+    assert len(seen) == 1 and np.allclose(seen, 0.0)

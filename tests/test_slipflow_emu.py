@@ -64,6 +64,25 @@ def test_reads_that_fit_have_nothing_to_correct(tmp_path, monkeypatch):
         s.close()
 
 
+def test_an_imu_calibration_older_than_the_zeros_corrects_nothing(tmp_path, monkeypatch):
+    """#789: a slip fitted through an IMU calibration the zeros have moved on from would write zeros that calibration disagrees with."""
+    from pathlib import Path
+    from types import SimpleNamespace
+
+    from host.cal import calhist
+    from host.calrun import calreads
+
+    s, _ = slipped(tmp_path, monkeypatch, (2,), [20.0])
+    try:
+        real = calreads.store(s)
+        past = [calhist.Entry(1, "", "a", "", ("imu",), "", Path("."), None, ""), calhist.Entry(2, "", "b", "", ("zero",), "", Path("."), None, "vision")]
+        monkeypatch.setattr(calreads, "store", lambda _s: SimpleNamespace(read=real.read, history=lambda: past))
+        with pytest.raises(ValueError, match="older than the zeros"):
+            slipflow.truth(s, list(range(6)))
+    finally:
+        s.close()
+
+
 def test_two_legs_are_named_in_the_refusal_not_written(tmp_path, monkeypatch):
     s, _ = slipped(tmp_path, monkeypatch, (1, 4), [-25.0, 15.0])
     try:
