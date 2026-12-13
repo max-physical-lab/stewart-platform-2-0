@@ -235,27 +235,28 @@ def change(ik, q: np.ndarray, leg: int, d: int, axes: Axes) -> np.ndarray:
     return vertical(ik, b, axes) - vertical(ik, a, axes)
 
 
-def plan(ik, q: np.ndarray, legs: list[int], cands: list[tuple[int, ...]], axes: Axes) -> list[tuple[int, int]]:
+def plan(ik, q: np.ndarray, legs: list[int], cands: list[tuple[int, ...]], axes: Axes, left: list[int] | None = None) -> list[tuple[int, int]]:
     """The zero.apply imu probe planner, the owner of probes that tell apart whole-turn choices (host/calrun/slipsolve.py `plan_probe` is the other,
     for slip hypotheses: continuous offsets, a six-leg random relative move; they share the FK/vertical in host/cal/imucal.py, #536).
-    The probes: for each doubted leg the direction (±1) whose path closes for every choice and whose predicted changes are furthest
-    apart (the closest two choices' distance); a leg with no such direction is left out. Refused when none is left."""
+    The probes, the most telling first: for each doubted leg (of `left`, default all) the direction (±1) whose path closes for every choice and
+    whose predicted changes are furthest apart (the closest two choices' distance); a leg with no such direction is left out. Refused when
+    none is left."""
     out = []
-    for leg in legs:
+    for leg in legs if left is None else left:
         best = None
         for d in (-1, 1):
             try:
                 dv = [change(ik, turned(q, legs, ks), leg, d, axes) for ks in cands]
             except ValueError:
                 continue
-            sep = min(float(np.linalg.norm(dv[i] - dv[j])) for i in range(len(dv)) for j in range(i))
+            sep = min((float(np.linalg.norm(dv[i] - dv[j])) for i in range(len(dv)) for j in range(i)), default=math.inf)
             if best is None or sep > best[0]:
                 best = (sep, d)
         if best is not None:
-            out.append((leg, best[1]))
+            out.append((best[0], leg, best[1]))
     if not out:
-        raise Refused(f"zero.apply imu: no probe of legs {legs} closes for every whole-turn choice")
-    return out
+        raise Refused(f"zero.apply imu: no probe of legs {legs if left is None else left} closes for every whole-turn choice")
+    return [(leg, d) for _, leg, d in sorted(out, key=lambda o: -o[0])]
 
 
 def _misfit(dv: np.ndarray, f: np.ndarray) -> float:
@@ -265,21 +266,52 @@ def _misfit(dv: np.ndarray, f: np.ndarray) -> float:
     return float(np.sum((f - k * dv) ** 2))
 
 
-def choose_probed(ik, q, legs, cands, probes, axes, df: list[np.ndarray]) -> tuple[np.ndarray, list[tuple[float, tuple[int, ...]]]]:
-    """The calibrated angles with the whole turns of `legs` whose predicted changes fit the measured ones `df` (one per probe), and every
-    choice's combined error (deg, sorted). Refused when none fits within D_OK_DEG or two are closer than D_APART_DEG."""
-    table = []
-    for ks in cands:
-        qq = turned(q, legs, ks)
-        e2 = sum(_misfit(change(ik, qq, leg, d, axes), f) for (leg, d), f in zip(probes, df, strict=True))
-        table.append((math.degrees(math.sqrt(e2)), ks))
-    table.sort()
-    best, nxt = table[0][0], table[1][0] if len(table) > 1 else math.inf
-    if not (best <= D_OK_DEG and nxt >= D_APART_DEG):
-        raise Refused(
-            f"zero.apply imu: the probes fit no whole turns alone (best {best:.3f}°, next {nxt:.3f}°; want ≤ {D_OK_DEG}° and ≥ {D_APART_DEG}°): {table[:4]}"
-        )
-    return turned(q, legs, table[0][1]), table
+class Sift:
+    """The probes' verdict, one probe at a time (`next`, `add`, `choose`). A choice's misfit sums over the probes and only grows, so one at
+    D_APART_DEG or more is out for good: the later probes need not close for it. REAL 12-13: with all 48 choices only one leg of four closed
+    and told the truth from the next by 0.05°; its probe ruled out 46, and for the two left every leg closed (0.4-0.6° apart)."""
+
+    def __init__(self, ik, q: np.ndarray, legs: list[int], cands: list[tuple[int, ...]], axes: Axes):
+        self.ik, self.q, self.legs, self.axes = ik, q, legs, axes
+        self.e2: dict[tuple[int, ...], float] = dict.fromkeys(cands, 0.0)  # each choice's squared misfit over the probes
+        self.probes: list[tuple[int, int]] = []
+        self.df: list[np.ndarray] = []  # gravity's measured change, per probe
+
+    def _in(self, ks) -> bool:
+        return math.degrees(math.sqrt(self.e2[ks])) < D_APART_DEG
+
+    def next(self) -> tuple[int, int] | None:
+        """The most telling probe (`plan`, choices still in) of the legs not probed yet; None: none is left to make. Refused: not even a first."""
+        live = [ks for ks in self.e2 if self._in(ks)]
+        left = [leg for leg in self.legs if leg not in {g for g, _ in self.probes}]
+        if not live or not left:
+            return None
+        try:
+            return plan(self.ik, self.q, self.legs, live, self.axes, left)[0]
+        except Refused:
+            if not self.probes:
+                raise
+            return None
+
+    def add(self, probe: tuple[int, int], f: np.ndarray) -> None:
+        for ks in self.e2:
+            try:
+                self.e2[ks] += _misfit(change(self.ik, turned(self.q, self.legs, ks), *probe, self.axes), f)
+            except ValueError:  # (a choice already out need not close: its misfit stands. One still in closes: `plan`)
+                if self._in(ks):
+                    raise
+        self.probes.append(probe)
+        self.df.append(f)
+
+    def choose(self) -> list[tuple[float, tuple[int, ...]]]:
+        """Every choice's combined error (deg, sorted), the first the fit. Refused: none within D_OK_DEG, or two closer than D_APART_DEG."""
+        table = sorted((math.degrees(math.sqrt(e2)), ks) for ks, e2 in self.e2.items())
+        best, nxt = table[0][0], table[1][0] if len(table) > 1 else math.inf
+        if not (best <= D_OK_DEG and nxt >= D_APART_DEG):
+            raise Refused(
+                f"zero.apply imu: the probes fit no whole turns alone (best {best:.3f}°, next {nxt:.3f}°; want ≤ {D_OK_DEG}° and ≥ {D_APART_DEG}°): {table[:4]}"
+            )
+        return table
 
 
 class Nudge(Hold):
@@ -399,10 +431,11 @@ def _step(s, leg: int, deg: float, voided: Callable[[], bool]) -> None:
     step(s, dq, voided)
 
 
-def probe(s, probes: list[tuple[int, int]], voided: Callable[[], bool], cal: imucal.Cal | None = None) -> list[np.ndarray]:
-    """The drives on (the continuity's hold lifted for it), the trim frozen (the cranks move by the steps alone), each probe: the take-up,
-    gravity, the step, gravity, back to where the leg stood; the change of gravity per probe. The drives stopped after, whatever happened."""
-    df = []
+def probe(s, sift: Sift, voided: Callable[[], bool], cal: imucal.Cal | None = None) -> None:
+    """The drives on (the continuity's hold lifted for it), the trim frozen (the cranks move by the steps alone), each probe `sift` asks for: the
+    take-up, gravity, the step, gravity, back to where the leg stood; the change of gravity goes to `sift`. The drives stopped after, whatever
+    happened."""
+    ask = sift.next()  # (before the drives: with no probe that closes, nothing moves)
     with held_lifted(s):
         probe_enable(s)
         try:
@@ -410,17 +443,18 @@ def probe(s, probes: list[tuple[int, int]], voided: Callable[[], bool], cal: imu
                 raise Refused("zero.apply imu: the drives did not come on for the probe")
             with s.runner.lock:
                 s.host.trim_frozen = True
-            for leg, d in probes:
+            while ask is not None:
+                leg, d = ask
                 _step(s, leg, d * TAKEUP_DEG, voided)
                 fa = gravity(s.machine, cal)
                 _step(s, leg, d * PROBE_DEG, voided)
                 fb = gravity(s.machine, cal)
                 _step(s, leg, -d * (TAKEUP_DEG + PROBE_DEG), voided)
-                df.append(fb - fa)
+                sift.add(ask, fb - fa)
+                ask = sift.next()
         finally:
             s.drive_power("stop")
             s.wait("stopped", 10.0)
-    return df
 
 
 def truth(s, legs: list[int], voided: Callable[[], bool] = lambda: False, writes: bool = True) -> np.ndarray:
@@ -442,22 +476,22 @@ def truth(s, legs: list[int], voided: Callable[[], bool] = lambda: False, writes
     if table[0][0] <= OK_DEG and len(cands) == 1:
         out = turned(q, legs, table[0][1])
     elif table[0][0] <= OK_DEG:
-        probes = plan(ik, q, legs, cands, axes)
-        df = probe(s, probes, voided, axes)
+        sift = Sift(ik, q, legs, cands, axes)
+        probe(s, sift, voided, axes)
         if s.log is not None:  # (what the probes measured, refused or not: REAL's misfit is model error to be explained, #340)
             s.log.add(
                 "imu_probes",
                 q=q.tolist(),
                 legs=[int(g) for g in legs],
-                probes=[[int(g), int(d)] for g, d in probes],
-                df=[d.tolist() for d in df],
+                probes=[[int(g), int(d)] for g, d in sift.probes],
+                df=[d.tolist() for d in sift.df],
                 cands=[[int(k) for k in ks] for ks in cands],
                 imu_rev=axes.rev,
                 at=time.time(),
             )
-        _, ptable = choose_probed(ik, q, legs, cands, probes, axes, df)
+        ptable = sift.choose()
         out = turned(np.asarray(s.machine.status().q, float) + s.calib.zero_error, legs, ptable[0][1])
-        table, how = ptable, f"probes {probes}"
+        table, how = ptable, f"probes {sift.probes}"
     else:
         hint = "" if axes.rev is not None else " (no stored IMU calibration, #418: `host.analysis.imuana --report <report.json> --save`)"
         raise Refused(f"zero.apply imu: no whole turns fit (best {table[0][0]:.2f}°; want ≤ {OK_DEG}°){hint}: {table[:4]}")
