@@ -3,8 +3,9 @@
 from types import SimpleNamespace
 
 import numpy as np
+import pytest
 
-from control.ballgate import AIR_MM, GAP_S, HOLD_S, MOVED_PX, SUNK_MM, V_MAX, BallGate, BallSize
+from control.ballgate import AIR_MM, GAP_S, HOLD_S, MOVED_PX, NUDGE_MM, NUDGE_S, STILL_S, SUNK_MM, V_MAX, BallGate, BallSize, Nudge
 from host.session.modes import Balance
 from hw.ball import BALLS
 from hw.camera import Camera, Frame
@@ -112,3 +113,32 @@ def test_a_balance_set_for_tennis_follows_a_rolling_ping_pong_ball(rig_json):
         p = x + np.array([20.0 + 0.8 * i, -10.0, cam.plate_top + r])  # 100 mm/s
         bal.frame(Frame(i * DT, i * DT, cam.project(p, R), np.zeros(2), d_px=cam.diameter(p, R, r)), host)
     assert bal.est.x is not None and np.hypot(*(bal.est.x[:, 0] - [100.0, -10.0])) < 2.0
+
+
+def test_the_plate_goes_out_and_back_once_for_a_still_outline():
+    nudge, thing = Nudge(), (600.0, 400.0, 20.0)
+    assert nudge(0.0, None) == 0.0
+    xs = [nudge(1.0 + i * DT, thing) for i in range(int(3 * NUDGE_S / DT))]
+    assert max(xs) == pytest.approx(NUDGE_MM, rel=1e-3) and max(np.abs(np.diff(xs))) < 0.3  # no jump
+    assert xs[-1] == 0.0 and all(x == 0.0 for x in xs[int(NUDGE_S / DT) + 1 :])  # the same outline is not tried again
+
+
+@pytest.mark.parametrize("on_plate", [True, False], ids=["a ball at rest", "a thing of the room"])
+def test_a_still_ping_pong_ball_under_a_tennis_balance_shows_itself_and_a_thing_of_the_room_does_not(rig_json, on_plate):
+    cam, tennis, r = Camera(rig_json), BALLS["tennis"], BALLS["pingpong"].radius_mm
+    R, home = np.eye(3), np.array([0.0, 0, 30, 0, 0, 0])
+    bal = Balance(lambda t, est: np.zeros(6), tennis.k, tennis.radius_mm, cam, base=home)
+    host = SimpleNamespace(setpoint=home.copy())
+    host.belief = lambda t: (R, cam.center + host.setpoint[:3])
+    there = cam.center + home[:3] + np.array([40.0, -10.0, cam.plate_top + r])
+    moved = 0.0
+    for i in range(int((STILL_S + 2 * NUDGE_S) / DT)):
+        host.setpoint = bal.pose(i * DT, host)
+        moved = max(moved, host.setpoint[0])
+        p = there + host.setpoint[:3] - home[:3] if on_plate else there
+        bal.frame(Frame(i * DT, i * DT, cam.project(p, R), np.zeros(2), d_px=cam.diameter(p, R, r)), host)
+    assert moved == pytest.approx(NUDGE_MM, rel=1e-3)
+    if on_plate:
+        assert bal.est.x is not None and np.hypot(*(bal.est.x[:, 0] - [40.0, -10.0])) < 2.0
+    else:
+        assert bal.est.x is None

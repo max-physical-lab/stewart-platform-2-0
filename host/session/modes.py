@@ -15,7 +15,8 @@ frame has seen for LOST s is forgotten (taken away, fallen off, hidden):
 the estimate starts over at the next sighting, the policy has none until
 then (control/balancer.py: it levels the plate). A sighting that is not the
 ball on the plate (in the air, not where it can have got to: control/ballgate.py)
-is kept (the camera saw it) but not read onto the plate.
+is kept (the camera saw it) but not read onto the plate. A still outline that may
+be a ball of another size gets the plate moved under it once (ballgate.Nudge).
 """
 
 from __future__ import annotations
@@ -27,7 +28,7 @@ import numpy as np
 
 from hw.camera import Camera
 from host.base.policyhooks import Goals, Sees
-from control.ballgate import BallGate, BallSize
+from control.ballgate import BallGate, BallSize, Nudge
 from control.estimator import BallKF, KFSpec, ball_accel
 from host.session.modectx import KF
 
@@ -62,7 +63,7 @@ class Balance:
         self.level = np.zeros(6) if level is None else np.asarray(level, float)
         self.kf = kf
         self.est = BallKF(k, kf)
-        self.gate, self.size = BallGate(), BallSize(radius_mm)
+        self.gate, self.size, self.nudge = BallGate(), BallSize(radius_mm), Nudge()
         self.expected = np.zeros(6)  # pose the host expects (lagged setpoint)
         self.last = None
         self.frames = []  # every frame that reached the host, with its reading (if log)
@@ -91,7 +92,10 @@ class Balance:
         pol = self.policy
         if isinstance(pol, Sees):
             pol.see(host.reads(t, self.base))
-        return self.base + np.asarray(self.policy(t, self.est.state()), float)  # a translation: tilts add as they are
+        pose = self.base + np.asarray(self.policy(t, self.est.state()), float)  # a translation: tilts add as they are
+        tracked = self.ball is not None and t - self.ball[0] <= LOST
+        pose[0] += self.nudge(t, None if tracked else self.size.still(t))  # a ball at rest shows itself (control/ballgate.py)
+        return pose
 
     def _advance(self, t: float) -> None:
         """The filter to the tick's time t. A frame polled inside a tick can have been exposed after the tick took
