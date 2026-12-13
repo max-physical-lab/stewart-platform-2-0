@@ -33,6 +33,7 @@ from core import durable, paths
 from hwc.ops.jsonlog import configure, event  # (hwc, not host: vision sits below host in the layers, pyproject [tool.importlinter])
 
 from . import camowner, uvc
+from .avsource import FORMATS, AvSource
 from .camd_video import Video
 from .source import CameraError, Grab, Source, UsbSource
 from .tap import TapSource
@@ -52,6 +53,7 @@ WAIT_MAX = 2.0  # s: the longest a /detections call waits for a detection it ask
 WATCH_S = 3.0  # s: a consumer's ask keeps detection at MAX_FPS this long
 SNAP_WAIT_S = 1.0  # s: snap() waits this long for the frame it asked the grab thread to decode (that second decodes every frame)
 PROFILES = {"board": dict(fps=30.0), "ball": dict(fps=120.0)}  # the camera's rate per profile (main: --cam-fps, --ball-fps)
+CV2, AV = "cv2", "av:"  # --capture: OpenCV (camd's capture), or AVFoundation asked for a pixel format (vision/avsource.py)
 EXIT_DEAD = 3  # the exit when the camera died (launchd KeepAlive restarts it)
 CAMERA_RETRY_S = 5.0  # s between tries while no camera is there: a waiting state, not an exit (#527)
 _LOG = logging.getLogger("vision.camd")
@@ -90,11 +92,11 @@ def stderr_quiet():
         os.close(saved)
 
 
-def open_camera_quiet(exposure_ms: float | None, fps: float = 30.0) -> UsbSource:
+def open_camera_quiet(exposure_ms: float | None, fps: float = 30.0, capture: str = CV2) -> Source:
     """open_camera with OpenCV's per-try stderr lines silenced: a camera that is not there is retried every CAMERA_RETRY_S, and the
     reasons are said once, by wait_for_camera (the CameraError text)."""
     with stderr_quiet():
-        return open_camera(exposure_ms, fps)
+        return open_camera(exposure_ms, fps, capture)
 
 
 def wait_for_camera(make: Callable[[], Camd], retry_s: float = CAMERA_RETRY_S) -> Camd:
@@ -119,13 +121,15 @@ def _found(make: Callable[[], Camd], began: float | None) -> Camd:
     return camd
 
 
-def open_camera(exposure_ms: float | None, fps: float = 30.0) -> UsbSource:
+def open_camera(exposure_ms: float | None, fps: float = 30.0, capture: str = CV2) -> Source:
     """The first camera that gives 1280 × 960 MJPG (the DECXIN; felix's own FaceTime camera does not), asked for `fps`. Frames are
     decoded only when wanted (Camd._want): decoding every grabbed frame cost 1.3 cores at 120 fps on felix (2026-11-28), and the USB
-    hub is shared with the G474."""
+    hub is shared with the G474. `capture`: `cv2` (OpenCV, the default) or `av:<format>` (vision/avsource.py, #550's experiment)."""
     errs = []
     for i in range(4):
         try:
+            if capture != CV2:
+                return AvSource(i, fps=fps, pixel_format=capture.removeprefix(AV))
             return UsbSource(i, fps=fps, exposure_ms=exposure_ms)
         except CameraError as e:
             errs.append(f"{i}: {e}")
@@ -466,11 +470,24 @@ def main() -> None:
     ap.add_argument("--max-fps", type=float, default=MAX_FPS, help="frames detected per second (the rest are dropped)")
     ap.add_argument("--cam-fps", type=float, default=PROFILES["board"]["fps"], help="the board profile's camera rate")
     ap.add_argument("--ball-fps", type=float, default=PROFILES["ball"]["fps"], help="the ball profile's camera rate")
+    ap.add_argument(
+        "--capture",
+        default=CV2,
+        help="cv2 | av:<format> (" + ", ".join(FORMATS) + "): how frames are captured (#550's experiment: vision/avprobe.py measures them)",
+    )
     a = ap.parse_args()
+    if a.capture != CV2 and not (a.capture.startswith(AV) and a.capture.removeprefix(AV) in FORMATS):
+        ap.error(f"--capture: {CV2} or {AV}<one of {', '.join(FORMATS)}>")
     configure()  # the log lines are JSON on stderr (launchd's .err.log, camd.command's camd.err.log): a fatal line says why it died
     cv2.setNumThreads(1)  # no bursts across felix's cores next to the host
     rates = {"board": a.cam_fps, "ball": a.ball_fps}
-    camd = wait_for_camera(lambda: Camd(lambda p: uvc.open_source(open_camera_quiet, a.exposure_ms, a.gain, rates[p]), plate_target(a.square), a.max_fps))
+    camd = wait_for_camera(
+        lambda: Camd(
+            lambda p: uvc.open_source(functools.partial(open_camera_quiet, capture=a.capture), a.exposure_ms, a.gain, rates[p]),
+            plate_target(a.square),
+            a.max_fps,
+        )
+    )
     print(f"camd: {camd.src.info['size']} {camd.src.info['fourcc']} {camd.src.info['fps']:g} fps; http://{a.bind}:{a.port}/status", flush=True)
 
     def watch() -> None:  # the process ends when the camera died: launchd restarts it
