@@ -143,13 +143,15 @@ def run(
     policy=None,
     servo: dict | None = None,
     j0: float | None = None,
+    truth: Ball | None = None,
 ) -> tuple[dict, dict]:
     """One trial: (metrics, log). `policy`: (nominal ball, plant, control) -> the host's Balance policy
     (host/session/modes.py Policy); None: the Balancer of `control`. `servo`, `j0`: a refit
-    machine's drive (ident/sim.py World's), the host's filter lag fitted on it."""
+    machine's drive (ident/sim.py World's), the host's filter lag fitted on it. `truth`: the ball physically there when the host does not know it
+    (hw/ballsample.py): the host plans with `ball`, the plant has `truth` (no `perturb` of the ball then)."""
     pt = perturb or Perturb()  # the truth off the nominal the host plans with (evals/perturb.py)
     nominal = BALLS[ball]
-    truth = truth_ball(nominal, pt)
+    truth = truth_ball(nominal, pt) if truth is None else truth
     p = Plant(truth, servo=servo, **plant_kwargs(pt))
     draw_magnets(p, pt, seed)
     if j0 is not None:
