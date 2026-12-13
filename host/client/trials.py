@@ -36,7 +36,7 @@ def attach_recording(c: Client, out: dict, rec: str | None, timeout: float) -> d
         return None
     try:
         got = c.wait_recorded(rec, max(timeout, 60.0))
-    except TimeoutError as e:
+    except (TimeoutError, Refused) as e:
         out.update(recorded=None, recorded_why=str(e))
         return None
     out["recorded"] = got

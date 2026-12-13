@@ -408,6 +408,7 @@ def save_soon(live, rec: ServedRecording, ended: str) -> None:
         live._out(
             {
                 "type": "error",
+                "record": rec.name,  # (the recording this ends: host/client waits for it, #890)
                 "message": f"record {rec.name}: fewer than two ticks at distinct host times were recorded (the machine's loop was not running): nothing written",
             }
         )
@@ -433,7 +434,7 @@ def save_soon(live, rec: ServedRecording, ended: str) -> None:
         saver.start()
     except Exception as e:  # noqa: BLE001 told on the page with the record's name
         live.recs.saving.discard(rec.name)
-        live._out({"type": "error", "message": f"record {rec.name}: {type(e).__name__}: {e}"})
+        live._out({"type": "error", "record": rec.name, "message": f"record {rec.name}: {type(e).__name__}: {e}"})
 
 
 def join_saves(live) -> None:
@@ -471,4 +472,4 @@ def _save(live, name: str, ended: str, args: tuple) -> None:
         live._out({"type": "recorded", **res, "ended": ended})
     except Exception as e:  # noqa: BLE001 told on the page with the record's name
         live.recs.saving.discard(name)
-        live._out({"type": "error", "message": f"record {name}: {type(e).__name__}: {e}"})
+        live._out({"type": "error", "record": name, "message": f"record {name}: {type(e).__name__}: {e}"})

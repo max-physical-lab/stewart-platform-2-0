@@ -13,7 +13,9 @@ import numpy as np
 import pytest
 
 from core import paths
+from host.base.refused import Refused
 from host.cal.calhist import LockBusy, flock
+from host.client.api import Client
 from host.served import realrecord
 from host.served.livestate import RecordingState
 
@@ -69,6 +71,14 @@ def _wait_for_output(live: _Live, timeout: float = 120.0) -> None:
         time.sleep(0.05)
 
 
+def _heard(live) -> Client:
+    """A client that has heard what the hub said to its page (no socket)."""
+    c = Client.offline()
+    for m in live.out:
+        c.hear(m)
+    return c
+
+
 @pytest.mark.parametrize("ticks", [[], [0.5], [0.5, 0.5]], ids=["no-tick", "one-tick", "two-ticks-at-one-time"])
 def test_a_recording_with_no_sample_period_is_refused_and_nothing_is_written(tmp_path, monkeypatch, ticks):
     monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path))
@@ -79,6 +89,8 @@ def test_a_recording_with_no_sample_period_is_refused_and_nothing_is_written(tmp
     assert [m["type"] for m in live.out] == ["error"], live.out
     assert "fewer than two ticks" in live.out[0]["message"] and "nothing written" in live.out[0]["message"], live.out
     assert not live.recs.saving
+    with pytest.raises(Refused, match="fewer than two ticks"):  # (the client's wait ends with the hub's words at once, #890)
+        _heard(live).wait_recorded("short554", 1.0)
     assert not any(tmp_path.rglob("*.gz")) and not any(tmp_path.rglob("*.json")), "a tape or a document was written"
 
 
@@ -93,6 +105,7 @@ def test_a_recording_with_two_ticks_at_distinct_times_is_saved(tmp_path, monkeyp
     assert worker.calls == ["make", "retire, lock held"]  # the child is gone before the next export may start
     assert worker.meta["rig"] == "platform"  # the hub's rig goes into the tape, not an environment variable read in the child (#861)
     assert live.out == [{"type": "recorded", "name": "short554", "path": "made.json", "samples": 2, "ended": "stopped"}], live.out
+    assert _heard(live).wait_recorded("short554", 1.0)["path"] == "made.json"
     assert not live.recs.saving
 
 

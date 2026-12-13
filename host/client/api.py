@@ -33,7 +33,7 @@ from host.base import tracking  # the one score of a motion (host/base/tracking.
 from host.link import reads  # the firmware's age past which a read is not where the leg is
 from host.base.refused import Refused  # the one refusal (host/base/refused.py)
 from .digest import RestHold
-from .reasons import short_why, stale_reads
+from .reasons import short_why, stale_reads, written
 
 RENEW = 1.0  # s between claims that keep the lease, when the hello does not say (hello.leaseRenewS)
 TRACE = 4000  # frames kept for scoring (~2 min at the hub's ~30 a second: a motion is certified to take less)
@@ -162,16 +162,10 @@ class Client:
             elif kind == "frame":
                 self._frame, self._seq = m, self._seq + 1
                 self._kept(m)
-            elif kind == "refused":
-                self._refused.append(m)
-            elif kind == "recorded":
-                self.recorded.append(m)
-            elif kind == "trial":  # a timed trial's end: its verdict and checks
-                self.trials.append(m)
-            elif kind == "planned":
-                self.planned.append(m)
-            elif kind == "preview":
-                self.previews.append(m)
+            elif kind in ("refused", "trial", "planned", "preview"):  # (kept in order: a refusal, a timed trial's verdict, a plan)
+                {"refused": self._refused, "trial": self.trials, "planned": self.planned, "preview": self.previews}[kind].append(m)
+            elif kind == "recorded" or (kind == "error" and "record" in m):  # (a recording written, or why one was not)
+                self.recorded.append({"name": m.get("record"), **m})
             elif kind == "readiness":
                 self.ready_doc = m
             elif "ok" in m and isinstance(m.get("id"), str) and m["id"].startswith("cli-"):
@@ -468,10 +462,10 @@ class Client:
         self.command({"type": "script", "name": script, "record": name, **params}, self._script_up, timeout, stir=True)
 
     def wait_recorded(self, name: str, timeout: float = 60.0) -> dict:
-        """The server's word that recording `name` is written ({name, path, samples, ended}); TimeoutError after `timeout` s."""
+        """The server's word that recording `name` is written ({name, path, samples, ended}); Refused with its words if not, TimeoutError after `timeout` s."""
         if not self.wait_until(lambda: any(m["name"] == name for m in self.recorded), timeout, "the recording"):
             raise TimeoutError(f"recording {name} not written within {timeout:g} s")
-        return next(m for m in self.recorded if m["name"] == name)
+        return written(next(m for m in self.recorded if m["name"] == name))
 
     def close(self) -> None:
         if self._loop.is_closed():  # closed already

@@ -1,5 +1,7 @@
 """Why a motion ended short, said from what the frames and its score show (host/client/api.py arrival): the late reads, the late tick."""
 
+from host.base.refused import Refused
+
 
 def behind(h: dict, since: list) -> str | None:
     """The host block's own word on a tick that ran late *during the motion* (`tick`: host/served/realrun.py jitter, counted since the hub started, so
@@ -53,3 +55,10 @@ def short_why(h: dict, score: dict, ticks: list, t_cmd: float, mm: float, deg: f
         or behind(h, [x for x in ticks if x[0] <= t_cmd][-1:] or ticks[:1])
         or f"no fault, loss, cancel or limit in the frames: the plate stopped {mm:.2f} mm, {deg:.2f} deg from the target"
     )
+
+
+def written(said: dict) -> dict:
+    """The hub's word on a recording: its `recorded` message, or Refused with why it was not written (host/served/realrecord.py, #890)."""
+    if said.get("type") == "error":
+        raise Refused(said["message"], re="record")
+    return said
