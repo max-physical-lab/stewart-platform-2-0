@@ -28,7 +28,7 @@ from host import jsonlog
 import aiohttp
 
 from core import paths
-from host.session.policy import CERTIFY_S
+from host.session import holding, policy
 from host.base import tracking  # the one score of a motion (host/base/tracking.py)
 from host.link import reads  # the firmware's age past which a read is not where the leg is
 from host.base.refused import Refused  # the one refusal (host/base/refused.py)
@@ -41,7 +41,7 @@ KEEPALIVE = 1.0  # s between this client's unsolicited pongs: the hub counts any
 # chunk resets its ping timer and cancels the pending pong deadline), and ignores a pong (no reply). The hub pings after 10 s of silence
 # (hwc.serve.app.HEARTBEAT), so 1 s is a tenth of that: a live client is never pinged, and a relayed link's late pong never closes it
 START = (
-    2 * CERTIFY_S + 15.0
+    2 * policy.CERTIFY_S + 15.0
 )  # s a script's start may go without a word from the server (its certifications' progress stirs the wait: the server refuses a start whose worker is silent CERTIFY_S)
 SETTLE = 0.7  # s a command waits for a refusal when nothing else says it went (a power action's REPLY_TIMEOUT is 0.5)
 EXPECT = {"enable": "on", "stop": "stopped"}  # the machine state a power action ends in (host/link/wire.py STATES)
@@ -70,7 +70,7 @@ class Client:
         self._thread = threading.Thread(target=self._loop.run_forever, name="hwc-client", daemon=True)
         self._thread.start()
         try:
-            self._call(self._connect(url.rstrip("/") + "/ws?role=agent"), timeout)
+            self._call(self._connect(holding.ws_url(url)), timeout)
             if not self.wait_until(lambda: self.hello_msg is not None, timeout, "the server's hello"):
                 raise TimeoutError(f"no hello from {url} within {timeout:g} s")
         except BaseException:

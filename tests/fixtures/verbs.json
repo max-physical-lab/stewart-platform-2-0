@@ -18,6 +18,39 @@
   }
  },
  {
+  "verb": "hold",
+  "widget": null,
+  "args": {
+   "why": {
+    "type": "str"
+   },
+   "who": {
+    "type": "str"
+   },
+   "ttl_s": {
+    "type": "num",
+    "lo": 1.0,
+    "hi": 1800.0
+   }
+  }
+ },
+ {
+  "verb": "hold.renew",
+  "widget": null,
+  "args": {
+   "ttl_s": {
+    "type": "num",
+    "lo": 1.0,
+    "hi": 1800.0
+   }
+  }
+ },
+ {
+  "verb": "hold.release",
+  "widget": null,
+  "args": {}
+ },
+ {
   "verb": "readiness.get",
   "widget": null,
   "args": {

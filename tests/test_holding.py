@@ -1,0 +1,64 @@
+"""The one hold record of a bench (host/session/holding.py): one holder, gone when it stops renewing or using it, the same after a restart."""
+
+import pytest
+
+from host.session import holding
+
+
+@pytest.fixture
+def path(tmp_path):
+    return tmp_path / "state" / holding.FILE
+
+
+def test_one_holder_and_the_refusal_says_how_to_get_it(path):
+    holding.take(path, "a", "session-a", "current sweep", now=100.0)
+    with pytest.raises(holding.Held, match=r"held by session-a \(current sweep\).*jobdesk real hold"):
+        holding.take(path, "b", "session-b", "balance", now=101.0)
+    assert holding.take(path, "a", "session-a", "current sweep", now=105.0).since == 100.0  # its own again: renewed
+    assert holding.read(path, now=106.0).id == "a"  # (read from the file: what a restarted hub and the flash tools see)
+
+
+def test_it_ends_when_the_holder_stops_renewing_or_stops_using_it(path):
+    holding.take(path, "a", "a", "w", ttl_s=15.0, idle_s=600.0, now=0.0)
+    assert holding.read(path, now=14.9) and holding.read(path, now=15.1) is None
+    holding.take(path, "a", "a", "w", ttl_s=15.0, idle_s=600.0, now=20.0)
+    for t in range(30, 620, 10):  # renewed all along with no command since 20: the idle limit ends it
+        holding.renew(path, "a", now=float(t))
+    assert holding.read(path, now=621.0) is None
+    with pytest.raises(holding.Held, match="ran out or was let go"):
+        holding.renew(path, "a", now=622.0)
+
+
+def test_a_command_of_the_holder_keeps_it_and_a_planned_stop_of_the_hub_is_covered(path):
+    holding.take(path, "a", "a", "w", now=0.0)
+    holding.renew(path, "a", used=10.0, now=10.0)
+    holding.renew(path, "a", ttl_s=600.0, now=12.0)  # before the hub is stopped to flash: nobody renews for a while
+    assert holding.read(path, now=500.0).id == "a"
+    assert holding.read(path, now=10.0 + holding.IDLE_S + 1) is None
+
+
+def test_let_go_by_the_holder_or_taken_from_it_by_a_person(path):
+    holding.take(path, "a", "a", "w")
+    assert holding.release(path, "b") is False and holding.read(path).id == "a"
+    assert holding.release(path, "a") is True and holding.read(path) is None
+    holding.take(path, "a", "a", "w")
+    assert holding.release(path) is True
+
+
+def test_an_unreadable_record_is_not_a_free_bench(path):
+    path.parent.mkdir(parents=True)
+    path.write_text("{")
+    with pytest.raises(ValueError):
+        holding.take(path, "a", "a", "w")
+
+
+def test_check_lets_the_holder_and_nobody_else(monkeypatch, tmp_path, capsys):
+    monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path))
+    assert holding.main(["check"]) == 0  # no hold: nothing is enforced
+    holding.take(holding.record_path(), "a", "session-a", "flashing")
+    monkeypatch.delenv(holding.ENV, raising=False)
+    assert holding.main(["check"]) == holding.REFUSED
+    assert "held by session-a (flashing)" in capsys.readouterr().err
+    monkeypatch.setenv(holding.ENV, "a")
+    assert holding.main(["check"]) == 0
+    assert holding.main(["show"]) == 0 and '"id"' not in capsys.readouterr().out

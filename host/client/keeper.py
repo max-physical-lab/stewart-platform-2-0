@@ -1,0 +1,129 @@
+"""Have the bench for a while: `python -m host.client.keeper --why W [--hub real] [-- CMD ...]`, what `jobdesk real` runs.
+
+It takes the hold on the hub (host/session/holding.py), renews it, and lets it go when it ends, which releases the drives. With a command it runs
+it with SP2_HOLD set, so everything the command starts is the holder; the hold lives as long as the command. Without one it prints the id to
+export and holds for `--for`, or until it is stopped (cancel its task) or 10 min pass with no command of the holder's."""
+
+from __future__ import annotations
+
+import argparse
+import getpass
+import os
+import signal
+import subprocess
+import sys
+import time
+import uuid
+
+from core import paths
+from host.client import api
+from host.session import holding
+
+RENEW_S = holding.TTL_S / 3
+RETRY_S = 10.0  # s between asks while somebody else has the bench (outside the queue: the queue itself gives one holder at a time)
+
+
+def say(text: str) -> None:
+    print(f"bench: {text}", file=sys.stderr, flush=True)
+
+
+class Keeper:
+    def __init__(self, url: str, why: str, who: str):
+        self.url, self.why, self.who = url, why, who
+        self.client: api.Client | None = None
+
+    def ask(self, **msg) -> None:
+        """One `hold` command, over a connection made anew when the last one went (the hub was restarted: the record outlives it)."""
+        try:
+            if self.client is None:
+                self.client = api.Client(self.url, who=self.who)
+            self.client.ask({"type": "hold", **msg})
+        except api.Refused:
+            raise
+        except Exception:
+            self.close()
+            raise
+
+    def take(self, wait_s: float) -> None:
+        end = time.monotonic() + wait_s
+        while True:
+            try:
+                return self.ask(why=self.why, who=self.who)
+            except api.Refused as e:
+                if time.monotonic() >= end:
+                    raise
+                say(f"waiting: {e}")
+                time.sleep(RETRY_S)
+
+    def renew(self) -> bool:
+        """False when the hold is gone (ran out, or was taken over). A hub that does not answer is tried again at the next beat."""
+        try:
+            self.ask(action="renew")
+        except api.Refused as e:
+            say(f"the hold is gone: {e}")
+            return False
+        except Exception as e:  # noqa: BLE001 the hub is down or restarting: the record carries the hold until it is back
+            say(f"the hub does not answer ({type(e).__name__}: {e}); trying again")
+        return True
+
+    def release(self) -> None:
+        try:
+            self.ask(action="release")
+        except Exception as e:  # noqa: BLE001 it runs out by itself in TTL_S
+            say(f"not released ({type(e).__name__}: {e}); it runs out in {holding.TTL_S:.0f} s")
+        self.close()
+
+    def close(self) -> None:
+        if self.client is not None:
+            self.client.close()
+            self.client = None
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(prog="python -m host.client.keeper", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--why", required=True, help="what the bench is for (shown to whoever is refused)")
+    ap.add_argument("--who", default=os.environ.get("SP2_WHO") or getpass.getuser())
+    ap.add_argument("--hub", default="real", help="a hub's name in deploy/ops.json, or its URL")
+    ap.add_argument("--for", dest="minutes", type=float, default=45.0, help="minutes an interactive hold lasts")
+    ap.add_argument("--wait", type=float, default=10.0, help="minutes to wait for a bench somebody else has")
+    ap.add_argument("command", nargs="*", help="run it as the holder (after --)")
+    args = ap.parse_args(argv)
+    hold_id = os.environ.get(holding.ENV) or uuid.uuid4().hex[:12]
+    os.environ[holding.ENV] = hold_id  # (the client's URL names it, and so do the command's)
+
+    def stop(signum, _frame):
+        raise SystemExit(128 + signum)
+
+    signal.signal(signal.SIGTERM, stop)
+    keeper = Keeper(args.hub if "://" in args.hub else paths.url(args.hub), args.why, args.who)
+    keeper.take(args.wait * 60)
+    child = None
+    try:
+        if args.command:
+            child = subprocess.Popen(args.command)
+        else:
+            print(f"export {holding.ENV}={hold_id}", flush=True)
+        end = time.monotonic() + args.minutes * 60
+        while True:
+            if child is not None:
+                try:
+                    return child.wait(RENEW_S)
+                except subprocess.TimeoutExpired:
+                    pass
+            elif time.monotonic() >= end:
+                return 0
+            else:
+                time.sleep(RENEW_S)
+            if not keeper.renew():
+                if child is None:
+                    return holding.REFUSED
+                keeper.take(0)  # the command is still running: the bench again, unless another has it (then the hub refuses the command)
+    finally:
+        if child is not None and child.poll() is None:
+            child.terminate()
+            child.wait()
+        keeper.release()
+
+
+if __name__ == "__main__":
+    sys.exit(main())

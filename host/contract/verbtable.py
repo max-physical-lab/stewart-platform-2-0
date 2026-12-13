@@ -60,6 +60,23 @@ _ROWS: tuple[Verb, ...] = (
         cli_why="a person's two-step takeover from the playground; an agent claims when the lease lapses",
         summary="take the lease now, from whoever holds it (a person's, from the playground)",
     ),
+    *(
+        Verb(
+            "hold",
+            action,
+            rigs=BOTH,
+            lease="free",
+            paused_ok=True,
+            args=args(spec),
+            cli_why="`jobdesk real` is the one way to have the bench: it takes, renews and releases for what it runs (host/client/keeper.py)",
+            summary=summary,
+        )
+        for action, spec, summary in (
+            (None, "why:str who?:str ttl_s?:num[1,1800]", "take the bench for this connection's hold: others' commands are refused while it lives"),
+            ("renew", "ttl_s?:num[1,1800]", "carry the hold on (a holder that stops renewing loses it, and the drives are released)"),
+            ("release", "", "let the bench go: the drives are released"),
+        )
+    ),
     Verb(
         "readiness",
         "get",

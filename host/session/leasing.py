@@ -9,10 +9,14 @@ hwc.serve.lease holds the lease (holder, last); this module is the rules both se
 `claim.take`: a person's two-step takeover from the playground, `Lease.hand` — taken only from a GUI connection.
 A connection is "gui" only when it says so (`?role=gui`) AND its Origin header is this server's own or a sibling hub's (hwc.serve.access
 Allow.own: the playground switches hubs without loading again; a browser always sends one; host.client sends none): anything else is "agent". The threat model is misuse and unconsented automation, not a forged browser.
-`who` (≤ 40 chars) is what a claim calls itself: shown, never trusted."""
+`who` (≤ 40 chars) is what a claim calls itself: shown, never trusted.
+Above the lease is the hold (host/session/holding.py), who has the bench for a whole window: while one is live, only connections that name it
+(`?hold=<id>`) send what the lease governs; free verbs stay everybody's and a person's `claim.take` ends it. `hold` takes it, `hold.renew`
+carries it on, `hold.release` or running out ends it, and the drives are then released (`watch_hold`). No hold: nothing changes."""
 
 from __future__ import annotations
 
+import time
 import weakref
 from typing import Any
 
@@ -20,14 +24,18 @@ from hwc.serve.access import ALLOW
 from hwc.serve.lease import LEASE, Lease
 
 from host.contract import verbs
+from host.session import holding
 
 LEASE_RENEW_S = LEASE / 5  # s between a driving client's claims (hello.leaseRenewS)
 STRICT_TAKEOVER = True  # a lapsed lease is taken by a claim only (the playground claims)
 WHO_MAX = 40
+WHY_MAX = 120
 _PAGES: weakref.WeakKeyDictionary = weakref.WeakKeyDictionary()  # Lease -> {page: {"role", "who"}} (hwc's Config.lease is built by hwc)
 _LAST_WHO: weakref.WeakKeyDictionary = (
     weakref.WeakKeyDictionary()
 )  # Lease -> the `who` of its latest claim: it outlives its page (a flow of one connection per step)
+_USED: weakref.WeakKeyDictionary = weakref.WeakKeyDictionary()  # Lease -> (hold id, when its holder last sent a command)
+_HELD: weakref.WeakKeyDictionary = weakref.WeakKeyDictionary()  # Lease -> the hold id the watchdog last saw live
 CLAIM_HOLD_S = 120.0  # s after the last taken command during which the deploy gate holds a real restart (hw-console#14): a multi-step flow has gaps
 
 
@@ -54,7 +62,8 @@ def on_page(lease: Lease):
             pages.pop(page, None)
             return
         own = request.app[ALLOW].own(request)
-        pages[page] = {"role": "gui" if request.query.get("role") == "gui" and own else "agent", "who": None}
+        role = "gui" if request.query.get("role") == "gui" and own else "agent"
+        pages[page] = {"role": role, "who": None, "hold": request.query.get("hold")}
 
     return seen
 
@@ -87,6 +96,8 @@ def admit_claim(live, msg: dict, page) -> str:
         _PAGES.setdefault(lease, {}).setdefault(page, {"role": "agent"})["who"] = w[:WHO_MAX]
         _LAST_WHO[lease] = w[:WHO_MAX]
     if msg.get("action") == "take" and lease is not None:
+        holding.release(holding.record_path())  # a person takes over: the hold is over, and the drives are the person's as they stand
+        _HELD.pop(lease, None)
         lease.hand(page)
     return "claimed"
 
@@ -94,12 +105,81 @@ def admit_claim(live, msg: dict, page) -> str:
 def leads(live, msg: dict, page, policy, strict: bool | None = None) -> bool:
     """Whether `page` may send this now: a free verb, or the lease nobody's or this page's; a lapsed one (not strict) too."""
     lease = live.lease
+    if held_refusal(live, msg, page, policy):
+        return False
     if policy.key(msg) in policy.free or lease is None or lease.holder in (None, page):
         return True
     return not (STRICT_TAKEOVER if strict is None else strict) and lease.clock() - lease.last > LEASE
 
 
+def held_refusal(live, msg: dict, page, policy) -> str | None:
+    """Why `page` may not send this because somebody else holds the bench, or None. The holder's own command is noted as its latest use."""
+    if policy.key(msg) in policy.free or live.lease is None:
+        return None
+    now = time.time()
+    try:
+        hold = holding.read(holding.record_path(), now)
+    except (OSError, ValueError, TypeError) as e:
+        return f"{msg.get('type')}: the hold record cannot be read ({type(e).__name__}: {e}): nobody is let in past an unknown holder"
+    if hold is None:
+        return None
+    if _info(live.lease, page).get("hold") != hold.id:
+        return f"{msg.get('type')}: {holding.refusal(hold, now)}"
+    _USED[live.lease] = (hold.id, now)
+    return None
+
+
+def admit_hold(live, msg: dict, page) -> str | None:
+    """`hold`, `hold.renew`, `hold.release` of the connection's own hold: None when done (the holder is answered), else why not."""
+    lease, action = live.lease, msg.get("action")
+    hid = _info(lease, page).get("hold")
+    if not hid:
+        return "hold: this connection names no hold (it connects with ?hold=<id>: `jobdesk real` does)"
+    ttl = float(msg.get("ttl_s") or holding.TTL_S)
+    try:
+        path, data = holding.record_path(), None
+        if action == "release":
+            holding.release(path, hid)
+        elif action == "renew":
+            used = _USED.get(lease)
+            data = holding.renew(path, hid, ttl_s=ttl, used=used[1] if used and used[0] == hid else None)
+        else:
+            name = str(msg.get("who") or who(live, page) or "agent")[:WHO_MAX]
+            data = holding.take(path, hid, name, str(msg["why"])[:WHY_MAX], ttl_s=ttl)
+    except (holding.Held, OSError, ValueError, TypeError) as e:
+        return f"hold: {e}"
+    shown = data.public(time.time()) if data else None
+    live._out({"type": "hold", "action": action, "to": page, "id": msg.get("id"), "ok": True, "data": shown})
+    return None
+
+
+def watch_hold(live) -> None:
+    """One pass of the watchdog: a hold that ended (let go, or run out with its holder gone or silent) leaves no drives on behind it."""
+    lease = live.lease
+    if lease is None:
+        return
+    try:
+        hold = holding.read(holding.record_path())
+        now = hold.id if hold else None
+        before = _HELD.get(lease)
+        if now is None:
+            _HELD.pop(lease, None)
+        else:
+            _HELD[lease] = now
+        if before is None or before == now:
+            return
+        from host.session import powerverb  # lazy: the power handler's imports lead back here
+
+        live.hold("the hold on the bench ended: releasing the drives")
+        powerverb.power(live, {"type": "power", "action": "release"})
+    except Exception as e:  # noqa: BLE001 told, and the watchdog goes on: the drives stay held in place, which is safe
+        if "not while" not in str(e):  # (the drives were off already)
+            live._out({"type": "error", "message": f"the end of a hold: {type(e).__name__}: {e}"})
+
+
 def not_leading(live, msg: dict) -> str:
+    if live.lease.holder is None:  # (only a hold refuses with nobody leading)
+        return f"{msg.get('type')}: the bench is held by another"
     h = live.lease.holder
     w = who(live, h)
     return f"{msg.get('type')}: page #{h}{f' ({w})' if w else ''} has control: claim to take it when it lapses"

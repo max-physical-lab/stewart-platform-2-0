@@ -33,7 +33,7 @@ import numpy as np
 from hwc.serve.inbox import Inbox
 
 from host.base.rigdata import PLATFORM
-from host.session import machsel
+from host.session import leasing, machsel
 from host.contract import verbs
 from host import jsonlog
 from . import readypush, realcmd, realframe, realhold, realmodes, realrecord, realroutines, realsessionrec
@@ -479,3 +479,4 @@ class RealLive:
     def watchdog(self) -> None:
         while not self._stop.wait(1 / WATCH_HZ):
             realhold.watch(self)
+            leasing.watch_hold(self)

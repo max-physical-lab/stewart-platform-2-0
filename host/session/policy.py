@@ -56,6 +56,10 @@ def admit_common(live, msg, page, kind: str, rig: str, policy: Policy, device: D
         return _no(live, msg, page, kind, str(e))
     if device is not None and (why := device(live, msg, v)):
         return _no(live, msg, page, kind, why)
+    if k == "hold":  # moves nothing either: whose the bench is (host/session/leasing.py)
+        return _no(live, msg, page, kind, why) if (why := leasing.admit_hold(live, msg, page)) else "claimed"
+    if why := leasing.held_refusal(live, msg, page, policy):
+        return _no(live, msg, page, kind, why)
     if k == "claim":  # before the pause: a claim moves nothing; the hub gives the page the lease (host/session/leasing.py)
         return leasing.admit_claim(live, msg, page)
     if not leasing.leads(live, msg, page, policy):

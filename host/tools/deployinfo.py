@@ -26,7 +26,7 @@ from host import jsonlog
 from host.base.stallwatch import LoopWatch
 from host.base.rigdata import PLATFORM
 from host.rules import robotjson
-from host.session import leasing
+from host.session import holding, leasing
 from host.tools import footprint, hubs
 
 __all__ = ["DRIVING", "SCHEMA", "SERVICE_ENV", "assets", "calibration", "describe", "energized", "extra_facts", "git_text", "handler", "power_info"]
@@ -136,7 +136,7 @@ def handler(
         schema=SCHEMA,
         service_env=SERVICE_ENV,
         git=lambda: facts.get()[0],
-        extra_facts=lambda: facts.get()[1],
+        extra_facts=lambda: facts.get()[1] | {"hold": holding.shown()},  # (the hold changes while the hub runs)
         live_status=lambda: power_info(live()),
         claim_status=lambda: leasing.claim_info(live()),
     )
