@@ -105,7 +105,9 @@ def test_a_session_that_is_not_waiting_is_ready_and_nothing_is_done():
 
 def test_the_powerup_looks_at_the_session_the_hub_has_now_and_says_a_failed_look_once(caplog):
     waiting = Waiting(LEGS, "first", FINISH)
-    s = SimpleNamespace(waiting=waiting, await_turns=lambda: False, power_step=lambda: (_ for _ in ()).throw(RuntimeError("the link went down meanwhile")))
+    s = SimpleNamespace(
+        supply=None, waiting=waiting, await_turns=lambda: False, power_step=lambda: (_ for _ in ()).throw(RuntimeError("the link went down meanwhile"))
+    )
     live = SimpleNamespace(snapshot=lambda: (s, None))
     p = Powerup(cast(Any, live), period=0.01)
     assert [p.look() for _ in range(5)] == [False] * 5
@@ -118,7 +120,7 @@ def test_the_powerup_looks_at_the_session_the_hub_has_now_and_says_a_failed_look
 
 def test_the_powerup_thread_looks_each_period_and_ends_when_stopped():
     seen: list[int] = []
-    s = SimpleNamespace(waiting=Waiting(LEGS, "x", FINISH), power_step=lambda: seen.append(1) or False)
+    s = SimpleNamespace(supply=None, waiting=Waiting(LEGS, "x", FINISH), power_step=lambda: seen.append(1) or False)
     p = Powerup(cast(Any, SimpleNamespace(snapshot=lambda: (s, None))), period=0.01)
     p.start()
     try:

@@ -6,6 +6,7 @@ inside the off-dwell (FW_MPWR_DWELL_S: the bulk capacitor and the drives' restar
 while a mode runs or a drive is on. A refusal is the G474's REPLY ok=0, raised as ValueError with its words. After an ON the G474 boots every drive
 again by itself (firmware/g474/core/fw_run.c fw_supply: each leg waits for its own drive's power-up, disables it, takes its origin; `booting`, then `off`):
 the host sends nothing, and a session that was waiting for the motor power (host/served/realpowerup.py) is finished by the look that finds every leg reading.
+A G474 reset turns the switch off; the hub sends ON again when `on` was what it was asked last (host/safety/supplywant.py).
 
 The G474 does not sense the supply: `supply()` is the switch as the board last said it (the HEALTH tail), 'on' or 'off'; None: a firmware without the switch."""
 

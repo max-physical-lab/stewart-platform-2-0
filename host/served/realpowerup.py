@@ -1,4 +1,5 @@
-"""A companion of RealLive: the hub's wait for the motor power (host/served/reallive.py `companions`; started and stopped with the others).
+"""A companion of RealLive: the hub's wait for the motor power (host/served/reallive.py `companions`; started and stopped with the others). Each look
+first restores a supply that was asked on and is off (a G474 reset: host/session/powerverb.py restore_supply, #912).
 
 A G474 that answers while its drives give no read (the 24 V motor supply is off) is a present machine, not an absent one: its session stays open and
 connected, and the frames say `no_motor_power` (host/safety/boardstate.py). The G474 does not sense the supply, but it pings its silent legs and reports
@@ -17,6 +18,7 @@ import logging
 import threading
 
 from host import jsonlog
+from host.session import powerverb
 
 PERIOD = 0.5  # s between looks (a look that finds the drives silent takes the G474's REPLY_TIMEOUT 0.5 s more: a cycle of ~1 s)
 FAST_PERIOD = 0.1  # s between looks when the G474 reports the returns itself (Waiting.heartbeat): a look reads a status and nothing else
@@ -51,6 +53,7 @@ class Powerup:
         """One look at the hub's session as it is now (a demote or an adoption swaps it): True when it was waiting and is ready now."""
         s = self.live.snapshot()[0]
         try:
+            powerverb.restore_supply(s)
             if s.waiting is None:
                 s.await_turns()  # (a leg named ambiguous under a running session: the next look is its wait's first)
                 return False

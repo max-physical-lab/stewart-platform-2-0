@@ -150,7 +150,7 @@ def test_a_powerup_whose_look_outlives_the_stop_wait_says_it_did_not_stop():
     def snapshot():
         inside.set()
         release.wait(5.0)  # (a look that does not come back)
-        return (SimpleNamespace(waiting=None), None)
+        return (SimpleNamespace(supply=None, waiting=None), None)
 
     p = Powerup(cast(Any, SimpleNamespace(snapshot=snapshot)), period=0.01)
     p.start()

@@ -36,6 +36,7 @@ from ..link.calmodel import IDENTITY, Calib
 from ..cal.calstore import CalStore
 from host.session.host import Host
 from ..safety.lastpose import Keeper
+from ..safety.supplywant import SupplyWant
 from ..link.linkio import Clock, EventLog, shared_clock
 from host.base.rate import HOST_HZ
 from host.base.refused import Refused
@@ -63,13 +64,13 @@ READY_TIMEOUT = 15.0  # link s: what Session.open waits for the machine and its 
 # The mode this session takes itself: idle (a page's `mode idle`). The ball modes are trials (host/served/realmodes.py), built by host/session/automodes.py.
 
 
-def _last_pose(boot_truth: bool) -> str:
-    """The keeper's reference file. A simulated machine that boots with its reads as truth (#346) is a new machine each time it is opened: it
+def _own_file(stem: str, boot_truth: bool) -> str:
+    """A state file of this machine's (the keeper's last_pose, the motor_supply asked for). A simulated machine that boots with its reads as truth (#346) is a new machine each time it is opened: it
     has a file of its own, never the real machine's, emptied here, before the boot CONFIG would name the last emulator's legs as where these
     stand (the G474 then refuses them as ambiguous, and only a camera could pick: #684)."""
     if not boot_truth:
-        return str(paths.state_dir() / "last_pose.json")
-    path = paths.state_dir() / "last_pose.emu.json"
+        return str(paths.state_dir() / f"{stem}.json")
+    path = paths.state_dir() / f"{stem}.emu.json"
     path.unlink(missing_ok=True)
     return str(path)
 
@@ -107,6 +108,7 @@ class Session:
         self.applied = Applied()  # the calibration as the host applies it (host/rules/applied.py; open loads it)
         self.keeper: Keeper | None = None  # the whole-turn continuity (host/safety/lastpose.py): on for the real machine, opt-in for emu
         self.turns = realturn.Turns()  # the whole-turn recovery of a waiting session's ambiguous legs (host/served/realturn.py), reset when it is ready
+        self.supply: SupplyWant | None = None  # the motor supply asked for, restored after a G474 reset (host/safety/supplywant.py)
         self.calib_path = None  # the calibration file this session's store is (open sets it; None: the environment default)
 
     @property
@@ -216,8 +218,7 @@ class Session:
                 s.applied = replace(s.applied, geom=geomsim.sections(ident))
             if (ik := s.applied.legs_ik(rig_of())) is not None:  # the identified legs, from this session's start (a later fit: the next session)
                 s.host.use_ik(ik)
-            if real if continuity is None else continuity:  # (the real machine by default; emu opts in)
-                s.keeper = Keeper(machine, _last_pose(boot_truth), log)
+            s._keep_state(real if continuity is None else continuity, boot_truth)  # (continuity: the real machine by default; emu opts in)
             log.add("calibration", rev=calib.rev, warnings=list(calib.warnings))
             s.runner.start()
             s._attach(camera, r)
@@ -225,6 +226,12 @@ class Session:
             s._finish_open(real, ready_timeout, unpowered_ok, (calib, rev0, boot_truth))
             own.pop_all()  # opened: nothing to undo
         return s
+
+    def _keep_state(self, continuity: bool, boot_truth: bool) -> None:
+        """What this machine keeps across its hub's restarts: the whole-turn continuity's last pose, and the motor supply asked for."""
+        if continuity:
+            self.keeper = Keeper(self.machine, _own_file("last_pose", boot_truth), self.log)
+        self.supply = SupplyWant(_own_file("motor_supply", boot_truth))
 
     def _finish_open(self, real: bool, ready_timeout: float | None, unpowered_ok: bool, finish: tuple) -> None:
         """What an open does once the tick runs: the reprobe and the wait for every leg's read (a G474 whose drives give no read stays `waiting`

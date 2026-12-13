@@ -23,7 +23,7 @@ from host.machine import mpwr
 from host.served.realpowerup import Powerup
 from host.served.realsession import Session
 from host.served.realtwin import Twin
-from host.session import machsel
+from host.session import machsel, powerverb
 from tests.emufix import SCALE
 from tests.realws import enable_at_rest
 
@@ -327,6 +327,39 @@ def test_power_motor_on_makes_a_waiting_session_drivable_and_the_host_sends_no_p
         assert _wait_for(lambda: bool(np.isfinite(s.machine.status().q).all()), 30) and sent == []
         enable_at_rest(s)
         assert s.wait("on", 30), s.machine.status()
+    finally:
+        p.stop()
+
+
+def _verb(s: Session, state: str) -> None:
+    """`power motor <state>`, the verb a client sends (it records what was asked)."""
+    live = SimpleNamespace(session=s, hold=lambda: None, lease=SimpleNamespace(holder=None))
+    powerverb.motor(cast(Any, live), {"type": "power", "action": "motor", "state": state})
+
+
+def _supply(s: Session) -> str | None:
+    return s.machine.motor_supply()
+
+
+def test_a_g474_reset_under_a_supply_asked_on_is_fed_again_and_one_asked_off_stays_off(waiting_session):
+    """#912: every G474 reset leaves the switch off, and only `power motor on` sent MPWR ON, so a reset (a watchdog, a crash) left the drives dark
+    until a person noticed."""
+    s = waiting_session
+    p = Powerup(cast(Any, SimpleNamespace(snapshot=lambda: (s, None))))
+    p.start()
+    try:
+        s.clock.sleep(mpwr.DWELL_S)  # (the boot's off-dwell)
+        _verb(s, "on")
+        assert _wait_for(lambda: s.waiting is None, 60), (s.waiting, s.machine.status())
+        s.emulator.command("reboot 2")
+        assert _wait_for(lambda: _supply(s) == "off", 10), "the reset did not open the switch"
+        assert _wait_for(lambda: _supply(s) == "on", 10 + mpwr.DWELL_S), "the supply asked on was not restored"
+        assert s.wait("off", 30), s.machine.status()
+        assert _wait_for(lambda: bool(np.isfinite(s.machine.status().q).all()), 30)
+        _verb(s, "off")
+        assert _wait_for(lambda: _supply(s) == "off", 10)
+        s.emulator.command("reboot 2")
+        assert not _wait_for(lambda: _supply(s) == "on", 2 * mpwr.DWELL_S), "a supply asked off came back on"
     finally:
         p.stop()
 
