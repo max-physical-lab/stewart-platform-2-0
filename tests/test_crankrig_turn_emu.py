@@ -1,8 +1,8 @@
 """The crank-level engine on the emulated G474, across a turn boundary (the G-E1 check; engine.py, lastpose.py).
 
 Normal motion: a leg ramped across a crank turn boundary reads back the theta it was commanded, within 0.05 deg (the G474 reports the
-absolute angle, so nothing is folded). A whole-turn error the calibration did not set (`fault 0 turn 1`: the drive's count moves one
-turn) under drive: the drives are stopped and Enable is held until a rezero (lastpose.driven_relabel)."""
+absolute angle, so nothing is folded). A leg's read that jumps a whole turn under drive: the drives are stopped and Enable is held until a
+rezero (lastpose.trip_driven)."""
 
 import os
 
@@ -12,6 +12,7 @@ import pytest
 from host.session import machsel
 from host.calrun import rezero
 from host.cranklevel.rigengine import Engine
+from host.link.calmodel import TURN
 from host.safety import continuity as c
 from host.served.realsession import Session
 from tests.calfixtures import verify_zeros
@@ -75,16 +76,30 @@ def test_a_ramp_across_a_turn_boundary_reads_back_its_command(booted):
     assert abs(theta_now(eng) - (th0 + 20.0)) < 0.05
 
 
-def test_a_whole_turn_error_under_drive_stops_the_drives_and_holds_enable_until_a_rezero(booted):
-    """#929: the drive's count jumps a turn while it is driven. Its F5 to the old command turns the shaft until the read matches again, so
-    nothing that looks at the angles later sees it: the jump itself holds Enable. The engine is left unstepped here, the case its own check
-    cannot catch: the shaft is home in the count before the next look."""
+def jump_one_status(turns) -> None:
+    """The next STATUS the link's detector sees has leg 0 a whole turn on; the ones after agree with the reference again."""
+    judge, step = turns.judge, [TURN]
+
+    def jumped(qok, q, t):
+        q = np.array(q, float)
+        q[0] += step.pop() if step else 0.0
+        return judge(qok, q, t)
+
+    turns.judge = jumped
+
+
+def test_a_whole_turn_jump_under_drive_stops_the_drives_and_holds_enable_until_a_rezero(booted):
+    """#929: a leg's read jumps a whole turn while it is driven, then agrees with the reference again (the drive turns the shaft to hold its
+    command), so nothing that looks at the angles later sees it: the jump itself holds Enable. The jump is fed to the link's detector: a turn
+    put into the emulated drive's count is taken by the firmware's restart check instead when its reads are under 11.7 ms apart (fw_turn.c
+    fw_restart_seen: the leg loses its angle), and which check sees it first is the machine's load."""
     s = booted
     eng = _enabled(s)
     assert run_until(eng, s, lambda: eng.c_deg is not None)
+    assert s.wait("on", 10.0), (s.status().state, s.status().fault)
     before = s.machine.status().q.copy()
-    s.emulator.command("fault 0 turn 1")  # the drive's count is one whole turn off
-    s.clock.sleep(1.0)  # (the shaft turns to hold the command: the read agrees with the reference again, a turn off in truth)
+    jump_one_status(s.machine.link.turns)
+    s.clock.sleep(1.0)
     assert s.keeper.held is not None and "continuity leg 0" in s.keeper.held, (s.keeper.held, s.status().state)
     assert s.keeper.doubted == (0,)
     assert s.wait(("stopped", "fault"), 10.0), (s.status().state, s.status().fault)  # the runner's guard stopped the drives

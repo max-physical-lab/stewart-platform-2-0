@@ -37,6 +37,7 @@ def _session():
         t=0.0,
         trim=None,
         lost=None,
+        legs_geom=None,
         measured=lambda: HOME.copy(),
         trim_frozen=False,
         tick=lambda t, status: None,
