@@ -39,7 +39,9 @@ REGISTRY: dict[str, str] = {
     "SP2_FELIX_ASSETS": "ship: a felix run gets its own copy of this checkout's web/assets and cad/out instead of links to felix main's, for a job that rewrites them",
     "SP2_FELIX_HEARTBEAT_S": "seconds between the heartbeats of a live felix run (default 600)",
     "SP2_FELIX_SYNC_S": "time bound in seconds for the felix venv's uv sync (default 900)",
+    "SP2_HOLD": "id of the bench hold this process runs under: the hub lets its commands through while that hold lives",
     "SP2_JOBDESK": "the jobdesk command the lane hands jobs to (default ~/.local/bin/jobdesk; the lane's tests use a fake one)",
+    "SP2_KEPT_BY_JUDGE": "1 lets a deploy build keep a motion-space search the freshness judge accepts, though its search code has since changed",
     "SP2_LANEWATCH_DIR": "lanewatch's state directory: pid file and log (default ~/tmp/sp2)",
     "SP2_LANEWATCH_MATCH": "the command-line mark that identifies lane jobs (default /tmp/sp2-run-)",
     "SP2_LANEWATCH_PERIOD": "seconds between lanewatch ticks (default 1)",
@@ -113,5 +115,6 @@ REGISTRY: dict[str, str] = {
     "SP2_UVC_UTIL": "path of the uvc-util binary (default: the one on PATH, else ~/.local/bin/uvc-util)",
     "SP2_WAIT_S": "seconds sp2-host.sh waits for its tailnet address before it exits 75 (default 180)",
     "SP2_WALK_THREADS": "most threads one routine certification walk runs (a positive integer; default the cores, never more than the cores idle now, unless a lane grant is set); a bad value raises",
+    "SP2_WHO": "who the bench hold records as its holder (default: the login user)",
     "SP2_WORKERS": "worker processes a job may use; the lane grants the count",
 }
