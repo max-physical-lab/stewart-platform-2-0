@@ -17,7 +17,7 @@ import binascii
 from host.base.poseio import as_pose
 from host.calrun import calhandlers, calrecord
 from host.emu import emureset, emutime, emuworld
-from host.session import leasing, powerverb, scriptverb, streamverb
+from host.session import leasing, powerverb, scriptverb, settle, streamverb
 from host.contract import verbs
 from host.link import stopnote
 from . import emuadmit
@@ -108,6 +108,15 @@ def fw_log(live, page, msg: dict) -> None:
         raise ValueError(str(e)) from e
     live._out({"type": "fw", "to": page, **got, "id": msg.get("id"), "ok": True, "data": got})  # (id/ok/data: the answer convention
     # host.client ask waits on, host/calrun/calreads.py answer; the page reads text/complete at the top level)
+
+
+def fw(live, page, msg: dict) -> None:
+    """fw.log / fw.settle: the G474's console, and the plate released and at rest before a planned reset (host/session/settle.py: never refused, it says what it did)."""
+    if msg.get("action") == "settle":
+        got = settle.settle(live, lambda: powerverb.power(live, {"type": "power", "action": "release"}), float(msg.get("wait", settle.SETTLE_WAIT_S)))
+        live._out({"type": "fw", "to": page, "id": msg.get("id"), "ok": True, "data": got})
+        return
+    fw_log(live, page, msg)
 
 
 def esp(live, page, msg: dict) -> None:
@@ -243,7 +252,7 @@ REAL_HANDLERS = {
     "park": lambda live, page, msg: realpark.start(live, page, msg),
     "ranges": ranges,
     "stream": lambda live, page, msg: streamverb.stream(live, page, msg),
-    "fw": fw_log,
+    "fw": fw,
     "esp": esp,
     "fan": fan,
     "light": light,

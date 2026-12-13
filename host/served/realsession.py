@@ -448,6 +448,7 @@ class Session:
         self.log.add("ticks", **self.runner.jitter())  # (the lateness ring lives in memory only: what the log keeps of how the tick ran)
         try:
             if self.keeper is not None:
+                self.keeper.flush()  # (released drives still sagging: the reference is where they came to rest, not where they were let go, #940)
                 self.keeper.stop()
             self.runner.stop()
             if self.runner.sensor is not None:

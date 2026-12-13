@@ -1,6 +1,8 @@
 """Session.open and Session.close (host/served/realsession.py) when a step fails: the machine is let go in every case, and close() still
 stops the machine when the steps before it raise. The machine is a stub; open() gets a stub for its link."""
 
+from typing import Any, cast
+
 import numpy as np
 import pytest
 
@@ -41,6 +43,23 @@ def test_close_stops_the_machine_when_the_sensor_close_raises():
     with pytest.raises(RuntimeError, match="camera gone"):
         s.close(stop=True)
     assert m.closed and m.stop_on_close is True
+
+
+def test_close_writes_the_rest_of_released_drives_before_the_keeper_stops():
+    """#940: a hub closed a second after a release left the reference mid-sag (leg 1 8.2 deg off at the next boot): the keeper flushes first."""
+    calls = []
+
+    class Keeper:
+        def flush(self):
+            calls.append("flush")
+
+        def stop(self):
+            calls.append("stop")
+
+    s = Session(StubMachine(), IDENTITY, Clock(), EventLog())
+    cast(Any, s).keeper = Keeper()  # (a stand-in with the two calls close() makes)
+    s.close(stop=True)
+    assert calls == ["flush", "stop"]
 
 
 def test_open_closes_the_machine_when_a_step_after_it_opened_fails(monkeypatch):

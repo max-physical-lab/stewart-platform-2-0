@@ -295,6 +295,14 @@ _ROWS: tuple[Verb, ...] = (
         cli="fw log [--wait S]",
         summary="the G474's console (LOG!: its last lines and counters), read with the drives off",
     ),
+    Verb(
+        "fw",
+        "settle",
+        rigs=BOTH,
+        args=args("wait?:num[0,60]"),
+        cli="fw settle [--wait S]",
+        summary="before a planned G474 reset (a flash): release the drives that hold, wait for the reads to come to rest, write that pose as the reference; answers whether it settled and the crank degrees before and after, never refuses",
+    ),
     # ---- the ESP32-C3 behind the G474 (host/machine/realesp.py, espflash.py): a line to it through the G474, its lines back, its firmware ----
     Verb(
         "esp",

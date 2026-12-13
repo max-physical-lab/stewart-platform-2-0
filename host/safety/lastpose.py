@@ -229,10 +229,12 @@ class Keeper:
             if plan is not None:
                 self._write(*plan)
 
-    def flush(self) -> None:
+    def flush(self, wait_s: float | None = None) -> bool:
         """Before the motor supply is cut: the reads end with it, so where the drives have sagged to goes to disk now. Drives that are not on get
-        at most FLUSH_WAIT_S to come to rest first; on ones are held where they are. Never raises: the cut goes on whatever became of the write."""
-        end = time.monotonic() + FLUSH_WAIT_S
+        at most `wait_s` (FLUSH_WAIT_S) to come to rest first; on ones are held where they are. True: the write was of a rest (not on, the reads still for
+        SETTLE_S). Never raises: the cut goes on whatever became of the write."""
+        end = time.monotonic() + (FLUSH_WAIT_S if wait_s is None else wait_s)
+        rested = False
         try:
             while time.monotonic() < end:
                 m = self.machine
@@ -241,11 +243,14 @@ class Keeper:
                     break
                 with self._lk:
                     if self._settled(st.state, _legs(st.q), m.rx):
+                        rested = True
                         break
                 time.sleep(HOUSEKEEP)
             self.housekeep(flush=True)
         except Exception as e:  # noqa: BLE001 (the supply is cut whatever became of the write)
             self._note("flush_failed", why=repr(e))
+            return False
+        return rested
 
     def _settled(self, state: str, q: Sequence[float], rx: float) -> bool:
         """The reads have held within MIN_STEP for SETTLE_S of STATUS time in this state. A change of state starts over: a just released

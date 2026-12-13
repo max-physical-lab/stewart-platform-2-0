@@ -432,6 +432,29 @@
     "summary": "the G474's console (LOG!: its last lines and counters), read with the drives off"
   },
   {
+    "type": "fw",
+    "action": "settle",
+    "lease": "lease",
+    "urgent": false,
+    "widget": null,
+    "cli": "fw settle [--wait S]",
+    "drives": false,
+    "pausedOk": false,
+    "stopNow": false,
+    "stop": false,
+    "power": "any",
+    "args": {
+      "wait?": "num"
+    },
+    "summary": "before a planned G474 reset (a flash): release the drives that hold, wait for the reads to come to rest, write that pose as the reference; answers whether it settled and the crank degrees before and after, never refuses",
+    "bounds": {
+      "wait": [
+        0.0,
+        60.0
+      ]
+    }
+  },
+  {
     "type": "esp",
     "action": "send",
     "lease": "lease",
