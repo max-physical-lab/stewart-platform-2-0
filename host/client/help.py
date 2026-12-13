@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import argparse
 import json
-import re
 import textwrap
 from typing import Any
 
@@ -95,10 +94,19 @@ def about(row) -> dict:
     return {**about, **({"epilog": epilog} if epilog else {})}
 
 
+def unsplit(argv: list[str], heads: set[str]) -> list[str]:
+    """A command handed over as one word (`"mode --help"`, `"sim place"`) as the words it names: zsh does not split a variable, so a loop over
+    commands sends each as the command's name. Only the command's own word, and only one that starts with a command."""
+    i = 0
+    while i < len(argv) and argv[i].startswith("--"):  # (the client's own options come first: --hub H, --hub=H)
+        i += 1 if "=" in argv[i] else 2
+    if i >= len(argv) or len(words := argv[i].split()) < 2 or words[0] not in heads:
+        return argv
+    return [*argv[:i], *words, *argv[i + 1 :]]
+
+
 def usage_hint(message: str) -> str:
-    """What a usage error leaves out: a command given as one quoted word, and a `--flag` where the command takes `k=v`."""
-    if (m := re.search(r"invalid choice: '(\S+) (\S[^']*)'", message)) and re.search(rf"\b{re.escape(m[1])}\b", message[m.end() :]):
-        return f". `{m[1]} {m[2]}` is two arguments: give them unquoted"
+    """What a usage error leaves out: a `--flag` where the command takes `k=v`."""
     if "unrecognized arguments: --" in message:
         return ". `<command> --help` lists a command's arguments; where it says k=v they are written `xy=1,2`, not `--at 1,2`"
     return ""

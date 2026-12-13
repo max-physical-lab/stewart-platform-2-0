@@ -33,7 +33,7 @@ from .api import Client, Refused
 from .asks import WAIT_STATES, ask, hello_said, readiness_holder, readiness_power, run_brief, wait_answer
 from .digest import digest, way_out
 from .envelope import Fail
-from .help import STATUS_HELP, ZSH_NOTE, about, grouped_usage, help_with_generators, usage_hint
+from .help import BUILTIN_USAGE, STATUS_HELP, ZSH_NOTE, about, grouped_usage, help_with_generators, unsplit, usage_hint
 from .trials import DISTURB_MIN, claim_for, run_script, run_trial, timed_trial
 
 
@@ -455,7 +455,8 @@ def failure_doc(label: str, e: BaseException, c: Client | None) -> dict:
 
 
 def main(argv=None) -> None:
-    argv = joined(sys.argv[1:] if argv is None else list(argv))
+    heads = {ws[0] for ws, _ in commands()} | {u.split()[0] for u in BUILTIN_USAGE}
+    argv = joined(unsplit(sys.argv[1:] if argv is None else list(argv), heads))
     envelope.begin()
     ap = parser()
     ns = ap.parse_args(argv)
