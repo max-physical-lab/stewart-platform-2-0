@@ -9,8 +9,19 @@ import math
 from collections.abc import Callable
 
 from .api import SETTLE, Client, Refused
+from .digest import way_out
 from .envelope import Fail
 from .reasons import stale_reads
+
+
+def claim_for(c: Client, verb: str, timeout: float, doing: str) -> None:
+    """The claim a lease verb sends first, named `doing` to the other pages. Refused: the refusal is of `verb` (what was typed, not the claim), and
+    says who holds the lease and the way past it."""
+    c.doing = doing
+    try:
+        c.claim(timeout)
+    except Refused as e:
+        raise Refused("; ".join(filter(None, (str(e), way_out(c.frame(), c.you)))), re=verb, code=e.code) from e
 
 
 def _recording_of(f: dict) -> dict | None:
@@ -52,6 +63,7 @@ def run_script(c: Client, msg: dict, timeout: float) -> dict:
 
 def _run_ended(c: Client, msg: dict, rec: str | None, session: str | None, timeout: float) -> dict:
     """A script's end as the command's result: its score and recording; one that did not play out (a Stop, a fault, a lost lease) is a failure that keeps them."""
+    c.let_go()  # (the script is over: the wait for its recording reads only, and holds no one else off, #840)
     out: dict = {"done": msg.get("routine") or msg.get("name"), **({"session_recording": session} if session else {})}
     recorded = attach_recording(c, out, rec, timeout)
     if recorded and recorded.get("tracking"):
@@ -121,6 +133,7 @@ def run_trial(c: Client, msg: dict, timeout: float, disturb: float | None = None
         if not c.wait_until(over, wait):
             raise TimeoutError(f"the trial did not end within {wait:g} s")
     c.wait_for(lambda f: f["host"]["mode"] != "balance", SETTLE_S)  # (the verdict comes a tick before the mode lets go: the state printed after it says busy)
+    c.let_go()
     trial = dict(c.trials[mark])
     out: dict = {"trial": trial, "score": trial.pop("score", None)}
     attach_recording(c, out, rec, timeout)  # (the verdict is in `trial` already: a recording that never comes does not take it away)

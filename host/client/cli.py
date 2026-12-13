@@ -34,7 +34,7 @@ from .asks import BUILTIN_USAGE, STATUS_HELP, wait_late, WAIT_STATES, route_usag
 from host.base import tracking
 from .digest import digest
 from .envelope import Fail
-from .trials import DISTURB_MIN, run_script, run_trial, timed_trial
+from .trials import DISTURB_MIN, claim_for, run_script, run_trial, timed_trial
 
 
 def words(cli: str) -> list[str]:
@@ -251,7 +251,7 @@ class Ctx:
 
 
 def _claim(x: Ctx) -> object:
-    x.c.claim(x.timeout)
+    claim_for(x.c, "claim", x.timeout, "claim")
     return {"driver": x.c.you, "note": CLAIM_NOTE}
 
 
@@ -423,12 +423,12 @@ def _state(c: Client | None) -> dict | None:
     if c is None:
         return None
     try:
-        return digest(c.frame(fresh=True, timeout=2.0), _home(c))
+        return digest(c.frame(fresh=True, timeout=2.0), _home(c), c.you)
     except KeyboardInterrupt:  # (a second Ctrl-C while the failed document is being made: the document without the state, not a traceback)
         return None
     except (TimeoutError, RuntimeError, ConnectionError, KeyError):
         try:
-            return digest(c.frame(timeout=0.1), _home(c))
+            return digest(c.frame(timeout=0.1), _home(c), c.you)
         except (TimeoutError, RuntimeError, ConnectionError, KeyError):
             return None
 
@@ -449,7 +449,7 @@ def _run(c: Client, ns: argparse.Namespace, row, msg: dict | None, label: str) -
         if kind == "real" and ns.hub != "real":  # (the default is dev: only a literal `--hub real` says real)
             raise Fail("refused", "this hub is the real machine: say `--hub real` to command it")
         if msg["type"] != "claim":
-            c.claim(min(ns.timeout, 5.0))
+            claim_for(c, msg["type"], min(ns.timeout, 5.0), " ".join(filter(None, (label, msg.get("routine") or msg.get("mode")))))
     result = _verb(c, msg, ns.timeout, disturb, wait=not vars(ns).get("no_wait", False))
     envelope.emit(envelope.success(label, result, _state(c)))
 

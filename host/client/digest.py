@@ -96,8 +96,21 @@ def ball_left(frame: dict) -> dict | None:
     return None if (sim.get("ball") or {}).get("pos") else sim.get("gone")
 
 
+def way_out(frame: dict, me: int | None = None) -> str | None:
+    """Who else holds the lease now, what it runs and the way past it; None while nobody else does. status, watch, every command's state and a
+    refused claim all say these words (the frame's lease block, host/session/leasing.py lease_frame; ttl 0: lapsed, any claim takes it)."""
+    lease = frame.get("lease") or {}
+    if (page := lease.get("holder")) in (None, me) or not lease.get("ttl"):
+        return None
+    who = f" running `{lease['who']}`" if lease.get("who") else ""
+    h = frame["host"]
+    end = "`stop-script` ends its script" if h.get("script") else "`power stop` stops what it drives" if busy(h) else None
+    past = f"wait for it, or {end} (every page's)" if end else "it drives nothing now, so wait for it"
+    return f"page #{page}{who} holds the lease until that command ends or its page closes: {past}"
+
+
 def _around(frame: dict) -> dict[str, Any]:
-    """What is around the machine: where the emulated world's ball is (`sim place`/`drop`/`flick` say where, not a 5 KB frame), who holds the lease."""
+    """What is around the machine: where the emulated world's ball is (`sim place`/`drop`/`flick` say where, not a 5 KB frame)."""
     out: dict[str, Any] = {}
     sim = frame.get("sim") or {}
     if pos := (sim.get("ball") or {}).get("pos"):
@@ -107,8 +120,6 @@ def _around(frame: dict) -> dict[str, Any]:
             out["ball_at_rest"] = ball_at_rest(frame)
     elif sim.get("gone"):
         out["ball_gone"] = sim["gone"]  # {ago_s, at, why}: the ball is not in the world, and how long ago, where and why it left
-    if holder := (frame.get("lease") or {}).get("who"):
-        out["lease_who"] = holder
     if (board := frame.get("board") or {}).get("state") in ("stopped", "tripped"):  # (the drives are braked, not off: what that is and the way on)
         out["stopped"] = board.get("why") or (STOPPED if board["state"] == "stopped" else f"{STATES['tripped']['means']}; next: {STATES['tripped']['next']}")
     return out
@@ -123,7 +134,7 @@ def _slip(frame: dict) -> dict | None:
     return {k: v for k, v in said if v is not None}
 
 
-def digest(frame: dict, home: list | None = None) -> dict:
+def digest(frame: dict, home: list | None = None, me: int | None = None) -> dict:
     """The agent's view of `frame`: t, power (state, drives only when they are not all alike, fault, next), mode, pose, driver; and what is under way.
 
     `home` is hello's home pose: the reference the pose is read against (pose 0 is the CAD origin; `move --target home` goes there), so a cold agent sees where home is."""
@@ -153,4 +164,6 @@ def digest(frame: dict, home: list | None = None) -> dict:
     if slip := _slip(frame):
         out["slip"] = slip
     out.update(_around(frame))
+    if lease := way_out(frame, me):
+        out["lease"] = lease
     return out

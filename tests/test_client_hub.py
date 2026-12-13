@@ -161,9 +161,13 @@ class Runner:
         self.frames = iter([{"host": {"script": {"elapsed": 1.0}, "recording": recording}}, {"host": {"script": None, "recording": recording}}])
         self.cur = {"host": {"script": {"elapsed": 0.0}, "recording": recording}}
         self.waited = []
+        self.let = None  # what had been waited for when the lease was let go
 
     def command(self, msg, until=None, timeout=5.0):
         pass
+
+    def let_go(self):
+        self.let = list(self.waited)
 
     def frame(self, fresh=False, timeout=5.0):
         self.cur = next(self.frames, self.cur)
@@ -181,6 +185,7 @@ def test_a_routine_run_waits_for_its_recording_and_prints_the_name_the_host_gave
     c = Runner({"name": "wobble-1207120000", "kind": "script", "t": 1.0})
     done = trials.run_script(cast(Client, c), {"type": "script", "routine": "wobble"}, 5.0)  # (no --record: the host stamped the name)
     assert c.waited == ["wobble-1207120000"] and done["recorded"]["name"] == "wobble-1207120000"
+    assert c.let == []  # (#840: the script is over, so the lease is let go before the wait for its recording)
     assert json.loads(capsys.readouterr().out.splitlines()[0])["elapsed"] == 1.0  # (the progress lines come as they are: the document is the command's)
     c = Runner({"name": "morning", "kind": "session", "t": 9.0})  # a session recording holds the run: no bundle of its own to wait for
     done = trials.run_script(cast(Client, c), {"type": "script", "routine": "wobble"}, 5.0)
@@ -208,6 +213,9 @@ def test_a_trial_that_did_not_pass_is_a_failure_that_keeps_the_balls_score():
 
     class Trial:
         trials: list = []
+
+        def let_go(self):
+            pass
 
         def command(self, msg, until=None, timeout=5.0):
             checks = [{"name": "ball held at its target", "value": 1.2, "limit": 3.0, "ok": False}]
@@ -324,6 +332,9 @@ class _NoRecording:
         checks = [{"name": "ball held at its target", "value": 1.2, "limit": 3.0, "ok": ok}]
         self.trials: list = []
         self._trial = {"type": "trial", "ok": ok, "checks": checks, "score": {"held_s": 1.2}}
+
+    def let_go(self):
+        pass
 
     def command(self, msg, until=None, timeout=5.0):
         self.trials.append(dict(self._trial))

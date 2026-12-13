@@ -47,7 +47,7 @@ _ROWS: tuple[Verb, ...] = (
         args=args("who?:str"),
         widget="lease.chip",
         cli="claim [--who S]",
-        summary="take or renew the lease (a client sends one each leaseRenewS while it drives)",
+        summary="take or renew the lease; every command that drives claims by itself (a client renews each leaseRenewS while it runs)",
     ),
     Verb(
         "claim",

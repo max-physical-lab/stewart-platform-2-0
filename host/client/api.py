@@ -105,6 +105,7 @@ class Client:
         self._certifying: object = None
         self._ids = 0
         self.who = who  # what a claim calls this client (shown to the pages, never trusted)
+        self.doing = ""  # what it is claiming for, its name when `who` is not given (host/client/trials.py claim_for)
         self._closed = False
         self._renewing = None
         self._keeper = None  # the keepalive task (_keep), once connected
@@ -241,13 +242,19 @@ class Client:
         return float((self.hello_msg or {}).get("leaseRenewS", RENEW))
 
     def _claim_msg(self) -> dict:
-        return {"type": "claim", **({"who": self.who} if self.who else {})}
+        return {"type": "claim", **({"who": who} if (who := self.who or self.doing) else {})}
 
     def claim(self, timeout: float = 5.0) -> None:
         """Take the lease and keep it (renewed every `renew` s) until `close()`. Refused: another page holds it."""
         self.command(self._claim_msg(), until=lambda: self._frame is not None and self._frame.get("driver") == self.you, timeout=timeout)
         if self._renewing is None:
             self._renewing = asyncio.run_coroutine_threadsafe(self._renew(), self._loop)
+
+    def let_go(self) -> None:
+        """Stop renewing the lease: it lapses, and another may claim."""
+        if self._renewing is not None:
+            self._renewing.cancel()
+            self._renewing = None
 
     def take(self, timeout: float = 5.0) -> None:
         """`claim.take`: a person's takeover: refused to this client (`take_gui_only`); here for the tests and the record."""
