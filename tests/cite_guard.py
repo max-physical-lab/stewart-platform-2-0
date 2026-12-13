@@ -5,6 +5,8 @@ A cite resolves when it is (1) a path from the repo root, (2) a path from the ci
 directory part), the one file of that name in the repo or in the installed hwc package, or (4) for `hwc/...`, a file of the
 installed hwc package. The installed package is checked against the rev uv.lock pins (tests/test_repo_rules.py), so the answer
 does not depend on the machine. Generated outputs are not tracked: name them in prose.
+
+A Markdown doc's backticked `Class.member` is a cite too (stale_symbols): a class of the repo must have that member.
 """
 
 from __future__ import annotations
@@ -127,3 +129,51 @@ def _py_comments(src: str) -> list[tuple[int, str]]:
 
 def _sh_comments(src: str) -> list[tuple[int, str]]:
     return [(n, m.group(1)) for n, ln in enumerate(src.splitlines(), 1) if (m := re.search(r"(?:^|\s)(#.*)$", ln))]
+
+
+class Classes:
+    """The repo's Python classes by name: the members each defines, and its bases (a name defined twice holds both)."""
+
+    def __init__(self, sources: Iterable[tuple[str, str]]) -> None:
+        self.members: defaultdict[str, set[str]] = defaultdict(set)
+        self.bases: defaultdict[str, set[str]] = defaultdict(set)
+        for _, src in sources:
+            for node in ast.walk(ast.parse(src)):
+                if isinstance(node, ast.ClassDef):
+                    self.members[node.name] |= _members(node)
+                    self.bases[node.name] |= {ast.unparse(b).split("[")[0] for b in node.bases}
+
+    def lacks(self, cls: str, member: str, seen: frozenset[str] = frozenset()) -> bool:
+        """True when `cls` is the repo's and neither it nor a base has `member`; a base from outside the repo may have it: not lacking."""
+        if cls in seen or cls in OPEN_BASES:
+            return True
+        if cls not in self.members or member in self.members[cls]:
+            return False
+        return all(self.lacks(b, member, seen | {cls}) for b in self.bases[cls])
+
+
+OPEN_BASES = frozenset({"Protocol", "object", "ABC"})  # outside bases that add no member a doc would cite
+
+
+def _members(cls: ast.ClassDef) -> set[str]:
+    """What a class defines: its methods and class names, and the attributes its methods set on self."""
+    out: set[str] = set()
+    for node in ast.walk(cls):
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+            out.add(node.name)
+        elif isinstance(node, ast.Name) and isinstance(node.ctx, ast.Store):
+            out.add(node.id)
+        elif isinstance(node, ast.Attribute) and isinstance(node.ctx, ast.Store):
+            out.add(node.attr)
+    return out
+
+
+def stale_symbols(docs: Iterable[tuple[str, str]], classes: Classes) -> list[str]:
+    """`file:line -> Class.member` for each backticked member of a repo class (alone, or called) that the class does not have."""
+    return [
+        f"{f}:{n} -> {m.group(1)}.{m.group(2)}"
+        for f, src in docs
+        for n, ln in enumerate(src.splitlines(), 1)
+        for m in re.finditer(r"`([A-Z]\w+)\.(\w+)(?:\([^`]*\))?`", ln)
+        if m.group(1) in classes.members and classes.lacks(m.group(1), m.group(2))
+    ]

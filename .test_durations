@@ -3155,7 +3155,7 @@
     "tests/test_replug.py::test_a_stop_during_the_open_closes_the_session_and_lets_the_port_go": 0.003,
     "tests/test_repo_rules.py::test_agent_page_has_no_input": 0.004,
     "tests/test_repo_rules.py::test_agent_page_loads_no_other_pages_module": 0.309,
-    "tests/test_repo_rules.py::test_code_comments_cite_existing_files": 3.177,
+    "tests/test_repo_rules.py::test_comments_and_docs_cite_existing_files": 3.177,
     "tests/test_repo_rules.py::test_docs_name_the_search_constant_not_its_number": 0.014,
     "tests/test_repo_rules.py::test_every_golden_has_a_reader": 0.083,
     "tests/test_repo_rules.py::test_every_measured_test_file_exists": 0.001,

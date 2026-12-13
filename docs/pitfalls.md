@@ -166,7 +166,7 @@
 - **停止列永不鎖**：E-stop 與 Script Stop 不因 link、lease、狀態或暫停而鎖（`web/control/gate/gate.js` `STOP_ROW`，`tests/control_gate_table.test.mjs` 釘住每一列）。把停止控件交給 `bindLock` 會讓斷線或他人持有 lease 時按不下去（DV8）。
 
 <a id="fill-and-ink-together"></a>
-- **狀態規則的底色與字色要寫在同一條規則**：套件的 `.btn[aria-pressed]`、`.opt:hover:not(…)` 各自擁有一個狀態的底色或字色，頁面規則只換底色就會讓層疊把「這條的底、那條的字」配在一起（2026-12-07：Components 選單被選的列，亮色是白字配近白底 1.12:1，暗色是暗字配暗底 1.28:1；`.lib-fab` 懸停同理）。換底色時同條規則也寫 `color`；套件的懸停底色走 `--hover`，要自己的懸停底色就改寫 `--hover`（`.lib-fab`、`.gest-pin`），不要另寫一條較低特異度的 `:hover`。`tests/theme_rules.test.mjs`（靜態）與 `npm run test:theme`（真瀏覽器，亮／暗、靜止／懸停／聚焦、即時切換）守住它；token 兩個主題的對比由 hw-console 的 `tests/theme_contrast.test.mjs` 守住。
+- **狀態規則的底色與字色要寫在同一條規則**：套件的 `.btn[aria-pressed]`、`.opt:hover:not(…)` 各自擁有一個狀態的底色或字色，頁面規則只換底色就會讓層疊把「這條的底、那條的字」配在一起（2026-12-07：Components 選單被選的列，亮色是白字配近白底 1.12:1，暗色是暗字配暗底 1.28:1；`.lib-fab` 懸停同理）。換底色時同條規則也寫 `color`；套件的懸停底色走 `--hover`，要自己的懸停底色就改寫 `--hover`（`.lib-fab`、`.gest-pin`），不要另寫一條較低特異度的 `:hover`。`tests/theme_rules.test.mjs`（靜態）與 `npm run test:theme`（真瀏覽器，亮／暗、靜止／懸停／聚焦、即時切換）守住它；token 兩個主題的對比由 hw-console 自己的 theme_contrast 測試 守住。
 
 ## 運算（lane 記憶體）
 

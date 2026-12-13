@@ -37,7 +37,7 @@ frame ─A(馬達,主動)→ crank ─Rc→ crank_yoke ─R1→ rod ─Rr→ rod
 | upper（球心，鎖上頂板後） | z=146.56（零位；rig.json，實作 hub e = −3 mm。設計值 e = 5 mm 時是 148.57） |
 | 平台中心（6 個 upper 的形心） | (0, 0, 146.56) |
 | 零位（pose 0） | 頂板水平、每支曲柄停在 CAD 角度（水平，lower z=20）；頂板比 CAD 匯出位置低 4.44 mm（rig.json `platform.zero_placement`；設計值 e = 5 mm 時是 2.43）。曲柄角 = 0，其他被動關節不是 0 |
-| home（停靠姿態） | (0, 0, z0, 0, 0, 0)：傾斜錐最寬的高度；z0 只看 `web/assets/motion_space.json` 的 `home.pose`（建置產物，本文不抄數字，見下方〈Home〉） |
+| home（停靠姿態） | (0, 0, z0, 0, 0, 0)：傾斜錐最寬的高度；z0 只看 web/assets/motion_space.json 的 `home.pose`（建置產物，本文不抄數字，見下方〈Home〉） |
 
 ## 慣例（程式依賴這些定義，改動必須同步改程式與測試）
 
@@ -87,7 +87,7 @@ CAD 檔裡的頂座只是順著連桿擺著，**沒有組裝到頂板**。真正
 每個 z0 的認證錐（E = 1.5）與傾斜面積，是 `motion_space.json` 的 `home.bases`（`{z0, cone, area}`，`npm run space` 產生）。本文不再手抄表格：舊表的數字來自早期建置，已與現值不符。
 
 - 綁住的：z0 ≤ 10 是 R1（L3，φ 315°，含 1.4° 誤差）；15–55 是跨腿夾板 L0 `rod_yoke/clamp_a` × L1 `rod_yoke/clamp_a`（φ 180°，需 1.6 mm）；60 是 L0 `crank_yoke/clamp_a` × `motor_block`（φ 345°）。只看 IK 與關節表時 z0 35 最好（29.2°，reach 擋），網格與誤差把 15 mm 以上壓平在 ~18°：**傾斜的瓶頸是跨腿夾板的間隙**（CAD 槓桿）。
-- **home = (0, 0, z0, 0, 0, 0)**：z0 由 `space/home.py` 搜出（傾斜錐最寬）；現值只看 `web/assets/motion_space.json` 的 `home.pose`。早期建置的錐與面積數字已不作現值，本文不再抄。
+- **home = (0, 0, z0, 0, 0, 0)**：z0 由 `space/home.py` 搜出（傾斜錐最寬）；現值只看 web/assets/motion_space.json 的 `home.pose`。早期建置的錐與面積數字已不作現值，本文不再抄。
 - 代價：home 的平移比零位窄。以 `npm run reach -- 0,0,30,0,0,0` 與 `npm run reach -- 0,0,0,0,0,0` 比較（認證、E = 1.5、單軸）：兩者的停點與 stop 原因由輸出給，本文不抄數字。x 方向被跨腿夾板擋住（stop 原因指名哪一對）；設計幾何（E = 0）的 x 範圍跑 `--no-err` 版本。
 - 24 個方向是取樣：最窄的方向可能落在取樣點之間，錐是估計，不是保證。
 - 誰用 home：腳本與模擬情境是相對 home 的偏移（`host/session/scenarios.py`；`ScriptRun` 以回程的終點為中心）；剛體模型從 home 靜止起跑（`mech/rigid.py` `simulate(home=…)`）；agent 頁的模擬是主機的 Script（`host/session/simulate.py`）；主機的 Script 先回 home、Balance 先到 home 再繞它平衡（`Plant.home`，連同簽章讀 `motion_space.json`）。plant 開機仍在零位（R1 頂點的放手姿態），plant 對剛體模型的交叉驗證（`evals/validate.py`）兩邊都從零位起跑、走同一條 min-jerk 到 home 再跑情境。情境是原本的振幅（tilt 12°／−8°、sway 15 mm／8 mm／6°／10°、fast 3 Hz z 15 mm／roll 8°）：繞零位會越過 R1，繞 home 可行，`tests/test_space_assets.py` 在 home 認證（從零位走到 home，再直線走到情境的兩端，E = 1.5）。
