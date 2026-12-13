@@ -107,9 +107,9 @@ def _motor_on_refused(s) -> str | None:
     return None
 
 
-def motor(live, msg: dict) -> None:
-    """`power motor on|off|ask` (host/machine/mpwr.py): one MPWR to the G474 and the state it answers; a refusal (the G474's words) is a ValueError. OFF is
-    always taken and logged with who (the lease holder) and why, then the platform holds (as every verb but Enable does); ON is refused here while a mode
+def motor(live, msg: dict) -> dict:
+    """`power motor on|off|ask` (host/machine/mpwr.py): one MPWR to the G474 -> the state it answers (mpwr.state); a refusal (the G474's words) is a ValueError. OFF is
+    always taken and logged with who (the lease holder), then the platform holds (as every verb but Enable does); ON is refused here while a mode
     runs or a drive is on, and by the G474 within its off-dwell."""
     state = msg.get("state")
     if state not in mpwr.STATES:
@@ -118,13 +118,15 @@ def motor(live, msg: dict) -> None:
     with s.runner.lock:
         if state == "on" and (why := _motor_on_refused(s)) is not None:
             raise ValueError(f"power motor on: {why}")
-        s.machine.motor_power(mpwr.LEVEL[state])
+        said = mpwr.state(s.machine.motor_power(mpwr.LEVEL[state]))
     if state == "off":
-        jsonlog.event(_LOG, logging.WARNING, "motor_power_off", f"motor power off: who={live.lease.holder} why={msg.get('why') or '(not given)'}")
+        jsonlog.event(_LOG, logging.WARNING, "motor_power_off", f"motor power off: who={live.lease.holder}")
         live.hold()
+    return said
 
 
-def power(live, msg: dict) -> None:
+def power(live, msg: dict) -> dict | None:
+    """One `power` command -> what `motor` answers (the supply's state); the other actions answer nothing (the frames say their effect)."""
     action = msg.get("action")
     if action == "motor":
         return motor(live, msg)

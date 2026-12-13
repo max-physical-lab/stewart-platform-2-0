@@ -256,6 +256,8 @@ def _claim(x: Ctx) -> object:
 
 
 def _power(x: Ctx) -> object:
+    if x.msg["action"] == "motor":  # (answered: the G474's own supply state is the command's result)
+        return x.c.ask(x.msg, x.timeout)
     x.c.power(x.msg["action"], x.timeout, **{k: v for k, v in x.msg.items() if k not in ("type", "action")})
 
 
