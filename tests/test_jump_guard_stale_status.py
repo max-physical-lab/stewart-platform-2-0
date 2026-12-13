@@ -46,13 +46,13 @@ class _Host:
         return self.q.copy()
 
 
-def _runner():
+def stale_status_runner():
     m, h = _Machine(), _Host()
     return RealRunner(cast(Any, h), cast(Any, m), Clock(), rate=800.0), m, h
 
 
 def test_a_stale_status_keeps_the_reference():
-    r, m, h = _runner()
+    r, m, h = stale_status_runner()
     r.tick(0.0)
     h.q[:] = np.radians(0.5)
     r.tick(1 / 800)
@@ -64,7 +64,7 @@ def test_a_stale_status_keeps_the_reference():
 
 
 def test_a_real_stop_lets_the_reference_go():
-    r, m, h = _runner()
+    r, m, h = stale_status_runner()
     r.tick(0.0)
     m.st, m.g474 = replace(m.st, state="stopped"), "stopped"
     r.tick(0.1)

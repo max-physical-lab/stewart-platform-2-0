@@ -12,7 +12,7 @@ from typing import Any, cast
 import pytest
 
 from host.base import heap
-from tests.test_jump_guard_stale_status import _runner
+from tests.test_jump_guard_stale_status import stale_status_runner
 from tests.test_real_jump_guard import Machine, runner
 
 
@@ -57,7 +57,7 @@ def test_no_full_collection_runs_by_itself_while_the_drives_follow():
     """A full collection of a session's objects takes 150–200 ms on a loaded felix, against the G474's 250 ms (REAL 12-13, two faults)."""
     was = gc.get_threshold()
     heap.enable()
-    r, m, _ = _runner()
+    r, m, _ = stale_status_runner()
     try:
         r.tick(0.0)  # the drives follow
         assert gc.get_threshold() == (was[0], was[1], heap.NEVER)
