@@ -10,12 +10,17 @@ def path(tmp_path):
     return tmp_path / "state" / holding.FILE
 
 
+def holder(path, now=None):
+    record = holding.read(path, now=now)
+    return record.id if record else None
+
+
 def test_one_holder_and_the_refusal_says_how_to_get_it(path):
     holding.take(path, "a", "session-a", "current sweep", now=100.0)
     with pytest.raises(holding.Held, match=r"held by session-a \(current sweep\).*jobdesk real hold"):
         holding.take(path, "b", "session-b", "balance", now=101.0)
     assert holding.take(path, "a", "session-a", "current sweep", now=105.0).since == 100.0  # its own again: renewed
-    assert holding.read(path, now=106.0).id == "a"  # (read from the file: what a restarted hub and the flash tools see)
+    assert holder(path, now=106.0) == "a"  # (read from the file: what a restarted hub and the flash tools see)
 
 
 def test_it_ends_when_the_holder_stops_renewing_or_stops_using_it(path):
@@ -33,13 +38,13 @@ def test_a_command_of_the_holder_keeps_it_and_a_planned_stop_of_the_hub_is_cover
     holding.take(path, "a", "a", "w", now=0.0)
     holding.renew(path, "a", used=10.0, now=10.0)
     holding.renew(path, "a", ttl_s=600.0, now=12.0)  # before the hub is stopped to flash: nobody renews for a while
-    assert holding.read(path, now=500.0).id == "a"
+    assert holder(path, now=500.0) == "a"
     assert holding.read(path, now=10.0 + holding.IDLE_S + 1) is None
 
 
 def test_let_go_by_the_holder_or_taken_from_it_by_a_person(path):
     holding.take(path, "a", "a", "w")
-    assert holding.release(path, "b") is False and holding.read(path).id == "a"
+    assert holding.release(path, "b") is False and holder(path) == "a"
     assert holding.release(path, "a") is True and holding.read(path) is None
     holding.take(path, "a", "a", "w")
     assert holding.release(path) is True

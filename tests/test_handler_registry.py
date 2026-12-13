@@ -51,7 +51,11 @@ class Live:
 
 
 def test_every_real_row_has_a_handler_and_admission_names_the_rest():
-    missing = [v.name for v in verbs.on("real") if verbs.handler_for(realcmd.REAL_HANDLERS, {"type": v.type, "action": v.action}) is None and v.type != "claim"]
+    missing = [
+        v.name
+        for v in verbs.on("real")
+        if verbs.handler_for(realcmd.REAL_HANDLERS, {"type": v.type, "action": v.action}) is None and v.type not in ("claim", "hold")
+    ]  # (the lease gate answers both)
     assert not missing, missing
 
 
