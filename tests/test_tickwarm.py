@@ -1,8 +1,11 @@
-"""The tick and link threads load no numba kernel during a balance trial: what they call is loaded when the hub is built (host/served/tickwarm.py).
-A kernel loaded on the tick is compiled there on a cold cache, seconds in which the G474 hears nothing and faults. `Dispatcher.compile` is where a
-kernel's first call with new argument types goes, from the disk cache or through the compiler, so this holds on a warm cache too."""
+"""From the `mode balance` command on, a trial loads no numba kernel and imports no module: what it calls is loaded when the hub is built
+(host/served/tickwarm.py). A kernel loaded on the tick, or while a mode is installed beside it, is compiled there on a cold cache, time in which
+the G474 may hear nothing and faults (#916, #945). `Dispatcher.compile` is where a kernel's first call with new argument types goes, from the disk
+cache or through the compiler, so this holds on a warm cache too. The tick and link threads are watched for the whole run, before the command as
+well. (A first import is seen only in a process that has not run a trial: `jobdesk test` runs a file per process.)"""
 
 import json
+import sys
 import threading
 
 import pytest
@@ -17,13 +20,13 @@ def _fresh_ball_lag():
     built.ball_lag_path()  # Balance is refused without it
 
 
-def test_a_balance_trial_loads_no_kernel_on_the_tick_or_link_thread(tmp_path, monkeypatch):
+def test_a_balance_trial_loads_nothing_once_it_is_commanded(tmp_path, monkeypatch):
     monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path))
-    late = []
+    late, commanded, imported = [], [False], []
     compile_ = Dispatcher.compile
 
     def noted(self, sig):
-        if (thread := threading.current_thread().name) in ("host-tick", "real-link"):
+        if (thread := threading.current_thread().name) in ("host-tick", "real-link") or commanded[0]:
             late.append(f"{thread}: {self.py_func.__module__}.{self.py_func.__qualname__}{sig}")
         return compile_(self, sig)
 
@@ -39,10 +42,13 @@ def test_a_balance_trial_loads_no_kernel_on_the_tick_or_link_thread(tmp_path, mo
             await enable_on(a, live, 60)
             await until(lambda: live.session.report()["camera"]["state"] == "live", 60)
             await a.send_str(json.dumps({"type": "sim", "action": "drop", "xy": [20, -10], "height": 0, "v": [0, 0]}))  # a ball, or no frame is looked at
+            loaded, commanded[0] = set(sys.modules), True
             await a.send_str(json.dumps({"type": "mode", "mode": "balance", "secs": 10}))
             t = await next_msg(a, "trial", timeout=120)
             assert t["ended"] == "done", t
+            imported.extend(sorted(set(sys.modules) - loaded))
             await a.close()
 
     run(go(), 400)
     assert not late, late
+    assert not imported, imported
