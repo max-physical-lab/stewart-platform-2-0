@@ -14,10 +14,10 @@ analysis (host/analysis/imuana.py) maps every sample to the encoders' clock.
 Out: <state>/imu/<name>/: header (JSON: the store, the plan, the IMU's range), imu.jsonl (the ESP's lines: seq, mono, text),
 clock.jsonl (mono, link t), holds.jsonl (one still per line), motions.jsonl (one tape per line), link (JSON: how it ended).
 
-    SP2_STATE_DIR=~/sp2-state uv run python -m host.analysis.imurec record NAME [--hub real] [--holds 24] [--seed 1] [--plan]
+    SP2_STATE_DIR=~/sp2-state uv run python -m host.analysis.imurec record [NAME] [--hub real] [--holds 24] [--seed 1] [--plan]
     SP2_STATE_DIR=~/sp2-state uv run python -m host.analysis.imuana NAME
-    SP2_STATE_DIR=~/sp2-state uv run python -m host.analysis.imurec calibrate NAME [--hub real]   # the system's own: record, identify, store, say the lean
-    SP2_STATE_DIR=~/sp2-state uv run python -m host.analysis.imurec level NAME [--hub real]       # ~1 min of stills: the base's level, stored (Balance reads it)
+    SP2_STATE_DIR=~/sp2-state uv run python -m host.analysis.imurec calibrate [NAME] [--hub real]   # the system's own: record, identify, store, say the lean
+    SP2_STATE_DIR=~/sp2-state uv run python -m host.analysis.imurec level [NAME] [--hub real]       # ~1 min of stills: the base's level, stored (Balance reads it)
 
 Ends at home, then pose 0, then released; stopped early (a fault, a refusal), the drives are stopped and held."""
 
@@ -39,6 +39,7 @@ from host.calrun.calreads import store
 from host.sense import imumount as IM
 from space.scene import home_pose
 
+from . import runname
 from .geomrec import _go, _power, _space_refusal, _state, release, still
 
 HOLD_SPAN = np.array([15, 15, 10, 12, 12, 15.0])  # mm, deg about home: the holds' box (the task space's ±25 mm, ±15°, yaw ±20°, kept in)
@@ -272,10 +273,15 @@ def run_motion(c, tag: str, script: str, params: dict, log=print) -> tuple[dict,
     raise AssertionError("unreachable")
 
 
+def tag_of(name: str, i: int) -> str:
+    """The hub recording of a campaign's motion `i`."""
+    return f"imu-{name}-{i}"
+
+
 def motions(c, name: str, out: Path, todo: tuple = MOTIONS, camera: bool = False, log=print) -> str:
     with out.open("a") as fh:
         for i, (script, params) in enumerate(todo):
-            tag = f"imu-{name}-{i}"
+            tag = tag_of(name, i)
             m0 = time.monotonic()
             cam = camd("/record", {"name": tag[-40:], "mode": "plate", "seconds": secs_of(script, params) * 3 + 30}) if camera else None
             try:
@@ -305,7 +311,7 @@ def _args() -> argparse.Namespace:
         help="calibrate: record CALIBRATE_RUNS hop runs, identify the mount, store it when it passes its gate; level: stills alone (the ball may stay on "
         "the plate), the base's level and the accelerometer's bias, stored when they pass their gate",
     )
-    ap.add_argument("name")
+    runname.add_arguments(ap)
     ap.add_argument("--hub", default="real")
     ap.add_argument("--holds", type=int, default=24)
     ap.add_argument("--hops", type=int, default=0, help="N hops of small fast waypoints runs (stills at rest between them), instead of holds and motions")
@@ -376,9 +382,8 @@ def main() -> None:
     from host.client.api import Client  # lazy: defers aiohttp
     from host.client.cli import hub_url  # lazy: defers aiohttp
 
+    a.name = runname.settle(a.name, a.step, paths.imu_dir, lambda n: [tag_of(n, i) for i in range(len(todo))], overwrite=a.overwrite)
     d = paths.imu_dir(a.name)
-    if d.exists():
-        raise SystemExit(f"{d}: already recorded (a new name)")
     c = Client(hub_url(a.hub), who="imurec")
     c.claim()
     d.mkdir(parents=True)
