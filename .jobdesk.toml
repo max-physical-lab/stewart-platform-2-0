@@ -68,6 +68,19 @@ match = '''(?x)
 needs = []
 here = true
 
+# A product build's size. Without it a run once granted one core is measured at one core and given one ever after (#831: the motion-space search
+# on a single worker for hours). The figures are deploy-build's, measured; `-c`/`-m` still win.
+[[rule]]
+match = 'npm\ run\ assets(?![\w:-])|stages\.py\ (run|exec)\ assets(?![\w-])'
+needs = []
+cpu = 4
+gb = 10
+
+[[rule]]
+match = 'npm\ run\ space(?![\w:-])|stages\.py\ (run|exec)\ space(?![\w-])'
+needs = []
+cpu = 4
+
 # The real-browser checks skip (exit 0) where there is no system Chrome: on a Linux node that reads as a pass that checked nothing.
 [[rule]]
 match = 'tests/browser/'
