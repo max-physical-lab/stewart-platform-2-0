@@ -123,6 +123,11 @@ def _read(age: np.ndarray, fresh_s: float, cranks: tuple[np.ndarray, np.ndarray]
     return out
 
 
+def _left_out(read: dict | None, dropped: int, tail: float) -> dict:
+    """`left_out` (samples with a stale read) and `tail_s` (s from the last sample counted to the window's last), only when ages were judged."""
+    return {} if read is None else {"left_out": dropped, "tail_s": round(tail, 3)}
+
+
 def score(
     t,
     pose,
@@ -165,9 +170,7 @@ def score(
     out: dict = {
         "secs": secs,
         "samples": n,
-        **(
-            {} if read is None else {"left_out": len(fresh) - n, "tail_s": round(window_end - float(ts[-1]), 3)}
-        ),  # (what `samples` and the numbers do not rest on)
+        **_left_out(read, len(fresh) - n, window_end - float(ts[-1])),
         "track_mm": _stat(np.linalg.norm(d[:, :3], axis=1), ts - t0),
         "track_deg": _stat(np.abs(d[:, 3:]).max(axis=1)),
         **({} if read is None else {"read": read}),
