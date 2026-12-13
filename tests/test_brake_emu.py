@@ -13,6 +13,7 @@ from host.session import machsel
 from host.session.brake import Brake, stop_mode
 from host.session.host import Follow, Hold
 from tests.emufix import powered
+from tests.waiting import wait_until
 
 
 @pytest.fixture
@@ -51,8 +52,27 @@ def _drive(s) -> None:
     assert s.wait_driving()  # (on, and the host's tick has taken it in: a motion installed before that tick is dropped, #863)
     with s.runner.lock:
         x0 = np.array(s.host.setpoint, float)
-        s.host.mode = Follow(lambda u: x0 + np.array([0, 0, 0, 6 * (1 - math.cos(2 * math.pi * 0.8 * u)), 0, 0]))
+
+        def swing(u):
+            s.swung = u  # (the swing's phase at the newest tick: _fast reads it under the lock)
+            return x0 + np.array([0, 0, 0, 6 * (1 - math.cos(2 * math.pi * 0.8 * u)), 0, 0])
+
+        s.host.mode = Follow(swing)
     s.clock.sleep(0.31)  # (its fastest: a quarter period)
+
+
+def _swap_at_speed(s, mode) -> None:
+    """Install `mode()` right after a tick that commands at least 25 of the swing's 30 deg/s. A sleep alone does not place the swap: overshot
+    to the turnaround the command stands still, dropping it to 0 is no jump, and the guard rightly reads nothing."""
+
+    def swapped() -> bool:
+        with s.runner.lock:  # (no tick runs while it is held: `swung` is the last one's)
+            if abs(math.sin(2 * math.pi * 0.8 * s.swung)) < 25 / 30:
+                return False
+            s.host.mode = mode()
+            return True
+
+    wait_until(swapped, 10.0, "a tick at speed", clock=s.clock)
 
 
 def test_the_old_stop_dropped_the_speed_in_one_tick_the_guard_trips_and_the_hub_serves_on(emu):
@@ -60,8 +80,7 @@ def test_the_old_stop_dropped_the_speed_in_one_tick_the_guard_trips_and_the_hub_
     tick lives, and the next Enable clears it."""
     s = emu
     _drive(s)
-    with s.runner.lock:
-        s.host.mode = Hold(s.host.setpoint)
+    _swap_at_speed(s, lambda: Hold(s.host.setpoint))
     s.clock.sleep(0.3)
     assert s.runner.failed is None, s.runner.failed
     assert s.runner.tripped is not None and "accelerates" in s.runner.tripped, s.runner.tripped
