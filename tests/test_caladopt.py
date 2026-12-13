@@ -23,7 +23,7 @@ def _write(path, doc) -> None:
 
 
 def _header(name: str, store: CalStore, **changed) -> dict:
-    """The record's header.json: the store the level was fitted through (what `imurec level` keeps), `changed` keys differing from the store's now."""
+    """The record's header file: the store the level was fitted through (what `imurec level` keeps), `changed` keys differing from the store's now."""
     doc = store.read() | changed
     _write(paths.imu_dir(name) / "header.json", {"store": doc})
     return doc

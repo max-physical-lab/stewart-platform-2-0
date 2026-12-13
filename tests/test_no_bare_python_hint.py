@@ -9,9 +9,9 @@ ROOT = Path(__file__).resolve().parent.parent
 BARE = re.compile(r"(?<!uv run )(?<![\w./-])python3? (-m |[\w./-]+\.py)")
 
 
-def _strings(tree: ast.AST):
-    """(line, text) of every string constant that is not a docstring or a `prog=` / `PROG` value."""
-    skip = set()
+def _skipped(tree: ast.AST) -> set[int]:
+    """The ids of the nodes that are not hints: docstrings and what a `prog=` keyword or a `PROG` assignment holds."""
+    skip: set[int] = set()
     for n in ast.walk(tree):
         if isinstance(n, (ast.Module, ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)) and n.body and isinstance(n.body[0], ast.Expr):
             skip.add(id(n.body[0].value))
@@ -19,6 +19,12 @@ def _strings(tree: ast.AST):
             skip.update(id(x) for x in ast.walk(n.value))
         if isinstance(n, ast.Assign) and any(isinstance(t, ast.Name) and t.id == "PROG" for t in n.targets):
             skip.update(id(x) for x in ast.walk(n.value))
+    return skip
+
+
+def _strings(tree: ast.AST) -> list[tuple[int, str]]:
+    """(line, text) of every string constant that is not a docstring or a `prog=` / `PROG` value."""
+    skip = _skipped(tree)
     return [(n.lineno, n.value) for n in ast.walk(tree) if isinstance(n, ast.Constant) and isinstance(n.value, str) and id(n) not in skip]
 
 
