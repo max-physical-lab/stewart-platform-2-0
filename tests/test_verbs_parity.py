@@ -58,7 +58,7 @@ def example(row) -> tuple[list[str], dict]:
             a = by.get(name)
             if a is None:  # the client's own option (verbs.ClientOpt): on the command line, not in the message
                 argv += [t] if own[name] == "flag" else [t, "2.5"]
-                i += own[name] == "num"
+                i += own[name] != "flag"  # (its value placeholder)
             elif a.type == "bool":
                 argv.append(t.split("|")[0])
                 want[name] = True
