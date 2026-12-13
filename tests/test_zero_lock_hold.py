@@ -135,7 +135,7 @@ class FakeVC:
     """The vision thread's surface that visionzero's calibrate uses: two trusted stills with leg 0 off by `err` degrees; each still takes
     0.3 s, as a camera still does."""
 
-    def __init__(self, live, err: float):
+    def __init__(self, live, err: float | list[float]):
         self.live, self.err = live, err
         self.slip = SlipGuard(live)  # (zerocheck.run's clear takes its lock)
 
@@ -152,7 +152,7 @@ class FakeVC:
         s = self.live.session
         time.sleep(0.3)
         read = np.degrees(s.machine.status().q).tolist()
-        e = [self.err, 0.0, 0.0, 0.0, 0.0, 0.0]
+        e = self.err if isinstance(self.err, list) else [self.err, 0.0, 0.0, 0.0, 0.0, 0.0]
         return {"ok": True, "trusted": True, "why": None, "rms_px": 0.1, "e_deg": e, "read_deg": read}
 
 
@@ -161,9 +161,19 @@ def platform_zero(s, live):
 
 
 def vision_apply(s, live):
-    out = visionzero.calibrate(FakeVC(live, 2.0), epoch=None)
+    out = visionzero.calibrate(FakeVC(live, 3.0), epoch=None)
     assert "re-zeroed legs [0]" in out["msg"], out
     return out
+
+
+def test_vision_apply_writes_only_the_legs_past_the_camera_models_own_error(emu):
+    """07:59 REAL (#878): a camera model a remount had made stale read legs 0–2 off by 0.7–2.0° beside a real slip of leg 5."""
+    s = emu
+    before = list(zip(s.calib.zero, s.calib.turns, strict=True))
+    out = visionzero.calibrate(FakeVC(make_live(s), [-0.73, 2.03, -1.16, 0.39, 0.16, -45.28]), epoch=None)
+    assert out["legs"] == [5], out
+    assert "legs [0, 1, 2] read 0.6–2.5° off" in out["msg"], out
+    assert [i for i, now in enumerate(zip(s.calib.zero, s.calib.turns, strict=True)) if now != before[i]] == [5], out
 
 
 def platform_trim(s, live):

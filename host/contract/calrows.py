@@ -113,7 +113,7 @@ CAL_ROWS: tuple[Verb, ...] = (
         power="off-or-stopped",
         widget="cal-vision-apply",
         cli="cal vision-apply",
-        summary="calibrate from the camera: the legs it sees off by the skip limit or more re-zeroed to where it sees them, then checked "
+        summary="calibrate from the camera: the legs it sees off by more than its own error bound (2.5°) re-zeroed to where it sees them, then checked "
         "(host/camera/visionzero.py: two stills, rezero, one more still; off or stopped, refused on (calwrites.zero_from_truth), nothing moves); progress in cal.vision",
     ),
     Verb(

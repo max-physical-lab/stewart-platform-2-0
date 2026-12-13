@@ -1,17 +1,22 @@
 """The vision calibration's Calibrate (user 11-30: the Calibrate window's Vision mode calibrates the machine, not only measures it): the legs
-the camera sees off by LIMIT or more are re-zeroed to where it sees them (host/calrun/rezero.py, the only re-zero), and the result is measured again.
+the camera sees off by more than its own error bound are re-zeroed to where it sees them (host/calrun/rezero.py, the only re-zero), and the
+result is measured again.
 
-Computes what the judge does not: the two-still agreement, the re-zero of the legs past LIMIT, and the verify still (the judge gives one still's errors).
+Computes what the judge does not: the two-still agreement, which legs to write, and the verify still (the judge gives one still's errors).
 
     still 1, still 2   two trusted stills (host/camera/visioncal.py one(), each FRAMES frames and a judge; a still the plate's motion spoiled is
                        taken again, up to TRIES times). They must agree: every leg's error within AGREE, and the reads within camnoise.STILL
                        (nothing moved between them). The truth is their mean: q_read + e.
-    apply              the legs with |e| ≥ LIMIT (the skip rule's: one still's worst on the baseline recordings, host/cal/skiprule.py), re-zeroed
-                       to that truth (host/calrun/calwrites.py _zero: off or stopped; an `on` machine is refused, not stopped: the row says
-                       off-or-stopped, tests/test_gate_rows.py probes it). Refused too when what turns a read into a crank angle (_frame) was
-                       rewritten since the first still; the file's other writes (the slip guard's zeros marker) do not void the stills.
-                       Nothing moves: the G474 relabels its frame (ORIGIN) and the file takes the new zero/turns.
-    verify             one more still: every leg within LIMIT, or the job says which are not.
+    apply              the legs with |e| ≥ zerocheck.threshold() (the camera model's residual plus one still's noise: the bound the zero check
+                       passes a zero by). A smaller offset is inside the model's own error and is reported, not written: two stills at one pose
+                       agree however wrong the model is, so writing it puts the model's error into the zero (07:59 REAL, #878: a model a remount
+                       had made stale, legs 0–2 rewritten by 0.7–2.0°; the identification, `geomrec` and `geomfit`, is what corrects those).
+                       Re-zeroed to that truth (host/calrun/calwrites.py _zero: off or stopped; an `on` machine is refused, not stopped: the
+                       row says off-or-stopped, tests/test_gate_rows.py probes it). Refused too when what turns a read into a crank angle
+                       (_frame) was rewritten since the first still; the file's other writes (the slip guard's zeros marker) do not void the
+                       stills. Nothing moves: the G474 relabels its frame (ORIGIN) and the file takes the new zero/turns.
+    verify             one more still: every written leg within LIMIT (the skip rule's: one still's worst on the baseline recordings,
+                       host/cal/skiprule.py) and every other within the bound, or the job says which are not.
 
 Enable is not needed (the user's enable → calibrate → release): ORIGIN moves nothing and wants the cranks still, which an `off` machine
 is; and an Enable is refused exactly when this is needed (a whole turn in doubt: host/safety/lastpose.py). Each step is the job's `progress`
@@ -25,6 +30,7 @@ import numpy as np
 
 from host.calrun import calwrites
 from host.calrun.trusted import trusted_still
+from host.calrun.zerocheck import threshold
 from host.cal.calstore import origin_of
 from host.cal.skiprule import LIMIT
 
@@ -72,7 +78,8 @@ def _frame(calib) -> tuple:
     return tuple(calib.legmap), tuple(calib.sign), tuple(calib.turns), tuple(calib.zero)
 
 
-def _rezero(vc, s, issuer: tuple, epoch: int | None) -> dict:
+def _stills(vc, s, epoch: int | None) -> tuple[np.ndarray, np.ndarray] | dict:
+    """Two stills that agree: (each leg's error, the cranks the camera sees: model deg), else the refusal."""
     frame = _frame(s.calib)
     a = trusted_still(vc, "still 1 of 2")
     _voided(vc, epoch)  # (a Stop during the first still: the job ends here, nothing is written)
@@ -86,12 +93,27 @@ def _rezero(vc, s, issuer: tuple, epoch: int | None) -> dict:
     if _frame(s.calib) != frame:
         return {"ok": False, "msg": "the calibration's zero or turns were rewritten between the stills: measure again"}
     e = (ea + eb) / 2
-    legs = [i for i in range(6) if abs(e[i]) >= LIMIT]
+    return e, (np.asarray(a["read_deg"]) + np.asarray(b["read_deg"])) / 2 + e  # (model crank deg: the calibrated read plus its error)
+
+
+def _past(e: np.ndarray, bound: float) -> tuple[list[int], str]:
+    """The legs to write (off by `bound` or more), and what to say of those the camera sees off but cannot tell from its own error."""
+    legs = [i for i in range(6) if abs(e[i]) >= bound]
+    kept = [i for i in range(6) if LIMIT <= abs(e[i]) < bound]
+    note = f"; legs {kept} read {LIMIT}–{bound}° off, inside the camera model's own error: not written (identify the model again)" if kept else ""
+    return legs, note
+
+
+def _rezero(vc, s, issuer: tuple, epoch: int | None) -> dict:
+    if isinstance(got := _stills(vc, s, epoch), dict):
+        return got
+    e, truth = got
+    bound = threshold()
+    legs, note = _past(e, bound)
     before = [round(float(x), 3) for x in e]
     if not legs:
-        s.turns.confirm(range(6))  # (the camera agrees with every read)
-        return {"ok": True, "msg": f"every leg within {LIMIT}°: nothing to calibrate", "legs": [], "before": before}
-    truth = (np.asarray(a["read_deg"]) + np.asarray(b["read_deg"])) / 2 + e  # (model crank deg: the calibrated read plus its error)
+        s.turns.confirm(range(6))  # (the camera agrees with every read, within what it can tell)
+        return {"ok": True, "msg": f"every leg within {bound}°: nothing to calibrate{note}", "legs": [], "before": before}
     if vc.stopping():  # a stop that came during the stills: the re-zero is not written
         return {"ok": False, "msg": "stopped before the re-zero: nothing was written"}
     vc.step("apply", 0, 1)
@@ -112,7 +134,7 @@ def _rezero(vc, s, issuer: tuple, epoch: int | None) -> dict:
         epoch=epoch,
     )
     after = trusted_still(vc, "verify")
-    off = [i for i in range(6) if abs(after["e_deg"][i]) >= LIMIT]
+    off = [i for i in range(6) if abs(after["e_deg"][i]) >= (LIMIT if i in legs else bound)]
     s.turns.confirm([i for i in range(6) if i not in off])  # (the legs the verify still agrees with: any turn doubt the wait holds ends)
     words = f"re-zeroed legs {legs} (rev {out['rev']}, turns {out['turns']})"
     return {
@@ -121,7 +143,7 @@ def _rezero(vc, s, issuer: tuple, epoch: int | None) -> dict:
         "before": before,
         "after": [round(float(x), 3) for x in after["e_deg"]],
         "rev": out["rev"],
-        "msg": words + (f"; legs {off} still off by {LIMIT}° or more" if off else f"; every leg now within {LIMIT}°"),
+        "msg": words + (f"; legs {off} still off" if off else f"; each now within {LIMIT}°") + note,
     }
 
 
