@@ -1,7 +1,8 @@
 """The machine's zeros state and the IMU tilt watch (the calibration rewrite, phase 1).
 
 The state is the machine's, not a leg's: trusted(source, rev) or doubted(reason, legs). Doubted refuses Enable and names the one remedy (the board
-calibration). The watch is detect only: it judges a tilt residual against a threshold that comes from the measured table, never from here."""
+calibration). The watch is detect only: it judges each look's tilt residual against zeroswatch.THRESHOLD_DEG (#992); the look itself is tested in
+test_zeroswatch_look.py."""
 
 from __future__ import annotations
 

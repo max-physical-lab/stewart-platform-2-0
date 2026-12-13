@@ -21,6 +21,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 
 import numpy as np
+from numpy.typing import ArrayLike
 
 ACTOR = "ident:imu"
 KEY = "imu"
@@ -35,6 +36,7 @@ class Cal:
     level: np.ndarray  # (2,) rad: the base's tilt
     rev: int | None = None  # the calibration rev it was read at (None: ideal)
     kg: np.ndarray = field(default_factory=lambda: np.ones(3))  # (3,) the gyro's sensitivity
+    r_mm: np.ndarray | None = None  # (3,) mm: the IMU's place on the plate, the lever arm (None: not stored)
 
     @property
     def up(self) -> np.ndarray:
@@ -46,7 +48,7 @@ class Cal:
         k = np.array([lx, ly, 0.0]) / th
         return EZ * np.cos(th) + np.cross(k, EZ) * np.sin(th) + k * (k @ EZ) * (1 - np.cos(th))
 
-    def specific_force(self, f) -> np.ndarray:
+    def specific_force(self, f: ArrayLike) -> np.ndarray:
         """The accelerometer's reading (g, sensor axes) with its bias and gain removed."""
         return (np.asarray(f, float) - self.ba) / self.ka
 
@@ -139,6 +141,7 @@ def of(doc: dict, rig: dict | None = None) -> Cal:
         np.asarray(s["level_rad"], float),
         doc.get("rev"),
         np.asarray(s.get("gyro", {}).get("k", np.ones(3)), float),
+        r_mm=None if s.get("r_mm") is None else np.asarray(s["r_mm"], float),
     )
 
 
