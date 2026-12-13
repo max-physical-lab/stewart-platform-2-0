@@ -26,10 +26,13 @@ from __future__ import annotations
 
 import weakref
 from collections.abc import Generator
+from functools import cache
 from pathlib import Path
 from typing import TYPE_CHECKING, Literal
 
 import numpy as np
+
+from source.closure import fingerprint, imports
 
 from . import limits as tables  # the module (Space takes a Limits named limits)
 from .terms import CLEAR
@@ -55,14 +58,32 @@ Meshes = bool | Literal["fast"]
 SEARCH = 14  # changes to what the search finds from the same inputs (bump it with any such change: CLAUDE.md)
 
 
+@cache
+def search_code() -> str:
+    """A hash of the repo files the motion space's search imports (space/pipeline.py's closure, the one the PIN test takes). SEARCH says
+    what a search's output is; this says which code computed it, so a code change re-searches with no bump and no re-pin (#828)."""
+    return fingerprint(sorted(imports(["space/pipeline.py"])))
+
+
 def space_signature(rig, catalog, limits_file, margin: float = CLEAR, err=None, assets: Path | None = None) -> str:
     """What a motion space was computed for (motion_space JSON): the assembly,
     the joint and partner tables, the clearance and the meshes' slack on it, the
     operational error, and by
-    which search (SEARCH: an older search's file is refused). `assets`: the directory whose collision.npz key is the meshes'
+    which search (SEARCH: an older search's file is refused) and which code (search_code). `assets`: the directory whose collision.npz key is the meshes'
     (default: the built assets)."""
     return fnv(
-        stringify([partner_signature(rig, catalog, assets), limits_file["table"], limits_file["partners"], margin, err, *tables.slacked(assets), SEARCH])
+        stringify(
+            [
+                partner_signature(rig, catalog, assets),
+                limits_file["table"],
+                limits_file["partners"],
+                margin,
+                err,
+                *tables.slacked(assets),
+                SEARCH,
+                search_code(),
+            ]
+        )
     )
 
 
