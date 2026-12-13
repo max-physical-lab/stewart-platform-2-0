@@ -217,7 +217,7 @@ CAL_ROWS: tuple[Verb, ...] = (
         rigs=BOTH,
         drives=True,
         power="off",
-        args=args(f"ma:ma6[{CURRENT_MIN},{CURRENT_MAX}]={CURRENT_PAGE_DEFAULT}@"),
+        args=args(f"ma:ma6[{CURRENT_MIN},{CURRENT_MAX}]={CURRENT_PAGE_DEFAULT}@ trial?:bool end?:bool"),
         widget="cal-current",
         cli="cal current MA",
         summary="the drives' working current (off only; host/calrun/calcurrent.py, both rigs)",

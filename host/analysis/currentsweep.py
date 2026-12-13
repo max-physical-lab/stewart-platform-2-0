@@ -1,18 +1,19 @@
 """The drives' static and dynamic characteristics against their working current, driven through the hub as a client (host/client): each level
-sets the current (`calrun.current`: the released G474 boots the drives with it, RAM only).
+sets a trial current (`calrun.current trial`: the released G474 boots the drives with it, RAM only; the calibration file is never written).
 
 Per level, highest first: release, current, wait for off, Enable, home, then
   static   a tape (`rec`) while poses that load the legs differently are held; home is held twice more, reached from below and from above
            (what is left between the two is friction)
   dynamic  each chirp of MOTIONS as a recorded script (its own tape): the response to the command and the following error against the torque
            the motion needs (host/analysis/currentfrf.py)
-then home and release. A fault while moving stops the chirps at every lower current; the static part goes on.
+then home and release. The hub ends the trial itself when this client is gone (host/calrun/calcurrent.py). A fault while moving stops the chirps at every lower current; the static part goes on.
 
 The sweep ends at the first level whose holds sag. Sag, at any pose, judged against the first (highest) level:
   error  the mean plate pose's offset from the setpoint moves by more than ERR_MM (or ERR_DEG), or a leg's mean crank error by more than LEG_DEG
   drift  over the hold the pose's peak-to-peak grows by more than DRIFT_MM (or DRIFT_DEG)
   fault  the hub faulted or tripped, the machine left `on`, or a move or Enable was refused
-The thresholds are in the header before the first move. On every way out the drives are released and the current goes back to what it was.
+The thresholds are in the header before the first move. On every way out the drives are released and the trial ended, retried; if that
+fails the run exits non-zero and says so.
 
     SP2_STATE_DIR=~/sp2-state uv run python -m host.analysis.currentsweep run NAME [--hub real] [--levels 3000,2000,...] [--hold 3] [--plan]
     SP2_STATE_DIR=~/sp2-state uv run python -m host.analysis.currentsweep report NAME
@@ -56,6 +57,7 @@ DRIFT_MM, DRIFT_DEG = 0.2, 0.15
 CRITERION = {"err_mm": ERR_MM, "err_deg": ERR_DEG, "leg_deg": LEG_DEG, "drift_mm": DRIFT_MM, "drift_deg": DRIFT_DEG, "settle_s": SETTLE}
 BOOT_WAIT_S = 60.0  # the G474 boots the drives again after a new CONFIG
 ENABLE_TRIES, ENABLE_GAP_S = 4, 3.0
+RESTORE_TRIES, RESTORE_GAP_S = 3, 5.0
 
 
 def pose_of(name: str) -> list[float]:
@@ -97,7 +99,7 @@ def judge(stats: dict, base: dict) -> dict:
         "drift_deg": float(dp[3:].max()),
     }
     limits = {"err_mm": ERR_MM, "err_deg": ERR_DEG, "leg_deg": LEG_DEG, "drift_mm": DRIFT_MM, "drift_deg": DRIFT_DEG}
-    out["sag"] = [k for k, v in limits.items() if out[k] > v]
+    out["sag"] = [k for k, v in limits.items() if not out[k] <= v]  # (a value that is not a number breaks it too)
     return out
 
 
@@ -105,44 +107,70 @@ def verdict(res: dict, base: dict) -> dict:
     """`res` with what its holds break against the baseline level: `judged` per pose, `sag` the criteria broken."""
     res["judged"] = {p: judge(s, base["holds"][p]) for p, s in res["holds"].items() if p in base["holds"]}
     broken = {k for j in res["judged"].values() for k in j["sag"]}
-    res["sag"] = sorted(broken | ({"fault"} if res["fault"] else set()))
+    res["sag"] = sorted(broken)
     return res
 
 
-def _find_current(doc: object) -> list[int] | None:
-    """The `current_ma` list in a `cal status` reply, wherever it sits."""
+def _find(doc: object, key: str) -> list[int] | None:
+    """The list under `key` in a `cal status` reply, wherever it sits."""
     if isinstance(doc, dict):
-        if isinstance(doc.get("current_ma"), list):
-            return [int(x) for x in doc["current_ma"]]
+        if isinstance(doc.get(key), list):
+            return [int(x) for x in doc[key]]
         doc = list(doc.values())
     if isinstance(doc, list):
         for v in doc:
-            if (got := _find_current(v)) is not None:
+            if (got := _find(v, key)) is not None:
                 return got
     return None
 
 
 def current_of(c) -> list[int]:
-    got = _find_current(c.ask({"type": "cal", "action": "status"}, timeout=20.0))
+    """What the drives are booted with (a trial's current, else the file's)."""
+    got = _find(c.ask({"type": "cal", "action": "status"}, timeout=20.0), "current_live_ma")
     if got is None:
-        raise RuntimeError("cal status says no current_ma")
+        raise RuntimeError("cal status says no current_live_ma")
     return got
 
 
-def set_current(c, ma: list[int], log) -> None:
-    """Released first, then the current, then the G474's boot of the drives waited out; the file is read back."""
+def _boot(c, want: list[int], log, **cmd) -> None:
+    """Released first, then `calrun.current` with `cmd`, the G474's boot of the drives waited out; the current read back is `want`."""
     from .geomrec import _state, release  # lazy: defers numba
 
     if _state(c) != "off":
         release(c)
-    c.calrun("current", ma=list(ma))
+    c.calrun("current", **cmd)
     time.sleep(2.0)  # (the CONFIG goes at once; the G474's boot starts within a tick)
     if not c.wait_for(lambda f: f["host"]["power"]["state"] == "off" and f["board"]["state"] == "off", BOOT_WAIT_S):
-        raise TimeoutError(f"the G474 did not come back off within {BOOT_WAIT_S:g} s after the current {ma}")
+        raise TimeoutError(f"the G474 did not come back off within {BOOT_WAIT_S:g} s after the current {want}")
     got = current_of(c)
-    if got != list(ma):
-        raise RuntimeError(f"the current is {got}, asked {ma}")
+    if got != list(want):
+        raise RuntimeError(f"the current is {got}, want {want}")
     log({"current": got})
+
+
+def set_current(c, ma: list[int], log) -> None:
+    _boot(c, ma, log, ma=list(ma), trial=True)
+
+
+def restore(c, connect, before: list[int], log) -> str | None:
+    """The trial ended and the drives back on `before`: up to RESTORE_TRIES, on a new connection after the first. -> None, or why not."""
+    why = None
+    for k in range(RESTORE_TRIES):
+        try:
+            if k:
+                time.sleep(RESTORE_GAP_S)
+                c.close()
+                c = connect()
+            _boot(c, before, log, end=True)
+            break
+        except Exception as e:  # noqa: BLE001 each try's failure is recorded; the last one is the run's
+            why = f"{type(e).__name__}: {e}"
+            log({"restore_try": k + 1, "failed": why})
+    else:
+        c.close()
+        return why
+    c.close()
+    return None
 
 
 def enable(c) -> None:
@@ -279,16 +307,34 @@ def _sweep(c, a: argparse.Namespace, levels: list[int], d: Path, log) -> str:
             lv.write(json.dumps(res) + "\n")
             lv.flush()
             log({"ma": ma, "sag": res["sag"], "fault": res["fault"], "dyn_fault": res["dyn_fault"]})
+            if res["fault"]:
+                return f"stopped: fault at {ma} mA: {res['fault']}"
             if res["sag"]:
                 return f"sag at {ma} mA: {', '.join(res['sag'])}"
     return "done"
 
 
-def run(a: argparse.Namespace) -> None:
+def parse_levels(text: str | None) -> list[int]:
+    """`--levels`, strictly descending (the first is the baseline the others are judged against) within the drives' range."""
+    from host.link.wire import CURRENT_MAX, CURRENT_MIN  # lazy: defers the link
+
+    levels = [int(x) for x in text.split(",")] if text else list(LEVELS)
+    if any(a <= b for a, b in zip(levels, levels[1:], strict=False)) or not all(CURRENT_MIN <= x <= CURRENT_MAX for x in levels):
+        raise SystemExit(f"--levels {text}: mA, strictly descending, each {CURRENT_MIN}-{CURRENT_MAX}")
+    return levels
+
+
+def connect(hub: str):
     from host.client.api import Client  # lazy: defers aiohttp
     from host.client.cli import hub_url  # lazy: defers aiohttp
 
-    levels = [int(x) for x in a.levels.split(",")] if a.levels else list(LEVELS)
+    c = Client(hub_url(hub), who="currentsweep")
+    c.claim()
+    return c
+
+
+def run(a: argparse.Namespace) -> None:
+    levels = parse_levels(a.levels)
     plan = {"levels": levels, "poses": {n: pose_of(n) for n, _ in POSES}, "motions": MOTIONS, "criterion": CRITERION, "hold_s": a.hold}
     if a.plan:
         json.dump(plan, sys.stdout, indent=1)
@@ -296,9 +342,8 @@ def run(a: argparse.Namespace) -> None:
     d = paths.out_dir("current", a.name)
     if d.exists():
         raise SystemExit(f"{d}: already recorded (a new name)")
-    signal.signal(signal.SIGTERM, lambda *_: (_ for _ in ()).throw(KeyboardInterrupt()))  # (a killed job still restores the current)
-    c = Client(hub_url(a.hub), who="currentsweep")
-    c.claim()
+    signal.signal(signal.SIGTERM, lambda *_: (_ for _ in ()).throw(KeyboardInterrupt()))  # (a killed job still ends the trial)
+    c = connect(a.hub)
     before = current_of(c)
     d.mkdir(parents=True)
     header = {"name": a.name, "hub": a.hub, **plan, "current_before": before, "at": time.strftime("%Y-%m-%dT%H:%M:%S")}
@@ -307,20 +352,20 @@ def run(a: argparse.Namespace) -> None:
     def log(row: dict) -> None:
         print(json.dumps(row), flush=True)
 
-    ended = "stopped: did not start"
+    ended, left = "stopped: did not start", None
     try:
         ended = _sweep(c, a, levels, d, log)
     except BaseException as e:
         ended = f"stopped: {type(e).__name__}: {e}"
         raise
     finally:
-        try:
-            set_current(c, before, log)
-        except Exception as e:  # noqa: BLE001 written into the record's end
-            ended += f"; the current NOT restored to {before}: {type(e).__name__}: {e}"
+        left = restore(c, lambda: connect(a.hub), before, log)
+        if left is not None:
+            ended += f"; the trial NOT ended, the drives may not be on {before}: {left}"
         (d / "link.json").write_text(json.dumps({"ended": ended}, indent=1))
         log({"ended": ended, "dir": str(d)})
-        c.close()
+    if left is not None:
+        raise SystemExit(f"{ended}. The hub ends the trial once this client is gone and the machine is off: check `cal status` current_live_ma")
 
 
 def static_row(lv: dict) -> dict:

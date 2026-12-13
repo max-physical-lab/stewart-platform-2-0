@@ -5,6 +5,7 @@ over the served machine (`live`), so RealLive stays under the 500-line rule."""
 
 from __future__ import annotations
 
+from host.calrun import calcurrent
 from host.session.brake import stop_mode
 from host.session.host import Hold
 from host.session.scriptrun import ScriptRun
@@ -111,6 +112,7 @@ def watch(live) -> None:
             live._finishing = None
             live.hold(keep_label=True)
         realsessionrec.limit(live)
+        calcurrent.expire(live, isinstance(m, Hold))
     except Exception as e:  # noqa: BLE001 the check failed: the safe side, a Hold, and told; the thread goes on
         live._out({"type": "error", "message": f"watchdog: {type(e).__name__}: {e}"})
         live.hold(f"the watchdog failed ({type(e).__name__}): holding")

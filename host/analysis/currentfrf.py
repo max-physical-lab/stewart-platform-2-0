@@ -82,8 +82,8 @@ def error_points(cmd: np.ndarray, read: np.ndarray, model: dict) -> list[dict]:
     """Per WINDOW_S window: the largest motor torque needed (mN m) and the legs' largest rms following error (crank deg)."""
     from scipy import signal  # lazy: scipy
 
-    k = int(0.1 * FS) | 1
-    accel = signal.savgol_filter(cmd, k, 3, deriv=2, delta=1.0 / FS, axis=0)
+    k = 41  # samples: the fit's second derivative keeps 0.993 of a 6 Hz sine (a 51-sample cubic fit keeps 0.76)
+    accel = signal.savgol_filter(cmd, k, 5, deriv=2, delta=1.0 / FS, axis=0)
     tau, err = motor_torque(model, accel), np.degrees(read - cmd)
     n = int(WINDOW_S * FS)
     out = []

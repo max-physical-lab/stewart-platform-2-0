@@ -24,7 +24,11 @@ def read(live, page, msg: dict) -> None:
     elif msg.get("action") == "wiring":
         calreads.answer(live, page, msg, wiring(live))
     else:
-        calreads.answer(live, page, msg, calreads.read(msg))
+        out = calreads.read(msg)
+        if isinstance(out, dict) and msg.get("action") == "status":  # (what the drives are booted with: a trial is not in the file)
+            s = live.crank.s if live.crank is not None else live.session
+            out = {**out, "current_live_ma": list(s.calib.current_ma)}
+        calreads.answer(live, page, msg, out)
 
 
 def wiring(live) -> dict:
@@ -69,7 +73,7 @@ def drive_current(live, page, msg: dict) -> None:
     """calrun.current: the drives' working current, both rigs (host/calrun/calcurrent.py)."""
     who, client = issuer(live, page)
     org = origin_of("current", verb="calrun.current", who=who, client=client)
-    calreads.answer(live, page, msg, calcurrent.apply(live, msg, org, epoch=live.admitted_epoch()))  # (a Stop admitted after this command voids it)
+    calreads.answer(live, page, msg, calcurrent.apply(live, msg, org, epoch=live.admitted_epoch(), page=page))  # (a later Stop voids it)
 
 
 def vision_apply(live, page, msg: dict) -> None:

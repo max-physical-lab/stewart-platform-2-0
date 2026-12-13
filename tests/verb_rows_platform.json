@@ -1094,7 +1094,9 @@
     "stop": false,
     "power": "off",
     "args": {
-      "ma": "ma6"
+      "ma": "ma6",
+      "trial?": "bool",
+      "end?": "bool"
     },
     "summary": "the drives' working current (off only; host/calrun/calcurrent.py, both rigs)",
     "bounds": {

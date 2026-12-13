@@ -89,6 +89,7 @@ class RealLive:
         self.stage_max = self.opening.stage_max  # --stage-max (SP2_STAGE_MAX): the furthest stage this deploy opens; None: none (realmodes.start refuses)
         self.gate, self.still, self.fatal = RealGate(watched=False), None, False
         self.board = None  # the board record running or last run (host/calrun/boardrec.py; calhandlers.board_record)
+        self.current_trial = None  # a drive current published and not written (host/calrun/calcurrent.py Trial)
         self.rig_kind = PLATFORM  # the served rig (host/served/realbuild.attach sets it); crank: self.crank is its Engine (host/cranklevel/rigengine.py)
         self.crank = None
         self.slip = None  # the slip sentinel (host/calrun/slipwatch.py): the platform rig's (host/served/realbuild.py attach)
