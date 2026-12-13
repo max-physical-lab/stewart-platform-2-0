@@ -18,7 +18,6 @@ from __future__ import annotations
 import contextlib
 import logging
 import os
-import threading
 from dataclasses import replace
 from typing import TYPE_CHECKING
 
@@ -102,11 +101,10 @@ class Session:
         )  # the encoders' zero error, taken out of every read and send (ident/)
         self.runner = RealRunner(self.host, machine, clock, rate, log)
         self.geom: dict | None = None  # the rig's geometry the calibration is stamped with (host/link/calgeom.py geom_of): the real machine's only
-        self._mode_lock = threading.Lock()  # leaf lock: guards `_mode` without blocking E-stop on runner.lock (N12)
         self.waiting: Waiting | None = (
             None  # the drives give no read (the motor power is off): the session is connected and waits for them (realreprobe.power_step)
         )
-        self._mode, self.applied = "idle", Applied()  # the calibration as the host applies it (host/rules/applied.py; open loads it)
+        self.applied = Applied()  # the calibration as the host applies it (host/rules/applied.py; open loads it)
         self.keeper: Keeper | None = None  # the whole-turn continuity (host/safety/lastpose.py): on for the real machine, opt-in for emu
         self.turns = realturn.Turns()  # the whole-turn recovery of a waiting session's ambiguous legs (host/served/realturn.py), reset when it is ready
         self.calib_path = None  # the calibration file this session's store is (open sets it; None: the environment default)
@@ -127,13 +125,9 @@ class Session:
 
     @property
     def mode(self) -> str:
-        with self._mode_lock:
-            return self._mode
-
-    @mode.setter
-    def mode(self, value: str) -> None:
-        with self._mode_lock:
-            self._mode = value
+        """The session's mode, as the host's own mode says it (`Mode.label`): no second copy to keep in step (#843). A bare read of one attribute:
+        it never waits on the runner's lock, so an E-stop's reader is never held."""
+        return self.host.mode.label
 
     @classmethod
     def open(
@@ -328,8 +322,12 @@ class Session:
     def send_power(self, action: str, leg: int | None = None) -> None:
         """The machine's action: the one write of a power verb, no reads before it."""
         self.machine.power(action, leg)
-        if action in ("release", "stop", "clear"):
-            self.mode = "idle"
+        if action in (
+            "release",
+            "clear",
+        ):  # (the drives are off: no run is under way; a Stop's own hold, which every Stop takes, says idle and never waits on R here)
+            with self.runner.lock:
+                self.host.mode = stop_mode(self.host, "idle")
 
     def reprobe(self, settle: float = 1.0, off_wait: float = 5.0, ping_wait: float = 0.0) -> list[int]:
         """Control taken back with no person (at open, and at each look of the wait for the motor power): the legs with no valid read while the G474 is in
@@ -373,8 +371,7 @@ class Session:
             raise ValueError(f"mode {mode!r}: a ball mode is a trial (host/served/realmodes.py start); this session sets 'idle'")
         self.require_on(settle=True)
         with self.runner.lock:
-            self.host.mode = stop_mode(self.host)
-            self.mode = "idle"
+            self.host.mode = stop_mode(self.host, "idle")
         self.log.add("mode", mode="idle")
 
     def wait_driving(self, timeout: float = ON_SETTLE_S) -> bool:

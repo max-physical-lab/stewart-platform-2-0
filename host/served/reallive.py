@@ -431,7 +431,7 @@ class RealLive:
 
     # ---- the drive: a mode a page started runs on the host under its lease (the watchdog holds it when that page lets go) ----
 
-    def drive(self, page, mode, recording: realrecord.ServedRecording | None = None, since=None, epoch: int | None = None, label: str | None = None) -> None:
+    def drive(self, page, mode, recording: realrecord.ServedRecording | None = None, since=None, epoch: int | None = None) -> None:
         """A mode the page `page` started (a script): the host's from now, under that page's lease; `recording` taps the host from the same tick.
         `since` (a certified start: the setpoint it was certified from) has what the certification (up to 2·policy.CERTIFY_S s) assumed looked at again
         under the tick's lock, ValueError if not: the machine still on, the lease still the page's, no script running, the setpoint where it was;
@@ -450,11 +450,7 @@ class RealLive:
             realmodes.refuse_second_tap(self, recording)
             if recording is not None:
                 recording.attach(h, s.machine, s.runner, camera=realrecord.camera_of(self))
-            h.mode, self.started_by, self.recs.recording = mode, page, recording
-            if (
-                label is not None
-            ):  # the session's label (Move, Script, Stream) is written with the install, under the same lock: a Stop's hold after it keeps its own label (#199)
-                s.mode = label
+            h.mode, self.started_by, self.recs.recording = mode, page, recording  # (the mode carries the session's label: Move, Script, Stream, #199, #843)
             # the last step: a NEW drive is installed, so the trim follows its target again (a Stop froze it: _stop_everything_trim). Only here,
             # after every fallible step above, so a failed install leaves the freeze as it was (round 7 P1, P2); and only if no Stop came since
             # (docs/pitfalls.md#trim-freeze-rule)
@@ -465,20 +461,20 @@ class RealLive:
         """A real trial the page `page` started: installed under the runner's lock by host/served/realmodes.py install_trial."""
         realmodes.install_trial(self, page, p, rec, sig, epoch)
 
-    def hold(self, why: str | None = None, keep_label: bool = False, stopped: bool = False) -> None:
-        """The host holds where it is (never a Release); with `why` (the watchdog's) it is logged and told to the pages. `keep_label`:
-        the mode's label stays (a script or move that ended, or was stopped: still Script or Move), else idle. `stopped`: a Stop's trailing hold,
+    def hold(self, why: str | None = None, label: str | None = "idle", stopped: bool = False) -> None:
+        """The host holds where it is (never a Release); with `why` (the watchdog's) it is logged and told to the pages. `label`: the session mode the
+        hold says (idle; None: the mode's own stays, a script or move that ended, or was stopped: still Script or Move). `stopped`: a Stop's trailing hold,
         the one hold that freezes the trim (round 9 decision 4): it writes trim_frozen under the runner's lock; any other leaves the trim's freeze as it is."""
         s, sp = self.snapshot()
         with s.runner.lock:
-            end = realhold.locked(self, why, stopped, session=s, keep_label=keep_label, spec=sp)
-        realhold.after(self, end, why, keep_label, session=s)
+            end = realhold.locked(self, why, stopped, session=s, label=label, spec=sp)
+        realhold.after(self, end, why, session=s)
 
-    def hold_locked(self, why: str | None, stopped: bool, session=None, keep_label: bool = False, spec=None):
-        return realhold.locked(self, why, stopped, session=session, keep_label=keep_label, spec=spec)
+    def hold_locked(self, why: str | None, stopped: bool, session=None, label: str | None = "idle", spec=None):
+        return realhold.locked(self, why, stopped, session=session, label=label, spec=spec)
 
-    def hold_after(self, end, why: str | None, keep_label: bool, session=None) -> None:
-        realhold.after(self, end, why, keep_label, session=session)
+    def hold_after(self, end, why: str | None, session=None) -> None:
+        realhold.after(self, end, why, session=session)
 
     def watchdog(self) -> None:
         while not self._stop.wait(1 / WATCH_HZ):

@@ -158,7 +158,6 @@ def start(live, page, msg: dict) -> None:
                 mode.policy.set_target(p.request.at)  # (the trial's score reads the target in effect at each frame)
             automodes.rebase(mode, s.runner.next)  # the way home starts at the next tick after it is installed (building took seconds)
             s.host.mode = mode
-            s.mode = p.request.mode
             try:
                 live.start_trial(page, p, rec, snap.sig, epoch)
             except Exception:  # the Balance is installed: it never drives without its trial (its watchdog only holds a started one)

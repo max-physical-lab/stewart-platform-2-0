@@ -127,7 +127,7 @@ def start(live, page, loaded: routinerun.Loaded, recording) -> None:
     if recording is not None:
         recording.meta["script_t0"] = t0 + ease.T  # the routine's own time 0, host s: the recording's windows are cut from it (after the ease-in)
         recording.meta["script_T"] = loaded.script().duration  # its length, s (a playback's frames say how far into it they are)
-    live.drive(page, ScriptRun(ROUTINE, ease, t0, script=loaded.script()), recording, since, epoch, label="script")
+    live.drive(page, ScriptRun(ROUTINE, ease, t0, script=loaded.script()), recording, since, epoch)
     assert loaded.stamp is not None  # (compiled.refusal refused a routine without one)
     check = loaded.stamp["check"]
     s.log.add("script", name=ROUTINE, **loaded.params, peak=round(check["peak"], 1), cap=round(check["cap"], 1), accel=round(check["accel"]))
@@ -150,7 +150,7 @@ def stop(live) -> None:
     with live.session.runner.lock:
         driving = _driving(live)
     if driving:
-        live.hold(keep_label=True, stopped=True)
+        live.hold(label=None, stopped=True)
     elif watch is None:
         raise ValueError("Stop: no script is running")
 

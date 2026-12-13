@@ -19,7 +19,7 @@ def _platform(lock: threading.Lock, log: list):
     def drive_power(action, leg=None):
         log.append(("machine", action))
 
-    def hold_locked(why, stopped, session=None, keep_label=False, spec=None):  # (RealLive.hold_locked's signature: powerverb passes all of them)
+    def hold_locked(why, stopped, session=None, label="idle", spec=None):  # (RealLive.hold_locked's signature: powerverb passes all of them)
         log.append(("hold_locked", stopped))
         return None
 
@@ -30,7 +30,7 @@ def _platform(lock: threading.Lock, log: list):
         session=session,
         spec=SimpleNamespace(kind="real"),
         hold_locked=hold_locked,
-        hold_after=lambda end, why, keep, session=None: log.append(("hold_after",)),
+        hold_after=lambda end, why, session=None: log.append(("hold_after",)),
         hold=lambda **k: (lock.acquire(), lock.release(), log.append(("hold", k))),  # (the real hold waits for the runner's lock)
         end=SimpleNamespace(guarded=lambda fn, name: fn),
     )

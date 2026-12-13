@@ -70,6 +70,7 @@ class AtHome:
 
 class ScriptRun:
     frame = None  # (takes no camera frames)
+    label = "script"  # the session mode it is (host/contract/modereg.py)
 
     def __init__(self, name: str, home_plan, t0: float, *, script: Script | None = None):
         """A script about its home: `script` is given by the real path (a routine's), else the sim's scenarios look `name` up."""

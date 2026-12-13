@@ -1,4 +1,4 @@
-"""Concurrency guarantees for RealLive.snapshot() (N1) and RealSession.mode locking (N12)."""
+"""Concurrency guarantees for RealLive.snapshot() (N1) and the session mode label (N12, #843: the host mode's own label, read with no lock)."""
 
 from __future__ import annotations
 
@@ -19,8 +19,7 @@ from tests.livestub import session_stub
 
 def _make_stub_session(label: str = "script", log_events: list | None = None):
     stub = session_stub()
-    stub.mode = label
-    hold = Hold()
+    hold = Hold(label=label)
     stub.host = SimpleNamespace(mode=hold, t=1.0, trim=None, trim_frozen=False, setpoint=hold.target, ticks=deque())
     stub.runner = SimpleNamespace(lock=threading.RLock())
     if log_events is not None:
@@ -42,23 +41,23 @@ def test_hold_operates_exclusively_on_snapped_session_even_if_swapped_mid_hold(m
     real_locked = realhold.locked
     swapped = threading.Event()
 
-    def locked_with_swap(lv, why, stopped, session=None, keep_label=False, spec=None):
+    def locked_with_swap(lv, why, stopped, session=None, label="idle", spec=None):
         # Simulate a concurrent adopt/demote swapping live._active while hold() holds old_s.runner.lock.
         with lv.swap:
             lv.session = cast(Any, new_s)
             lv.spec = spec_new
         swapped.set()
-        return real_locked(lv, why, stopped, session=session, keep_label=keep_label, spec=spec)
+        return real_locked(lv, why, stopped, session=session, label=label, spec=spec)
 
     monkeypatch.setattr(realhold, "locked", locked_with_swap)
-    live.hold(why="test-swap", keep_label=False, stopped=True)
+    live.hold(why="test-swap", stopped=True)
 
     assert swapped.is_set()
     # old_s was held, frozen, labeled idle, and logged; new_s was completely untouched without its lock.
-    assert old_s.mode == "idle"
+    assert old_s.host.mode.label == "idle"
     assert old_s.host.trim_frozen is True
     assert any(k == "watchdog_hold" for k, _ in old_events)
-    assert new_s.mode == "move"
+    assert new_s.host.mode.label == "move"
     assert new_s.host.trim_frozen is False
     assert new_events == []
 
@@ -103,13 +102,13 @@ def test_snapshot_always_returns_matching_session_and_spec_across_concurrent_swa
 
 
 def test_session_mode_stop_never_blocks_on_runner_lock():
-    """N12: Session.send_power('stop') updates Session.mode via its leaf lock even while runner.lock is held."""
+    """N12: Session.send_power('stop') never waits on runner.lock (a Stop's own hold, which every Stop takes, says idle: its label is that hold's)."""
     clock = Clock()
     log = EventLog(clock=clock)
     powered: list[tuple[str, int | None]] = []
     machine = SimpleNamespace(power=lambda action, leg=None: powered.append((action, leg)))
     s = Session(machine, calmodel.IDENTITY, clock, log)
-    s.mode = "script"
+    s.host.mode = Hold(label="script")
     finished = threading.Event()
     errors: list[BaseException] = []
 
@@ -129,21 +128,41 @@ def test_session_mode_stop_never_blocks_on_runner_lock():
 
     assert not errors
     assert powered == [("stop", None)]
-    assert s.mode == "idle"
+    assert s.mode == "script"  # (the Stop's trailing hold, not the machine's write, relabels it)
     log.close()
 
 
-def test_hold_after_does_not_clobber_mode_started_after_locked_releases_runner_lock(monkeypatch):
-    """N12 R1: if another mode starts between hold's locked() releasing runner.lock and after(), after() must not reset s.mode to 'idle'."""
+def test_a_release_leaves_the_session_idle_and_a_read_of_the_mode_takes_no_lock():
+    """The drives are off after a release: no run is under way, so the host's mode says idle (the one label, on the mode)."""
+    clock = Clock()
+    log = EventLog(clock=clock)
+    powered: list[tuple[str, int | None]] = []
+    machine = SimpleNamespace(power=lambda action, leg=None: powered.append((action, leg)))
+    s = Session(machine, calmodel.IDENTITY, clock, log)
+    s.host.mode = Hold(label="move")  # (a finished move: still Move to the page)
+    seen: list[str] = []
+    with s.runner.lock:
+        reader = threading.Thread(target=lambda: seen.append(s.mode))
+        reader.start()
+        reader.join(2.0)
+    assert seen == ["move"]  # (read while another thread holds the runner's lock)
+    s.send_power("release")
+    assert powered == [("release", None)] and s.mode == "idle"
+    log.close()
+
+
+def test_hold_after_leaves_a_mode_started_after_locked_releases_runner_lock(monkeypatch):
+    """N12 R1: if another mode starts between hold's locked() releasing runner.lock and after(), after() must not touch it: the host's mode, and so
+    the session's label, are the new one's."""
     s = _make_stub_session("script")
     live = RealLive(cast(Any, s), machsel.parse("emu"), {}, lambda _m: None, None, 1.0)
     real_after = realhold.after
 
-    def after_with_concurrent_start(lv, end, why, keep_label, session=None):
-        assert s.mode == "idle"  # locked() already cleared it under runner.lock
-        s.mode = "balance"  # simulate a concurrent mode starting after runner.lock was released
-        real_after(lv, end, why, keep_label, session=session)
+    def after_with_concurrent_start(lv, end, why, session=None):
+        assert s.host.mode.label == "idle"  # locked() already relabelled it under runner.lock
+        s.host.mode = SimpleNamespace(label="balance")  # simulate a concurrent mode starting after runner.lock was released
+        real_after(lv, end, why, session=session)
 
     monkeypatch.setattr(realhold, "after", after_with_concurrent_start)
-    live.hold(keep_label=False)
-    assert s.mode == "balance"
+    live.hold()
+    assert s.host.mode.label == "balance"

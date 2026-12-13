@@ -1,65 +1,25 @@
-"""#199: the session's mode label (Move, Script, Stream) is written with the drive's install, under the runner's lock, not by the caller after
-the drive returns: a Stop's hold in that gap keeps its own label (the drive's install is the only writer of a drive's label)."""
+"""#199, #843: the session's mode label (Move, Script, Stream) is the installed mode's own (`Mode.label`), so the install is the only writer of a
+drive's label: a Stop's hold in the gap after the drive returns keeps its own label, and no caller writes one."""
 
-import threading
 from types import SimpleNamespace
 
 from host.served import realmove
-from host.served.reallive import RealLive
-from tests.livestub import live_stub, real_live, session_stub, snapshot_of, stops_for
-from tests.lockorder import Recorder
+from host.served.realmove import Go
+from tests.livestub import real_live, session_stub, stops_for
 
 
-class _Mode:
-    pass
+def test_the_modes_that_run_carry_their_own_label():
+    from host.session.scriptrun import ScriptRun
+    from host.session.streammode import Stream
+
+    assert (Go.label, ScriptRun.label, Stream.label) == ("move", "script", "stream")
 
 
-def _drive_self(owned: list):
-    """A minimal `self` for RealLive.drive: the session's mode writes are recorded with whether the runner's lock is held."""
-    rec = Recorder()
-    lock = rec.wrap("R", threading.RLock())  # (the recorder's per-thread stack says whether the runner's lock is held)
-
-    class Session:
-        host = SimpleNamespace(setpoint=[0.0], mode=None)
-        machine = None
-        runner = SimpleNamespace(lock=lock)
-        _mode = "idle"
-
-        def require_on(self, planning=False, settle=False):
-            return None
-
-        @property
-        def mode(self):
-            return self._mode
-
-        @mode.setter
-        def mode(self, value):
-            owned.append((value, "R" in rec.stack()))
-            self._mode = value
-
-    stops = SimpleNamespace(check=lambda epoch: None, epoch=0, thaw_if_no_stop=lambda seen: None)
-    me = live_stub(session=Session(), spec=SimpleNamespace(kind="real"), stops=stops, lease=None, started_by=None)
-    me.snapshot = snapshot_of(me)  # (RealLive.snapshot: the atomic (session, spec) pair drive reads)
-    return me
-
-
-def test_the_drive_writes_its_label_under_the_runner_lock_with_the_install(monkeypatch):
-    from host.served import realmodes
-
-    owned: list = []
-    me = _drive_self(owned)
-    monkeypatch.setattr(realmodes, "refuse_second_tap", lambda live, rec: None)
-    mode = _Mode()
-    RealLive.drive(me, "page", mode, None, None, None, label="move")  # pyright: ignore[reportArgumentType] -- a minimal self: only the drive's attributes
-    assert me.session.host.mode is mode
-    assert ("move", True) in owned, f"the label was not written under the runner's lock: {owned}"
-
-
-def test_move_does_not_write_its_own_label_after_the_drive(monkeypatch):
-    """realmove hands its label to drive; it writes none of its own after the drive returns (a Stop's hold could be overwritten then)."""
+def test_move_installs_a_mode_that_says_move_and_writes_no_label_after_the_drive(monkeypatch):
+    """realmove hands drive a Go (its label is move); it writes none of its own after the drive returns (a Stop's hold could be overwritten then)."""
     p = SimpleNamespace(signature="sig", rig=None, rate=1.0, home=None)
-    host = SimpleNamespace(trim_frozen=False, mode=None, setpoint=[0.0])
-    s = session_stub(host=host, mode="idle", machine=SimpleNamespace(status=lambda: SimpleNamespace(state="on"), zeros_unverified=None))
+    host = SimpleNamespace(trim_frozen=False, mode=SimpleNamespace(label="idle"), setpoint=[0.0])
+    s = session_stub(host=host, machine=SimpleNamespace(status=lambda: SimpleNamespace(state="on"), zeros_unverified=None))
     s.require_on = lambda *a, **k: None
     s.ready = lambda: [p]
     s.plan_start = lambda: [0.0]
@@ -76,10 +36,26 @@ def test_move_does_not_write_its_own_label_after_the_drive(monkeypatch):
     monkeypatch.setattr(realmove, "ask", lambda *a, **k: SimpleNamespace(T=1.0, Tmin=1.0, binding=None))
     monkeypatch.setattr(realmove.certify, "Watch", lambda info: SimpleNamespace(cancel=lambda: None, worker=None))
 
-    def drive(page, mode, rec=None, since=None, epoch=None, label=None):
-        seen.append(label)  # (the stub installs nothing: the label is what realmove asks for)
+    def drive(page, mode, rec=None, since=None, epoch=None):
+        seen.append(mode.label)  # (the stub installs nothing: the label is the mode's)
 
     monkeypatch.setattr(live, "drive", drive)
     realmove.start(live, 1, {"type": "move", "target": [0, 0, 0, 0, 0, 0], "speed": 0.5})
-    assert seen == ["move"], f"realmove did not hand its label to drive: {seen}"
-    assert s.mode == "idle", f"realmove wrote its label after the drive returned: {s.mode!r}"
+    assert seen == ["move"], f"realmove did not hand drive a move: {seen}"
+    assert host.mode.label == "idle", f"realmove wrote a label after the drive returned: {host.mode.label!r}"
+
+
+def test_a_stop_keeps_the_label_of_the_mode_it_replaces_and_takes_another_when_asked():
+    """stop_mode (host/session/brake.py): the hold a stop leaves says what it replaced (a finished move is still Move); a label asked for wins,
+    and a brake already under way is relabelled, not replaced (its end does not move)."""
+    import numpy as np
+
+    from host.session.brake import Brake, stop_mode
+
+    host = SimpleNamespace(mode=Go.__new__(Go), ticks=(), setpoint=np.zeros(6))
+    assert stop_mode(host).label == "move"
+    assert stop_mode(host, "idle").label == "idle"
+    brake = Brake(np.zeros(6), np.ones(6), 1.0, 0.0, "move")
+    host.mode = brake
+    assert stop_mode(host) is brake and brake.label == "move"
+    assert stop_mode(host, "idle") is brake and brake.label == "idle"

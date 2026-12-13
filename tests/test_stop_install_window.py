@@ -50,7 +50,7 @@ def test_a_stop_in_a_drives_install_window_holds_the_installed_mode(monkeypatch)
         def detach(self):  # the install window's recording is detached by the Stop's hold
             pass
 
-    script_mode = object()
+    script_mode = SimpleNamespace(label="script")
     live.drive(page=1, mode=script_mode, recording=Recording(), since=None, epoch=None)
     stop_thread[0].join(5)
     assert not stop_thread[0].is_alive(), "the Stop never finished"

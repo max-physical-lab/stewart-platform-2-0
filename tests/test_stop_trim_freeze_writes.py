@@ -134,7 +134,7 @@ def test_a_stops_trailing_hold_freezes_the_trim(rig_json):
     h, _ = drive_host(rig_json, 0.05)
     live = _real(h)
     assert h.trim_frozen is False
-    live.hold(keep_label=True, stopped=True)
+    live.hold(label=None, stopped=True)
     assert h.trim_frozen is True, "a Stop's trailing hold did not freeze the trim"
 
 
@@ -192,7 +192,7 @@ def test_the_script_stop_and_the_platform_power_stop_each_freeze_the_trim(rig_js
 
     h, _ = drive_host(rig_json, 0.05)
     live = _real(h)
-    cast(Any, h).mode = SimpleNamespace()  # a mode that moves the host (anything but a Hold): the Stop holds it
+    cast(Any, h).mode = SimpleNamespace(label="script")  # a mode that moves the host (anything but a Hold): the Stop holds it
     realscripts.stop(live)
     assert h.trim_frozen is True, "stopScript's hold did not freeze the trim"
 

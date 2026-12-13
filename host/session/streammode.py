@@ -17,6 +17,7 @@ class Stream:
     """Host mode: the shaped setpoint follows the latest target at its filter's room, from where the filter starts, at host time `t0`."""
 
     frame = None  # (takes no camera frames: Host.frame reads it on every frame, #345)
+    label = "stream"  # the session mode it is (host/contract/modereg.py)
 
     def __init__(self, filt: StreamFilter, t0: float):
         self.t0 = t0

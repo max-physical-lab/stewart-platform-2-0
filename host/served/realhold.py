@@ -12,7 +12,7 @@ from host.session.scriptrun import ScriptRun
 from . import realmodes, realmove, realpark, realrecord, realsessionrec
 
 
-def locked(live, why: str | None, stopped: bool, session=None, keep_label: bool = False, spec=None):
+def locked(live, why: str | None, stopped: bool, session=None, label: str | None = "idle", spec=None):
     """hold's part under the runner's lock (the mode, the label, the trial's and recording's hand-over). Returns what `after` needs."""
     s0, sp0 = live.snapshot()
     s = s0 if session is None else session
@@ -31,16 +31,17 @@ def locked(live, why: str | None, stopped: bool, session=None, keep_label: bool 
     trim = None if s.host.trim is None else s.host.trim.copy()
     if ht is not None:
         ht.detach()
-    s.host.mode, live.started_by = stop_mode(s.host), None  # (braked to rest from the command's velocity: #347)
-    if not keep_label:
-        s.mode = "idle"
+    s.host.mode, live.started_by = (
+        stop_mode(s.host, label),
+        None,
+    )  # (braked to rest from the command's velocity: #347; the label with it, under the one lock, #199)
     rec, live.recs.recording = live.recs.recording, None
     if rec is not None:
         rec.detach()  # (under the tick's lock: no tick is half through the tap)
     return done, tr, mt, mark, sig, kind, ht, trim, trial_done, rec
 
 
-def after(live, end, why: str | None, keep_label: bool, session=None) -> None:
+def after(live, end, why: str | None, session=None) -> None:
     """hold's part after the runner's lock: the trial's finish (its own thread), the recording's save, the watchdog's word."""
     s = live.snapshot()[0] if session is None else session
     done, tr, mt, mark, sig, kind, ht, trim, trial_done, rec = end
@@ -122,7 +123,7 @@ def watch(live) -> None:
             live.hold()
         elif over:  # a script that has run its length: held at home, the recording (if any) written
             live._finishing = None
-            live.hold(keep_label=True)
+            live.hold(label=None)
         realsessionrec.limit(live)
         calcurrent.expire(live, isinstance(m, Hold))
     except Exception as e:  # noqa: BLE001 the check failed: the safe side, a Hold, and told; the thread goes on

@@ -71,10 +71,10 @@ def _platform_stop(live, leg) -> None:
         lock = s.runner.lock
         if lock.acquire(timeout=STOP_WAIT_S):
             try:
-                end = live.hold_locked(None, True, session=s, keep_label=False, spec=sp)
+                end = live.hold_locked(None, True, session=s, spec=sp)
             finally:
                 lock.release()
-            live.hold_after(end, None, False, session=s)
+            live.hold_after(end, None, session=s)
         else:
             live.stops.take_token()  # the thread's own: pending until its hold is applied (it gives it back)
             try:

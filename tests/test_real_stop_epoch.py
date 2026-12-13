@@ -74,7 +74,11 @@ def make_live(monkeypatch, build_hook, cmd=None):
     monkeypatch.setattr(reallive.realcmd, "admit", lambda live_, msg, page: True)
     monkeypatch.setattr(reallive.realcmd, "refused", lambda msg, why, page: {"to": page, "why": why})
     monkeypatch.setattr(realscripts.zerogate, "gate", lambda live_: None)
-    monkeypatch.setattr(realscripts, "ScriptRun", type("FakeRun", (), {"__init__": lambda self, *a, **k: None, "at": classmethod(lambda cls, *a, **k: cls())}))
+    monkeypatch.setattr(
+        realscripts,
+        "ScriptRun",
+        type("FakeRun", (), {"label": "script", "__init__": lambda self, *a, **k: None, "at": classmethod(lambda cls, *a, **k: cls())}),
+    )
     monkeypatch.setattr(realscripts.certify, "planner", lambda sig: SimpleNamespace(cancel=lambda f: None))
     monkeypatch.setattr(realscripts, "at_home", lambda s: None)  # (a Run's own checks, all before its install: the hook stands where a start is built)
     monkeypatch.setattr(realscripts.compiled, "refusal", lambda stamp, now: None)
@@ -144,7 +148,7 @@ def balance_fakes(monkeypatch, live):
     import host.session.modectx as modectx
 
     monkeypatch.setattr(modectx, "from_real", lambda live_, scale: SimpleNamespace(level=np.zeros(6)))
-    monkeypatch.setattr(automodes, "build", lambda ctx, mode, way: SimpleNamespace())
+    monkeypatch.setattr(automodes, "build", lambda ctx, mode, way: SimpleNamespace(label="balance"))
     monkeypatch.setattr(automodes, "rebase", lambda mode, t: None)
 
 
@@ -237,12 +241,16 @@ def test_a_stop_just_after_a_script_is_installed_holds_it(monkeypatch):
     monkeypatch.setattr(
         realscripts,
         "ScriptRun",
-        type("FakeRun", (), {"__init__": lambda self, *a, **k: None, "at": classmethod(lambda cls, *a, **k: cls()), "over": lambda self, t: False}),
+        type(
+            "FakeRun",
+            (),
+            {"label": "script", "__init__": lambda self, *a, **k: None, "at": classmethod(lambda cls, *a, **k: cls()), "over": lambda self, t: False},
+        ),
     )
     real_drive = live.drive
 
-    def drive_then_stop(page, mode, recording=None, since=None, epoch=None, label=None):
-        real_drive(page, mode, recording, since, epoch, label)
+    def drive_then_stop(page, mode, recording=None, since=None, epoch=None):
+        real_drive(page, mode, recording, since, epoch)
         stop_and_wait(live)
 
     monkeypatch.setattr(live, "drive", drive_then_stop)

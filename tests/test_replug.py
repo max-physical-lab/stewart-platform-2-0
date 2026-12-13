@@ -71,7 +71,7 @@ def test_a_pulled_cable_goes_no_device_and_the_replugged_device_is_adopted_and_h
     live = connected_live(FakeMachine(), closed)
     unplug = relink_mod.Unplug(live)
     held: list = []
-    monkeypatch.setattr(RealLive, "hold", lambda self, why=None, keep_label=False: held.append(why))
+    monkeypatch.setattr(RealLive, "hold", lambda self, why=None, label="idle": held.append(why))
     assert link(live) == "connected"
 
     # the link drops, the port is still there (a silent drive): link_down, and nothing is taken down

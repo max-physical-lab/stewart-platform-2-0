@@ -101,6 +101,8 @@ class Mode(Protocol):
     @property
     def frame(self) -> Callable[[Any, Host], None] | None: ...
 
+    label: str  # the session mode it is: what `Session.mode` and the frames say ("idle" for a Hold: or the run it was left by)
+
     def pose(self, t: float, host: Host) -> np.ndarray: ...
 
 
@@ -207,7 +209,7 @@ class Host:
                 name, cause = self._cut
                 self.cancelled = f"{name} cancelled at t={t:.3f} s: the machine was {cause}; it holds where it is, re-issue the motion"
                 self._cut = None
-            self.mode = Hold(self.setpoint)
+            self.mode = Hold(self.setpoint)  # (the motion is cancelled: idle)
             self.resynced += 1
         return self._keep(t)
 
@@ -259,7 +261,7 @@ class Host:
         if why is None:
             self.setpoint = pose
             if isinstance(self.mode, Hold):
-                self.mode = Hold(pose)
+                self.mode = Hold(pose, self.mode.label)
         return self.q
 
     @property

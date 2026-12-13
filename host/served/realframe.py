@@ -38,16 +38,11 @@ FRAME_HZ = 30  # frames a second (the simulated session's are 60: the real host'
 
 
 def mode_of(s) -> str:
-    """The mode the frame says: a running Go, ScriptRun or Stream is move, script or stream; any other running mode is the one the session
-    started (Balance: host/served/realmodes.py); a Hold keeps the label the last one left (a finished move is still Move), and a label
-    that is not a run mode reads idle. (Every mode not a Go was once called a script: a Stream showed the page Script, 11-30.)"""
+    """The mode the frame says: the host's own mode's label (a Go says move, a ScriptRun script, a Stream stream, a Balance balance: host/session/
+    host.py Mode.label); a Hold keeps the label the last one left (a finished move is still Move) when that names a run, else idle. (Every mode
+    not a Go was once called a script: a Stream showed the page Script, 11-30; one label on the object, #843, cannot be out of step with it.)"""
     m = s.host.mode
-    if isinstance(m, Hold):
-        return s.mode if s.mode in modereg.RUNS else "idle"
-    for kind, label in ((Go, "move"), (ScriptRun, "script"), (Stream, "stream")):
-        if isinstance(m, kind):
-            return label
-    return s.mode
+    return m.label if not isinstance(m, Hold) or m.label in modereg.RUNS else "idle"
 
 
 def hello(live) -> dict:

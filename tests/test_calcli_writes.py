@@ -217,7 +217,7 @@ def test_the_relink_claims_before_each_open_and_releases_a_refused_try(tmp_path,
     monkeypatch.setattr(Session, "open", classmethod(open_then_ready))
     monkeypatch.setattr(machsel, "resolve", lambda spec, ports=None: REAL)
     monkeypatch.setattr(relink_mod, "LOOK", 0.01)
-    monkeypatch.setattr(RealLive, "hold", lambda self, why=None, keep_label=False: None)  # (the fake session has no runner)
+    monkeypatch.setattr(RealLive, "hold", lambda self, why=None, label="idle": None)  # (the fake session has no runner)
     live = RealLive(Session.absent("no USB device with serial 'D6B0C1' is plugged in"), machsel.parse("real:sn:D6B0C1"), {}, lambda m: None, None, 1.0)
     try:
         relink_mod.Relink(live, live.spec).run()

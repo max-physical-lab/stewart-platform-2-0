@@ -43,7 +43,7 @@ def state(tmp_path, monkeypatch):
     seed_cal(calmodel.validate(GOOD), tmp_path / "cal.json")  # rev 1: the file the claim's marker sits beside
     monkeypatch.setattr(relink_mod, "LOOK", 0.01)
     monkeypatch.setattr(relink_mod.machsel, "resolve", lambda spec, ports=None: REAL)
-    monkeypatch.setattr(RealLive, "hold", lambda self, why=None, keep_label=False: None)  # (the fake session has no runner)
+    monkeypatch.setattr(RealLive, "hold", lambda self, why=None, label="idle": None)  # (the fake session has no runner)
 
 
 class Fake:

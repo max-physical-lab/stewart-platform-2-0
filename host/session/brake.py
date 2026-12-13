@@ -27,30 +27,33 @@ class Brake(Hold):
 
     frame = None  # (takes no camera frames)
 
-    def __init__(self, x0, u0, T: float, t0: float):
+    def __init__(self, x0, u0, T: float, t0: float, label: str = "idle"):
         self.x0, self.u0, self.T, self.t0 = np.array(x0, float), np.array(u0, float), float(T), float(t0)
-        super().__init__(self.x0 + self.u0 * self.T / 2)
+        super().__init__(self.x0 + self.u0 * self.T / 2, label)
 
     def pose(self, t: float, host) -> np.ndarray:
         s = min(max(t - self.t0, 0.0), self.T)
         return self.x0 + self.u0 * (s - s * s / (2 * self.T))
 
 
-def stop_mode(host) -> Hold:
+def stop_mode(host, label: str | None = None) -> Hold:
     """The mode a host is left in when what drives it stops: a Brake from the last two ticks' command (its velocity), a Hold when it is
-    still, and the brake already under way when it is one (a second stop does not move its end)."""
+    still, and the brake already under way when it is one (a second stop does not move its end). `label`: the session mode the hold says
+    ("idle", or a run's: a finished move still says move); None: the label of the mode it replaces."""
+    label = host.mode.label if label is None else label
     if isinstance(host.mode, Brake):
+        host.mode.label = label
         return host.mode
     if len(host.ticks) < 2:
-        return Hold(host.setpoint)
+        return Hold(host.setpoint, label)
     (t0, x0), (t1, x1) = host.ticks[-2], host.ticks[-1]
     dt = t1 - t0
     if not dt > 0:
-        return Hold(host.setpoint)
+        return Hold(host.setpoint, label)
     q0, ok = host.ik.reach(np.asarray(x0, float), host.q)
     if not ok.all():
-        return Hold(host.setpoint)
+        return Hold(host.setpoint, label)
     speed = float(np.abs(np.degrees(np.asarray(host.q, float) - q0)).max() / dt)  # deg/s, the fastest crank of the last tick
     if not speed > STILL:  # (and a NaN: held)
-        return Hold(host.setpoint)
-    return Brake(x1, (np.asarray(x1, float) - np.asarray(x0, float)) / dt, speed / (BRAKE_SHARE * A_LIM), t1)
+        return Hold(host.setpoint, label)
+    return Brake(x1, (np.asarray(x1, float) - np.asarray(x0, float)) / dt, speed / (BRAKE_SHARE * A_LIM), t1, label)

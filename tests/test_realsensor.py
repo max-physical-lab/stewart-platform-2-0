@@ -127,6 +127,8 @@ class StubMachine:
 class FrameMode:
     """A mode that takes frames (Balance and the camera modes do)."""
 
+    label = "balance"
+
     def frame(self, f, host):
         pass
 

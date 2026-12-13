@@ -38,6 +38,8 @@ LOST = 0.5  # s without a sighting
 
 
 class Balance:
+    label = "balance"  # the session mode it is (host/contract/modereg.py)
+
     def __init__(
         self,
         policy: Policy,

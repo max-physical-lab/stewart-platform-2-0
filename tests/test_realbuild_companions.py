@@ -31,7 +31,7 @@ REAL = machsel.MachineSpec("real", "/dev/cu.usbmodem9", "D6B0C1")
 def fakes(tmp_path, monkeypatch):
     monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path / "state"))
     monkeypatch.setenv("SP2_CALIBRATION", str(tmp_path / "cal.json"))
-    monkeypatch.setattr(RealLive, "hold", lambda self, why=None, keep_label=False: None)  # (the stand-in session has no runner)
+    monkeypatch.setattr(RealLive, "hold", lambda self, why=None, label="idle": None)  # (the stand-in session has no runner)
     monkeypatch.setattr(relink_mod, "LOOK", 3600.0)  # (no try is made: the hub is never started)
     monkeypatch.setattr(reallive.certify, "planner", lambda signature: None)  # (the warm-up an adoption starts: no child here)
 

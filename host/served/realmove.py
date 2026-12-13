@@ -29,6 +29,7 @@ class Go:
     its path, a 0.16 deg step in one tick, and the runtime guard (host/safety/accel.py) stopped the host."""
 
     frame = None  # (takes no camera frames: Host.frame reads it on every frame, #345)
+    label = "move"  # the session mode it is (host/contract/modereg.py)
 
     def __init__(self, plan, t0: float | None = None, park: bool = False):
         self.plan, self.t0 = plan, t0
@@ -73,7 +74,7 @@ def start(live, page, msg: dict, park: bool = False) -> None:
         walks = watch.worker = certify.planner(p.signature)
         plan = ask(walks, "plan_home", since, target, s.runner.rate, p.rig, float(speed), watch=watch)
         if not dry:
-            live.drive(page, Go(plan, park=park), None, since, epoch, label="move")
+            live.drive(page, Go(plan, park=park), None, since, epoch)
             s.log.add("move", target=target.tolist(), speed=float(speed), T=plan.T)
     finally:  # (kept until the drive returns: a Stop in the gap before the install cancels the Go, see realscripts.stop)
         live.planning = None

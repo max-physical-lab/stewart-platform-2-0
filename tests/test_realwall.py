@@ -44,6 +44,8 @@ class FakeSafety:
 
 
 class Mode:
+    label = "stream"
+
     def __init__(self):
         self.got = []
 

@@ -14,6 +14,7 @@ import pytest
 from host.cranklevel import rigverbs
 from host.served.realsession import Session
 from host.base.refused import Refused
+from host.session.host import Hold
 from host.link.calmodel import IDENTITY
 from host.link.linkio import Clock, EventLog
 from host.link.wiremsg import QOK_ALL
@@ -36,7 +37,7 @@ class Machine:
 
 
 def host(reads=None, lost=None):
-    return SimpleNamespace(t=0.0, enc=None, lost=lost, reads=lambda t, z: reads)
+    return SimpleNamespace(t=0.0, enc=None, lost=lost, reads=lambda t, z: reads, mode=Hold(label="script"), ticks=(), setpoint=np.zeros(6))
 
 
 def platform(machine, h) -> Any:
@@ -65,7 +66,7 @@ def test_platform_releases_once_the_rules_pass_and_holds_after():
     m = Machine(state="on")
     s = platform(m, host(reads=(np.zeros(6), np.zeros(6))))
     s.drive_power("release")
-    assert m.calls == [("release", None)] and s.mode == "idle"
+    assert m.calls == [("release", None)] and s.mode == "idle"  # (the host's mode is the idle hold the release left, its label the session's)
 
 
 def test_platform_enable_goes_to_the_machine_only_when_the_pose_is_known():

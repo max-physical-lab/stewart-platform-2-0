@@ -11,12 +11,13 @@ from kin.crank import ZERO
 
 
 class Hold:
-    """Hold one pose."""
+    """Hold one pose. `label`: the session mode this hold stands for (host/contract/modereg.py): "idle", or the run it was left by (a finished move
+    is still `move` to the page until a Stop, host/served/realframe.py mode_of)."""
 
     frame = None  # (takes no camera frames)
 
-    def __init__(self, pose: ArrayLike = ZERO):
-        self.target = np.array(pose, float)
+    def __init__(self, pose: ArrayLike = ZERO, label: str = "idle"):
+        self.target, self.label = np.array(pose, float), label
 
     def pose(self, t: float, host: object) -> np.ndarray:
         return self.target
@@ -26,6 +27,7 @@ class Follow:
     """A trajectory f(t − t0) -> pose, t0 = its first tick; holds f(duration) after."""
 
     frame = None  # (takes no camera frames)
+    label = "idle"  # (no session mode: a tool's trajectory)
 
     def __init__(self, f, duration: float = np.inf):
         self.f, self.duration, self.t0 = f, duration, None
