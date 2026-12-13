@@ -79,6 +79,24 @@ class Keeper:
             self.client = None
 
 
+def _keep(keeper: Keeper, child: subprocess.Popen | None, end: float) -> int:
+    """Renew the hold until the command ends (its exit status), or without one until `end`."""
+    while True:
+        if child is not None:
+            try:
+                return child.wait(RENEW_S)
+            except subprocess.TimeoutExpired:
+                pass
+        elif time.monotonic() >= end:
+            return 0
+        else:
+            time.sleep(RENEW_S)
+        if not keeper.renew():
+            if child is None:
+                return holding.REFUSED
+            keeper.take(0)  # the command is still running: the bench again, unless another has it (then the hub refuses the command)
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="python -m host.client.keeper", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     # (not required: `jobdesk real --why` is jobdesk's own label and does not reach the task's command)
@@ -106,21 +124,7 @@ def main(argv: list[str] | None = None) -> int:
             child = subprocess.Popen(args.command)
         else:
             print(f"export {holding.ENV}={hold_id}", flush=True)
-        end = time.monotonic() + args.minutes * 60
-        while True:
-            if child is not None:
-                try:
-                    return child.wait(RENEW_S)
-                except subprocess.TimeoutExpired:
-                    pass
-            elif time.monotonic() >= end:
-                return 0
-            else:
-                time.sleep(RENEW_S)
-            if not keeper.renew():
-                if child is None:
-                    return holding.REFUSED
-                keeper.take(0)  # the command is still running: the bench again, unless another has it (then the hub refuses the command)
+        return _keep(keeper, child, time.monotonic() + args.minutes * 60)
     finally:
         if child is not None and child.poll() is None:
             child.terminate()

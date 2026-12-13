@@ -56,6 +56,12 @@ def admit_common(live, msg, page, kind: str, rig: str, policy: Policy, device: D
         return _no(live, msg, page, kind, str(e))
     if device is not None and (why := device(live, msg, v)):
         return _no(live, msg, page, kind, why)
+    return _admit_driver(live, msg, page, kind, policy)
+
+
+def _admit_driver(live, msg, page, kind: str, policy: Policy):
+    """The end of admit_common, about who may drive: the bench's hold (`hold` takes it; a live one refuses others), then the lease."""
+    k = msg["type"]
     if k == "hold":  # moves nothing either: whose the bench is (host/session/leasing.py)
         return _no(live, msg, page, kind, why) if (why := leasing.admit_hold(live, msg, page)) else "claimed"
     if why := leasing.held_refusal(live, msg, page, policy):

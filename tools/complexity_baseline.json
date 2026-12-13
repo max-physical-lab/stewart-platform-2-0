@@ -115,10 +115,6 @@
   "cc": 27,
   "stmts": 0
  },
- "host/session/policy.py::admit_common": {
-  "cc": 17,
-  "stmts": 0
- },
  "host/shadow/engine.py::Shadow.feed": {
   "cc": 24,
   "stmts": 0
