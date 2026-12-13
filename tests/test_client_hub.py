@@ -158,8 +158,9 @@ class Runner:
     """A client of a hub that runs a routine for two frames and writes its recording after the script has ended (the file's export is later than the run)."""
 
     def __init__(self, recording):
-        self.frames = iter([{"host": {"script": {"elapsed": 1.0}, "recording": recording}}, {"host": {"script": None, "recording": recording}}])
-        self.cur = {"host": {"script": {"elapsed": 0.0}, "recording": recording}}
+        host = {"recording": recording, "power": {"state": "on", "fault": ""}}
+        at = [{"host": {**host, "script": script}} for script in ({"elapsed": 0.0}, {"elapsed": 1.0}, None)]
+        self.cur, self.frames = at[0], iter(at[1:])
         self.waited = []
         self.let = None  # what had been waited for when the lease was let go
 
@@ -452,7 +453,7 @@ def test_enable_waits_for_a_platform_still_settling():
     """#714: right after a stop the frames refuse Enable as `moving` and `next` says `once at rest`: the command waits for the rest, then goes."""
     from host.client.api import Client
 
-    moving, rest = {"power_can": {"enable": "moving"}}, {"power_can": {"enable": None}}
+    moving, rest = {"power_can": {"enable": "moving"}}, {"power_can": {"enable": None}, "host": {"power": {"state": "on"}}}
 
     class Waiting:
         def __init__(self):

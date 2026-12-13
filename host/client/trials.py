@@ -74,7 +74,7 @@ def _run_ended(c: Client, msg: dict, rec: str | None, session: str | None, timeo
         raise Fail(
             "failed", f"the run ended {recorded['ended']}, not done: it stopped after {out.get('score', {}).get('secs', '?')} s of its script", result=out
         )
-    if rec is None and (power := c.frame()["host"]["power"])["state"] != "on":  # (no recording to say how it ended: the machine does, #870)
+    if recorded is None and (power := c.frame()["host"]["power"])["state"] != "on":  # (no recording to say how it ended: the machine does, #870)
         raise Fail("failed", f"the run ended with the machine {power['state']}: {power['fault']}", result=out)
     return out
 
