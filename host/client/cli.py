@@ -349,7 +349,7 @@ def _builtin(c: Client, ns: argparse.Namespace) -> object:
     elif ns.cmd == "watch":
         end = time.monotonic() + ns.secs
         while time.monotonic() < end:
-            print(json.dumps(digest(c.frame(fresh=True), _home(c))), flush=True)  # (one digest a second: the same keys `status` and every command's state say)
+            print(json.dumps(digest(c.frame(fresh=True), _hello(c))), flush=True)  # (one digest a second: the same keys `status` and every command's state say)
             time.sleep(1.0)
     elif ns.cmd == "wait":
         return wait_answer(c, ns)
@@ -394,10 +394,10 @@ def _label(ns: argparse.Namespace, row) -> str:
     return ns.cmd
 
 
-def _home(c: Client) -> list | None:
-    """The home pose hello names (the client caches hello): the reference every pose in a digest is read against; None before a hello."""
+def _hello(c: Client) -> dict | None:
+    """The hub's hello (the client caches it): what every pose in a digest is read against; None before one."""
     try:
-        return c.hello().get("home")
+        return c.hello()
     except ConnectionError:
         return None
 
@@ -407,12 +407,12 @@ def _state(c: Client | None) -> dict | None:
     if c is None:
         return None
     try:
-        return digest(c.frame(fresh=True, timeout=2.0), _home(c), c.you)
+        return digest(c.frame(fresh=True, timeout=2.0), _hello(c), c.you)
     except KeyboardInterrupt:  # (a second Ctrl-C while the failed document is being made: the document without the state, not a traceback)
         return None
     except (TimeoutError, RuntimeError, ConnectionError, KeyError):
         try:
-            return digest(c.frame(timeout=0.1), _home(c), c.you)
+            return digest(c.frame(timeout=0.1), _hello(c), c.you)
         except (TimeoutError, RuntimeError, ConnectionError, KeyError):
             return None
 

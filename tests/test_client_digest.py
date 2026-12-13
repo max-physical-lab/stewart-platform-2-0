@@ -51,9 +51,17 @@ def test_a_digest_says_how_the_motor_supply_stands_where_the_board_has_a_switch(
     assert "motor" not in digest(_frame(power={**power, "motor": None})) and "motor" not in digest(_frame())
 
 
+def test_a_digest_names_the_roll_and_pitch_that_are_level_to_gravity():
+    d = digest(_frame(), {"level": {"rp": [1.19, -1.07], "why": None}})
+    assert d["level"] == [1.19, -1.07] and "level_why" not in d
+    stale = digest(_frame(), {"level": {"rp": [0.0, 0.0], "why": "older than the zeros"}})
+    assert stale["level"] == [0.0, 0.0] and stale["level_why"] == "older than the zeros"
+    assert "level" not in digest(_frame())
+
+
 def test_a_digest_names_the_home_its_pose_is_read_against_when_hello_gives_one():
     assert "home" not in digest(_frame())  # (no hello, no reference: nothing is said)
-    assert digest(_frame(), home_pose().tolist())["home"] == [round(float(x), 3) for x in home_pose()]  # (the built home, from the space, not copied)
+    assert digest(_frame(), {"home": home_pose().tolist()})["home"] == [round(float(x), 3) for x in home_pose()]  # (the built home, from the space, not copied)
 
 
 def test_a_digest_carries_what_is_under_way_and_why_it_cannot_drive():

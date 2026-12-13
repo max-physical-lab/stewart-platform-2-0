@@ -26,7 +26,7 @@ from host.session import modegate
 from host.session.ready import unread
 from host.machine.absent import AbsentMachine
 from host.session.host import Hold
-from host.session.modectx import tilt_cap
+from host.session.modectx import level_said, tilt_cap
 from . import realroutines, realsessionrec, realturn
 from .realmove import Go
 from host.session.streammode import Stream
@@ -73,7 +73,7 @@ def hello(live) -> dict:
             home=plant.home.tolist(),
             safety=safety,
             balance={"target": list(spec.target), "tiltMax": cap},
-            extra={**_sim_hello(live, s, plant, cap), **realroutines.hello(live)},
+            extra={"level": level_said(), **_sim_hello(live, s, plant, cap), **realroutines.hello(live)},
         )
     )
 

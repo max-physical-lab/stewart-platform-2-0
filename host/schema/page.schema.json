@@ -20,6 +20,7 @@
         "f5Hz",
         "clearWait",
         "home",
+        "level",
         "space",
         "crank",
         "restDeg",
@@ -27,6 +28,29 @@
         "judge"
       ],
       "properties": {
+        "level": {
+          "type": "object",
+          "required": [
+            "rp",
+            "why"
+          ],
+          "properties": {
+            "rp": {
+              "type": "array",
+              "items": {
+                "type": "number"
+              },
+              "minItems": 2,
+              "maxItems": 2
+            },
+            "why": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        },
         "kind": {
           "type": "string",
           "enum": [

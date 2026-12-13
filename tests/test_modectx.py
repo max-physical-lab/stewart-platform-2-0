@@ -160,3 +160,27 @@ def test_level_pose_is_the_stored_base_level_while_fresh_and_base_adds_it(monkey
     assert modectx.level_why()
     path.unlink()
     assert modectx.level_pose() == pytest.approx(np.zeros(6))
+
+
+def test_hello_s_level_is_read_again_only_when_the_calibration_file_changes_and_never_fails_the_hello(monkeypatch, tmp_path):
+    path, reads = tmp_path / "calibration.json", []
+    path.write_text("{}")
+
+    def pose() -> np.ndarray:
+        reads.append(path.read_text())
+        return np.array([0.0, 0.0, 0.0, float(len(reads)), -1.0, 0.0])
+
+    monkeypatch.setattr(modectx, "level_pose", pose)
+    monkeypatch.setattr(modectx, "level_why", lambda: None)
+    monkeypatch.setattr(modectx.paths, "calibration_path", lambda: path)
+    assert modectx.level_said() == {"rp": [1.0, -1.0], "why": None}
+    assert modectx.level_said() == {"rp": [1.0, -1.0], "why": None} and len(reads) == 1
+    path.write_text('{"rev": 2}')
+    assert modectx.level_said()["rp"] == [2.0, -1.0]
+
+    def broken() -> np.ndarray:
+        raise ValueError("not JSON")
+
+    monkeypatch.setattr(modectx, "level_pose", broken)
+    path.write_text("broken")
+    assert modectx.level_said() == {"rp": [0.0, 0.0], "why": "ValueError: not JSON"}

@@ -136,10 +136,23 @@ def _slip(frame: dict) -> dict | None:
     return {k: v for k, v in said if v is not None}
 
 
-def digest(frame: dict, home: list | None = None, me: int | None = None) -> dict:
+def _reference(hello: dict) -> dict[str, Any]:
+    """What `pose` is read against, from hello: `home` (pose 0 is the CAD origin; `move --target home` goes there, so a cold agent sees where home
+    is) and `level`, the [roll, pitch] that is level to gravity (pose angles are the base's; `level_why` when a stored one is not applied)."""
+    out: dict[str, Any] = {}
+    if (home := hello.get("home")) is not None:
+        out["home"] = [round(float(x), POSE_DIGITS) for x in home]
+    if level := hello.get("level"):
+        out["level"] = [round(float(x), POSE_DIGITS) for x in level["rp"]]
+        if level.get("why"):
+            out["level_why"] = level["why"]
+    return out
+
+
+def digest(frame: dict, hello: dict | None = None, me: int | None = None) -> dict:
     """The agent's view of `frame`: t, power (state, drives only when they are not all alike, fault, next), mode, pose, driver; and what is under way.
 
-    `home` is hello's home pose: the reference the pose is read against (pose 0 is the CAD origin; `move --target home` goes there), so a cold agent sees where home is."""
+    `hello`: the hub's, for what the pose is read against (_reference)."""
     h, p = frame["host"], frame["host"]["power"]
     drives = list(p["drives"])
     out: dict[str, Any] = {
@@ -150,8 +163,7 @@ def digest(frame: dict, home: list | None = None, me: int | None = None) -> dict
         "pose": [round(float(x), POSE_DIGITS) for x in h["pose"]],
         "driver": frame.get("driver"),
     }
-    if home is not None:
-        out["home"] = [round(float(x), POSE_DIGITS) for x in home]
+    out.update(_reference(hello or {}))
     if len(set(drives)) > 1:  # (six alike say nothing the state does not)
         out["drives"] = drives
     if p.get("motor") is not None:  # (the drives' supply switch as the G474 last said it; absent: a firmware without one)

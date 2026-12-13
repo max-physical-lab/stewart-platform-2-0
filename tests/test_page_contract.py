@@ -20,7 +20,7 @@ from hwc.serve.lease import Lease
 from jsonschema import Draft202012Validator
 
 from host.world import launch
-from host.session import machsel
+from host.session import machsel, modectx
 from host.rules import robotjson
 from host.contract.modereg import MODES
 from host.rules.opening import Opening
@@ -97,6 +97,7 @@ def test_hello_extension_matches_the_schema(session):
     hello, _ = session[:2]
     assert errors("hello_ext", hello) == []
     assert "sim" in hello, "the emulated machine's hello carries hello.sim"
+    assert hello["level"] == modectx.level_said()  # (what `status.level` shows: the one Balance adds)
 
 
 def test_frame_extension_matches_the_schema(session):

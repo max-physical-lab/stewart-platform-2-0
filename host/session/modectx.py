@@ -4,12 +4,14 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from dataclasses import dataclass
+from functools import lru_cache
+from pathlib import Path
 from typing import TYPE_CHECKING, Any, Protocol
 
 import numpy as np
 
 from control.estimator import KFSpec
-from core import paths
+from core import fileid, paths
 from host.cal import imucal
 from host.cal.calstore import CalStore
 
@@ -117,6 +119,23 @@ def level_why() -> str | None:
         return None
     st = CalStore(path)
     return imucal.trim_why(st.read(), st.history())
+
+
+@lru_cache(maxsize=1)
+def _level_of(ident: tuple[int, int, int] | None, path: Path) -> tuple[float, float, str | None]:
+    roll, pitch = level_pose()[3:5].tolist()
+    return roll, pitch, level_why()
+
+
+def level_said() -> dict:
+    """hello.level (`status` shows it): {"rp": [roll, pitch] deg of `level_pose`, "why": `level_why`, or why the file cannot be read}. Read again
+    only when the calibration file changed: a read parses its whole history (~60 ms at 2000 revs) and hello is built on the hub's event loop."""
+    path = paths.calibration_path()
+    try:
+        roll, pitch, why = _level_of(fileid.identity(path), path)
+    except Exception as e:  # noqa: BLE001 a hello that fails locks every client out; the Balance that needs the level still refuses on it
+        roll, pitch, why = 0.0, 0.0, f"{type(e).__name__}: {e}"
+    return {"rp": [roll, pitch], "why": why}
 
 
 class TiltPlant(Protocol):
