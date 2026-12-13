@@ -5,7 +5,7 @@
 # set is kept, left for a look when the build fails); a set this Mac already holds for the commit is not built again.
 #   sh deploy/build-assets.sh --resolve <sha|main>   prints the commit's full sha (main: origin/main, fetched), so build and prepare agree
 #   sh deploy/build-assets.sh --ship <sha|main>      the same, then the kept set to felix's product cache (deploy/ship-set.sh): the build is this Mac's
-#                                                    (`jobdesk deploy-build`: oscar), felix's prepare only takes the set and its switch is seconds (#836)
+#                                                    (`jobdesk deploy-build`: a Mac with room), felix's prepare only takes the set and its switch is seconds (#836)
 # Exit: 0 kept | 1 a step failed | 4 built and still not fresh | 64 usage | 75 this commit is being built.
 set -u
 here=$(cd "$(dirname "$0")" && pwd)

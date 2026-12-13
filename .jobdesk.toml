@@ -31,11 +31,11 @@ here = true
 cmd = "sh deploy/deploy-felix.sh --prepare-only"
 needs = ["felix"]
 
-[task.deploy-build]     # jobdesk deploy-build <sha>: the full asset rebuild on oscar (builds are a Mac's), the set shipped into felix's product cache; then deploy-prepare <sha> takes it (#836)
+[task.deploy-build]     # jobdesk deploy-build <sha>: the full asset rebuild on a Mac with room (builds are a Mac's: Linux meshes differ; oscar or felix, jobdesk picks, felix only when it is not paused or energized), the set into the product cache and felix's; then deploy-prepare <sha> takes it (#836)
 cmd = "sh deploy/build-assets.sh --ship"
 cpu = 4
-gb = 4
-needs = ["oscar"]
+gb = 10   # the peak of a full build, measured 9.43 GB (9426)
+needs = ["darwin"]
 
 [task.deploy]           # jobdesk deploy <service> <sha>: the switch only
 cmd = "sh deploy/deploy-felix.sh"
