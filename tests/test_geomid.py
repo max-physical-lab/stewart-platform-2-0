@@ -394,6 +394,20 @@ def test_a_record_in_another_encoder_frame_has_its_offset_fitted(rig_json):
     assert res["held"]["tip_mm"][1] < 0.1, res["held"]
 
 
+def test_a_held_out_view_out_of_reach_is_refused_by_its_record(rig_json):
+    """A record whose board views put a held-out pose out of the mechanism's reach is refused by name: the first evaluation used to raise the
+    IK's bare 'out of reach', which named no record (#917). The record is another frame's (rev 2), as the crash was."""
+    vb, ik0 = _board(rig_json), CrankIK(rig_json)
+    rng = np.random.default_rng(11)
+    truth = {"board": {**vb.zeros(), "camera": rng.normal(0, [1, 1, 1, 0.3, 0.3, 0.3])}, "legs": np.zeros(66), "lash": np.radians(rng.uniform(0.5, 2.0, 6))}
+    truth["legs"][5 :: MK.NL] = np.radians(rng.uniform(-2, 2, 6))
+    doc = json.loads(json.dumps({"rev": 1, **GS.sections(vb, vb.zeros(), np.zeros(66), {})}))
+    a = [{**r, "rev": 1, "rec": "a"} for r in _record(vb, ik0, truth, 30, 8, seed=7, reversed_min=6)]
+    b = [{**r, "rev": 2, "rec": "b", "px": (np.asarray(r["px"]) + 150.0).tolist()} for r in _record(vb, ik0, truth, 24, 8, seed=9, reversed_min=4)]
+    with pytest.raises(ValueError, match=r"geomfit: held-out poses out of reach for b \(rev 2, frame 1\)"):
+        GF.fit(doc, rig_json, a + b, max_nfev=1, log=lambda s: None)
+
+
 def test_the_rulers_gap_is_the_plates_underside_over_the_top_plate(rig_json):
     """host/sense/ruler.py: CAD's faces (catalog bboxes) carried to the pose: 1:1 with z, and the doc's 156.1 mm at home (§8)."""
     from core.paths import ASSETS

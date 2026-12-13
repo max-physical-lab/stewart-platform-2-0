@@ -39,6 +39,7 @@ from host.cal import geomstore as GS
 from host.emu import geomread
 from host.cal import geomsolve as ID
 from host.cal.geomsolve import BOX_HI, BOX_LO
+from host.cal.geomviews import held_views, views
 from kin import mech as MK
 from kin.lash import crank_ik
 from core.paths import ASSETS
@@ -94,6 +95,11 @@ def record_target(heads: list[dict]):
     return Target(**json.loads(ts.pop())) if ts else None
 
 
+def tagged(rows: list[dict], tag: str) -> list[dict]:
+    """The rows of one tag (a comprehension here would add to fit's complexity, which is gated)."""
+    return [r for r in rows if r["tag"] == tag]
+
+
 def still(r: dict, sd_px: float = SD_PX, frame: int = 0):
     from host.sense.board import BoardObs  # lazy: defers cv2/numba
 
@@ -135,27 +141,6 @@ def ruler_still(rig: dict, center, ref: dict, rows: list[dict], fr: dict):
         raise ValueError(f"geomfit: the ruler's rev {ref.get('rev')} has no home stills in the records (frames {fr})")
     src = PlateGap.of_assets(ASSETS, center)
     return src, ID.Still({"ruler": GapObs(float(ref["gap_mm"]), float(ref.get("sd_mm", 1.0)))}, np.mean(np.asarray(home, float), 0), frame=f)
-
-
-def views(prob: ID.Problem, values: dict, stills: list) -> dict:
-    """Per still of `stills`: its pose from the camera alone (mm, deg), its crank error (deg, 6: that pose through the fitted IK less what
-    the encoders read), the crank tip's displacement it is (mm, 6: the error ball's quantity, space/error.py), and the plate pose error it
-    makes (the encoders' pose less the camera's: J^-1 e, mm and deg)."""
-    ik = prob.ik(values)
-    out: dict[str, list] = {"pose": [], "crank_deg": [], "tip_mm": [], "plate_mm": [], "plate_deg": []}
-    for s in stills:
-        q, pose = ID.camera_view(prob, values, "board", s.obs["board"])
-        e = q - ID.q_of(values, s)
-        dx = np.linalg.solve(ik.jacobian(pose), e)
-        for k, v in (
-            ("pose", pose),
-            ("crank_deg", np.degrees(e)),
-            ("tip_mm", np.abs(e) * crank_ik(ik).c),
-            ("plate_mm", np.linalg.norm(dx[:3])),
-            ("plate_deg", np.linalg.norm(dx[3:])),
-        ):
-            out[k].append(np.atleast_1d(v))
-    return {k: np.array(v, float) if v else np.zeros((0, 1)) for k, v in out.items()}
 
 
 def budget(v: dict, keep=None) -> dict:
@@ -346,7 +331,8 @@ def fit(
     fr = frames(doc, rows)
     seeded = seed_new_board(doc, rig, vb, p0, rows, fr, target, log)
     tr = [still(r, frame=fr[r.get("rev")]) for r in rows if r["tag"] in ("train", "home", "scan")]  # (scan: a backlash crossed, geomrec scan_line)
-    te = [still(r, frame=fr[r.get("rev")]) for r in rows if r["tag"] == "test"]
+    te_rows = tagged(rows, "test")
+    te = [still(r, frame=fr[r.get("rev")]) for r in te_rows]
     if len(tr) < 12:
         raise ValueError(f"geomfit: {len(tr)} train stills (want at least 12)")
     lash = geomread.lash(doc)
@@ -363,7 +349,7 @@ def fit(
         src, st = ruler_still(rig, ik0.center, ref, rows, fr)
         prob.sources["ruler"], prob.values["ruler"] = src, {}
         rulers.append(st)
-    before = budget(views(prob, prob.values, te))
+    before = budget(held_views(prob, prob.values, te, te_rows))
     moved = None
     if anchor:
         own = [s for s in tr if not s.frame]  # (frame 0's: the others' offsets are not known yet)
