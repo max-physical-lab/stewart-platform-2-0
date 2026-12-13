@@ -1,7 +1,8 @@
 """The owner's side of the whole-turn continuity check (host/safety/continuity.py is the pure half): the last-pose file, its writes, and the hold on Enable.
 
     check()     at open and before every Enable: the G474's angles against the file, in the calibration's frame. A leg that is a whole
-                turn away (flipped), or between two turns (ambiguous), or no file (or another frame): Enable is held until a rezero.
+                turn away (flipped), or between two turns (ambiguous), or no file (or another frame): Enable is held until a rezero. Once a pass
+                follows the reads (below), a file behind them is only a write not made yet and holds nothing (#944).
     housekeep() on the housekeeping thread, never the control tick: the periodic writes (paced, <= 0.5 Hz), the write at a clean stop, and one when
                 the reads of drives that are not on have come to rest elsewhere (a release sags after the stop's write, #907).
     flush()     before `power motor off` (the reads end with the supply): waits for drives that are not on to come to rest, then writes.
@@ -205,6 +206,8 @@ class Keeper:
             return NO_REFERENCE, ()
         if last.doubt:  # (marked by a run before this one: the reads may well agree with it)
             return _left_why(last.doubt), last.doubt
+        if not self.paused and self._followed(m.jumps):
+            return None  # (the writes' own rule: an Enable may come before the pass that writes where a move ended, #944)
         bad = [(i, v) for i, v in enumerate(c.classify(last.q, _legs(st.q), TURN)) if v.holds]
         if not bad:
             return None
@@ -322,7 +325,11 @@ class Keeper:
             return False
         if self._trail is None:
             return c.reference_ok(c.read_last_pose(self.path, frame), q, TURN, hold_pending=False)
-        return jumps == self._jumps
+        return self._followed(jumps)
+
+    def _followed(self, jumps: int) -> bool:
+        """The reads are followed from a sample that agreed with the reference, with no relabel since: the crank's motion is what moved them."""
+        return self._trail is not None and jumps == self._jumps
 
     def _write(self, q: Sequence[float], now: float, why: str | None, frame: c.Frame, rest: bool) -> None:
         """The durable write, called under `_wlk` and not `_lk`: `seq` is read and written only under `_wlk`, the state under `_lk`."""
@@ -365,7 +372,7 @@ class Keeper:
                 return
             with self._lk:
                 self.seq += 1
-                self._trail, self._jumps = tuple(q), m.jumps
+                self._trail, self._jumps = (tuple(q) if angles is None else None), m.jumps  # (given angles are not reads that were followed)
                 self._driven, self._mark, self._untold = m.driven_jumps, (), None
                 self.pacer.wrote(self.clock.now(), q)
                 self._marked = False  # (seed_last_pose writes it unmarked: the plate may still move)

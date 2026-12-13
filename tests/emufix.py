@@ -7,6 +7,7 @@ import os
 import numpy as np
 
 from host.link.calmodel import TURN
+from host.safety.lastpose import Keeper
 from host.served.realsession import Session
 from host.session import machsel
 
@@ -53,3 +54,13 @@ def jump_one_status(turns) -> None:
         return judge(qok, q, t, driven)
 
     turns.judge = jumped
+
+
+def restart_keeper(s) -> None:
+    """A hub restart as the keeper sees it: a new one judges the file. boot_truth False, as on the bench (an emulator's own boot reads would be taken
+    as truth, #346)."""
+    path = s.keeper.path
+    s.keeper.stop()
+    s.keeper = Keeper(s.machine, path, s.log)
+    s.runner.doubt = s.keeper.trip_driven
+    s.start_keeper(s.calib, s.calib.rev, boot_truth=False)

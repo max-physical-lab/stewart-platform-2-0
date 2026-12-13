@@ -11,11 +11,10 @@ import pytest
 
 from host.calrun import calwrites, rezero, zerocheck
 from host.calrun.rezero import TURN
-from host.safety.lastpose import Keeper
 from host.served.realsession import Session
 from host.session import machsel
 from tests.calfixtures import check_vc, verify_zeros
-from tests.emufix import jump_one_status, powered
+from tests.emufix import jump_one_status, powered, restart_keeper
 
 
 @pytest.fixture
@@ -33,19 +32,16 @@ def _read(s) -> np.ndarray:
     return s.machine.status().q + s.calib.zero_error
 
 
-def _restart_keeper(s) -> None:
-    """A hub restart: a new keeper judges the file. boot_truth False, as on the bench (an emulator's own boot reads would be taken as truth, #346)."""
-    path = s.keeper.path
-    s.keeper.stop()
-    s.keeper = Keeper(s.machine, path, s.log)
-    s.runner.doubt = s.keeper.trip_driven
-    s.start_keeper(s.calib, s.calib.rev, boot_truth=False)
-
-
 def _refused(s) -> None:
-    with pytest.raises(ValueError, match="continuity leg 0"):
-        s.drive_power("enable")
-    assert s.keeper.doubted == (0,)
+    """Enable is refused for leg 0, asked once the released platform has come to rest (a moving one is refused before the gate is asked)."""
+    end = s.clock.now() + 10.0
+    while True:
+        with pytest.raises(ValueError) as err:
+            s.drive_power("enable")
+        if "moving" not in str(err.value) or s.clock.now() > end:
+            break
+        s.clock.sleep(0.1)
+    assert "continuity leg 0" in str(err.value) and s.keeper.doubted == (0,), err.value
 
 
 def test_a_leg_that_jumped_under_drive_stays_held_until_itself_re_zeroed_and_checked_with_no_person(emu):
@@ -70,7 +66,7 @@ def test_a_leg_that_jumped_under_drive_stays_held_until_itself_re_zeroed_and_che
     rezero.rezero(s, _read(s), [3], keep_fraction=True)  # a landing-type zero of another leg proves nothing about leg 0 (#935)
     s.clock.sleep(0.3)
     _refused(s)
-    _restart_keeper(s)
+    restart_keeper(s)
     s.clock.sleep(0.3)
     _refused(s)
 

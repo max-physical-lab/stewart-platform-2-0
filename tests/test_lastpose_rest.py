@@ -149,3 +149,29 @@ def test_a_rest_that_did_not_move_is_marked_once_when_the_file_does_not_say_it(t
     assert _marked(b) and b.keeper.seq == seq + 2  # (the stop's write, then the rest's)
     _settle(b, b.t + 2.0)
     assert b.keeper.seq == seq + 2
+
+
+def test_an_enable_right_after_a_move_is_not_held_by_the_reference_file_still_behind_it(tmp_path):
+    """#944: a move past a quarter turn, stop, Enable at once: no housekeeping pass has written the new pose yet. The keeper has followed the reads
+    since it judged the file, and no relabel came since: the move is the crank's own, as the writes judge it."""
+    b = Bench(tmp_path, lambda _t: math.radians(12.4))  # leg 0 as the move left it, the drives not on
+    b.state = "stopped"
+    b.tick()
+    b.keeper.check()
+    assert b.keeper.held is None and b.machine.hold_enable is None
+
+
+@pytest.mark.parametrize("why", ["relabel", "new session", "waiting for a turn"])
+def test_the_file_still_judges_reads_the_keeper_did_not_follow(tmp_path, why):
+    b = Bench(tmp_path, lambda _t: math.radians(12.4))
+    b.state = "stopped"
+    b.tick()
+    keeper = b.keeper
+    if why == "relabel":
+        b.machine.jumps = 1
+    elif why == "new session":
+        keeper = Keeper(cast(Any, b.machine), b.path)
+    else:
+        keeper.paused = True
+    keeper.check()
+    assert keeper.held is not None and "leg 0 ambiguous" in keeper.held

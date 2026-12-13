@@ -17,7 +17,7 @@ from host.calrun import rezero
 from host.served.realsession import Session
 from host.calrun.rezero import TURN
 from tests.calfixtures import verify_zeros
-from tests.emufix import wait_booted, powered
+from tests.emufix import powered, restart_keeper, wait_booted
 from tests.waiting import holds_within
 
 ALL = 0x3F  # == host.link.wire.QOK_ALL
@@ -161,8 +161,8 @@ def test_ambiguous_reference_holds_without_a_suggestion(emu):
     off = [float(x) for x in lp.q]
     off[0] += 0.4 * TURN  # the file says leg 0 stood 0.4 turn away from where it stands now
     c.write_last_pose(_path(s), off, s.keeper.frame(), lp.seq + 1, lp.t)
-    s.keeper.held = None  # (the file was changed out of band: judged afresh, at the next Enable)
-    s.machine.hold_enable = None
+    restart_keeper(s)  # (a file the keeper did not write is what a new session finds; a running one follows its own reads, #944)
+    s.clock.sleep(0.3)
     with pytest.raises(ValueError, match="continuity leg 0 ambiguous") as err:
         s.drive_power("enable")
     assert "k=" not in str(err.value)
