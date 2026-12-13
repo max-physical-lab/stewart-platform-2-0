@@ -26,12 +26,13 @@ from dataclasses import dataclass
 
 import numpy as np
 
-from control.ctlkernel import tilt_pose
+from control.ctlkernel import tilt_poses
 from core.units import G_MM
 
 RINGS = 12  # radii of a, 0 … a_cap
 SPOKES = 48  # directions of a
 H_REL = 1e-3  # the central differences' step, × a_cap (mm/s²)
+STENCIL = np.array([(0, 0), (-1, 0), (1, 0), (0, -1), (0, 1), (1, 1), (1, -1), (-1, 1), (-1, -1)], float)  # in steps of h
 
 
 @dataclass(frozen=True)
@@ -52,30 +53,27 @@ def crank_limits(ik, base, c, k: float, tilt_max: float, w_cap: float, budget: f
     base, c = np.asarray(base, float), np.ascontiguousarray(c, float)
     a_cap = G_MM / (1 + k) * math.sin(math.radians(tilt_max))
     h = H_REL * a_cap
-    pose = np.empty(6)
 
-    def q(ax: float, ay: float) -> np.ndarray:
-        tilt_pose(ax, ay, k, tilt_max, c, pose)
-        out, ok = ik.reach(base + pose)  # (each leg on its pose-0 branch, as the host's IK)
-        if not ok.all():
-            raise ValueError(f"crank_limits: the law's pose at a = ({ax:.1f}, {ay:.1f}) mm/s² does not close")
-        return np.degrees(out)
-
+    # one compiled pass over every pose, not a loop of small calls: this runs at each Balance install in the hub, beside the link's reader,
+    # and as ~5,600 Python calls it held the interpreter until the reader starved and the G474 heard nothing (#945, 12-14)
     r = (a_cap - 2 * h) * np.arange(RINGS + 1) / RINGS  # (the stencil stays inside the cap: tilt_pose clamps past it)
     phi = 2 * np.pi * np.arange(SPOKES) / SPOKES
-    J = np.zeros((RINGS + 1, SPOKES))
-    H = np.zeros((RINGS + 1, SPOKES))
-    for i, ri in enumerate(r):
-        for j, f in enumerate(phi):
-            x, y = ri * math.cos(f), ri * math.sin(f)
-            q0 = q(x, y)
-            qx0, qx1, qy0, qy1 = q(x - h, y), q(x + h, y), q(x, y - h), q(x, y + h)
-            dx, dy = (qx1 - qx0) / (2 * h), (qy1 - qy0) / (2 * h)
-            hxx, hyy = (qx1 - 2 * q0 + qx0) / h**2, (qy1 - 2 * q0 + qy0) / h**2
-            hxy = (q(x + h, y + h) - q(x + h, y - h) - q(x - h, y + h) + q(x - h, y - h)) / (4 * h**2)
-            J[i, j] = np.hypot(dx, dy).max()  # per leg the gradient's 2-norm, the largest leg
-            # per leg the symmetric 2×2's spectral norm: |mean| + sqrt(((hxx − hyy)/2)² + hxy²)
-            H[i, j] = (np.abs((hxx + hyy) / 2) + np.sqrt(((hxx - hyy) / 2) ** 2 + hxy**2)).max()
+    grid = r[:, None, None] * np.stack([np.cos(phi), np.sin(phi)], axis=1)  # (rings, spokes, 2): a
+    a = (grid[:, :, None, :] + h * STENCIL).reshape(-1, 2)
+    poses = np.empty((len(a), 6))
+    tilt_poses(a, float(k), float(tilt_max), c, poses)
+    out, ok = ik.reach_many(base + poses)  # (each leg on its pose-0 branch, as the host's IK)
+    if not ok.all():
+        x, y = a[int(np.argmin(ok.all(axis=1)))]
+        raise ValueError(f"crank_limits: the law's pose at a = ({x:.1f}, {y:.1f}) mm/s² does not close")
+    q = np.degrees(out).reshape(RINGS + 1, SPOKES, len(STENCIL), -1)
+    q0, qx0, qx1, qy0, qy1, qpp, qpm, qmp, qmm = np.moveaxis(q, 2, 0)
+    dx, dy = (qx1 - qx0) / (2 * h), (qy1 - qy0) / (2 * h)
+    hxx, hyy = (qx1 - 2 * q0 + qx0) / h**2, (qy1 - 2 * q0 + qy0) / h**2
+    hxy = (qpp - qpm - qmp + qmm) / (4 * h**2)
+    J = np.hypot(dx, dy).max(axis=2)  # per leg the gradient's 2-norm, the largest leg
+    # per leg the symmetric 2×2's spectral norm: |mean| + sqrt(((hxx − hyy)/2)² + hxy²)
+    H = (np.abs((hxx + hyy) / 2) + np.sqrt(((hxx - hyy) / 2) ** 2 + hxy**2)).max(axis=2)
     mJ, mH = _margin(J), _margin(H)
     Jm, Hm = J.max() * (1 + mJ), H.max() * (1 + mH)
     v_peak = Jm * w_cap

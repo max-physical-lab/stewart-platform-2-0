@@ -32,3 +32,10 @@ def tilt_pose(ax, ay, k, tilt_max, c, pose):
     pose[1] = c[1] - (R10 * c[0] + R11 * c[1] + R12 * c[2])
     pose[2] = c[2] - (R20 * c[0] + R21 * c[1] + R22 * c[2])
     pose[3], pose[4], pose[5] = roll, pitch, 0.0
+
+
+@numba.njit(cache=True, nogil=True)
+def tilt_poses(a, k, tilt_max, c, poses):
+    """`tilt_pose` at every row of a (m, 2) into poses (m, 6), the interpreter let go (control/feasible.py's grid)."""
+    for i in range(a.shape[0]):
+        tilt_pose(a[i, 0], a[i, 1], k, tilt_max, c, poses[i])

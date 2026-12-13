@@ -6,7 +6,7 @@ import pytest
 
 from control.balancer import Balancer, ControlSpec
 from control.ctlkernel import tilt_pose
-from control.feasible import crank_limits
+from control.feasible import RINGS, SPOKES, STENCIL, crank_limits
 from host.safety.accel import A_PLAN, guard_readings
 from kin.crank import CrankIK
 from plant.ballbody import pivot
@@ -99,3 +99,18 @@ def test_a_shaper_too_fast_for_the_crank_is_slowed_by_the_bound(setup):
     fast = ControlSpec(tilt_max=tm, omega=250.0, slew=60.0)
     assert _law_worst(setup, fast, bound=False) > 2 * L.budget
     assert _law_worst(setup, fast, bound=True) <= L.budget
+
+
+def test_the_grid_is_one_compiled_pass_the_links_reader_does_not_wait_behind(setup):
+    """#945: this runs at each Balance install in the hub. As a loop of ~5,600 IK calls it held the interpreter until the reader starved and
+    the G474 heard nothing; `reach_many` lets the interpreter go."""
+    p, ik, k, c, tm, b, L = setup
+    asked: list[int] = []
+
+    class OnePass:  # (no `reach`: a loop over poses fails here)
+        def reach_many(self, poses):
+            asked.append(len(poses))
+            return ik.reach_many(poses)
+
+    assert crank_limits(OnePass(), p.home, c, k, tm, b.w_cap, A_PLAN, 937.5) == L
+    assert asked == [(RINGS + 1) * SPOKES * len(STENCIL)]
