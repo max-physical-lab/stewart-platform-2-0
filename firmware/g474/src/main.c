@@ -68,10 +68,10 @@ int main(void) {
     hal_pump();
     __enable_irq();
 
-    uint32_t seen = 0;
+    uint32_t seen = 0, loop_t0 = HAL_GetTick(); /* (the SysTick count, 1 kHz: one aligned word. Not hal_now(): hal_ticks() is not re-entrant, and the TIM2 interrupt between its counter read and its compare adds a spurious 2^32 ticks (429 s) to the time base: #894) */
     bool boot_ok = false; /* the boot-loop count (BKP0R) is cleared once the loop has run FW_BOOTLOOP_OK_S */
     for (;;) {
-        if (!boot_ok && hal_now() >= FW_BOOTLOOP_OK_S) {
+        if (!boot_ok && HAL_GetTick() - loop_t0 >= (uint32_t)(FW_BOOTLOOP_OK_S * 1000.0)) {
             boot_ok = true;
             if (TAMP->BKP0R != 0) TAMP->BKP0R = 0;
         }

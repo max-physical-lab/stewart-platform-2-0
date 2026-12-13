@@ -39,8 +39,12 @@ def breaker_findings(src: Path) -> list[str]:
     order = [main.find(x) for x in ("hal_reset_cause()", "dfu_if_asked(reset)", "HAL_Init()")]
     if min(order) < 0 or order != sorted(order):
         bad.append("main.c: the reset cause is not taken and handed to dfu_if_asked before HAL_Init (the check counts watchdog resets by it)")
-    if not re.search(r"hal_now\(\)\s*>=\s*FW_BOOTLOOP_OK_S[^}]*BKP0R\s*=\s*0", main, re.S):
-        bad.append("main.c: the boot-loop count is not cleared once the main loop has run FW_BOOTLOOP_OK_S")
+    if not re.search(r"HAL_GetTick\(\)\s*-\s*loop_t0\s*>=[^{]*FW_BOOTLOOP_OK_S[^}]*BKP0R\s*=\s*0", main, re.S):
+        bad.append("main.c: the boot-loop count is not cleared once the main loop has run FW_BOOTLOOP_OK_S (by the SysTick count)")
+    if re.search(r"hal_now\(|hal_ticks\w*\(", main[main.find("for (;;)") :]):
+        bad.append(
+            "main.c: the main loop reads the TIM2 time base (hal_now/hal_ticks): not re-entrant against the TIM2 interrupt, a spurious 429 s jump (#894)"
+        )
     dfu = functions(code((src / "usb_link.c").read_text())).get("dfu_if_asked", "")
     if "fw_bootloop_next(" not in dfu or "0x1FFF0000" not in dfu:
         bad.append("usb_link.c: dfu_if_asked does not count the boot loop (fw_bootloop_next) and jump to the ROM")
@@ -156,3 +160,8 @@ def test_the_drills_wait_covers_the_measured_bench_run() -> None:
     script = (G474 / "bootdrill.sh").read_text()
     wait = re.search(r"DFU_S=\$\{DFU_S:-(\d+)\}", script)
     assert wait and int(wait.group(1)) >= 2 * 76
+
+
+def test_a_main_loop_that_reads_the_time_base_is_caught(copy: Path) -> None:
+    mutate(copy / "src" / "main.c", "HAL_GetTick() - loop_t0 >= (uint32_t)(FW_BOOTLOOP_OK_S * 1000.0)", "hal_now() >= FW_BOOTLOOP_OK_S")
+    assert any("not re-entrant" in f or "SysTick" in f for f in findings(copy))
