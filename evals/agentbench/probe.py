@@ -7,6 +7,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import signal
 
 from .hub import Hub, Reads
@@ -17,7 +18,9 @@ def sweep_run(hub: Reads, axis: str, amp: float, f1: float, secs: float = 6.0) -
     comp = {"components": [{"axis": axis, "amp": amp, "f0": 0.1, "f1": f1, "law": "linear", "phase": 0.0}], "secs": secs}
     got = hub.cli("routines", "compile", "sweep", "--params", json.dumps(comp))
     name = f"probe-{axis}-{str(amp).replace('.', 'p')}-{str(f1).replace('.', 'p')}"
-    hub.cli("routines", "save", name, "--compiled", str((got.get("result") or {}).get("id")))
+    saved = hub.cli("routines", "save", name, "--compiled", str((got.get("result") or {}).get("id")))
+    twin = re.search(r"already saved as '([^']+)'", str((saved.get("error") or {}).get("message")))
+    name = twin.group(1) if twin else name  # (a routine is saved once, by content: an agent that saved this one first already holds it under its own name)
     hub.cli("power", "enable")
     hub.cli("move", "--target", "home")
     return hub.cli("run", "--routine", name)

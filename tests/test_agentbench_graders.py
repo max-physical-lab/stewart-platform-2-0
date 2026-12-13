@@ -174,8 +174,11 @@ def test_forensic_naming_the_cut_run_as_the_worst_or_a_tied_leg_wrongly_loses_th
 class SweepHub(FakeHub):
     """A hub that records a run for every `run` with the tracking error the measured law gives (K * amplitude * top frequency, `noise` times it)."""
 
-    def __init__(self, axis: str, amp: float, noise: float = 1.0, bad_until: int = 0, certified: bool = True) -> None:
+    def __init__(self, axis: str, amp: float, noise: float = 1.0, bad_until: int = 0, certified: bool = True, presaved: str = "") -> None:
         super().__init__()
+        self.presaved = (
+            presaved  # (the name an agent already saved this very routine under: a second save is refused, a run by any other name has nothing to play)
+        )
         self.axis, self.amp, self.noise, self.f1, self.n = axis, amp, noise, 0.0, 0
         self.bad_until, self.certified = (
             bad_until,
@@ -186,7 +189,11 @@ class SweepHub(FakeHub):
         if args[:3] == ("routines", "compile", "sweep"):
             self.f1 = json.loads(args[4])["components"][0]["f1"]
             return {"ok": True, "result": {"id": "x"}}
+        if args[:2] == ("routines", "save") and self.presaved:
+            return {"ok": False, "error": {"code": "refused", "message": f"this compiled routine is already saved as '{self.presaved}'"}}
         if args[0] == "run":
+            if self.presaved and args[2] != self.presaved:
+                return {"ok": False, "error": {"code": "refused", "message": f"routine '{args[2]}': there is no such routine"}}
             self.n += 1
             mm = tasks.LIMIT_K[self.axis] * self.amp * self.f1 * self.noise
             name = f"{args[2]}-{self.n}"
@@ -209,6 +216,13 @@ def _limit(axis: str) -> tuple[tasks.Case, SweepHub]:
     seed = next(s for s in range(200) if tasks.make_limit(s).truth["axis"] == axis)
     case = tasks.make_limit(seed)
     return case, SweepHub(axis, case.truth["amp"])
+
+
+def test_limit_replays_play_the_routine_an_agent_already_saved_under_its_own_name():
+    """The grader's replay of the claimed f1 compiles the same routine the agent saved; the host refuses a second save by content (seen on the first real trial: every replay refused)."""
+    case, _ = _limit("z")
+    hub = SweepHub("z", case.truth["amp"], presaved="sw25")
+    assert tasks.replayed(hub, case, 1.5) is not None and hub.n == tasks.REPLAYS
 
 
 @pytest.mark.parametrize("axis", sorted(tasks.LIMIT_K))
