@@ -238,8 +238,8 @@ def plan(ik, q: np.ndarray, legs: list[int], cands: list[tuple[int, ...]], axes:
     """The zero.apply imu probe planner, the owner of probes that tell apart whole-turn choices (host/calrun/slipsolve.py `plan_probe` is the other,
     for slip hypotheses: continuous offsets, a six-leg random relative move; they share the FK/vertical in host/cal/imucal.py, #536).
     The probes, the most telling first: for each doubted leg (of `left`, default all) the direction (±1) whose path closes for every choice and
-    whose predicted changes are furthest apart (the closest two choices' distance); a leg with no such direction is left out. Refused when
-    none is left."""
+    whose predicted changes are furthest apart (the closest two choices' misfit, gain fitted as the verdict does); a leg with none is left
+    out. Refused when none is left."""
     out = []
     for leg in legs if left is None else left:
         best = None
@@ -248,7 +248,7 @@ def plan(ik, q: np.ndarray, legs: list[int], cands: list[tuple[int, ...]], axes:
                 dv = [change(ik, turned(q, legs, ks), leg, d, axes) for ks in cands]
             except ValueError:
                 continue
-            sep = min((float(np.linalg.norm(dv[i] - dv[j])) for i in range(len(dv)) for j in range(i)), default=math.inf)
+            sep = min((min(_misfit(dv[i], dv[j]), _misfit(dv[j], dv[i])) for i in range(len(dv)) for j in range(i)), default=math.inf)
             if best is None or sep > best[0]:
                 best = (sep, d)
         if best is not None:
