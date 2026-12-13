@@ -215,7 +215,7 @@ def run_imu(vc, z: dict, why_not_camera: str) -> dict | None:
     s, epoch = live.session, live.stops.epoch
     q = np.asarray(s.machine.status().q, float) + s.calib.zero_error
     try:
-        out = imuturn.truth(s, list(z.get("legs", range(len(q)))), lambda: vc.stopping() or live.stops.came_since(epoch))
+        out = imuturn.truth(s, list(z.get("legs", range(len(q)))), lambda: vc.stopping() or live.stops.came_since(epoch), writes=False)
     except (Refused, ValueError) as e:  # (ValueError: the machine's own refusals, e.g. a power command)
         return {"ok": False, "rev": z["rev"], "by": "imu", "msg": f"zero check: {why_not_camera}; the IMU: {e}"}
     now = np.asarray(s.machine.status().q, float) + s.calib.zero_error  # (the probes put the legs back: the reads after them)

@@ -423,15 +423,17 @@ def probe(s, probes: list[tuple[int, int]], voided: Callable[[], bool], cal: imu
     return df
 
 
-def truth(s, legs: list[int], voided: Callable[[], bool] = lambda: False) -> np.ndarray:
+def truth(s, legs: list[int], voided: Callable[[], bool] = lambda: False, writes: bool = True) -> np.ndarray:
     """The session's calibrated reads with the doubted legs' whole turns the IMU chooses (all six: the others as read): by gravity when it
     alone tells them apart, else by the probes (the reads after them: the legs are back, only whole turns are applied). `voided`: a Stop
-    since the command was admitted (the probe ends at its next step)."""
+    since the command was admitted (the probe ends at its next step). `writes` False (the zeros check, which writes no zero): a fit older than the
+    zeros still decides, being made with the whole turns right (it needed Enable) and a few degrees from a turn of 22.5° (#895)."""
     st = s.machine.status()
     q = np.asarray(st.q, float) + s.calib.zero_error
     from host.calrun.calreads import store  # lazy: the store
 
-    imucal.refuse_stale(store(s).history(), "calrun.zero.apply imu")  # (as the slip path: zeros written through axes the newer zeros disagree with, #812)
+    if writes:  # (as the slip path: zeros written through axes the newer zeros disagree with are refused, #812)
+        imucal.refuse_stale(store(s).history(), "calrun.zero.apply imu")
     ik, axes = s.host.ik, imucal.of(store(s).read())
     table = fits(ik, q, legs, axes, gravity(s.machine, axes))
     _closes(table)

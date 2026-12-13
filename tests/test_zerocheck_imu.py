@@ -9,6 +9,7 @@ import pytest
 
 from host.base.refused import Refused
 from host.cal.calstore import CalStore
+from host.cal import imucal
 from host.calrun import imuturn, zerocheck
 from host.link.calmodel import TURN
 from tests.calfixtures import check_vc
@@ -31,7 +32,7 @@ def test_the_imu_marks_the_zeros_safe_and_leaves_accuracy_to_the_camera(tmp_path
     try:
         _dark(monkeypatch)
         seen = {}
-        monkeypatch.setattr(imuturn, "truth", lambda sess, legs, voided: seen.setdefault("legs", legs) and _reads(sess))
+        monkeypatch.setattr(imuturn, "truth", lambda sess, legs, voided, writes: seen.setdefault("legs", legs) and _reads(sess))
         out = zerocheck.run(check_vc(s))
         owed = CalStore(path).read()["zeros"]
         assert out["ok"] and out["by"] == "imu" and out["accurate"] is False and "legs" not in owed
@@ -48,7 +49,7 @@ def test_a_leg_the_imu_puts_a_turn_off_keeps_the_zeros_unverified(tmp_path, monk
     try:
         _dark(monkeypatch)
         before = CalStore(path).read()["zeros"]
-        monkeypatch.setattr(imuturn, "truth", lambda sess, legs, voided: _reads(sess) + np.array([-1, 0, 0, 0, 0, 0]) * TURN)
+        monkeypatch.setattr(imuturn, "truth", lambda sess, legs, voided, writes: _reads(sess) + np.array([-1, 0, 0, 0, 0, 0]) * TURN)
         out = zerocheck.run(check_vc(s))
         assert not out["ok"] and out["legs"] == [0] and out["turns"][0] == -1
         assert CalStore(path).read()["zeros"] == before and s.machine.zeros_unverified is not None
@@ -63,7 +64,7 @@ def test_the_imus_refusal_keeps_the_zeros_unverified(tmp_path, monkeypatch, err)
     try:
         _dark(monkeypatch)
 
-        def refuse(sess, legs, voided):
+        def refuse(sess, legs, voided, writes):
             raise err
 
         monkeypatch.setattr(imuturn, "truth", refuse)
@@ -96,3 +97,24 @@ def test_a_rezero_owes_the_legs_it_set_and_whatever_was_still_owed():
     assert zerocheck.owed({"safe": True, "checked": False}, [1]) == [1]  # (safe: the other legs keep their verdict)
     assert zerocheck.owed({"checked": False, "legs": [3]}, [1]) == [1, 3]
     assert zerocheck.owed({"safe": False, "why": "slipped"}, [1]) == list(range(6))  # (which legs is not known: all)
+
+
+@pytest.mark.parametrize("writes", [True, False])
+def test_a_stale_imu_fit_decides_whole_turns_but_writes_no_zeros(tmp_path, monkeypatch, writes):
+    """#895: after a re-zero the fit is older than the zeros; the check must still run (else Enable waits for a fit that needs Enable)."""
+    s, _ = rezero_once(tmp_path, monkeypatch)
+
+    def stale(*_):
+        raise ValueError("stale")
+
+    def reached(*_):
+        raise LookupError("fits")
+
+    try:
+        monkeypatch.setattr(imucal, "refuse_stale", stale)
+        monkeypatch.setattr(imuturn, "gravity", lambda *_: np.array([0.0, 0.0, 1.0]))
+        monkeypatch.setattr(imuturn, "fits", reached)
+        with pytest.raises(ValueError if writes else LookupError):
+            imuturn.truth(s, [0], writes=writes)
+    finally:
+        s.close()
