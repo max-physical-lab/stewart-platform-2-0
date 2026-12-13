@@ -156,4 +156,4 @@ def test_fits_lists_the_choices_the_gate_reads(setup):
     brute = [(a, k) for a, k in brute if np.isfinite(a)]
     assert [k for _, k in table[:4]] == [k for _, k in brute[:4]]
     assert imuturn.candidates(table) == [k for a, k in brute if a < imuturn.APART_DEG]
-    assert all(np.isclose(a, b) for (a, _), (b, _) in zip(table[:4], brute[:4], strict=True))
+    assert np.allclose([a for a, _ in table[:4]], [a for a, _ in brute[:4]], atol=1e-5)  # (deg; acos near 0 magnifies the last bit: #901)
