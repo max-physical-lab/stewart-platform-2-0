@@ -1120,6 +1120,10 @@
             },
             "max_gap": {
               "type": "number"
+            },
+            "enables_acked": {
+              "description": "the Enables the G474 has processed since the link came up: a client sent an Enable from a fault is answered when this rises (#984)",
+              "type": "integer"
             }
           }
         },

@@ -120,6 +120,7 @@ class LinkCore:
             "write_stall_max_ms": 0.0,
             "log_errors": 0,
             "raw_dropped": 0,
+            "enables_acked": 0,  # the Enables the G474 has processed (STATUS.ack passed their seq): a client tells its Enable was answered by this rising (#984)
         }  # write stalls past WRITE_STALL_S: counted, never a fault
         self.gap = TargetGap()  # the largest gap between two TARGETs while on (/api/deploy `loop`); under _stats_lock
         self.slow = SlowWrites(self.log, self.clock, SLOW_WRITE, SLOW_WRITE_LINE)  # (#495: counted per second, not a line each)
@@ -375,10 +376,12 @@ class LinkCore:
             gap = now - self.rx
             miss = (m.seq - self.rx_seq - 1) & 0xFFFF if self.rx_seq is not None else 0
             self.rx_seq, self.rx, self.msg = m.seq, now, m
-            if self.enable_seq is not None and (m.ack - self.enable_seq) & 0xFFFF < 0x8000:  # it was processed: this STATUS shows what came of it
+            enable_acked = self.enable_seq is not None and (m.ack - self.enable_seq) & 0xFFFF < 0x8000  # it was processed: this STATUS shows what came of it
+            if enable_acked:
                 self.enable_seq = None
             self.conn_status += 1
             with self._stats_lock:
+                self.stats["enables_acked"] += enable_acked  # (after self.msg above: a reader of the count reads the status after it, never one before)
                 if math.isfinite(gap):
                     self.stats["max_gap"] = max(self.stats["max_gap"], gap)
                 if 0 < miss < 1000:

@@ -31,6 +31,7 @@ from host.session import holding, policy
 from host.base import tracking  # the one score of a motion (host/base/tracking.py)
 from host.link import reads  # the firmware's age past which a read is not where the leg is
 from host.base.refused import Refused  # the one refusal (host/base/refused.py)
+from .powerwait import answered, left_of
 from .digest import RestHold, busy
 from .reasons import saved_as, short_why, stale_reads, written
 
@@ -311,7 +312,8 @@ class Client:
             fields = {**fields, "who": self.who}
         state = EXPECT.get(action)
         want = (state, "fault") if action == "enable" else (state,)  # (an Enable that ends in a fault is over: said at once, #873)
-        until = None if state is None else (lambda: self._frame is not None and self._frame["host"]["power"]["state"] in want)
+        left = left_of(self._frame) if action == "enable" else None  # (an Enable sent from a fault: #984)
+        until = None if state is None else (lambda: self._frame is not None and answered(self._frame, want, left))
         self.command({"type": "power", "action": action, **fields}, until, timeout)
         if action == "enable" and self._frame is not None and (now := self._frame["host"]["power"])["state"] == "fault":
             raise Refused(f"enable: the machine faulted: {now['fault']}", re="power")

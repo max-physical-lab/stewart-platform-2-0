@@ -1,0 +1,132 @@
+"""#984: `power enable` sent from a fault (#953). The frames keep saying that fault until the machine answers, so the client's wait (host/client/powerwait.py)
+is over on `on`, on another fault, or when the hub's count of processed Enables (host.link.enables_acked, host/link/linkcore.py) has risen: with the count a
+fault of the same text is a new fault, said as a refusal, and a slow Enable that has not been processed yet is never taken for a refusal, however long it takes."""
+
+from __future__ import annotations
+
+import os
+import time
+from typing import cast
+
+import pytest
+from hwc.serve.lease import Lease
+
+from host.base.refused import Refused
+from host.client.api import Client
+from host.rules.opening import Opening
+from host.served import reallive
+from host.session import machsel
+from host.session.policy import REAL_POLICY
+from tests import built
+from tests.waiting import first_value
+
+FAULT = "injected: a test fault"
+
+
+def frame(state: str, fault: str | None, acked: int | None = 5) -> dict:
+    link = None if acked is None else {"enables_acked": acked}
+    return {"t": 1.0, "power_can": {"enable": None}, "host": {"power": {"state": state, "fault": fault}, "link": link}}
+
+
+class Hub:
+    """A client whose frames are `later` (in order) after the command: `until` is asked on the frame the Enable was sent on, then on each later one, as the client's wait does."""
+
+    who = None
+
+    def __init__(self, later: list[dict], start: dict | None = None):
+        self._frame, self.later, self.asked = start or frame("fault", FAULT), later, []
+
+    def wait_for(self, pred, timeout=20.0):
+        return pred(self._frame)
+
+    def command(self, msg, until=None, timeout=5.0):
+        assert until is not None
+        self.asked.append(until())  # (the frame the Enable was sent on)
+        for f in self.later:
+            self._frame = f
+            self.asked.append(until())
+            if self.asked[-1]:
+                return
+        raise TimeoutError(f"{msg} did not take effect within {timeout:g} s")
+
+
+def enable(later: list[dict], start: dict | None = None) -> Hub:
+    hub = Hub(later, start)
+    Client.power(cast(Client, hub), "enable")
+    return hub
+
+
+def test_an_enable_from_a_fault_is_over_when_the_machine_is_on_not_on_the_fault_it_left():
+    hub = enable([frame("fault", FAULT), frame("fault", FAULT), frame("on", None, acked=6)])
+    assert hub.asked == [False, False, False, True]
+
+
+def test_an_enable_from_a_fault_that_faults_by_another_cause_is_refused_at_once_with_it():
+    with pytest.raises(Refused, match="drive 3 stalled"):
+        enable([frame("fault", "drive 3 stalled", acked=6)])
+
+
+def test_an_enable_that_faults_again_with_the_same_text_is_refused_once_the_count_says_it_was_processed_not_timed_out():
+    hub = Hub([frame("fault", FAULT), frame("fault", FAULT), frame("fault", FAULT, acked=6)])
+    with pytest.raises(Refused, match=FAULT):
+        Client.power(cast(Client, hub), "enable")
+    assert hub.asked == [False, False, False, True]
+
+
+def test_a_slow_enable_is_never_taken_for_a_refusal_however_many_frames_say_the_old_fault():
+    """Not a time bound: 10 000 frames (minutes of them) of the same fault and the same count, then the machine is on."""
+    hub = enable([frame("fault", FAULT)] * 10_000 + [frame("on", None, acked=6)])
+    assert not any(hub.asked[:-1]) and hub.asked[-1]
+
+
+def test_a_hub_that_does_not_count_answers_on_on_or_on_another_fault_only():
+    old = frame("fault", FAULT, acked=None)
+    assert enable([old, frame("on", None, acked=None)], start=old).asked == [False, False, True]
+    with pytest.raises(Refused, match="drive 3 stalled"):
+        enable([old, frame("fault", "drive 3 stalled", acked=None)], start=old)
+
+
+def test_an_enable_on_the_emulator_after_an_injected_fault_is_reported_as_done():
+    """The live emulated session (frames as the hub tells them): inject, then the client's Enable says nothing but ok, the machine is on again, and the hub's count rose."""
+    built.fresh_delivery()
+    out: list = []
+    lease = Lease(REAL_POLICY)
+    live = reallive.build(machsel.parse("emu"), Opening(float(os.environ.get("SP2_EMU_SCALE", "0.25")), camera="emu", powered=True), out.append, lease)
+    live.start()
+    live.gate.watch(True)
+    try:
+        lease.take(7, {"type": "claim"})
+
+        def last() -> dict | None:
+            return next((m for m in reversed(list(out)) if m.get("type") == "frame"), None)
+
+        def power() -> dict:
+            f = last()
+            return {} if f is None else f["host"]["power"]
+
+        class Emu:
+            who = None
+
+            @property
+            def _frame(self):
+                return last()
+
+            def wait_for(self, pred, timeout=20.0):
+                return first_value(lambda: True if (f := self._frame) is not None and pred(f) else None, timeout, "a frame")
+
+            def command(self, msg, until=None, timeout=5.0):
+                assert live.command(msg, 7) is True
+                if until is not None:
+                    first_value(lambda: True if until() else None, timeout, "the command's effect")
+
+        assert live.command({"type": "power", "action": "enable"}, 7) is True  # (the cold machine comes on: not what is tested)
+        first_value(lambda: True if power().get("state") == "on" else None, 90.0, "the drives on")
+        time.sleep(1.0)  # (at rest)
+        assert live.command({"type": "power", "action": "inject"}, 7) is True
+        first_value(lambda: True if power().get("state") == "fault" else None, 20.0, "the injected fault")
+        before = (last() or {})["host"]["link"]["enables_acked"]
+        Client.power(cast(Client, Emu()), "enable", timeout=20.0)  # (returns: no Refused, no timeout)
+        now = last() or {}
+        assert power().get("state") == "on" and power().get("fault") is None and now["host"]["link"]["enables_acked"] > before
+    finally:
+        live.stop()

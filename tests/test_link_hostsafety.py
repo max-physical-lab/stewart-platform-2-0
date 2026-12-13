@@ -255,8 +255,11 @@ def test_a_loss_between_an_enable_and_the_status_that_acknowledges_it_stops_and_
     assert len(stops(pipe)) == 1
     m, pipe = primed("off", drives=("off",) * 6)
     m.link.enable_seq = 7
+    assert m.link.stats["enables_acked"] == 0
     m.link.on_frame(wire.StatusMsg(2, m.link.msg.status, 0xF00D, IDENTITY_CRC, ack=7), m.clock.now())  # type: ignore[union-attr]  # m.link.msg is typed Optional; this test's link has one
-    assert m.link.enable_seq is None
+    assert m.link.enable_seq is None and m.link.stats["enables_acked"] == 1  # (#984: the count a client tells its Enable was answered by)
+    m.link.on_frame(wire.StatusMsg(3, m.link.msg.status, 0xF00D, IDENTITY_CRC, ack=7), m.clock.now())  # type: ignore[union-attr]  # m.link.msg is typed Optional; this test's link has one
+    assert m.link.stats["enables_acked"] == 1  # (one Enable, counted once)
     m.supervisor.lose("no status for 80 ms")
     assert stops(pipe) == []  # off, and the enable is accounted for
 

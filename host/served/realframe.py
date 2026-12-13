@@ -101,6 +101,7 @@ def frame(live) -> dict:
     plant = s.ready()[0]
     h, run = s.host, s.runner
     with run.lock:
+        link = dict(s.machine.stats)  # (before the status: a count that says an Enable was processed is never read beside a status from before it, #984)
         st = s.machine.status()
         motor = s.machine.motor_supply()  # the G474's motor supply switch as its last HEALTH said (None: no switch to tell)
         quiet = s.machine.host_silence()  # what the host's silence did, as its last HEALTH said (None: no tail to tell)
@@ -108,7 +109,7 @@ def frame(live) -> dict:
         blk = hostframe.block(h, st, s.machine.hold_enable, doubted=() if keeper is None else keeper.doubted, motor=motor, silence=quiet)
         can = hostframe.can(h, s.machine, spec.kind, live.rig_kind, run.failed)  # (under the tick's lock)
         blk["power"]["next"] = hostframe.next_steps(h, s.machine, spec.kind, live.rig_kind, run.failed, recal=hostframe.recal_legs(s.calib, keeper))
-        t, mode, link, failed = run.clock.now(), mode_of(s), dict(s.machine.stats), run.failed
+        t, mode, failed = run.clock.now(), mode_of(s), run.failed
         time_ = emutime.state(run.clock)  # (an emulator's pause and timescale; a real machine's: never paused, k 1)
         lost = s.machine.lost  # (host/machine/realmachine.py: why the link is down, None while it is up)
         states = mode_states(h)
