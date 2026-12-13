@@ -3,6 +3,7 @@ hold), and no code sets the two by hand (`s.calib = m.calib = new` was six place
 
 import ast
 from pathlib import Path
+from typing import Any, cast
 
 from host.link.calmodel import IDENTITY
 from host.served.realsession import Session
@@ -18,7 +19,7 @@ class _Machine:
 def test_the_sessions_calibration_is_the_machines():
     from dataclasses import replace
 
-    s = Session(_Machine(), IDENTITY, LinkClock(), EventLog())  # type: ignore[arg-type]
+    s = Session(cast(Any, _Machine()), IDENTITY, LinkClock(), EventLog())
     assert s.calib is s.machine.calib is IDENTITY
     new = replace(IDENTITY, rev=7)
     s.calib = new
