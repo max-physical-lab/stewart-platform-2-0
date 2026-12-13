@@ -65,6 +65,8 @@ def test_with_no_camera_the_imu_picks_the_turn_and_owes_the_zero_check_before_th
 def test_two_legs_gravity_cannot_tell_apart_are_refused_and_asked_once_per_pose(tmp_path, ik, monkeypatch):
     """REAL 12-13: legs 0 and 1 both a turn off the same way lean the plate only 1.38° (under APART_DEG)."""
     s, delta, calls, windows = session(tmp_path, ik, monkeypatch, {0: -8.887, 1: 1.529})
+    events: list = []
+    s.log = SimpleNamespace(add=lambda kind, **k: events.append((kind, k)))
     turns = realturn.Turns()
     for now in (10.0, 20.0):
         picks = realturn.decide(s, turns, delta, [0, 1], now)
@@ -72,6 +74,10 @@ def test_two_legs_gravity_cannot_tell_apart_are_refused_and_asked_once_per_pose(
         assert "no whole turns fit alone" in picks[0].why and f"≥ {imuturn.APART_DEG}°" in picks[0].why
         assert realturn.send(s, turns, picks, now) == []
     assert calls == [] and len(windows) == 1
+    said = realturn.said(s, turns, s.machine.status())
+    assert len(said) == 1 and said[0].startswith("legs 0, 1: ") and "`cal vision-measure`" in said[0] and "[" not in said[0]  # (#913)
+    tables = [k for kind, k in events if kind == "turn_table"]
+    assert len(tables) == 1 and tables[0]["legs"] == [0, 1] and len(tables[0]["table"]) >= 2
 
 
 def test_the_imu_waits_until_every_other_leg_reads(tmp_path, ik, monkeypatch):

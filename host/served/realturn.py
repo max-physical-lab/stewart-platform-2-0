@@ -140,7 +140,10 @@ def waiting_view(s) -> dict | None:
     if w is None:
         return None
     states_ = states(s.turns, s.machine.status(), named_legs(s.machine))
-    legs = {str(leg): f"{st.value}: {why}" if why else st.value for leg, (st, why) in states_.items() if st is not Leg.RESOLVED}
+    said_in_why = {leg for leg, (_, why) in states_.items() if why and why.partition(": ")[2] in w.why}  # (said once: not again per leg)
+    legs = {
+        str(leg): f"{st.value}: {'see why' if leg in said_in_why else why}" if why else st.value for leg, (st, why) in states_.items() if st is not Leg.RESOLVED
+    }
     needs = any(st in (Leg.AMBIGUOUS, Leg.UNCONFIRMED, Leg.REFUSED) for st, _ in states_.values())
     out = [CAMERA_NEXT] if needs and camera_crank(s) is None else []
     if not out and s.turns.bad:
@@ -192,6 +195,21 @@ def decide(s, turns: Turns, delta: dict[int, float], legs: list[int], now: float
     return out
 
 
+def _turns_of(s, q: np.ndarray, legs: list[int], cal, f: np.ndarray) -> dict[int, float] | str:
+    """imuturn.choose as {leg: G474-frame q_ref}, or why none in one line: the choices' table goes to the event log (#913)."""
+    from host.calrun import imuturn  # lazy: defers scipy
+
+    zero = s.calib.zero_error
+    try:
+        out, _ = imuturn.choose(s.host.ik, q + zero, list(legs), cal, f)
+    except Refused as e:
+        if e.detail is not None:
+            table = [[round(a, 3), [int(k) for k in ks]] for a, ks in e.detail]  # (tilt residual deg, whole turns per leg of `legs`)
+            s.log.add("turn_table", legs=list(legs), table=table)
+        return f"{e}: `{CAMERA_NEXT}` (the board in the camera's view) decides"
+    return {leg: float(out[leg] - zero[leg]) for leg in legs}
+
+
 def _by_gravity(s, turns: Turns, delta: dict[int, float], legs: list[int]) -> dict[int, float] | str:
     """{leg: its G474-frame q_ref} for every leg of `legs` (the ambiguous ones) by the plate IMU's gravity alone, or why there is none: every other
     leg reads, each of `legs` has its residue (reference + Δ), and one choice of whole turns fits alone (imuturn.choose). One gravity window per
@@ -211,7 +229,7 @@ def _by_gravity(s, turns: Turns, delta: dict[int, float], legs: list[int]) -> di
         was_legs, was, said = turns.judged
         if was_legs == tuple(legs) and np.abs(q - was).max() < SAME_POSE_RAD:
             return said
-    from host.calrun import imuturn, slipwatch  # lazy: defers scipy
+    from host.calrun import slipwatch  # lazy: defers scipy
 
     try:
         held = slipwatch.gravity_window(s, s.machine.status())
@@ -220,12 +238,7 @@ def _by_gravity(s, turns: Turns, delta: dict[int, float], legs: list[int]) -> di
     if isinstance(held, str):  # (the IMU's stream is someone else's, or a crank moved: the next look asks again)
         return f"no gravity window ({held})"
     cal, _, f = held
-    zero = s.calib.zero_error
-    try:
-        out, _ = imuturn.choose(s.host.ik, q + zero, list(legs), cal, f)
-        said = {leg: float(out[leg] - zero[leg]) for leg in legs}
-    except Refused as e:
-        said = str(e)
+    said = _turns_of(s, q, legs, cal, f)
     turns.judged = (tuple(legs), q, said)
     return said
 
@@ -412,13 +425,14 @@ def _judge(turns: Turns, leg: int, read: float, ref: float) -> None:
 
 
 def said(s, turns: Turns, st) -> list[str]:
-    """The refusals, as the waiting session says them; logged when the set changes (once per distinct reason, not per look). The per-leg states
+    """The refusals, as the waiting session says them (one line per reason, naming its legs); logged when the set changes (once per distinct reason, not per look). The per-leg states
     (`states`) are logged the same way, when any leg's state changes."""
     words = (
-        tuple(f"{turns.refused[leg]}" for leg in sorted(turns.refused))
+        tuple(turns.refused[leg] for leg in sorted(turns.refused))
         + tuple(turns.bad[leg] for leg in sorted(turns.bad))
         + tuple(turns.unconfirmed[leg] for leg in sorted(turns.unconfirmed))
     )
+    words = _by_reason(words)
     if words != turns.said:
         turns.said = words
         s.log.add("turn_refused", why=list(words))
@@ -430,6 +444,15 @@ def said(s, turns: Turns, st) -> list[str]:
             s.log.add("turn_states", legs=[list(x) for x in seen])
         turns.seen = seen
     return list(words)
+
+
+def _by_reason(words: tuple[str, ...]) -> tuple[str, ...]:
+    """`leg N: reason` lines with each reason once, naming every leg it holds for."""
+    legs: dict[str, list[str]] = {}
+    for word in words:
+        head, _, why = word.partition(": ")
+        legs.setdefault(why, []).append(head.removeprefix("leg "))
+    return tuple(f"leg{'s' if len(n) > 1 else ''} {', '.join(n)}: {why}" for why, n in legs.items())
 
 
 def seed_recovered(s, turns: Turns) -> bool:

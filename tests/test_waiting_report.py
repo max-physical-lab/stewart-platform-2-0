@@ -101,3 +101,12 @@ def test_an_emulated_session_with_no_motor_power_says_it_waits_in_its_report_and
     finally:
         s.close()
         twin.close()
+
+
+def test_a_reason_the_wait_already_says_is_not_said_again_per_leg():
+    reason = "no fresh trusted camera pose"
+    s = _session(refused={1: f"leg 1: {reason}", 2: f"leg 2: {reason}"})
+    s.waiting = Waiting([1, 2], f"legs 1, 2: {reason}", (), True)
+    w = realturn.waiting_view(s)
+    assert w is not None and w["turns"] == {"1": "refused: see why", "2": "refused: see why"}
+    assert realturn.said(s, s.turns, s.machine.status()) == [f"legs 1, 2: {reason}"]

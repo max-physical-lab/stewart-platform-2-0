@@ -197,7 +197,7 @@ def choose(ik, q: np.ndarray, legs: list[int], axes: Axes, f: np.ndarray) -> tup
     _closes(table)
     best, nxt = table[0][0], table[1][0] if len(table) > 1 else math.inf
     if not (best <= OK_DEG and nxt >= APART_DEG):
-        raise Refused(f"zero.apply imu: no whole turns fit alone (best {best:.2f}°, next {nxt:.2f}°; want ≤ {OK_DEG}° and ≥ {APART_DEG}°): {table[:4]}")
+        raise Refused(f"no whole turns fit alone (best {best:.2f}°, next {nxt:.2f}°; want ≤ {OK_DEG}° and ≥ {APART_DEG}°)", detail=table)  # (#913)
     out = q.copy()
     out[legs] += np.asarray(table[0][1]) * TURN
     return out, table
