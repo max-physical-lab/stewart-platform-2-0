@@ -55,13 +55,13 @@ def close(a: list, b: list, tol_mm: float = 1.0, tol_deg: float = 0.5) -> bool:
 
 # ---- recover: a machine that will not move, for a reason the agent must find ----
 
-IDEAL = {  # what the oracle spends on each task (CLI calls, bytes it reads): measured by `calibrate` (its `spent`) on build 1a21da70c; measure again when the interface's outputs change; the cold agent is scored against it
-    "recover:stopped": {"calls": 2, "bytes": 1167},
-    "recover:off": {"calls": 2, "bytes": 1164},
-    "recover:busy": {"calls": 3, "bytes": 1557},
-    "hold": {"calls": 2, "bytes": 2543},
-    "forensic": {"calls": 1, "bytes": 7793},
-    "limit": {"calls": 6, "bytes": 13912},
+IDEAL = {  # what the oracle spends on each task (CLI calls, bytes it reads): measured by `calibrate` (its `spent`) on build 0bd35b465; measure again when the interface's outputs change; the cold agent is scored against it
+    "recover:stopped": {"calls": 2, "bytes": 1206},
+    "recover:off": {"calls": 2, "bytes": 1194},
+    "recover:busy": {"calls": 3, "bytes": 1609},
+    "hold": {"calls": 2, "bytes": 2481},
+    "forensic": {"calls": 1, "bytes": 7712},
+    "limit": {"calls": 6, "bytes": 10942},
 }
 FAULTS = {"stopped": r"stop", "off": r"off|releas|down", "busy": r"script|rout|run|busy|play|page|lease|control"}
 
