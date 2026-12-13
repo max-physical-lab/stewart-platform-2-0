@@ -7,7 +7,7 @@
 The camera measures the plate's pose by itself: the encoders are only one of its starts. The solve tries, in order, the encoders' own pose (FK of
 q through the identified legs: the board's 3-fold twin never comes up, and it starts within a degree or so of the answer), the home pose (the
 plate rests near it, and the reads need not have a pose: legs a turn off each have none), and a PnP from nothing; the first whose residual is
-trusted (host/cal/skiprule.py TRUST_PX) is the pose, else the one with the least. So a machine the reads cannot place (the 2026-11-29 incident:
+trusted (host/cal/visionlimits.py TRUST_PX) is the pose, else the one with the least. So a machine the reads cannot place (the 2026-11-29 incident:
 every leg a turn off, FK raises) is judged all the same, and e = reach(pose) - q names the legs whose turn is wrong. The same quantity as
 host/cal/geomsolve.py camera_cranks (pinned by the retired geometric-identification tests)."""
 

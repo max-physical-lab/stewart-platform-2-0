@@ -67,7 +67,7 @@ class VisionWork:
 
     def judge(self, call, still: dict, geom: dict | None = None) -> dict:
         """One still (`q` rad (6,), `ids`, `px` (k, 2) raw pixels, `mono` s) -> its crank errors (deg, true − read) and its verdict's inputs.
-        A still whose rms is above TRUST_PX is not judged: `bad` stays empty (ident/skiprule.Judgement)."""
+        A still whose rms is above TRUST_PX is not judged: `bad` stays empty (host/cal/visionlimits.py)."""
         model = self._model_of(geom)
         q = np.asarray(still["q"], float)
         ids = np.asarray(still["ids"], int)

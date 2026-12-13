@@ -21,7 +21,7 @@
 | `slipsolve.SIGMA_DEG` | 0.4° | 一個姿態的傾角雜訊（holds 中位數 0.33°） |
 | `slipsolve.MODEL_REL` | 0.10 | FK 模型誤差隨板傾角成長：真假說殘差為傾角的 6–18%，中位 7.5%；每姿態容許 hypot(0.4°, 0.10·傾角) |
 | `slipsolve.PENALTY` / `LIKELY` | 15 / 9 | 真實樣態模擬（12 次/格）：一腿 11/12 對、0 錯；兩腿 4 對 3 錯；三腿 1 對 6 錯 → 只自動寫一腿 |
-| `skiprule.LIMIT`（`host/cal/skiprule.py`） | 0.6° | 跳齒監看：曲柄逆著馬達走 |
+| `visionlimits.LIMIT`（`host/cal/visionlimits.py`） | 0.6° | 曲柄逆著馬達走（原跳齒監看的門檻，已移至視覺判定） |
 | `imuturn.OK_DEG / APART_DEG` | 2.5° / 5.0° | 整圈搜尋：最佳須 ≤2.5°，其他選擇須 ≥5° |
 | `zerocheck.SAFE_DEG` | 11.25° | 相機確認「沒有整圈錯」（半個齒距）；小於它的滑只算精度問題 |
 

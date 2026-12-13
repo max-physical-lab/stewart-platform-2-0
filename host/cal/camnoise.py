@@ -1,4 +1,4 @@
-"""The camera's measured noise, one place for the lanes that use it (the skip rule, host/cal/skiprule.py on Lane A's line, and the leg probe,
+"""The camera's measured noise, one place for the lanes that use it (the vision judgement, host/cal/visionlimits.py, and the leg probe,
 host/cal/legmap_pose.py). Measured, not assumed.
 
 SIGMA_STILL_DEG: one still's per-leg crank-angle sd on the 38-still baseline: 0.11–0.16° (host/calrun/skipwatch.py docstring, 2026-11-28); the

@@ -15,8 +15,8 @@ Computes what the judge does not: the two-still agreement, which legs to write, 
                        row says off-or-stopped, tests/test_gate_rows.py probes it). Refused too when what turns a read into a crank angle
                        (_frame) was rewritten since the first still; the file's other writes (the slip guard's zeros marker) do not void the
                        stills. Nothing moves: the G474 relabels its frame (ORIGIN) and the file takes the new zero/turns.
-    verify             one more still: every written leg within LIMIT (the skip rule's: one still's worst on the baseline recordings,
-                       host/cal/skiprule.py) and every other within the bound, or the job says which are not.
+    verify             one more still: every written leg within LIMIT (the vision judgement's: one still's worst on the baseline recordings,
+                       host/cal/visionlimits.py) and every other within the bound, or the job says which are not.
 
 Enable is not needed (the user's enable → calibrate → release): ORIGIN moves nothing and wants the cranks still, which an `off` machine
 is; and an Enable is refused exactly when this is needed (a whole turn in doubt: host/safety/lastpose.py). Each step is the job's `progress`

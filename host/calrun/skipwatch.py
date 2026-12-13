@@ -9,7 +9,7 @@ board's placement (4) and each leg's effective rod length (6), with the cranks' 
 not a zero, takes up the geometry's error: on felix's two recordings (2026-11-28, 38 stills) zeros alone left 0.78 px, lengths
 0.65 px (both together cannot be told apart near pose 0), and it is what a still is then judged against. After that a single
 still gives six numbers (the plate's pose) for six unknowns (each crank's error), so one frame checks every leg: on those
-recordings one still's error was 0.11–0.16° sd per leg, 0.53° worst. LIMIT 0.6° flags a stage-1 tooth (1.125°) with margin (host/cal/skiprule.py: the verdicts, and the monitor that checks landings:
+recordings one still's error was 0.11–0.16° sd per leg, 0.53° worst. LIMIT 0.6° flags a stage-1 tooth (1.125°) with margin (the retired skip rule's verdicts, and the monitor that checked landings:
 the retired skip monitor, in the served machine).
 
     uv run python -m host.calrun.skipwatch baseline <rec dir>... --out B.json [--rig R]   each dir: rows.jsonl, intrinsics JSON, runs/
