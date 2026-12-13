@@ -22,6 +22,7 @@ from .linkwatch import LinkWatch
 from .fwcfg import const
 from .rtt import Rtt
 from .slowwrite import SlowWrites
+from .targetgap import TargetGap
 from .turnjump import TurnJumps
 
 NOT_OPENED = "not opened"  # LinkCore.lost before any connect: the link is down, and nothing has said why yet
@@ -116,6 +117,7 @@ class LinkCore:
             "log_errors": 0,
             "raw_dropped": 0,
         }  # write stalls past WRITE_STALL_S: counted, never a fault
+        self.gap = TargetGap()  # the largest gap between two TARGETs while on (/api/deploy `loop`); under _stats_lock
         self.slow = SlowWrites(self.log, self.clock, SLOW_WRITE, SLOW_WRITE_LINE)  # (#495: counted per second, not a line each)
         self.watch = LinkWatch(self.log, self.health, self.stats_snapshot)  # what explains a fault afterwards (host/link/linkwatch.py)
         self.rtt = Rtt()  # X47b: the USB round trip from STATUS.ack of POWER/CONFIG/ORIGIN, probes included (host/link/rtt.py)
@@ -151,6 +153,7 @@ class LinkCore:
             self._bad_crc = None
             with self._stats_lock:
                 self.sent_times.clear()
+                self.gap.last = None
             self.tgt_last, self.tgt_changed = -1, self.clock.now()
 
     def mark_up(self) -> None:
@@ -196,6 +199,11 @@ class LinkCore:
         with self._stats_lock:
             self.sent_times.append(now)
             self.stats["sent"] += 1
+            self.gap.note(now, self.last_state == "on")
+
+    def target_gap_ms(self) -> float:
+        with self._stats_lock:
+            return self.gap.ms(self.clock.now(), self.lost is None)
 
     def _restamp_rx(self) -> None:
         """The silence of a diagnosis read was its own: the reader resumes with a fresh stamp (host/machine/realmachine.py diag)."""

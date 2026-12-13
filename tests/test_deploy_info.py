@@ -135,6 +135,7 @@ def test_api_deploy_emu_reports_power_off():
             assert d["machine"]["kind"] == "emu" and d["power"]["state"] in ("off", "fault")
             assert d["energized"] is False  # served with the power, from the same predicate
             assert len(d["power"]["drives"]) == 6
+            assert 0 <= d["loop"]["target_gap_ms"] < 250  # what jobdesk admits other work by (host/link/targetgap.py)
 
     run(go())
 

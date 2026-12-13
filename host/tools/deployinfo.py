@@ -94,6 +94,13 @@ def power_info(live) -> dict | None:
     return {"state": st.state, "drives": [str(d) for d in st.drives]}
 
 
+def loop_info(live) -> dict | None:
+    """How the control loop keeps its deadline: the largest gap between two TARGETs while on, over the last seconds (host/link/targetgap.py).
+    None where there is no link (the simulated machine, or before it is built)."""
+    link = getattr(getattr(getattr(live, "session", None), "machine", None), "link", None)
+    return None if link is None else {"target_gap_ms": link.target_gap_ms()}
+
+
 def git_text() -> str | None:
     from source import provenance  # lazy: importing source installs its recorder
 
@@ -173,6 +180,8 @@ def handler(
         t1 = time.perf_counter()
         out = json.loads(resp.text or "{}")
         out["footprint"] = watch.last or await asyncio.get_running_loop().run_in_executor(None, watch.latest)
+        if loop := loop_info(live()):
+            out["loop"] = loop
         if (t2 := time.perf_counter()) - t0 >= SLOW_S:
             jsonlog.event(
                 _LOG,
