@@ -15,7 +15,7 @@ DOC = "Poses in order from home: a smooth move to each, then a dwell"
 NOTE = (  # (the command line's alone, `routines compile --help`: what it takes to size a tour without spending a run per guess)
     "x y z are offsets from home (z 0 = home height), not the absolute pose `move --target` takes. The plate lags its setpoint: a move's worst tracking "
     "error goes about in proportion to its peak speed (1.875 x distance / move). On a simulated hub the answer's `predicted` says it per segment before "
-    "any run: size each move by it (new move = move x track_mm_max / the error wanted; `--tol MM`: whether it holds)"
+    "any run: size each move by it (`--tol MM`: whether it holds, with a margin; new move = move x track_mm_max x margin / tol)"
 )
 _POSE = tuple(
     Param(a, "num", 0.0, "mm" if i < 3 else "deg", -1000.0 if i < 3 else -180.0, 1000.0 if i < 3 else 180.0, f"{a} of the pose") for i, a in enumerate(AXES)

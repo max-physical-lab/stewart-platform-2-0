@@ -10,10 +10,13 @@ import urllib.request
 from typing import Any
 
 AUTO_S = 20.0  # s: a routine up to this long is predicted unasked
-# (measured against 7 recorded emulator routines: the worst error within 3 % for 4, 17 % low to 28 % high over all)
-NOTE = "the simulated machine's run of this path, scored as a recording is. A recording's worst can be 30 % off it (leave that margin); the real plate differs"
+# the most a recording's worst has read above its prediction, rounded up: 1.146 mm recorded against 0.946 predicted, the worst of 7 emulator
+# tour routines. `holds` is judged on predicted x MARGIN: a "holds" that then misses costs a recorded run.
+MARGIN = 1.22
+NOTE = "the simulated machine's run of this path, scored as a recording is; the real plate differs"
+JUDGED = "`holds` asks track_mm x margin <= tol_mm (recordings have read that much above the prediction)"
 NO_SIM = "this hub runs no simulation (the real machine's never does): compile the same parameters with `--hub sim` to predict them"
-LONGER = "a segment over: lengthen its move about in proportion (track_mm_max / tol_mm), then compile again"
+LONGER = "a segment over: lengthen its move about in proportion (track_mm_max x margin / tol_mm), then compile again"
 
 
 def of_compile(client: Any, msg: dict, got: dict, tol: float | None, timeout: float) -> dict | None:
@@ -45,10 +48,10 @@ def predicted(url: str, gen: str, params: dict, tol: float | None, timeout: floa
 
 
 def verdict(got: dict, tol: float | None) -> dict:
-    """The prediction with `tol`'s verdict: `holds`, and the segments `over` it."""
+    """The prediction with `tol`'s verdict, on the cautious side (MARGIN): `holds`, and the segments `over`."""
     out = {**got, "note": NOTE}
     if tol is None:
         return out
-    over = [s["n"] for s in got["segments"] if s["track_mm_max"] > tol]
-    out |= {"tol_mm": tol, "holds": got["track_mm"]["max"] <= tol}
-    return out | {"over": over, "note": f"{NOTE}. {LONGER}"} if not out["holds"] else out
+    over = [s["n"] for s in got["segments"] if s["track_mm_max"] * MARGIN > tol]
+    out |= {"tol_mm": tol, "margin": MARGIN, "holds": got["track_mm"]["max"] * MARGIN <= tol, "note": f"{NOTE}. {JUDGED}"}
+    return out if out["holds"] else out | {"over": over, "note": f"{NOTE}. {JUDGED}. {LONGER}"}

@@ -2,6 +2,7 @@
 
 import pytest
 
+from host.client import prediction
 from host.routines import predict
 from host.session.simulate import Simulator
 
@@ -20,5 +21,23 @@ def test_a_routines_tracking_error_is_predicted_per_segment_and_grows_with_its_s
         assert 0 < slow["track_mm"]["max"] < fast["track_mm"]["max"]
         with pytest.raises(ValueError, match="predict"):
             predict.post(sim, {"predict": {"gen": "waypoints"}})
+    finally:
+        sim.close()
+
+
+# (waypoint offsets mm, move s, the worst error mm its recorded run read on the emulator): the two tour routines the twin predicts low
+RECORDED_LOW = [
+    ([(15, -9, -10.5), (-13.5, 13, -8.5), (-4.5, 16, 11), (14, -4.5, 4)], 0.8, 1.146),
+    ([(5, 13, 11.5), (5, 5, -8.5), (-4, 16, -0.5), (6.5, 9.5, 7)], 0.5, 0.901),
+]
+
+
+def test_the_margin_still_covers_the_recorded_runs_the_twin_predicts_low():
+    sim = Simulator(runs=predict.RUNS)
+    try:
+        for poses, move, recorded in RECORDED_LOW:
+            points = [{"x": x, "y": y, "z": z, "move": move, "dwell": 0.4} for x, y, z in poses]
+            got = predict.post(sim, {"predict": {"gen": "waypoints", "params": {"points": points}}})
+            assert got["track_mm"]["max"] * prediction.MARGIN >= recorded
     finally:
         sim.close()
