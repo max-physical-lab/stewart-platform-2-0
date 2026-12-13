@@ -386,3 +386,47 @@ def test_a_runs_tracking_says_whether_its_numbers_count():
     assert loop_health({**at, "overruns": at["overruns"] + 1}, "emu")["loop"]["valid"] is False  # (the emulator's ceiling is the lower one)
     assert loop_health(loop, "emu")["loop"]["valid"] is False
     assert loop_health(None, "emu") == loop_health({"ticks": 0}, "emu") == loop_health({"ticks": 5}, "emu") == {}
+
+
+def test_a_run_of_identified_legs_is_scored_on_those_legs(tmp_path):
+    """The export's measured pose is the FK of the legs the session drove (the recording's `meta.legs_geom`), not CAD's: reads that are
+    exactly the identified legs' cranks for the setpoint score 0 there, and millimetres off on CAD's (#931)."""
+    from core.rig import rig_of
+    from host.cal import geomstore as GS
+    from host.emu import geomread
+    from host.session.host import Host
+    from kin import mech as MK
+
+    rig = rig_of()
+    legs = np.zeros((6, MK.NL))
+    legs[:, MK.NAMES.index("z")] = [0.025, -0.01, -0.003, -0.027, 0.004, -0.008]
+    geom = {geomread.MECH: {"legs": legs.tolist(), "names": list(MK.NAMES)}}
+    host = Host(rig)
+    host.use_ik(GS.ik(geom, rig), geom)
+    run = served_run(1000)
+    q = np.zeros(6)
+    for k, pose in enumerate(run.setpoint):
+        run.read_q[k] = run.sent[k] = q = host.ik.solve(pose, q)
+    on = tape_export.script_document(rig, run, None, "id", "id", {"legs_geom": geom})["meta"]["tracking"]
+    off = tape_export.script_document(rig, run, None, "cad", "cad", {})["meta"]["tracking"]
+    assert on["track_mm"]["max"] < 0.05 and off["track_mm"]["rms"] > 1.0, (on["track_mm"], off["track_mm"])
+
+
+def test_a_recording_keeps_the_legs_its_host_drives():
+    """`meta.legs_geom` is the mechanism section of what the host's IK was built from (Host.use_ik), not the fit's records (#931)."""
+    from core.rig import rig_of
+    from host.cal import geomstore as GS
+    from host.emu import geomread
+    from host.served import realrecord
+    from host.session.host import Host
+    from kin import mech as MK
+
+    rig = rig_of()
+    mech = {"legs": np.zeros((6, MK.NL)).tolist(), "names": list(MK.NAMES)}
+    geom = {geomread.MECH: mech, geomread.FIT: {"recs": []}}
+    host = Host(rig)
+    host.use_ik(GS.ik(geom, rig), geom)
+    rec = realrecord.ServedRecording("n", "l", {"kind": "session", "machine": "emu"})
+    rec.attach(host, cast(Any, SimpleNamespace(msg=None, link=None)))
+    rec.detach()
+    assert rec.meta["legs_geom"] == {geomread.MECH: mech}

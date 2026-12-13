@@ -25,6 +25,7 @@ import numpy as np
 
 from core import paths
 from host.cal.calhist import LockBusy, flock
+from host.emu import geomread
 from host.jsonlog import event
 from host.base.worker import Worker
 from host.machine.realesp import is_beat
@@ -78,6 +79,12 @@ def doc_path(name: str) -> Path:
 
 def stamp_name(machine: str, script: str) -> str:
     return f"real-{machine.replace(':', '-').replace('/', '-')}-{script}-{time.strftime('%m%d-%H%M%S')}"
+
+
+def _legs_meta(host) -> dict:
+    """The mechanism section the host's IK was built from, as the recording's `legs_geom` (the export's FK, #931); {} for CAD's legs."""
+    geom = host.legs_geom
+    return {} if geom is None else {"legs_geom": {geomread.MECH: geom[geomread.MECH]}}
 
 
 class ServedRecording:
@@ -175,6 +182,7 @@ class ServedRecording:
             "fw": None if msg is None else int(msg.fw),
             "cfg": None if msg is None else int(msg.cfg),
             "calibration_sha": tape.calibration_identity()["calibration_sha"],
+            **_legs_meta(host),
         }  # the calibration the run starts with (as the legs' arm); read first: nothing is tapped if it fails
         self._host = host
         self.t0 = host.t

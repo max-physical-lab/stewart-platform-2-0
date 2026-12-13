@@ -217,7 +217,7 @@ class Session:
             ):  # the simulated machine's legs: the file its emulator is built on
                 s.applied = replace(s.applied, geom=geomsim.sections(ident))
             if (ik := s.applied.legs_ik(rig_of())) is not None:  # the identified legs, from this session's start (a later fit: the next session)
-                s.host.use_ik(ik)
+                s.host.use_ik(ik, s.applied.geom)
             s._keep_state(real if continuity is None else continuity, boot_truth)  # (continuity: the real machine by default; emu opts in)
             log.add("calibration", rev=calib.rev, warnings=list(calib.warnings))
             s.runner.start()

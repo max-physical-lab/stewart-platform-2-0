@@ -250,6 +250,18 @@ def _worst(a: np.ndarray) -> np.ndarray:
     return np.where(np.isnan(a).any(axis=1), np.nan, a.max(axis=1))
 
 
+def _measured_host(rig: dict, meta: dict):
+    """The host whose FK gives a run's measured pose: on the legs the session drove (`meta.legs_geom`, ServedRecording.attach), else CAD's (#931)."""
+    from host.session.host import Host  # lazy: defers numba
+
+    ref = Host(rig)
+    if (geom := meta.get("legs_geom")) is not None:
+        from host.cal import geomstore as GS  # lazy: defers numba
+
+        ref.use_ik(GS.ik(geom, rig), geom)
+    return ref
+
+
 def script_document(rig: dict, run, trim, name: str, label: str, meta: dict, sent: SentLog | None = None) -> dict:
     """The hwc.run/1 document of a served script's `run` (host/tapes/runlog.py RunLog). Its samples: `t` from the first tick, a sample every
     tick/`step` (about FPS a second); `q` the machine's joints at the pose the encoders say (their reads, trim applied, through the host's
@@ -258,7 +270,7 @@ def script_document(rig: dict, run, trim, name: str, label: str, meta: dict, sen
     setpoint's are. No ball, camera or estimate: `meta.kind` is "script".
     `sent` (the runner's per-tick (t, angles), when there is one; else the run's own `sent_log`): extra.sent, one row per sample, the
     angles the host sent that tick."""
-    from host.session.host import Host, ZERO  # lazy: defers numba
+    from host.session.host import ZERO  # lazy: defers numba
     from host.base.aim import Aim  # lazy: defers numba
 
     sent = run.sent_log if sent is None else sent
@@ -267,7 +279,7 @@ def script_document(rig: dict, run, trim, name: str, label: str, meta: dict, sen
     step = max(1, round(1 / FPS / dt))
     idx = np.arange(0, len(run.tick_t), step)
     idx = idx[np.concatenate([[True], np.diff(run.tick_t[idx]) > 0])]  # (a document's samples are strictly later: the repeat of a time is no sample)
-    ref, aim = Host(rig), Aim(rig)
+    ref, aim = _measured_host(rig, meta), Aim(rig)
     trim = np.zeros(6) if trim is None else np.asarray(trim, float)
     pose, last = [], ZERO.copy()
     for i in idx:

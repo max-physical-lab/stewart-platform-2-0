@@ -145,6 +145,7 @@ class Host:
         self.trim_t: float | None = None  # the last tick's time: the ramp steps by the time that passed, not by ticks
         self.freeze = FreezeCell()  # a Stop froze the trim where it is (trim_frozen); the served machine's cell is bound in (StopAdmission.bind)
         self.trim_dropped = 0  # ticks whose trimmed angles closed on no pose near the setpoint (sent untrimmed)
+        self.legs_geom: dict | None = None  # the legs the IK was built from (`use_ik`); None: CAD's
         self.lash = None  # the drives' backlash (kin/lash.py LashIK, `use_ik`): its offset at the setpoint joins the trim's target
         self._lash: tuple[bytes, np.ndarray] | None = None  # (setpoint, the backlash's offset there): the last one told
         self._target: np.ndarray | None = None  # the trim's target as last computed (`trim_target`)
@@ -154,7 +155,7 @@ class Host:
         # (the angles checked, the setpoint) the last `_keep` FK check closed on: the same bits again need no check
         self._kept: tuple[bytes, bytes] | None = None
 
-    def use_ik(self, ik) -> None:
+    def use_ik(self, ik, geom: dict | None = None) -> None:
         """Drive the legs `ik` describes (host/rules/applied.py legs_ik: the identified ones, encoder angles in and out), before the machine
         runs (ValueError after its first tick: the reads, the trim and the pose it holds are the old legs'): the host's IK and FK both.
         A backlash (kin/lash.py LashIK) is not driven through the IK: its offset at the setpoint is part of the trim's target, so it
@@ -162,6 +163,7 @@ class Host:
         if self.enc is not None:
             raise ValueError("use_ik: the host has ticked (its reads and pose are the old legs'): set the legs before the machine runs")
         self.lash = ik if hasattr(ik, "offset") else None
+        self.legs_geom = geom  # the calibration sections `ik` was built from: a recording keeps them, so its export has the same legs (#931)
         ik = crank_ik(ik)
         self.ik, self.center = ik, ik.center
         self.q = ik.solve(ZERO, np.zeros(ik.n))
