@@ -74,7 +74,7 @@ export function makeCatch(app, { sim, desk, feed }) {
       if (FLYING.has(was) !== FLYING.has(state.phase)) sketch();
       if (!on) return;
       trail.push(f.t, s.ball?.pos ?? null);
-      panel.update(seen, h, h.tiltMax ?? tiltMax); // the ball's now (a kind change)
+      panel.update(seen, h, tiltMax);
     },
     // the panel's words while a drop is followed, else the page's own (base)
     status(base) {

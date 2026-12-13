@@ -519,7 +519,10 @@
             "state",
             "drives",
             "fault",
-            "clearable"
+            "clearable",
+            "held",
+            "doubted",
+            "motor"
           ],
           "properties": {
             "state": {
@@ -527,6 +530,31 @@
             },
             "drives": {
               "type": "array"
+            },
+            "fault": {
+              "description": "the drives' fault in words (host/link/wiremsg.py Status.fault); null: none.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "clearable": {
+              "description": "a Clear would take (stall trips only, or legs left tripped while off).",
+              "type": "boolean"
+            },
+            "held": {
+              "description": "why Enable is held, in the machine's words (which legs, how far: host/safety/lastpose.py); null: it is not.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "doubted": {
+              "description": "the legs that hold names in doubt, as data (#392).",
+              "type": "array",
+              "items": {
+                "type": "integer"
+              }
             },
             "next": {
               "description": "the power verbs that take now, in the order back to `on` (host/session/hostframe.py next_steps; an agent's: host/client/digest.py); absent on a frame no live machine built.",

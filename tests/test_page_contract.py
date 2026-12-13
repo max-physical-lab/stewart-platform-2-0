@@ -177,13 +177,6 @@ def test_the_pages_enumerations_are_the_hosts(session):
 
 # ---- the static scan: every read of the page's hello and frame keys exists in the contract ----
 
-READ_HELLO = re.compile(r"\bhello\??((?:\??\.[A-Za-z_]\w*)+)")  # hello.sim.kMax; the page names the hello object so (comments too)
-READ_FRAME = re.compile(r"\b(?:frame|f)\??\.((?:host|sim)\b(?:\??\.[A-Za-z_]\w*)*)")  # frame.host.link, the page's f.sim.kind
-
-
-def _chains(pattern, text: str) -> list[list[str]]:
-    return [[k for k in re.split(r"\??\.", m.group(1)) if k] for m in pattern.finditer(text)]
-
 
 def _deref(node: dict) -> dict:
     while "$ref" in node:
@@ -204,66 +197,44 @@ def _exists(node: dict, parts: list[str]) -> bool:
     return True
 
 
-SUBS = ("move", "script", "est", "certifying")  # frame.host's nullable objects (page.schema.json frame_host)
-
-
-def _inner_reads(text: str) -> list[tuple[str, str]]:
-    """(sub, key) for every read of frame.host's nullable objects in one page file: `host.script.name` chains, and the names a file
-    binds to one (`const s = f.host.script;` then `s.elapsed`, read up to the end of its top-level function: a `}` at column 0).
-    A block is the frame's host object: `host`, or a name bound to it."""
-    blocks = "|".join(sorted({"host", *re.findall(r"\b(\w+)\s*=\s*(?:\w+\??\.)*host\s*[;,)]", text)}))
-    subs = "|".join(SUBS)
-    out = [(m.group(1), m.group(2)) for m in re.finditer(rf"\b(?:{blocks})\??\.({subs})\??\.([A-Za-z_]\w*)", text)]
-    for m in re.finditer(rf"\b(\w+)\s*=\s*(?:\w+\??\.)*(?:{blocks})\??\.({subs})\s*[;,)]", text):
-        end = text.find("\n}", m.end())
-        scope = text[m.end() : len(text) if end < 0 else end]
-        out += [(m.group(2), r.group(1)) for r in re.finditer(rf"\b{re.escape(m.group(1))}\??\.([A-Za-z_]\w*)", scope)]
-    return out
-
-
-def test_every_page_read_of_a_hello_or_frame_key_is_in_the_contract():
-    """Every `hello.X` and `frame.host|sim` read in web/ names a key the contract has, or one of hwc/1's core keys (hwc.wire.check checks
-    those). A read the schema does not name fails here; a producer rename then shows as a red schema test, not as a blank panel. The
-    keys inside frame.host's move, script, est and certifying are read through aliases too (`_inner_reads`)."""
-    hello_core = set(schemas.load("wire")["$defs"]["hello"]["properties"])
-    missing: list[str] = []
-    for path in sorted((ROOT / "web").rglob("*.js")):
-        if "node_modules" in path.parts:
-            continue
-        text = path.read_text()
-        for parts in _chains(READ_HELLO, text):
-            if parts[0] not in hello_core and not _exists(SCHEMA["$defs"]["hello_ext"], parts):
-                missing.append(f"{path.relative_to(ROOT)}: hello.{'.'.join(parts)}")
-        for parts in _chains(READ_FRAME, text):
-            if not _exists(SCHEMA["$defs"]["frame_ext"], parts):
-                missing.append(f"{path.relative_to(ROOT)}: frame.{'.'.join(parts)}")
-        for sub, key in _inner_reads(text):
-            if not _exists(SCHEMA["$defs"]["frame_host"], [sub, key]):
-                missing.append(f"{path.relative_to(ROOT)}: frame.host.{sub}.{key}")
-    assert missing == [], "\n".join(missing)
-
-
-# a `host.X` read in the control page: the frame's host block (`host` or a name bound to it: the instruments, the balls, the camera).
-# DOM names that also go by `host` (a canvas's parent, a stage's host element) are not frame keys
+# a name `host` that is a DOM element (a canvas's parent, a stage's host element), not the frame's block
 DOM_HOST = {"addEventListener", "append", "left", "top"}
-# frame host keys the page reads that no frame emits (a dead read: the page sees undefined): named here with the reason, never silently.
-# Empty: the last one (host.cam, the camera panel) was removed (#188).
-NO_PRODUCER: dict[str, str] = {}
 
 
-def test_every_host_key_the_control_page_reads_is_in_the_frame_contract():
-    """Every `host.X` read in web/control names a key the frame's host block has (page.schema.json frame_host). `host.rules` was read by
-    the instruments and the balls since 4f292ee9 while no frame carried it: the page threw on every first frame (#179). The scan reads the
-    whole page, so any alias of the frame's host object is checked, not only `f.host`."""
-    props = SCHEMA["$defs"]["frame_host"]["properties"]
-    missing: list[str] = []
-    for path in sorted((ROOT / "web" / "control").rglob("*.js")):
-        for m in re.finditer(r"\bhost\.([A-Za-z_]\w*)", path.read_text()):
-            key = m.group(1)
-            if key in props or key in DOM_HOST or key in NO_PRODUCER:
-                continue
-            missing.append(f"{path.relative_to(ROOT)}: host.{key}")
+def _named(path: str) -> bool:
+    """True when the contract names the place `path` (hello.…, host.… or sim.…) a page reads."""
+    head, *rest = path.split(".")
+    if head == "hello":
+        core = schemas.load("wire")["$defs"]["hello"]["properties"]
+        return not rest or rest[0] in core or _exists(SCHEMA["$defs"]["hello_ext"], rest)
+    return (head == "host" and bool(rest) and rest[0] in DOM_HOST) or _exists(SCHEMA["$defs"]["frame_ext"], [head, *rest])
+
+
+@pytest.fixture(scope="module")
+def page_reads() -> list[tuple[str, list[str]]]:
+    """(file, the places it may read) for every read in web/, aliases and arguments followed (tests/page_reads.mjs)."""
+    out = subprocess.run(["node", "tests/page_reads.mjs"], cwd=ROOT, capture_output=True, text=True, check=True).stdout
+    return [(r["file"], r["paths"]) for r in json.loads(out)]
+
+
+def test_every_page_read_of_a_hello_or_frame_key_is_in_the_contract(page_reads):
+    """A read the schema does not name fails here (hwc/1's core keys are hwc.wire.check's); a producer rename then shows as a red schema test,
+    not as a blank panel. The page swallows a missing key, and `host.rules` threw on every first frame (#179)."""
+    missing = sorted({f"{file}: {' | '.join(paths)}" for file, paths in page_reads if not any(map(_named, paths))})
     assert missing == [], "\n".join(missing)
+
+
+@pytest.mark.parametrize(
+    ("file", "path"),
+    [
+        ("web/control/power.js", "host.power.held"),  # web/control/page.js hands f.host.power to the card, which keeps it as p0 (#811)
+        ("web/control/power/motor.js", "host.power.motor"),  # and on to another file's function
+        ("web/control/scriptcard.js", "host.script.elapsed"),  # a name bound to a nullable block
+    ],
+)
+def test_the_scan_follows_an_alias_across_bindings_and_calls(page_reads, file, path):
+    """A scan that resolves nothing would pass the contract test with nothing checked."""
+    assert any(f == file and path in paths for f, paths in page_reads), path
 
 
 def test_the_stall_guard_fails_on_an_unchanging_state_however_many_frames_arrive():
