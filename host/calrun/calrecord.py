@@ -45,6 +45,12 @@ RECORDABLE: dict[str, Step] = {
     "can": Step("a", ("can.json",), "can"),
     "h5": Step("a", ("h5.json",), "h5"),
     "homing": Step("a", ("homing.json",), "homing", camera=True),  # the landing state: a tap of the host, nothing moves
+    "zero": Step(
+        "c",
+        ("zero_stills.npz",),
+        None,
+        "the hub's Vision mode takes the stills and re-zeroes (host/camera/visionzero.py); their file for ident/step_zero.py is not written yet",
+    ),
     "servo": Step("b", ("servo_dry_<s>.npz", "servo.npz"), "servo", collects=True),  # tap.npz is a person's hammer tap, not a recording
     "latency": Step("b", ("latency.npz", "latency_2.npz", "latency_3.npz"), "latency", camera=True, collects=True),
     "legmap": Step("c", ("legmap_probe.npz",), "legmap", camera=True, collects=True),  # the platform rig: one pose move (host/cal/legmap_pose.py)

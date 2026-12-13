@@ -117,7 +117,7 @@ def test_s2_counts_a_lost_reset_after_the_first_sight():
 
 def test_a_sighting_before_the_trial_is_no_first_sight_for_a_lost_reset():
     """seen_frac counts from the first sighting inside the trial (t >= 0); the reset count must start at the same one."""
-    m = Meter(Trial("balance", "S2", "bring-up", 0.25, 100.0, 12.0), np.zeros(6))
+    m = Meter(Trial("balance", "S2", 0.25, 100.0, 12.0), np.zeros(6))
     m.see(99.97, (0.0, 0.0))  # (the settling before t0)
     m.sample(100.05, (0,) * 6, lost=True)
     assert m.summary("done", 0.0)["lost_resets"] == 0 and m.summary("done", 0.0)["seen_frac"] == 0.0
@@ -125,9 +125,9 @@ def test_a_sighting_before_the_trial_is_no_first_sight_for_a_lost_reset():
 
 def test_a_trial_is_bounded_and_its_stage_is_known():
     with pytest.raises(ValueError, match="secs"):
-        Trial("balance", "S1", "bring-up", 0.25, 0.0, TRIAL_MAX_S + 1)
+        Trial("balance", "S1", 0.25, 0.0, TRIAL_MAX_S + 1)
     with pytest.raises(ValueError, match="stage"):
-        Trial("balance", "S9", "bring-up", 0.25, 0.0, 10.0)
+        Trial("balance", "S9", 0.25, 0.0, 10.0)
 
 
 def test_judge_writes_the_evidence_a_ladder_keeps(tmp_path):

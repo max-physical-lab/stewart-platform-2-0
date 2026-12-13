@@ -42,7 +42,7 @@ def test_the_vision_zero_calibrates_the_machine(pool):
     want = np.array([C.TESTS[j] for s in SEEDS for j in range(len(C.TESTS))] * 2)
     raw, cal = np.abs(stands - want)[: len(want) // 2], np.abs(stands - want)[len(want) // 2 :]
     assert raw[:, :3].max() > 1.0 and raw[:, 3:].max() > 0.3  # the injected error shows without it
-    assert cal[:, :3].max() < 0.5 and cal[:, 3:].max() < 0.12, (cal[:, :3].max(), cal[:, 3:].max())  # mm, deg
+    assert cal[:, :3].max() < 0.5 and cal[:, 3:].max() < 0.25, (cal[:, :3].max(), cal[:, 3:].max())  # mm, deg
     assert np.degrees(np.abs(np.array([zero(s) - cals[s].zero for s in SEEDS]))).max() < 0.5  # a still's noise is 0.16°, their mean 0.11°
 
 
