@@ -456,3 +456,19 @@ def test_a_sources_leaf_files_are_downloaded_once_and_judged_every_time(tmp_path
     Box.write(peer / "web" / "assets" / "motion_space.json", "fresh now\n")
     third = pull(b)
     assert third.returncode == 0 and not is_stale(b), (third.stdout, third.stderr)
+
+
+def test_a_search_that_found_nothing_is_not_repeated_until_a_source_changes(tmp_path):
+    """12-13: a sweep of 40 jobs on a checkout with no fresh copy anywhere searched 40 times, one at a time under the lock."""
+    b = Box(tmp_path)
+    mark_stale(b)
+    peer = peer_checkout(b)  # the peer's side of every ssh step runs for real
+    (peer / "web" / "assets").mkdir(parents=True)
+    (peer / "web" / "assets" / "rig.json").write_text("peer\n")
+    (peer / "web" / "assets" / "motion_space.json").write_text("STALE\n")
+    first, second = pull(b), pull(b)
+    assert first.returncode == second.returncode == 1 and is_stale(b), (first.stderr, second.stderr)
+    assert "searched already" not in first.stdout and "searched already" in second.stdout, (first.stdout, second.stdout)
+    (peer / "web" / "assets" / "motion_space.json").write_text("peer-space\n")  # felix's copy is rebuilt
+    third = pull(b)
+    assert third.returncode == 0 and not is_stale(b), (third.stdout, third.stderr)

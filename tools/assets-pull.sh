@@ -16,7 +16,8 @@
 # "stale" (#827). What each judge refused is printed when no source is taken.
 # A local copy that is fresh is left alone with no lock taken. A stale one is pulled under the lock (design/out/.assets-pull.lock, one per
 # checkout): a second pull waits up to SP2_ASSETS_PULL_WAIT_S seconds (default 600), then judges what the first one left (the judging runs
-# again under the lock).
+# again under the lock). A search that found nothing is remembered for 10 minutes (design/out/.assets-pull.none-<peer>): while this checkout
+# and the sources' leaf files are what they were, the next pull says so without judging them again.
 # When felix has no cad/out, the local cad/out is taken out with the swap (it was never judged for this checkout), so the tree equals felix's.
 # It is kept at design/out/cad-out.replaced; an older kept copy there is moved aside to design/out/cad-out.replaced.<UTC stamp> (never
 # deleted), and the verdict names both paths.
@@ -154,6 +155,16 @@ else
   srcs="~/$repo $(ssh_ "$target" "$deploys; $sets | head -3" </dev/null 2>/dev/null)"
 fi
 
+# A search that found nothing finds nothing again until this checkout or a source changes. Every job of a checkout pulls, one at a time under the
+# lock: with no fresh copy anywhere each searched all sources again (18 s for this Mac's, 35 s for felix's), and the last of a sweep of 40 waited
+# 20 min while the rented machines it was for sat idle (12-13).
+list=$(echo $srcs)
+seen=$({ git -C "$top" rev-parse HEAD; git -C "$top" diff HEAD; ssh_ "$target" "for d in $list; do echo \$d; cksum \$d/web/assets/*.json; done 2>/dev/null" </dev/null; } | git hash-object --stdin)
+memo=$top/design/out/.assets-pull.none-$peer
+if [ -n "$(find "$memo" -mmin -10 2>/dev/null)" ] && [ "$(sed -n 1p "$memo")" = "$seen" ]; then
+  fail 1 "$(sed -n 2p "$memo") (searched already: neither this checkout nor a source has changed)"
+fi
+
 # peer_tar <src> <paths>: the peer's tar of <paths> (in its directory <src>) into the staging dir's pull.tar. Status 0; 3 when <src> has no built
 # assets or none of <paths> is there (checked on its side, so a transfer that dies midway is not mistaken for that); otherwise the ssh or tar status
 peer_tar() {
@@ -223,6 +234,7 @@ done
 if [ -z "$found" ]; then
   [ ! -f "$stage/refusals" ] || cat "$stage/refusals" >&2
   [ -z "$crashed" ] || [ -n "$judged" ] || unjudged "$peer's copies were not judged (the judge gave a verdict on none of them; its messages are above)"
+  [ -n "$crashed$dry" ] || printf '%s\n%s\n' "$seen" "$why" >"$memo"
   fail 1 "$why"
 fi
 
