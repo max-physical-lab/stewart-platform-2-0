@@ -87,9 +87,7 @@ class LinkCore:
         self.stopped: stopnote.Stop | None = None  # who stopped the machine and when, since it was last driven (#777)
         self.seq = 0  # the next command's
         self.waiting: set[int] = set()  # seqs whose REPLY somebody waits for; any other REPLY is logged and dropped
-        self.replies: dict[
-            int, wire.Reply | wire.FanState | wire.LightState | wire.MpwrState
-        ] = {}  # (a FAN is answered by a FanState, an MPWR by a MpwrState, or a Reply that refuses it)
+        self.replies: dict[int, wire.Answer] = {}  # (a FAN is answered by a FanState, an MPWR by a MpwrState, or a Reply that refuses it)
         self.fw: int | None = None
         self.last_state: str | None = None
         self.cfg_sent, self.cfg_seq, self.cfg_note = -math.inf, -1, ""
@@ -309,7 +307,7 @@ class LinkCore:
             raise LinkError(f"command {seq} was answered with a {type(got).__name__}, not a REPLY")
         return got
 
-    def _await_answer(self, seq: int) -> wire.Reply | wire.FanState | wire.LightState | wire.MpwrState:
+    def _await_answer(self, seq: int) -> wire.Answer:
         """The reader delivers it (the tick's or the operator's thread waits here): a REPLY, or a FANST (to a FAN) or an MPWRST (to an MPWR)."""
         deadline = self.clock.now() + REPLY_TIMEOUT
         try:
