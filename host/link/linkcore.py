@@ -17,6 +17,7 @@ from typing import Callable
 
 from . import linkrx, stopnote, wire
 from .calmodel import Calib
+from .faulttext import FaultText
 from .linkio import REAL_LOCK_WAIT, WRITE_STALL_S, Clock, EventLog, LinkBusy, LinkClosed, LinkError, Transport
 from .linkwatch import LinkWatch
 from .fwcfg import const
@@ -92,6 +93,7 @@ class LinkCore:
         self.replies: dict[int, wire.Answer] = {}  # (a FAN is answered by a FanState, an MPWR by a MpwrState, or a Reply that refuses it)
         self.fw: int | None = None
         self.last_state: str | None = None
+        self.fault = FaultText()
         self.cfg_sent, self.cfg_seq, self.cfg_note = -math.inf, -1, ""
         self.rx_seq: int | None = None
         self.bad_done = 0  # unparseable frames on earlier connections
@@ -376,16 +378,14 @@ class LinkCore:
                     self.stats["missed"] += miss
                 self.stats["status"] += 1
             old_fw, old_state, self.fw, self.last_state = self.fw, self.last_state, m.fw, m.status.state
+            old_fault = self.fault.seen(m.status.fault)
         if self.rtt.ack.on_status(m.ack, now):  # X47b: a POWER/CONFIG/ORIGIN this STATUS acknowledges
             fields = self.rtt.fields()
             with self._stats_lock:
                 self.stats.update(fields)
         if m.fw != old_fw:
             self.log.add("firmware", fw=m.fw, was=old_fw, expected=self.expect_fw)
-        if m.status.state != old_state:
-            self.log.add("state", state=m.status.state, was=old_state, drives=list(m.status.drives), fault=m.status.fault)
-            if m.status.state == "fault":
-                self.watch.snapshot("fault", was=old_state, drives=list(m.status.drives), fault=m.status.fault, qok=m.qok, ack=m.ack)
+        self.fault.log(m, old_state, old_fault, self.log, self.watch)
         self._track_turns(m)
         if self.up:
             self.supervise_status(m, now)
