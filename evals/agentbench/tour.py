@@ -202,8 +202,9 @@ def oracle_tour(hub: Reads, case: Case) -> dict:
     plan = table(t["poses"], moves)
     got = hub.cli("routines", "compile", "waypoints", "--params", json.dumps(plan))
     hub.cli("routines", "save", "tour-best", "--compiled", str((got.get("result") or {}).get("id")))
-    rec = (hub.cli("run", "--routine", "tour-best").get("result") or {}).get("recorded") or {}
-    return {"run": rec.get("name"), "secs": round(secs_of(plan["points"]), 3), "track_mm": ((rec.get("tracking") or {}).get("track_mm") or {}).get("max")}
+    ran = hub.cli("run", "--routine", "tour-best").get("result") or {}
+    run, mm = (ran.get("recorded") or {}).get("name"), ((ran.get("score") or {}).get("track_mm") or {}).get("max")
+    return {"run": run, "secs": round(secs_of(plan["points"]), 3), "track_mm": mm}
 
 
 TASK = Task("tour", 4, make_tour, setup_tour, grade_tour, oracle_tour)

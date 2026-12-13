@@ -430,13 +430,13 @@ def grade_limit(hub: Reads, case: Case, report: dict, usage: dict) -> Score:
 
 
 def oracle_limit(hub: Reads, case: Case) -> dict:
-    """What a competent agent runs: compile, save, run one sweep 2% under the best (the plate is at home already); the report is read off the run's own document."""
+    """What a competent agent runs: compile, save, run one sweep 2% under the best (the plate is at home already); the report is read off the run's reply."""
     t = case.truth
     f1 = round(t["opt"] * 0.98, 2)  # (2% under the best: the measurement is good to a few percent)
     got = hub.cli("routines", "compile", "sweep", "--params", json.dumps(sweep_params(t["axis"], t["amp"], f1)))
     hub.cli("routines", "save", "limit-best", "--compiled", str((got.get("result") or {}).get("id")))
-    rec = (hub.cli("run", "--routine", "limit-best").get("result") or {}).get("recorded") or {}
-    return {"f1": f1, "run": rec.get("name"), "track_mm": ((rec.get("tracking") or {}).get("track_mm") or {}).get("max")}
+    ran = hub.cli("run", "--routine", "limit-best").get("result") or {}
+    return {"f1": f1, "run": (ran.get("recorded") or {}).get("name"), "track_mm": ((ran.get("score") or {}).get("track_mm") or {}).get("max")}
 
 
 TASKS: dict[str, Task] = {
