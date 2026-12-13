@@ -27,8 +27,8 @@ class Reads(Protocol):
 
 
 class Hub:
-    def __init__(self, port: int, scale: float = 0.5):
-        self.port, self.scale = port, scale
+    def __init__(self, port: int, scale: float = 0.5, extra: tuple[str, ...] = ()):
+        self.port, self.scale, self.extra = port, scale, extra  # (extra: the case's own server flags, e.g. the emulator's hidden ball)
         self.state_dir = Path(tempfile.mkdtemp(prefix="sp2bench."))
         self.proc: subprocess.Popen | None = None
         self.later: list[subprocess.Popen] = []  # (commands setup left running: stopped with the hub)
@@ -55,6 +55,7 @@ class Hub:
             f"{self.scale:g}",
             "--log",
             str(self.state_dir / "link.jsonl"),  # (the host's stall and fault events: what an unmeasurable trial's evidence needs)
+            *self.extra,
             str(self.port),
             "127.0.0.1",
         ]

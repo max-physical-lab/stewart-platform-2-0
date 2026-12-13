@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from . import tour
+from . import doubted, tour, unknown
 from .tasks import TASKS as _BASE, Task
 
-TASKS: dict[str, Task] = {**_BASE, "tour": tour.TASK}
+TASKS: dict[str, Task] = {**_BASE, "tour": tour.TASK, "unknown": unknown.TASK, "doubted": doubted.TASK}

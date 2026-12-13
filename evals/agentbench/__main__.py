@@ -57,7 +57,7 @@ def calibrate(task: Task, case: Case, port: int, scale: float, ns_name: str = ""
     out = {}
     load = [os.getloadavg()[0]]
     for who in ("oracle", "null"):
-        with Hub(port, scale) as hub:
+        with Hub(port, scale, case.hub_args) as hub:
             task.setup(hub, case)
             hub.used.update(calls=0, failed=0, bytes=0)  # (setup is the harness's: only the oracle's own calls are the task's ideal)
             report = task.oracle(hub, case) if who == "oracle" else {}
@@ -113,7 +113,7 @@ def main(argv: list[str] | None = None) -> int:
     if ns.cmd == "calibrate":
         return calibrate(task, case, ns.port, ns.scale, ns.task)
     if ns.cmd == "replay":
-        with Hub(ns.port, ns.scale) as hub:
+        with Hub(ns.port, ns.scale, case.hub_args) as hub:
             task.setup(hub, case)
             load = os.getloadavg()[0]
             median = tour.replayed_tour(hub, json.loads(ns.points)) if ns.task == "tour" else replayed(hub, case, ns.f1)
@@ -122,7 +122,7 @@ def main(argv: list[str] | None = None) -> int:
     if ns.cmd == "grade" and not ns.local_replay:
         _quiet_replays(ns.task, ns.seed)
     if ns.cmd == "prepare":
-        hub = Hub(ns.port, ns.scale).start()
+        hub = Hub(ns.port, ns.scale, case.hub_args).start()
         task.setup(hub, case)
         pidfile.write_text(json.dumps({"pid": hub.proc.pid if hub.proc else None, "state_dir": str(hub.state_dir)}))
         print(json.dumps({"prompt": case.prompt(hub, str(ROOT)), "truth": case.truth}))

@@ -20,24 +20,29 @@ def _text(content: object) -> str:
     return ""
 
 
+def _count(b: dict, names: dict[str, str], out: dict) -> None:
+    """One content block of the transcript, counted into `out`."""
+    if b.get("type") == "tool_use" and b.get("name") != HANDBACK:
+        names[b["id"]] = b["name"]
+        out["calls"] += 1
+        out["violations"] += 0 if b["name"] == "Bash" else 1
+        out["commands"].append(str((b.get("input") or {}).get("command", "")))
+    elif b.get("type") == "tool_result" and b.get("tool_use_id") in names:
+        text = _text(b.get("content"))
+        out["bytes"] += len(text)
+        out["failed"] += 1 if b.get("is_error") or any(m in text for m in FAILED_MARKS) else 0
+
+
 def measure(path: str | Path) -> dict:
-    """{calls, failed, bytes, violations} of one transcript."""
+    """{calls, failed, bytes, violations, commands} of one transcript (commands: the shell command of every step, in order)."""
     names: dict[str, str] = {}  # tool_use id -> tool name
-    out = {"calls": 0, "failed": 0, "bytes": 0, "violations": 0}
+    out: dict = {"calls": 0, "failed": 0, "bytes": 0, "violations": 0, "commands": []}
     for line in Path(path).read_text().splitlines():
         try:
             blocks = (json.loads(line).get("message") or {}).get("content")
         except ValueError:
             continue
         for b in blocks if isinstance(blocks, list) else []:
-            if not isinstance(b, dict):
-                continue
-            if b.get("type") == "tool_use" and b.get("name") != HANDBACK:
-                names[b["id"]] = b["name"]
-                out["calls"] += 1
-                out["violations"] += 0 if b["name"] == "Bash" else 1
-            elif b.get("type") == "tool_result" and b.get("tool_use_id") in names:
-                text = _text(b.get("content"))
-                out["bytes"] += len(text)
-                out["failed"] += 1 if b.get("is_error") or any(m in text for m in FAILED_MARKS) else 0
+            if isinstance(b, dict):
+                _count(b, names, out)
     return out

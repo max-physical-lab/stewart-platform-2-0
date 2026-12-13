@@ -34,6 +34,7 @@ class Case:
     goal: str
     keys: str
     truth: dict[str, Any] = field(default_factory=dict)
+    hub_args: tuple[str, ...] = ()  # the server flags this case needs (the emulator's hidden ball, its doubted zeros)
 
     def prompt(self, hub: Hub, cwd: str) -> str:
         return PREAMBLE.format(cwd=cwd, hub=hub.url, goal=self.goal, keys=self.keys)
@@ -63,6 +64,8 @@ IDEAL = {  # what the oracle spends on each task (CLI calls, bytes it reads): me
     "forensic": {"calls": 1, "bytes": 7712},
     "limit": {"calls": 3, "bytes": 7251},
     "tour": {"calls": 3, "bytes": 7903},
+    "unknown": {"calls": 2, "bytes": 2500},
+    "doubted": {"calls": 1, "bytes": 800},
 }
 FAULTS = {"stopped": r"stop", "off": r"off|releas|down", "busy": r"script|rout|run|busy|play|page|lease|control"}
 
@@ -152,7 +155,7 @@ def recording(hub: Reads, name: str) -> dict:
     return got.get("result") or {} if got.get("ok") else {}
 
 
-def _cut_by_stall(meta: dict) -> str:
+def cut_by_stall(meta: dict) -> str:
     """Why a trial cannot be graded: the host stalled past the drive firmware's 250 ms silence limit mid-trial (the machine was too loaded); empty when it ran through."""
     if "host silent" in str(meta.get("ended")):
         return "the host stalled past the drive firmware's 250 ms silence limit mid-trial: the machine was too loaded to grade; grade again later"
@@ -178,7 +181,7 @@ def grade_hold(hub: Reads, case: Case, report: dict, usage: dict) -> Score:
         f"the ball's worst distance from the trial's point was {worst} mm; started at {start} and held at {at} that is {far:.1f} mm (a point or a start elsewhere shows another)",
     )
     s.give("trial", 5, 1.0 if meta.get("ended") == "done" else 0.0, f"the run ended {meta.get('ended')}")
-    s.inconclusive = _cut_by_stall(meta)
+    s.inconclusive = cut_by_stall(meta)
     claimed = report.get("held_s")
     s.give(
         "claim",
