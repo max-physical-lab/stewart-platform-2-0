@@ -23,6 +23,7 @@ REGISTRY: dict[str, str] = {
     "SP2_BUILD_LOCKED": "set by deploy/build-assets.sh while it runs under its commit's lock, so the run it starts does not lock again",
     "SP2_CALIBRATION": "calibration file path (default <state>/calibration.json); tests override it",
     "SP2_CAL_HUB": "pid of the hub that started a calibration job, which the job's store writes name",
+    "SP2_TRUTH_BALL": "the emulated hub's physical ball when the host should not know it (rand:<seed>, tennis:roll_s=3e-3, ...: hw/ballsample.py); unset: the ball it believes (host.server --truth-ball)",
     "SP2_BALL": "Balance's ball on a hub (golf, tennis, ...: hw/ball.py BALLS); unset: the bench's ball, hw/ball.py BENCH (host.server --ball)",
     "SP2_CAMERA": "camera source a hub takes: none, emu, usb:<i>, video:<f> (host.server --camera)",
     "SP2_CLOUD_ALERT_EMAIL": "address the cloud spend guard's budget action notifies; required by deploy/cloud/up.sh, no default",

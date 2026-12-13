@@ -13,6 +13,7 @@ from host.base.policyhooks import Policed, Targets
 from host.emu import emutime
 from host.link.linkio import MAX_K
 from hw.ball import BALLS
+from hw.ballsample import resolve
 from hw.drop import DROP, DROP_V
 
 KEEP_UP = 0.95  # rt under this share of k is behind
@@ -94,7 +95,7 @@ def hello(live, rate: float, plate_top: float, tilt_max: float) -> dict | None:
         "kMax": MAX_K,
         "drop": {"r_mm": DROP["r"], "height_mm": list(DROP["height"]), "v_max_mm_s": DROP_V},
         "launch": launch_table(),
-        "disturb": disturb.hello(rate, BALLS[emu.ball_kind], tilt_max),
+        "disturb": disturb.hello(rate, resolve(emu.ball_kind), tilt_max),
     }
 
 

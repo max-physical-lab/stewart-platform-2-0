@@ -275,7 +275,7 @@ class Session:
             ball=o.ball,
             twin=twin,
             camera=o.camera,
-            emu={"ball": o.ball, "booted": o.booted, "unpowered": not (o.powered or o.booted)} if emu else None,
+            emu={"ball": o.truth or o.ball, "booted": o.booted, "unpowered": not (o.powered or o.booted)} if emu else None,
             unpowered_ok=True,
             continuity=True,
             boot_truth=emu,

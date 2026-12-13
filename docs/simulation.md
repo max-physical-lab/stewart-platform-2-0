@@ -281,3 +281,10 @@ MuJoCo 的滾動摩擦只有一個係數，軟約束在受力下還會蠕動（�
 | 對照（現行校正 `bal-1213a`） | 板面水平：靜止段 0/11 → 10/11（此卷沒有滾動窗） | 圖 [`493`](process/493-ball-replay-rolling-error.png)、[`494`](process/494-ball-replay-rests.png)、[`495`](process/495-ball-replay-rests-current-calibration.png) |
 
 水平偏差不屬於球模型：舊校正下量到 +1.8°／+0.3°，換校正後球停中心時盤面離 FK 水平 ≤ 0.2°（它跟著編碼器零點走，不是桌面），所以 SIM 的板面是水平的；要重現某一次錄影用 `--level`。
+
+
+### 未知的球（`hw/ballsample.py`，零校正換球）
+
+球用**規格字串**命名，旗標、環境變數、hub 動詞與錄製檔都帶同一段文字：`tennis`（`hw/ball.py BALLS` 的名字）、`rand:7`（`sample_ball(7)`：同種子同球，各機一致）、`tennis:roll_s=3e-3,mass=0.05`（目錄球改幾個欄位）。`resolve(spec)` 是唯一的讀取者；每個抽樣範圍在 `RANGES` 寫明來源（起動角 1.5–6° 是 REAL 實測 1.7° 到 5° 以上加邊際；半徑、密度、`k`、阻力係數取自目錄；恢復係數與摩擦係數仍是假設值，沒量過）。水平偏差屬於板面（IMU z 偏置，±1.3°），不在球裡。
+
+主機相信的球與物理上的球分開：`--ball`（`SP2_BALL`）是主機的信念（`BALLS` 的名字，它的 twin 與 Balance 用），`--truth-ball`（`SP2_TRUTH_BALL`）是模擬機實際放的球（任何規格）；沒給就是同一顆。hub 動詞 `sim kind`：給 `BALLS` 的名字＝主機也認識這顆球（舊行為）；給其他規格＝只換物理，主機照舊相信自己的球。球編進 MuJoCo 模型，所以換球是開新的模擬機（`sim place` 只擺球，不換球）。模擬機的 `tilt_cap` 對非 `BALLS` 的球是 None（`plant/plant.py _certified_cap`）：主機自己的 twin 用它相信的球，所以上限仍是認證過的值。

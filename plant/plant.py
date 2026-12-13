@@ -45,6 +45,7 @@ from core.paths import ASSETS
 from core.rig import rig_of
 
 from hw.ball import BALLS, Ball
+from hw.ballsample import resolve
 from plant.ballbody import Drag
 from plant.ballworld import BallWorld, place_table
 from plant.certcap import certified
@@ -119,7 +120,7 @@ class Plant:
         self.servo_p = {**(p if vdc is None else with_vdc(p, fixed, vdc)), **(servo or {})}  # servo: ident/sim.py's hidden drive
         self.drive = drive(rig, fixed["j0"])
         self.j0, dt = fixed["j0"], self.servo_p["dt"]
-        self.ball = BALLS[ball] if isinstance(ball, str) else ball
+        self.ball = resolve(ball) if isinstance(ball, str) else ball
         # the model (plant/model.py), compiled once in a process of its own and loaded here (plant/mjb.py): no compile's memory in this one
         c = mjb.compiled(model.inputs(xml, dt, self.drive, self.ball, rig if mech is not None else None))
         self.m = c.m

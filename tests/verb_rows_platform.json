@@ -1462,7 +1462,7 @@
     "args": {
       "kind": "str"
     },
-    "summary": "a new emulator with another ball: golf, pingpong or tennis",
+    "summary": "a new emulator with another ball. A name (golf, pingpong, tennis): the host knows that ball. Any other spec is an unknown ball, the host keeps believing its own: rand:SEED (a sampled ball, hw/ballsample.py) or tennis:roll_s=3e-3,mass=0.05 (a ball of the catalog with fields replaced)",
     "open": true
   },
   {

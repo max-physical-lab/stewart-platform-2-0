@@ -111,10 +111,28 @@ def add_argument(ap) -> None:
     )
 
 
+def _ball_spec(text: str) -> str:
+    """argparse's type for a ball spec: the text itself once hw/ballsample.py resolves it."""
+    from hw.ballsample import resolve  # lazy: argparse's usage must not load numpy for --help
+
+    try:
+        resolve(text)
+    except ValueError as e:
+        raise argparse.ArgumentTypeError(str(e)) from e
+    return text
+
+
 def add_real_arguments(ap) -> None:
     ap.add_argument("--scale", type=float, default=1.0, help="link seconds per wall second (emu only; real is 1)")
     ap.add_argument("--log", default=None, help="event log (JSON lines; the raw wire bytes go beside it as <log>.raw.<n>)")
     ap.add_argument("--ball", default=BENCH, choices=sorted(BALLS), help="Balance's ball: the emulator's, or the one laid on the real plate")
+    ap.add_argument(
+        "--truth-ball",
+        default=None,
+        type=_ball_spec,
+        metavar="SPEC",
+        help="the emulator's physical ball when the host should not know it (emu only): rand:<seed> or <name>:field=value[,..] (hw/ballsample.py); --ball stays what the host believes",
+    )
     ap.add_argument("--booted", action="store_true", help="the emulator on at pose 0, not cold on its stops (emu only)")
     ap.add_argument("--powered", action="store_true", help="the emulator's motor supply on from its launch, the drives cold (emu only; default: off, #511)")
 
@@ -138,9 +156,16 @@ def server_cli(argv) -> tuple[int, str, MachineSpec, Opening]:
         spec = parse(args.machine)
     except ValueError as e:
         ap.error(str(e))
+    if spec.kind == "real" and args.truth_ball:
+        ap.error("--truth-ball is the emulator's (--machine emu)")
     if spec.kind == "real" and (args.booted or args.powered):
         ap.error("--booted and --powered are the emulator's (--machine emu)")
-    return args.port, args.addr, spec, Opening(args.scale, args.log, args.ball, args.booted, args.camera or "none", args.stage_max, args.powered)
+    return (
+        args.port,
+        args.addr,
+        spec,
+        Opening(args.scale, args.log, args.ball, args.booted, args.camera or "none", args.stage_max, args.powered, args.truth_ball),
+    )
 
 
 def gate(spec: MachineSpec, path=None, rig: dict | None = None) -> Calib | None:
