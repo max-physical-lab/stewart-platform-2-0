@@ -17,7 +17,7 @@ Fields, one name and one unit each, present only when measured (a motion with fe
   encoders' FK, so a leg read late shows as an error of the plate that is the read's, not the plate's:
   read        {limit_ms, age_ms{max,p95,at_s}, stale_share, legs_ms}: the age of the reads against the firmware's own limit (a read older than it is "not where
               the leg is", so a sample with one is left out of track_*, final_*, reach_s and settle_s, and `samples` counts the others, #635; fewer than two
-              left: `measured: false` with `read`); legs_ms: each leg's own {max, p95} (a recording only; null: never read); and, with the legs' cranks (`lag_deg`, `follow_deg`, the worst leg's, per sample), also
+              left: `measured: false` with `read`); legs_ms: each leg's own {max, p95}, legs_ms[i] is leg i+1's (a recording only; null: never read); oldest_legs: the leg numbers (1-6) whose max is the largest (a tie lists them all); and, with the legs' cranks (`lag_deg`, `follow_deg`, the worst leg's, per sample), also
               lag_deg     {max,p95} how far the command moved while that read aged: what a leg that followed it exactly would still show
               follow_deg  {max,rms} how far the read stood from the command at the time it was taken (its age taken out): the legs' own following
               error. lag_deg large with follow_deg small: the reads were late; both large: the legs did not follow
@@ -107,7 +107,11 @@ def _read(age: np.ndarray, fresh_s: float, cranks: tuple[np.ndarray, np.ndarray]
         "stale_share": max(round(float(stale.mean()), 4), 1e-4 if stale.any() else 0.0),  # (0 only with none stale: a long window rounds one away, #764)
     }
     if legs is not None:
-        out["legs_ms"] = _legs(legs)
+        out["legs_ms"] = per_leg = _legs(legs)
+        worst = max((leg["max"] for leg in per_leg if leg), default=None)
+        out["oldest_legs"] = [
+            i + 1 for i, leg in enumerate(per_leg) if leg and leg["max"] == worst
+        ]  # (leg numbers 1-6 whose max is the largest: a tie lists them all)
     if cranks is not None:
         lag, follow = (x[np.isfinite(x)] for x in cranks)
         if len(lag) and len(follow):

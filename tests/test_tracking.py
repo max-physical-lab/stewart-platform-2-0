@@ -104,6 +104,9 @@ def test_each_legs_own_read_age_is_in_the_read_block_and_a_never_read_leg_is_nul
     s = tracking.score(t, pose, pose, age=np.nanmax(legs, axis=1), fresh_s=0.1, age_legs=legs)
     assert s["read"]["legs_ms"][0] == {"max": 30.0, "p95": 29.0} and s["read"]["legs_ms"][1]["max"] == 200.0
     assert s["read"]["legs_ms"][2] is None and len(s["read"]["legs_ms"]) == 6
+    assert s["read"]["oldest_legs"] == [2]  # (round 12: leg numbers 1-6, not an index an agent has to guess the base of)
+    tie = np.array([[0.01, 0.01, 0.0, 0.0, 0.0, 0.0]] * 3)
+    assert tracking.score(t, pose, pose, age=tie.max(axis=1), fresh_s=0.1, age_legs=tie)["read"]["oldest_legs"] == [1, 2]
 
 
 def test_the_oldest_read_says_when_it_was():
