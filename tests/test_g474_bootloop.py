@@ -149,3 +149,10 @@ def test_an_escape_in_the_production_image_is_caught(copy: Path) -> None:
         copy / "src" / "main.c", '#ifdef HAL_BOOT_DRILL\n#include "fw_bootdrill.h"\n#endif\n', '#include "fw_bootdrill.h"\nint drill_leak = FW_BOOTDRILL_MAX;\n'
     )
     assert any("outside #ifdef HAL_BOOT_DRILL" in f for f in findings(copy))
+
+
+def test_the_drills_wait_covers_the_measured_bench_run() -> None:
+    """The first bench run (2026-12-13) reached the ROM's DFU 29-76 s after the drill image started (issue #892: ~3.5 s was a model, never measured): the wait is at least twice the slowest."""
+    script = (G474 / "bootdrill.sh").read_text()
+    wait = re.search(r"DFU_S=\$\{DFU_S:-(\d+)\}", script)
+    assert wait and int(wait.group(1)) >= 2 * 76

@@ -14,7 +14,8 @@ here=$(dirname "$0")
 dfu=$(command -v dfu-util || echo "$HOME/.platformio/packages/tool-dfuutil/bin/dfu-util")
 in_dfu() { "$dfu" -l 2>/dev/null | grep -q '0483:df11'; }
 have_port() { ls /dev/cu.usbmodem* >/dev/null 2>&1; }
-DFU_S=${DFU_S:-15} # the loop is FW_BOOTLOOP_N x ~0.5 s of IWDG + a boot each: ~3 s; 15 s is slack, not the expected time (the drill's own escape comes after ~5 s)
+DFU_S=${DFU_S:-150} # MEASURED, not modelled: the first run on the bench (2026-12-13) went into the ROM's DFU 29-76 s after the drill image started, 10-20x the ~3.5 s of the model
+# (FW_BOOTLOOP_N 5 x ~0.5 s of IWDG + a boot each; why it is slower is open: issue #892). 150 s = twice the slowest run; the path is told by what appears first, not by the time.
 cmp -s "$drill" "$good" && { echo "drill and good image are the same file" >&2; exit 1; }
 sh "$here/flash.sh" --no-port-wait "$drill"
 t0=$(date +%s)
