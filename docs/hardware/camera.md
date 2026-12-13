@@ -20,7 +20,7 @@
 
 | kind | 畫面 | 模組 |
 |---|---|---|
-| `real` | **真實相機**：hub 的 `/api/camera/stream`（`host/camera/camproxy.py` 轉送 camd 的 MJPEG：灰階 640×480，camd 上限 5 fps）；沒有疊圖、不補任何方向偏移（+x、102° 對角或水平仍待確認，見 CLAUDE.md〈待使用者決定〉） | `panels/livecam.js` |
+| `real` | **真實相機**：hub 的 `/api/camera/stream`（`host/camera/camproxy.py` 轉送 camd 的 MJPEG：灰階 640×480，camd 上限 5 fps）；沒有疊圖、不補任何方向偏移（+x、102° 對角或水平仍待確認，見 CLAUDE.md〈待使用者決定〉） | `web/control/panels/livecam.js` |
 | `sim`、`emu` | 沒有實體相機：同一個場景用針孔模型再渲染一次（不畫折射） | `eyeview.js` |
 
 - **不退回模擬畫面**：real 的相機拿不到（camd 沒開、裝置掉了、名額滿）、串流結束、或 `policy.camera.stall`（3 s）沒有新幀時，面板顯示原因（問一次 `/api/camera/status`），每 `policy.camera.retry`（2 s）重連；退回模型畫面會讓人誤以為在看實景。`<img>` 吃 MJPEG 在 hub 結束串流時沒有任何事件、會停在最後一幀，所以 `livecam.js` 用 `fetch` 自己按 `Content-Length` 切幀、畫進 canvas。
@@ -88,7 +88,7 @@
 
 ### 校正板（`cad/calibration_plate.step`、`vision/plate.py`，使用者 2026-12-04）
 
-**現行校正板（2026-12-04 起整套切換）**：`host/sense/marker.py` `BOARD = PLATE_TARGET` 是系統唯一的板子定義，模擬相機（`MarkerSensor`）、`camd`、`boardcal`／`skipwatch` 的 CLI（`--square` 預設 15）、`geomrec` 的姿態規劃都從它來；`Target()` 的預設值（12×9、19.5 mm、5×5）只代表「沒存 target 的舊校正檔」與通用演算法測試，不是現行板。舊的背板圓盤（`vision/backing.py`）與紙板印表流程已退役：板子本身就是定位件（六個 Ø6 孔套在各座最內側 M3 螺絲頭上，頭 Ø5.5，單邊間隙 0.25 mm，小於螺絲在孔內的 ±0.3 mm 散布；板厚 1 mm，螺絲頭要高過 1 mm 才穿得出孔來定位：**會不會卡住、頭高夠不夠，要實物試套，文件裡沒有這兩個數字**）；放回去的位置誤差由 `place`（x, y, yaw）重擬補，見 bringup §4.2。
+**現行校正板（2026-12-04 起整套切換）**：`host/sense/marker.py` `BOARD = PLATE_TARGET` 是系統唯一的板子定義，模擬相機（`MarkerSensor`）、`camd`、`boardcal`／`skipwatch` 的 CLI（`--square` 預設 15）、`geomrec` 的姿態規劃都從它來；`Target()` 的預設值（12×9、19.5 mm、5×5）只代表「沒存 target 的舊校正檔」與通用演算法測試，不是現行板。舊的背板圓盤與紙板印表流程已退役：板子本身就是定位件（六個 Ø6 孔套在各座最內側 M3 螺絲頭上，頭 Ø5.5，單邊間隙 0.25 mm，小於螺絲在孔內的 ±0.3 mm 散布；板厚 1 mm，螺絲頭要高過 1 mm 才穿得出孔來定位：**會不會卡住、頭高夠不夠，要實物試套，文件裡沒有這兩個數字**）；放回去的位置誤差由 `place`（x, y, yaw）重擬補，見 bringup §4.2。
 
 1 mm 薄板、Ø250、三個平邊（各對應一組馬達座）、六個 Ø6 孔，放在透明頂板上方，相機由下往上看，**圖案印在板的下表面**（貼著頂板，即 `Target.surface = "top"`）。圖案 = ChArUco 18×18 格、方格 15 mm、標記 9.75 mm（比例 0.65）、4×4 字典（250），格點角落置中，只印完整落在板內、且離六個孔心 ≥ `HOLE_KEEP`（4.5 mm）的方格（`Target.plate` = 畫版面用的方格邊長，非布林）：168 格、289 個角點中 137 個印得出（`Target.usable()`），其餘不存在；邊緣缺方格的角點偵測會偏 0.12–0.2 px（其他角點的 4 倍），所以 `detect`、模擬相機、姿態規劃（`geomrec.in_view`／`seen_corners`，門檻 `MIN_SEEN` = 可印角點的 80 %（板上 110））、camd 狀態的 `of` 都只算 `usable` 的。**哪些方格有印由設計值（`Target.plate` = 畫版面用的 15 mm）決定，不隨量到的尺寸變**：`Target.square` 是量到的、只管尺度；量到 15.05 不會改網格（18×18）或 id，不然卡尺的一個抖動就換板。選擇依據與合成實驗數字全在 `vision/plate.py` 的模組說明（方格 15 mm：角點 134 對 68、位姿誤差 1/2–1/3、`boardfit` 的 1σ −27 %；偵測器參數不用改）。
 

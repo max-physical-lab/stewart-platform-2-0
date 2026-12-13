@@ -13,7 +13,6 @@ ROOT = Path(__file__).resolve().parent.parent
 SELECTED_BY = ("tests/*.py",)  # the AST scan reads every test module (source/affected.py)
 ALLOWED: dict[str, int] = {  # file -> its reaches, exact
     "tests/conftest.py": 1,
-    "tests/current_geometry.py": 1,
     "tests/test_assets_pair.py": 1,
     "tests/test_balance_cone.py": 1,
     "tests/test_balance_control.py": 2,

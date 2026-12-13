@@ -17,7 +17,7 @@ import sys
 import tomllib
 from pathlib import Path
 
-from tests.cite_guard import CODE_SUFFIXES, Index, stale_in
+from tests.cite_guard import CODE_SUFFIXES, DOC_SUFFIXES, Index, stale_in
 from tests.helpers import tracked
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -459,15 +459,15 @@ def cite_index() -> Index:
     return Index(tracked_all(), hwc)
 
 
-def test_code_comments_cite_existing_files() -> None:
-    """A comment or docstring that names a file names one the reader can open (audit-3 duplication:7). Repoint the cite to the
+def test_comments_and_docs_cite_existing_files() -> None:
+    """A comment, docstring or doc that names a file names one the reader can open (audit-3 duplication:7). Repoint the cite to the
     file's repo path, or drop the path if the file is gone. `hwc/...` and bare hwc names resolve in the installed hwc, which
     must be the rev uv.lock pins: the check then gives the same answer on every machine."""
     installed, locked = installed_hwc_rev(), locked_hwc_rev()
     assert installed == locked, f"the venv's hwc is {installed or 'unknown'}, uv.lock pins {locked}: run `uv sync`"
-    sources = [(f, (ROOT / f).read_text(encoding="utf-8")) for f in tracked(*CODE_SUFFIXES)]
+    sources = [(f, (ROOT / f).read_text(encoding="utf-8")) for f in tracked(*CODE_SUFFIXES, *DOC_SUFFIXES)]
     bad = stale_in(sources, cite_index())
-    assert not bad, f"comments cite files that do not exist (repoint to the repo path, or drop the path): {bad}"
+    assert not bad, f"comments or docs cite files that do not exist (repoint to the repo path, or drop the path): {bad}"
 
 
 def test_the_cite_guard_sees_each_form() -> None:

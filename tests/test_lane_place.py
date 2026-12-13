@@ -53,6 +53,13 @@ def test_without_jobdesk_the_job_runs_here(tmp_path):
     assert place(r) == "here", r.stdout
 
 
+def test_a_jobdesk_that_fails_is_named_when_its_job_runs_here(tmp_path):
+    """A heavy job on this Mac because jobdesk broke is not the same as one jobdesk put here: only the first says so (#859)."""
+    b = Box(tmp_path)
+    broken = b.run("-m", "0.5", "2", "true", SP2_JOBDESK=str(tmp_path / "nojobdesk"))
+    assert broken.returncode == 0 and "jobdesk place failed" in broken.stderr, broken.stderr
+
+
 def test_it_ships_only_what_the_other_mac_can_have(tmp_path):
     """A dirty tree (the other Mac gets the commit, not the files) and a commit on no remote stay here without an ssh call; a missing -i too;
     sent from oscar to felix an unpushed commit is fine (felix fetches it from oscar by sha); sent from felix it is not."""

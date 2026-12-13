@@ -116,6 +116,7 @@ strict = [
     "core/tol.py",
     "core/units.py",
     "evals/__init__.py",
+    "evals/agentbench/__init__.py",
     "host/__init__.py",
     "host/analysis/__init__.py",
     "host/base/__init__.py",
@@ -241,6 +242,7 @@ strict = [
     "vision/still.py",
     "vision/uvc.py",
     "tests/test_uvc.py",
+    "tests/test_camd_priority.py",
 ]
 pythonVersion = "3.13"
 venvPath = "."

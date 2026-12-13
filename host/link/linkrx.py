@@ -17,7 +17,7 @@ if TYPE_CHECKING:
 
 def on_other(core: LinkCore, m, now: float) -> None:
     """A frame that is not a STATUS: a REPLY, a HEALTH, an ESP line (anything else the G474 does not send: dropped)."""
-    if isinstance(m, wire.Reply | wire.FanState | wire.LightState | wire.MpwrState):
+    if isinstance(m, wire.Answer):
         on_reply(core, m)
     elif isinstance(m, wire.AuxLine):
         on_aux(core, m, now)
@@ -40,7 +40,7 @@ def on_aux(core: LinkCore, m: wire.AuxLine, now: float) -> None:
         hear(now, m, lost)
 
 
-def on_reply(core: LinkCore, m: wire.Reply | wire.FanState | wire.LightState | wire.MpwrState) -> None:
+def on_reply(core: LinkCore, m: wire.Answer) -> None:
     with core.cond:
         if m.seq in core.waiting:
             core.replies[m.seq] = m
