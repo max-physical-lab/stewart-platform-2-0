@@ -21,7 +21,7 @@ static void enabled_step(fw_t *f) {
         char m[96], l[24];
         fw_legs_str(l, sizeof l, miss);
         snprintf(m, sizeof m, "enable: legs %s did not take F3 1", l);
-        fw_fail(f, m, false, false);
+        fw_fail(f, m, false);
     } else if (f->state == FW_ENABLING) {
         for (int i = 0; i < FW_N; i++) {
             f->leg[i].diag = 0; /* (a follow fault's diagnosis ends with the fault) */
@@ -46,7 +46,7 @@ static void released(fw_t *f) {
         fw_set_target_all(f);
         fw_legs_str(l, sizeof l, held);
         snprintf(m, sizeof m, "release: legs %s refused F3 0 (still running)", l);
-        fw_fail(f, m, false, false);
+        fw_fail(f, m, false);
     }
 }
 

@@ -2,7 +2,7 @@
  *   booting  power-up: configure, find each origin, then off
  *   off      drives disabled, the platform where it fell (reads go on)
  *   enabling F3 1 per drive, then (once all are enabled) 0x92 -> F5 here per drive; on
- *   on       the host's crank angles go out as F5 (silent past USB_QUIET: host_quiet, the last targets held; past USB_RELEASE: released, fw_run.c)
+ *   on       the host's crank angles go out as F5 (silent past USB_QUIET: host_quiet, held at the measured pose until the host is back, fw_run.c)
  *   stopped  F7: every drive braked to rest and holding; the host ignored
  *   fault    something failed: the running drives hold where they were (the heartbeat; after an E-stop no
  *            F5 at all: the F7 stands), the host ignored
@@ -45,7 +45,7 @@ static bool refuse(fw_t *f, const char *what, unsigned mask, const char *tail) {
 }
 
 /* Which state each command is taken from (the wire's action table, controller-g474 §6). */
-static bool enable_from(fw_state s) { return s == FW_OFF || s == FW_STOPPED; }
+static bool enable_from(fw_state s) { return s == FW_OFF || s == FW_STOPPED || s == FW_FAULT; }
 static bool release_from(fw_state s) { return s == FW_ON || s == FW_STOPPED || s == FW_FAULT; }
 static bool stop_from(const fw_t *f, fw_state s) {
     return s == FW_ON || s == FW_ENABLING || s == FW_FAULT || s == FW_CLEARING || (s == FW_BOOTING && f->adopted_mask);
@@ -68,8 +68,10 @@ static void enable_drives(fw_t *f, double now) {
     fw_at(f, now + FW_SETTLE, TS_ENABLED, 0, NAN);
 }
 
-// Enable from off (the drives are enabled) or from stopped (resume where the platform stands)
+// Enable from off (the drives are enabled), from stopped, or from a fault (#953): resume where the platform stands, the drives never released. From a fault it is
+// the host's acknowledgement that the cause is gone; every check below still has to hold, and a cause that is not gone faults again by itself.
 static bool power_enable(fw_t *f, double now, fw_state s, unsigned tripped) {
+    if (s == FW_FAULT && f->booted_mask != FW_ALL_LEGS) return refuse(f, "enable: legs", FW_ALL_LEGS & ~f->booted_mask, "have no origin (the boot failed): reboot them or Release");
     if (!at_rest(f, "enable")) return false; /* (also: every leg's position is a fresh read, the zero and the slew base are taken from it) */
     if (f->qok_mask != FW_ALL_LEGS) return refuse(f, "enable: legs", FW_ALL_LEGS & ~f->qok_mask, "have no crank angle (qok 0): Release, then reboot the legs");
     if (tripped) return refuse(f, "enable: legs", tripped, "are tripped (0x3E): Clear first");
@@ -78,11 +80,12 @@ static bool power_enable(fw_t *f, double now, fw_state s, unsigned tripped) {
         return true;
     }
     if (fw_legs_where(f, 2) != FW_ALL_LEGS) /* stopped after a clear that never ran the others */
-        return refuse(f, "enable: legs", fw_legs_where(f, 1), "are disabled: Release, then Enable");
+        return refuse(f, "enable: legs", fw_legs_where(f, 1), "are disabled (a fault that dropped them): Release, then Enable");
     fw_set_target_all(f); /* resume where it stands */
     fw_admit_reset(f);
     f->state = FW_ON;
     f->has_fault = false;
+    f->stop_settles = f->relapse = f->trip_only = false; /* (a fault's own bookkeeping goes with it) */
     f->usb_t = now;
     f->braked = false;
     fw_f5_all(f);
@@ -169,9 +172,7 @@ bool fw_power(fw_t *f, double now, int action) {
         return false;
     }
     if (action == FW_POWER_ENABLE && enable_from(s)) {
-        bool ok = power_enable(f, now, s, tripped);
-        if (ok) f->silence_released = false; /* the way back is taken: the off that said "released by the host's silence" is over */
-        return ok;
+        return power_enable(f, now, s, tripped);
     }
     if (action == FW_POWER_RELEASE && release_from(s)) return power_release(f, now, s);
     if (action == FW_POWER_STOP && stop_from(f, s)) return power_stop(f, s);

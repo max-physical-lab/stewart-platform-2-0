@@ -90,9 +90,9 @@ def test_boot_enable_hold_stop_resume_and_a_refusal_over_the_real_link(rig):
     assert "release" not in [e.get("action") for e in m.log.events("power")]
 
 
-def test_a_silent_pc_is_a_hold_for_a_stall_and_a_release_past_the_release_time(rig):
+def test_a_silent_pc_is_a_hold_however_long_and_never_a_release(rig):
     """#945: a stall of the PC is not a fault: past 250 ms the G474 holds (host_quiet), the stream coming back carries on with nobody touching it;
-    only a silence past FW_USB_RELEASE lets the drives go (off, the way back is an Enable), and the host sent no stop or release of its own."""
+    a silence that never ends stays a hold (#953: no timer lets the drives go), and the host sent no stop or release of its own."""
     m = rig.m
     assert rig.state("off", 20)
     rig.hold = m.status().q.copy()
@@ -104,16 +104,18 @@ def test_a_silent_pc_is_a_hold_for_a_stall_and_a_release_past_the_release_time(r
     st = m.status()
     assert st.state == "on" and not st.fault and np.abs(st.q - rig.hold).max() < 0.05
     quiet = m.link.health()[-1][1].quiet  # HEALTH says so
-    assert quiet is not None and quiet[2] == 1 and quiet[1] == 0
+    assert quiet is not None and quiet[1] == 1
     rig.stream.set()  # the PC comes back: it carries on by itself
     rig.clock.sleep(1.0)
     st = m.status()
     assert st.state == "on" and not st.fault and np.abs(st.q - rig.hold).max() < 0.05
     quiet = m.link.health()[-1][1].quiet
-    assert quiet is not None and quiet[0] == 1 and quiet[2] == 0 and quiet[3] >= 500
+    assert quiet is not None and quiet[0] == 1 and quiet[1] == 0 and quiet[2] >= 500
     rig.stream.clear()  # and now it does not come back
-    assert rig.state("off", 9.0), m.status()  # released by the G474's own timer
-    assert rig.until(lambda: m.link.health()[-1][1].quiet[1] == 1, 2.0)  # (the next HEALTH, 10 Hz, says it was released)
+    rig.clock.sleep(9.0)  # well past the old 5.8 s release time
+    st = m.status()
+    assert st.state == "on" and not st.fault and np.abs(st.q - rig.hold).max() < 0.05, st  # still enabled, still where it stood
+    assert rig.until(lambda: m.link.health()[-1][1].quiet[1] == 1, 2.0)
     assert "release" not in [e.get("action") for e in m.log.events("power")] and "stop" not in [e.get("action") for e in m.log.events("power")]
 
 

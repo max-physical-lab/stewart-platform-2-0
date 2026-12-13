@@ -86,6 +86,7 @@ def test_the_old_stop_dropped_the_speed_in_one_tick_the_guard_trips_and_the_hub_
     assert s.runner.tripped is not None and "accelerates" in s.runner.tripped, s.runner.tripped
     assert s.runner.trips == 1 and s.runner.thread is not None and s.runner.thread.is_alive()
     assert s.wait("stopped", 5.0)  # the drives told stop: braked and holding
+    assert set(s.machine.status().drives) == {"on"}  # (#953: every drive still enabled after the trip, none released)
     assert s.report()["tripped"] == s.runner.tripped
     s.drive_power("enable")
     assert s.wait_driving()  # (on, and the host's tick has taken it in: a motion installed before that tick is dropped, #863)

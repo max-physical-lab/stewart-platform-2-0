@@ -36,7 +36,7 @@ WRITE_TIMEOUT = 0.005  # s a write may wait for the pipe (the emulator's pty, an
 # hub with the UVC camera's isochronous stream (felix ioreg): several-ms stalls on its bulk-out are expected, not exceptional.
 FW_SILENCE_S = const(
     "USB_QUIET"
-)  # s: past this much host silence the firmware reports host_quiet and holds (fw_cfg.h FW_USB_QUIET; it releases only at FW_USB_RELEASE, #945)
+)  # s: past this much host silence the firmware reports host_quiet and holds (fw_cfg.h FW_USB_QUIET; it holds at the measured pose for as long as the silence lasts, #945, #953)
 WORST_LOOP_GAP_S = 0.0748  # the worst loop gap of the Master's window (11:26–11:30): the faulted run, 74.8 ms; re-derive when a worse gap is seen
 REAL_WRITE_TIMEOUT = math.floor((FW_SILENCE_S - WORST_LOOP_GAP_S) / 2 * 100) / 100  # 0.08 s: half the rest of the budget, down to 10 ms (the half is a
 # safety factor, not derived: no stall-derived margin is computed yet)

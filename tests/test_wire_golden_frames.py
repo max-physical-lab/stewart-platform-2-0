@@ -185,8 +185,8 @@ def test_health_of_the_layout_before_the_fan_decodes_with_no_fan_and_the_fan_is_
     (mf,) = wire.Decoder().feed(full)
     assert (
         replace(mf, fan=None, mpwr=None, ambiguous=None, down=None, quiet=None) == m
-        and len(wire.cobs_decode(full[:-1])) - len(wire.cobs_decode(raw[:-1])) == wirefan.TAIL.size + wirempwr.TAIL.size + wireamb.TAIL.size + 16 + 11
-    )  # (additive: the same fields, the fan's 7 bytes, the motor's 7, the ambiguity's 13, the downlink's 16 and the host silences' 11 more)
+        and len(wire.cobs_decode(full[:-1])) - len(wire.cobs_decode(raw[:-1])) == wirefan.TAIL.size + wirempwr.TAIL.size + wireamb.TAIL.size + 16 + 7
+    )  # (additive: the same fields, the fan's 7 bytes, the motor's 7, the ambiguity's 13, the downlink's 16 and the host silences' 7 more)
 
 
 def test_health_of_the_layout_before_the_motor_supply_decodes_with_no_motor_and_the_motor_tail_is_the_only_difference():
@@ -197,8 +197,8 @@ def test_health_of_the_layout_before_the_motor_supply_decodes_with_no_motor_and_
     (mf,) = wire.Decoder().feed(full)
     assert (
         replace(mf, mpwr=None, ambiguous=None, down=None, quiet=None) == m
-    )  # (additive: the same fields, the motor tail's 7 bytes, the ambiguity's 13, the downlink's 16 and the host silences' 11 more)
-    assert len(wire.cobs_decode(full[:-1])) - len(wire.cobs_decode(raw[:-1])) == wirempwr.TAIL.size + wireamb.TAIL.size + 16 + 11
+    )  # (additive: the same fields, the motor tail's 7 bytes, the ambiguity's 13, the downlink's 16 and the host silences' 7 more)
+    assert len(wire.cobs_decode(full[:-1])) - len(wire.cobs_decode(raw[:-1])) == wirempwr.TAIL.size + wireamb.TAIL.size + 16 + 7
     assert mf.mpwr == wire.MpwrState(False, 4000000000, 2500)
 
 

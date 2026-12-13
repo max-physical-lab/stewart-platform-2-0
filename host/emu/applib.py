@@ -216,7 +216,7 @@ def health_bytes(m) -> bytes:
         (C.c_uint32 * 3)(*_mpwr_fields(m.mpwr)),
         *_amb_fields(m.ambiguous),
         (C.c_uint32 * 4)(*(m.down or (0, 0, 0, 0))),
-        (C.c_uint32 * 4)(*(m.quiet or (0, 0, 0, 0))),
+        (C.c_uint32 * 3)(*(m.quiet or (0, 0, 0))),
     )
     return out.raw[:n]
 

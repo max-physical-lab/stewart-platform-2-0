@@ -137,12 +137,12 @@ def test_a_stall_trip_and_its_clear(golden):
     golden("stall_clear", digest)
 
 
-def test_a_silent_host_is_a_hold_then_a_release():
-    """#945: no golden (it is a claim about states, not a trajectory that must stay the same bits): the machine stays on and holds, nothing faults, and past
-    FW_USB_RELEASE (5.8 s) the G474 lets the drives go by itself."""
+def test_a_silent_host_is_a_hold_for_ever_never_a_release():
+    """#945, #953: no golden (it is a claim about states, not a trajectory that must stay the same bits): the machine stays on and holds, nothing faults, and
+    nothing lets the drives go however long the host is silent."""
     cw, _, seen, _ = run([(0.2, "power", "enable"), (0.45, "stream", 1), (1.0, "silent", 1)], 7.4)
     assert "fault" not in seen and not any("host silent" in f for f in seen)
-    assert cw.snap()["state"] == "off"
+    assert cw.snap()["state"] == "on"
 
 
 MUTE_RELEASE = [(0.2, "power", "enable"), (0.45, "stream", 1), (0.8, "mute", 3), (1.6, "power", "release")]

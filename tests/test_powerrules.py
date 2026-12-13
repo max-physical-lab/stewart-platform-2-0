@@ -94,7 +94,7 @@ def test_a_release_with_the_drives_off_is_nothing_to_do_and_the_other_verbs_are_
         with pytest.raises(ValueError, match="moving"):
             R.check("release", v(crank_speed=1.0), Ctx(kind))
     with pytest.raises(ValueError, match="not while"):
-        R.check("enable", v(state="fault"), Ctx("real"))
+        R.check("enable", v(state="booting"), Ctx("real"))
 
 
 def test_reboot_legs_follow_the_c_rule():
@@ -180,6 +180,7 @@ def test_next_steps_name_the_way_back_in_order():
             v(state="fault", drives=("on", "on", "tripped", "on", "on", "on"), clearable=True),
             ["power clear", "power release", "power enable (once off)"],
         ),
+        "fault, every drive still on (#953: resume, release is the explicit option)": (v(state="fault", drives=("on",) * 6), ["power enable", "power release"]),
         "fault, a drive lost its enable": (v(state="fault", drives=("on", "on", "off", "on", "on", "on")), ["power release", "power enable (once off)"]),
         "off, legs without angles": (v(state="off", drives=("off",) * 6, qok=QOK_ALL & ~0b10), ["power reboot 1"]),
         "off, all read": (v(state="off", drives=("off",) * 6), ["power enable"]),

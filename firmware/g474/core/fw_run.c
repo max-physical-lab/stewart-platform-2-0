@@ -77,7 +77,7 @@ void fw_init(fw_t *f, const fw_cfg_t *c, const fw_port *p, double now) {
  * reference of the next reboot), the fault stops the drives' targets as a silent drive does */
 void fw_drives_silent(fw_t *f, unsigned mask, const char *m) {
     fw_q_forget(f, mask);
-    fw_fail(f, m, false, false);
+    fw_fail(f, m, false);
 }
 
 /* The motor supply's switch changed (fw_app.c mpwr_cmd). The G474 switches it, so the core is told what it did and is not left to find out from the
@@ -127,29 +127,17 @@ void fw_supply(fw_t *f, double now, bool on) {
     f->boot_sent = false; /* (fw_run starts it, once the wiring is known) */
 }
 
-/* Host silence (fw_cfg.h: FW_USB_QUIET, FW_USB_RELEASE, #945): ON only. Past QUIET the machine is `host_quiet`, holding (nothing to do: the playout stands at the last pose);
- * past RELEASE the drives are let go by the host's own Release (a fault first, so the release is the one taken from a fault: safe at any pose, no rest wait). The exit is an Enable. */
+/* Host silence (fw_cfg.h: FW_USB_QUIET, #945): ON only. Past QUIET the machine is `host_quiet`: every drive held where it measures now (not at the last target: the
+ * host's command may be what went wrong), no fault, no timer that ends it. The host's first TARGET back (fw_admit.c host_back) or its own Release/Stop are the ways out. */
 static void host_silence(fw_t *f, double t) {
     if (f->state != FW_ON) {
         f->host_quiet = false;
         return;
     }
-    double silent = t - f->usb_t;
-    if (silent > FW_USB_RELEASE) {
-        char m[64], line[96];
-        snprintf(m, sizeof m, "host silent for %.0f ms: drives released", silent * 1e3);
-        f->host_quiet = false;
-        f->quiet_released++;
-        fw_quiet_note(f, silent * 1e3);
-        fw_fail(f, m, false, true);
-        if (f->port.log) {
-            fw_log_error(line, sizeof line, m);
-            f->port.log(f->port.ctx, line);
-        }
-        f->silence_released = fw_power(f, t, FW_POWER_RELEASE);
-    } else if (silent > FW_USB_QUIET && !f->host_quiet) {
+    if (t - f->usb_t > FW_USB_QUIET && !f->host_quiet) {
         f->host_quiet = true;
         f->quiet_n++;
+        fw_set_target_all(f);
     }
 }
 
@@ -159,7 +147,7 @@ void fw_quiet_note(fw_t *f, double ms) {
 
 double fw_silence_due(const fw_t *f) {
     if (f->state != FW_ON) return INFINITY;
-    return f->usb_t + (f->host_quiet ? FW_USB_RELEASE : FW_USB_QUIET);
+    return f->host_quiet ? INFINITY : f->usb_t + FW_USB_QUIET;
 }
 
 /* everything due at `now`: the buses' frames were delivered by fw_can_rx; the boot, requests given up

@@ -84,25 +84,13 @@ static const double fw_ft_t[9] = {FW_FT(0), FW_FT(1), FW_FT(2), FW_FT(3), FW_FT(
 #define FW_LOST_N 3 /* off-lock samples in a row before the fit starts again: one late reply (a 0.2-1 ms tail, 1.5 % of replies) is no slip */
 #define FW_STALE 0.5
 /* the host link and the power steps */
-/* Host silence (#945: the hub is a Python process on a shared laptop, and stalls of 300 ms and more happen). A silent host is a hold, never a fault, until it has been
- * silent longer than any host stall measured:
- *   > FW_USB_QUIET    `host_quiet` (HEALTH): the machine stays ON and holds. It already does: the playout runs the last frames out for FW_HOLD only (fw_play_at), then stands
- *                     at that pose, and the F5 stream and the drive heartbeat go on. The first TARGET back ends it (fw_usb): the frames across the gap are forgotten and the
- *                     slew limiter walks the machine to the host's pose (no operator, the event counted).
- *   > FW_USB_RELEASE  the drives are released (fw_run.c host_silence: the host's own Release, safe at any pose, the gearbox holds): the exit is an Enable.
- * FW_USB_RELEASE is derived, not chosen: the longest stall of the host process that REAL measured, times a stated margin. Holding still is safe indefinitely (no damage
- * is protected here), so the only bound above it is the operator's surprise at a plate that neither moves nor lets go, taken as the same order as the stall itself.
- *   FW_STALL_WORST  the longest lag the host process showed (s): the hub's link reader fell behind 2.9 s draining a backlog (REAL 2026-12-13, #945; the watch measured two
- *                   turns of linksup.watch(), so it is a reader that was late, not a TARGET gap). The longest TARGET silence measured is 0.534 s (10 gaps over 250 ms in
- *                   0.91 drives-on hours, p99.9 3.8 ms, p99.999 45 ms): too few hours for a tail bound. The release costs only operator surprise, so the base is taken from
- *                   the worse of the two, the 2.9 s lag of the same process, and 0.534 s is only the floor the release must exceed.
- *   FW_STALL_MARGIN 2: a stall not yet seen is likelier than one seen once, and the release is the costlier error (a motion cut by a hub that was about to return);
- *                   against it, the plate stands still for 5.8 s at most before it is let go.
- * (FW_USB_QUIET is the old fault threshold: the host's own stall budgets, linkio.py FW_SILENCE_S, stay judged against it.) */
+/* Host silence (#945: the hub is a Python process on a shared laptop, and stalls of 300 ms and more happen). A silent host is a hold, never a fault and never a release
+ * (#953, the user 2026-12-14: a failure keeps the drives enabled and holding until it is fixed, so nothing lets go in an awkward pose):
+ *   > FW_USB_QUIET    `host_quiet` (HEALTH): the machine stays ON and every drive holds where it measures now (fw_run.c host_silence: not at the last target, which may be the
+ *                     cause), with the F5 stream and the drive heartbeat going on. It has no end of its own: the first TARGET back ends it (fw_admit.c host_back: the frames across
+ *                     the gap are forgotten and the slew limiter walks the machine to the host's pose, the event counted); the host's Release or Stop are the others.
+ * (FW_USB_QUIET is the old fault threshold, 250 ms: the host's own stall budgets, linkio.py FW_SILENCE_S, stay judged against it.) */
 #define FW_USB_QUIET 0.25
-#define FW_STALL_WORST 2.9
-#define FW_STALL_MARGIN 2.0
-#define FW_USB_RELEASE (FW_STALL_WORST * FW_STALL_MARGIN)
 
 #define FW_REST 0.02
 #define FW_SETTLE 0.05

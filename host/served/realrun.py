@@ -292,7 +292,7 @@ class RealRunner:
 
     def _halting(self, st) -> bool:
         """A trip's stop on its way: nothing is sent while the G474 itself still says `on` (it plays out FW_HOLD and holds; a stop it did not
-        hear: past 250 ms it reports host_quiet and holds, and lets go at FW_USB_RELEASE)."""
+        hear: past 250 ms it reports host_quiet and holds at the measured pose, never letting go by itself)."""
         if not self._halt:
             return False
         if self._said(st) == "on":
@@ -376,7 +376,7 @@ class RealRunner:
         stop_failed = None
         try:
             self.machine.power("stop")
-        except (ValueError, LinkError) as err:  # (refused: nothing was running; no answer: nothing is sent, so the G474's 250 ms faults it)
+        except (ValueError, LinkError) as err:  # (refused: nothing was running; no answer: the G474's 250 ms silence hold keeps the drives where they stand)
             stop_failed = f"{type(err).__name__}: {err}"
         if self.log is not None:
             self.log.add("guard_trip", why=self.tripped, n=self.trips, stop_failed=stop_failed)

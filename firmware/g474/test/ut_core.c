@@ -35,7 +35,7 @@ static void a_silent_bus_faults_the_machine_in_the_words_the_python_uses(void) {
     uw_run(&w, 1.0);
     CHECK(w.f.state == FW_FAULT && w.f.has_fault);
     CHECK(strstr(w.f.fault, "legs [0, 1, 2, 3, 4, 5]: no reply 3\xc3\x97 150 ms (\xc2\xa7" "6)") != NULL); /* one cause names all six, each on its own schedule (#679) */
-    CHECK(!fw_power(&w.f, w.now, FW_POWER_ENABLE) && strcmp(w.f.err, "enable: not while fault") == 0);
+    CHECK(!fw_power(&w.f, w.now, FW_POWER_ENABLE) && strstr(w.f.err, "have no origin (the boot failed)") != NULL); /* a fault is resumed by Enable (#953), but not one with no origins */
     CHECK(!fw_power(&w.f, w.now, FW_POWER_RELEASE) && strstr(w.f.err, "the boot failed") != NULL); /* no origins: power-cycle */
 }
 

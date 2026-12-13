@@ -1,5 +1,5 @@
 """The largest gap between two TARGETs written while the drives were on, over the last WINDOW_S: the one figure the control loop's latency is
-judged by (the G474 reports host_quiet when FW_USB_QUIET = 0.25 s passes without one, and releases at FW_USB_RELEASE). /api/deploy serves it, and jobdesk starts other work on this Mac
+judged by (the G474 reports host_quiet when FW_USB_QUIET = 0.25 s passes without one, and holds at the measured pose until one comes). /api/deploy serves it, and jobdesk starts other work on this Mac
 only while it is well inside that bound. LinkCore calls it under its stats lock."""
 
 from __future__ import annotations

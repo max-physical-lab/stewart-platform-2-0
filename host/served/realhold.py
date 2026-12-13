@@ -92,8 +92,7 @@ def broken(s, trip: str | None, cut: bool) -> str | None:
     if not cut:
         return None
     st = s.machine.status()
-    why = s.machine.host_silence()
-    return f"because the machine left `on`: {st.fault or (why.why if why and why.why else st.state)}"
+    return f"because the machine left `on`: {st.fault or st.state}"
 
 
 def watch(live) -> None:

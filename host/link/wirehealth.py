@@ -16,7 +16,7 @@ _HEALTH_RESET = struct.Struct("<BI")  # HEALTH tail: reset, up_ms
 _HEALTH_TURNS = struct.Struct("<6hI")  # HEALTH tail: turns, turns_crc
 _HEALTH_AUX = struct.Struct("<7I")  # HEALTH tail: the ESP32-C3 link on USART3 (fw_aux.h): bytes, good, bad, uart_err, gaps, last_seq, age_ms
 _HEALTH_DOWN = struct.Struct("<4I")  # HEALTH tail: the downlink frames dropped by cause (fw_wire.c): bad COBS, bad CRC, overrun, other
-_HEALTH_QUIET = struct.Struct("<2IBH")  # HEALTH tail (last): host silences begun, ended by the release, quiet now, the longest come back from (ms) (#945)
+_HEALTH_QUIET = struct.Struct("<IBH")  # HEALTH tail (last): host silences begun, quiet now 0/1, the longest come back from (ms) (#945, #953)
 
 
 def encode_body(msg: HealthMsg) -> bytes:

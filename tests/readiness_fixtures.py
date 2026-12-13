@@ -25,7 +25,6 @@ def readiness_session(power: str = "on", lost: str | None = None, camera: dict |
         ball="golf",
         _twin=(object(),) if built else None,
         status=lambda: SimpleNamespace(state=power),
-        machine=SimpleNamespace(host_silence=lambda: None),
     )
 
 

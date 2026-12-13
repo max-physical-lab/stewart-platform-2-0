@@ -1,6 +1,6 @@
 """The real link's supervision: connect (the handshake), the silence watchdog, the loss, the reconnect.
 
-(docs/hardware/controller-g474.md §5-6: a silent PC is held by the G474 after 250 ms (host_quiet) and released at FW_USB_RELEASE; here is the PC's half.)
+(docs/hardware/controller-g474.md §5-6: a silent PC is held by the G474 at its measured pose after 250 ms (host_quiet), for as long as it lasts; here is the PC's half.)
 
 The Supervisor holds the LinkCore (host/link/linkcore.py) and changes the link's state only through the LinkCore's methods.
 

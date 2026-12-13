@@ -15,7 +15,7 @@
 #define HE_UP 148
 #define HE_AUX 168
 #define HE_AMB 210 /* the ambiguity tail (wire rev 3, after the motor's): the mask u8, then six Δ int16 in tenths (fw_app.c copies them from the legs) */
-#define HE_LEN 250 /* with the fan's tail (level, pm, duty u16, kick u8), the motor supply's (on u8, ms u32, dwell_ms u16), the ambiguity's (mask, six int16), the downlink drops (4 u32, #519) and the host silences' (u32, u32, u8, u16: #945) */
+#define HE_LEN 246 /* with the fan's tail (level, pm, duty u16, kick u8), the motor supply's (on u8, ms u32, dwell_ms u16), the ambiguity's (mask, six int16), the downlink drops (4 u32, #519) and the host silences' (u32, u8, u16: #945) */
 
 static void health_goes_out_every_80_status_ticks_and_is_not_droppable(void) {
     uint8_t b[FW_WIRE_OUT];
@@ -92,7 +92,7 @@ static void a_frame_with_a_bad_crc_is_dropped_and_the_stream_goes_on(void) {
         size_t n;
         if (ua_up(i, b, &n) && b[0] == WT_HEALTH) {
             found = true;
-            CHECK(ua_rd32(b + n - 27) == 0 && ua_rd32(b + n - 23) == 1 && ua_rd32(b + n - 19) == 0 && ua_rd32(b + n - 15) == 0);
+            CHECK(ua_rd32(b + n - 23) == 0 && ua_rd32(b + n - 19) == 1 && ua_rd32(b + n - 15) == 0 && ua_rd32(b + n - 11) == 0);
         }
     }
     CHECK(found);

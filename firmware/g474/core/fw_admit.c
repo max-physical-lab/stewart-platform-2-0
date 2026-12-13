@@ -34,7 +34,7 @@ static bool valid(fw_t *f, const double *q) { /* false: faulted */
         } else {
             continue;
         }
-        fw_fail(f, m, false, true);
+        fw_fail(f, m, false);
         return false;
     }
     return true;
@@ -77,7 +77,7 @@ bool fw_usb(fw_t *f, double now, const double *q, double tag, bool tagged) {
         char m[96], l[24];
         fw_legs_str(l, sizeof l, ((1u << FW_N) - 1) & ~f->qok_mask);
         snprintf(m, sizeof m, "TARGET: legs %s have no crank angle (qok)", l);
-        fw_fail(f, m, false, true);
+        fw_fail(f, m, false);
         rejected(f, &f->usb_rejected, "refused: a leg has no crank angle");
         return false;
     }

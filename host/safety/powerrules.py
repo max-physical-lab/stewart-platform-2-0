@@ -20,7 +20,7 @@ from host.base.rigdata import PLATFORM
 REST = const("REST")  # rad/s of crank: at rest, for a release (the firmware's, fw_cfg.h)
 
 STATES: dict[str, tuple[str, ...]] = {
-    "enable": ("off", "stopped"),
+    "enable": ("off", "stopped", "fault"),  # from a fault it resumes where the plate stands, the drives never released (#953)
     "release": ("on", "stopped", "fault"),
     "clear": ("fault", "off"),
     "reboot": ("off", "fault"),
@@ -73,6 +73,7 @@ WORDS = {  # code -> the static text the pages show for a refusal drawn from the
     "turn_doubt": "a leg's whole turn (22.5° of crank) is in doubt (no reference, or it moved while off): confirm the landing, or let the IMU choose",
     "cal_pending": "a calibration write's outcome is unknown: restart the server (its open reconciles the journal)",
     "no_motor_power": "no encoder read from the drives (the motor supply is off, or they do not answer): the host asks them again by itself",
+    "drives_off": "legs are disabled: Release, then Enable",
     "qok_bad": "legs have no valid position (STATUS.qok)",
     "moving": "the platform is moving (stop, let it come to rest)",
     "not_clearable": "no drive is tripped",
@@ -109,6 +110,8 @@ def _enable_no(v: View, platform: bool) -> Verdict | None:
         return _no(code, f"enable: {v.held}", HELD_HINTS[code])
     if tripped := [i for i, d in enumerate(v.drives) if d == "tripped"]:
         return _no("tripped", f"enable: legs {tripped} are tripped (0x3E): Clear first")
+    if v.state == "fault" and (off := [i for i, d in enumerate(v.drives) if d != "on"]):  # (a fault resumes drives that are still enabled, #953)
+        return _no("drives_off", f"enable: legs {off} are disabled (a fault dropped them): Release, then Enable")
     if (
         len(v.unread) == N
     ):  # (before the position: no drive gives a read, the motor supply: the host reboots them by itself, nothing for a person to do; fewer legs
@@ -135,6 +138,13 @@ def _unreachable_no(action: str, v: View) -> Verdict | None:
     return None
 
 
+def _moving(action: str, v: View) -> bool:
+    """The platform moves too fast for the firmware to take Enable or Release (fw_power.c at_rest); a release out of a fault is taken at any speed."""
+    if action not in ("enable", "release") or (action == "release" and v.state == "fault"):
+        return False
+    return v.crank_speed is not None and v.crank_speed > REST
+
+
 def verdict(action: str, v: View, c: Ctx) -> Verdict:
     platform = c.rig == PLATFORM
     if action not in ACTIONS:
@@ -145,7 +155,7 @@ def verdict(action: str, v: View, c: Ctx) -> Verdict:
         return no
     if v.state not in STATES[action]:
         return _no("state_not_allowed", f"{action}: not while {v.state}")
-    if action in ("enable", "release") and v.state != "fault" and v.crank_speed is not None and v.crank_speed > REST:
+    if _moving(action, v):
         # the firmware's own refusal (fw_power.c at_rest), drawn before it is pressed: the page
         # showed Release after a Stop while the platform still settled, and the firmware refused it (11-30)
         return _no("moving", f"{action}: the platform is moving (stop, let it come to rest)")
@@ -160,7 +170,8 @@ def verdict(action: str, v: View, c: Ctx) -> Verdict:
 
 def next_steps(v: View, c: Ctx) -> list[str]:
     """The power verbs that take this instant, in the order that leads back to `on` (#626): clear (stall trips), reboot (each leg with no angle),
-    release (a fault, or stopped with Enable refused), then enable. An Enable that only the release in front of it opens is listed too, marked
+    enable, then release (a fault holds the drives on, #953: Enable resumes from the held pose with no release; Release stays, listed after it as the
+    explicit option; stopped lists release only when Enable is refused). An Enable that only the release in front of it opens is listed too, marked
     `once off`. With the motor supply switched off and no drive on, the one step is `power motor on`: the host's own retry cannot bring the drives
     back. (Switch off with a drive on: a G474 that rebooted says `off` while something else still feeds the held drives, and it refuses the switch
     until they are released.) A state that is `on` or that has nothing to do (no drive reads with the supply on: the host asks them again by itself)
@@ -178,12 +189,17 @@ def next_steps(v: View, c: Ctx) -> list[str]:
         steps.append("power clear")
     if can["reboot"]["ok"]:
         steps.extend(f"power reboot {leg}" for leg in reboot_legs(v))
-    # (a release ends a fault, and it is the one way on from stopped when Enable is refused: a leg with no angle is rebooted only from off or fault)
-    if can["release"]["ok"] and (v.state == "fault" or (v.state == "stopped" and not can["enable"]["ok"])):
-        steps.append("power release")
+    # (a fault is resumed by Enable with the drives kept on, #953; a release ends it, the explicit option after it, and the one way on from stopped when
+    # Enable is refused: a leg with no angle is rebooted only from off or fault)
     if can["enable"]["ok"]:
         steps.append("power enable")
-    elif v.state == "fault" and verdict("enable", replace(at_rest, state="off", drives=("off",) * len(v.drives)), Ctx(c.kind, c.rig)).ok:
+    if can["release"]["ok"] and (v.state == "fault" or (v.state == "stopped" and not can["enable"]["ok"])):
+        steps.append("power release")
+    if (
+        not can["enable"]["ok"]
+        and v.state == "fault"
+        and verdict("enable", replace(at_rest, state="off", drives=("off",) * len(v.drives)), Ctx(c.kind, c.rig)).ok
+    ):
         steps.append("power enable (once off)")
     return [_when(x, v, c) for x in steps]
 

@@ -139,10 +139,9 @@ typedef struct fw {
     double abs_zero[FW_N], land[FW_N];
     double usb_t, f5_t, tim_next;
     double last_tag, last_arr;         /* the last admitted TARGET's host tag and arrival (NaN: none since Enable) */
-    bool host_quiet;                   /* ON with no TARGET for FW_USB_QUIET: the targets are held, not faulted (fw_cfg.h, fw_run.c host_silence) */
-    uint32_t quiet_n, quiet_released;  /* host silences begun; ended by the release (FW_USB_RELEASE) */
-    uint16_t quiet_max_ms;             /* the longest host silence seen, ended by the host's return or by the release (ms, saturated) */
-    bool silence_released;             /* the machine is off because the host's silence released it, until the next Enable (HEALTH says so: the host's `why`) */
+    bool host_quiet;                   /* ON with no TARGET for FW_USB_QUIET: held at the measured pose, no fault, no end but the host's return (fw_cfg.h, fw_run.c host_silence) */
+    uint32_t quiet_n;                  /* host silences begun */
+    uint16_t quiet_max_ms;             /* the longest host silence seen, ended by the host's return (ms, saturated) */
     uint32_t usb_late, usb_slewed, usb_rejected; /* TARGETs dropped as out of order; cut to the slew limit; refused (a fault: not a pose, outside the envelope, a leg with no angle) */
     int64_t tim_k;
     int every, slot0[FW_N], read_gaps, pattern, f5n;
@@ -194,7 +193,7 @@ void fw_supply(fw_t *f, double now, bool on);     /* the port: the motor supply'
 int64_t fw_tim_residue(int64_t k, int every); /* k % every for the F5 timer's tick (fw_slots.c): the same value, by a 32-bit divide while k fits */
 double fw_next_wake(const fw_t *f);
 void fw_quiet_note(fw_t *f, double ms);           /* a host silence of `ms` ended (fw_run.c): the longest kept */
-double fw_silence_due(const fw_t *f);              /* when the host silence next changes what the core does (quiet, then release): INFINITY while not ON */
+double fw_silence_due(const fw_t *f);              /* when the host silence next changes what the core does (quiet): INFINITY while not ON or already quiet */
 void fw_status(const fw_t *f, double now, fw_status_t *s);
 void fw_bus_off(fw_t *f, double now, int bus);    /* the port: FDCAN bus-off, recovery started (fw_buserr.c) */
 void fw_tx_cancelled(fw_t *f, double now, int bus); /* the port: a stuck TX frame cancelled after 20 ms */
@@ -252,7 +251,7 @@ void fw_got_en(fw_t *f, int leg, bool enabled);
 void fw_zero_here(fw_t *f, int leg);
 void fw_at(fw_t *f, double t, int kind, unsigned mask, double until);
 void fw_due_run(fw_t *f, const fw_due *d);
-void fw_fail(fw_t *f, const char *why, bool trip, bool hold_target);
+void fw_fail(fw_t *f, const char *why, bool trip); /* into fault: every drive held at its measured pose (a leg whose read is old keeps its command), never released */
 void fw_say(fw_t *f, const char *why);
 void fw_boot_finished(fw_t *f);
 void fw_send_ctl(fw_t *f, int leg, int code, bool on); /* F3 on/off or a one-byte command (0x92 0xF7 0x3D): queued if its bus cannot take it now, never dropped (fw_ctl.c) */

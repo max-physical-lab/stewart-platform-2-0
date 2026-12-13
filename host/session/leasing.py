@@ -36,6 +36,7 @@ _LAST_WHO: weakref.WeakKeyDictionary = (
 )  # Lease -> the `who` of its latest claim: it outlives its page (a flow of one connection per step)
 _USED: weakref.WeakKeyDictionary = weakref.WeakKeyDictionary()  # Lease -> (hold id, when its holder last sent a command)
 _HELD: weakref.WeakKeyDictionary = weakref.WeakKeyDictionary()  # Lease -> the hold id the watchdog last saw live
+_LETGO: weakref.WeakKeyDictionary = weakref.WeakKeyDictionary()  # Lease -> the hold id its holder let go on purpose (`hold.release`)
 CLAIM_HOLD_S = 120.0  # s after the last taken command during which the deploy gate holds a real restart (hw-console#14): a multi-step flow has gaps
 
 
@@ -148,6 +149,7 @@ def admit_hold(live, msg: dict, page) -> str | None:
         path, data = holding.record_path(), None
         if action == "release":
             holding.release(path, hid)
+            _LETGO[lease] = hid  # (a deliberate let-go: the drives may follow it; a hold that merely ran out may not, #953)
         elif action == "renew":
             used = _USED.get(lease)
             data = holding.renew(path, hid, ttl_s=ttl, used=used[1] if used and used[0] == hid else None)
@@ -162,7 +164,8 @@ def admit_hold(live, msg: dict, page) -> str | None:
 
 
 def watch_hold(live) -> None:
-    """One pass of the watchdog: a hold that ended (let go, or run out with its holder gone or silent) leaves no drives on behind it."""
+    """One pass of the watchdog: a hold its holder let go on purpose releases the drives with it; one that ran out (the holder gone or silent) is a fault, not a
+    release (#953): the drives stay enabled where they stand, the running motion ends, and they are let go only when someone says so."""
     lease = live.lease
     if lease is None:
         return
@@ -178,6 +181,9 @@ def watch_hold(live) -> None:
             return
         from host.session import powerverb  # lazy: the power handler's imports lead back here
 
+        if _LETGO.pop(lease, None) != before:
+            live.hold("the hold on the bench ran out with its holder gone or silent: the drives stay enabled where they stand until someone releases them")
+            return
         live.hold("the hold on the bench ended: releasing the drives")
         powerverb.power(live, {"type": "power", "action": "release"})
     except Exception as e:  # noqa: BLE001 told, and the watchdog goes on: the drives stay held in place, which is safe

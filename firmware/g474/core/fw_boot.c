@@ -195,7 +195,7 @@ void fw_boot_retry(fw_t *f, int i) {
             char s[96];
             snprintf(s, sizeof s, "leg %d: 0x9D write unanswered %d\xc3\x97 (\xc2\xa7" "6)", i, FW_REWRITES);
             f->reboot_mask &= ~(1u << i); /* this leg's boot ends here; another leg's goes on */
-            fw_fail(f, s, false, false);
+            fw_fail(f, s, false);
             return;
         }
     }
@@ -270,7 +270,7 @@ static void adopted_at(fw_t *f, int i, int64_t counts, double t) { /* its 0x31: 
     if (again) {
         char m[96];
         snprintf(m, sizeof m, "leg %d: enabled at reboot (0x3A = 1), held where it stands, crank angle unknown", i);
-        fw_fail(f, m, false, true);
+        fw_fail(f, m, false);
     }
 }
 
@@ -294,7 +294,7 @@ void fw_boot_done(fw_t *f, int i, int kind, const fw_reply *r, double tr) {
             char m[96];
             snprintf(m, sizeof m, "leg %d: setting 0x%02X refused (status %d)", i, kind == RQ_STALL_WR ? 0x9D : 0x98, (int)r->val);
             f->reboot_mask &= ~(1u << i);
-            fw_fail(f, m, false, false);
+            fw_fail(f, m, false);
         }
     } else if (kind == RQ_ORIGIN && l->diag == 1) { /* (a follow fault's diagnosis, not an origin: nothing is zeroed) the drive's own angle as a crank angle */
         double N = f->cfg.ratio, sg = f->cfg.sign[i];
@@ -345,7 +345,7 @@ void fw_boot_done(fw_t *f, int i, int kind, const fw_reply *r, double tr) {
             char m[96];
             snprintf(m, sizeof m, "leg %d: setting 0x%02X refused (status %d)", i, CFG[s].code, (int)r->val);
             f->reboot_mask &= ~(1u << i);
-            fw_fail(f, m, false, false);
+            fw_fail(f, m, false);
         }
     }
 }

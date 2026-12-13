@@ -36,7 +36,7 @@
   "stmts": 0
  },
  "host/cal/geomfit.py::fit": {
-  "cc": 23,
+  "cc": 22,
   "stmts": 0
  },
  "host/cal/geomsolve.py::solve": {
@@ -99,17 +99,13 @@
   "cc": 21,
   "stmts": 0
  },
- "host/safety/powerrules.py::verdict": {
-  "cc": 16,
-  "stmts": 0
- },
  "host/safety/wayout.py::Exit.feed": {
   "cc": 21,
   "stmts": 0
  },
  "host/served/realsession.py::Session.open": {
-  "cc": 20,
-  "stmts": 60
+  "cc": 19,
+  "stmts": 59
  },
  "host/session/modegate.py::missing": {
   "cc": 27,

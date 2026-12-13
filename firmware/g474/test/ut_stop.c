@@ -139,7 +139,7 @@ static void an_enable_waiting_for_its_bus_does_not_enable_after_a_fault(void) {
     fw_bus_off(&w.f, w.now, 0);
     CHECK(fw_power(&w.f, w.now, FW_POWER_ENABLE)); /* legs 0, 1 and 2: F3 1 waits for the bus (the 0x92 follows the settle) */
     CHECK(fw_ctl_pending(&w.f, 0xF3) == 7 && fw_ctl_pending(&w.f, 0x92) == 0);
-    fw_fail(&w.f, "something else failed", false, false);
+    fw_fail(&w.f, "something else failed", false);
     CHECK(fw_ctl_pending(&w.f, 0xF3) == 0 && fw_ctl_pending(&w.f, 0x92) == 0); /* the enables are dropped, and no zero follows */
     ud_run(&w, &b, w.now + 0.2);
     CHECK(enables(0) == 0 && enables(1) == 0 && enables(2) == 0 && enables(3) == 1); /* the other bus's drives were enabled in the same call */

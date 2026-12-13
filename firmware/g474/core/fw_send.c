@@ -142,7 +142,7 @@ void fw_f5(fw_t *f, int leg, double x) {
         if (!(fabs(counts) <= 8388607.0)) {
             char m[96];
             snprintf(m, sizeof m, "leg %d: F5 target %.4g rad is outside the drive's range, not sent", leg, x);
-            fw_fail(f, m, false, true);
+            fw_fail(f, m, false);
             return;
         }
     }
@@ -167,7 +167,10 @@ void fw_f5_all(fw_t *f) {
 void fw_set_target_all(fw_t *f) { /* `self.target = N (q - c)`: the setter, the playout restarts */
     unsigned stale = fw_stale_legs(f); /* a leg that stopped answering keeps the command it has: its last read is not where it is now */
     for (int i = 0; i < FW_N; i++)
-        if (!(stale >> i & 1)) f->leg[i].target = motor(f, i, f->leg[i].q);
+        if (!(stale >> i & 1)) {
+            f->leg[i].target = motor(f, i, f->leg[i].q);
+            f->leg[i].fz_t = f->leg[i].fz_c = NAN; /* (the step to where it stands is no travel the drive failed to follow: its follow window starts over, #953) */
+        }
     fw_play_reset(&f->play);
 }
 

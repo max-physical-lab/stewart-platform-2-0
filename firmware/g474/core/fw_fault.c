@@ -26,7 +26,7 @@ void fw_boot_finished(fw_t *f) {
 }
 
 /* into fault (`trip`: a stall trip, which clear can undo); during a fault or clearing the cause is added */
-void fw_fail(fw_t *f, const char *why, bool trip, bool hold_target) {
+void fw_fail(fw_t *f, const char *why, bool trip) {
     /* (a leg's boot re-running by itself, reboot_mask, is not ended here: it is reads and settings of one disabled drive, and it ends with its own
      * origin or its own failure, which clears its bit where it happens. Until 12-11 any fault ended every one, so one leg found enabled, or one
      * ambiguous turn, left the legs rebooting beside it without an angle) */
@@ -44,14 +44,14 @@ void fw_fail(fw_t *f, const char *why, bool trip, bool hold_target) {
     fw_say(f, why);
     f->trip_only = trip;
     f->braked = braked;
-    if (!hold_target) fw_set_target_all(f); /* the others hold where they are; a silent host: the last targets */
+    fw_set_target_all(f); /* held where each drive stands (a command that caused the fault is no hold point); a leg that stopped answering keeps the command it has */
     if (!braked) fw_f5_all(f); /* braking (F7): let it finish, an F5 here would end the deceleration */
 }
 
 void fw_at(fw_t *f, double t, int kind, unsigned mask, double until) {
     if (f->ndue == FW_DUE_MAX) { /* never: at most a few steps are pending; a step that is dropped silently is an Enable or Release that never finishes */
         f->reboot_mask = 0; /* (an internal error: nothing goes on by itself) */
-        fw_fail(f, "internal: the timed-step table is full", false, true);
+        fw_fail(f, "internal: the timed-step table is full", false);
         return;
     }
     f->due[f->ndue++] = (fw_due){t, ++f->dk, kind, mask, until};

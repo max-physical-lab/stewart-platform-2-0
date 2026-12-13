@@ -70,7 +70,7 @@ def block(h, st, held: str | None = None, doubted: tuple[int, ...] = (), motor: 
     """The frame's host keys of the machine as its host knows it (`st`: the machine's status now; `held`: why Enable is held, the
     machine's hold_enable, its words for the page: which legs and how far: host/safety/lastpose.py; `doubted`: the legs that hold names in
     doubt, as data, so the page need not read them from its words (#392); `motor`: the motor supply switch, 'on'/'off', None: none to tell;
-    `silence`: the machine's host silence (host/machine/silence.py), None: none to tell: `quiet` while one is live, `why` while the machine is off by its release)."""
+    `silence`: the machine's host silence (host/machine/silence.py), None: none to tell: `quiet` and `why` while one is live)."""
     enc = h.enc
     return {
         "power": {

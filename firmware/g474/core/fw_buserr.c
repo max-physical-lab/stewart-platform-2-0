@@ -31,7 +31,7 @@ void fw_bus_off(fw_t *f, double now, int bus) {
         char m[96];
         snprintf(m, sizeof m, "bus %d: bus-off %d\xc3\x97 in %.0f s (a 42D that went bus-off needs a power cycle)", bus + 1,
                  BUS_OFF_MAX, BUS_OFF_WINDOW);
-        fw_fail(f, m, false, false);
+        fw_fail(f, m, false);
     }
 }
 
@@ -48,7 +48,7 @@ void fw_tx_lost(fw_t *f, double now, int bus, const fw_frame *fr) {
     } else if (fr->d[0] == 0x92) {
         char m[96];
         snprintf(m, sizeof m, "leg %d: 0x92 (zero) lost with bus %d: its origin is not the drive's", leg, bus + 1);
-        fw_fail(f, m, false, true);
+        fw_fail(f, m, false);
     }
 }
 

@@ -67,7 +67,7 @@ static void held_in_stopped_a_power_cut_forgets_the_angle_and_faults(void) {
 
 static void held_in_fault_a_power_cut_forgets_the_angle(void) {
     booted_and_enabled();
-    fw_fail(&w.f, "test: a fault with the drives held", false, true);
+    fw_fail(&w.f, "test: a fault with the drives held", false);
     run_for(0.2);
     CHECK(w.f.state == FW_FAULT && w.f.qok_mask == 63);
     power_cut(1);
@@ -97,12 +97,54 @@ static void an_enable_not_yet_seen_is_no_lost_enable(void) {
     b.d[0].skip_f3_on = 1000; /* the F3 1 does not take: its 0x3A stays 0 while ENABLING */
     CHECK(fw_power(&w.f, w.now, FW_POWER_ENABLE));
     run_for(0.05);
-    fw_fail(&w.f, "test: a fault during the enable", false, true);
+    fw_fail(&w.f, "test: a fault during the enable", false);
     run_for(0.2);
     CHECK(w.f.state == FW_FAULT && w.f.qok_mask == 63 && strstr(w.f.fault, "disabled (0x3A = 0)") == NULL);
 }
 
+/* #953 (user 2026-12-14: a problem that would fail the machine keeps it powered until it is fixed): every way into FAULT through the one owner (fw_fail) leaves every
+ * drive enabled, with its F5 target at the pose it was measured in (not at the last command), and sends no F3 0 and no F7 by itself. kind: 0 the owner called
+ * directly, 1 a non-finite TARGET, 2 a TARGET out of the envelope. */
+static void a_fault_keeps_every_drive_enabled_at_the_measured_pose(int kind) {
+    booted_and_enabled();
+    double q[FW_N] = {0};
+    for (int k = 0; k < 40; k++) { /* leg 3 is commanded away: the command runs ahead of the measured pose */
+        q[3] = 0.4;
+        w.f.usb_t = w.now;
+        fw_usb(&w.f, w.now, q, 10.0 + k * 1.25e-3, true);
+        ud_run(&w, &b, w.now + 1.25e-3);
+    }
+    int at = w.n;
+    if (kind == 0) {
+        fw_fail(&w.f, "test: any fault", false);
+    } else {
+        q[3] = kind == 1 ? NAN : 100.0;
+        fw_usb(&w.f, w.now, q, 11.0, true);
+    }
+    run_for(0.5);
+    CHECK(w.f.state == FW_FAULT);
+    for (int i = 0; i < FW_N; i++) {
+        CHECK(b.d[i].enabled); /* still enabled */
+        CHECK(w.f.leg[i].target == fw_motor(&w.f, i, w.f.leg[i].q)); /* held where it is measured */
+        for (int j = at; j < w.n; j++) CHECK(!(w.fr[j].id == i + 1 && (w.fr[j].d[0] == 0xF3 || w.fr[j].d[0] == 0xF7))); /* no F3 (release) and no F7 */
+    }
+    /* and the way on from the fault is an Enable that resumes where the plate stands: the drives never released, no F3 of either kind on the wire */
+    CHECK(fw_power(&w.f, w.now, FW_POWER_ENABLE));
+    CHECK(w.f.state == FW_ON && !w.f.has_fault);
+    run_for(0.3);
+    CHECK(w.f.state == FW_ON && !w.f.has_fault);
+    for (int i = 0; i < FW_N; i++) {
+        CHECK(b.d[i].enabled);
+        for (int j = at; j < w.n; j++) CHECK(!(w.fr[j].id == i + 1 && (w.fr[j].d[0] == 0xF3 || w.fr[j].d[0] == 0xF7)));
+    }
+}
+
+static void every_fault_keeps_the_drives_enabled_at_the_measured_pose(void) {
+    for (int kind = 0; kind < 3; kind++) a_fault_keeps_every_drive_enabled_at_the_measured_pose(kind);
+}
+
 void ut_held(void) {
+    every_fault_keeps_the_drives_enabled_at_the_measured_pose();
     held_in_stopped_a_power_cut_forgets_the_angle_and_faults();
     held_in_fault_a_power_cut_forgets_the_angle();
     on_a_power_cut_is_the_spec_words_and_forgets_the_angle();

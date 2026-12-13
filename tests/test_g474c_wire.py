@@ -313,7 +313,7 @@ def test_health_carries_each_buss_tec_and_rec_the_reset_cause_and_the_uptime():
         mpwr=wire.MpwrState(True, 1500, 0),
         ambiguous=(None, math.radians(-9.0), None, None, math.radians(8.0), None),
         down=(7, 8, 9, 10),
-        quiet=(3, 1, 1, 450),
+        quiet=(3, 1, 450),
     )
     # the cooling fan (fw_fan.h, 2026-12-07), the motor supply's tail after it, the ambiguity (wire rev 3) and the downlink drops (#519)
     assert wire.decode(wire.encode(f)[:-1]) == f

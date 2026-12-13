@@ -762,11 +762,11 @@
               ]
             },
             "quiet": {
-              "description": "the host is silent now: the G474 holds the last targets and nothing faulted (host_quiet; host/machine/silence.py); it lets go only past T_release.",
+              "description": "the host is silent now: the G474 holds every drive at the pose it stands in, nothing faulted and nothing released, until the host is back (host_quiet; host/machine/silence.py).",
               "type": "boolean"
             },
             "why": {
-              "description": "the machine is off because the host's silence released it, with the cause, the limit (T_release) and the next step (Enable), until the next Enable (host/machine/silence.py); null: it is not.",
+              "description": "while the host's silence lasts: what the machine is doing (holding at the measured pose, not released) and what ends it (the next TARGET) (host/machine/silence.py); null: no silence is live.",
               "type": [
                 "string",
                 "null"

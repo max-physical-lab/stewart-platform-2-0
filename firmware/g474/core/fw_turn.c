@@ -75,7 +75,7 @@ bool fw_restart_seen(fw_t *f, int i, double q, double t) {
     char m[144];
     fw_q_forget(f, 1u << i);
     snprintf(m, sizeof m, "leg %d: its drive restarted (a %.2f deg jump in %.0f ms: a supply cut): crank angle lost (qok 0)", i, d * (180.0 / M_PI), el * 1e3);
-    fw_fail(f, m, false, false);
+    fw_fail(f, m, false);
     return true;
 }
 
@@ -94,7 +94,7 @@ bool fw_turn_pick(fw_t *f, int i, double res, double *q) {
                      t < 0 ? '-' : '+', abs(t) / 10, abs(t) % 10, AMBIGUOUS * 100);
             l->amb = true;
             l->amb_tenths = (int16_t)t; /* the structured field (HEALTH tail): the same Δ the text prints, so the two never disagree */
-            fw_fail(f, m, false, false);
+            fw_fail(f, m, false);
             return false;
         }
         if ((int)kk != k && f->port.log) { /* the console, not the fault: the window was the wrong turn at this boot, and the leg is taken (#517) */

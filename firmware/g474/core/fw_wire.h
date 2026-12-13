@@ -81,8 +81,8 @@ typedef struct {
     uint8_t amb_mask;   /* the whole-turn ambiguity (wire rev 3, the tail after the motor's): bit i = leg i's last origin was refused as ambiguous */
     int16_t amb_tenths[FW_N]; /* with its bit: that refusal's Δ in tenths of a degree (the fault text's number); 0 where the bit is clear */
     uint32_t down_cobs, down_crc, down_overrun, down_other; /* the downlink frames the G474 dropped, by cause (fw_deframer: the tail after the ambiguity's, #519) */
-    uint32_t quiet_n, quiet_released;       /* host silences begun / ended by the release (fw_cfg.h FW_USB_QUIET, FW_USB_RELEASE; the tail after the downlink's, #945) */
-    uint8_t quiet_now;                      /* 1: the host is quiet now (host_quiet): the targets are held; 2: the machine is off, released by the host's silence, until the next Enable; 0: neither */
+    uint32_t quiet_n;                       /* host silences begun (fw_cfg.h FW_USB_QUIET; the tail after the downlink's, #945) */
+    uint8_t quiet_now;                      /* 1: the host is quiet now (host_quiet): held at the measured pose; 0: not */
     uint16_t quiet_max_ms;                  /* the longest silence the host came back from */
 } fw_health_t;
 

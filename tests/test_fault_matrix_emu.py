@@ -147,11 +147,17 @@ async def cell(name: str) -> dict:
         }
 
 
+# faults whose drives keep their enable (#953: a fault holds, never lets go) and whose way back is the Enable `next` names first, no release
+RESUMED = ("frozen_f5", "trip")
+
+
 @pytest.mark.parametrize("name", CELLS)
 def test_an_agent_that_follows_next_gets_the_machine_back(name):
     row = run(cell(name), timeout=600)
     print("MATRIX " + json.dumps(row, ensure_ascii=False))
     assert row["back"], f"{name}: not back by `next`: ran {row['ran']}, ends {row['end']}"
+    if name in RESUMED:
+        assert "power release" not in row["ran"], f"{name}: the way back went through a release: {row['ran']}"
     refused = [c for c in row["ran"] if " -> " in c]
     assert not refused, f"{name}: `next` named a command that was refused (#678, #680): {refused}"
     for s in (row["during"], row["after_removal"]):

@@ -83,7 +83,7 @@ Up (G474 -> PC), one STATUS every F5 timer tick (800 Hz) whether or not the PC t
                fan's (on, ms, dwell_ms; no seq); a firmware without the motor supply sends neither (mpwr: None). Wire rev 3: then host/link/wireamb.py.
 STATUS is a FIXED 800 Hz in every state (controller-g474.md §5; the CAN side has no rate tiers): the host reads
 50 ms (40 reports) of STATUS silence as a lost link.
-The PC's silence is the G474's to watch: no valid frame from the PC for 250 ms while `on` -> fault, the drives hold.
+The PC's silence is the G474's to watch: no valid frame from the PC for 250 ms while `on` -> host_quiet: the drives hold where they stand, for good (#953).
 Times are integer microseconds (int64: the G474's TIM2 extended in software, the host's monotonic clock);
 NONE_US stands for "none yet" (Status NaN). Angles are float32 (NaN: the drive is not read yet).
 """

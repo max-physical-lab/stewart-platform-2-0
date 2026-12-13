@@ -110,7 +110,7 @@ static void follow_fault(fw_t *f, int i, double t, double k) {
              (l->fz_rhi - l->fz_rlo) / k, (t - l->fz_t) * 1e3, (l->fz_hi - l->fz_lo) / k, (long)l->same);
     l->fz_t = l->fz_c = NAN;
     l->diag = 1;
-    fw_fail(f, s, false, true); /* (held at the commands: a read that froze is not where the leg is, so the stale read is no hold point) */
+    fw_fail(f, s, false); /* (held at the commands: a read that froze is not where the leg is, so the stale read is no hold point) */
 }
 
 static void follow_check(fw_t *f, int i, double r, double t) {
@@ -170,7 +170,7 @@ static void disabled(fw_t *f, int i) {
     if (f->state == FW_ON) snprintf(s, sizeof s, "leg %d: disabled (0x3A = 0) while on", i);
     else snprintf(s, sizeof s, "leg %d: disabled (0x3A = 0) while held (%s): its drive restarted, crank angle lost (qok 0)", i, f->state == FW_STOPPED ? "stopped" : "fault");
     fw_q_forget(f, 1u << i);
-    fw_fail(f, s, false, false);
+    fw_fail(f, s, false);
 }
 
 void fw_got_trip(fw_t *f, int i, bool tripped) {
@@ -183,7 +183,7 @@ void fw_got_trip(fw_t *f, int i, bool tripped) {
         if (f->state != FW_OFF && f->state != FW_BOOTING) { /* nothing runs: it shows, and Enable waits for a clear */
             char s[64];
             snprintf(s, sizeof s, "leg %d: stall trip (0x9D)", i);
-            fw_fail(f, s, true, false);
+            fw_fail(f, s, true);
         }
     } else if (!tripped && l->suspect) {
         l->suspect = false;

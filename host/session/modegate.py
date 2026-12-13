@@ -27,7 +27,6 @@ from host.safety.ladder import FIRST_SCALE, Ladder, scale_ok, signature, stage_o
 from host.machine.timing import BUILT, FILES, FIRMWARE
 from source.assetsfresh import delivery_check
 from host.link.wiremsg import Status
-from host.machine.silence import HostSilence
 from host.contract.modereg import MODES, RUNS, TILT_MODES
 from hw.ball import BENCH
 
@@ -125,14 +124,9 @@ class HostLike(Protocol):
     mode: object
 
 
-class MachineLike(Protocol):
-    def host_silence(self) -> HostSilence | None: ...
-
-
 class SessionLike(Protocol):
     """The live session the readiness reads (host/served/realsession.py): its machine status, host, runner, ball."""
 
-    machine: MachineLike
     host: HostLike
     runner: RunnerLike
     ball: str
@@ -146,7 +140,6 @@ class Snapshot:
     kind: str | None = None  # emu | real; None: unknown, every mode is refused
     rig: str = PLATFORM
     power: str = "off"
-    power_why: str | None = None  # why it is off when the host's silence released it (host/machine/silence.py): the cause and the next step
     lost: str | None = None  # the pose's reason it is unknown (host.lost), or None
     busy: bool = False  # a script is running
     steps: dict[str, str] = field(default_factory=dict)  # step -> todo | done | failed | stale
@@ -188,7 +181,7 @@ def missing(snap: Snapshot, mode: str) -> list[Missing]:
     if snap.unread is not None:  # a read failed: nothing about this mode can be judged, and no default (power off) is blamed
         return [_missing("unreadable", snap.unread)]
     if snap.power != "on":
-        out.append(_missing("power", _power_text(snap)))
+        out.append(_missing("power", f"the machine is {snap.power}: Enable it first"))
     if snap.lost:
         out.append(_missing("pose", snap.lost))
     if snap.busy:
@@ -267,16 +260,6 @@ def snapshot(live: LiveLike) -> Snapshot:
         return replace(snap, unread=f"{type(e).__name__}: {e}")
 
 
-def _silence_why(s: SessionLike) -> str | None:
-    """Why the machine is off when the host's silence released it (None: it is not)."""
-    silence = s.machine.host_silence()
-    return None if silence is None else silence.why
-
-
-def _power_text(snap: Snapshot) -> str:
-    return f"the machine is {snap.power}: {snap.power_why or 'Enable it first'}"
-
-
 def _session_snapshot(snap: Snapshot, s: SessionLike, kind: str) -> Snapshot:
     """The session's facts and the calibration's (read by _calibration); raises on a read that fails (snapshot says why)."""
     doc, steps = _calibration(kind)
@@ -286,7 +269,6 @@ def _session_snapshot(snap: Snapshot, s: SessionLike, kind: str) -> Snapshot:
     return replace(
         snap,
         power=s.status().state,
-        power_why=_silence_why(s),
         lost=_pose_lost(s.host),
         busy=_busy(s),
         steps=steps,
