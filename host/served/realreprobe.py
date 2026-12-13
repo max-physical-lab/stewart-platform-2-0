@@ -111,7 +111,7 @@ def _named_picks(s, st, silent: list[int]):
     named = [i for i in silent if i in delta]
     if not named:
         return named, []
-    s.turns.gone.update(range(len(st.q)))  # a shaft moved unpowered: a leg whole turns off reads inside the G474's window, unnamed (REAL 12-13, #751)
+    s.turns.gone |= set(range(len(st.q)))  # a shaft moved unpowered: a leg whole turns off reads inside the G474's window, unnamed (REAL 12-13, #751)
     return named, realturn.decide(s, s.turns, delta, named, s.clock.now())
 
 
