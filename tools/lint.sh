@@ -29,8 +29,9 @@
 #   allowances              tools/allowance_gate.py: the "may only shrink" files (complexity baseline, eslint suppressions, lizard
 #                           whitelist, the ratchets' ALLOWED) against BASE: no new key, no raised count (audit-5)
 #
-# Every step runs (in parallel, see `step` below), each is timed, the exit status is 1 if any failed. A new Python hit is fixed, not
-# baselined: only a hit the checker gets wrong goes in as `# pyright: ignore[rule]` / `# noqa: Bxxx`, with why.
+# Every step runs (in parallel, see `step` below; the type check after the others, alone: all together they peaked at 2.0–2.7 GB,
+# in turn at 1.6–2.0 GB, ~25 s longer, and a Mac with the apps open could not take 2.7 GB), each is timed, the exit status is
+# 1 if any failed. A new Python hit is fixed, not baselined: only a hit the checker gets wrong goes in as `# pyright: ignore[rule]` / `# noqa: Bxxx`, with why.
 set -u
 cd "$(dirname "$0")/.." || exit 2
 
@@ -116,7 +117,7 @@ step hub-imports $pt tests/test_hub_startup_heavy_imports.py
 step real-imports $pt tests/test_real_no_sim_imports.py
 
 # The Python types (one stage, tools/strict_gate.py: basedpyright's own check and the strict-typing ratchet in one run, #160 #920; the
-# scope is computed in it, so the scope's own run is inside the parallel part too). The check's scope: the changed files and their
+# scope is computed in it). The check's scope: the changed files and their
 # importers (tools/pyright_scope.py): a name removed from a module is an error in the files that import it (--no-renames: a moved
 # module's old path comes as deleted, so the files still importing it are checked). --all: the whole repo.
 # basedpyright's environment is the interpreter `uv run` uses: pyproject [tool.basedpyright] venvPath/venv name `.venv` beside it, and a lane copy of
@@ -139,6 +140,7 @@ stage_basedpyright() {
   types $pyfiles --scope $scoped || rc=1  # (it runs with nothing changed too: a listed path's closure may have changed under it)
   return $rc
 }
+wait  # basedpyright alone: the biggest step, ~1.4 GB warm and 2.2 cold (the header)
 step basedpyright stage_basedpyright
 
 wait
