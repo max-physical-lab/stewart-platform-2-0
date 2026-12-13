@@ -62,6 +62,8 @@ def test_from_real_reads_the_session_and_scales_the_certified_cap(monkeypatch):
     assert ctx.camera == "cam" and ctx.lag == 0.05 and ctx.planner == "planner"
     assert ctx.spec.tilt_max == pytest.approx(0.25 * 3.0)  # the rung's share of the certified cap
     assert ctx.next_tick() == 7.5 and ctx.ik == "ik"  # (the crank the law is held to)
+    tuned = modectx.from_real(live, 0.25, {"e": 1.5, "rest": 5.0}).spec  # (a trial's `ctl`, the tilt cap still the rung's)
+    assert (tuned.e, tuned.rest, tuned.tilt_max) == (1.5, 5.0, pytest.approx(0.25 * 3.0))
 
 
 def test_from_real_takes_the_measured_camera_noise_into_the_balance_filter(monkeypatch):

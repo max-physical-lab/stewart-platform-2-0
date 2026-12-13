@@ -17,6 +17,7 @@ import numpy as np
 
 from core import paths
 
+from control.balancer import trial_overrides
 from host.base.policyhooks import Policed, Targets
 from host.session import modegate
 from host.session.policy import CERTIFY_S
@@ -39,6 +40,7 @@ class Request:
     record: str | None
     base: str  # "home" (the only base offered yet)
     at: tuple[float, float] | None = None  # balance only: where the trial rests the ball (mm, plate), from its first tick (None: the centre)
+    ctl: str = ""  # balance only: this trial's settings of the law, 'k=v,…' (control/balancer.py trial_overrides); "": the deploy's
 
 
 @dataclass(frozen=True)
@@ -60,6 +62,16 @@ def at_of(at: object, mode: str) -> tuple[float, float] | None:
     return float(pair[0]), float(pair[1])
 
 
+def ctl_of(ctl: object, mode: str) -> str:
+    """A request's `ctl`: the law's settings for this trial, only on balance, each one a tunable field (ValueError: not)."""
+    if not isinstance(ctl, str):
+        raise ValueError(f"mode {mode}: ctl {ctl!r}: want 'k=v,…'")
+    if ctl and mode != "balance":
+        raise ValueError(f"mode {mode}: ctl is balance's: the settings of its law")
+    trial_overrides(ctl)
+    return ctl
+
+
 def parse(msg: dict) -> Request:
     """A mode request's fields, checked (what its stage allows is the gate's to say: host/session/modegate.py require)."""
     mode = msg.get("mode")
@@ -77,7 +89,7 @@ def parse(msg: dict) -> Request:
         raise ValueError(f"mode {mode}: base is balance's: {mode} is about the sheet's origin")
     if base != "home":
         raise ValueError(f"mode {mode}: base {base!r}: only 'home' is offered (the plan's bases are not on the real machine yet)")
-    return Request(mode, float(secs), float(scale), record, base, at_of(msg.get("at"), mode))
+    return Request(mode, float(secs), float(scale), record, base, at_of(msg.get("at"), mode), ctl_of(msg.get("ctl", ""), mode))
 
 
 def plan(snap: modegate.Snapshot, msg: dict) -> Plan:
@@ -120,7 +132,7 @@ def start(live, page, msg: dict) -> None:
         realrecord.ServedRecording(
             p.request.record,
             f"trial {p.request.mode}",
-            {"mode": p.request.mode, "stage": p.stage, "scale": p.scale, "machine": str(live.spec)},
+            {"mode": p.request.mode, "stage": p.stage, "scale": p.scale, "machine": str(live.spec), **({"ctl": p.request.ctl} if p.request.ctl else {})},
             video_s=min(p.request.secs + 30.0, 600.0),  # a trial is filmed: the trial and a margin (camd ends a video at 600 s at most)
         )
         if p.request.record is not None
@@ -131,7 +143,7 @@ def start(live, page, msg: dict) -> None:
         raise ValueError(f"camera: {s.runner.sensor_fault}: Balance is not run without its camera (open the session again)")
     s.require_on(settle=True)
     assert p.scale is not None  # (a ball mode has a stage, so a rung: plan)
-    ctx = modectx.from_real(live, p.scale)  # (refused: ValueError, nothing started)
+    ctx = modectx.from_real(live, p.scale, trial_overrides(p.request.ctl))  # (refused: ValueError, nothing started)
     hold = s.runner.sensor.hold() if s.runner.sensor is not None else None  # the camera opens now, while the way home is certified (#550: it is closed at rest)
     try:
         _start(live, page, p, rec, snap, ctx, hold)
@@ -183,7 +195,7 @@ def _start(live, page, p, rec, snap, ctx, hold) -> None:
             except Exception:  # the Balance is installed: it never drives without its trial (its watchdog only holds a started one)
                 live.hold()
                 raise
-        s.log.add("mode", mode=p.request.mode, stage=p.stage, scale=p.scale, level=ctx.level[3:5].tolist(), level_why=level_why)
+        s.log.add("mode", mode=p.request.mode, stage=p.stage, scale=p.scale, level=ctx.level[3:5].tolist(), level_why=level_why, ctl=p.request.ctl)
         if p.request.at is not None:  # (as realtarget.target logs it: bench/ballrun.py reads the returns from these)
             s.log.add("target", x=p.request.at[0], y=p.request.at[1])
     finally:
@@ -241,14 +253,14 @@ def finish_trial(live, tr, mt, ended: str, sig: str, kind: str, overrun: float) 
     """(reallive.hold's finish thread) A finished trial's evidence (realmodes.finish: the judge and the ladder's write) and its message: on the
     trial-finish thread (hold), never under the runner's lock."""
     try:
-        ev = finish(tr, mt, ended, sig, kind, store_path(kind), overrun)
+        ev = finish(tr, mt, ended, sig, kind, None if tr.ctl else store_path(kind), overrun)  # (another law than the deploy's: not kept)
     except Exception as e:  # noqa: BLE001 an evidence that is not saved (a full disk) is said to the page, never lost in silence (round 7)
         ev = None
         live._out({"type": "error", "message": f"trial {tr.record or tr.mode}: its evidence was not saved ({type(e).__name__}: {e})"})
     checks = [] if ev is None else ev.checks
     score = None if mt is None else mt.ball()["score"]
     out = {"type": "trial", "stage": tr.stage, "mode": tr.mode, "ended": ended, "ok": bool(ev and ev.ok), "run": tr.record, "checks": checks}
-    live._out({**out, "score": score})
+    live._out({**out, **({"ctl": tr.ctl} if tr.ctl else {}), "score": score})
 
 
 def refuse_second_tap(live, rec) -> None:
@@ -270,7 +282,7 @@ def install_trial(live, page, p, rec, sig: str, epoch: int | None = None) -> Non
         h = s.host
         seen = live.stops.epoch  # (the thaw is kept only if no Stop came since: thaw_if_no_stop)
         # every fallible step before the thaw: a start that fails leaves the freeze as it was (round 7 P2, round 9 M3); the thaw is the last
-        tr = Trial(req.mode, p.stage, p.scale, h.t, req.secs, req.record)
+        tr = Trial(req.mode, p.stage, p.scale, h.t, req.secs, req.record, req.ctl)
         plant = s.ready()[0]
         meter = Meter(tr, plant.home)
         if isinstance(h.mode, Balance):

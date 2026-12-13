@@ -33,6 +33,7 @@ class Trial:
     t0: float  # link s the trial started
     secs: float
     record: str | None = None
+    ctl: str = ""  # the law's settings this trial ran with, 'k=v,…' ("": the deploy's)
 
     def __post_init__(self) -> None:
         if not 0 < self.secs <= TRIAL_MAX_S:

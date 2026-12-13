@@ -84,6 +84,21 @@ def overrides(text: str) -> dict:
     return out
 
 
+TUNABLE = ("e", "v", "u", "omega", "slew", "level", "rest", "rest_v", "rest_lean")  # what a trial may set (tilt_max is the cap's, target `at`)
+
+
+def trial_overrides(text: str) -> dict:
+    """A trial's `ctl` ('k=v,…') as ControlSpec overrides. ValueError: not a tunable field, or not a positive number (rest and
+    rest_lean may be 0: off)."""
+    out = overrides(text)
+    for k, v in out.items():
+        if k not in TUNABLE:
+            raise ValueError(f"ctl {k!r}: one of {', '.join(TUNABLE)}")
+        if not (math.isfinite(v) and (v > 0 or (v == 0 and k in ("rest", "rest_lean")))):
+            raise ValueError(f"ctl {k}={v!r}: want a positive number")
+    return out
+
+
 def gains(spec: ControlSpec, omega: float) -> NDArray[np.float64]:
     """K (4,) of u = −b − K·[e, v, x1 + b, a + b] (the module docstring's plant at the shaper corner `omega`)."""
     A = np.array([[0, 1, 0, 0], [0, 0, 0, 1], [0, 0, -omega, 0], [0, 0, omega, -omega]], float)

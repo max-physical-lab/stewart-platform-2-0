@@ -140,14 +140,14 @@ _ROWS: tuple[Verb, ...] = (
         None,
         drives=True,
         power="on",
-        args=args(f"mode:{MODE_ENUM}@ secs?:num scale?:num record?:slug base?:str at?:xy"),
+        args=args(f"mode:{MODE_ENUM}@ secs?:num scale?:num record?:slug base?:str at?:xy ctl?:str"),
         client_opts=(
             ClientOpt("disturb", "num", "timed balance trial: every S s push the ball off with `target`, then bring it back"),
             ClientOpt("steps", "num", "timed balance trial: every S s send the ball to the next point and hold it there"),
         ),
         widget="bar.modes",
         value_defaults=(("mode", "balance", "secs", BALANCE_TRIAL_S),),
-        cli="mode NAME [--secs S] [--scale S] [--record NAME] [--base K] [--at X,Y] [--disturb S] [--steps S]",
+        cli="mode NAME [--secs S] [--scale S] [--record NAME] [--base K] [--at X,Y] [--ctl K=V,…] [--disturb S] [--steps S]",
         summary=(  # (lines: `mode --help` keeps them; the first is the listing's)
             "switch the mode: only `balance` and `idle` need this verb.\n"
             "`move`, `stream` and `script` start from their own verbs. `mode` keeps naming the last one: `status.busy` says whether anything moves.\n"
@@ -158,7 +158,8 @@ _ROWS: tuple[Verb, ...] = (
             "- the ball must be on the plate first (on the real machine by hand; `sim place xy=X,Y` is where it STARTS). It rests only on a level plate.\n"
             "- --at X,Y is the GOAL the ball is brought to from the first tick (not where it is now), within the target's reach; default 0,0.\n"
             f"- --secs under {BALANCE_MIN_S:g} runs but never passes. --record NAME is used up even by a failed trial.\n"
-            "- it ends in mode idle: the stream target is dropped and the plate stays where the law left it.\n"
+            "- when its time is up the plate goes level, then holds there (mode idle); the stream target is dropped.\n"
+            "- --ctl e=1.5,rest=5 sets this trial's balance law (control/balancer.py ControlSpec); its evidence is not kept.\n"
             "- checks: `value` is the trial meter's over the second half, `score` the ball's over the whole trial, so their hold times differ;\n"
             f"  `overrun` (late host ticks, <= {BALANCE_OVERRUN_PCT:g} %) fails a trial on a loaded computer.\n"
             "idle is taken at any power state."

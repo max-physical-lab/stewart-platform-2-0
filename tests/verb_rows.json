@@ -1080,7 +1080,7 @@
     "lease": "lease",
     "urgent": false,
     "widget": "bar.modes",
-    "cli": "mode NAME [--secs S] [--scale S] [--record NAME] [--base K] [--at X,Y] [--disturb S] [--steps S]",
+    "cli": "mode NAME [--secs S] [--scale S] [--record NAME] [--base K] [--at X,Y] [--ctl K=V,\u2026] [--disturb S] [--steps S]",
     "drives": true,
     "pausedOk": false,
     "stopNow": false,
@@ -1092,9 +1092,10 @@
       "scale?": "num",
       "record?": "slug",
       "base?": "str",
-      "at?": "xy"
+      "at?": "xy",
+      "ctl?": "str"
     },
-    "summary": "switch the mode: only `balance` and `idle` need this verb.\n`move`, `stream` and `script` start from their own verbs. `mode` keeps naming the last one: `status.busy` says whether anything moves.\n\nbalance is a ball trial. Example, the ball put down at -35,0 and brought to 20,10:\n  sim place xy=-35,0\n  mode balance --secs 14 --at 20,10 --record NAME\n- the ball must be on the plate first (on the real machine by hand; `sim place xy=X,Y` is where it STARTS). It rests only on a level plate.\n- --at X,Y is the GOAL the ball is brought to from the first tick (not where it is now), within the target's reach; default 0,0.\n- --secs under 10 runs but never passes. --record NAME is used up even by a failed trial.\n- it ends in mode idle: the stream target is dropped and the plate stays where the law left it.\n- checks: `value` is the trial meter's over the second half, `score` the ball's over the whole trial, so their hold times differ;\n  `overrun` (late host ticks, <= 0.75 %) fails a trial on a loaded computer.\nidle is taken at any power state.",
+    "summary": "switch the mode: only `balance` and `idle` need this verb.\n`move`, `stream` and `script` start from their own verbs. `mode` keeps naming the last one: `status.busy` says whether anything moves.\n\nbalance is a ball trial. Example, the ball put down at -35,0 and brought to 20,10:\n  sim place xy=-35,0\n  mode balance --secs 14 --at 20,10 --record NAME\n- the ball must be on the plate first (on the real machine by hand; `sim place xy=X,Y` is where it STARTS). It rests only on a level plate.\n- --at X,Y is the GOAL the ball is brought to from the first tick (not where it is now), within the target's reach; default 0,0.\n- --secs under 10 runs but never passes. --record NAME is used up even by a failed trial.\n- when its time is up the plate goes level, then holds there (mode idle); the stream target is dropped.\n- --ctl e=1.5,rest=5 sets this trial's balance law (control/balancer.py ControlSpec); its evidence is not kept.\n- checks: `value` is the trial meter's over the second half, `score` the ball's over the whole trial, so their hold times differ;\n  `overrun` (late host ticks, <= 0.75 %) fails a trial on a loaded computer.\nidle is taken at any power state.",
     "choices": {
       "mode": [
         "idle",

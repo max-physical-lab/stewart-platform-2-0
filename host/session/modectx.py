@@ -44,7 +44,7 @@ class ModeContext:
         return self.home + self.level
 
 
-def from_real(live, scale: float) -> ModeContext:
+def from_real(live, scale: float, ctl: dict | None = None) -> ModeContext:
     """The real machine's context (a served session or the emulator's; `live.session` is its Session): the ball, camera, lag and the
     filter's measurement noise are the calibration's where it has fitted them (host/rules/applied.py), the nominal model where not; the tilt cap is scale × the certified one
     (`tilt_cap`, the readiness gate's own reading). ValueError when the cap cannot be read: nothing is built. Starting the mode is
@@ -61,7 +61,7 @@ def from_real(live, scale: float) -> ModeContext:
 
     s = live.session
     plant, _ = s.ready()
-    spec = ControlSpec()
+    spec = replace(ControlSpec(), **(ctl or {}))  # (a trial's own settings: control/balancer.py trial_overrides)
     cap, why = tilt_cap(plant, spec)
     if why is not None:
         raise ValueError(f"tilt_cap: {why}")
