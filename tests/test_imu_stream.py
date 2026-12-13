@@ -17,6 +17,7 @@ from host.served import realrecord
 from host.tapes import imutape, tape
 from host.tapes.runlog import Health, RunLog
 from host.tapes.tapeout import SCRIPT_CHANNELS, write_run
+from tests.livestub import host_stub
 
 REPLY_S = 0.3  # the G474's REPLY for a line the link queued (the send waits this long)
 CFG, CFG_OK = "imu cfg 1 1 3", "ok imu accel=4g gyro=500dps dlpf=3"  # the ranges a recording sets (#490) and the ESP's answer
@@ -51,10 +52,6 @@ def _esp():
     link = SimpleNamespace(on_aux=heard, clock=clock, log=SimpleNamespace(add=lambda *a, **k: None))
     machine = SimpleNamespace(msg=None, link=link, has_firmware=False, health=lambda: [])
     return SimpleNamespace(clock=clock, wire=wire, heard=heard, link=link, machine=machine, p=p)
-
-
-def _host() -> SimpleNamespace:
-    return SimpleNamespace(tick=lambda t, st: np.zeros(6), frame=lambda f: None, setpoint=np.zeros(6), sync=SimpleNamespace(theta=0.0), t=0.0, trim=None)
 
 
 def _send(esp, sent: list, delay: float = REPLY_S, fail: Exception | None = None):
@@ -126,7 +123,7 @@ def test_a_recording_starts_the_stream_off_the_tick_and_its_tape_holds_the_sampl
     runner_lock = threading.Lock()
     t0 = time.monotonic()
     with runner_lock:  # (the record verbs attach under the tick's lock: host/served/realmodes.py, realsessionrec.py)
-        rec.attach(_host(), cast(Any, esp.machine))
+        rec.attach(host_stub(), cast(Any, esp.machine))
     assert time.monotonic() - t0 < REPLY_S / 2, "attach waited on the ESP's answer under the tick's lock"
     cast(Any, rec.imu).starter.join()  # (the start's answer, for the sample loop below: a test's wait, not the tick's)
     assert rec.meta["imu_stream"] == {"was": "off", "started": True, "cfg": CFG_OK, "answer": "ok imu rate=200"}
@@ -153,7 +150,7 @@ def test_a_stream_that_is_on_is_left_on(monkeypatch, tmp_path):
     _stream(esp, 9.0, 0.2)  # samples heard just now
     esp.clock.t = 9.2
     rec = realrecord.ServedRecording("imu-on", "imu", {"kind": "script", "machine": "real:/dev/x"})
-    rec.attach(_host(), cast(Any, esp.machine))
+    rec.attach(host_stub(), cast(Any, esp.machine))
     rec.detach()
     cast(Any, rec.imu).settle()
     assert rec.meta["imu_stream"] == {"was": "on", "started": False}
@@ -170,7 +167,7 @@ def test_a_stream_on_whose_ranges_were_never_heard_is_told_them_and_left_on(monk
     _stream(esp, 9.0, 0.2)
     esp.clock.t = 9.2
     rec = realrecord.ServedRecording("imu-unheard", "imu", {"kind": "script", "machine": "real:/dev/x"})
-    rec.attach(_host(), cast(Any, esp.machine))
+    rec.attach(host_stub(), cast(Any, esp.machine))
     cast(Any, rec.imu).starter.join()
     rec.detach()
     cast(Any, rec.imu).settle()
@@ -186,7 +183,7 @@ def test_a_refused_start_records_with_no_samples_and_says_why(monkeypatch, tmp_p
     esp, sent = _esp(), []
     monkeypatch.setattr(realesp, "send", _send(esp, sent, fail=realesp.Full("esp: transmit buffer is full")))
     rec = realrecord.ServedRecording("imu-refused", "imu", {"kind": "script", "machine": "real:/dev/x"})
-    rec.attach(_host(), cast(Any, esp.machine))
+    rec.attach(host_stub(), cast(Any, esp.machine))
     cast(Any, rec.imu).settle()
     rec.detach()
     cast(Any, rec.imu).settle()
@@ -201,7 +198,7 @@ def test_a_machine_with_no_esp_link_starts_nothing(monkeypatch, tmp_path):
     sent: list = []
     monkeypatch.setattr(realesp, "send", _send(_esp(), sent))
     rec = realrecord.ServedRecording("imu-none", "imu", {"kind": "script", "machine": "emu"})
-    rec.attach(_host(), cast(Any, SimpleNamespace(msg=None, link=None, has_firmware=False, health=lambda: [])))
+    rec.attach(host_stub(), cast(Any, SimpleNamespace(msg=None, link=None, has_firmware=False, health=lambda: [])))
     rec.detach()
     assert "imu_stream" not in rec.meta and sent == []
 
@@ -217,7 +214,7 @@ def test_a_recording_that_begins_inside_a_sentinel_read_starts_the_stream_after_
     gate.acquire()  # (the sentinel's read in progress)
     rec = realrecord.ServedRecording("imu-gate", "imu", {"kind": "script", "machine": "real:/dev/x"})
     t0 = time.monotonic()
-    rec.attach(_host(), cast(Any, esp.machine))
+    rec.attach(host_stub(), cast(Any, esp.machine))
     assert time.monotonic() - t0 < 0.2, "attach waited for the sentinel's gate on the tick"
     time.sleep(0.1)
     assert sent == [], "the start went in while the sentinel held the stream"

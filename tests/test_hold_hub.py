@@ -17,7 +17,7 @@ async def say(ws, **msg):
 
 
 @pytest.mark.usefixtures("patient_emulator")
-def test_only_the_holder_drives_and_the_end_of_a_hold_releases_the_drives(tmp_path, monkeypatch):
+def test_only_the_holder_drives_and_a_released_hold_releases_the_drives(tmp_path, monkeypatch):
     monkeypatch.setattr(holding, "record_path", lambda: tmp_path / holding.FILE)
 
     async def go():
@@ -57,7 +57,9 @@ def test_only_the_holder_drives_and_the_end_of_a_hold_releases_the_drives(tmp_pa
             await next_msg(a, "hold", action=None)
             await say(a, type="claim")
             await enable_on(a, live)
-            await until(lambda: live.session.status().state != "on", 60)  # nobody renews it: it runs out
+            await next_msg(a, "error", 60, has="ran out")  # nobody renews it: it runs out
+            assert holding.read(tmp_path / holding.FILE) is None
+            assert live.session.status().state == "on"  # not a release: the drives stay enabled where they stand (#953)
             await a.close()
             await b.close()
 

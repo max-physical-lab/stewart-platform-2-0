@@ -24,6 +24,7 @@ import numpy as np
 from bench import ballplots
 from core import paths
 from core.rig import rig_of
+from core.units import G_M
 from host.base import tracking
 from host.rules.applied import Applied
 from host.served.runbundle import tape_file
@@ -37,7 +38,7 @@ from kin.tilt import lean
 
 BALL_REST, FAR, HOLD = 20.0, 30.0, 0.3  # mm, mm, s (the ball's rest radius: REST is the crank's, rad/s, powerrules.py)
 KICK, KICK_OVER, KICK_SPAN = 1.5, 2.0, 6  # m/s2, times what the plate could give, frames a velocity is taken over
-ROLL = 5 / 7 * 9.81  # m/s2 per sin(tilt): the most a rolling ball gets (a solid one; a tennis ball gets 3/5 g)
+ROLL = 5 / 7 * G_M  # m/s2 per sin(tilt): the most a rolling ball gets (a solid one; a tennis ball gets 3/5 g)
 
 
 def ball_frames(run: RunLog, tau: float) -> np.ndarray:

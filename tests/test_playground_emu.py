@@ -60,7 +60,10 @@ def test_the_playgrounds_messages_on_the_emulated_hub():
                 if "dz" in step:
                     msg["target"] = _target(step)
                 now = time.perf_counter()
-                can = (await frame_where(ws, lambda m, now=now: fresh(m, now)))["power_can"]["release"]  # the machine now, not a queued frame
+                asks = step["then"] == "as_power_can"  # sent once the plate has settled: "moving" after a Stop ends by itself
+                can = (await frame_where(ws, lambda m, now=now, asks=asks: fresh(m, now) and not (asks and m["power_can"]["release"] == "moving")))[
+                    "power_can"
+                ]["release"]  # the machine now, not a queued frame
                 await ws.send_str(json.dumps(msg))
                 await _then(ws, live, hub, hello["you"], step, can)
             await ws.close()

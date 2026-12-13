@@ -3,10 +3,10 @@ observer or sent log behind (a recording that failed to start must not keep the 
 
 from types import SimpleNamespace
 
-import numpy as np
 import pytest
 
 from host.served import realrecord
+from tests.livestub import host_stub
 
 
 class _Runner:
@@ -24,7 +24,7 @@ class _Runner:
 
 def test_a_failed_attach_leaves_nothing_tapped(monkeypatch):
     monkeypatch.setattr(realrecord.tape, "calibration_identity", lambda: {"calibration_sha": "x"})
-    host = SimpleNamespace(t=0.0, tick=lambda t, st: np.zeros(6), frame=lambda f: None, setpoint=np.zeros(6), sync=SimpleNamespace(theta=0.0))
+    host = host_stub()
     machine = SimpleNamespace(msg=None, link=None)
     log = SimpleNamespace(observer=None)
     runner = _Runner()

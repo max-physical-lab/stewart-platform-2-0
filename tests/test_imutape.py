@@ -18,6 +18,7 @@ from host.sense import imumount as IM
 from host.tapes import imutape, tape
 from host.tapes.runlog import Health, RunLog
 from host.tapes.tapeout import SCRIPT_CHANNELS, write_run
+from tests.livestub import host_stub
 
 
 class _Meter:
@@ -33,12 +34,6 @@ class _Meter:
 
 def _line(seq: int, text: str):
     return SimpleNamespace(seq=seq, text=text)
-
-
-def _host() -> SimpleNamespace:
-    return SimpleNamespace(
-        tick=lambda t, st: np.zeros(6), frame=lambda f: None, setpoint=np.zeros(6), sync=SimpleNamespace(theta=0.0), t=0.0, trim=None, legs_geom=None
-    )
 
 
 def _write(path, machine: str, meta: dict, events: list[dict], secs: float = 2.0):
@@ -81,7 +76,7 @@ def test_a_sim_tape_carries_the_emulated_esps_imu_and_reads_back_at_the_ranges_i
     heard = Heard(_Meter())
     machine = SimpleNamespace(msg=None, link=SimpleNamespace(on_aux=heard, clock=SimpleNamespace(now=lambda: 0.0)), has_firmware=False, health=lambda: [])
     rec = realrecord.ServedRecording("sim-imu", "sim", {"kind": "script", "machine": "emu"})
-    rec.attach(_host(), cast(Any, machine))
+    rec.attach(host_stub(), cast(Any, machine))
     seq, secs = 0, 2.0
     for k in range(int(secs * 200)):
         t = k / 200

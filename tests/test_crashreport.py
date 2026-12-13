@@ -12,6 +12,8 @@ from pathlib import Path
 
 import pytest
 
+from tests.deploy_harness import shims
+
 ROOT = Path(__file__).resolve().parent.parent
 DEPLOY = ROOT / "deploy"
 CRASH = DEPLOY / "crashreport.sh"
@@ -128,16 +130,10 @@ UP = "echo 'inet 100.118.39.104 netmask 0xffffffff'"
 
 def wrapper_env(world, uv_body: str) -> dict:
     """The wrapper's environment: its state dir and env file, shims for ifconfig and uv (the uv body is the service's exit), the gh fake."""
-    tmp = world["tmp"]
     (world["state"] / "env").mkdir(exist_ok=True)
     (world["state"] / "env" / "real.env").write_text("SP2_MACHINE=real:/dev/x\nSP2_RIG=crank-level\n")
-    bindir = tmp / "shims"
-    bindir.mkdir(exist_ok=True)
-    for name, body in {"ifconfig": UP, "uv": f'echo "uv $*" >> "{world["calls"]}"\n{uv_body}'}.items():
-        f = bindir / name
-        f.write_text(f"#!/bin/sh\n{body}\n")
-        f.chmod(0o755)
-    return {**world["env"], "PATH": f"{bindir}:{world['env']['PATH']}", "SP2_STATE_DIR": str(world["state"]), "SP2_WAIT_S": "1"}
+    path = shims(world["tmp"], ifconfig=UP, uv=uv_body)["PATH"]  # (tmp/bin, beside the gh fake; calls go to the same file)
+    return {**world["env"], "PATH": path, "SP2_STATE_DIR": str(world["state"]), "SP2_WAIT_S": "1"}
 
 
 def test_an_abnormal_exit_is_reported_and_its_status_passed_on(world):
@@ -159,10 +155,10 @@ def test_a_stop_from_launchd_is_no_crash(world):
     env = wrapper_env(world, "trap 'exit 143' TERM\nwhile :; do sleep 0.1; done")
     p = subprocess.Popen(["sh", str(DEPLOY / "sp2-host.sh"), "real"], env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
     for _ in range(300):  # wait until the child (the uv shim) has started
-        if calls(world):
+        if any("host.server" in c for c in calls(world)):  # (the hub's call, not the launcher's earlier ones)
             break
         time.sleep(0.1)
-    assert calls(world), "the child never started"
+    assert any("host.server" in c for c in calls(world)), "the child never started"
     p.send_signal(signal.SIGTERM)
     out, err = p.communicate(timeout=60)
     assert p.returncode == 143, err

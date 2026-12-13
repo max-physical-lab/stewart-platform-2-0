@@ -403,10 +403,10 @@ def test_the_delivery_terms_are_read_from_the_judged_directory(monkeypatch, tmp_
     seen = {}
     monkeypatch.setattr(timing_mod, "load", lambda path=None: (seen.setdefault("servo", path) and {"k": 1}, {}))
     for name in ("stewart.xml", "rig.json", "servo.json"):
-        (tmp_path / name).write_text(name + "\n")
+        (tmp_path / name).write_text('{"name": "%s"}\n' % name)  # (the rig is read as JSON: #948)
     t = timing_mod.timing(tmp_path)
     assert seen["servo"] == tmp_path / "servo.json"
-    assert t["files"]["web/assets/rig.json"] == provenance.sha(tmp_path / "rig.json")
+    assert t["files"]["web/assets/rig.json"] == provenance.content(tmp_path / "rig.json")  # (the rig as physics reads it, #948)
     assert t["servo"] == {"k": 1}
     now = provenance.terms_now("delivery.json", tmp_path)
     assert now is not None and now["files"]["web/assets/servo.json"] == provenance.sha(tmp_path / "servo.json")
@@ -422,7 +422,7 @@ def test_the_files_assets_pull_judges_first_are_all_the_judge_reads(tmp_path):
     if not (paths.ASSETS / "stewart.xml").is_file():
         pytest.fail(f"{paths.ASSETS / 'stewart.xml'} missing: run `npm run assets` first")
     script = (paths.ROOT / "tools" / "assets-pull.sh").read_text()
-    m = re.search(r"# step 1:.*?\n\s*fetch (?:\"\$1\" )?'\$\(for f in ([^;]+); do", script, re.S)
+    m = re.search(r"^LEAF='\$\(for f in ([^;]+); do", script, re.M)  # (step 1's part, `fetch <from> leaf`)
     assert m, "assets-pull.sh step 1's file list not found"
     leaf = tmp_path / "web" / "assets"
     leaf.mkdir(parents=True)

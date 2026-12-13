@@ -11,6 +11,7 @@ from host.machine import realesp
 from host.machine.realesp import Heard
 from host.served import realrecord
 from host.tapes import lineio, tape
+from tests.livestub import host_stub
 
 
 class _Meter:
@@ -28,18 +29,11 @@ def _line(seq: int, text: str):
     return SimpleNamespace(seq=seq, text=text)
 
 
-def _host() -> SimpleNamespace:
-    """A host double with its own `tick` and `frame` (instance attributes: the tap wraps them and its detach removes them, so each recording takes its own)."""
-    return SimpleNamespace(
-        tick=lambda t, st: np.zeros(6), frame=lambda f: None, setpoint=np.zeros(6), sync=SimpleNamespace(theta=0.0), t=10.0, trim=None, legs_geom=None
-    )
-
-
 def _recording(monkeypatch, tmp_path):
     monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path))
     monkeypatch.setattr(tape, "calibration_identity", lambda: {"calibration_sha": "cafe"})
     heard = Heard(_Meter())
-    host = _host()
+    host = host_stub(t=10.0)
     # (the recording starts the ESP's stream: tests/test_imu_stream.py tests that)
     monkeypatch.setattr(realesp, "send", lambda link, text, wait=0.0: {"lines": []})
     machine = SimpleNamespace(msg=None, link=SimpleNamespace(on_aux=heard, clock=SimpleNamespace(now=lambda: 0.0)), has_firmware=False, health=lambda: [])
@@ -112,7 +106,7 @@ def test_a_second_recording_is_refused_the_lines_and_never_unhooks_the_first(mon
     heard, host, machine, first = _recording(monkeypatch, tmp_path)
     first.attach(host, cast(Any, machine))
     second = realrecord.ServedRecording("aux2", "aux test", {"kind": "script", "machine": "real"})
-    host2 = _host()
+    host2 = host_stub(t=10.0)
     try:
         second.attach(host2, cast(Any, machine))
         raise AssertionError("a second recording took the AUX tap")
@@ -126,7 +120,7 @@ def test_a_second_recording_is_refused_the_lines_and_never_unhooks_the_first(mon
     assert heard.tap is other
     heard.tap = None
     third = realrecord.ServedRecording("aux3", "aux test", {"kind": "script", "machine": "real"})
-    third.attach(_host(), cast(Any, machine))
+    third.attach(host_stub(t=10.0), cast(Any, machine))
     assert heard.tap is not None
     third.detach()
     assert heard.tap is None  # (its own tap is cleared)

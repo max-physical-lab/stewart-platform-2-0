@@ -18,6 +18,7 @@ from host.cal.calhist import LockBusy, flock
 from host.client.api import Client
 from host.served import realrecord
 from host.served.livestate import RecordingState
+from tests.livestub import host_stub
 
 
 class _Live:
@@ -55,7 +56,7 @@ class _Worker:
 
 def _recording(ticks: list[float]) -> realrecord.ServedRecording:
     """A script recording of a real-named machine that tapped one tick at each host time of `ticks` (the tap's own wrappers, as attach installs them)."""
-    host = SimpleNamespace(t=0.0, tick=lambda t, st: np.zeros(6), frame=lambda f: None, setpoint=np.zeros(6), sync=SimpleNamespace(theta=0.0), trim=None)
+    host = host_stub()
     machine = SimpleNamespace(msg=None, link=None, has_firmware=False)
     rec = realrecord.ServedRecording("short554", "short", {"kind": "script", "machine": "real:/dev/x"})
     rec.attach(host, machine)

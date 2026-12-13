@@ -352,10 +352,10 @@ test('E-stop: "stopped" is the host set (off, stopped); transitional states do n
   }
 });
 
-// Round 4 (F1): the stopped set is pinned to its two sources. The host's enable guard (host/safety/powerrules.py STATES, "enable") is
-// off/stopped; fault is added on purpose: the firmware's STOP on a fault keeps the state fault and brakes (fw_power.c), so it is stopped.
-// Every name must be a firmware state (fw_core.h fw_state); the host guard is a subset; "fault" is the only extra, by decision.
-test('the stopped states are the host\'s enable guard plus fault (a deliberate, pinned decision), all firmware states', () => {
+// Round 4 (F1): the stopped set is pinned to its source, the host's enable guard (host/safety/powerrules.py STATES, "enable"): off,
+// stopped and fault (#953: a fault holds where the plate stands and Enable resumes it; the firmware's STOP on a fault brakes, fw_power.c).
+// Every name must be a firmware state (fw_core.h fw_state).
+test('the stopped states are the host\'s enable guard, all firmware states', () => {
   const root = new URL('../', import.meta.url);
   const rules = readFileSync(new URL('host/safety/powerrules.py', root), 'utf8');
   const enable = rules.match(/"enable": \(([^)]*)\)/);
@@ -366,10 +366,9 @@ test('the stopped states are the host\'s enable guard plus fault (a deliberate, 
   assert.ok(enumm, 'the firmware state enum is in fw_core.h');
   const fwStates = enumm[1].split(',').map((s) => s.trim().replace(/^FW_/, '').toLowerCase());
   for (const s of STOPPED_STATES) assert.ok(fwStates.includes(s), `${s} is a firmware state`);
-  assert.deepEqual(hostStopped.filter((s) => !STOPPED_STATES.includes(s)), [], 'the host guard is inside the stopped set');
-  assert.deepEqual(STOPPED_STATES.filter((s) => !hostStopped.includes(s)), ['fault'], 'fault is the one extra, by decision');
+  assert.deepEqual([...STOPPED_STATES].sort(), [...hostStopped].sort(), 'the stopped set is the host guard');
   const power = readFileSync(new URL('firmware/g474/core/fw_power.c', root), 'utf8');
-  // a Stop is taken from fault (stop_from) and every Stop brakes (power_stop), so a Stop from fault brakes
+  // a Stop is taken from fault (stop_from) and every Stop brakes (power_stop), so a fault the user Stops is braked
   assert.match(power, /static bool stop_from\([^)]*\) \{[^}]*s == FW_FAULT/, 'the firmware takes a Stop from fault (the basis of the decision)');
   // the body of power_stop, up to its closing brace at column 0 (a fixed character window broke when the body grew, #276)
   const stopBody = power.match(/static bool power_stop\([^)]*\) \{([\s\S]*?)\n\}/)?.[1] ?? '';

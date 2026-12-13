@@ -88,6 +88,29 @@ def runner_stub(**fields: Any) -> SimpleNamespace:
     return SimpleNamespace(**{**base, **fields})
 
 
+def host_stub(**fields: Any) -> Any:
+    """A real Host, built by its own constructor (so every attribute the product reads is there), whose tick and frame move nothing: what
+    a recording taps. A test passes Host's own fields; a name Host does not have is refused."""
+    import numpy as np  # lazy: the served host's import is heavy
+
+    from core.rig import rig_of
+    from host.session.host import Host
+
+    class Still(Host):
+        def tick(self, t, status):
+            return np.zeros(6)
+
+        def frame(self, f) -> None:
+            return None
+
+    host = Still(rig_of(), 500.0)
+    for name, value in {"setpoint": np.zeros(6), "sync": SimpleNamespace(theta=0.0), **fields}.items():
+        if not hasattr(host, name):
+            raise AttributeError(f"host_stub: a Host has no {name!r}")
+        setattr(host, name, value)
+    return host
+
+
 def session_stub(**fields: Any) -> SimpleNamespace:
     """The served session's teardown surface, as a real Session has it (host/served/realsession.py): `runner` (runner_stub), `log` (`add`),
     `machine` and `host` (none: no trim to bind), `calib` and `geom` (none), `waiting` (none: its drives read), `turns` (the whole-turn state
