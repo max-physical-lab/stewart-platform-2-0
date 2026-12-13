@@ -127,6 +127,7 @@ def test_a_non_finite_pose_is_walked_pose_by_pose(safety):
 
 @pytest.mark.parametrize("threads", ["1", "4"])
 def test_the_answer_does_not_depend_on_the_threads(safety, monkeypatch, threads):
+    monkeypatch.delenv("NUMBA_NUM_THREADS", raising=False)  # a job's grant would cap the threads under test
     monkeypatch.setenv("SP2_WALK_THREADS", threads)
     poses = _line([0, 0, -90, 0, 0, 0], 400)
     assert _batched(safety.mover, poses) == _serial(safety.mover, poses)

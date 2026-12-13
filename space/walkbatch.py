@@ -39,6 +39,8 @@ import numpy as np
 import psutil
 from numpy.typing import NDArray
 
+from core import procpool
+
 from . import collide, errbatch, ikwalk
 from .legkin import MAX_JOINT_STEP
 from .space import FAST
@@ -57,15 +59,16 @@ class Disagrees(RuntimeError):
 
 
 def threads() -> int:
-    """Threads a walk runs: SP2_WALK_THREADS (a positive integer) at most, else the cores; never more than the cores idle now (the live twin's
-    hub keeps its cores: threads past the idle ones only time-slice). ValueError for a bad SP2_WALK_THREADS."""
+    """Threads a walk runs: SP2_WALK_THREADS (a positive integer) at most, else the cores. In a job with a grant (tools/lane.sh, jobdesk; a
+    pool worker's share, core/procpool.py) never more than it, and those cores are reserved; else never more than the cores idle now (the
+    live twin's hub keeps its cores: threads past the idle ones only time-slice). ValueError for a bad SP2_WALK_THREADS."""
     cores = os.cpu_count() or 1
     v = os.environ.get("SP2_WALK_THREADS", "")
     if v and not (v.isascii() and v.isdigit() and int(v) >= 1):
         raise ValueError(f"SP2_WALK_THREADS={v!r}: want a positive integer")
     cap = int(v) if v else cores
-    if v and os.environ.get("SP2_LANE_GRANT"):
-        return cap
+    if os.environ.get("NUMBA_NUM_THREADS") or (v and os.environ.get("SP2_LANE_GRANT")):
+        return min(cap, procpool.granted())
     return max(1, min(cap, round(cores * (1 - psutil.cpu_percent(0.1) / 100))))
 
 

@@ -1,5 +1,10 @@
 """space/cores.py: a parallel job's process count, the idle cores up to SP2_WORKERS (else 2)."""
 
+import os
+import subprocess
+import sys
+from pathlib import Path
+
 import pytest
 
 from core import procpool
@@ -91,4 +96,50 @@ def test_the_pool_is_spawn_and_runs_its_initializer_after_die_with_parent(monkey
     made = {}
     monkeypatch.setattr(procpool, "ProcessPoolExecutor", lambda n, **kw: made.update(n=n, **kw))
     procpool.pool(3, initializer=print, initargs=("x",))
-    assert made["n"] == 3 and made["mp_context"].get_start_method() == "spawn" and made["initargs"] == (print, ("x",))
+    assert made["n"] == 3 and made["mp_context"].get_start_method() == "spawn" and made["initargs"][:2] == (print, ("x",))
+
+
+_SHARE = """
+from core import procpool
+
+
+def bring_numba():  # a caller's initializer: its module has numba imported before the worker's share is set
+    import numba  # noqa: F401
+
+
+def kernel_threads():
+    import numba
+
+    @numba.njit(parallel=True)
+    def ids(n):
+        for i in numba.prange(n):
+            pass
+        return numba.get_num_threads()
+
+    return ids(64), numba.config.NUMBA_NUM_THREADS
+
+
+if __name__ == "__main__":
+    with procpool.pool(2, initializer=bring_numba) as ex:
+        print(*ex.submit(kernel_threads).result())
+"""
+
+
+def test_a_pools_workers_share_the_jobs_cores(tmp_path):
+    """12-13: a job granted p cores told each of its p workers p threads."""
+    script = tmp_path / "share.py"
+    script.write_text(_SHARE)
+    env = {**os.environ, "NUMBA_NUM_THREADS": "4", "PYTHONPATH": str(Path(__file__).resolve().parents[1])}
+    r = subprocess.run([sys.executable, str(script)], env=env, capture_output=True, text=True, timeout=300)
+    assert r.returncode == 0 and r.stdout.split() == ["2", "2"], (r.stdout, r.stderr[-2000:])
+
+
+def test_a_jobs_grant_bounds_its_processes_and_walk_threads(monkeypatch):
+    from space import walkbatch  # lazy: the collision side
+
+    monkeypatch.delenv("SP2_WORKERS", raising=False)
+    monkeypatch.delenv("SP2_WALK_THREADS", raising=False)
+    monkeypatch.setenv("NUMBA_NUM_THREADS", "1")
+    assert procpool.size(8) == 1 and walkbatch.threads() == 1
+    monkeypatch.setenv("SP2_WALK_THREADS", "4")
+    assert walkbatch.threads() == 1
