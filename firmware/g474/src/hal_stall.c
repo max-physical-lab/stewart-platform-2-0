@@ -95,7 +95,8 @@ __attribute__((naked)) void SysTick_Handler(void) {
 }
 
 /* A crash leaves its place in the backup registers (BKP1R marker, 2 pc, 3 lr, 4 CFSR, 5 BFAR) for the next boot's console
- * ("E hardfault ..."), then waits for the watchdog: a reset with no such line is a hang, not a fault. */
+ * ("E hardfault ..."), then ends in hal_halt (hal_halt.c): it starts the IWDG (a no-op when watchdog_init already did) and waits for it, so a fault before
+ * watchdog_init (the clock, CAN, USB and AUX inits) resets the chip in ~0.5 s as well and is not a hang until a power cycle (#808); a reset with no such line is a hang, not a fault. */
 char boot_note[256], boot_note2[400]; /* this boot's reason (a crash's place, else the reset cause): LOG! says it first, the console history may have rolled past it */
 void hard_fault_c(const uint32_t *sp) {
     __HAL_RCC_RTCAPB_CLK_ENABLE();
@@ -106,9 +107,7 @@ void hard_fault_c(const uint32_t *sp) {
     TAMP->BKP4R = SCB->CFSR;
     TAMP->BKP5R = SCB->BFAR;
     TAMP->BKP1R = CRASH_MARK;
-    __disable_irq();
-    for (;;) {
-    }
+    hal_halt();
 }
 
 __attribute__((naked)) void HardFault_Handler(void) {
