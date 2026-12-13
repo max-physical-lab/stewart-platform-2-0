@@ -28,7 +28,7 @@ u = −b − K·[e, v, δ1, δ2]: LQR (continuous Riccati) with Bryson weights, 
 for, so its lag is not a surprise to it. b is also the integral action: a ball held off the target by friction or a level
 error reads as a missing acceleration, and the tilt keeps moving until the ball arrives. So does a ball that static
 friction holds a few mm off: the tilt winds up until it breaks loose and goes past, every few seconds (REAL and SIM,
-2026-12-14); a ball slow under a leaning plate is held so, and `rest` leaves it where it is (_at_rest). Without an estimate
+2026-12-14); a ball slow under a leaning plate is held so, and `rest` leaves it where it is (at_rest). Without an estimate
 (no ball yet, or a lost one forgotten) u = 0: the plate goes level at up to `level` deg/s.
 
 **Following a path** (set_reference, control/reference.py): e = p − r(τ) and the velocity relative to ṙ. The feedforward is
@@ -68,7 +68,7 @@ class ControlSpec:
     level: float = 10.0  # deg/s, the rate back to level without an estimate
     tilt_max: float = 12.0  # deg, the tilt cap
     target: tuple[float, float] = (0.0, 0.0)  # mm, where the ball should rest
-    rest: float = 0.0  # mm: a ball this close to its target that friction holds is left where it is (_at_rest; 0: off)
+    rest: float = 0.0  # mm: a ball this close to its target that friction holds is left where it is (at_rest; 0: off)
     rest_v: float = 30.0  # mm/s: the speed at which `rest` has faded to nothing
     rest_lean: float = 120.0  # mm/s² of tilt: a slow ball under this lean is held (none below half of it: ≈ 0.6°–1.2°; 0: no lean asked)
 
@@ -100,7 +100,7 @@ def _clip(v: NDArray[np.float64], cap: float) -> NDArray[np.float64]:
     return v if n <= cap else v * (cap / n)
 
 
-def _at_rest(e: NDArray[np.float64], v: NDArray[np.float64], a: NDArray[np.float64], spec: ControlSpec) -> NDArray[np.float64]:
+def at_rest(e: NDArray[np.float64], v: NDArray[np.float64], a: NDArray[np.float64], spec: ControlSpec) -> NDArray[np.float64]:
     """The position error the law acts on: `e` shortened by up to `rest` mm where static friction holds the ball, which is where it is slow (all of
     it at rest, none from `rest_v`) although the plate leans by `a` (none up to half of `rest_lean`, all from it). The filter reads a ball held so
     as a missing acceleration, and chasing the error winds the tilt up until the ball breaks loose and goes past, again and again. A ball that
@@ -192,7 +192,7 @@ class Balancer:
         K = self.K
         e = est["pos"] - r
         if self.ref is None:
-            e = _at_rest(e, est["vel"], self.a, self.spec)
+            e = at_rest(e, est["vel"], self.a, self.spec)
         u = f2 - b - (K[0] * e + K[1] * (est["vel"] - rd) + K[2] * (self.x1 + b - f1) + K[3] * (self.a + b - f0))
         return _clip(u, self.a_cap)
 

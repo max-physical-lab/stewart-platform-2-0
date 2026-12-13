@@ -6,7 +6,7 @@ import numpy as np
 import pytest
 from numpy.typing import NDArray
 
-from control.balancer import Balancer, ControlSpec, _at_rest, gains
+from control.balancer import Balancer, ControlSpec, at_rest, gains
 from core.angle import DEG
 from core.units import G_MM
 
@@ -72,5 +72,5 @@ def test_whatever_the_estimate_does_the_command_stays_within_its_bounds(tilt_max
 )
 def test_the_rest_zone_takes_the_error_only_from_a_ball_friction_holds(speed: float, lean: float, rest_lean: float, off: float) -> None:
     spec = ControlSpec(rest=8.0, rest_lean=rest_lean)
-    e = _at_rest(np.array([5.0, 0.0]), np.array([speed, 0.0]), np.array([0.0, lean]), spec)
+    e = at_rest(np.array([5.0, 0.0]), np.array([speed, 0.0]), np.array([0.0, lean]), spec)
     assert np.hypot(*e) == pytest.approx(off)
