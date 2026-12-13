@@ -20,8 +20,10 @@ def warm() -> None:
     """The ball's look (hw/camkernel.py), its filter (control/kfkernel.py) and the Balance law (control/ctlkernel.py, and the first solve of
     its gains), run once. Milliseconds once loaded; seconds on a cold cache."""
     from control.balancer import Balancer  # lazy: defers numba
+    from control.ctlkernel import tilt_poses  # lazy: defers numba
     from control.estimator import BallKF  # lazy: defers numba
     from hw.camera import Camera  # lazy: defers numba
+    from kin.crank import CrankIK  # lazy: defers numba
 
     cam = Camera(rig_of())
     R = np.eye(3)  # C-ordered, as a plate pose's rotation is (the kernels are loaded per array layout)
@@ -37,3 +39,6 @@ def warm() -> None:
     kf.predict(0.01, still)  # a step with a state
     kf.correct(0.005, still.copy())  # a late frame: the step and the replay from the history
     Balancer(0.4, np.zeros(3)).warm()  # (any ball and pivot, as above)
+    # what a Balance's install runs beside the tick (control/feasible.py crank_limits): the grid of the law's poses and the IK at each
+    tilt_poses(np.zeros((1, 2)), 0.4, 5.0, np.zeros(3), np.empty((1, 6)))
+    CrankIK(rig_of()).reach_many(np.zeros((1, 6)))
