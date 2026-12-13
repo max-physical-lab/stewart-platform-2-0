@@ -107,14 +107,20 @@ def test_the_words_say_the_lean_and_what_is_not_pinned(ident):
     assert "IMU board against the CAD's frame" in text and "not pinned by the stills" in text and "gate: pass" in text
 
 
-def test_a_passed_identification_is_stored_by_its_one_writer_and_status_reads_the_lean_back(ident, A_cad, tmp_path):
-    from host.analysis import imuana
+def test_a_passed_identification_is_stored_by_its_one_writer_and_status_reads_the_lean_back(ident, A_cad, tmp_path, monkeypatch):
+    import json
+
+    from core import paths
+    from host.calrun import caladopt
     from host.cal.calstore import CalStore
 
+    monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path))
     doc, tr = ident
     store = CalStore(tmp_path / "calibration.json", fullsync=False)
     store.update("bringup:test", "seed", lambda d: d.update({"version": 1, "imu": {"r_mm": [1.0, 2.0, 3.0]}}), create=True)
-    said = imuana.save_identity(doc, "synthetic", store.path)
+    paths.imu_dir("synthetic").mkdir(parents=True, exist_ok=True)
+    (paths.imu_dir("synthetic") / "identity.json").write_text(json.dumps(doc))
+    said = caladopt.adopt(store, "imu", "synthetic", None, "test")  # (the hub's adopt is the one writer)
     sec = store.read()["imu"]
     assert "synthetic" in said and sec["source"] == "synthetic" and sec["r_mm"] == [1.0, 2.0, 3.0]  # (the lever arm it does not measure is kept)
     got = imuid.summary(sec, A_cad)

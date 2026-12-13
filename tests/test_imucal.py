@@ -4,7 +4,6 @@ import numpy as np
 import pytest
 from scipy.spatial.transform import Rotation
 
-from host.analysis import imuana
 from host.base.refused import Refused
 from host.cal import imucal
 from host.cal.calstore import CalStore
@@ -59,7 +58,7 @@ def test_section_needs_the_static_fit():
 def test_one_writer(tmp_path):
     store = CalStore(tmp_path / "calibration.json", fullsync=False)
     store.update("bringup:test", "seed", lambda d: d.update({"version": 1}), create=True)
-    imuana.save(report(np.eye(3)), "sweep", store.path)
+    store.update(imucal.ACTOR, "sweep", lambda d: d.update({imucal.KEY: imucal.section(report(np.eye(3)), "sweep", "now")}))
     assert store.read()["imu"]["source"] == "sweep" and store.read()["imu"]["accel"]["bias_g"] == BIAS.tolist()
     with pytest.raises(ValueError, match="may not change"):
         store.update("host:trim", "x", lambda d: d["imu"].update({"source": "other"}))

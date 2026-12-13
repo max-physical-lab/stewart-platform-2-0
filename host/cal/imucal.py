@@ -1,6 +1,6 @@
 """The plate IMU's identified calibration: the calibration file's `imu` section, built here (`section`) and read here (`of`); its one writer is
-the hub for what the system measured (`calrun.adopt`, host/calrun/caladopt.py) and host/analysis/imuana.py offline (actor `ident:imu`,
-host/cal/calrules.py: no other actor may change the section). An agent reads it back with `cal status` (`imu`: the lean, its sds, `fresh`).
+the hub's adopt (`calrun.adopt`, host/calrun/caladopt.py; actor `ident:imu`, host/cal/calrules.py: no other actor may change the section).
+Offline analysis (host/analysis/imuana.py) writes no store. An agent reads it back with `cal status` (`imu`: the lean, its sds, `fresh`).
 
 What it holds (units as host/cal/imudyn.py, which identifies them; the model there):
     gyro   w = k_g ⊙ (Aᵀ ω(t − τ)) + b_g

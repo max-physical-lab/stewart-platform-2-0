@@ -493,7 +493,7 @@ def truth(s, legs: list[int], voided: Callable[[], bool] = lambda: False, writes
         out = turned(np.asarray(s.machine.status().q, float) + s.calib.zero_error, legs, ptable[0][1])
         table, how = ptable, f"probes {sift.probes}"
     else:
-        hint = "" if axes.rev is not None else " (no stored IMU calibration, #418: `host.analysis.imuana --report <report.json> --save`)"
+        hint = "" if axes.rev is not None else " (no stored IMU calibration, #418: `imurec calibrate` on the record stores it once its gate passes)"
         raise Refused(f"zero.apply imu: no whole turns fit (best {table[0][0]:.2f}°; want ≤ {OK_DEG}°){hint}: {table[:4]}")
     if s.log is not None:
         s.log.add("imu_turns", legs=legs, how=how, table=[(round(a, 3), k) for a, k in table[:5]], imu_rev=axes.rev, at=time.time())

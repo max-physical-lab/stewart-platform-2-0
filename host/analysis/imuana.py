@@ -1,10 +1,11 @@
 """The plate IMU's campaign (host/analysis/imurec.py) analysed: its samples mapped to the encoders' clock, the encoders' poses through the
 stored identification's kinematics (host/cal/geomstore.py ik: encoder angles in), the holds' camera poses (the stored board model), and
-host/cal/imureport.py's identification of it all. Out: <dir>/report.json, and its headline printed.
+host/cal/imureport.py's identification of it all. Out: <dir>/report.json, and its headline printed. It writes no calibration: a passed
+identification reaches the store only through the hub's adopt (`imurec calibrate`, host/calrun/caladopt.py), the one writer of the `imu` section.
 
     SP2_STATE_DIR=~/sp2-state uv run python -m host.analysis.imuana NAME          (a record of imurec)
-    SP2_STATE_DIR=~/sp2-state uv run python -m host.analysis.imuana NAME --identify [--save]
-        (a hop record's runs through host/cal/imuid.py: the board's lean with sds, the run checks, what is not pinned; --save stores it if its gate passes)
+    SP2_STATE_DIR=~/sp2-state uv run python -m host.analysis.imuana NAME --identify
+        (a hop record's runs through host/cal/imuid.py: the board's lean with sds, the run checks, what is not pinned)
     uv run python -m host.analysis.imuana --synthetic [--secs 60]                   (host/emu/imusim.py's truth, recovered: the dry run)
 
 Clocks. An `esp lines` reply gives each line's age against the hub's now; the tap took its arrival as its own monotonic time at the
@@ -17,7 +18,6 @@ from __future__ import annotations
 import argparse
 import json
 import sys
-import time
 from pathlib import Path
 
 import numpy as np
@@ -27,7 +27,6 @@ from core.rig import rig_of
 from host.cal import imucal, imuid
 from host.cal import imudyn as D
 from host.cal import imureport as RP
-from host.cal.calstore import CalStore, origin_of
 from host.sense import imumount as IM
 
 SEQ_MOD = 1 << 16  # the hub's line seq (host/analysis/imurec.py Tap)
@@ -203,20 +202,6 @@ def identity(d: Path) -> dict:
     return imuid.identify(ms, t, imu["w"], imu["f"], IM.candidates(IM.plate_frame(rig=rig))[IM.FRAME])
 
 
-def save_identity(doc: dict, source: str, calib: Path | None = None) -> str:
-    """Store `doc`'s identification (host/cal/imuid.py; its gate passed) as the calibration file's `imu` section (actor ident:imu), the lever arm
-    the stored section has kept. What was written."""
-    store = CalStore(calib)
-    now = time.strftime("%Y-%m-%dT%H:%M:%S")
-
-    def put(d: dict) -> None:
-        d[imucal.KEY] = imucal.section_of_identity(doc, source, now, (d.get(imucal.KEY) or {}).get("r_mm"))
-
-    new = store.update(imucal.ACTOR, f"imu calibration (identification) from {source}", put, origin=origin_of(imucal.ACTOR))
-    b = doc["lean"]["board_deg"]
-    return f"{store.path} rev {new.get('rev')}: imu from {source}: board {b['about_plate_x']:+.2f}° {b['about_plate_y']:+.2f}° {b['about_plate_z']:+.2f}° about the plate's x y z"
-
-
 def level(d: Path) -> dict:
     """The base's level from a record's stills alone (imurec `level`): host/cal/imuid.py level_from_stills through the stored section's mount."""
     from host.cal import geomstore as GS  # lazy: numba
@@ -284,19 +269,6 @@ def headline(doc: dict) -> str:
     return "\n".join(out)
 
 
-def save(doc: dict, source: str, calib: Path | None = None) -> str:
-    """Store `doc`'s calibration as the calibration file's `imu` section (host/cal/imucal.py), its one writer (actor ident:imu); what was
-    written. Offline: run by hand, no zero, current or machine state moves (tests/test_write_path_guard.py PROVEN offline)."""
-    sec = imucal.section(doc, source, time.strftime("%Y-%m-%dT%H:%M:%S"))
-    store = CalStore(calib)
-
-    def put(d: dict) -> None:
-        d[imucal.KEY] = sec
-
-    new = store.update(imucal.ACTOR, f"imu calibration from {source}", put, origin=origin_of(imucal.ACTOR))
-    return f"{store.path} rev {new.get('rev')}: imu from {source} (accel bias {np.round(np.asarray(sec['accel']['bias_g']) * 1e3, 1).tolist()} mg, tilt rms {sec['rms']['tilt_deg']:.3f}°)"
-
-
 def main() -> None:
     ap = argparse.ArgumentParser(description=(__doc__ or "").split("\n\n")[0])
     ap.add_argument("name", nargs="?")
@@ -305,18 +277,9 @@ def main() -> None:
     ap.add_argument(
         "--identify",
         action="store_true",
-        help="the record's runs through host/cal/imuid.py (the board's lean with sds, the run check, what is not pinned); with --save, store it if its gate passes",
+        help="the record's runs through host/cal/imuid.py (the board's lean with sds, the run check, what is not pinned); exit 0 if its gate passes",
     )
-    ap.add_argument("--report", type=Path, default=None, help="an identification report (report.json, or a deep.json of the same shape) to save")
-    ap.add_argument("--save", action="store_true", help="store the report's mount, gains, biases and level as the calibration's `imu` section")
-    ap.add_argument("--calib", type=Path, default=None, help="the calibration file to save into (default: the host's)")
     a = ap.parse_args()
-    if a.report is not None:
-        doc = json.loads(a.report.read_text())
-        if a.save:
-            print(save(doc, a.report.parent.name, a.calib))
-        print(headline(doc))
-        return
     if a.synthetic:
         doc = synthetic(a.secs)
     elif a.name and a.identify:
@@ -324,15 +287,11 @@ def main() -> None:
         doc = identity(d)
         (d / "identity.json").write_text(json.dumps(doc, indent=1))
         print("\n".join(imuid.lines(doc)))
-        if a.save:
-            print(save_identity(doc, a.name, a.calib))
         raise SystemExit(0 if doc["gate"]["pass"] else 1)
     elif a.name:
         d = paths.imu_dir(a.name)
         doc = analyse(d)
         (d / "report.json").write_text(json.dumps(doc, indent=1))
-        if a.save:
-            print(save(doc, a.name, a.calib))
     else:
         raise SystemExit("imuana: NAME (an imurec record) or --synthetic")
     print(headline(doc))
