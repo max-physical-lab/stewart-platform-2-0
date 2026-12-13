@@ -62,6 +62,9 @@ if [ -n "$room" ]; then
   exit 0
 fi
 
+# The libraries size their thread pools by the machine's cores, not the job's: each is told the job's count (user 2026-12-13).
+thread_env() { echo "NUMBA_NUM_THREADS=$1 OMP_NUM_THREADS=$1 OPENBLAS_NUM_THREADS=$1 VECLIB_MAXIMUM_THREADS=$1 MKL_NUM_THREADS=$1"; }
+
 # Inside a lane job (SP2_LANE_HELD: the half-GB units its job holds), a lane.sh runs in that grant: no second admission, which would
 # wait for the outer job's own memory to come free (11-30: test:changed under a lane job waited 35 min beside its parent).
 held=${SP2_LANE_HELD:-}
@@ -71,7 +74,7 @@ if [ -n "$held" ]; then
   if [ "$(slots "$p")" -gt "$held" ]; then p=$(fit_processes "$(awk -v h="$held" 'BEGIN { print h / 2 }')"); fi
   n=$(slots "$p"); [ "$n" -le "$held" ] || n=$held
   echo "lane: inside a lane job's grant ($held half-GB): $p × $gb GB here, no second admission" >&2
-  exec env SP2_WORKERS="$p" SP2_LANE_GRANT=1 SP2_LANE_HELD="$n" "$@"
+  exec env $(thread_env "$p") SP2_WORKERS="$p" SP2_LANE_GRANT=1 SP2_LANE_HELD="$n" "$@"
 fi
 case "$*" in *space.bench* | *"pytest -m timing"*)  # a niced job sits on the efficiency cores: 2× the µs/step
   echo "lane: hint: this looks like a timing measurement; use 'sh tools/rtf.sh <cmd>' (exclusive, not niced, waits for a quiet machine)" >&2 ;;
@@ -102,7 +105,7 @@ if [ ! -x "$jd" ]; then
     echo "lane: refused (exit 78, no jobdesk): $jd is missing; install it: sh ~/project/max-physical-lab/jobdesk/deploy/install.sh" >&2
     exit 78
   }
-  exec env SP2_WORKERS="$p" SP2_LANE_GRANT=1 SP2_LANE_HELD="$(slots "$p")" SP2_LANE_REQUEST="$gb $req_p" "$@"
+  exec env $(thread_env "$p") SP2_WORKERS="$p" SP2_LANE_GRANT=1 SP2_LANE_HELD="$(slots "$p")" SP2_LANE_REQUEST="$gb $req_p" "$@"
 fi
 most=$("$jd" room | sed -n 's/.*"max": *\([0-9.]*\).*/\1/p')
 [ -n "$most" ] || { echo "lane: jobdesk room gave no answer" >&2; exit 1; }

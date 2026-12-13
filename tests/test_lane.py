@@ -86,6 +86,25 @@ def test_a_lane_inside_a_job_runs_no_more_processes_than_the_job_has_cores(tmp_p
     assert r.returncode == 0 and r.stdout.split() == ["2", "2"], (r.stdout, r.stderr)
 
 
+def test_a_prange_kernel_inside_a_job_runs_on_as_many_threads_as_the_job_has_cores(tmp_path):
+    """User 12-13 (oversubscription): numba sizes its threads by the machine, so a 2-core job ran a parallel kernel on every core."""
+    kernel = """
+import numpy as np
+from numba import get_thread_id, njit, prange
+
+@njit(parallel=True)
+def ids(n):
+    out = np.zeros(n, np.int64)
+    for i in prange(n):
+        out[i] = get_thread_id()
+    return out
+
+print(len(set(ids(100_000))))
+"""
+    r = lane(tmp_path, "-m", "0.5", "2", sys.executable, "-c", kernel, SP2_LANE_HELD="8")
+    assert r.returncode == 0 and r.stdout.strip() == "2", (r.stdout, r.stderr)
+
+
 @pytest.mark.parametrize(("fit", "line"), [("1 0.00", "room 1 0.00 2 0.5"), ("0 3.50", "room 0 3.50 2 0.5")])
 def test_room_is_one_line_from_jobdesk_and_starts_nothing(tmp_path, fit, line):
     (tmp_path / "fit").write_text(fit + "\n")
