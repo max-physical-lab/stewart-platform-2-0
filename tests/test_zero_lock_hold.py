@@ -16,7 +16,7 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 
-from host.calrun import caltrim, calwrites, rezero
+from host.calrun import calcurrent, caltrim, calwrites, rezero
 from host.calrun.slipguard import SlipGuard
 from host.cal.calstore import CalStore
 from host.camera import visionzero
@@ -225,7 +225,7 @@ def test_crank_writers_hold_the_engine_lock_for_o1_only(tmp_path, monkeypatch):
     monkeypatch.setattr(calibio, "store_write", slow)
     c = calib.load(Path(os.environ["SP2_CALIBRATION"]))
     holds = {}
-    for name, run in (("crank_trim", lambda e: calwrites.trim(e, 0, 2.0)), ("crank_current", lambda e: calwrites.current(e, [1000.0] * 6))):
+    for name, run in (("crank_trim", lambda e: calwrites.trim(e, 0, 2.0)), ("crank_current", lambda e: calcurrent.write(e.s, e.m, e.lock, [1000.0] * 6))):
         m = Machine(state="off" if name == "crank_current" else "on")
         e = engine(tmp_path, m, c)
         rec = Measured(e.lock)

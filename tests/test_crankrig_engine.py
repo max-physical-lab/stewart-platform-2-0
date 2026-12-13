@@ -13,7 +13,8 @@ import numpy as np
 import pytest
 
 from host.contract import verbs
-from host.calrun.calwrites import ZERO_SOURCES, current, zero_apply
+from host.calrun.calcurrent import write as write_current
+from host.calrun.calwrites import ZERO_SOURCES, zero_apply
 from host.cranklevel import rigverbs as crank
 from host.base.refused import Refused
 from host.cranklevel.rigengine import Engine
@@ -229,7 +230,7 @@ def test_calibration_verbs_refuse_before_they_touch_the_store():
     eng = engine(on)
     tick(eng, 2)
     with pytest.raises(Refused, match="takes a current only while off"):
-        current(eng, [1000.0] * 6)
+        write_current(eng.s, eng.m, eng.lock, [1000.0] * 6)
     with pytest.raises(Refused, match="zero it off or stopped"):
         zero_apply(eng, [0], [0.0] * 6, expect_rev=3)
     off = Machine(state="off")
@@ -239,11 +240,11 @@ def test_calibration_verbs_refuse_before_they_touch_the_store():
     assert ZERO_SOURCES == ("manual", "skip", "landing", "imu", "slip")
 
 
-def test_the_legs_verbs_are_crank_level_rows_and_a_platform_refuses_them_by_name():
+def test_the_legs_verbs_on_each_rig():
     v = verbs.find({"type": "move"})
     assert v is not None and v.rigs == frozenset({verbs.CRANK, verbs.PLATFORM})  # one move row, typed by rig
     assert verbs.allowed(v, "real", verbs.CRANK) is None and verbs.allowed(v, "real", verbs.PLATFORM) is None
-    assert str(verbs.allowed(verbs.find({"type": "calrun", "action": "current"}), "real", verbs.PLATFORM)).startswith("not_on_rig")  # the crank rig only
+    assert verbs.allowed(verbs.find({"type": "calrun", "action": "current"}), "real", verbs.PLATFORM) is None  # both rigs set the current
     assert verbs.allowed(verbs.find({"type": "calrun", "action": "trim"}), "real", verbs.PLATFORM) is None  # an increment on either (host/calrun/caltrim.py)
     assert str(verbs.allowed(verbs.find({"type": "power", "action": "recover"}), "real", verbs.PLATFORM)).startswith("not_on_rig")
 

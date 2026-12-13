@@ -1,4 +1,4 @@
-"""The calibration writes (`calrun.trim`, `calrun.current`, `calrun.zero.apply`, `calrun.restore`): every one goes
+"""The calibration writes (`calrun.trim`, `calrun.zero.apply`, `calrun.restore`; `calrun.current` is calcurrent's): every one goes
 through host/cal/calstore.py (CalStore.update: under its lock, guarded by the rev the page read), and the drives must be where the verb says.
 Split from the former calverbs module (33c92382): the reads are host/calrun/calreads.py, the other calrun actions host/calrun/calhandlers.py, the dispatch the verb
 registry (host/served/realcmd.py REAL_HANDLERS). The write functions take an Engine (host/cranklevel/rigengine.py) and act on it; `crank_write` is the
@@ -6,7 +6,7 @@ crank-level rig's door (its lock, its own checks; the skip source is host/calrun
 to the same rezero (`platform_zero`: the exit from a continuity hold, host/safety/lastpose.py).
 
 A file that is not there is never created by a verb on an emulator (its default path is the real machine's file): `_no_file`.
-The bounds of a verb's numbers (|deg| <= 2, the working current's range) are the verb table's (host/contract/verbs.py `check`), not repeated here."""
+The bounds of a verb's numbers (|deg| <= 2) are the verb table's (host/contract/verbs.py `check`), not repeated here."""
 
 from __future__ import annotations
 
@@ -19,7 +19,6 @@ import numpy as np
 
 from host.cal import calhist
 from host.calrun import rezero, zerocheck
-from host.link import wire
 from host.cal import calib as calibio
 from host.link import calmodel
 from host.calrun.calreads import store
@@ -169,8 +168,7 @@ def _roll_back_zero(eng: Engine, written: calmodel.Calib, prev_zero_rad, origin:
     #212, not a round trip through degrees) after a trim was voided: a store write of its own (the rev moved twice), and the session adopts the
     rolled-back calibration, so the next write does not conflict with the one it made."""
     s = eng.s
-    rolled = _undo(
-        eng,
+    rolled = _undo(eng.m,
         "trim",
         lambda: save_zero(written, tuple(float(x) for x in prev_zero_rad), "trim rolled back: a Stop or a re-stage came during its write", s.geom, origin),
     )
@@ -181,7 +179,7 @@ def _roll_back_zero(eng: Engine, written: calmodel.Calib, prev_zero_rad, origin:
 UNDO_TRIES, UNDO_WAIT = 40, 0.25  # an undo waits for the store's lock as a write does (~10 s in all)
 
 
-def _undo[T](eng: Engine, what: str, write: Callable[[], T]) -> T:
+def _undo[T](m, what: str, write: Callable[[], T]) -> T:
     """The undo of a write a Stop voided (#209): a store write of its own, retried while the store's lock is busy. When it cannot be written,
     the file keeps the voided value: the machine is held (Enable refused until the calibration is reloaded) and the answer says so. It never
     answers 'retry': the voided value is on disk, and a retry of the command would stack on it."""
@@ -192,79 +190,11 @@ def _undo[T](eng: Engine, what: str, write: Callable[[], T]) -> T:
             if e.kind == "locked" and k < UNDO_TRIES - 1:
                 time.sleep(UNDO_WAIT)
                 continue
-            eng.m.hold_enable = f"cal_pending: a Stop-voided {what} is in the file (its undo was refused: {e})"
+            m.hold_enable = f"cal_pending: a Stop-voided {what} is in the file (its undo was refused: {e})"
             raise Refused(
                 f"a Stop came during the {what}'s write and its undo could not be written: the file keeps the voided value, Enable is held: reload the calibration"
             ) from e
     raise AssertionError("unreachable")
-
-
-def current(eng: Engine, ma: list[float], origin: dict | None = None, stops=None, epoch: int | None = None) -> str:
-    """The drives' working current (calibration `current_ma`, mA, six legs). The G474 takes it in a CONFIG, and a CONFIG only while it is off
-    (firmware rule: the wiring is never re-mapped under power), so only then; the Enable after boots the drives with it (RAM only).
-    Staged (#230): the checks under eng.lock; the store write outside it; the adoption and the CONFIG published under eng.lock after the Stop
-    check (`stops.commit`). A Stop that came during the write rolls the file's current back and refuses the command."""
-    s, m = eng.s, eng.m
-    with eng.lock:
-        st = m.status()
-        if st.state != "off":
-            raise Refused(f"the machine is {st.state}: the G474 takes a current only while off (release first)")
-        if s.calib.rev is None:
-            raise _no_file()
-        vals = [int(round(x)) for x in ma]
-        if len(vals) != 6 or not all(wire.CURRENT_MIN <= x <= wire.CURRENT_MAX for x in vals):
-            raise Refused(f"current: six values {wire.CURRENT_MIN}-{wire.CURRENT_MAX} mA")
-        base = s.calib
-    _precheck(stops, epoch)  # (#262: a current a Stop admitted since the command voids writes nothing; the file is not touched)
-    try:
-        doc = calibio.store_write(
-            base,
-            "host:current",
-            f"current {vals}",
-            lambda d: d.update(current_ma=list(vals)),
-            ("current_ma",),
-            lock_timeout=LOCK_WAIT_S,
-            origin=origin or origin_of("current", verb="calrun.current"),
-        )
-    except Conflict as e:
-        raise _conflict(e) from e
-    new = calibio.adopt(base, doc, base.zero)
-
-    def publish() -> None:  # under eng.lock: the memory, the CONFIG to the off G474 (the supervision sends it at once: RealMachine.set_calib)
-        s.calib = m.calib = new
-        m.set_calib(new)
-
-    try:
-        if stops is None:
-            with eng.lock:
-                publish()
-        else:
-            stops.commit(epoch, eng.lock, publish)
-    except ValueError as e:  # a Stop since the command: the file's current goes back, nothing is sent
-        _roll_back_current(eng, new, base, origin)
-        raise Refused(str(e)) from e
-    eng.task = f"current {vals}"
-    eng.log("current", vals)
-    return f"current {vals} mA: sent to the off G474; Enable boots the drives with it"
-
-
-def _roll_back_current(eng: Engine, written: calmodel.Calib, base: calmodel.Calib, origin: dict | None) -> None:
-    """The file's current goes back to the one it had (a store write of its own), and the session adopts it."""
-    doc = _undo(
-        eng,
-        "current",
-        lambda: calibio.store_write(
-            written,
-            "host:current",
-            "current rolled back: a Stop came during its write",
-            lambda d: d.update(current_ma=list(base.current_ma)),
-            ("current_ma",),
-            lock_timeout=LOCK_WAIT_S,
-            origin=origin or origin_of("current", verb="calrun.current"),
-        ),
-    )
-    with eng.lock:
-        eng.s.calib = eng.m.calib = calibio.adopt(written, doc, written.zero)
 
 
 def zero_apply(
@@ -447,7 +377,7 @@ def restore(live, msg: dict, origin: dict | None = None) -> dict:
 
 
 def crank_write(live, action: str, msg: dict, who: str | None = None, client: str | None = None, skip=None) -> str:
-    """calrun.trim / current / zero.apply on the crank-level rig: on its engine. `manual` is the page's measured truth, `landing` the reads the
+    """calrun.trim / current / zero.apply: the trim and zero writers of each rig (current: calcurrent); the crank-level rig: on its engine. `manual` is the page's measured truth, `landing` the reads the
     operator confirmed; source `skip` is `skip(live, eng, msg, origin=, epoch=)` (host/calrun/skipapply.apply, passed by the handler). Each
     write takes the engine's lock only for its own O(1) parts (#230); the store writes and the re-zero run outside it."""
     from host.cranklevel.rigverbs import legs_of  # the rig's own vocabulary, loaded for the crank-level writes only  # lazy: defers numba
@@ -460,14 +390,16 @@ def crank_write(live, action: str, msg: dict, who: str | None = None, client: st
 
         epoch = live.admitted_epoch()  # (a Stop admitted after this command voids the increment: checked under the runner's lock)
         return caltrim.trim(live, int(msg["leg"]), float(msg["deg"]), origin=org, epoch=epoch)
+    if action == "current":
+        from host.calrun import calcurrent  # its one writer, both rigs  # lazy: it imports this module's write helpers
+
+        return calcurrent.apply(live, msg, org, epoch=live.admitted_epoch())  # (a Stop admitted after this command voids it)
     if live.crank is None:
         raise ValueError(f"calrun.{action}: this machine is not a crank-level rig")
     eng = live.crank
     epoch = live.admitted_epoch()  # (a Stop admitted after this command voids it: checked before anything is written, and at each publish)
     if action == "trim":
         return trim(eng, int(msg["leg"]), float(msg["deg"]), origin=org, stops=live.stops, epoch=epoch)
-    if action == "current":
-        return current(eng, [float(x) for x in (msg["ma"] if isinstance(msg["ma"], list) else [msg["ma"]] * 6)], origin=org, stops=live.stops, epoch=epoch)
     if msg.get("source") == "skip":
         if skip is None:
             raise ValueError("zero.apply source skip: no skip writer on this path")

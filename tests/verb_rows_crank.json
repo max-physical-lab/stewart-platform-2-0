@@ -907,7 +907,7 @@
     "args": {
       "ma": "ma6"
     },
-    "summary": "the drives' working current (off only; the crank-level rig only: the platform refuses it)",
+    "summary": "the drives' working current (off only; host/calrun/calcurrent.py, both rigs)",
     "bounds": {
       "ma": [
         100.0,

@@ -112,7 +112,7 @@ EXEMPT = {
     ("host/calrun/boardcal.py", "main"): "the board fit's CLI (the child process of caljobs): the same as write_lens, killed by a Stop",
     ("host/calrun/skipwatch.py", "main"): "the baseline fit's CLI (the child process of caljobs): writes the model section only; killed by a Stop",
     ("host/cal/calib.py", "write_host"): "a test-facing host write (the store write it makes is store_write): no host/ caller, six tests call it",
-    ("host/cal/calib.py", "store_write"): "the store write helper: its host/ callers are calwrites' three store writes, each in a guarded writer",
+    ("host/cal/calib.py", "store_write"): "the store write helper: its host/ callers are calwrites' trim write and calcurrent's two, each in a guarded writer",
     ("host/cal/calfile.py", "_write"): "the bringup file's store write (a bring-up tool, not the served machine)",
     (
         "host/cal/geomstore.py",
@@ -129,7 +129,7 @@ EXEMPT = {
         "_roll_back_zero",
     ): "the undo of a trim whose publish was refused (a Stop came during its file write, or the engine's zero moved under the stage): it restores the zero the file held before the command; the refused publish is what the Stop check decided, so no Stop has anything left to void",
     (
-        "host/calrun/calwrites.py",
+        "host/calrun/calcurrent.py",
         "_roll_back_current",
     ): "the undo of a current whose publish a Stop refused: it restores the current_ma the file held before the command; nothing is sent to the G474",
     (
@@ -143,7 +143,7 @@ EXEMPT = {
     (
         "host/machine/realmachine.py",
         "set_calib",
-    ): "the G474's calibration expectation: only calwrites.current's publish calls it, under the Stop check (stops.commit); it sends nothing itself (#214: a def named as a primitive is a writer)",
+    ): "the G474's calibration expectation: only calcurrent.write's publish calls it, under the Stop check (stops.commit); it sends nothing itself (#214: a def named as a primitive is a writer)",
     (
         "host/rules/applied.py",
         "trim",
@@ -172,7 +172,7 @@ PROVEN = {
     ("host/calrun/caltrim.py", "_drain"): "delegates",
     ("host/calrun/rezero.py", "_undo_failed"): "guarded",
     ("host/calrun/calwrites.py", "_roll_back_zero"): "guarded",
-    ("host/calrun/calwrites.py", "_roll_back_current"): "guarded",
+    ("host/calrun/calcurrent.py", "_roll_back_current"): "guarded",
     ("host/calrun/rezero.py", "_revert_published"): "guarded",
     ("host/camera/visioncal.py", "measure_tau"): "non_machine",
     ("host/camera/visioncal.py", "verb"): "non_machine",
@@ -192,10 +192,10 @@ PENDING = {  # key: (reason, ((path, unit, token), ...)). The test below confirm
     # and contains its token (the call or name the reason relies on); the reason itself is not proven by an AST fact. Units, not line numbers:
     # an insertion above must not turn the guard red. PENDING may only shrink.
     ("host/machine/realmachine.py", "set_calib"): (
-        "the G474's calibration expectation (the link's CONFIG check): its callers are calwrites.current's publish (under the Stop check: stops.commit) and calwrites.restore (under the runner lock, #525)",
+        "the G474's calibration expectation (the link's CONFIG check): its callers are calcurrent.write's publish (under the Stop check: stops.commit) and calwrites.restore (under the runner lock, #525)",
         (
             ("host/machine/realmachine.py", "set_calib", "def set_calib("),
-            ("host/calrun/calwrites.py", "current", "m.set_calib(new)"),
+            ("host/calrun/calcurrent.py", "write", "m.set_calib(new)"),
             ("host/calrun/calwrites.py", "restore", "m.set_calib(sess.calib)"),
         ),
     ),
@@ -247,8 +247,8 @@ PENDING = {  # key: (reason, ((path, unit, token), ...)). The test below confirm
         "the store helper: its host/ callers are calwrites' three store writes",
         (
             ("host/calrun/calwrites.py", "save_zero", "calibio.store_write("),
-            ("host/calrun/calwrites.py", "current", "calibio.store_write("),
-            ("host/calrun/calwrites.py", "_roll_back_current", "calibio.store_write("),
+            ("host/calrun/calcurrent.py", "write", "calibio.store_write("),
+            ("host/calrun/calcurrent.py", "_roll_back_current", "calibio.store_write("),
         ),
     ),
     ("host/cal/calib.py", "write_host"): (

@@ -214,13 +214,13 @@ CAL_ROWS: tuple[Verb, ...] = (
     Verb(
         "calrun",
         "current",
-        rigs=frozenset({CRANK}),
+        rigs=BOTH,
         drives=True,
         power="off",
         args=args(f"ma:ma6[{CURRENT_MIN},{CURRENT_MAX}]={CURRENT_PAGE_DEFAULT}@"),
         widget="cal-current",
         cli="cal current MA",
-        summary="the drives' working current (off only; the crank-level rig only: the platform refuses it)",
+        summary="the drives' working current (off only; host/calrun/calcurrent.py, both rigs)",
     ),
     Verb(
         "calrun",

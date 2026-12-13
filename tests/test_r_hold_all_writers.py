@@ -24,7 +24,7 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 
-from host.calrun import calwrites, trimsettle
+from host.calrun import calcurrent, calwrites, trimsettle
 from host.calrun.boardrec import Record
 from host.cranklevel import rigfold
 from host.safety import powerview
@@ -220,7 +220,7 @@ def _crank_fold(e):
 
 CRANK = {
     "crank_trim": ("on", None, lambda e: calwrites.trim(e, 0, 2.0)),
-    "crank_current": ("off", None, lambda e: calwrites.current(e, [1000.0] * 6)),
+    "crank_current": ("off", None, lambda e: calcurrent.write(e.s, e.m, e.lock, [1000.0] * 6)),
     "crank_settle": ("on", _crank_trim_setup, _crank_settle),
     "crank_skip": ("stopped", None, _crank_skip),  # (the skip is judged at rest: zero_apply refuses an Enabled machine)
     "rigfold_fold": ("on", None, _crank_fold),

@@ -17,7 +17,7 @@ from typing import Any, cast
 import numpy as np
 import pytest
 
-from host.calrun import calwrites, caltrim
+from host.calrun import calcurrent, calwrites, caltrim
 from host.cal import calib as calmod
 from host.cranklevel import rigengine
 from host.contract import verbs
@@ -80,8 +80,7 @@ def _probe_current(monkeypatch, tmp_path=None):
 
     def fn(state):
         s = SimpleNamespace(calib=SimpleNamespace(rev=1, zero=(0.0,) * 6), machine=_machine(state))
-        eng = SimpleNamespace(s=s, m=_machine(state), lock=threading.Lock())
-        calwrites.current(cast(Any, eng), [1000.0] * 6)
+        calcurrent.write(s, _machine(state), threading.Lock(), [1000.0] * 6)
 
     return fn
 
@@ -303,7 +302,7 @@ def test_hello_publishes_the_state_need_per_rig():
     assert by[("stream", None)]["power"] == "on", "the crank rig's stream refuses a stopped machine (its pose is dropped by the stopped tick)"
     plat0 = {(r["type"], r["action"]): r for r in verbs.hello_verbs("real", "platform")}
     assert plat0[("script", None)]["power"] == "on" and plat0[("stream", None)]["power"] == "on"
-    assert ("calrun", "current") not in {(r["type"], r["action"]) for r in verbs.hello_verbs("real", "platform")}, "the platform refuses current: no row"
+    assert ("calrun", "current") in {(r["type"], r["action"]) for r in verbs.hello_verbs("real", "platform")}, "both rigs set the current"
     plat = {(r["type"], r["action"]): r for r in verbs.hello_verbs("real", "platform")}
     assert plat[("calrun", "trim")]["power"] == "any"
 

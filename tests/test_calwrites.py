@@ -12,7 +12,7 @@ from host.cal import calhist, calib
 from host.calrun import rezero
 from host.link import calmodel
 from host.cal.calstore import CalStore
-from host.calrun import calwrites
+from host.calrun import calcurrent, calwrites
 from host.base.refused import Refused
 from host.cranklevel import rigfold
 from host.cranklevel.rigengine import Engine, fold_zero
@@ -38,6 +38,11 @@ class Clock:
 
     def sleep(self, s):
         self.t += s
+
+
+def current(e, ma) -> str:
+    """calrun.current on a stub engine (host/calrun/calcurrent.py write)."""
+    return calcurrent.write(e.s, e.m, e.lock, ma)[0]
 
 
 def verb(fn, *args) -> dict:
@@ -200,7 +205,7 @@ def test_apply_current_keeps_sections(tmp_path, cal_file):
     before = file_of(cal_file)
     m = Machine(state="off")
     e = engine(tmp_path, m, calib.load(cal_file))
-    assert verb(calwrites.current, e, CUR_LEG0)["ok"]
+    assert verb(current, e, CUR_LEG0)["ok"]
     after = file_of(cal_file)
     skip = {"current_ma", "rev", "write", "host_writes"}
     assert {k: v for k, v in before.items() if k not in skip} == {k: v for k, v in after.items() if k not in skip}
@@ -265,7 +270,7 @@ def test_emulator_session_never_writes_the_file(tmp_path, cal_file):
     e = engine(tmp_path, m, calmodel.IDENTITY)
     assert verb(calwrites.trim, e, 0, 2.0) == {"ok": False, "msg": str(calwrites._no_file())}
     m.state = "off"
-    assert verb(calwrites.current, e, CUR_LEG0)["ok"] is False
+    assert verb(current, e, CUR_LEG0)["ok"] is False
     assert cal_file.read_bytes() == raw
 
 

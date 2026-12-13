@@ -6,7 +6,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from host.calrun import calwrites
+from host.calrun import calcurrent, calwrites
 from host.camera import visionzero as vz
 from tests.livestub import session_stub, stops_for
 
@@ -53,7 +53,7 @@ def test_a_current_admitted_before_a_stop_writes_nothing(monkeypatch):
     epoch = live.stops.admitted_epoch(None)  # the current's command
     _admit_stop(live)
     with pytest.raises(ValueError, match="Stop came"):
-        calwrites.current(eng, [1000.0] * 6, stops=live.stops, epoch=epoch)  # pyright: ignore[reportArgumentType] -- a minimal engine stub
+        calcurrent.write(session, machine, eng.lock, [1000.0] * 6, stops=live.stops, epoch=epoch)  # pyright: ignore[reportArgumentType] -- minimal stubs
     assert written == [], "a current a Stop voided was written"
 
 
