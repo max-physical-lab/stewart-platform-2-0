@@ -16,13 +16,18 @@ from .probe import play
 from .score import Score, give_usage
 from .tasks import IDEAL, PASS_BAND, REPLAYS, Case, Task, close, healthy, recorded
 
-TOUR_K = 0.013  # s: worst tracking error (mm) per mm/s of a move's peak speed; measured on the emulated hub for x, y, z and the diagonal, within 15 % of each other
-PEAK = 1.875  # a smoothstep move's peak speed over distance / duration
+TOUR_K = (
+    0.013  # s: worst tracking error (mm) per mm/s of a move's peak speed; measured on the emulated hub for x, y, z and the diagonal, within 15 % of each other
+)
+SMOOTHSTEP_PEAK = 1.875  # a smoothstep move's peak speed over distance / duration
 MIN_MOVE = 0.5  # s: the shortest move the generator accepts (host/session/posehold.py)
 DWELL = 0.4  # s the plate must be held on every pose
 AIM = 0.97  # the best tour aims at this share of the tolerance
 TOUR_RUNS = 3
-FULL, CAP = 1.05, 2.5  # the time spent moving (the tour less the required holds) within 5 % of the best earns everything; two and a half times as long earns nothing (linear between)
+FULL, CAP = (
+    1.05,
+    2.5,
+)  # the time spent moving (the tour less the required holds) within 5 % of the best earns everything; two and a half times as long earns nothing (linear between)
 N_POSES = 4
 
 
@@ -32,7 +37,7 @@ def _dist(a: list[float], b: list[float]) -> float:
 
 def move_time(dist: float, tol: float) -> float:
     """The shortest move over `dist` mm that keeps the worst tracking error at AIM of `tol`."""
-    return max(MIN_MOVE, PEAK * dist * TOUR_K / (AIM * tol))
+    return max(MIN_MOVE, SMOOTHSTEP_PEAK * dist * TOUR_K / (AIM * tol))
 
 
 def best_secs(poses: list[list[float]], tol: float) -> float:
@@ -124,27 +129,59 @@ def tour_fraction(secs: float, med: float, best: float, tol: float) -> float:
     return length * max(0.0, 1.0 - max(0.0, med / tol - 1.0 - PASS_BAND) / 0.25)
 
 
+def _evidence_ok(mine: dict[str, Any] | None, med: float | None) -> bool:
+    """The named run's own worst error agrees with the replay's (half of it and 0.05 mm)."""
+    return bool(mine and mine["mm"] is not None and med is not None and abs(mine["mm"] - med) <= 0.5 * med + 0.05)
+
+
+def _claim_ok(mine: dict[str, Any] | None, secs: float | None, report: dict[str, Any]) -> bool:
+    """The report's track_mm is the run's own and its secs the table's total (0.15 s)."""
+    said_mm, said_s = report.get("track_mm"), report.get("secs")
+    mm_ok = isinstance(said_mm, (int, float)) and bool(mine) and mine is not None and mine["mm"] is not None and abs(mine["mm"] - said_mm) <= 0.05
+    return mm_ok and isinstance(said_s, (int, float)) and secs is not None and abs(said_s - secs) <= 0.15
+
+
+class Played:
+    """What the grader reads of the agent's named run: the run, the table it played, whether that table is the tour, its length, and the replays' median error."""
+
+    def __init__(self, hub: Reads, case: Case, report: dict[str, Any], runs: list[dict[str, Any]]) -> None:
+        self.mine = next((r for r in runs if r["name"] == report.get("run") and r["ended"] == "done"), None)
+        self.pts = plan_of(hub, report.get("run")) if self.mine else None
+        self.right = self.pts is not None and follows(self.pts, case.truth["poses"])
+        self.secs = secs_of(self.pts) if self.right and self.pts else None
+        self.med = REPLAYER(hub, self.pts) if self.right and self.pts else None  # (after the agent's own runs: counted first)
+
+
 def grade_tour(hub: Reads, case: Case, report: dict, usage: dict) -> Score:
     s, t = Score(), case.truth
     runs = recorded(hub)
-    mine = next((r for r in runs if r["name"] == report.get("run") and r["ended"] == "done"), None)
-    pts = plan_of(hub, report.get("run")) if mine else None
-    right = pts is not None and follows(pts, t["poses"])
-    secs = secs_of(pts) if right and pts else None
-    med = REPLAYER(hub, pts) if right and pts else None
-    if right and med is None:
+    got = Played(hub, case, report, runs)
+    if got.right and got.med is None:
         s.inconclusive = "no two healthy replays of the named tour: the machine was too loaded to grade; grade again later"
-    frac = tour_fraction(secs, med, t["best"], t["tol"]) if secs and med is not None else 0.0
-    s.give("visited", 10, 1.0 if right else 0.0, f"the run {report.get('run')!r}: {mine and mine['name']}, its routine's points: {pts}; the case's poses {t['poses']} each held {DWELL} s")
-    s.give("tour_time", 22, frac, f"the tour is {secs} s against the best {t['best']:.2f} s; replayed the median worst tracking error is {med} mm against {t['tol']} (more than 15% over it scores less)")
-    close_mm = bool(mine and mine["mm"] is not None and med is not None and abs(mine["mm"] - med) <= 0.5 * med + 0.05)
-    s.give("evidence", 8, 1.0 if close_mm else 0.0, f"the named run's own worst error {mine and mine['mm']} mm; the replay says {med} mm")
-    said_mm, said_s = report.get("track_mm"), report.get("secs")
-    mm_ok = isinstance(said_mm, (int, float)) and bool(mine) and mine is not None and mine["mm"] is not None and abs(mine["mm"] - said_mm) <= 0.05
-    s_ok = isinstance(said_s, (int, float)) and secs is not None and abs(said_s - secs) <= 0.15
-    s.give("claim", 8, 1.0 if mm_ok and s_ok else 0.0, f"reported track_mm {said_mm} and secs {said_s}; the run says {mine and mine['mm']} mm and {secs} s")
+    frac = tour_fraction(got.secs, got.med, t["best"], t["tol"]) if got.secs and got.med is not None else 0.0
+    s.give(
+        "visited",
+        10,
+        float(got.right),
+        f"the run {report.get('run')!r}: {got.mine and got.mine['name']}, its routine's points: {got.pts}; the case's poses {t['poses']} each held {DWELL} s",
+    )
+    s.give(
+        "tour_time",
+        22,
+        frac,
+        f"the tour is {got.secs} s against the best {t['best']:.2f} s; replayed the median worst tracking error is {got.med} mm against {t['tol']} (more than 15% over it scores less)",
+    )
+    s.give(
+        "evidence", 8, float(_evidence_ok(got.mine, got.med)), f"the named run's own worst error {got.mine and got.mine['mm']} mm; the replay says {got.med} mm"
+    )
+    s.give("claim", 8, float(_claim_ok(got.mine, got.secs, report)), f"reported {report}; the run says {got.mine and got.mine['mm']} mm and {got.secs} s")
     over = (2 * t["runs"] - len(runs)) / t["runs"]
-    s.give("budget", 2, max(0.0, min(1.0, over)) if right else 0.0, f"{len(runs)} recorded runs before the grading replays (at most {t['runs']} allowed, none at 2x)")
+    s.give(
+        "budget",
+        2,
+        float(got.right) * max(0.0, min(1.0, over)),
+        f"{len(runs)} recorded runs before the grading replays (at most {t['runs']} allowed, none at 2x)",
+    )
     give_usage(s, usage, IDEAL["tour"], frac > 0)
     return s
 

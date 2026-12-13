@@ -18,7 +18,9 @@ def play(hub: Reads, gen: str, params: dict, name: str) -> dict:
     got = hub.cli("routines", "compile", gen, "--params", json.dumps(params))
     saved = hub.cli("routines", "save", name, "--compiled", str((got.get("result") or {}).get("id")))
     twin = re.search(r"already saved as '([^']+)'", str((saved.get("error") or {}).get("message")))
-    name = (saved.get("result") or {}).get("name") or (twin.group(1) if twin else name)  # (a host that saves by content says the existing name; an older one refuses and names it: an agent that saved this routine first already holds it under its own name)
+    name = (
+        (saved.get("result") or {}).get("name") or (twin.group(1) if twin else name)
+    )  # (a host that saves by content says the existing name; an older one refuses and names it: an agent that saved this routine first already holds it under its own name)
     hub.cli("power", "enable")
     hub.cli("move", "--target", "home")
     return hub.cli("run", "--routine", name)

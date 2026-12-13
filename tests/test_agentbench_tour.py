@@ -26,7 +26,7 @@ class TourHub:
         prev, worst = [0.0, 0.0, 0.0], 0.0
         for r in points:
             here = [r["x"], r["y"], r["z"]]
-            worst = max(worst, tour.PEAK * math.dist(prev, here) / r["move"] * tour.TOUR_K)
+            worst = max(worst, tour.SMOOTHSTEP_PEAK * math.dist(prev, here) / r["move"] * tour.TOUR_K)
             prev = here
         return worst * self.noise
 

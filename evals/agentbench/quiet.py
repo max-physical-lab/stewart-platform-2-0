@@ -8,6 +8,7 @@ import json
 import re
 import shlex
 import subprocess
+from typing import Any
 
 from .hub import ROOT, Reads
 from .tasks import Case
@@ -32,6 +33,8 @@ def replay_on_quiet_node(hub: Reads, case: Case, f1: float, seed: int) -> float 
     return _queued(f"agentbench limit seed {seed}: replays of f1 {f1} on a quiet node (grading)", f"limit --seed {seed} --f1 {f1}")
 
 
-def replay_tour_on_quiet_node(hub: Reads, points: list[dict], seed: int) -> float | None:
+def replay_tour_on_quiet_node(hub: Reads, points: list[dict[str, Any]], seed: int) -> float | None:
     """The median worst tracking error of healthy replays of the tour task's agent-built points table."""
-    return _queued(f"agentbench tour seed {seed}: replays of the agent's tour on a quiet node (grading)", f"tour --seed {seed} --points {shlex.quote(json.dumps(points))}")
+    return _queued(
+        f"agentbench tour seed {seed}: replays of the agent's tour on a quiet node (grading)", f"tour --seed {seed} --points {shlex.quote(json.dumps(points))}"
+    )

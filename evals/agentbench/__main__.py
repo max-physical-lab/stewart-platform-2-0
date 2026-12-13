@@ -86,6 +86,14 @@ def calibrate(task: Task, case: Case, port: int, scale: float, ns_name: str = ""
     return 0 if out["oracle"]["total"] >= 95 and out["null"]["total"] <= 5 else 1
 
 
+def _quiet_replays(task: str, seed: int) -> None:
+    """Grade the replaying tasks' measurements on a quiet node, not on this hub."""
+    if task == "limit":
+        tasks_mod.REPLAYER = lambda hub, case, f1: replay_on_quiet_node(hub, case, f1, seed)
+    if task == "tour":
+        tour.REPLAYER = lambda hub, points: replay_tour_on_quiet_node(hub, points, seed)
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="evals.agentbench")
     ap.add_argument("cmd", choices=["prepare", "grade", "calibrate", "replay"])
@@ -111,10 +119,8 @@ def main(argv: list[str] | None = None) -> int:
             median = tour.replayed_tour(hub, json.loads(ns.points)) if ns.task == "tour" else replayed(hub, case, ns.f1)
             print("REPLAY " + json.dumps({"median": median, "load1": [round(load, 1), round(os.getloadavg()[0], 1)]}))
         return 0
-    if ns.cmd == "grade" and ns.task == "limit" and not ns.local_replay:
-        tasks_mod.REPLAYER = lambda hub, case, f1: replay_on_quiet_node(hub, case, f1, ns.seed)
-    if ns.cmd == "grade" and ns.task == "tour" and not ns.local_replay:
-        tour.REPLAYER = lambda hub, points: replay_tour_on_quiet_node(hub, points, ns.seed)
+    if ns.cmd == "grade" and not ns.local_replay:
+        _quiet_replays(ns.task, ns.seed)
     if ns.cmd == "prepare":
         hub = Hub(ns.port, ns.scale).start()
         task.setup(hub, case)
