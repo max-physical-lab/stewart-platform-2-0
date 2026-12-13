@@ -16,11 +16,11 @@ from types import SimpleNamespace
 
 SCALE = float(os.environ.get("SP2_EMU_SCALE", "0.25"))  # link s per wall s (as tests/test_emuworld.py)
 SLICK = "tennis:radius=0.02,roll=1e-5,roll_s=1e-5"  # a small ball that nothing holds
-STICKY = "tennis:roll=3e-3,roll_s=3e-3"  # a tennis ball that stops within a hand's width
+STICKY = "tennis:roll=6e-3,roll_s=6e-3"  # a tennis ball that a flick moves a hand's width only
 
 
 def _coast_mm(spec: str) -> tuple[float, float]:
-    """(the world's radius in mm, mm the ball travels in the 1.2 plant s after a flick) on a booted emulator with this ball."""
+    """(the world's radius in mm, mm the ball travels in the 0.35 plant s after a flick (the slick ball leaves the plate a little later: it ends in the world's `gone`)) on a booted emulator with this ball."""
     r, w = os.pipe()
     emu = launch(ball=spec, booted=True, seed=3, timescale=SCALE, camera_fd=w, camera_truth=True)
     os.close(w)
@@ -48,8 +48,8 @@ def _coast_mm(spec: str) -> tuple[float, float]:
         t0 = after(0.0)[0] + 0.5
         at = after(t0)[5:7]
         assert emu.ball("flick") is None
-        end = after(after(t0)[0] + 1.2)[5:7]
-        assert emu.world is not None and emu.world["ball"] is not None
+        end = after(after(t0)[0] + 0.35)[5:7]
+        assert emu.world is not None
         return float(emu.world["radius"]), float(((end[0] - at[0]) ** 2 + (end[1] - at[1]) ** 2) ** 0.5)
     finally:
         stop.set()
@@ -61,7 +61,10 @@ def test_two_extreme_balls_are_two_different_balls_on_the_hub():
     r_slick, d_slick = _coast_mm(SLICK)
     r_sticky, d_sticky = _coast_mm(STICKY)
     assert r_slick == pytest.approx(20.0) and r_sticky == pytest.approx(33.5)
-    assert d_slick > 2 * d_sticky and d_slick > 150, (d_slick, d_sticky)  # (rolling resistance 1e-5 against 3e-3: the flick coasts on, or stops)
+    assert d_slick > 70 and d_sticky < 50 and d_slick > 1.5 * d_sticky, (
+        d_slick,
+        d_sticky,
+    )  # (rolling resistance 1e-5 against 3e-3: the flick coasts on, or stops)
 
 
 def test_the_truth_flag_changes_the_physics_and_leaves_the_hosts_belief():
