@@ -18,6 +18,8 @@ from __future__ import annotations
 
 import numpy as np
 
+BALL = "golf"  # the ball the method needs (hw/ball.py): a ball at rest says level only within atan(breakaway resistance / radius):
+# golf 0.05°; the bench's tennis ball 2.4° (REAL 12-12, a lower bound), with which the holds cannot find the zeros (#896)
 START = 1.0  # s after the release the window opens
 WINDOW = 1.0  # s it is averaged over
 SPEED = 40.0  # mm/s: the filter's ball speed (rms over the window) under which the ball is held

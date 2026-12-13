@@ -22,7 +22,7 @@ GATES = {"level": (1.0, 0.25), "level-final": (0.5, 0.12)}  # (mm, deg) of plate
 CRANK_SD_DEG = 0.25  # Catch's pingpong tolerance on a crank's zero (half of it, 0.125, is the aim: a warning)
 RECIPE = (
     "{n} holds, one per base of host.cal.calibrate.PLAN[:{n}] (`uv run python -m ident.bringup level --plan`): move to the base, put the\n"
-    "ball at the plate's centre by hand, let go, Balance for {s:.1f} s. Per hold write <dir>/runs/hold_{tag}_<k>.npz with t (s from the\n"
+    "golf ball (levelhold.BALL) at the plate's centre by hand, let go, Balance for {s:.1f} s. Per hold write <dir>/runs/hold_{tag}_<k>.npz with t (s from the\n"
     "release), cmd (n x 6 setpoints), est_pos, est_vel (n x 2, the host's ball estimate) and trim (6, the host's Host.cal in force: zeros\n"
     "before the first calibration). Hand within reach of the ball; the ball is the only thing that moves the plate off its base."
 )
@@ -32,7 +32,7 @@ def hold_job(a) -> dict:
     from . import sim  # lazy: defers coal/mujoco/numba/scipy
 
     w, k, cal = a
-    log = sim.balance_at(w, C.PLAN[k], C.HOLD_S + 0.2, cal)
+    log = sim.balance_at(replace(w, ball=level.BALL), C.PLAN[k], C.HOLD_S + 0.2, cal)
     return {"t": log["t"], "cmd": log["cmd"], "est_pos": log["est_pos"], "est_vel": log["est_vel"]}
 
 

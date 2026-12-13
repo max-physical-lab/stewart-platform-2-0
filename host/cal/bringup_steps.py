@@ -58,7 +58,7 @@ STEPS = (
         "Level / tilt / homing residual, coarse",
         "§2",
         "7 holds, all held; residual tilt <= 0.1 deg, pose <= 1.0 mm / 0.25 deg (1 sigma over the test poses), crank sd <= 0.25 deg",
-        "7 Balance holds (calibrate.BASES): ball by hand at the centre, let go, Balance 3.2 s; `level --plan` lists the bases.",
+        "7 Balance holds (calibrate.BASES), hub on --ball golf: a golf ball by hand at the centre, let go, Balance 3.2 s; `level --plan` lists the bases.",
         "Real rolling dead band (level.FLOOR 0.03 deg) is assumed [open #4]; workspace size [open #7]",
     ),
     Step(

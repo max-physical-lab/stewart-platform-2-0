@@ -20,7 +20,7 @@ def job(a):
     from host.sense.marker import MARKS  # lazy: defers cv2/numba
 
     if kind == "hold":
-        log = sim.balance_at(w, C.PLAN[name], C.HOLD_S + 0.2)
+        log = sim.balance_at(replace(w, ball=level.BALL), C.PLAN[name], C.HOLD_S + 0.2)
         return level.equilibrium(log["t"], log["cmd"], log["est_pos"], log["est_vel"])
     if kind == "servo":
         return sim.stream(w, stream.excite, stream.T_END + 0.5, cal)

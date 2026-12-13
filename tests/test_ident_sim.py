@@ -24,7 +24,7 @@ def zero(seed: int) -> np.ndarray:
 
 def hold(args):
     seed, k = args
-    log = sim.balance_at(sim.World(zero=zero(seed), seed=seed), C.BASES[k], C.HOLD_S + 0.2)
+    log = sim.balance_at(sim.World(ball=level.BALL, zero=zero(seed), seed=seed), C.BASES[k], C.HOLD_S + 0.2)
     return level.equilibrium(log["t"], log["cmd"], log["est_pos"], log["est_vel"])
 
 

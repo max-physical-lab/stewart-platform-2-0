@@ -198,13 +198,18 @@ def collect(hub: Hub, name: str, dest: Path, holds: bool = False) -> Future:
 
 def level(live, page, msg: dict, hub: Hub | None) -> dict:
     """One level hold (ident/step_level.py RECIPE): a balance trial of START + WINDOW + 0.2 s with its record `hold_<tag>_<k>`
-    (tag: level | final). The ball is put at the centre and released by hand when the trial starts; the hold's file is written when it
+    (tag: level | final). The ball (levelhold.BALL: the hub runs with it, any other is refused) is put at the centre and released by hand
+    when the trial starts; the hold's file is written when it
     ends (host/served/reallive.py hold -> host/session/holdtap.py). Only base k=0 (home): a plan base is not on the real machine yet."""
-    from host.cal.levelhold import START, WINDOW  # numpy only (host/cal/calibrate.py's HOLD_S is START + WINDOW)  # lazy: keeps host.server startup unchanged
+    from host.cal.levelhold import BALL, START, WINDOW  # numpy only (calibrate.HOLD_S = START + WINDOW)  # lazy: keeps host.server startup unchanged
 
     k = int(msg.get("k", 0))
     if k != 0:
         raise ValueError(f"calrun.record {msg['step']}: base {k}: only home (k 0) is offered on the real machine (a plan base is not yet)")
+    if live.opening.ball != BALL:  # a ball that rests on a tilt would store that tilt in the zeros, and the hold would look accepted (#896)
+        raise ValueError(
+            f"calrun.record {msg['step']}: this hub runs with a {live.opening.ball} ball; a level hold needs a {BALL} ball (--ball {BALL}). REAL's level is the plate IMU's: imurec level"
+        )
     tag = "final" if msg["step"] == "level-final" else "level"
     name = f"hold_{tag}_{k}"
     _hub(hub).mode(live, page, {"mode": "balance", "secs": START + WINDOW + 0.2, "record": name})

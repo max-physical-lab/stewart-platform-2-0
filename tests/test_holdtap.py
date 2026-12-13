@@ -13,7 +13,7 @@ from host.calrun import calrecord
 from host.session import holdtap
 from host.session.modes import Balance
 from core import paths
-from host.cal.levelhold import START, WINDOW
+from host.cal.levelhold import BALL, START, WINDOW
 from tests.livestub import runner_stub, session_stub
 
 
@@ -77,11 +77,17 @@ def test_the_level_recorder_asks_a_balance_trial_of_the_recipes_length(tmp_path,
         asked.update(msg)
 
     hub = calrecord.Hub(script=_unused, mode=start, tape_path=_unused, collect=_unused)
-    out = calrecord.start(SimpleNamespace(session=session_stub(runner=runner_stub(sensor=object()))), "page-1", {"step": "level"}, hub)
+    live = SimpleNamespace(session=session_stub(runner=runner_stub(sensor=object())), opening=SimpleNamespace(ball=BALL))
+    out = calrecord.start(live, "page-1", {"step": "level"}, hub)
     assert asked == {"mode": "balance", "secs": START + WINDOW + 0.2, "record": "hold_level_0"}
     assert isinstance(out, dict) and out["record"] == "hold_level_0"
-    calrecord.start(SimpleNamespace(session=session_stub(runner=runner_stub(sensor=object()))), "page-1", {"step": "level-final"}, hub)
+    calrecord.start(live, "page-1", {"step": "level-final"}, hub)
     assert asked["record"] == "hold_final_0"
+    asked.clear()
+    live.opening.ball = "tennis"  # rests on a 2° tilt: the hold would be accepted and store it in the zeros
+    with pytest.raises(ValueError, match="needs a golf ball"):
+        calrecord.start(live, "page-1", {"step": "level"}, hub)
+    assert not asked
 
 
 def test_a_plan_base_other_than_home_is_refused_with_the_reason(tmp_path, monkeypatch):
