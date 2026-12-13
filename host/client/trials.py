@@ -12,7 +12,7 @@ from collections.abc import Callable
 from .api import SETTLE, Client, Refused
 from .digest import way_out
 from .envelope import Fail
-from .reasons import stale_reads
+from .reasons import counts_line, stale_reads
 
 
 def claim_for(c: Client, verb: str, timeout: float, doing: str) -> None:
@@ -68,8 +68,11 @@ def _run_ended(c: Client, msg: dict, rec: str | None, session: str | None, timeo
     out: dict = {"done": msg.get("routine") or msg.get("name"), **({"session_recording": session} if session else {})}
     recorded = attach_recording(c, out, rec, timeout)
     if recorded and recorded.get("tracking"):
-        out["score"] = recorded["tracking"]  # (the recording's own: host/base/tracking.py, once, at its export)
-        if mark := stale_reads(out["score"]):
+        score = recorded["tracking"]  # (the recording's own: host/base/tracking.py, once, at its export)
+        if line := counts_line(score):
+            out = {"counts": line, **out}  # (first: whether the numbers below count, without reading the score for it)
+        out["score"] = score
+        if mark := stale_reads(score):
             out["warning"] = mark
     if recorded and recorded.get("ended") not in (None, "done"):
         raise Fail(

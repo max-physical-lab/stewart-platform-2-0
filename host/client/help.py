@@ -15,7 +15,7 @@ from host.tools.routetable import ROUTES
 BUILTIN_USAGE = (
     "status",
     "watch [SECS]",
-    "wait on|off|stopped|fault|ball_at_rest",
+    "wait on|off|stopped|fault|ball_at_rest|idle [--timeout S]",
     "frame",
     "hello [--full]",
     "verbs [--full]",
@@ -25,9 +25,24 @@ BUILTIN_USAGE = (
 STATUS_HELP = "the machine as an agent needs it: t (the machine's own clock, s; slower than wall time under load), power and its way back, mode, busy (a motion is under way; `mode` alone keeps naming the last one), pose [x y z mm, roll pitch yaw deg, in the base's (encoders') frame], home, level [roll, pitch] deg that makes the plate level to gravity (command these as roll, pitch for a level plate; only `balance` adds them itself; [0, 0] also where none is measured; level_why: why a stored one is not applied), driver (the lease holder's session number, null = nobody), lease (only while another page holds it: who it is, what it runs and the way past it), drives (only when they differ: one per leg 0-5), what is under way"
 
 
-def usage_lines(rows: list[dict]) -> list[str]:
-    """Every command's usage line: the hub's verb rows, the HTTP routes (`runs get NAME`, ...: host/tools/routetable.py), the client's own."""
-    return [*(r["cli"] for r in rows if r.get("cli")), *(r.cli for r in ROUTES if r.cli), *BUILTIN_USAGE]
+ZSH_NOTE = (
+    'zsh does not split a variable into words: keep this client in a function, `h() { uv run python -m host.client --hub HUB "$@"; }`, not in `H="..."; $H`'
+)
+
+
+def grouped_usage(rows: list[dict]) -> dict:
+    """`verbs`: every command's usage line (the hub's verb rows, the HTTP routes of host/tools/routetable.py, the client's own), by what it does to the
+    machine."""
+    reads = {(v.type, v.action) for v in verbs.rows() if v.observe}
+    keys = ("moves, powers or calibrates the machine", "stops (no lease needed)", "reads", "simulated world", "recordings, routines, devices")
+    out: dict[str, Any] = {k: [] for k in keys}
+    for r in rows:
+        if not r.get("cli"):
+            continue
+        key = 1 if r.get("stop") else 3 if r["type"] == "sim" else 0 if r.get("drives") else 2 if (r["type"], r.get("action")) in reads else 4
+        out[keys[key]].append(r["cli"])
+    out["reads"] += [*(r.cli for r in ROUTES if r.cli), *BUILTIN_USAGE]
+    return {**out, "note": ZSH_NOTE}
 
 
 def _parameter(p: dict) -> str:

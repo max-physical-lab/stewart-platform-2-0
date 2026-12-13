@@ -8,7 +8,7 @@ folder for every hub (SP2_ROUTINES_DIR, deploy/hooks/env.sh; host/routines/store
 
 from __future__ import annotations
 
-from host.contract.verbs import BOTH, Verb, args
+from host.contract.verbs import BOTH, ClientOpt, Verb, args
 
 ROWS: tuple[Verb, ...] = (
     Verb(
@@ -18,7 +18,8 @@ ROWS: tuple[Verb, ...] = (
         paused_ok=True,
         data=True,  # a plan drives nothing: it is asked at each pause in editing, paused or not
         args=args("gen:str@ params:json req?:int"),
-        cli="routines compile GEN --params JSON|FILE|k=v [--req N]",  # GEN: brown | excite | sweep | wave | waypoints (host/routines/generators/__init__.py; tests/test_routine_generators.py keeps this list)
+        client_opts=(ClientOpt("full", "flag", "print the preview, recipe and stamp too (the command line leaves them out)"),),
+        cli="routines compile GEN --params JSON|FILE|k=v [--req N] [--full]",  # GEN: brown | excite | sweep | wave | waypoints (host/routines/generators/__init__.py; tests/test_routine_generators.py keeps this list)
         summary="compile a generator's parameters (an object: --params as JSON in place, a FILE holding it, or k=v pairs for its numbers and names; `{}` takes the defaults; `compile --help` lists every generator's parameters and defaults) to a routine and walk it once about home (the motion space, the crank's speed and acceleration) and stamp it with this machine's conditions: a compiled routine, with its own id (the table and the stamp; a recompile for another setup is another routine, never an edit); answered later, "
         "to the asking page: {type: routines, action: compiled|superseded|interrupted, id, req, ok, data|error} (progress words come before, without id/ok). Not run, not saved. A newer compile of the "
         "same page replaces one under way (the older is answered superseded). GEN is one of brown, excite, sweep, wave, waypoints (a wrong name is refused with the list)",
@@ -53,7 +54,7 @@ ROWS: tuple[Verb, ...] = (
         data=True,
         args=args("name:slug@ compiled:str"),
         cli="routines save NAME --compiled ID",
-        summary="save the routine a compile answered with (`compiled`: its id; this hub keeps the last few) as NAME, with the conditions it was compiled under. A name that is taken, or the same compiled routine already saved, is refused with the name it is under",
+        summary="save the routine a compile answered with (`compiled`: its id; this hub keeps the last few) as NAME, with the conditions it was compiled under. A name that is taken by another routine is refused; the same compiled routine already saved (under this name or another) is not stored twice, and the command line answers it with the name it is under: `result.name` is the one `run --routine` takes",
     ),
     Verb(
         "routines",
@@ -74,7 +75,12 @@ ROWS: tuple[Verb, ...] = (
         paused_ok=True,
         data=True,
         widget="runs.list",
-        cli="runs list",
+        client_opts=(
+            ClientOpt("name", "str", "only the runs whose name holds TEXT", "TEXT"),
+            ClientOpt("last", "num", "only the N newest", "N"),
+            ClientOpt("brief", "flag", "one short entry each: name, how it ended, duration, track_mm, whether its loop counts"),
+        ),
+        cli="runs list [--name TEXT] [--last N] [--brief]",
         summary="the recorded runs, newest first (name, label, kind, how it ended, duration, sizes) and the saved routines, told to this page: {type: runs, runs, routines}; the CLI waits for and prints it. Per run: `ended` (how it finished: done, stopped, lost, ...) and `trip` (null when it ran to its end, else the same words: a guard trip or fault ends a run; `unknown: ...` when the recording holds no end), `tracking` (its score: host/base/tracking.py; `track_mm.at_s` and `read.age_ms.at_s` say when the worst was; `read.legs_ms[i]` is leg i's own read age (legs are numbered 0-5 everywhere) and `read.oldest_legs` the leg numbers whose reads were oldest, a tie listing all); `at` is the recording file's time in epoch seconds, and the digits after the routine's name are its local MMDDHHMMSS, not the run's start, `events` (how many lines of the session's event log it kept: commands sent and what the machine said, not only faults); the whole recording is `runs get NAME`",
     ),
     Verb(

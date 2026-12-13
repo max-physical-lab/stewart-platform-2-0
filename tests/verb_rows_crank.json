@@ -371,7 +371,7 @@
     "lease": "free",
     "urgent": false,
     "widget": "runs.list",
-    "cli": "runs list",
+    "cli": "runs list [--name TEXT] [--last N] [--brief]",
     "drives": false,
     "pausedOk": true,
     "stopNow": false,

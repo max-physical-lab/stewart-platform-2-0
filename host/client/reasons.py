@@ -1,5 +1,7 @@
 """Why a motion ended short, said from what the frames and its score show (host/client/api.py arrival): the late reads, the late tick."""
 
+import re
+
 from host.base.refused import Refused
 
 
@@ -16,6 +18,22 @@ def behind(h: dict, since: list) -> str | None:
         f"no fault, loss, cancel or limit, but the host's tick ran late during it: {over} overruns and {skipped} skipped ticks, "
         f"worst {t.get('max_ms', 0.0):.0f} ms late over its last ticks (the host behind real time drops late targets: `fw log`)"
     )
+
+
+def saved_as(refusal: str) -> str | None:
+    """The name a refused `routines save` says this compiled routine is already under (host/routines/store.py), else None."""
+    m = re.search(r"already saved as '([^']+)'", refusal)
+    return None if m is None else m.group(1)
+
+
+def counts_line(score: dict) -> str | None:
+    """Whether a run's tracking numbers count, in one line, from its score's loop verdict (host/safety/ladder.py loop_health); None: it has none."""
+    if not (loop := score.get("loop")):
+        return None
+    late = f"{loop['overruns'] + (loop.get('skipped') or 0)} of {loop['ticks']} host ticks late or never, load1 {loop.get('load1')}"
+    if loop["valid"]:
+        return f"yes by the host loop's counts ({late}); a loaded computer can still raise a reading"
+    return f"no ({late}): {loop['why']}"
 
 
 def stale_reads(score: dict) -> str | None:

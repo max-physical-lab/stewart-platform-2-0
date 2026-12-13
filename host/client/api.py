@@ -15,7 +15,6 @@ from __future__ import annotations
 import logging
 import asyncio
 import json
-import re
 import threading
 import time
 from collections import deque
@@ -32,8 +31,8 @@ from host.session import holding, policy
 from host.base import tracking  # the one score of a motion (host/base/tracking.py)
 from host.link import reads  # the firmware's age past which a read is not where the leg is
 from host.base.refused import Refused  # the one refusal (host/base/refused.py)
-from .digest import RestHold
-from .reasons import short_why, stale_reads, written
+from .digest import RestHold, busy
+from .reasons import saved_as, short_why, stale_reads, written
 
 RENEW = 1.0  # s between claims that keep the lease, when the hello does not say (hello.leaseRenewS)
 TRACE = 4000  # frames kept for scoring (~2 min at the hub's ~30 a second: a motion is certified to take less)
@@ -218,7 +217,10 @@ class Client:
         return self.wait_until(lambda: self._frame is not None and pred(self._frame), timeout, "a frame")
 
     def wait(self, state: str | tuple, timeout: float = 20.0) -> bool:
-        """Until the machine's power state is `state` (a name or a tuple of them; `ball_at_rest`: until the ball is); False after `timeout` s."""
+        """Until the machine's power state is `state` (a name or a tuple of them; `ball_at_rest`: until the ball is; `idle`: until nothing
+        moves, digest.busy); False after `timeout` s."""
+        if state == "idle":
+            return self.wait_for(lambda f: not busy(f["host"]), timeout)
         if state == "ball_at_rest":
             hold = RestHold()
             ok = self.wait_for(hold, timeout)
@@ -448,8 +450,8 @@ class Client:
         try:
             self.ask({"type": "routines", "action": "save", "name": name, "compiled": got["id"]}, timeout)
         except Refused as e:
-            if (m := re.search(r"already saved as '([^']+)'", str(e))) is not None:
-                return m.group(1)
+            if (twin := saved_as(str(e))) is not None:
+                return twin
             if "is taken" not in str(e):  # (a name that carries the id: taken is this routine)
                 raise
         return name

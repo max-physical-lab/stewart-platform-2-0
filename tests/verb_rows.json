@@ -371,7 +371,7 @@
     "lease": "free",
     "urgent": false,
     "widget": "runs.list",
-    "cli": "runs list",
+    "cli": "runs list [--name TEXT] [--last N] [--brief]",
     "drives": false,
     "pausedOk": true,
     "stopNow": false,
@@ -1175,7 +1175,7 @@
     "lease": "free",
     "urgent": false,
     "widget": null,
-    "cli": "routines compile GEN --params JSON|FILE|k=v [--req N]",
+    "cli": "routines compile GEN --params JSON|FILE|k=v [--req N] [--full]",
     "drives": false,
     "pausedOk": true,
     "stopNow": false,
@@ -1240,7 +1240,7 @@
       "name": "slug",
       "compiled": "str"
     },
-    "summary": "save the routine a compile answered with (`compiled`: its id; this hub keeps the last few) as NAME, with the conditions it was compiled under. A name that is taken, or the same compiled routine already saved, is refused with the name it is under"
+    "summary": "save the routine a compile answered with (`compiled`: its id; this hub keeps the last few) as NAME, with the conditions it was compiled under. A name that is taken by another routine is refused; the same compiled routine already saved (under this name or another) is not stored twice, and the command line answers it with the name it is under: `result.name` is the one `run --routine` takes"
   },
   {
     "type": "routines",

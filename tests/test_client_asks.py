@@ -3,7 +3,10 @@
 from types import SimpleNamespace
 from typing import Any, cast
 
-from host.client import asks
+import pytest
+
+from host.base.refused import Refused
+from host.client import asks, reasons
 from host.client.api import Client
 
 
@@ -14,8 +17,71 @@ def _ask(msg: dict, answer: object) -> object:
 
 def test_a_compiled_routines_plot_data_is_said_as_its_size_not_sent_to_an_agent():
     plot = {"t": [0.0, 0.1, 0.2], "y": [1, 2, 3]}
-    got = _ask({"type": "routines", "action": "compile"}, {"id": "c1", "plot": plot})
+    got = asks.ask(
+        cast(Client, SimpleNamespace(ask=lambda m, wait: {"id": "c1", "plot": plot})), {"type": "routines", "action": "compile"}, 1.0, {"full": True}
+    )
     assert got == {"id": "c1", "plot": {"omitted": "the control page's plot data", "samples": 3}}
     other = _ask({"type": "routines", "action": "list"}, {"routines": [{"name": "a", "preview": [1]}], "plot": plot})
     assert isinstance(other, dict) and other["plot"] == plot  # (only a compile's plot is the page's)
     assert other["routines"] == [{"name": "a"}]  # (a row's preview is the pages' drawing: `routines get NAME` keeps it, #792)
+
+
+def test_a_compile_answers_the_id_and_the_verdict_and_names_what_it_left_out():
+    answer = {"id": "c1", "duration": 6.0, "peak": [1.0], "check": {"bad": None}, "conditions": "sim", "preview": [[0]] * 601, "recipe": {}}
+    got = _ask({"type": "routines", "action": "compile"}, answer)
+    assert isinstance(got, dict) and {k: got[k] for k in ("id", "check")} == {"id": "c1", "check": {"bad": None}}
+    assert got["omitted"] == ["preview", "recipe"] and "preview" not in got and "routines save" in got["note"]
+
+
+def test_saving_a_routine_that_is_saved_already_answers_its_name():
+    def refuse(msg: dict, wait: float) -> object:
+        raise Refused("this compiled routine is already saved as 'sw25'", re="routines")
+
+    c = cast(Client, SimpleNamespace(ask=refuse))
+    got = asks.ask(c, {"type": "routines", "action": "save", "name": "again", "compiled": "c1"}, 1.0)
+    assert isinstance(got, dict) and (got["name"], got["id"]) == ("sw25", "c1") and "run --routine sw25" in got["note"] and "'again'" in got["note"]
+    same = asks.ask(c, {"type": "routines", "action": "save", "name": "sw25", "compiled": "c1"}, 1.0)
+    assert isinstance(same, dict) and same["name"] == "sw25" and "there is no" not in same["note"]
+
+    def taken(msg: dict, wait: float) -> object:
+        raise Refused("routine name 'a' is taken (a.routine.json is there)", re="routines")
+
+    with pytest.raises(Refused, match="is taken"):  # (another routine has the name: nothing is saved)
+        asks.ask(cast(Client, SimpleNamespace(ask=taken)), {"type": "routines", "action": "save", "name": "a", "compiled": "c2"}, 1.0)
+
+
+def test_runs_list_can_be_narrowed_and_shortened():
+    loop = {"ticks": 8000, "overruns": 7, "skipped": 0, "load1": 7.3, "valid": True, "why": None}
+    runs = [
+        {"name": "sw-2", "ended": "done", "duration_s": 6.0, "tracking": {"track_mm": {"max": 0.7, "rms": 0.2, "at_s": 1.0}, "loop": loop}, "tape": {}},
+        {"name": "hold-1", "ended": "done", "duration_s": 14.0, "tracking": None},
+        {"name": "sw-1", "ended": "stop", "duration_s": 2.0, "tracking": None},
+    ]
+    got = {"runs": runs, "routines": [{"name": "sw"}]}
+    assert asks.runs_picked(got) is got
+    brief = asks.runs_picked(got, name="sw", last=1, brief=True)
+    assert brief["of"] == 3 and "routines" not in brief and [r["name"] for r in brief["runs"]] == ["sw-2"]
+    assert brief["runs"][0]["track_mm"] == {"max": 0.7, "rms": 0.2} and brief["runs"][0]["counts"].startswith("yes")
+
+
+def test_a_run_says_in_one_line_whether_its_numbers_count():
+    loop = {"ticks": 8000, "overruns": 40, "skipped": 2, "load1": 7.3, "valid": False, "why": "the computer was loaded, run it again"}
+    line = reasons.counts_line({"loop": loop})
+    assert line is not None and line.startswith("no (42 of 8000") and line.endswith("run it again")
+    assert reasons.counts_line({}) is None
+
+
+def test_readiness_says_who_is_busy():
+    view = {"ok": False, "missing": [{"code": "busy", "why": "a move or a script is running"}, {"code": "no_ball", "why": "w"}]}
+    named = asks.readiness_holder({"modes": {"balance": view}}, None, "page #6 running `run long-sweep` holds the lease")
+    why = [m["why"] for m in named["modes"]["balance"]["missing"]]
+    assert why == ["a move or a script is running: page #6 running `run long-sweep` holds the lease", "w"]
+    assert asks.readiness_holder(view, "balance", None) is view
+
+
+def test_a_wait_that_times_out_says_who_holds_it_up_and_which_wait_would_work():
+    frame = {"t": 80.0, "host": {"mode": "script", "script": {"t": 1.0}}, "lease": {"holder": 6, "who": "run long-sweep", "ttl": 3.0}}
+    c = cast(Client, SimpleNamespace(frame=lambda: frame, you=3))
+    said = asks.wait_late(c, "stopped", 30.0)
+    assert "`wait idle`" in said and "`--timeout S`" in said and "page #6 running `run long-sweep`" in said
+    assert "still moving after" in asks.wait_late(c, "idle", 30.0)

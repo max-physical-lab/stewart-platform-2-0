@@ -30,10 +30,10 @@ from host.tools.routetable import ROUTES, Route
 import host.client.envelope as envelope  # (the module itself: `from host.client import` would make the package and this module import each other)
 from .argtypes import TYPES, JsonOrPairs, bounded, json_file, blob_file, params
 from .api import Client, Refused
-from .asks import wait_late, WAIT_STATES, ask, hello_said, readiness_power, run_brief
-from .digest import digest
+from .asks import WAIT_STATES, ask, hello_said, readiness_holder, readiness_power, run_brief, wait_answer
+from .digest import digest, way_out
 from .envelope import Fail
-from .help import STATUS_HELP, about, help_with_generators, usage_hint, usage_lines
+from .help import STATUS_HELP, ZSH_NOTE, about, grouped_usage, help_with_generators, usage_hint
 from .trials import DISTURB_MIN, claim_for, run_script, run_trial, timed_trial
 
 
@@ -102,7 +102,7 @@ class AgentParser(argparse.ArgumentParser):
 
 
 def parser() -> argparse.ArgumentParser:
-    ap = AgentParser(prog="host.client", description=(__doc__ or "").splitlines()[0])
+    ap = AgentParser(prog="host.client", description=(__doc__ or "").splitlines()[0], epilog=ZSH_NOTE)
     ap.add_argument("--hub", default="dev", help="dev (default) | sim | real | emu:<port> | URL")
     ap.add_argument("--timeout", type=float, default=30.0, help="s to connect, and for a command to take effect")
     ap.add_argument("--who", help="what a claim calls this client (shown to the pages)")
@@ -110,7 +110,9 @@ def parser() -> argparse.ArgumentParser:
     sub.add_parser("hello", help="machine, rig, home, modes, build").add_argument("--full", action="store_true", help="every key but verbs")
     sub.add_parser("frame")
     sub.add_parser("watch").add_argument("secs", nargs="?", type=float, default=10.0)
-    sub.add_parser("wait", help="until the power state is STATE (or the ball is at rest), within --timeout").add_argument("state", choices=WAIT_STATES)
+    wait = sub.add_parser("wait", help="until the power state is STATE (ball_at_rest: the ball rests; idle: nothing moves), within --timeout")
+    wait.add_argument("state", choices=WAIT_STATES)
+    wait.add_argument("--timeout", type=float, default=argparse.SUPPRESS, help="s to wait (default 30)")
     sub.add_parser("status", help=STATUS_HELP)
     sub.add_parser("verbs", help="what this hub takes: each command's usage line (`<command> --help`: its summary; --full: the wire rows)").add_argument(
         "--full", action="store_true", help="the hub's whole rows (type, action, lease, args, ...) as the pages read them"
@@ -130,7 +132,7 @@ def parser() -> argparse.ArgumentParser:
         if isinstance(row, verbs.Verb) and (row.type, row.action) == ("routines", "compile"):
             help_with_generators(sp)
         for o in row.client_opts if isinstance(row, verbs.Verb) else ():  # (the client's own, never in the message: the row names them, #725)
-            kw: dict[str, Any] = {"action": "store_true"} if o.kind == "flag" else {"type": float, "metavar": o.metavar}
+            kw: dict[str, Any] = {"action": "store_true"} if o.kind == "flag" else {"type": str if o.kind == "str" else float, "metavar": o.metavar}
             sp.add_argument(f"--{o.name}", dest=o.name.replace("-", "_"), help=o.help, **kw)
     return ap
 
@@ -231,8 +233,8 @@ ANSWERED = ("cal", "calrun", "fw", "esp", "fan", "light", "routines", "runs")  #
 class Ctx:
     """What one verb run needs: the client, the message, the command line's own timeout, disturb period and wait."""
 
-    def __init__(self, c: Client, msg: dict, timeout: float, disturb: tuple[float, bool] | None = None, wait: bool = True):
-        self.c, self.msg, self.timeout, self.disturb, self.wait = c, msg, timeout, disturb, wait
+    def __init__(self, c: Client, msg: dict, timeout: float, disturb: tuple[float, bool] | None = None, wait: bool = True, opts: dict | None = None):
+        self.c, self.msg, self.timeout, self.disturb, self.wait, self.opts = c, msg, timeout, disturb, wait, opts or {}  # (opts: the command line's)
 
 
 def _claim(x: Ctx) -> object:
@@ -280,8 +282,10 @@ def _park(x: Ctx) -> object:
 
 def _readiness(x: Ctx) -> object:
     doc = x.c.readiness(x.timeout)
-    p = x.c.frame()["host"]["power"]
-    return readiness_power(doc["modes"][mode] if (mode := x.msg.get("mode")) else doc, mode, p["state"], list(p.get("next", [])))
+    f = x.c.frame()
+    p = f["host"]["power"]
+    out = readiness_holder(doc["modes"][mode] if (mode := x.msg.get("mode")) else doc, mode, way_out(f, x.c.you))
+    return readiness_power(out, mode, p["state"], list(p.get("next", [])))
 
 
 def _mode(x: Ctx) -> object:
@@ -322,15 +326,15 @@ HANDLERS: dict[str, Callable[[Ctx], object]] = {
     "mode": _mode,
     "stopScript": _stop_script,
     "script": lambda x: run_script(x.c, routine_named(x), x.timeout),
-    **{k: (lambda x: ask(x.c, x.msg, x.timeout)) for k in ANSWERED},
+    **{k: (lambda x: ask(x.c, x.msg, x.timeout, x.opts)) for k in ANSWERED},
 }
 
 
-def _verb(c: Client, msg: dict, timeout: float, disturb: tuple[float, bool] | None = None, wait: bool = True) -> object:
+def _verb(c: Client, msg: dict, timeout: float, disturb: tuple[float, bool] | None = None, wait: bool = True, opts: dict | None = None) -> object:
     """Run one verb; what it returns is `result` of the command's document (None: its effect is in the state). A verb with no handler is sent as it is."""
     if msg.get("target") == "home":  # (`move --target home`: the pose hello.home names)
         msg = {**msg, "target": c.hello()["home"]}
-    x = Ctx(c, msg, timeout, disturb, wait)
+    x = Ctx(c, msg, timeout, disturb, wait, opts)
     if (handler := HANDLERS.get(msg["type"])) is not None:
         return handler(x)
     c.command(msg)
@@ -345,7 +349,7 @@ def _builtin(c: Client, ns: argparse.Namespace) -> object:
         print(json.dumps(c.frame()))
     elif ns.cmd == "verbs":
         rows = c.hello().get("verbs") or verbs.hello_verbs(kind_of(c.hello())[0], verbs.rig_of_hello(c.hello()))
-        print(json.dumps(rows if ns.full else usage_lines(rows), indent=1))
+        print(json.dumps(rows if ns.full else grouped_usage(rows), indent=1))
     elif ns.cmd == "watch":
         end = time.monotonic() + ns.secs
         while time.monotonic() < end:
@@ -354,13 +358,6 @@ def _builtin(c: Client, ns: argparse.Namespace) -> object:
     elif ns.cmd == "wait":
         return wait_answer(c, ns)
     return None
-
-
-def wait_answer(c: Client, ns: argparse.Namespace) -> object:
-    """`wait STATE`: until the machine is; for the ball's rest, the answer says when (state.t) it came to rest, BALL_REST_HOLD_S before `wait` returned."""
-    if not c.wait(ns.state, ns.timeout):
-        raise Fail("timeout", wait_late(c, ns.state, ns.timeout))
-    return {"ball_at_rest_since_t": c.rest_since, "seen_moving": c.rest_moving} if ns.state == "ball_at_rest" else None
 
 
 # a list that starts with a minus (`--target -12,12,5,0,-8,10`): argparse takes it for an option (only a lone negative number passes)
@@ -434,7 +431,7 @@ def _run(c: Client, ns: argparse.Namespace, row, msg: dict | None, label: str) -
             raise Fail("refused", "this hub is the real machine: say `--hub real` to command it")
         if msg["type"] != "claim":
             claim_for(c, msg["type"], min(ns.timeout, 5.0), " ".join(filter(None, (label, msg.get("routine") or msg.get("mode")))))
-    result = _verb(c, msg, ns.timeout, disturb, wait=not vars(ns).get("no_wait", False))
+    result = _verb(c, msg, ns.timeout, disturb, wait=not vars(ns).get("no_wait", False), opts=vars(ns))
     envelope.emit(envelope.success(label, result, _state(c)))
 
 

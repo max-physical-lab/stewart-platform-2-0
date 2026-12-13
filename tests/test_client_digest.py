@@ -448,7 +448,8 @@ def test_wait_answers_say_when_and_a_timeout_says_what_was_seen():
     from host.client.asks import wait_late
 
     class Stub:
-        rest_since, rest_moving, frame_ = 74.0, True, {"t": 80.0, "sim": {"ball": {"pos": [0, 0, 243.4], "vel": [3.0, 4.0, 0.0]}}}
+        rest_since, rest_moving, frame_ = 74.0, True, {"t": 80.0, "sim": {"ball": {"pos": [0, 0, 243.4], "vel": [3.0, 4.0, 0.0]}}, "host": {"mode": "idle"}}
+        you = 3
 
         def wait(self, state: str, timeout: float) -> bool:
             return state != "on"

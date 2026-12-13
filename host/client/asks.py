@@ -4,10 +4,13 @@ from __future__ import annotations
 
 from typing import Any
 
+from host.base.refused import Refused
+
 from ..contract.verbs import rig_of_hello
 from .api import Client
-from .digest import ball_speed
-from .reasons import stale_reads
+from .digest import ball_speed, busy, way_out
+from .envelope import Fail
+from .reasons import counts_line, saved_as, stale_reads
 
 COMPILE_WAIT_S = 250.0  # s a `routines compile` may go without a word from the host (its walk's progress stirs the wait, Client.wait_until); the host answers one whose worker is silent COMPILE_S = CERTIFY_S = 120 s (host/served/realroutines.py), and that answer is the reason a compile fails
 ESP_FLASH_S = 120.0  # s an `esp flash` may take (espflash.flash: ~15 s to send, BOOT to answer; a resend costs STALL)
@@ -18,15 +21,30 @@ QUICK = frozenset(
 )  # answered at once: no estimate line (its "N runs on oscar" is the run history's, not the catalogue's)
 
 DRIVES_ON = ("move", "stream", "script")  # modes whose verbs need the drives on, which hello.readiness does not say
-WAIT_STATES = ("on", "off", "stopped", "fault", "ball_at_rest")  # what `wait` takes: the power states, and the ball's rest (Client.wait)
+WAIT_STATES = ("on", "off", "stopped", "fault", "ball_at_rest", "idle")  # what `wait` takes: the power states, the ball's rest, no motion (Client.wait)
 
 
 def wait_late(c: Client, state: str, timeout: float) -> str:
     """Why `wait STATE` timed out, in what the last frame says (the machine's own clock runs slower than wall time under load, so it is only one of the causes)."""
     f = c.frame()
     speed = ball_speed(f) if state == "ball_at_rest" else None
-    what = f"the ball was still moving ({speed:.1f} mm/s)" if speed is not None else f"not {state}"
-    return f"{what} after {timeout:g} s of wall clock (state.t runs at the machine's own pace, slower than wall time under load; it stands still while the world is paused)"
+    what = f"the ball was still moving ({speed:.1f} mm/s)" if speed is not None else "still moving" if state == "idle" else f"not {state}"
+    said = [
+        f"{what} after {timeout:g} s of wall clock (state.t runs at the machine's own pace, slower than wall time under load; it stands still while the world is paused)"
+    ]
+    said.append("`--timeout S` waits longer")
+    if state != "idle" and busy(f["host"]):
+        said.append(f"a {f['host']['mode']} is still under way: `wait idle` waits for its end")
+    if holder := way_out(f, c.you):
+        said.append(holder)
+    return "; ".join(said)
+
+
+def wait_answer(c: Client, ns: Any) -> object:
+    """`wait STATE`: until the machine is; for the ball's rest, the answer says when (state.t) it came to rest, BALL_REST_HOLD_S before `wait` returned."""
+    if not c.wait(ns.state, ns.timeout):
+        raise Fail("timeout", wait_late(c, ns.state, ns.timeout))
+    return {"ball_at_rest_since_t": c.rest_since, "seen_moving": c.rest_moving} if ns.state == "ball_at_rest" else None
 
 
 NO_END = "unknown: the recording holds no end (cut off, or older than the field)"
@@ -52,7 +70,61 @@ def _listed(label: str, got: dict) -> dict:
     return got
 
 
-def ask(c: Client, msg: dict, timeout: float) -> object:
+COMPILE_SHOWN = ("id", "duration", "peak", "check", "conditions")  # what an agent needs of a compile's answer; `--full`: the rest
+
+
+def compiled_brief(got: dict) -> dict:
+    note = "`routines save NAME --compiled <id>` keeps it (check.bad null: it may run); `--full` prints the rest"
+    return {**{k: got[k] for k in COMPILE_SHOWN if k in got}, "omitted": sorted(set(got) - set(COMPILE_SHOWN)), "note": note}
+
+
+def runs_picked(got: dict, name: str | None = None, last: float | None = None, brief: bool = False) -> dict:
+    """`runs list --name/--last/--brief`: the runs asked for (they come newest first), without the routines (`routines list` has them)."""
+    if name is None and last is None and not brief:
+        return got
+    runs = [r for r in got.get("runs", []) if name is None or name in r.get("name", "")]
+    runs = runs if last is None else runs[: max(int(last), 0)]
+    if brief:
+        runs = [_run_line(r) for r in runs]
+    return {"runs": runs, "of": len(got.get("runs", []))}
+
+
+def _run_line(r: dict) -> dict:
+    score = r.get("tracking") or {}
+    out = {k: r.get(k) for k in ("name", "ended", "duration_s")}
+    if mm := score.get("track_mm"):
+        out["track_mm"] = {k: mm[k] for k in ("max", "rms") if k in mm}
+    if line := counts_line(score):
+        out["counts"] = line
+    return out
+
+
+def _existing(c: Client, msg: dict, why: str, timeout: float) -> dict:
+    """A refused `routines save` whose routine is saved already: that is the save's answer (the same content is one routine), else the refusal stands."""
+    if (twin := saved_as(why)) is None:
+        raise Refused(why, re="routines")
+    note = f"this compiled routine is saved as {twin!r} already: nothing new is stored"
+    if twin != msg.get("name"):
+        note += f" and there is no {msg.get('name')!r}; `run --routine {twin}` plays it"
+    return {"name": twin, "id": msg.get("compiled"), "note": note}
+
+
+def _shown(label: str, got: object, opts: dict) -> object:
+    """What of an answer the command line prints."""
+    if not isinstance(got, dict):
+        return got
+    if label in ("runs list", "routines list"):
+        got = _listed(label, got)
+    if label == "runs list":
+        return runs_picked(got, opts.get("name"), opts.get("last"), bool(opts.get("brief")))
+    if label == "routines compile" and not opts.get("full"):
+        return compiled_brief(got)
+    if label == "routines compile" and isinstance(got.get("plot"), dict):  # (the page's plot data is 9/10 of the answer: not an agent's)
+        return {**got, "plot": {"omitted": "the control page's plot data", "samples": len(got["plot"].get("t") or [])}}
+    return got
+
+
+def ask(c: Client, msg: dict, timeout: float, opts: dict | None = None) -> object:
     from tools.estimate import timed  # the verb's estimate before it runs, and its run recorded (tools/estimate.py)
 
     label = " ".join(str(msg[k]) for k in ("type", "action") if msg.get(k))
@@ -61,14 +133,14 @@ def ask(c: Client, msg: dict, timeout: float) -> object:
         wait = max(timeout, ESP_FLASH_S)
     elif (msg["type"], msg.get("action")) == ("routines", "compile"):
         wait = max(timeout, COMPILE_WAIT_S)
-    got = c.ask(msg, wait) if (msg["type"], msg.get("action")) in QUICK else timed(f"client {label}", lambda: c.ask(msg, wait))
-    if label in ("runs list", "routines list") and isinstance(got, dict):
-        got = _listed(label, got)
-    if (
-        label == "routines compile" and isinstance(got, dict) and isinstance(got.get("plot"), dict)
-    ):  # (the page's plot data is 9/10 of the answer: not an agent's)
-        got = {**got, "plot": {"omitted": "the control page's plot data", "samples": len(got["plot"].get("t") or [])}}
-    return got
+    opts = opts or {}
+    try:
+        got = c.ask(msg, wait) if (msg["type"], msg.get("action")) in QUICK else timed(f"client {label}", lambda: c.ask(msg, wait))
+    except Refused as e:
+        if label != "routines save":
+            raise
+        return _existing(c, msg, str(e), timeout)
+    return _shown(label, got, opts)
 
 
 RUN_NOTE = (
@@ -90,8 +162,9 @@ def run_brief(path: str, doc: Any) -> Any:
 
     brief = counted({k: v for k, v in doc.items() if k != "extra"})
     brief["extra"] = counted(doc.get("extra") or {})
-    mark = stale_reads((doc.get("meta") or {}).get("tracking") or {})
-    return {**brief, **({"warning": mark} if mark else {}), "note": RUN_NOTE}
+    score = (doc.get("meta") or {}).get("tracking") or {}
+    line, mark = counts_line(score), stale_reads(score)
+    return {**({"counts": line} if line else {}), **brief, **({"warning": mark} if mark else {}), "note": RUN_NOTE}
 
 
 HELLO_BRIEF = ("machine", "kind", "home", "modes", "build")  # what an agent reads of hello (the rest is the pages': 14.7 KB, #793)
@@ -104,6 +177,18 @@ def hello_said(hello: dict, full: bool) -> dict:
     if full or not (rest := sorted(set(doc) - set(HELLO_BRIEF))):
         return doc
     return {"rig": rig_of_hello(hello), **{k: doc[k] for k in HELLO_BRIEF if k in doc}, "omitted": rest, "note": "`hello --full` prints them"}
+
+
+def readiness_holder(out: Any, mode: str | None, holder: str | None) -> Any:
+    """`readiness` naming who is busy: its `busy` item says only that something runs; the lease line says whose and the way past (digest.way_out)."""
+    if holder is None or not isinstance(out, dict):
+        return out
+
+    def named(view: dict) -> dict:
+        missing = [{**m, "why": f"{m['why']}: {holder}"} if m.get("code") == "busy" else m for m in view.get("missing", [])]
+        return {**view, "missing": missing} if "missing" in view else view
+
+    return named(out) if mode else {**out, "modes": {m: named(v) for m, v in out.get("modes", {}).items()}}
 
 
 def readiness_power(out: Any, mode: str | None, power: str, nxt: list) -> Any:

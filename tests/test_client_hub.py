@@ -429,13 +429,13 @@ def test_a_sim_preview_returns_the_predicted_flight_and_other_sim_verbs_the_stat
 
 
 def test_verbs_are_the_usage_lines_and_the_hello_leaves_them_out(fake, capsys, monkeypatch):
-    """`verbs` is 33 KB as wire rows and `hello` 46 KB with them: an agent gets the usage lines (1.8 KB) and asks `--help` for the rest."""
-    rows = [{"cli": "power enable", "summary": "x" * 300, "args": {}}, {"cli": None, "summary": "wire only"}]
+    """`verbs` is 33 KB as wire rows and `hello` 46 KB with them: an agent gets the usage lines, grouped by what they do, and asks `--help` for the rest."""
+    rows = [{"type": "claim", "cli": "power enable", "summary": "x" * 300, "args": {}}, {"type": "frame", "cli": None, "summary": "wire only"}]
     monkeypatch.setattr(Fake, "hello", lambda self: {"machine": "emu", "build": "0123456789abcdef", "rig": "platform", "home": [0] * 6, "verbs": rows})
     capsys.readouterr()
     cli.main(["verbs"])
     said = json.loads(capsys.readouterr().out)
-    assert said[0] == "power enable" and "status" in " ".join(said) and "watch [SECS]" in said  # (the built-in commands are listed too)
+    assert said["recordings, routines, devices"] == ["power enable"] and "watch [SECS]" in said["reads"] and "function" in said["note"]  # (and zsh)
     cli.main(["verbs", "--full"])
     assert json.loads(capsys.readouterr().out) == rows
     cli.main(["hello"])

@@ -80,7 +80,8 @@ def read_doc(root: Path, name: str) -> dict:
     try:
         size = f.stat().st_size
     except FileNotFoundError:
-        raise FileNotFoundError(f"routine {name!r}: there is no such routine") from None
+        saved = sorted(p.name.removesuffix(".routine.json") for p in root.glob("*.routine.json") if not p.name.startswith("."))
+        raise FileNotFoundError(f"routine {name!r}: there is no such routine (saved here: {', '.join(saved[:20]) or 'none'})") from None
     if size > MAX_DOC_BYTES:
         raise RoutineError(f"routine {name!r}: its document is {size} bytes, the most read is {MAX_DOC_BYTES}")
     try:
@@ -150,13 +151,13 @@ def save(root: Path, name: str, r: Routine, recipe: dict | None, stamp: compiled
 
 
 def _save(root: Path, name: str, r: Routine, recipe: dict | None, stamp: compiled.Stamp, now: float | None) -> dict:
+    doc = model.meta_of(name, r, recipe, stamp, now)
+    for d in listing(root):  # (before the name: saving a routine again under its own name is the same answer as under another)
+        if d.get("id") == doc["id"]:
+            raise NameTaken(f"this compiled routine is already saved as {d['name']!r}", d["name"])
     for f in (doc_file(root, name), samples_file(root, name)):
         if f.exists():
             raise NameTaken(f"routine name {name!r} is taken ({f.name} is there)", name)
-    doc = model.meta_of(name, r, recipe, stamp, now)
-    for d in listing(root):
-        if d.get("id") == doc["id"]:
-            raise NameTaken(f"this compiled routine is already saved as {d['name']!r}", d["name"])
     samples = samples_file(root, name)
     try:
         durable.write_file(samples, lambda out: out.write(r.samples.tobytes()), exclusive=True)

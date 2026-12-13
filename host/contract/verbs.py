@@ -80,7 +80,7 @@ class ClientOpt:
     so `verbs`, `--help` and the table say it (host/client/cli.py adds it to the verb's parser, tests/test_cli_options_listed.py holds the two together)."""
 
     name: str
-    kind: str  # "num" (a value: metavar says its unit) | "flag"
+    kind: str  # "num" (a value: metavar says its unit) | "str" | "flag"
     help: str
     metavar: str = "S"
 
