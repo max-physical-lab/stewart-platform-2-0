@@ -160,6 +160,7 @@ def felix_deploy(
         "GIT_COMMITTER_NAME": "t",
         "GIT_COMMITTER_EMAIL": "t@t",
     }
+    env.pop("SP2_LANE_HELD", None)  # the test's own job grant is not the deploy's
     return _run_halves(tmp, env, repo, deploys, svc, sha12, prepare, only_prepare, prepare_args, args)
 
 

@@ -31,6 +31,12 @@ here = true
 cmd = "sh deploy/deploy-felix.sh --prepare-only"
 needs = ["felix"]
 
+[task.deploy-build]     # jobdesk deploy-build <sha>: deploy-prepare with the full asset rebuild, sized for its four processes (they run in this grant)
+cmd = "sh deploy/deploy-felix.sh --build-assets"
+cpu = 4
+gb = 4
+needs = ["felix"]
+
 [task.deploy]           # jobdesk deploy <service> <sha>: the switch only
 cmd = "sh deploy/deploy-felix.sh"
 needs = ["felix"]

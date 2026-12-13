@@ -33,6 +33,7 @@ key; this module writes home without it.
 
 from __future__ import annotations
 
+import itertools
 import json
 import os
 import time
@@ -178,6 +179,22 @@ def unchanged(out: Path = ASSETS / "motion_space.json") -> bool:
         return False
 
 
+def _pool(workers: int, extremes: int, explorers: int, t0: float):
+    """The search's pool, and its submit(label, fn, *args), which says when each task lands: the results are read in submission order, so the
+    log stayed empty until the first 22 tasks were all done (55 min with one worker, 12-13)."""
+    pool = procpool.pool(workers, initializer=_init)
+    done, sent = itertools.count(1), []
+
+    def submit(label: str, fn, *args):
+        fut = pool.submit(fn, *args)
+        sent.append(label)
+        fut.add_done_callback(lambda f: f.cancelled() or print(f"  [{next(done)}/{len(sent)}] {label} done at {time.perf_counter() - t0:.0f} s", flush=True))
+        return fut
+
+    print(f"motion space: {workers} workers, {extremes} extreme searches, {explorers} explorers, then the home bases", flush=True)
+    return pool, submit
+
+
 def motion_space(
     workers: int,
     out: str | Path = ASSETS / "motion_space.json",
@@ -206,11 +223,11 @@ def motion_space(
     tasks: list[Task] = [(kind, i, s) for kind, n in (("axis", 6), ("crank", len(scene.rig["legs"]))) for i in range(n) for s in (-1, 1)]
     tasks.sort(key=lambda t: t[:2] != ("axis", 5))  # yaw is the long pole: first, so it overlaps the others
     G = symmetries(scene.rig)
-    pool = procpool.pool(workers, initializer=_init)
+    pool, submit = _pool(workers, len(tasks), budget["explorers"], t0)
     try:
-        ext = {task: pool.submit(_extreme, *task) for task in tasks}
-        trees = [pool.submit(_explore, budget["explore_n"], i + 1) for i in range(budget["explorers"])]  # first 6: the assets' own
-        coarse = {z: pool.submit(_base, z) for z in range(0, 65, 5)}
+        ext = {task: submit(_label(*task), _extreme, *task) for task in tasks}
+        trees = [submit(f"explorer {i + 1}", _explore, budget["explore_n"], i + 1) for i in range(budget["explorers"])]  # first 6: the assets' own
+        coarse = {z: submit(f"home base z0 {z}", _base, z) for z in range(0, 65, 5)}
         bases = []
         for z, fut in coarse.items():
             try:
@@ -227,7 +244,7 @@ def motion_space(
                 flush=True,
             )
         z1 = best(bases)["z0"]
-        fine = {z1 + d: pool.submit(_base, z1 + d) for d in (-2.5, -1.25, 1.25, 2.5) if z1 + d >= 0}
+        fine = {z1 + d: submit(f"home base z0 {z1 + d}", _base, z1 + d) for d in (-2.5, -1.25, 1.25, 2.5) if z1 + d >= 0}
         results = []
         for task, fut in ext.items():
             try:
@@ -244,7 +261,7 @@ def motion_space(
         print(f"explorers: {len(nodes)} best nodes, {sum(t['ms'] for t in trees) / 1000:.0f} s", flush=True)
 
         def seeded(jobs: list[tuple[Task, int]]):
-            futs = [pool.submit(_extreme, *o, seed) for o, seed in jobs]
+            futs = [submit(f"seeded {_label(*o)}", _extreme, *o, seed) for o, seed in jobs]
             return [_result(f, f"seeded task {_label(*o)}") for f, (o, _) in zip(futs, jobs, strict=True)]
 
         results = reseed(results, nodes, G, seeded, lambda o: _label(*o))

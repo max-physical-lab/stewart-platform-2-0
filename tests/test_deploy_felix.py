@@ -222,6 +222,15 @@ def test_build_assets_runs_the_build_in_the_prepare_and_switches_nothing(tmp_pat
     assert (tmp_path / "state/logs" / f"assets-{sha12}.log").exists()
 
 
+def test_an_asset_build_in_a_job_too_small_for_its_processes_is_refused_before_it_starts(tmp_path):
+    """The build runs in the job's grant: held for a plain prepare (0.6 GB) it ran single-process for hours. The task's short form is the long one."""
+    env = {**os.environ, "HOME": str(tmp_path), "HWC_DEPLOY_LOCKED": "1", "SP2_DEPLOY_DIR": str(tmp_path / "d"), "SP2_LANE_HELD": "2"}
+    for argv in (["--prepare-only", "main", "--build-assets"], ["--build-assets", "main"]):
+        r = subprocess.run(["sh", str(DEPLOY / "deploy-felix.sh"), *argv], env=env, capture_output=True, text=True, timeout=30)
+        assert r.returncode == 64 and "jobdesk deploy-build" in r.stderr, (argv, r.stdout, r.stderr)
+    assert not (tmp_path / "d").exists()
+
+
 def test_a_real_deploy_restarts_camd_and_waits_for_its_new_sha(tmp_path):
     """#368: camd runs ~/deploy/real's code from its Terminal loop, which restarts it only when it exits; a REAL deploy ends the running
     camd and waits for /status to answer the deploy's sha (12-05: camd kept tracking the old board, 0 corners, until killed by hand)."""
