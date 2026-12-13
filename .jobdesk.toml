@@ -33,8 +33,8 @@ needs = ["felix"]
 
 [task.deploy-build]     # jobdesk deploy-build <sha>: the full asset rebuild on a Mac with room (builds are a Mac's: Linux meshes differ; oscar or felix, jobdesk picks, felix only when it is not paused or energized), the set into the product cache and felix's; then deploy-prepare <sha> takes it (#836)
 cmd = "sh deploy/build-assets.sh --ship"
-cpu = 4
-gb = 10   # the peak of a full build, measured 9.43 GB (9426)
+cpu = 2   # two workers
+gb = 3    # full builds that passed peaked at 1.95-2.33 GB (12752, 9632, 14390); 10 GB (one failed run of older code, 9426) never got a place
 needs = ["darwin"]
 
 [task.deploy]           # jobdesk deploy <service> <sha>: the switch only
@@ -79,12 +79,12 @@ needs = []
 here = true
 
 # A product build's size. Without it a run once granted one core is measured at one core and given one ever after (#831: the motion-space search
-# on a single worker for hours). The figures are deploy-build's, measured; `-c`/`-m` still win.
+# on a single worker for hours). The assets figures are deploy-build's; `-c`/`-m` still win.
 [[rule]]
 match = 'npm\ run\ assets(?![\w:-])|stages\.py\ (run|exec)\ assets(?![\w-])'
 needs = []
-cpu = 4
-gb = 10
+cpu = 2
+gb = 3
 
 [[rule]]
 match = 'npm\ run\ space(?![\w:-])|stages\.py\ (run|exec)\ space(?![\w-])'

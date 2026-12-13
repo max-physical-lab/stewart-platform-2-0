@@ -91,4 +91,4 @@ def test_on_felix_itself_nothing_is_shipped(tmp_path):
 def test_the_deploy_build_task_builds_on_oscar_and_ships():
     """The declaration: the build needs a Mac (any: Linux meshes differ, jobdesk picks one with room) and runs the shipping build, sized for its measured peak."""
     block = (ROOT / ".jobdesk.toml").read_text().split("[task.deploy-build]")[1].split("\n[")[0]
-    assert 'needs = ["darwin"]' in block and "gb = 10" in block and "deploy/build-assets.sh --ship" in block and os.path.exists(ROOT / "deploy/ship-set.sh")
+    assert 'needs = ["darwin"]' in block and "gb = 3 " in block and "deploy/build-assets.sh --ship" in block and os.path.exists(ROOT / "deploy/ship-set.sh")

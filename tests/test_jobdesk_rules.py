@@ -86,7 +86,7 @@ def test_a_test_of_what_only_a_mac_does_runs_on_a_mac(path):
     assert any("darwin" in r.get("needs", []) for r in RULES if re.search(r["match"], f"sh tools/test-one.sh {path}"))
 
 
-@pytest.mark.parametrize(("cmd", "size"), [("npm run assets", (4, 10)), ("uv run python tools/stages.py run space", (4, 0)), ("npm run lint", (0, 0))])
+@pytest.mark.parametrize(("cmd", "size"), [("npm run assets", (2, 3)), ("uv run python tools/stages.py run space", (4, 0)), ("npm run lint", (0, 0))])
 def test_a_product_build_is_never_sized_by_one_core_of_history(cmd, size):
     hit = [r for r in RULES if re.search(r["match"], cmd)]
     assert tuple(max((r.get(k, 0) for r in hit), default=0) for k in ("cpu", "gb")) == size
