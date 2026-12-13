@@ -87,3 +87,7 @@ def test_only_the_newest_used_signatures_stay(shared, tmp_path):
         entries = [p for p in (tmp_path / "cache" / "p.bin").iterdir() if p.is_dir()]
         os.utime(max(entries, key=lambda p: p.stat().st_ctime), (rate, rate))  # (the order is the test's, not the clock's)
     assert len([p for p in (tmp_path / "cache" / "p.bin").iterdir() if p.is_dir()]) == kept.KEEP
+
+
+def test_a_test_run_never_keeps_into_the_machines_cache():
+    assert "sp2-test-state-" in os.environ["SP2_PRODUCT_CACHE"]

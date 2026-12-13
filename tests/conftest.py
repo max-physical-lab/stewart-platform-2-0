@@ -81,11 +81,13 @@ def _isolate_state(config) -> None:
     end: never a checkout's design/out nor a machine's state. Each xdist worker takes a directory of its own inside it (`_worker_state`):
     two workers' sessions sharing one whole-turn reference held each other's Enable (turn_doubt: no last_q). A stale
     calibration file in oscar's checkout state dir (a bench copy from 11-30) was read as the session's calibration and failed
-    test_real_camera_fault_emu in the full suite, where felix's clean snapshot passed. A test that needs its own sets SP2_STATE_DIR itself."""
+    test_real_camera_fault_emu in the full suite, where felix's clean snapshot passed. A test that needs its own sets SP2_STATE_DIR itself.
+    The product cache (source/kept.py) is inside it too: a test's fake ball lags were kept in the machine's cache under the real key."""
     import tempfile
 
     state = tempfile.mkdtemp(prefix="sp2-test-state-")
     os.environ["SP2_STATE_DIR"] = state
+    os.environ["SP2_PRODUCT_CACHE"] = os.path.join(state, "products")
     config.add_cleanup(lambda: shutil.rmtree(state, ignore_errors=True))
 
 
