@@ -8,6 +8,7 @@ log and CPU do not grow across looks."""
 from __future__ import annotations
 
 import math
+import re
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -405,6 +406,11 @@ def _still(m) -> None:
         m.plant.m.opt.gravity[:] = g
 
 
+def _unconfirmed_named(why: str, leg: int) -> bool:
+    """Whether the wait names `leg` as having no fresh camera pose: one line per reason, naming its legs (#913)."""
+    return any(str(leg) in legs.split(", ") for legs in re.findall(r"legs? ([0-9, ]+): no fresh camera pose", why))
+
+
 def test_a_silent_leg_that_reads_a_whole_turn_off_with_no_camera_is_named_and_not_drivable(tmp_path):
     """#514: the G474 takes a silent leg's residue as its own turn when the plate moved about a whole turn (1.1 turns aliases to 0.1, inside the
     window: the read is one turn off, unnamed; 1.6 aliases to 0.6, outside it: the leg is named ambiguous, the test above it). The move is the exact
@@ -417,7 +423,7 @@ def test_a_silent_leg_that_reads_a_whole_turn_off_with_no_camera_is_named_and_no
     off = float(m.status().q[LEG] - m.truth()[LEG]) / TURN
     assert abs(abs(off) - 1.0) < 0.05, f"precondition: the leg reads {off:+.3f} turn off the plate (the silent alias)"
     assert not ready, "a session with a leg one whole turn off and no camera pose to confirm it is drivable"
-    assert f"leg {LEG}: no fresh camera pose" in rig.s.waiting.why, rig.s.waiting.why
+    assert _unconfirmed_named(rig.s.waiting.why, LEG), rig.s.waiting.why
 
 
 def test_a_leg_read_again_with_no_camera_is_confirmed_by_the_first_fresh_pose(tmp_path):
@@ -427,7 +433,7 @@ def test_a_leg_read_again_with_no_camera_is_confirmed_by_the_first_fresh_pose(tm
     _still(m)
     _power_back(rig)
     assert not any(_look(rig) for _ in range(10)), "a leg read again with no camera pose: the session is not drivable"
-    assert f"leg {LEG}: no fresh camera pose" in rig.s.waiting.why
+    assert _unconfirmed_named(rig.s.waiting.why, LEG), rig.s.waiting.why
     cam.on = True
     _recover(rig)  # the first fresh pose agrees with every read: the legs are verified, the session is ready
     assert np.all(np.abs(np.asarray(m.status().q, float) - m.truth()) <= AGREE)
@@ -440,7 +446,7 @@ def test_a_leg_read_a_whole_turn_off_is_refused_by_the_first_fresh_pose(tmp_path
     _power_gap(m, {LEG: 1.6 * TURN})
     _power_back(rig)
     assert not any(_look(rig) for _ in range(5))
-    assert f"leg {LEG}: no fresh camera pose" in rig.s.waiting.why
+    assert _unconfirmed_named(rig.s.waiting.why, LEG), rig.s.waiting.why
     cam.on = True
     assert not any(_look(rig) for _ in range(LOOKS)), "a leg the camera puts a whole turn away is not drivable"
     assert LEG in rig.s.turns.bad, "the first fresh pose does not refuse the leg read a whole turn off"
