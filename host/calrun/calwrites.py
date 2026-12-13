@@ -168,7 +168,8 @@ def _roll_back_zero(eng: Engine, written: calmodel.Calib, prev_zero_rad, origin:
     #212, not a round trip through degrees) after a trim was voided: a store write of its own (the rev moved twice), and the session adopts the
     rolled-back calibration, so the next write does not conflict with the one it made."""
     s = eng.s
-    rolled = _undo(eng.m,
+    rolled = _undo(
+        eng.m,
         "trim",
         lambda: save_zero(written, tuple(float(x) for x in prev_zero_rad), "trim rolled back: a Stop or a re-stage came during its write", s.geom, origin),
     )
@@ -377,7 +378,7 @@ def restore(live, msg: dict, origin: dict | None = None) -> dict:
 
 
 def crank_write(live, action: str, msg: dict, who: str | None = None, client: str | None = None, skip=None) -> str:
-    """calrun.trim / current / zero.apply: the trim and zero writers of each rig (current: calcurrent); the crank-level rig: on its engine. `manual` is the page's measured truth, `landing` the reads the
+    """calrun.trim / zero.apply: the trim and zero writers of each rig; the crank-level rig: on its engine. `manual` is the page's measured truth, `landing` the reads the
     operator confirmed; source `skip` is `skip(live, eng, msg, origin=, epoch=)` (host/calrun/skipapply.apply, passed by the handler). Each
     write takes the engine's lock only for its own O(1) parts (#230); the store writes and the re-zero run outside it."""
     from host.cranklevel.rigverbs import legs_of  # the rig's own vocabulary, loaded for the crank-level writes only  # lazy: defers numba
@@ -390,10 +391,6 @@ def crank_write(live, action: str, msg: dict, who: str | None = None, client: st
 
         epoch = live.admitted_epoch()  # (a Stop admitted after this command voids the increment: checked under the runner's lock)
         return caltrim.trim(live, int(msg["leg"]), float(msg["deg"]), origin=org, epoch=epoch)
-    if action == "current":
-        from host.calrun import calcurrent  # its one writer, both rigs  # lazy: it imports this module's write helpers
-
-        return calcurrent.apply(live, msg, org, epoch=live.admitted_epoch())  # (a Stop admitted after this command voids it)
     if live.crank is None:
         raise ValueError(f"calrun.{action}: this machine is not a crank-level rig")
     eng = live.crank

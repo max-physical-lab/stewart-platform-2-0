@@ -6,7 +6,7 @@ the calibration verbs start, each its own module (loaded when its verb is asked 
 from __future__ import annotations
 
 from host.session import leasing
-from host.calrun import calreads, calwrites, skipapply
+from host.calrun import calcurrent, calreads, calwrites, skipapply
 from host.cal import calib as _calib
 from host.cal import zerogate
 from host.cal.calstore import origin_of
@@ -54,7 +54,7 @@ def issuer(live, page) -> tuple[str | None, str]:
 
 
 def write(action: str):
-    """calrun.trim / current / zero.apply: the writes of host/calrun/calwrites.crank_write (current: calcurrent), one handler per action."""
+    """calrun.trim / zero.apply: the writes of host/calrun/calwrites.crank_write, one handler per action."""
 
     def handler(live, page, msg: dict) -> None:
         who, client = issuer(live, page)
@@ -63,6 +63,13 @@ def write(action: str):
         calreads.answer(live, page, msg, out)
 
     return handler
+
+
+def drive_current(live, page, msg: dict) -> None:
+    """calrun.current: the drives' working current, both rigs (host/calrun/calcurrent.py)."""
+    who, client = issuer(live, page)
+    org = origin_of("current", verb="calrun.current", who=who, client=client)
+    calreads.answer(live, page, msg, calcurrent.apply(live, msg, org, epoch=live.admitted_epoch()))  # (a Stop admitted after this command voids it)
 
 
 def vision_apply(live, page, msg: dict) -> None:
@@ -167,7 +174,7 @@ def slip_watch(live, page, msg: dict) -> None:
 REAL = {
     "cal": read,
     "calrun.trim": write("trim"),
-    "calrun.current": write("current"),
+    "calrun.current": drive_current,
     "calrun.zero.apply": write("zero.apply"),
     "calrun.restore": restore,
     "calrun.adopt": adopt,

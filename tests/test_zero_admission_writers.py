@@ -53,7 +53,7 @@ def test_a_current_admitted_before_a_stop_writes_nothing(monkeypatch):
     epoch = live.stops.admitted_epoch(None)  # the current's command
     _admit_stop(live)
     with pytest.raises(ValueError, match="Stop came"):
-        calcurrent.write(session, machine, eng.lock, [1000.0] * 6, stops=live.stops, epoch=epoch)  # pyright: ignore[reportArgumentType] -- minimal stubs
+        calcurrent.write(session, machine, eng.lock, [1000.0] * 6, stops=live.stops, epoch=epoch)  # (minimal stubs)
     assert written == [], "a current a Stop voided was written"
 
 

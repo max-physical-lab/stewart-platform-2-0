@@ -28,7 +28,6 @@ PRIMITIVES = {
     "set_calib",
     "zero_from_truth",
     "zero_apply",
-    "current",
     "trim",
     "rezero",
     "fold_zero_apply",
