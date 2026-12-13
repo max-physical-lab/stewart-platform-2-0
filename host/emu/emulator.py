@@ -50,7 +50,7 @@ from host.emu.record import KEEP
 from host.emu.timing import PassTiming
 from host.emu.worldwire import WorldWire
 from host.link import wire
-from host.link.linkio import Clock, FdTransport, LinkClosed
+from host.link.linkio import HOLD_MAX, Clock, FdTransport, LinkClosed
 from core.rig import rig_of
 from host.emu.camwire import CamWire
 from host.emu.camwire import parse_ball
@@ -161,6 +161,15 @@ class Emulator:
             self.mark = (t, wall, self.idled)
         self.clock.publish(self.c0 + t - self.base, capacity)
 
+    def _forgive(self) -> None:
+        """Not caught up for HOLD_MAX: the hub has let its link time go and judges the link lost (host/link/linkio.py). The missed span is not
+        simulated: the world goes on from the line, as a held stall's time is not repaid either. Simulated, a machine slower than the asked rate
+        never caught up, and a released clock is not held, so no one lowers the rate (#930: a 10 s stall, then 0.3 of the asked rate: the lag
+        grew 12 -> 60 s and the link was lost 149 times; only an idle computer ended it)."""
+        behind = self.clock.world_behind()
+        if behind is not None and behind > HOLD_MAX:
+            self.c0 += max(0.0, self._plant_now() - self.board.world.p.t)
+
     def _advance(self, until: float | None = None, want: float | None = None) -> float:
         """The world on toward the clock's time (`want`: the caller's, else now; or `until`, earlier) by at most CHUNK; how far behind the
         clock it is, plant s."""
@@ -182,6 +191,7 @@ class Emulator:
             while not self.cmds.empty():
                 self._apply(self.cmds.get())
             self._ring()
+            self._forgive()
             want = self._plant_now()  # (before the drain: whatever the host wrote by now is in the inbox before the world passes it)
             self._drain(tp, rx)
             inbox.extend(self._take(rx, 0.0))
