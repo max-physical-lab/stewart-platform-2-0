@@ -109,16 +109,20 @@ def _spec(o: dict) -> DetectorSpec:
     return DetectorSpec(polarity=o["polarity"], edge_bias=o["edge_bias"], min_conf=o["min_conf"], d_min=o["d_min"], d_max=o["d_max"], d_expect=o["d_expect"])
 
 
-def sensor(spec: str, cam: Camera, clock: Callable[[], float] | None = None, decoys=None, px_map=None, **o) -> VisionSensor | RemoteSensor:
+def sensor(spec: str, cam: Camera, clock: Callable[[], float] | None = None, decoys=None, px_map=None, lazy: bool = False, **o) -> VisionSensor | RemoteSensor:
     """The `VisionSensor` for usb:/video:, the `RemoteSensor` for camd: `clock`: the host's (s), else the source's own. Options:
     `DEFAULTS`' keys. Decoys are the host's pose's business: the camd sensor has none. `px_map` (camd only, the host's camera):
-    raw pixels -> the model's ideal pixels."""
+    raw pixels -> the model's ideal pixels. `lazy` (camd only): no subscription until it is acquired (RemoteSensor)."""
     kind, arg = parse(spec)
+    if lazy and kind != "camd":
+        raise ValueError(f"{spec}: lazy is the camd sensor's (a usb: or video: source opens when it is made)")
     if kind == "camd":
         if decoys is not None:
             raise ValueError("camd: decoys need the host pose, which camd does not get; drop the decoys, or use a usb: or video: sensor for them")
         o = {**DEFAULTS, **o}
-        return RemoteSensor(arg or str(paths.run_dir() / "camd.sock"), _spec(o), cam.f, cam.w, cam.h, stamp_lag=o["stamp_lag"], clock=clock, px_map=px_map)
+        return RemoteSensor(
+            arg or str(paths.run_dir() / "camd.sock"), _spec(o), cam.f, cam.w, cam.h, stamp_lag=o["stamp_lag"], clock=clock, px_map=px_map, lazy=lazy
+        )
     if px_map is not None:
         raise ValueError(f"{spec}: a pixel map is the camd sensor's")
     src = open_source(spec, clock, **o)

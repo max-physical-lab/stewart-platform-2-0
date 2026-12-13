@@ -24,6 +24,9 @@ def locked(live, why: str | None, stopped: bool, session=None, label: str | None
     tr, mt, mark = live.trials.trial, live.trials.meter, live.trials.mark
     sig, kind = live.trials.sig, (sp.kind if tr is not None else "")  # (read here: a quick new trial may replace them later)
     live.trials.trial = live.trials.meter = None
+    cam, live.trials.camera = live.trials.camera, None
+    if cam is not None:
+        cam.release()  # (the camera's subscription closes with the trial: camd takes its camera back to the board rate, #550; it never waits)
     if mt is not None:
         mt.close(s.host.t)
     trial_done = tr is not None and tr.over(s.host.t) and why is None

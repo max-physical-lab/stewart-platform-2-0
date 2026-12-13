@@ -1,0 +1,138 @@
+"""A Balance's start (host/served/realmodes.py `start`) on a stub hub: its way home planned in the certify worker, nothing installed when a check
+under the install's lock refuses, and (#550) the trial's camera: opened while the way home is certified, waited for before the install, released
+when the start fails and kept by the trial it installs."""
+
+from __future__ import annotations
+
+from types import SimpleNamespace
+
+import pytest
+
+from host.served import realmodes
+from tests.certify_support import TWIN_RIG, balance_live
+
+
+def test_a_balance_way_home_is_planned_in_the_worker_and_said_as_balance(monkeypatch):
+    frames: list = []
+    live, worker = balance_live(monkeypatch, frames)
+    s = live.session
+    realmodes.start(live, "page", {"type": "mode", "mode": "balance"})
+    assert [c[0] for c in worker.calls] == ["plan_home"], "the way home is the worker's"
+    assert worker.calls[0][1][3] is TWIN_RIG, "planned and judged on the twin's rig (its args: start, home, rate, rig)"
+    assert {f["kind"] for f in frames} == {"balance"} and {f["mode"] for f in frames} == {"balance"}
+    assert live.planning is None and s.host.mode is not None and s.host.mode[0] == "built"
+
+
+def test_a_balance_is_not_installed_when_the_drives_were_taken_in_only_after_the_way_was_planned(monkeypatch):
+    """#863: the check before the plan (settle) passed, but under the install's lock the host has not taken the drives in (a tick would drop the
+    Balance with a Hold): refused, nothing installed, no trial started."""
+    live, worker = balance_live(monkeypatch, [])
+    s = live.session
+    calls: list[bool] = []
+
+    def require_on(*a, settle=False, **k):
+        calls.append(settle)  # (True: the early call, which may wait; False: the call under the install's lock)
+        if not settle:
+            raise ValueError("the drives just came on and the host has not taken that in yet")
+
+    s.require_on = require_on
+    live.start_trial = lambda *a, **k: pytest.fail("a trial must not start")
+    with pytest.raises(ValueError, match="has not taken that in yet"):
+        realmodes.start(live, "page", {"type": "mode", "mode": "balance"})
+    assert calls == [True, False] and s.host.mode is None
+
+
+def test_a_calibration_file_that_cannot_be_read_is_refused_before_the_balance_is_installed(monkeypatch):
+    """#867: the log line's level_why was read after the install: a file that broke in between made the command fail with the Balance driving."""
+    import host.session.modectx as modectx
+
+    live, worker = balance_live(monkeypatch, [])
+    s = live.session
+
+    def broken():
+        raise ValueError("the calibration cannot be read")
+
+    monkeypatch.setattr(modectx, "level_why", broken)
+    live.start_trial = lambda *a, **k: pytest.fail("a trial must not start")
+    with pytest.raises(ValueError, match="cannot be read"):
+        realmodes.start(live, "page", {"type": "mode", "mode": "balance"})
+    assert s.host.mode is None and live.planning is None
+
+
+def test_the_balance_is_logged_with_the_level_why_read_before_it_was_installed(monkeypatch):
+    import host.session.modectx as modectx
+
+    live, worker = balance_live(monkeypatch, [])
+    s = live.session
+    seen: list = []
+    s.log = SimpleNamespace(add=lambda *a, **k: seen.append((a, k)))
+    monkeypatch.setattr(modectx, "level_why", lambda: "no base level")
+    realmodes.start(live, "page", {"type": "mode", "mode": "balance"})
+    assert [k["level_why"] for a, k in seen if a[0] == "mode"] == ["no base level"]
+
+
+class _Camera:
+    """A camd camera a trial holds (host/served/realsensor.py RealSensor): what it was asked, in order."""
+
+    def __init__(self, why: str | None = None):
+        self.events: list[str] = []
+        self.why = why
+
+    def hold(self):
+        from host.served.realsensor import Hold
+
+        self.events.append("hold")
+        return Hold(self)
+
+    def release(self):
+        self.events.append("release")
+
+    def wait_ready(self):
+        self.events.append("ready?")
+        return self.why
+
+
+def _with_camera(monkeypatch, why: str | None = None):
+    live, worker = balance_live(monkeypatch, [])
+    cam = _Camera(why)
+    s = live.session
+    s.runner.sensor = cam
+    plan = s.way_home
+    s.way_home = lambda f=None: (cam.events.append("way home"), plan(f))[1]
+    return live, cam
+
+
+def test_a_trials_camera_is_opened_before_its_way_home_is_certified_and_waited_for_after(monkeypatch):
+    """#550: camd's camera is open only for a ball run: its subscription starts at once (camd takes seconds to reopen it at the ball rate), while the
+    way home is certified, and the trial waits for its first frame before it installs. The trial keeps the hold: its end releases it."""
+    live, cam = _with_camera(monkeypatch)
+    realmodes.start(live, "page", {"type": "mode", "mode": "balance"})
+    assert cam.events == ["hold", "way home", "ready?"]
+    assert live.trials.camera is not None, "the trial holds the camera until its end"
+
+
+def test_a_camera_that_does_not_open_refuses_the_trial_and_lets_go(monkeypatch):
+    live, cam = _with_camera(monkeypatch, why="camd refused the subscription: recording")
+    live.start_trial = lambda *a, **k: pytest.fail("a trial must not start")
+    with pytest.raises(ValueError, match="camera: camd refused the subscription: recording: the trial is not run"):
+        realmodes.start(live, "page", {"type": "mode", "mode": "balance"})
+    assert cam.events[-1] == "release" and live.trials.camera is None and live.session.host.mode is None
+
+
+def test_a_trial_that_fails_to_install_lets_the_camera_go(monkeypatch):
+    live, cam = _with_camera(monkeypatch)
+
+    def refuse(*a, **k):
+        raise ValueError("a Stop landed")
+
+    live.start_trial = refuse
+    live.hold = lambda *a, **k: None
+    with pytest.raises(ValueError, match="a Stop landed"):
+        realmodes.start(live, "page", {"type": "mode", "mode": "balance"})
+    assert cam.events.count("release") == 1 and live.trials.camera is None
+
+
+def test_a_session_without_a_camera_holds_none(monkeypatch):
+    live, worker = balance_live(monkeypatch, [])
+    realmodes.start(live, "page", {"type": "mode", "mode": "balance"})
+    assert live.trials.camera is None

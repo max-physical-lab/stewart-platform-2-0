@@ -132,6 +132,19 @@ def start(live, page, msg: dict) -> None:
     s.require_on(settle=True)
     assert p.scale is not None  # (a ball mode has a stage, so a rung: plan)
     ctx = modectx.from_real(live, p.scale)  # (refused: ValueError, nothing started)
+    hold = s.runner.sensor.hold() if s.runner.sensor is not None else None  # the camera opens now, while the way home is certified (#550: it is closed at rest)
+    try:
+        _start(live, page, p, rec, snap, ctx, hold)
+    except BaseException:
+        if hold is not None and live.trials.camera is not hold:  # (a trial that took the hold is running: its end releases it)
+            hold.release()
+        raise
+
+
+def _start(live, page, p, rec, snap, ctx, hold) -> None:
+    """`start`'s body after the checks, with the camera's `hold` (None: no camera) opening: the way home certified, the camera waited for, the
+    trial installed with the hold (host/served/realhold.py releases it when the trial ends)."""
+    s = live.session
     level_why = modectx.level_why()  # (every read of the calibration file is before the install: after it nothing may fail, #867)
     epoch = live.admitted_epoch()  # (a Stop after this command was admitted voids this trial: checked again under the lock, before anything is installed)
     # the way home is certified (seconds) in the certify worker, said in the frames as `certifying` (kind balance) and cancelled by a Stop;
@@ -149,6 +162,8 @@ def start(live, page, msg: dict) -> None:
                 f"mode {p.request.mode}: its way home was not certified: the certify worker said nothing for {CERTIFY_S:g} s (stuck): not run"
             ) from e
         mode = automodes.build(ctx, p.request.mode, way)
+        if hold is not None and (why := s.runner.sensor.wait_ready()) is not None:
+            raise ValueError(f"mode {p.request.mode}: camera: {why}: the trial is not run (its camera did not open)")
         with s.runner.lock:  # one section: the check, the install and the trial's bookkeeping (no Stop lands between them)
             live.stops.check(epoch)  # (a Stop during the build holds the machine: the way home must not be installed over that Hold)
             s.require_on()  # (again, under the lock: the tick that takes an Enable in cannot run now, and would drop this install if it had not)
@@ -160,6 +175,7 @@ def start(live, page, msg: dict) -> None:
             s.host.mode = mode
             try:
                 live.start_trial(page, p, rec, snap.sig, epoch)
+                live.trials.camera = hold  # (under the lock the trial was registered in: a hold that ends it takes the camera's with it)
             except Exception:  # the Balance is installed: it never drives without its trial (its watchdog only holds a started one)
                 live.hold()
                 raise

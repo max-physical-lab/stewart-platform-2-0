@@ -54,6 +54,7 @@
 | `latency.py`、`fakes.py` | H7，見 bringup.md §4 |
 | `synth.py`、`markers.py`、`validate.py` | 合成影像（模型的針孔＋兩片壓克力光線追蹤的球、印刷標記畫在球**上面**〔板在鏡頭與球之間，墨水不透明〕、眩光、天花板、PSF、動態模糊、散粒＋讀出雜訊、8 bit）與精度表 |
 | `avsource.py`、`avprobe.py` | **#550 的實驗，預設不啟用**：OpenCV 的 macOS 後端把擷取格式寫死成 32BGRA（`CAP_PROP_FOURCC` 在 macOS 沒作用），felix 的 camd 閒置時約 60 % 核心花在系統擷取圖的 `VTPixelTransferSessionTransferImage`（2026-12-13 sample）。`AvSource` 用 PyObjC 的 AVFoundation 直接要 `2vuy`／`yuvs`／`420v`／`420f`，`camd --capture av:<格式>` 啟用；`python -m vision.avprobe`（felix、Terminal.app、camd 停掉、REAL 空檔）逐格式量 fps、CPU、畫面差異。量到有效才把 PyObjC 列為依賴 |
+| `remote.py` | host 端的 camd 球頭（`RemoteSensor`）。**#550：host 只在球試驗需要時訂閱**（`lazy=True`；camd 的第一個訂閱者把相機切到 120 fps 的 ball profile，閒置時在 felix 約 0.77 核心）：`acquire()` 開一條執行緒訂閱（camd 重開相機約數秒才回 ok，tick 不等）、`release()` 在最後一個持有者放手時退訂（camd 回 30 fps board profile）；`phase` = idle／opening／live，`report()` 的 `open_s` 是最近一次的 ok／第一幀秒數（profile 切換的量測）。試驗（`host/served/realmodes.py` `start`）在算回家路徑時就開、安裝前等第一幀（`READY_S`，沒開起來就明講拒絕，不默默降級）、結束時由 `realhold.locked` 放掉；就緒閘把 idle／opening 當可啟動。靜止時沒有球幀，所以 spot 學習只在試驗內累積 |
 | `cli.py`、`snap.py` | `--camera usb:<i>｜video:<檔>｜camd`；第一次看實機影像（`python -m vision.snap` 存疊了外框的 jpg） |
 
 **接上主機**：`host/server.py --camera usb:0`（`host/served/realsensor.py`）；預設 `none`，emu 用 `--camera emu`（模擬器行程的 sensor）。

@@ -133,7 +133,7 @@ class Snapshot:
     lost: str | None = None  # the pose's reason it is unknown (host.lost), or None
     busy: bool = False  # a script is running
     steps: dict[str, str] = field(default_factory=dict)  # step -> todo | done | failed | stale
-    camera: str = "none"  # none | live | stale | dead | slow
+    camera: str = "none"  # none | idle | opening | live | stale | dead | slow  (idle, opening: a camd camera a ball run opens, host/served/realsensor.py)
     ball: str = BENCH
     stage_max: str | None = None  # the furthest stage the deploy opens: --stage-max (SP2_STAGE_MAX), None when the hub was started without one
     tilt_cap: float | None = None  # deg, the Balance cone of this ball (the twin's), None: not known
@@ -180,7 +180,7 @@ def missing(snap: Snapshot, mode: str) -> list[Missing]:
     ]
     camera_on = snap.camera != "none"
     spec = MODES.get(mode)  # (an unknown mode needs nothing here: its refusal is the caller's)
-    if spec is not None and "camera" in spec.needs and camera_on and snap.camera != "live":  # only a mode that uses it (modereg needs)
+    if spec is not None and "camera" in spec.needs and camera_on and snap.camera not in ("live", "idle", "opening"):  # only a mode that uses it (modereg needs)
         out.append(_missing("camera", f"camera is {snap.camera}"))  # Balance without one is S1; Stream never needs it
     if mode in BALLS and snap.ball not in BALLS[mode]:
         out.append(_missing("ball", f"the ball is {snap.ball}: {mode} takes {' or '.join(BALLS[mode])}"))

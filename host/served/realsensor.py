@@ -7,12 +7,15 @@ the host's clock (`clock=` at its construction), an EmuCam's are the G474's, tak
 frame's t and ready are on the host's clock either way when the host takes them (host/session/host.py Host.frame clamps t to ready).
 
 `state` is "live" (a frame in the last STALE_S link s), "stale" (none for longer: the camera has stopped), or "dead" (its
-read raised: `fault` says why, and it is kept: the first fault is the one reported). Balance and the other camera modes
+read raised: `fault` says why, and it is kept: the first fault is the one reported). A camd camera is held only while a ball run needs it
+(`hold`, #550: its subscription keeps camd at the 120 fps ball profile): "idle" before that, "opening" until its first frame. Balance and the other camera modes
 are the caller's to refuse or hold on a fault (host/served/realrun.py, host/served/realsession.py).
 """
 
 from __future__ import annotations
 
+import threading
+import time
 from collections.abc import Callable
 from typing import TYPE_CHECKING, Any, Protocol, runtime_checkable
 from host.rules.applied import Applied
@@ -23,6 +26,9 @@ if TYPE_CHECKING:
 
 STALE_S = 0.25  # link s without a frame: the camera has stopped (readiness `camera`)
 BALL_MM = 20.0  # the ball radius a sighting is judged to ride at (vision/still.py) when the session names none
+# s: a held camera's first frame: camd answers the subscription within vision/remote.py SUBSCRIBE_S (5 s), then a frame within DEAD_AFTER_S
+# (0.5 s) or the line is called dead; tests/test_remote_sensor.py pins this to those two
+READY_S = 6.0
 READ_OLD_S = 0.1  # s: a drive's read older than this says nothing about where the plate is now
 
 
@@ -45,6 +51,35 @@ class Spots(Protocol):
     def spot(self, px, d_px: float) -> None: ...
 
 
+@runtime_checkable
+class Holdable(Protocol):
+    """A sensor whose frames are held only while a run needs them (vision/remote.py RemoteSensor, lazy): `phase` is idle | opening | live."""
+
+    open_error: str | None
+
+    @property
+    def phase(self) -> str: ...
+
+    def acquire(self) -> None: ...
+
+    def release(self) -> None: ...
+
+
+class Hold:
+    """One holder of a sensor's frames (RealSensor.hold): `release` is idempotent, so a failed start and the hold that ends the run may both call it."""
+
+    def __init__(self, sensor) -> None:
+        self.sensor, self.lock, self.done = sensor, threading.Lock(), False
+
+    def release(self) -> None:
+        with self.lock:
+            if self.done or self.sensor is None:
+                self.done = True
+                return
+            self.done = True
+        self.sensor.release()
+
+
 class RealSensor:
     def __init__(self, sensor, cam: Camera, clock: Callable[[], float], radius_mm: float = BALL_MM):
         """sensor: the source (update() -> list[Frame], stop()); cam: the host's model of the camera; clock: the host's (link s)."""
@@ -59,7 +94,34 @@ class RealSensor:
     def state(self) -> str:
         if self.fault is not None:
             return "dead"
+        if isinstance(self.sensor, Holdable) and (phase := self.sensor.phase) != "live":
+            return phase  # idle | opening: a camera nobody holds, or holds and has no frame from yet
         return "stale" if self.age(self.clock()) > STALE_S else "live"
+
+    def hold(self) -> Hold:
+        """One run's hold on the camera's frames: the subscription opens (on its own thread: the tick never waits for it), and closes when the
+        last hold is released. A sensor that is always open (usb, video, the emulator's) has nothing to open: the hold is a no-op."""
+        sensor = self.sensor
+        if not isinstance(sensor, Holdable):
+            return Hold(None)
+        if sensor.phase == "idle":
+            self.still = None  # a new subscription is camd's new detector: it knows no spot yet
+            self.last = self.clock()
+        sensor.acquire()
+        return Hold(sensor)
+
+    def wait_ready(self, timeout: float = READY_S) -> str | None:
+        """Until the held camera has sent a frame the tick took in (state live): None; else why not (its open failed, it died, `timeout` link s)."""
+        end = time.monotonic() + timeout
+        while time.monotonic() < end:
+            if self.state == "live":
+                return None
+            if self.fault is not None:
+                return self.fault
+            if isinstance(self.sensor, Holdable) and self.sensor.open_error is not None:
+                return self.sensor.open_error
+            time.sleep(0.005)
+        return f"no frame within {timeout:g} s (state {self.state})"
 
     def age(self, now: float) -> float:
         """Link s since the last frame (since the open, before the first)."""
@@ -165,5 +227,6 @@ def open_sensor(
             px_map = lambda px: to_model(px).reshape(-1)  # (one pixel in, one out)
     gate = {} if ball_radius_mm is None else cli.ball_gate(cam, ball_radius_mm)
     lag = (Applied() if applied is None else applied).latency  # exposure -> the frame at the host (#783, #816)
-    sensor = cli.sensor(spec, cam, clock=clock, px_map=px_map, **{**gate, "stamp_lag": lag, **(options or {})})
+    lazy = cli.parse(spec)[0] == "camd"  # (camd keeps its camera at 120 fps for as long as the host is subscribed: only a ball run subscribes, #550)
+    sensor = cli.sensor(spec, cam, clock=clock, px_map=px_map, lazy=lazy, **{**gate, "stamp_lag": lag, **(options or {})})
     return RealSensor(sensor, cam, clock, ball_radius_mm or BALL_MM)

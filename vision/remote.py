@@ -6,6 +6,11 @@ the detector on the host would take the GIL from the 800 Hz tick (host/served/re
 VisionSensor's, inside camd). Decoys need the host's pose, so this sensor has none: a dark ball is told from the room by its size
 (vision/cli.py ball_gate).
 
+`lazy=True` (the host's): no subscription at rest. camd's first subscriber switches the camera to the 120 fps ball profile, which at rest
+costs the felix host about 0.77 core (#550): `acquire()` subscribes on a thread of its own (camd reopens the camera at the ball rate before it
+answers: seconds the host's tick never waits for), `release()` unsubscribes when the last holder lets go, and `phase` says where it is
+(idle, opening, live).
+
 `python -m vision.remote --probe SECONDS` prints this sensor's report for SECONDS (the bring-up's latency measurement).
 """
 
@@ -31,6 +36,10 @@ from .sensor import NO_TRUTH
 from core import paths
 
 
+SUBSCRIBE_S = 5.0  # s: camd's answer to a subscription (it has the camera at the ball profile before it answers)
+DEAD_AFTER_S = 0.5  # s without a line (a frame or a heartbeat, one every 0.2 s): the camera is gone
+
+
 class RemoteSensor:
     virtual = False
     stamp = "camd"  # the stamp is camd's monotonic grab time (one clock with the host on this machine)
@@ -47,7 +56,8 @@ class RemoteSensor:
         clock: Callable[[], float] | None = None,
         px_map: Callable[[np.ndarray], np.ndarray] | None = None,
         queue_max: int = 16,
-        dead_after: float = 0.5,
+        dead_after: float = DEAD_AFTER_S,
+        lazy: bool = False,
     ):
         self.clock, self.px_map, self.stamp_lag = clock or time.monotonic, px_map, stamp_lag
         self.anchor, self.last_t = Anchor(), -np.inf
@@ -55,45 +65,143 @@ class RemoteSensor:
         self.lock = threading.Lock()
         self.error: str | None = None
         self.stopped = False
-        self.n = dict(frames=0, found=0, reanchored=0, heartbeats=0, dropped_queue=0)
+        self.n = dict(frames=0, found=0, reanchored=0, heartbeats=0, dropped_queue=0, opened=0)
         self.lat: deque[float] = deque(maxlen=1000)  # ready − t, s
-        self.sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
-        self.sock.settimeout(5.0)
-        self.sock.connect(sock)
-        send(
-            self.sock,
-            {"op": "subscribe", "head": "ball", "spec": dataclasses.asdict(spec), "f": f, "center": [w / 2, h / 2], "stamp_lag": stamp_lag, "queue": queue_max},
-        )
-        self.rd = self.sock.makefile("rb")
-        ok = json.loads(self.rd.readline() or b"{}")
-        if ok.get("op") != "ok":
-            raise RuntimeError(f"camd refused the subscription: {ok.get('why', ok)}")
-        self.info = ok["info"]
-        self.sock.settimeout(dead_after)  # no line (a frame or a heartbeat, one every 0.2 s) for this long: the camera is gone
-        self.thread = threading.Thread(target=self._run, name="remote-sensor", daemon=True)
-        self.thread.start()
+        self.path, self.dead_after, self.lazy = sock, dead_after, lazy
+        self.hello = {
+            "op": "subscribe",
+            "head": "ball",
+            "spec": dataclasses.asdict(spec),
+            "f": f,
+            "center": [w / 2, h / 2],
+            "stamp_lag": stamp_lag,
+            "queue": queue_max,
+        }
+        self.gen = 0  # the connection's number: a reader of an older one says nothing
+        self.sock: socket.socket | None = None
+        self.rd = None
+        self.thread: threading.Thread | None = None
+        self.info: dict = {}
+        self.wants = 0  # the holders of a lazy subscription (acquire/release)
+        self.opening = False
+        self.open_error: str | None = None  # why the last open failed (acquire's thread): the holder's to read, never the tick's fault
+        self.flowing = False  # a frame has come on this connection
+        self.t_open = 0.0
+        self.timing: dict[str, float] = {}  # the last open: ok_s (camd's answer) and first_frame_s, s
+        if not lazy:
+            self.wants = 1
+            self._connect()  # (as it always was: the constructor connects, a refusal raises)
 
-    def _run(self) -> None:
+    # ---- the subscription ----
+    @property
+    def phase(self) -> str:
+        """idle (no subscription: nobody asked), opening (asked: camd has not sent a frame yet), live."""
+        with self.lock:
+            return self._phase()
+
+    def _phase(self) -> str:
+        if self.sock is None:
+            return "opening" if self.opening else "idle"
+        return "live" if self.flowing or not self.lazy else "opening"
+
+    def _connect(self) -> None:
+        """Connect and subscribe: camd answers once the camera runs at the ball profile. Raises (OSError, RuntimeError) when it cannot; a
+        holder gone meanwhile (release, stop) leaves nothing open."""
+        t0 = time.monotonic()
+        sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
         try:
-            for line in self.rd:
+            sock.settimeout(SUBSCRIBE_S)
+            sock.connect(self.path)
+            send(sock, self.hello)
+            rd = sock.makefile("rb")
+            ok = json.loads(rd.readline() or b"{}")
+            if ok.get("op") != "ok":
+                raise RuntimeError(f"camd refused the subscription: {ok.get('why', ok)}")
+            sock.settimeout(self.dead_after)  # no line for this long: the camera is gone
+        except BaseException:
+            sock.close()
+            raise
+        with self.lock:
+            if self.stopped or self.wants == 0:  # (let go while it opened)
+                sock.close()
+                return
+            self.gen += 1
+            self.sock, self.rd, self.info, self.flowing = sock, rd, ok["info"], False
+            self.t_open, self.timing = t0, {"ok_s": round(time.monotonic() - t0, 3)}
+            self.n["opened"] += 1
+            self.thread = threading.Thread(target=self._run, args=(self.gen, sock, rd), name="remote-sensor", daemon=True)
+            self.thread.start()
+
+    def acquire(self) -> None:
+        """One more holder of the subscription (a ball run): opened on a thread of its own, never waited for here (`phase`, `open_error`)."""
+        with self.lock:
+            if self.stopped:
+                raise RuntimeError("the camd sensor is closed")
+            self.wants += 1
+            if self.sock is not None or self.opening:
+                return
+            self.opening, self.open_error = True, None
+        threading.Thread(target=self._open, name="remote-open", daemon=True).start()
+
+    def _open(self) -> None:
+        try:
+            self._connect()
+        except (OSError, RuntimeError, ValueError) as e:
+            with self.lock:
+                self.open_error = f"{type(e).__name__}: {e}"
+        finally:
+            with self.lock:
+                self.opening = False
+
+    def release(self) -> None:
+        """A holder lets go; the last one's unsubscribes (camd takes the camera back to the board profile). Never waits."""
+        with self.lock:
+            self.wants = max(0, self.wants - 1)
+            if self.wants:
+                return
+        self._drop()
+
+    def _drop(self) -> None:
+        """The connection closed and what came on it forgotten (its reader, an older generation, is told nothing)."""
+        with self.lock:
+            self.gen += 1
+            sock, self.sock, self.rd, self.flowing = self.sock, None, None, False
+            self.queue.clear()
+            self.anchor, self.last_t, self.error = Anchor(), -np.inf, None
+        if sock is not None:
+            try:
+                sock.shutdown(socket.SHUT_RDWR)
+            except OSError:
+                pass
+            sock.close()
+
+    def _run(self, gen: int, sock: socket.socket, rd) -> None:
+        """The reader of connection `gen`: once it is not the current one (released, stopped) it says nothing."""
+        try:
+            for line in rd:
+                if gen != self.gen:
+                    return
                 msg = json.loads(line)
                 op = msg.get("op")
                 if op == "hb":
                     with self.lock:
                         self.n["heartbeats"] += 1
                 elif op == "error":
-                    self.error = f"camd: {msg.get('why')}"
-                    break
+                    self._failed(gen, f"camd: {msg.get('why')}")
+                    return
                 else:
-                    self._frame(msg)
+                    self._frame(msg, gen)
         except (OSError, ValueError) as e:
-            if not self.stopped:
-                self.error = f"no line from camd for {self.sock.gettimeout()} s ({e!r})"
+            self._failed(gen, f"no line from camd for {sock.gettimeout()} s ({e!r})")
             return
-        if not self.stopped and self.error is None:
-            self.error = "camd closed the socket"
+        self._failed(gen, "camd closed the socket")
 
-    def _frame(self, msg: dict) -> None:
+    def _failed(self, gen: int, why: str) -> None:
+        with self.lock:
+            if gen == self.gen and not self.stopped and self.error is None:
+                self.error = why
+
+    def _frame(self, msg: dict, gen: int) -> None:
         now = self.clock()
         if self.anchor.update(now, time.monotonic()):
             with self.lock:
@@ -109,6 +217,11 @@ class RemoteSensor:
             px = self.px_map(px)
         f = Frame(t, ready, px, NO_TRUTH, d_px=msg.get("d_px"))
         with self.lock:
+            if gen != self.gen:
+                return
+            if not self.flowing:
+                self.flowing = True
+                self.timing["first_frame_s"] = round(time.monotonic() - self.t_open, 3)
             self.n["frames"] += 1
             self.n["found"] += px is not None
             self.lat.append(ready - t)
@@ -129,12 +242,15 @@ class RemoteSensor:
     def spot(self, px, d_px: float) -> None:
         """An outline the host proved the room's (vision/sensor.py VisionSensor.spot, which runs in camd): `px` in the host's pixels, sent in
         camd's (the pixel map's own step undone)."""
+        sock = self.sock
+        if sock is None:  # (no subscription: nothing to tell)
+            return
         px = raw = np.asarray(px, float)
         if self.px_map is not None:
             for _ in range(4):  # (a lens has no closed inverse; each step leaves a few percent of the error: its local slope)
                 raw = raw + (px - np.asarray(self.px_map(raw), float))
         try:
-            send(self.sock, {"op": "spot", "px": [round(float(x), 2) for x in raw], "d": round(float(d_px), 2)})
+            send(sock, {"op": "spot", "px": [round(float(x), 2) for x in raw], "d": round(float(d_px), 2)})
         except OSError:
             pass  # (a dead socket is the reader thread's to report)
 
@@ -142,14 +258,13 @@ class RemoteSensor:
         return float("inf"), float("inf")
 
     def stop(self) -> None:
-        self.stopped = True
-        try:
-            self.sock.shutdown(socket.SHUT_RDWR)
-        except OSError:
-            pass
-        self.sock.close()
-        if self.thread.is_alive() and threading.current_thread() is not self.thread:
-            self.thread.join(2.0)
+        """The session's end: unsubscribed for good (a later acquire is refused)."""
+        with self.lock:
+            self.stopped = True
+            thread = self.thread
+        self._drop()
+        if thread is not None and thread.is_alive() and threading.current_thread() is not thread:
+            thread.join(2.0)
 
     close = stop
 
@@ -168,7 +283,15 @@ class RemoteSensor:
     def report(self) -> dict:
         with self.lock:
             lat = np.asarray(self.lat) * 1e3
-            return {**self.n, "lat_ms": {"p50": _pct(lat, 50), "p99": _pct(lat, 99), "max": _pct(lat, 100)}, "error": self.error}
+            return {
+                **self.n,
+                "phase": self._phase(),
+                "wants": self.wants,
+                "open_error": self.open_error,
+                "open_s": dict(self.timing),
+                "lat_ms": {"p50": _pct(lat, 50), "p99": _pct(lat, 99), "max": _pct(lat, 100)},
+                "error": self.error,
+            }
 
 
 def _pct(a: np.ndarray, p: float) -> float | None:
