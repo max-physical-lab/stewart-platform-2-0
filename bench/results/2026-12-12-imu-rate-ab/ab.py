@@ -14,6 +14,7 @@ import time
 
 from host.client.api import Client
 from host.client.cli import hub_url
+from host.tapes import tapename
 from host.tapes.runlog import FIELDS, LEG_FIELDS, RunLog
 
 WINDOW_S, SETTLE_S, ABORT_TX = 60.0, 5.0, 1000.0  # tx_refused/s: ten times the 12-04 1 kHz figure (152-168/s) is a drive in trouble
@@ -80,7 +81,7 @@ def main() -> None:
             doc = c.wait_recorded(name, timeout=90.0)
             c1 = counts(c)
             row = {"cond": cond, "said": said, "doc": doc.get("path"), "aborted": why, "esp_counts": {"before": c0, "after": c1}}
-            tape = os.path.join(os.environ["SP2_STATE_DIR"], "tapes", f"{name}.tape.jsonl.gz")
+            tape = os.path.join(os.environ["SP2_STATE_DIR"], "tapes", name + tapename.SUFFIX)
             row |= rates(tape, SETTLE_S) if os.path.exists(tape) else {"error": f"no tape {tape}"}
             row["tape"] = tape
             with open(out, "a") as fh:
