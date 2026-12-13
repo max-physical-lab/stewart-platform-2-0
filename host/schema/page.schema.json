@@ -71,12 +71,32 @@
               ]
             },
             "calibration": {
-              "type": "object",
+              "type": [
+                "object",
+                "null"
+              ],
               "required": [
                 "path",
                 "sha256",
                 "rev"
-              ]
+              ],
+              "properties": {
+                "path": {
+                  "type": "string"
+                },
+                "sha256": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "rev": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                }
+              }
             }
           }
         },
@@ -174,15 +194,51 @@
           "required": [
             "settle",
             "landed_mm",
-            "dwell"
-          ]
+            "dwell",
+            "arm_mm",
+            "wait_s",
+            "bounce_mm"
+          ],
+          "properties": {
+            "settle": {
+              "type": "number"
+            },
+            "landed_mm": {
+              "type": "number"
+            },
+            "dwell": {
+              "type": "number"
+            },
+            "arm_mm": {
+              "type": "number"
+            },
+            "wait_s": {
+              "type": "number"
+            },
+            "bounce_mm": {
+              "type": "number"
+            }
+          }
         },
         "moveLimits": {
           "type": "object",
           "required": [
             "peakMaxDegS",
             "thetaDeg"
-          ]
+          ],
+          "properties": {
+            "peakMaxDegS": {
+              "type": "number"
+            },
+            "thetaDeg": {
+              "type": "array",
+              "items": {
+                "type": "number"
+              },
+              "minItems": 2,
+              "maxItems": 2
+            }
+          }
         },
         "you": {},
         "sim": {
@@ -275,14 +331,69 @@
           "type": [
             "object",
             "null"
-          ]
+          ],
+          "properties": {
+            "p": {
+              "type": "array",
+              "items": {
+                "type": "number"
+              },
+              "minItems": 3,
+              "maxItems": 3
+            },
+            "arc": {
+              "description": "the predicted flight, rows [t s, x, y, z mm] (host/world/pitch.py describe)",
+              "type": "array",
+              "items": {
+                "type": "array",
+                "items": {
+                  "type": "number"
+                },
+                "minItems": 4,
+                "maxItems": 4
+              }
+            },
+            "landing": {
+              "type": [
+                "object",
+                "null"
+              ],
+              "properties": {
+                "t": {
+                  "type": "number"
+                },
+                "p": {
+                  "type": "array",
+                  "items": {
+                    "type": "number"
+                  },
+                  "minItems": 3,
+                  "maxItems": 3
+                },
+                "onPlate": {
+                  "type": "boolean"
+                }
+              }
+            },
+            "t": {
+              "type": "number"
+            }
+          }
         },
         "hand": {
           "type": "object",
           "required": [
             "flick",
             "pushS"
-          ]
+          ],
+          "properties": {
+            "flick": {
+              "type": "number"
+            },
+            "pushS": {
+              "type": "number"
+            }
+          }
         },
         "kMax": {
           "type": "number"
@@ -293,7 +404,23 @@
             "r_mm",
             "height_mm",
             "v_max_mm_s"
-          ]
+          ],
+          "properties": {
+            "r_mm": {
+              "type": "number"
+            },
+            "height_mm": {
+              "type": "array",
+              "items": {
+                "type": "number"
+              },
+              "minItems": 2,
+              "maxItems": 2
+            },
+            "v_max_mm_s": {
+              "type": "number"
+            }
+          }
         },
         "launch": {
           "type": "object",
@@ -306,9 +433,15 @@
             "range": {},
             "aimFraction": {},
             "envelopes": {},
-            "height": {},
-            "distance": {},
-            "spin": {}
+            "height": {
+              "$ref": "#/$defs/launch_slider"
+            },
+            "distance": {
+              "$ref": "#/$defs/launch_slider"
+            },
+            "spin": {
+              "$ref": "#/$defs/launch_slider"
+            }
           }
         },
         "disturb": {
@@ -327,8 +460,28 @@
                 "ttl"
               ],
               "properties": {
-                "stream": {},
-                "hit": {},
+                "stream": {
+                  "type": "object",
+                  "required": [
+                    "ball"
+                  ],
+                  "properties": {
+                    "ball": {
+                      "type": "number"
+                    }
+                  }
+                },
+                "hit": {
+                  "type": "object",
+                  "required": [
+                    "ball"
+                  ],
+                  "properties": {
+                    "ball": {
+                      "type": "number"
+                    }
+                  }
+                },
                 "ttl": {
                   "type": "number"
                 }
@@ -838,6 +991,26 @@
           "type": [
             "object",
             "null"
+          ],
+          "properties": {
+            "name": {
+              "type": "string"
+            },
+            "kind": {
+              "enum": [
+                "session",
+                "script"
+              ],
+              "type": "string"
+            },
+            "t": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "name",
+            "kind",
+            "t"
           ]
         },
         "certifying": {
@@ -887,7 +1060,31 @@
         },
         "targetBy": {},
         "link": {
-          "type": "object"
+          "description": "the board link's counters (host/link/linkcore.py stats); null: a playback.",
+          "type": [
+            "object",
+            "null"
+          ],
+          "properties": {
+            "status": {
+              "type": "integer"
+            },
+            "missed": {
+              "type": "integer"
+            },
+            "bad": {
+              "type": "integer"
+            },
+            "losses": {
+              "type": "integer"
+            },
+            "reconnects": {
+              "type": "integer"
+            },
+            "max_gap": {
+              "type": "number"
+            }
+          }
         },
         "tick": {
           "type": "object"
@@ -947,6 +1144,19 @@
           "type": [
             "object",
             "null"
+          ],
+          "properties": {
+            "pos": {
+              "type": "array",
+              "items": {
+                "type": "number"
+              },
+              "minItems": 3,
+              "maxItems": 3
+            }
+          },
+          "required": [
+            "pos"
           ]
         },
         "gone": {
@@ -972,7 +1182,52 @@
           "type": "array"
         },
         "disturb": {
-          "type": "object"
+          "type": "object",
+          "properties": {
+            "events": {
+              "type": "array"
+            },
+            "applied": {
+              "type": "object",
+              "properties": {
+                "force": {
+                  "type": "array",
+                  "items": {
+                    "type": "number"
+                  },
+                  "minItems": 3,
+                  "maxItems": 3
+                },
+                "now": {
+                  "type": "array",
+                  "items": {
+                    "type": "number"
+                  },
+                  "minItems": 3,
+                  "maxItems": 3
+                },
+                "torque": {
+                  "type": "array",
+                  "items": {
+                    "type": "number"
+                  },
+                  "minItems": 3,
+                  "maxItems": 3
+                }
+              }
+            },
+            "cap": {
+              "type": "object",
+              "properties": {
+                "stream": {
+                  "type": "number"
+                },
+                "hit": {
+                  "type": "number"
+                }
+              }
+            }
+          }
         },
         "rtMax": {
           "type": [
@@ -1144,6 +1399,37 @@
         }
       },
       "additionalProperties": false
+    },
+    "launch_slider": {
+      "description": "one of the Pitcher's sliders (host/world/pitch.py SLIDERS): its ends, unit, log scale, a zero stop, decimals.",
+      "type": "object",
+      "required": [
+        "lo",
+        "hi",
+        "unit",
+        "log",
+        "fix"
+      ],
+      "properties": {
+        "lo": {
+          "type": "number"
+        },
+        "hi": {
+          "type": "number"
+        },
+        "unit": {
+          "type": "string"
+        },
+        "log": {
+          "type": "boolean"
+        },
+        "zero": {
+          "type": "boolean"
+        },
+        "fix": {
+          "type": "integer"
+        }
+      }
     }
   }
 }

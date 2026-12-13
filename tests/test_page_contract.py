@@ -178,22 +178,34 @@ def test_the_pages_enumerations_are_the_hosts(session):
 # ---- the static scan: every read of the page's hello and frame keys exists in the contract ----
 
 
-def _deref(node: dict) -> dict:
+def _deref(doc: dict, node: dict) -> dict:
     while "$ref" in node:
-        node = SCHEMA["$defs"][node["$ref"].rsplit("/", 1)[1]]
+        node = doc["$defs"][node["$ref"].rsplit("/", 1)[1]]
     return node
 
 
-def _exists(node: dict, parts: list[str]) -> bool:
-    """True when the schema names the path `parts`. A node without `properties` is open below its level: not checked further."""
-    for part in parts:
-        node = _deref(node)
-        props = node.get("properties")
-        if props is None:
-            return True
-        if part not in props:
-            return False
-        node = props[part]
+# the language's own members, which a page may read off a value that names no keys (a new one fails until it is listed)
+MEMBERS = {
+    "array": {"at", "every", "filter", "find", "forEach", "includes", "indexOf", "join", "length", "map", "reduce", "slice", "some"},
+    "string": {"at", "includes", "indexOf", "length", "replace", "slice", "split", "startsWith", "toLowerCase", "toUpperCase"},
+}
+
+
+def _exists(doc: dict, node: dict, parts: list[str]) -> bool:
+    """True when `doc` names the path `parts` below `node`. A node that does not name its keys (`properties`, or `additionalProperties` for a
+    map) names nothing below it, so a read there fails (#825); an array or string has only its built-in members, at the end of a path."""
+    for i, part in enumerate(parts):
+        node = _deref(doc, node)
+        types = node.get("type", [])
+        types = [types] if isinstance(types, str) else types
+        if part in node.get("properties", {}):
+            node = node["properties"][part]
+        elif isinstance(node.get("additionalProperties"), dict):
+            node = node["additionalProperties"]
+        elif part.isdigit() and "items" in node:
+            node = node["items"]
+        else:
+            return i == len(parts) - 1 and any(part in MEMBERS.get(t, ()) for t in types)
     return True
 
 
@@ -205,9 +217,9 @@ def _named(path: str) -> bool:
     """True when the contract names the place `path` (hello.…, host.… or sim.…) a page reads."""
     head, *rest = path.split(".")
     if head == "hello":
-        core = schemas.load("wire")["$defs"]["hello"]["properties"]
-        return not rest or rest[0] in core or _exists(SCHEMA["$defs"]["hello_ext"], rest)
-    return (head == "host" and bool(rest) and rest[0] in DOM_HOST) or _exists(SCHEMA["$defs"]["frame_ext"], [head, *rest])
+        wire = schemas.load("wire")
+        return not rest or _exists(SCHEMA, SCHEMA["$defs"]["hello_ext"], rest) or _exists(wire, wire["$defs"]["hello"], rest)
+    return (head == "host" and bool(rest) and rest[0] in DOM_HOST) or _exists(SCHEMA, SCHEMA["$defs"]["frame_ext"], [head, *rest])
 
 
 @pytest.fixture(scope="module")
@@ -253,3 +265,19 @@ def test_the_stall_guard_is_kept_by_a_state_that_keeps_changing():
     for i in range(1_000):  # each step is a new state, so the guard is never reached
         stall.tick(f"state-{i}", "the drives did not come on")
         now[0] += 1.0
+
+
+@pytest.mark.parametrize(
+    ("path", "named"),
+    [
+        ("sim.ball.pos", True),
+        ("host.power.drives.map", True),  # an array's own member
+        ("sim.ball.nonexistent", False),  # below a block that once named no keys (#825)
+        ("host.stream.nonexistent", False),  # and below one that still names none
+        ("host.power.drives.nonexistent", False),
+        ("hello.judge.nonexistent", False),
+        ("hello.sim.launch.height.nonexistent", False),
+    ],
+)
+def test_a_read_below_a_block_that_does_not_name_it_is_not_in_the_contract(path, named):
+    assert _named(path) is named
