@@ -5,10 +5,10 @@ The host's own keys, at the top level, exactly as host/link/calmodel.py validate
   legmap    legmap[leg] = the CAN address (1-6) of that leg        (step legmap)
   sign      sign[leg] = +1/-1, which way +q turns the leg          (step legmap)
   turns     turns[leg] = whole crank turns the boot is off         (step homing)
-  zero      zero[leg] = the encoders' zero error, crank rad        (steps level, level-final: Cal.zero, Host.cal); `zero_cov` its 6x6
+  zero      zero[leg] = the encoders' zero error, crank rad        (step zero: Cal.zero, Host.cal); `zero_cov` its 6x6
 The four are derived from the steps' sections whenever those exist, and `host.link.calmodel.validate` runs on them at every save
 (a step whose result would not validate fails its gate, naming the field). The rest is the bring-up's own and the host
-ignores it: `can`, `leg_map` (address -> leg, as measured), `homing` (the landing: H5's `landing_deg` and `landing_spread_deg`, deg; turn margins), `level`,
+ignores it: `can`, `leg_map` (address -> leg, as measured), `homing` (the landing: H5's `landing_deg` and `landing_spread_deg`, deg; turn margins), `vision_zero`,
 `servo`, `latency`, `camera`, `ball` ({name: law}), `validation`; `meta` (host/link/calmodel.py's free-form) says who/when.
 `steps` is the provenance: per step the status, `seq` (a counter, so "after" never depends on a clock), when, the run
 files it read, the estimator version, the gate's checks and the numbers. A step is STALE when something it was fitted

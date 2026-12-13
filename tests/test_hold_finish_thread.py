@@ -31,7 +31,7 @@ def test_a_hold_that_ends_a_trial_returns_before_the_slow_ladder_write(monkeypat
     live: Any = real_live(None, emitted.append)  # the constructor's own fields (no lagging fixture: tests/livestub.py)
     live.session = session_stub(host=host, runner=runner, mode="trial")
     live.trials.trial = SimpleNamespace(over=lambda t: False, stage="s", mode="balance", record=None)
-    live.trials.meter, live.trials.mark, live.trials.sig, live.trials.hold_tap = None, 0, "sig", None
+    live.trials.meter, live.trials.mark, live.trials.sig = None, 0, "sig"
     live.recs.recording, live.started_by = None, None
     live.spec = SimpleNamespace(kind="real")
     live.lease = SimpleNamespace(holder=None)
@@ -51,7 +51,7 @@ def test_after_the_shutdown_closes_the_finishers_a_trial_ending_is_finished_on_t
     thread can start after the join), while a hold before it starts a tracked finish thread."""
     ran_on: list = []
     monkeypatch.setattr(
-        realmodes, "finish_trial", lambda live_, tr, mt, ended, sig, kind, overrun, ht, trim, trial_done: ran_on.append(threading.current_thread())
+        realmodes, "finish_trial", lambda live_, tr, mt, ended, sig, kind, overrun: ran_on.append(threading.current_thread())
     )
     runner = SimpleNamespace(lock=threading.RLock(), since=lambda mark: {"overruns": 0, "ticks": 1}, mark=lambda: 0)
     live: Any = real_live(None, lambda m: None)

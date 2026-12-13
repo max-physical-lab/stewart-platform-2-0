@@ -30,10 +30,6 @@ def locked(live, why: str | None, stopped: bool, session=None, label: str | None
     if mt is not None:
         mt.close(s.host.t)
     trial_done = tr is not None and tr.over(s.host.t) and why is None
-    ht, live.trials.hold_tap = live.trials.hold_tap, None
-    trim = None if s.host.trim is None else s.host.trim.copy()
-    if ht is not None:
-        ht.detach()
     s.host.mode, live.started_by = (
         stop_mode(s.host, label),
         None,
@@ -41,13 +37,13 @@ def locked(live, why: str | None, stopped: bool, session=None, label: str | None
     rec, live.recs.recording = live.recs.recording, None
     if rec is not None:
         rec.detach()  # (under the tick's lock: no tick is half through the tap)
-    return done, tr, mt, mark, sig, kind, ht, trim, trial_done, rec
+    return done, tr, mt, mark, sig, kind, trial_done, rec
 
 
 def after(live, end, why: str | None, session=None) -> None:
     """hold's part after the runner's lock: the trial's finish (its own thread), the recording's save, the watchdog's word."""
     s = live.snapshot()[0] if session is None else session
-    done, tr, mt, mark, sig, kind, ht, trim, trial_done, rec = end
+    done, tr, mt, mark, sig, kind, trial_done, rec = end
     done = trial_done if tr is not None else done  # a trial's verdict; a script's own end (hold's check) when no trial is under way
     if tr is not None:
         ended = "done" if trial_done else why or "stopped"
@@ -55,10 +51,10 @@ def after(live, end, why: str | None, session=None) -> None:
         overrun = loop["overruns"] / max(1, loop["ticks"])
         if rec is not None and mt is not None:
             rec.meta["ball"] = mt.ball()  # (before save_soon below: in the tape's header and the document's meta)
-        # The finish (judge, the Ladder's F_FULLFSYNC: up to ~260 ms measured, the level hold's file) runs on its own thread, so a Stop that
+        # The finish (judge, the Ladder's F_FULLFSYNC: up to ~260 ms measured) runs on its own thread, so a Stop that
         # called hold (on the StopQueue thread) is not delayed by it. Its evidence message follows when it is written.
         realmodes.start_finisher(
-            live, live.end.guarded(lambda: realmodes.finish_trial(live, tr, mt, ended, sig, kind, overrun, ht, trim, trial_done), "trial-finish")
+            live, live.end.guarded(lambda: realmodes.finish_trial(live, tr, mt, ended, sig, kind, overrun), "trial-finish")
         )
     if rec is not None:
         realrecord.save_soon(live, rec, "done" if done else why or "stopped")

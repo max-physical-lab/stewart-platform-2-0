@@ -20,8 +20,7 @@ from vision.target import Target
 
 ROOT = Path(__file__).resolve().parent.parent
 SECTIONS = {
-    "level": {"zero": [0.01] * 6, "zero_cov": np.eye(6).tolist()},
-    "level-final": {"zero": [0.02] * 6, "zero_cov": np.eye(6).tolist()},
+    "zero": {"zero": [0.02] * 6, "zero_cov": np.eye(6).tolist()},
     "servo": {"servo": {"kp": 100.0, "kv": 2.0, "td": 0.004, "j0": 3e-5}},
     "latency": {"latency": {"tau": 0.024, "tau_use": 0.023}},
     "camera": {"camera": {"delta": [1.0, 0, 0, 0, 0.5, 0, 0.001, 2.0, -1.0], "noise_px": 0.4}},
@@ -55,14 +54,14 @@ def with_board(path: Path, model: dict, lens: dict, baseline: str = "done") -> N
 def test_only_done_steps_are_applied(tmp_path):
     ap = Applied.load(make(tmp_path, "servo"))
     assert ap.servo == {"kp": 100.0, "kv": 2.0, "td": 0.004} and ap.j0 == 3e-5
-    assert ap.zero is None  # level is done, but only the level-final zero is applied
+    assert np.allclose(ap.zero, 0.02)  # the zero step is done, so its zero is applied
     assert ap.cam_delta is None and ap.tau is None and ap.noise_px is None
     assert "camera pose, focal scale, principal point" in ap.placeholders()
 
 
-def test_coarse_level_is_not_applied_as_the_zero(tmp_path):
-    assert Applied.load(make(tmp_path, "level")).zero is None
-    ap = Applied.load(make(tmp_path, "level-final"))
+def test_the_zero_is_applied_only_once_its_step_is_done(tmp_path):
+    assert Applied.load(make(tmp_path, "homing")).zero is None
+    ap = Applied.load(make(tmp_path, "zero"))
     assert ap.zero is not None and np.allclose(ap.zero, 0.02)
 
 

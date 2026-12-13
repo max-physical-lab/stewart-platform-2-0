@@ -48,7 +48,7 @@ def bringup_file(path):
         "h5": {"h5": {"ok": True}},
         "legmap": {"leg_map": {"leg_of_address": [1, 0, 2, 3, 4, 5], "sign_of_address": [1, -1, 1, -1, 1, -1], "confirmed": True}},
         "homing": {"homing": {"turns": [0, 1, -2, 0, 0, 3]}},
-        "level": {"level": {"deg": 0.1}, "zero": [0.01, -0.02, 0.0, 0.003, 0.0, -0.1], "zero_cov": [[0.0] * 6] * 6},
+        "zero": {"vision_zero": {"stills": 2}, "zero": [0.01, -0.02, 0.0, 0.003, 0.0, -0.1], "zero_cov": [[0.0] * 6] * 6},
         "servo": {"servo": {"kp": 1}},
         "latency": {"latency": {"ms": 3}},
         "camera": {"camera": {"fx": 1}},
@@ -65,7 +65,7 @@ def test_host_save_keeps_every_bringup_section(tmp_path):
     path = tmp_path / "calibration.json"
     bringup_file(path)
     before = json.loads(path.read_text())
-    assert {"can", "h5", "leg_map", "homing", "level", "zero_cov", "servo", "latency", "camera", "ball", "rally", "validation", "steps", "seq"} <= set(before)
+    assert {"can", "h5", "leg_map", "homing", "vision_zero", "zero_cov", "servo", "latency", "camera", "ball", "rally", "validation", "steps", "seq"} <= set(before)
     c = calib.load(path)
     seed_cal(replace(c, turns=(1, 1, -2, 0, 0, 3)), path)
     after = json.loads(path.read_text())

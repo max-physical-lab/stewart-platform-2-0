@@ -140,7 +140,6 @@ def test_realmodes_finisher_lifecycle_on_reallive():
         "meter",
         "trial_sig",
         "trial_mark",
-        "hold_tap",
         "recording",
         "saving",
         "savers",

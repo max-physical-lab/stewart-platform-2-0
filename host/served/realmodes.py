@@ -23,7 +23,6 @@ from host.contract.modereg import MODES, TRIAL_MODES
 from ..safety.trialmeter import TRIAL_MAX_S, Meter, Trial, judge
 from host.session import automodes, modectx
 from host.session.modes import Balance
-from host.calrun import calrecord
 from . import realrecord
 from .realtarget import check_reach
 from ..safety import certify
@@ -233,8 +232,8 @@ def join_finishers(threads) -> None:
         t.join(max(0.0, end - time.monotonic()))
 
 
-def finish_trial(live, tr, mt, ended: str, sig: str, kind: str, overrun: float, ht, trim, trial_done: bool) -> None:
-    """(reallive.hold's finish thread) A finished trial's evidence (realmodes.finish: the judge and the ladder's write), its message, and the level hold's file: on the
+def finish_trial(live, tr, mt, ended: str, sig: str, kind: str, overrun: float) -> None:
+    """(reallive.hold's finish thread) A finished trial's evidence (realmodes.finish: the judge and the ladder's write) and its message: on the
     trial-finish thread (hold), never under the runner's lock."""
     try:
         ev = finish(tr, mt, ended, sig, kind, store_path(kind), overrun)
@@ -245,12 +244,6 @@ def finish_trial(live, tr, mt, ended: str, sig: str, kind: str, overrun: float, 
     score = None if mt is None else mt.ball()["score"]
     out = {"type": "trial", "stage": tr.stage, "mode": tr.mode, "ended": ended, "ok": bool(ev and ev.ok), "run": tr.record, "checks": checks}
     live._out({**out, "score": score})
-    if ht is not None and trial_done:  # the level hold's file, as ident/step_level.py reads it (calrecord.runs_dir)
-        try:
-            t_release = ht.release_time()  # the proposed release (host/session/holdtap.py); the trial's start when none is seen
-            ht.save(calrecord.runs_dir() / f"{tr.record}.npz", tr.t0 if t_release is None else t_release, trim)
-        except Exception as e:  # noqa: BLE001 (said to the page, as the evidence above)
-            live._out({"type": "error", "message": f"trial {tr.record}: the level hold's file was not saved ({type(e).__name__}: {e})"})
 
 
 def refuse_second_tap(live, rec) -> None:
@@ -264,8 +257,6 @@ def install_trial(live, page, p, rec, sig: str, epoch: int | None = None) -> Non
     its meter, and its recording (`rec`, made by the caller so a bad name is refused before anything moves), tapped from the same tick.
     `epoch` (the Stop count taken before the build): a Stop since starts none of it (check_stop). A Stop admitted after that check but before
     the thaw keeps the freeze and the trial runs until its trailing hold ends it (that hold runs under the runner's lock, after this start)."""
-    from host.session.holdtap import HoldTap  # lazy: defers numba
-
     s = live.session
     req = p.request
     with s.runner.lock:
@@ -281,14 +272,8 @@ def install_trial(live, page, p, rec, sig: str, epoch: int | None = None) -> Non
             h.mode.on_sight = meter.see
         if rec is not None:
             rec.attach(h, s.machine, s.runner, log=s.log, camera=realrecord.camera_of(live))
-        try:  # (until live.recs.recording holds it, nothing else would detach it: a step that fails here undoes the attach)
-            hold_tap = HoldTap().attach(h) if tr.record is not None and tr.record.startswith("hold_") else None
-            live.trials.trial, live.trials.meter = tr, meter
-            live.trials.sig, live.trials.mark, live.started_by = sig, s.runner.mark(), page
-        except BaseException:
-            if rec is not None:
-                rec.detach()
-            raise
-        live.recs.recording, live.trials.hold_tap = rec, hold_tap
+        live.trials.trial, live.trials.meter = tr, meter
+        live.trials.sig, live.trials.mark, live.started_by = sig, s.runner.mark(), page
+        live.recs.recording = rec
         # the trial's Balance is installed by the caller under this lock: the trim follows it again (only if no Stop came since)
         live.stops.thaw_if_no_stop(seen)

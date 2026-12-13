@@ -156,11 +156,11 @@ def test_h7_stops_a_camera_slower_than_30_ms_and_does_not_tune_around_it(tau, ex
         assert not h7.ok and "do not tune around it" in h7.note
 
 
-def make_applied(tmp_path, upto: str | None = "level-final") -> Applied:
+def make_applied(tmp_path, upto: str | None = "camera") -> Applied:
     """A file whose steps up to `upto` passed in the run's order, with the sections of the ones that fit something."""
     f = CalFile(tmp_path / "a.json", "sim")
     sec = {
-        "level": {"zero": [0.01] * 6, "zero_cov": np.eye(6).tolist()},
+        "zero": {"zero": [0.01] * 6, "zero_cov": np.eye(6).tolist()},
         "camera": {"camera": {"delta": [1.0, 0, 0, 0, 0.5, 0, 0.001, 2.0, -1.0], "noise_px": 0.4}},
         "servo": {"servo": {"kp": 100.0, "kv": 2.0, "td": 0.004, "j0": 3e-5}},
         "latency": {"latency": {"tau": 0.024, "tau_use": 0.023}},
@@ -174,7 +174,7 @@ def test_applied_gives_the_host_and_the_sim_only_what_was_fitted(tmp_path, rig_j
     from hw.camera import Camera
 
     ap = make_applied(tmp_path)
-    assert set(ap.done) == set(STEPS[:9])  # up to level-final
+    assert set(ap.done) == set(STEPS[:8])  # up to camera
 
     class H:
         cal = trim = None
@@ -201,14 +201,14 @@ def test_the_cli_says_what_is_missing_and_what_cannot_run_yet(tmp_path, capsys):
     d = str(tmp_path)
     assert bringup.main(["can", "--real", "--dir", d]) == 3  # no recording: exit 3 and the recipe
     assert "poll_can" in capsys.readouterr().err
-    assert bringup.main(["servo", "--real", "--dir", d]) == 2  # level is not done
-    assert "needs level" in capsys.readouterr().err
+    assert bringup.main(["servo", "--real", "--dir", d]) == 2  # zero is not done
+    assert "needs zero" in capsys.readouterr().err
     assert bringup.main(["status", "--real", "--dir", d]) == 0
     assert "next: can" in capsys.readouterr().out
     assert bringup.main(["next", "--real", "--dir", d, "--json"]) == 0
     assert json.loads(capsys.readouterr().out)["next"] == "can"
     assert bringup.main(["all", "--real", "--dir", d]) == 2  # only the simulated machine runs every step
-    assert bringup.main(["level", "--plan"]) == 0 and "7 poses" in capsys.readouterr().out
+    assert bringup.main(["camera", "--plan"]) == 0 and "24 poses" in capsys.readouterr().out
 
 
 def test_a_check_prints_as_data():
@@ -219,38 +219,21 @@ def test_a_check_prints_as_data():
     assert isinstance(o.checks[0], Check)
 
 
-def test_level_reads_holds_and_gates_on_what_they_leave(tmp_path, rig_json):
-    """Synthetic holds on the kinematics (no plant): a ball at rest at the setpoint where the hidden zero error leaves the plate level."""
-    from host.cal.homing import Homing
-    from ident.step_level import analyse_level
+def test_zero_reads_two_stills_and_gates_on_what_they_leave(tmp_path, rig_json):
+    """The vision zero's stills (host/camera/visionzero.py): two that agree give their mean as the zero; two that do not give nothing."""
+    from ident.step_zero import analyse_zero
 
     c = ctx_of(tmp_path)
-    h, rng = Homing(c.ik), np.random.default_rng(1)
-    z = rng.normal(0, 0.02, 6)
-    t = np.arange(0.0, 3.4, 0.005)
-    for k, base in enumerate(C.BASES):
-        sp = h.level_setpoint(base, z) + np.r_[0, 0, 0, rng.normal(0, 0.01, 2), 0]
-        np.savez_compressed(
-            c.path(f"hold_coarse_{k}.npz"),
-            t=t,
-            cmd=np.tile(sp, (len(t), 1)) + rng.normal(0, 0.005, (len(t), 6)),
-            est_pos=np.zeros((len(t), 2)),
-            est_vel=np.zeros((len(t), 2)),
-            trim=np.zeros(6),
-        )
-    o = analyse_level(c, "level")
+    z = np.random.default_rng(1).normal(0, 0.02, 6)
+    np.savez_compressed(c.path("zero_stills.npz"), e_deg=np.degrees(np.stack([z + 0.001, z - 0.001])))
+    o = analyse_zero(c)
     assert o.ok, [x for x in o.checks if not x.ok]
-    assert np.degrees(np.abs(np.array(o.sections["zero"]) - z)).max() < 0.5
-    np.savez_compressed(
-        c.path("hold_coarse_3.npz"),
-        t=t,
-        cmd=np.zeros((len(t), 6)),
-        est_pos=np.tile([40.0, 0], (len(t), 1)) * (t[:, None] / 3),
-        est_vel=np.full((len(t), 2), 80.0),
-        trim=np.zeros(6),
-    )  # a ball that was not held
-    bad = analyse_level(c, "level")
-    assert not bad.ok and "redo the holds at bases [3]" in bad.checks[0].note
+    assert np.degrees(np.abs(np.array(o.sections["zero"]) - z)).max() < 0.01 and set(o.sections) == {"zero", "zero_cov", "vision_zero"}
+    np.savez_compressed(c.path("zero_stills.npz"), e_deg=np.degrees(np.stack([z, z + np.r_[0.03, np.zeros(5)]])))  # a leg 1.7 deg apart: the plate moved
+    bad = analyse_zero(c)
+    assert not bad.ok and "agree" in bad.checks[1].name and not bad.sections
+    np.savez_compressed(c.path("zero_stills.npz"), e_deg=np.degrees(z)[None])  # one still
+    assert not analyse_zero(c).ok
 
 
 def test_camera_is_resected_from_the_poses_and_the_noise_read_off_a_still_plate(tmp_path, rig_json):

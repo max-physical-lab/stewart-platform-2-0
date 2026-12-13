@@ -84,7 +84,7 @@ class RealLive:
         self.twin = twin  # the machine's twin (host/served/realtwin.py): the hub's for its lifetime, shared by every session it opens; closed at the shutdown. None: each session owns its own
         self.opening = Opening() if opening is None else opening  # how its sessions are opened (host/rules/opening.py): a relink's, a reset's
         self.recs = RecordingState()  # script recording, session_rec (`rec start`/`end`), and `saving` set (host/served/livestate.py)
-        self.trials = TrialState()  # active trial, meter, hold_tap, and trial-finish threads (host/served/livestate.py)
+        self.trials = TrialState()  # active trial, meter, and trial-finish threads (host/served/livestate.py)
         self.port = PortClaimState(RELEASE_WAIT)  # serial_token, pending_release, pending_stop (host/served/livestate.py)
         self.stage_max = self.opening.stage_max  # --stage-max (SP2_STAGE_MAX): the furthest stage this deploy opens; None: none (realmodes.start refuses)
         self.gate, self.still, self.fatal = RealGate(watched=False), None, False

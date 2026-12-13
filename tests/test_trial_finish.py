@@ -1,5 +1,5 @@
 """The trial finish (round 7 review): an evidence write that fails is said to the page (never silence), the trial's signature and kind are
-read under the runner's lock (a new trial may replace them at once), the level hold's file is saved when the trial is done, and a finish
+read under the runner's lock (a new trial may replace them at once), and a finish
 still running at the shutdown is joined within FINISH_JOIN_S."""
 
 from __future__ import annotations
@@ -21,7 +21,7 @@ def _live(emitted: list, since=None) -> Any:
     live: Any = real_live(None, emitted.append)
     live.session = session_stub(host=host, runner=runner, mode="trial")
     live.trials.trial = SimpleNamespace(over=lambda t: False, stage="S1", mode="balance", record=None)
-    live.trials.meter, live.trials.mark, live.trials.sig, live.trials.hold_tap = None, 0, "sig", None
+    live.trials.meter, live.trials.mark, live.trials.sig = None, 0, "sig"
     live.recs.recording, live.started_by = None, None
     live.spec = SimpleNamespace(kind="real")
     live.lease = SimpleNamespace(holder=None)
@@ -40,7 +40,7 @@ def test_a_failed_evidence_write_is_said_to_the_page_and_the_trial_still_ends(mo
     monkeypatch.setattr(realmodes, "store_path", lambda kind: "x")
     live = _live(emitted)
     tr = SimpleNamespace(stage="S1", mode="balance", record="r9")
-    realmodes.finish_trial(live, tr, None, "stopped", "sig", "real", 0.0, None, None, False)
+    realmodes.finish_trial(live, tr, None, "stopped", "sig", "real", 0.0)
     errors = [m for m in emitted if m["type"] == "error"]
     assert errors and "No space left on device" in errors[0]["message"], "the page was not told the evidence was lost"
     trials = [m for m in emitted if m["type"] == "trial"]
@@ -67,17 +67,6 @@ def test_the_trial_signature_and_kind_are_read_under_the_lock(monkeypatch):
     while not seen and time.monotonic() < deadline:
         time.sleep(0.01)
     assert seen == [("sig", "real")], f"the finish got a later trial's signature or kind: {seen}"
-
-
-def test_a_trial_done_writes_its_level_hold_file(monkeypatch, tmp_path):
-    """M12: the level hold's file is saved when the trial is done (its release time, the trim)."""
-    monkeypatch.setattr(realmodes, "finish", lambda *a, **k: SimpleNamespace(ok=True, checks=[]))
-    monkeypatch.setattr(realmodes.calrecord, "runs_dir", lambda: tmp_path)
-    saved: list = []
-    ht = SimpleNamespace(release_time=lambda: None, save=lambda path, t, trim: saved.append((path, t, trim)))
-    tr = SimpleNamespace(stage="S1", mode="balance", record="r1", t0=0.5)
-    realmodes.finish_trial(_live([]), tr, None, "done", "sig", "real", 0.0, ht, "trim", True)
-    assert saved == [(tmp_path / "r1.npz", 0.5, "trim")], "the done trial's level hold file was not saved"
 
 
 def test_a_finish_still_running_at_the_shutdown_is_joined_within_the_bound(monkeypatch):

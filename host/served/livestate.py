@@ -86,7 +86,6 @@ class TrialState:
     meter: Any = None
     sig: str = "none"
     mark: Any = None
-    hold_tap: Any = None
     camera: Any = None  # the trial's hold on the camera's frames (host/served/realsensor.py Hold), released where the trial ends (realhold.locked)
     finishers: list[threading.Thread] = field(default_factory=list)
     finish_lock: threading.Lock = field(default_factory=threading.Lock)

@@ -202,7 +202,7 @@ def _stage_view(snap: Snapshot, mode: str, miss: list[Missing]) -> StageView:
     stage = stage_of(mode, snap.camera != "none")
     view: StageView = {"ok": not miss, "stage": stage, "tier": None, "scale": None, "tiltCapDeg": None, "missing": miss}
     if stage is not None and not miss:
-        view["tier"] = "calibrated" if snap.steps.get("level-final") == "done" else "bring-up"
+        view["tier"] = "calibrated" if snap.steps.get("zero") == "done" else "bring-up"
         view["scale"] = {
             "done": snap.ladder.done(stage, snap.sig) if snap.ladder else 0.0,
             "allowed": snap.ladder.allowed(stage, snap.sig) if snap.ladder else FIRST_SCALE,

@@ -1,4 +1,4 @@
-"""Columns for the taps (host/tapes/runlog.py's Recorder, host/session/holdtap.py's hold tap): what a tap keeps per tick and per camera frame.
+"""Columns for the taps (host/tapes/runlog.py's Recorder): what a tap keeps per tick and per camera frame.
 
 A tap that held a tuple (or a dict) per tick or per frame held a Python object per sample: the collector walks the containers it can
 see, and a run's save copied and packed every one of them on the hub's thread (#486, #504). These hold the numbers in buffers instead:

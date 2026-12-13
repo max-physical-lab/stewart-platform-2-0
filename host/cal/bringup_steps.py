@@ -54,12 +54,12 @@ STEPS = (
         "Hardware D (limit switches) / E (absolute sensor) only if C is unusable (H4)",
     ),
     Step(
-        "level",
-        "Level / tilt / homing residual, coarse",
+        "zero",
+        "Encoder zero error, by the camera (the vision zero)",
         "§2",
-        "7 holds, all held; residual tilt <= 0.1 deg, pose <= 1.0 mm / 0.25 deg (1 sigma over the test poses), crank sd <= 0.25 deg",
-        "7 Balance holds (calibrate.BASES), hub on --ball golf: a golf ball by hand at the centre, let go, Balance 3.2 s; `level --plan` lists the bases.",
-        "Real rolling dead band (level.FLOOR 0.03 deg) is assumed [open #4]; workspace size [open #7]",
+        "two stills of the plate at rest agree within camnoise.AGREE_DEG on every leg; residual tilt <= 0.1 deg, pose <= 0.5 mm / 0.12 deg (1 sigma over the test poses), crank sd <= 0.25 deg",
+        "Camera on, plate at rest: the Calibrate window's Vision mode takes two trusted stills and re-zeroes the legs (host/camera/visionzero.py); the stills' errors are the step's file.",
+        "The camera model's own residual (zerocheck.MODEL_RESIDUAL_DEG) bounds what a still can tell; the IMU path (host/cal/imuzero.py) is not yet a second producer [#501]",
     ),
     Step(
         "servo",
@@ -86,14 +86,6 @@ STEPS = (
         "Pattern layout [open #3], 102 deg diagonal vs horizontal [open #2], lens distortion / acrylic [open #9], rim-camera jig [open #8]",
     ),
     Step(
-        "level-final",
-        "Level / tilt / homing residual, final",
-        "§2",
-        "14 holds, all held; residual tilt <= 0.1 deg, pose <= 0.5 mm / 0.12 deg, crank sd <= 0.25 deg",
-        "The same holds with the 14 bases of calibrate.PLAN, the host trimmed by the coarse Cal (its trim is recorded in each hold).",
-        "Catch's pingpong half-tolerance 0.125 deg per crank needs the real dead band <= 0.03 deg",
-    ),
-    Step(
         "validate",
         "Sim-vs-real validation suite",
         "§6",
@@ -109,14 +101,13 @@ DEPENDS = {
     "h5": ("can",),
     "legmap": ("can",),
     "homing": ("can", "h5"),
-    "level": ("homing",),
-    "servo": ("level",),
-    "latency": ("level",),
-    "camera": ("level", "latency"),
-    "level-final": ("servo", "latency", "camera"),
-    "validate": ("level-final", "servo", "latency"),
+    "zero": ("homing",),
+    "servo": ("zero",),
+    "latency": ("zero",),
+    "camera": ("zero", "latency"),
+    "validate": ("zero", "servo", "latency", "camera"),
 }  # step -> the steps it was fitted on (a redo makes it stale)
-PRODUCES = {"legmap": ("legmap", "sign"), "homing": ("turns",), "level": ("zero",), "level-final": ("zero",)}  # step -> the host keys it derives
+PRODUCES = {"legmap": ("legmap", "sign"), "homing": ("turns",), "zero": ("zero",)}  # step -> the host keys it derives
 H5_PASS = 1.0  # deg of spread a repeatable landing stays within (the H5 gate, ident/step_can.py; the wiring check's landing tolerance: host/calrun/wiring.py)
 H5_REPEATS = 10  # the H5 back-drive test's repeats: its gate (ident/step_can.py) and its recorder (host/calrun/calrecord.py) both count them
 

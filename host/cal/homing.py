@@ -1,23 +1,19 @@
-"""The encoders' zero error z (6 crank offsets, rad), solved from what the plate is seen to do.
+"""The encoders' zero error z (6 crank offsets, rad) and what it does to the plate.
 
-The crank sits at q + z when its encoder reads q (host/emu/cmachine.py CMachine.set_zero). The host commands q = IK(sp) −
-trim, so the plate stands at FK(IK(sp) + z − trim) for a setpoint sp: a pose the host does not know. Two kinds of
-observation fix z (Gauss–Newton on the same FK/IK the host uses, kin/crank.py CrankIK):
-- `tilt`: the plate's normal (x, y components, rad) at a setpoint. A ball at rest on a plate that is level, or one
-  rolling at a (host/cal/levelhold.py), says it. 2 numbers a pose, about gravity: the modes' error that matters most.
-Tilt cannot see the translation or yaw part of z (it moves the plate level); `covariance` says by how much
-(docs/bringup.md §2). The prior N(0, prior²) keeps the solve bounded there.
+The crank sits at q + z when its encoder reads q (host/emu/cmachine.py CMachine.set_zero). The host commands q = IK(sp) -
+trim, so the plate stands at FK(IK(sp) + z - trim) for a setpoint sp: a pose the host does not know. `stands` is that pose; `residual_pose`
+and `residual_tilt` propagate a zero's covariance (the vision zero's: host/camera/visionzero.py, ident/step_zero.py) to the plate's pose at a
+setpoint, on the same FK/IK the host uses (kin/crank.py CrankIK).
 """
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 
 import numpy as np
 
 from kin.crank import ZERO, CrankIK, pose_rotation
 
-PRIOR = 0.03  # rad per crank (1.7°): the fixture's and magnet's reach; the Monte Carlo's ±1.5° tilt is ~0.02 here
 H = 1e-4  # rad: the finite-difference step in z
 
 
@@ -29,8 +25,6 @@ def central_jacobian(f, z, h: float = H) -> np.ndarray:
 @dataclass
 class Homing:
     ik: CrankIK
-    prior: float = PRIOR
-    rows: list = field(default_factory=list)  # (sp, trim, meas, sd)
 
     def __post_init__(self) -> None:
         self.q0 = self.ik.solve(ZERO, np.zeros(self.ik.n))
@@ -49,47 +43,6 @@ class Homing:
 
     def normal(self, sp, z, trim=None) -> np.ndarray:
         return pose_rotation(*self.stands(sp, z, trim)[3:])[:2, 2]
-
-    def level_setpoint(self, base, z, trim=None) -> np.ndarray:
-        """base with its roll and pitch moved to where the plate stands level (what a ball held at rest finds)."""
-        sp = np.asarray(base, float).copy()
-        for _ in range(8):
-            n = self.normal(sp, z, trim)
-            J = np.stack([(self.normal(sp + 0.01 * e, z, trim) - n) / 0.01 for e in np.eye(6)[3:5]], 1)
-            step = np.linalg.solve(J, -n)
-            sp[3:5] += step
-            if np.abs(step).max() < 1e-7:
-                break
-        return sp
-
-    def add_tilt(self, sp, n_xy, sd: float, trim=None) -> None:
-        """The plate at setpoint sp had normal (n_x, n_y) (rad; 0: level) ± sd, per component."""
-        self.rows.append((np.asarray(sp, float), trim, np.asarray(n_xy, float), np.full(2, float(sd))))
-
-    def _model(self, z) -> np.ndarray:
-        out = []
-        for sp, trim, _, _ in self.rows:
-            out.append(pose_rotation(*self.stands(sp, z, trim)[3:])[:2, 2])
-        return np.concatenate(out) if out else np.zeros(0)
-
-    def _jac(self, z) -> np.ndarray:
-        return central_jacobian(self._model, z)
-
-    def solve(self, z0=None, iters: int = 8) -> tuple[np.ndarray, np.ndarray]:
-        """(z, covariance 6×6): the MAP estimate under the prior, from every row added."""
-        z = np.zeros(self.ik.n) if z0 is None else np.asarray(z0, float).copy()
-        y = np.concatenate([r[2] for r in self.rows])
-        w = 1 / np.concatenate([r[3] for r in self.rows]) ** 2
-        P0 = np.eye(len(z)) / self.prior**2
-        for _ in range(iters):
-            J = self._jac(z)
-            A = J.T @ (w[:, None] * J) + P0
-            step = np.linalg.solve(A, J.T @ (w * (y - self._model(z))) - P0 @ z)
-            z = z + step
-            if np.abs(step).max() < 1e-9:
-                break
-        J = self._jac(z)
-        return z, np.linalg.inv(J.T @ (w[:, None] * J) + P0)
 
     def residual_tilt(self, sp, z, cov, trim=None) -> np.ndarray:
         """1σ of the plate's tilt (deg, x and y) at setpoint sp that z's covariance leaves."""

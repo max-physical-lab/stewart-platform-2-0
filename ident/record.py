@@ -4,12 +4,9 @@ that runs the sim stack; jobs are top-level functions so a process pool (spawn) 
 
 from __future__ import annotations
 
-from dataclasses import replace
-
 from host.cal import calibrate as C
 from .dossier import BALANCE, BALANCE_S, HOLDOUT, SCRIPTS, Dossier
 from .sim import World
-from host.cal import levelhold as level
 from host.rules import excite as stream
 
 
@@ -19,9 +16,6 @@ def job(a):
     from . import sim, suite  # lazy: defers coal/cv2/mujoco/numba/scipy
     from host.sense.marker import MARKS  # lazy: defers cv2/numba
 
-    if kind == "hold":
-        log = sim.balance_at(replace(w, ball=level.BALL), C.PLAN[name], C.HOLD_S + 0.2)
-        return level.equilibrium(log["t"], log["cmd"], log["est_pos"], log["est_vel"])
     if kind == "servo":
         return sim.stream(w, stream.excite, stream.T_END + 0.5, cal)
     if kind == "latency":
@@ -38,20 +32,18 @@ def job(a):
     raise ValueError(kind)
 
 
-def calibrate(w: World, ik, pool, holds: int = len(C.PLAN)) -> C.Cal:
-    """Step 2 on the machine `w`: the first `holds` of the default plan (`calibrate.PLAN`, 14: the seven bases twice), each
-    its own run of the sim (a seed per hold: a repeated base is a fresh reading, not the same one), solved."""
-    eqs = list(pool.map(job, [("hold", k, replace(w, seed=w.seed + 1000 * (k + 1)), None) for k in range(holds)]))
-    if any(e is None for e in eqs):
-        raise RuntimeError("a ball was not held")
-    return C.solve(ik, eqs)
+def calibrate(w: World) -> C.Cal:
+    """The zero error of the machine `w` as the vision zero reads it (ident/step_zero.py: two stills of the plate at rest, their mean)."""
+    from .step_zero import cal_of, still_errors  # lazy: defers coal/mujoco/numba/scipy
+
+    return cal_of(still_errors(w))
 
 
-def record(w: World, out, pool, ik, cal: C.Cal | None = None, calibrated: bool = True, holds: int = len(C.PLAN)) -> Dossier:
-    """Machine `w` through steps 2–6 into the directory `out`. `calibrated`: run step 2 first and let the host trim by it
+def record(w: World, out, pool, ik, cal: C.Cal | None = None, calibrated: bool = True) -> Dossier:
+    """Machine `w` through steps 2–6 into the directory `out`. `calibrated`: take the vision zero first and let the host trim by it
     (else `cal`, or none: a machine not told its zero error)."""
     d = Dossier(out)
-    cal = calibrate(w, ik, pool, holds) if calibrated and cal is None else cal
+    cal = calibrate(w) if calibrated and cal is None else cal
     cz = None if cal is None else cal.zero
     d.put_cal(cal)
     jobs = (

@@ -10,7 +10,6 @@ from kin.crank import CrankIK
 from hw.camera import CameraSpec
 from host.cal import calibrate as C
 from ident import latency, sim
-from host.cal import levelhold as level
 from space.cores import workers
 
 WORKERS = workers()  # the one owner (space/cores.py): SP2_WORKERS under a lane, else the idle cores up to 2
@@ -20,12 +19,6 @@ SEEDS = (0, 1)
 
 def zero(seed: int) -> np.ndarray:
     return np.random.default_rng(100 + seed).normal(0, ZERO_SD, 6)
-
-
-def hold(args):
-    seed, k = args
-    log = sim.balance_at(sim.World(ball=level.BALL, zero=zero(seed), seed=seed), C.BASES[k], C.HOLD_S + 0.2)
-    return level.equilibrium(log["t"], log["cmd"], log["est_pos"], log["est_vel"])
 
 
 def stand(args):
@@ -39,23 +32,18 @@ def pool():
         yield ex
 
 
-@pytest.mark.slow  # 200 s in CI run 46650451303
-def test_balance_holds_calibrate_the_machine(pool, rig_json):
-    """Seven Balance holds (≈ 2 s each after the release) → the zero error → the plate stands where it is told."""
-    ik = CrankIK(rig_json)
-    eqs = list(pool.map(hold, [(s, k) for s in SEEDS for k in range(len(C.BASES))]))
-    cals = {}
-    for i, s in enumerate(SEEDS):
-        got = eqs[i * len(C.BASES) : (i + 1) * len(C.BASES)]
-        assert all(e is not None for e in got), "a ball was not held"
-        cals[s] = C.solve(ik, got)
+def test_the_vision_zero_calibrates_the_machine(pool):
+    """Two stills of the plate at rest (ident/step_zero.py) → the zero error → the plate stands where it is told."""
+    from ident.step_zero import cal_of, still_errors
+
+    cals = {s: cal_of(still_errors(sim.World(zero=zero(s), seed=s))) for s in SEEDS}
     jobs = [(s, j, None) for s in SEEDS for j in range(len(C.TESTS))] + [(s, j, cals[s].zero) for s in SEEDS for j in range(len(C.TESTS))]
     stands = np.array(list(pool.map(stand, jobs)))
     want = np.array([C.TESTS[j] for s in SEEDS for j in range(len(C.TESTS))] * 2)
     raw, cal = np.abs(stands - want)[: len(want) // 2], np.abs(stands - want)[len(want) // 2 :]
     assert raw[:, :3].max() > 1.0 and raw[:, 3:].max() > 0.3  # the injected error shows without it
-    assert cal[:, :3].max() < 1.2 and cal[:, 3:].max() < 0.12, (cal[:, :3].max(), cal[:, 3:].max())  # mm, deg
-    assert np.sqrt((cal[:, 3:] ** 2).mean()) < 0.05
+    assert cal[:, :3].max() < 0.5 and cal[:, 3:].max() < 0.12, (cal[:, :3].max(), cal[:, 3:].max())  # mm, deg
+    assert np.degrees(np.abs(np.array([zero(s) - cals[s].zero for s in SEEDS]))).max() < 0.5  # a still's noise is 0.16°, their mean 0.11°
 
 
 STAMP_LAG = 0.5e-3  # s: a read's stamp after the drive's sample, at most (the reply's serve and its CAN frame)
@@ -71,36 +59,14 @@ def test_the_camera_latency_is_recovered(lat, rig_json):
     assert -(STAMP_LAG + 2e-4) < r["tau"] - lat < 2e-4, r  # (a 120 fps frame is 8.3 ms)
 
 
-def plan_holds(seed):
-    from dataclasses import replace
-
-    from ident.record import job
-
-    w = sim.World(zero=zero(seed), seed=seed)
-    return [job(("hold", k, replace(w, seed=w.seed + 1000 * (k + 1)), None)) for k in range(len(C.PLAN))]
-
-
-@pytest.mark.slow  # 353 s in CI run 46650451303
-def test_the_default_plan_through_the_driver_leaves_the_crank_zero_error_under_half_the_catch_tolerance(pool, rig_json):
-    """ident/record.py's holds (a seed per hold) over the 14 distinct bases of `PLAN`, 4 hidden zero errors: per-crank rms
-    (measured over 12 worlds: 14 holds 0.060°, 7 holds 0.072°, 5 holds 0.115°; Catch's pingpong tolerance 0.25°)."""
-    ik = CrankIK(rig_json)
-    seeds = range(10, 14)
-    err = []
-    for s, eqs in zip(seeds, pool.map(plan_holds, seeds), strict=True):
-        assert all(e is not None for e in eqs), "a ball was not held"
-        err.append(np.degrees(zero(s) - C.solve(ik, eqs).zero))
-    assert np.sqrt(np.mean(np.square(err))) < 0.12, np.round(err, 3)
-
-
-def test_the_plan_and_the_camera_poses_are_inside_the_certified_motion_space():
-    """The host certifies a pose before commanding it: a base or a camera pose outside the space (with its error ball) would be
+def test_the_camera_poses_are_inside_the_certified_motion_space():
+    """The host certifies a pose before commanding it: a camera pose outside the space (with its error ball) would be
     refused on the machine, whatever the sim does."""
     from space.runtime import Space
 
     sp = Space()
     stops = []
-    for p in (*C.PLAN, *C.CAM_POSES):
+    for p in C.CAM_POSES:
         sp.reset()
         stops.append(sp.check(p))
     assert not any(stops), [str(x)[:100] for x in stops if x]

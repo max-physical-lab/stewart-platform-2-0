@@ -70,7 +70,7 @@ def make_live(monkeypatch, build_hook, cmd=None):
     live.session, live.lease = _session(), SimpleNamespace(holder=1, clock=lambda: 0.0, last=0.0)
     live.crank, live.planning, live.rig_kind = None, None, "platform"
     live.started_by, live.recs.recording, live.wall = None, None, SimpleNamespace(anchor=lambda *a: None, stream=lambda t: None)
-    live.trials.trial, live.trials.meter, live.trials.mark, live.trials.hold_tap, live.trials.sig = None, None, None, None, "none"
+    live.trials.trial, live.trials.meter, live.trials.mark, live.trials.sig = None, None, None, "none"
     monkeypatch.setattr(reallive.realcmd, "admit", lambda live_, msg, page: True)
     monkeypatch.setattr(reallive.realcmd, "refused", lambda msg, why, page: {"to": page, "why": why})
     monkeypatch.setattr(realscripts.zerogate, "gate", lambda live_: None)

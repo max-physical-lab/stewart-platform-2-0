@@ -147,7 +147,7 @@ def test_h5_refuses_an_unknown_pose(cal):
 
 
 def test_servo_collect_refuses_a_recording_that_is_not_there(cal):
-    hub = calrecord.Hub(script=_unused, mode=_unused, tape_path=lambda name: Path(f"/nonexistent/{name}.tape.mcap"), collect=_unused)
+    hub = calrecord.Hub(script=_unused, tape_path=lambda name: Path(f"/nonexistent/{name}.tape.mcap"), collect=_unused)
     with pytest.raises(ValueError, match="no recording of that name"):
         calrecord.start(live_of(FakeSession()), None, {"step": "servo", "scale": 0.25, "collect": True}, hub)
 
@@ -185,7 +185,7 @@ def no_read(monkeypatch):
 def test_a_collect_hands_the_tape_to_the_run_files_child(cal, tmp_path, msg, name, holds):
     (tmp_path / f"{name}.tape.mcap").write_bytes(b"x")
     asked, pending = [], Future()
-    hub = calrecord.Hub(script=_unused, mode=_unused, tape_path=lambda n: tmp_path / f"{n}.tape.mcap", collect=lambda *a: asked.append(a) or pending)
+    hub = calrecord.Hub(script=_unused, tape_path=lambda n: tmp_path / f"{n}.tape.mcap", collect=lambda *a: asked.append(a) or pending)
     assert calrecord.start(live_of(FakeSession()), None, msg | {"collect": True}, hub) is pending
     assert asked == [(str(tmp_path / f"{name}.tape.mcap"), str(cal / f"{name}.npz"), holds)]
 
@@ -194,7 +194,7 @@ def test_a_collect_is_answered_when_the_tape_has_been_read(cal, tmp_path):
     (tmp_path / "servo.tape.mcap").write_bytes(b"x")
     pending = [Future(), Future()]
     queue = iter(pending)
-    hub = calrecord.Hub(script=_unused, mode=_unused, tape_path=lambda n: tmp_path / f"{n}.tape.mcap", collect=lambda *a: next(queue))
+    hub = calrecord.Hub(script=_unused, tape_path=lambda n: tmp_path / f"{n}.tape.mcap", collect=lambda *a: next(queue))
     sent, refused = [], []
     live = SimpleNamespace(**vars(live_of(FakeSession())), _out=sent.append, tell_refused=lambda page, msg, why: refused.append((page, msg["id"], why)))
     handler = calhandlers.record(hub)

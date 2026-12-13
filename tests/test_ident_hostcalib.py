@@ -38,20 +38,20 @@ def test_the_hosts_four_fields_come_from_the_sections_and_the_host_loads_the_fil
     with pytest.raises(calmodel.CalibrationError, match="turns"):
         calib.load(f.path)  # incomplete: the host refuses, naming the step
     f.record("homing", ok(sections={"homing": {"turns": [0, -1, 2, 0, 0, 1]}}), "real")
-    f.record("level", ok(sections={"zero": [0.01, -0.02, 0, 0.03, 0, -0.01], "zero_cov": np.eye(6).tolist()}), "real")
+    f.record("zero", ok(sections={"zero": [0.01, -0.02, 0, 0.03, 0, -0.01], "zero_cov": np.eye(6).tolist()}), "real")
     c = calib.load(f.path)
     assert c.turns == (0, -1, 2, 0, 0, 1) and c.zero[1] == -0.02 and c.legmap == tuple(f.data["legmap"])
     assert c.config().crc  # what the G474 is configured with
-    assert json.loads(f.path.read_text())["steps"]["level"]["status"] == "done"  # provenance rides in the same file
+    assert json.loads(f.path.read_text())["steps"]["zero"]["status"] == "done"  # provenance rides in the same file
 
 
 def test_a_result_the_host_would_refuse_fails_its_own_gate_and_stores_nothing(tmp_path):
     f = CalFile(tmp_path / "calibration.json", "real")
     f.record("legmap", ok(sections=leg_map()), "real")
     f.record("homing", ok(sections={"homing": {"turns": [0] * 6}}), "real")
-    f.record("level", ok(sections={"zero": [0.5, 0, 0, 0, 0, 0]}), "real")  # 29 deg of crank: a wrong turn count, not a zero
-    assert f.status("level") == "failed" and f.get("zero") is None
-    bad = [c for c in f.data["steps"]["level"]["gate"]["checks"] if not c["ok"]]
+    f.record("zero", ok(sections={"zero": [0.5, 0, 0, 0, 0, 0]}), "real")  # 29 deg of crank: a wrong turn count, not a zero
+    assert f.status("zero") == "failed" and f.get("zero") is None
+    bad = [c for c in f.data["steps"]["zero"]["gate"]["checks"] if not c["ok"]]
     assert bad and "host/link/calmodel.py" in bad[0]["name"] and "zero" in bad[0]["value"]
 
 
@@ -79,7 +79,7 @@ def test_measured_fields_are_recorded_and_the_gate_opens(tmp_path):
     f.data["meta"].update({"placeholder": True})
     f.record("legmap", ok(sections=leg_map()), "real")
     f.record("homing", ok(sections={"homing": {"turns": [0, -1, 2, 0, 0, 1]}}), "real")
-    f.record("level", ok(sections={"zero": [0.01, -0.02, 0, 0.03, 0, -0.01]}), "real")
+    f.record("zero", ok(sections={"zero": [0.01, -0.02, 0, 0.03, 0, -0.01]}), "real")
     meta = calib.load(f.path).meta
     assert meta["placeholder"] and meta["measured"] == ["legmap", "sign", "turns", "zero"]  # recorded, not erased
     got = machsel.gate(machsel.parse("real:/dev/null"), f.path)
@@ -87,10 +87,10 @@ def test_measured_fields_are_recorded_and_the_gate_opens(tmp_path):
 
 
 ZERO = [0.01, -0.02, 0, 0.03, 0, -0.01]
-SECTIONS = {"legmap": leg_map(), "homing": {"homing": {"turns": [0, -1, 2, 0, 0, 1]}}, "level": {"zero": ZERO}, "level-final": {"zero": ZERO}}
+SECTIONS = {"legmap": leg_map(), "homing": {"homing": {"turns": [0, -1, 2, 0, 0, 1]}}, "zero": {"zero": ZERO}}
 
 
-def built(tmp_path, upto="level") -> CalFile:
+def built(tmp_path, upto="zero") -> CalFile:
     """A bring-up file whose steps passed in the run's order, as far as `upto`."""
     f = CalFile(tmp_path / "calibration.json", "real")
     for s in STEPS[: STEPS.index(upto) + 1]:
@@ -104,7 +104,7 @@ def host_write(f: CalFile, actor: str, **fields) -> None:
 
 
 def test_record_does_not_revert_rezero_turns(tmp_path):
-    f = built(tmp_path, "level")
+    f = built(tmp_path, "zero")
     host_write(f, "host:rezero", turns=(1, -1, 2, 0, 0, 1))  # the rezero relabelled leg 0 by a turn
     f.record("servo", ok(sections={"servo": {"kp": 1.0}}), "real")  # homing's old section is still in the file: it must not win
     on_disk = json.loads(f.path.read_text())
@@ -113,14 +113,14 @@ def test_record_does_not_revert_rezero_turns(tmp_path):
 
 
 def test_dependent_steps_stale_after_rezero(tmp_path):
-    f = built(tmp_path, "level-final")
-    assert [f.status(s) for s in ("homing", "level", "level-final")] == ["done"] * 3  # (level-final wrote zero after level: level stays done)
+    f = built(tmp_path, "zero")
+    assert [f.status(s) for s in ("homing", "zero")] == ["done"] * 2
     host_write(f, "host:rezero", turns=(1, -1, 2, 0, 0, 1))
     g = CalFile(f.path, "real")
-    assert (g.status("homing"), g.status("level"), g.next_step()) == ("stale", "done", "homing")
+    assert (g.status("homing"), g.status("zero"), g.next_step()) == ("stale", "done", "homing")
     host_write(f, "host:rezero", zero=(0.02,) * 6)
     g = CalFile(f.path, "real")
-    assert (g.status("level"), g.status("level-final")) == ("stale", "stale")
+    assert g.status("zero") == "stale"
     for _ in range(2 * len(STEPS)):  # doing what next_step names ends: no step stays stale behind a later bring-up step's write
         if (n := g.next_step()) is None:
             break
@@ -129,10 +129,10 @@ def test_dependent_steps_stale_after_rezero(tmp_path):
 
 
 def test_record_conflicts_on_concurrent_host_write(tmp_path):
-    f = CalFile(built(tmp_path, "level").path, "real")  # the bring-up opened the file here ...
+    f = CalFile(built(tmp_path, "zero").path, "real")  # the bring-up opened the file here ...
     host_write(f, "host:trim", zero=(0.02,) * 6)  # ... the daemon trimmed after
     with pytest.raises(Conflict, match="host:trim") as e:
-        f.record("level", ok(sections={"zero": ZERO}), "real")
+        f.record("zero", ok(sections={"zero": ZERO}), "real")
     assert (e.value.kind, e.value.by) == ("rev", "host:trim") and calib.load(f.path).zero == (0.02,) * 6
     f.record("servo", ok(sections={"servo": {"kp": 1.0}}), "real")  # a step that writes no host key has nothing to conflict on
 

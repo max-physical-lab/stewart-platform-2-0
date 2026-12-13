@@ -43,7 +43,7 @@ def latency_of(doc: dict) -> tuple[float, float] | None:
 
 # placeholder -> (the step that replaces it, what it stands for). `None`: nothing built replaces it yet (an open item).
 PLACEHOLDERS = {
-    "encoder zero error": ("level-final", "0 (an uncalibrated plate stands 0.5-1 deg off level)"),
+    "encoder zero error": ("zero", "0 (an uncalibrated plate stands 0.5-1 deg off level)"),
     "drive kp, kv, td, J0, ceilings": ("servo", "the bench-fitted SERVO42D (hw/servo.py)"),
     "camera latency": ("latency", "20 ms (plant/sensor.py CameraSpec)"),
     "camera pose, focal scale, principal point": ("camera", "the rig's pinhole (rig.json camera)"),
@@ -60,7 +60,7 @@ PLACEHOLDERS = {
 
 @dataclass(frozen=True)
 class Applied:
-    zero: np.ndarray | None = None  # crank rad: the host's trim (level-final only: the coarse `level` is not applied)
+    zero: np.ndarray | None = None  # crank rad: the host's trim (the `zero` step: the vision zero)
     cam_delta: np.ndarray | None = None  # (9,) eye mm, turn deg, focal scale, principal point px (the camera step)
     tau: float | None = None  # s: the latency the host stamps frames with (the latency step's tau_use)
     noise_px: float | None = None  # px: the camera step's measured noise
@@ -113,7 +113,7 @@ class Applied:
         pick = lambda step, key: d.get(key) if step in ok else None
         sv = pick("servo", "servo")
         cam, lat = pick("camera", "camera"), pick("latency", "latency")
-        z = d.get("zero") if "level-final" in ok else None
+        z = d.get("zero") if "zero" in ok else None
         rally, balls = None, None  # (ball and wall fits: no step produces them since the ball modes left)
         geom = _geom_of(d)
         bm = (d.get("board") or {}).get("model")

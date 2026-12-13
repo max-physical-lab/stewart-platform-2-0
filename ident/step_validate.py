@@ -69,7 +69,7 @@ def analyse_validate(ctx: Ctx) -> Outcome:
     if sv is None or lat is None:
         raise NeedsData("validate fits its refit machine from the servo and latency steps: run them (passing) first")
     est = {"kp": sv["kp"], "kv": sv["kv"], "td_fit": sv["td_fit"], "j0": sv["j0"], "tau": lat["tau"]}
-    cal = Cal(np.asarray(ctx.cal.get("zero")), np.asarray(ctx.cal.get("zero_cov")), ctx.cal.get("level", {}).get("holds", 0))
+    cal = Cal(np.asarray(ctx.cal.get("zero")), np.asarray(ctx.cal.get("zero_cov")), ctx.cal.get("vision_zero", {}).get("stills", 0))
     d.put_cal(cal)  # (the dossier's cal JSON: what the host trimmed by)
     from .sim import tap_trace, world_of  # lazy: defers coal/mujoco/numba/scipy
 

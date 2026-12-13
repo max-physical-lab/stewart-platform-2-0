@@ -4,7 +4,7 @@
     uv run python -m ident.bringup status | next | runbook | apply [--sim | --real]
     sh tools/run.sh -m 2 4 uv run python -m ident.bringup all --sim          # every step, on a machine with a hidden truth
 
-steps (in order): can h5 legmap homing level servo latency camera level-final validate. A step reads recorded runs (`runs/`:
+steps (in order): can h5 legmap homing zero servo latency camera validate. A step reads recorded runs (`runs/`:
 the files a `Recorder` leaves on the host, host/tapes/runlog.py) with the existing estimator, checks its gate, and writes its result with its
 provenance into calibration JSON (host/cal/calfile.py); a failed gate stores the failure and no numbers. `--sim` first records the
 simulated machine whose hidden truth (`truth JSON`) the steps are not told; `--real` analyses what the human recorded and says what
@@ -189,7 +189,7 @@ def dry_step(ctx: Ctx, scale: float, as_json: bool) -> int:
 def plan(step: str) -> int:
     from host.cal import calibrate as C  # lazy: defers numba
 
-    poses = {"level": C.BASES, "level-final": C.PLAN, "camera": C.CAM_POSES}.get(step)
+    poses = {"camera": C.CAM_POSES}.get(step)
     if poses is None:
         print(f"{step} has no pose plan", file=sys.stderr)
         return 2
@@ -244,7 +244,7 @@ def main(argv=None) -> int:
     ap.add_argument("--seed", type=int, default=0, help="--sim: the hidden truth's seed")
     ap.add_argument("--case", default="mix", help="--sim: validate.CASES, the hidden drive")
     ap.add_argument("--scale", type=float, default=None, help="servo: a dry run at this scale (0.25, 0.4) instead of the full stream")
-    ap.add_argument("--plan", action="store_true", help="level, level-final, camera: list the poses and stop")
+    ap.add_argument("--plan", action="store_true", help="camera: list the poses and stop")
     ap.add_argument("--upto", choices=STEP_IDS, default=STEP_IDS[-1], help="all: stop after this step")
     ap.add_argument("--redo", action="store_true", help="all: run the steps that are done already again")
     ap.add_argument("--force", action="store_true", help="run a step whose predecessors are not done")

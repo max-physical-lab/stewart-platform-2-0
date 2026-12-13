@@ -38,12 +38,12 @@ def ok(**kw) -> Outcome:
 
 
 def measured(tmp_path) -> CalFile:
-    """A store file whose four steps ran: legmap, homing, level."""
+    """A store file whose four steps ran: legmap, homing, zero."""
     f = CalFile(tmp_path / "calibration.json", "real")
     f.record("can", ok(), "real")
     f.record("legmap", ok(sections={"leg_map": {"leg_of_address": PERM, "sign_of_address": SIGN, "step_deg": 3.0}}), "real")
     f.record("homing", ok(sections={"homing": {"turns": [0, -1, 2, 0, 0, 1]}}), "real")
-    f.record("level", ok(sections={"zero": ZERO}), "real")
+    f.record("zero", ok(sections={"zero": ZERO}), "real")
     return f
 
 

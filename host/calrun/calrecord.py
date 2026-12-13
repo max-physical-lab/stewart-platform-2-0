@@ -49,19 +49,16 @@ RECORDABLE: dict[str, Step] = {
     "latency": Step("b", ("latency.npz", "latency_2.npz", "latency_3.npz"), "latency", camera=True, collects=True),
     "legmap": Step("c", ("legmap_probe.npz",), "legmap", camera=True, collects=True),  # the platform rig: one pose move (host/cal/legmap_pose.py)
     "camera": Step("c", ("camera_holds.npz", "camera_still.npz"), "camera", camera=True, collects=True),
-    "level": Step("d", ("hold_level_<k>.npz",), "level", camera=True),  # a balance trial with the ball placed by hand (realmodes.start)
-    "level-final": Step("d", ("hold_final_<k>.npz",), "level", camera=True),
     "validate": Step("d", ("script_*.npz", "balance_*.npz", "tap2.npz"), None, "its scripts and the second tap are not on the hub yet"),
 }
 
 
 class Hub(NamedTuple):
     """What the served recorders drive on the served machine, passed in by its registry (host/served/realcmd.py): a script with `record`
-    (its name, params and the tape it writes), a balance trial (host/served/realmodes.py start), a recording's tape path, and `collect`
+    (its name, params and the tape it writes), a recording's tape path, and `collect`
     (tape, dest, holds -> the pending reply): calmarks.collect away from the hub's threads (host/served/realrecord.py collect_tape)."""
 
     script: Callable[[Any, Any, dict], Any]
-    mode: Callable[[Any, Any, dict], Any]
     tape_path: Callable[[str], Path]
     collect: Callable[[str, str, bool], Future]
 
@@ -196,26 +193,6 @@ def collect(hub: Hub, name: str, dest: Path, holds: bool = False) -> Future:
     return hub.collect(str(t), str(dest), holds)
 
 
-def level(live, page, msg: dict, hub: Hub | None) -> dict:
-    """One level hold (ident/step_level.py RECIPE): a balance trial of START + WINDOW + 0.2 s with its record `hold_<tag>_<k>`
-    (tag: level | final). The ball (levelhold.BALL: the hub runs with it, any other is refused) is put at the centre and released by hand
-    when the trial starts; the hold's file is written when it
-    ends (host/served/reallive.py hold -> host/session/holdtap.py). Only base k=0 (home): a plan base is not on the real machine yet."""
-    from host.cal.levelhold import BALL, START, WINDOW  # numpy only (calibrate.HOLD_S = START + WINDOW)  # lazy: keeps host.server startup unchanged
-
-    k = int(msg.get("k", 0))
-    if k != 0:
-        raise ValueError(f"calrun.record {msg['step']}: base {k}: only home (k 0) is offered on the real machine (a plan base is not yet)")
-    if live.opening.ball != BALL:  # a ball that rests on a tilt would store that tilt in the zeros, and the hold would look accepted (#896)
-        raise ValueError(
-            f"calrun.record {msg['step']}: this hub runs with a {live.opening.ball} ball; a level hold needs a {BALL} ball (--ball {BALL}). REAL's level is the plate IMU's: imurec level"
-        )
-    tag = "final" if msg["step"] == "level-final" else "level"
-    name = f"hold_{tag}_{k}"
-    _hub(hub).mode(live, page, {"mode": "balance", "secs": START + WINDOW + 0.2, "record": name})
-    return {"record": name, "file": str(runs_dir() / f"{name}.npz")}
-
-
 CAM_DWELL, CAM_MOVE = 2.0, 1.5  # s: the camera stage's dwell at each pose (~240 frames at 120 fps) and the min-jerk move to it
 STILL_DWELL = 3.0  # s: the plate held at home for the camera's pixel noise
 LAT_SECS = 6.0  # s: a latency excite (ident/latency.py: the multisine's first seconds are the track's own)
@@ -290,7 +267,6 @@ RECORDERS: dict[str, Callable[[Any, Any, dict, Hub | None], dict | Future]] = {
     "h5": _plain(h5),
     "homing": _plain(homing),
     "servo": servo,
-    "level": level,
     "camera": camera,
     "latency": latency,
     "legmap": legmap,

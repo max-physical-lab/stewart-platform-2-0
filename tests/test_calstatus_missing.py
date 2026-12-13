@@ -26,7 +26,7 @@ def full() -> dict:
 
 def test_every_required_part_names_the_step_that_makes_it() -> None:
     got = {m["part"]: m["step"] for m in calreads.missing({})}
-    assert got == {"legmap": "legmap", "sign": "legmap", "turns": "homing", "zero": "level"}
+    assert got == {"legmap": "legmap", "sign": "legmap", "turns": "homing", "zero": "zero"}
     assert set(got.values()) <= {s.id for s in STEPS}
 
 

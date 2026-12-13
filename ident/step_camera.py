@@ -23,7 +23,7 @@ EYE_WARN, EYE_FAIL, TURN_WARN, TURN_FAIL = 10.0, 30.0, 3.0, 10.0  # mm, deg: the
 F_WARN, F_FAIL = 0.03, 0.15  # focal scale |eps|: 0.15+ is "102 deg diagonal vs horizontal" (the user's open item #2), not a fit
 N_FRAMES_MIN = 50
 RECIPE = (
-    "Plate level after `level` (the host trims by its Cal), marker pattern lit. (1) For each of the 24 poses of host.cal.calibrate.CAM_POSES\n"
+    "Plate level after `zero` (the host trims by its Cal), marker pattern lit. (1) For each of the 24 poses of host.cal.calibrate.CAM_POSES\n"
     "(`uv run python -m ident.bringup camera --plan`): move there in 1 s, hold 1.5 s, and average the marker pixels over the last ~0.65 s\n"
     "of each hold. Write <dir>/runs/camera_holds.npz = poses (24, 6: the host's setpoints), px (24, 5, 2), frames (24,: the count averaged).\n"
     "(2) A still plate at home >= 50 frames after it settled: Recorder + RunLog.save -> <dir>/runs/camera_still.npz."
@@ -106,6 +106,6 @@ def analyse_camera(ctx: Ctx) -> Outcome:
     }
     o.next = [
         "Rim cameras (H1/H2) are not on the machine: their jig fit (extrinsics.solve_ext) is not part of this run. [open] §8 #8.",
-        "Next: level-final (14 holds with the latency and camera now known; ~4-5 min).",
+        "Next: validate (the scripts, the balance cases and the second tap against the sim).",
     ]
     return o
