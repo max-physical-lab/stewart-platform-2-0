@@ -146,21 +146,69 @@ def test_a_fail_that_is_not_the_dog_is_caught(copy: Path) -> None:
     assert any("hal_can.c" in f for f in findings(copy))
 
 
-def _arm(src: Path) -> str:
-    return functions(code((src / "hal_halt.c").read_text())).get("hal_dog_arm", "")
+KEYS = ("KR = 0xCCCCU", "KR = 0x5555U", "PR = pr", "dog_wait(1U)", "RLR = 0xFFFU", "dog_wait(2U)", "KR = 0xAAAAU")
+
+
+def _dog(src: Path) -> str:
+    return functions(code((src / "hal_halt.c").read_text())).get("dog_start", "")
+
+
+def _wrapper(src: Path, name: str) -> str:
+    return functions(code((src / "hal_halt.c").read_text())).get(name, "")
 
 
 def test_the_halt_writes_the_dogs_period_before_it_starts_it() -> None:
-    """#892: the ROM's DFU leaves the IWDG at /256 (a 32.8 s dog) and running; arming it with the start key alone gave a 35.5 s boot loop. The keys go in this order: 0x5555 (unlock),
-    PR = 0 and RLR = 0xFFF (512 ms), 0xAAAA (reload with them), 0xCCCC (start)."""
-    arm = _arm(SRC)
-    order = [arm.find(x) for x in ("KR = 0x5555U", "PR = 0U", "RLR = 0xFFFU", "KR = 0xAAAAU", "KR = 0xCCCCU")]
+    """#892: the ROM's DFU leaves the IWDG at /256 (a 32.8 s dog) and running; arming it with the start key alone gave a 35.5 s boot loop, and writing PR and RLR back to back ahead of the start key 35.95 s (bench 2026-12-13: the ROM's dog kept /256).
+    The keys go in the order that held in watchdog_init: 0xCCCC (start), 0x5555 (unlock), PR and its flag's wait, RLR and its flag's wait, 0xAAAA (reload), in a bounded retry until both read back. The halt's dog is /4 (512 ms), the inits' dog (#834) /64 (8.2 s)."""
+    dog = _dog(SRC)
+    order = [dog.find(x) for x in KEYS]
     assert min(order) >= 0 and order == sorted(order)
+    assert re.search(r"dog_start\(\s*0U\s*\)", _wrapper(SRC, "hal_dog_arm"))
+    assert re.search(r"dog_start\(\s*4U\s*\)", _wrapper(SRC, "hal_dog_boot"))
 
 
-@pytest.mark.parametrize("old,new", [("IWDG->PR = 0U;", ""), ("IWDG->KR = 0xAAAAU;", ""), ("IWDG->KR = 0x5555U;", "")])
+@pytest.mark.parametrize(
+    "old,new", [("IWDG->PR = pr;", ""), ("IWDG->KR = 0xAAAAU;", ""), ("IWDG->KR = 0x5555U;", ""), ("        dog_wait(1U); /* PVU */\n", "")]
+)
 def test_a_halt_that_leaves_the_dogs_period_alone_is_caught(copy: Path, old: str, new: str) -> None:
     mutate(copy / "hal_halt.c", old, new)
-    arm = _arm(copy)
-    order = [arm.find(x) for x in ("KR = 0x5555U", "PR = 0U", "RLR = 0xFFFU", "KR = 0xAAAAU", "KR = 0xCCCCU")]
+    order = [_dog(copy).find(x) for x in KEYS]
     assert min(order) < 0
+
+
+@pytest.mark.parametrize("old,new", [("dog_start(4U)", "dog_start(0U)"), ("dog_start(0U)", "dog_start(4U)")])
+def test_a_dog_with_the_wrong_period_is_caught(copy: Path, old: str, new: str) -> None:
+    """The inits' dog at 512 ms would reset a healthy slow boot (a boot loop the breaker would send to DFU); the halt's at 8.2 s would make a failed init wait 16 times longer."""
+    mutate(copy / "hal_halt.c", old, new)
+    assert not (re.search(r"dog_start\(\s*0U\s*\)", _wrapper(copy, "hal_dog_arm")) and re.search(r"dog_start\(\s*4U\s*\)", _wrapper(copy, "hal_dog_boot")))
+
+
+def boot_dog_findings(src: Path) -> list[str]:
+    """#834: the inits run under a dog: main starts it right after the DFU check (the ROM cannot run under one) and before the first init."""
+    body = functions(code((src / "main.c").read_text())).get("main", "")
+    at = [body.find(x) for x in ("dfu_if_asked(reset);", "hal_dog_boot();", "HAL_Init();", "hal_clock_init();")]
+    if min(at) < 0 or at != sorted(at):
+        return ["main.c:main: hal_dog_boot() is not between dfu_if_asked() and the first init (#834): a hang there is a dead board"]
+    return []
+
+
+def test_the_inits_run_under_a_dog() -> None:
+    assert boot_dog_findings(SRC) == []
+
+
+@pytest.mark.parametrize(
+    "old,new",
+    [
+        ("    hal_dog_boot();", ""),  # no dog for the inits: the state before #834
+        ("    hal_dog_boot();", "    HAL_Init();\n    hal_dog_boot();"),  # after the first init
+    ],
+)
+def test_inits_without_the_boot_dog_are_caught(copy: Path, old: str, new: str) -> None:
+    mutate(copy / "main.c", old, new)
+    assert boot_dog_findings(copy)
+
+
+def test_the_boot_dog_before_the_dfu_check_is_caught(copy: Path) -> None:
+    """The ROM's DFU bootloader cannot run under a started IWDG (it cannot be stopped): the dog must come after dfu_if_asked."""
+    mutate(copy / "main.c", "    dfu_if_asked(reset);", "    hal_dog_boot();\n    dfu_if_asked(reset);")
+    assert boot_dog_findings(copy)

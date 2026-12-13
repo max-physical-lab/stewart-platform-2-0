@@ -56,12 +56,12 @@ def breaker_findings(src: Path) -> list[str]:
 
 def drill_findings(root: Path) -> list[str]:
     src, bad, main = root / "src", [], main_body(root / "src")
-    drill = main.find("__builtin_trap()")
+    drill = main.find("DRILL_FAULT()")
     if drill < 0 or "#ifdef HAL_BOOT_DRILL" not in (src / "main.c").read_text():
         bad.append("main.c: the drill (a trap behind HAL_BOOT_DRILL) is gone")
     elif drill > main.find("hal_usb_init()"):
         bad.append("main.c: the drill is not before hal_usb_init(): it must fault before the USB is up")
-    elif not re.search(r"if\s*\(trap\)\s*__builtin_trap\(\)", main) or "fw_bootdrill_next(TAMP->BKP31R," not in main or "hal_drill_csr" not in main:
+    elif not re.search(r"if\s*\(trap\)\s*DRILL_FAULT\(\)", main) or "fw_bootdrill_next(TAMP->BKP31R," not in main or "hal_drill_csr" not in main:
         bad.append(
             "main.c: the drill does not fault only while its own count (BKP31R, fw_bootdrill_next, the raw flags hal_drill_csr) says so: a failed breaker would leave a loop"
         )
@@ -96,9 +96,10 @@ def test_the_port_glue_is_in_place() -> None:
 
 def test_the_drill_is_only_in_its_own_env() -> None:
     ini = (G474 / "platformio.ini").read_text()
-    assert len(re.findall(r"-DHAL_BOOT_DRILL", ini)) == 1
-    env = ini[ini.index("[env:drg_st10_bootdrill]") :].split("\n[", 1)[0]
-    assert "-DHAL_BOOT_DRILL=1" in env and "extends = env:drg_st10\n" in env
+    assert len(re.findall(r"-DHAL_BOOT_DRILL", ini)) == 2  # the fault drill and the hang drill (=2), nowhere else
+    for name, value in (("drg_st10_bootdrill", 1), ("drg_st10_bootdrill_hang", 2)):
+        env = ini[ini.index(f"[env:{name}]") :].split("\n[", 1)[0]
+        assert f"-DHAL_BOOT_DRILL={value}" in env and "extends = env:drg_st10\n" in env
 
 
 def test_a_dfu_check_that_does_not_count_is_caught(copy: Path) -> None:
@@ -130,7 +131,7 @@ def test_a_drill_after_the_usb_init_is_caught(copy: Path) -> None:
 
 
 def test_a_drill_that_always_faults_is_caught(copy: Path) -> None:
-    mutate(copy / "src" / "main.c", "if (trap) __builtin_trap();", "__builtin_trap();")
+    mutate(copy / "src" / "main.c", "if (trap) DRILL_FAULT();", "DRILL_FAULT();")
     assert any("own count" in f for f in findings(copy))
 
 
@@ -150,7 +151,9 @@ def test_the_raw_flags_kept_after_they_are_cleared_are_caught(copy: Path) -> Non
 
 def test_an_escape_in_the_production_image_is_caught(copy: Path) -> None:
     mutate(
-        copy / "src" / "main.c", '#ifdef HAL_BOOT_DRILL\n#include "fw_bootdrill.h"\n#endif\n', '#include "fw_bootdrill.h"\nint drill_leak = FW_BOOTDRILL_MAX;\n'
+        copy / "src" / "main.c",
+        '#ifdef HAL_BOOT_DRILL\n#include "fw_bootdrill.h"\n',
+        'int drill_leak = FW_BOOTDRILL_MAX;\n#ifdef HAL_BOOT_DRILL\n#include "fw_bootdrill.h"\n',
     )
     assert any("outside #ifdef HAL_BOOT_DRILL" in f for f in findings(copy))
 

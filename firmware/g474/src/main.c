@@ -4,6 +4,11 @@
 #include "fw_bootloop.h"
 #ifdef HAL_BOOT_DRILL
 #include "fw_bootdrill.h"
+#if HAL_BOOT_DRILL == 2 /* the hang drill: a spin in place of the fault, to prove the dog the inits run under (hal_dog_boot, #834) resets a hang too */
+#define DRILL_FAULT() for (;;) { }
+#else
+#define DRILL_FAULT() __builtin_trap()
+#endif
 #endif
 #include "hal_port.h"
 
@@ -30,6 +35,8 @@ int main(void) {
     SCB->VTOR = FLASH_BASE; /* the ROM's DFU "leave" jumps here with the system memory still mapped at 0 */
     fw_reset reset = hal_reset_cause(); /* before the DFU check: it counts the watchdog resets in a row (firmware/g474/core/fw_bootloop.c) */
     dfu_if_asked(reset);
+    __HAL_DBGMCU_FREEZE_IWDG(); /* a halted debugger does not reset the chip */
+    hal_dog_boot(); /* the inits below run under a dog, so a hang in one is a reset the boot-loop count sees (#834); the ROM's DFU above cannot run under one */
     HAL_Init();
     CoreDebug->DEMCR |= CoreDebug_DEMCR_TRCENA_Msk;
     DWT->CTRL |= DWT_CTRL_CYCCNTENA_Msk;
@@ -58,7 +65,7 @@ int main(void) {
        * (BKP31R, from the raw reset flags: firmware/g474/core/fw_bootdrill.h) passes FW_BOOTDRILL_MAX; then the image boots normally, so a breaker that failed leaves a board the host can reach */
         bool trap;
         TAMP->BKP31R = fw_bootdrill_next(TAMP->BKP31R, (hal_drill_csr & (RCC_CSR_IWDGRSTF | RCC_CSR_WWDGRSTF)) != 0U, &trap);
-        if (trap) __builtin_trap();
+        if (trap) DRILL_FAULT();
     }
 #endif
     hal_usb_init();

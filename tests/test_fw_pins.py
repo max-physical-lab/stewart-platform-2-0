@@ -205,7 +205,9 @@ def test_the_usb_dfu_path_is_exactly_as_it_was_and_the_fan_comes_after_it():
     # main() opens with the motor supply's gate (PE4 OFF, before anything else, its init re-pinned 2026-12-11), then the reset cause (a pure read of RCC->CSR, no clock
     # needed; 12-13 boot-loop breaker, firmware/g474/core/fw_bootloop.c) and the DFU check: the ROM jump is the same code and comes before the clocks, the fan after them. A DFU jump is always after NVIC_SystemReset (usb_link.c watch_dfu), so PE4 is in the reset state
     # when it runs, and the board's pull-down holds the gate low then (docs/hardware/controller-g474.md, the motor supply).
-    assert body.startswith("int main(void) { hal_mpwr_init(); SCB->VTOR = FLASH_BASE; fw_reset reset = hal_reset_cause(); dfu_if_asked(reset); HAL_Init();")
+    assert body.startswith(
+        "int main(void) { hal_mpwr_init(); SCB->VTOR = FLASH_BASE; fw_reset reset = hal_reset_cause(); dfu_if_asked(reset); __HAL_DBGMCU_FREEZE_IWDG(); hal_dog_boot(); HAL_Init();"
+    )  # (the inits' dog, #834: after the ROM jump, which cannot run under one)
     assert body.count("hal_reset_cause()") == 1  # one read: it clears the reset flags
     assert body.index("hal_mpwr_init();") < body.index("dfu_if_asked(reset);") < body.index("hal_clock_init();") < body.index("hal_fan_init();")
     flash = _norm((CORE.parent / "flash.sh").read_text())
