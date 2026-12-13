@@ -23,7 +23,7 @@ extern TIM_TypeDef mock_tim20;
 #define TIM_CCER_CC2E 0x10UL
 #define TIM_BDTR_MOE 0x8000UL
 
-typedef struct { uint32_t KR; } IWDG_TypeDef; /* hal_halt.c: the watchdog's key register */
+typedef struct { uint32_t KR, PR, RLR, SR; } IWDG_TypeDef; /* hal_halt.c: the watchdog's key, prescaler, reload and status registers */
 extern IWDG_TypeDef mock_iwdg;
 #define IWDG (&mock_iwdg)
 #define __disable_irq() ((void)0)

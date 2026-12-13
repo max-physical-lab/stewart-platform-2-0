@@ -144,3 +144,23 @@ def test_an_init_refusal_that_goes_on_is_caught(copy: Path) -> None:  # the call
 def test_a_fail_that_is_not_the_dog_is_caught(copy: Path) -> None:
     mutate(copy / "hal_can.c", "static void fail(void) { hal_halt(); }", "static void fail(void) {}")
     assert any("hal_can.c" in f for f in findings(copy))
+
+
+def _arm(src: Path) -> str:
+    return functions(code((src / "hal_halt.c").read_text())).get("hal_dog_arm", "")
+
+
+def test_the_halt_writes_the_dogs_period_before_it_starts_it() -> None:
+    """#892: the ROM's DFU leaves the IWDG at /256 (a 32.8 s dog) and running; arming it with the start key alone gave a 35.5 s boot loop. The keys go in this order: 0x5555 (unlock),
+    PR = 0 and RLR = 0xFFF (512 ms), 0xAAAA (reload with them), 0xCCCC (start)."""
+    arm = _arm(SRC)
+    order = [arm.find(x) for x in ("KR = 0x5555U", "PR = 0U", "RLR = 0xFFFU", "KR = 0xAAAAU", "KR = 0xCCCCU")]
+    assert min(order) >= 0 and order == sorted(order)
+
+
+@pytest.mark.parametrize("old,new", [("IWDG->PR = 0U;", ""), ("IWDG->KR = 0xAAAAU;", ""), ("IWDG->KR = 0x5555U;", "")])
+def test_a_halt_that_leaves_the_dogs_period_alone_is_caught(copy: Path, old: str, new: str) -> None:
+    mutate(copy / "hal_halt.c", old, new)
+    arm = _arm(copy)
+    order = [arm.find(x) for x in ("KR = 0x5555U", "PR = 0U", "RLR = 0xFFFU", "KR = 0xAAAAU", "KR = 0xCCCCU")]
+    assert min(order) < 0

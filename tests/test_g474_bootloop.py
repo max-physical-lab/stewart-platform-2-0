@@ -156,10 +156,10 @@ def test_an_escape_in_the_production_image_is_caught(copy: Path) -> None:
 
 
 def test_the_drills_wait_covers_the_measured_bench_run() -> None:
-    """The first bench run (2026-12-13) reached the ROM's DFU 29-76 s after the drill image started (issue #892: ~3.5 s was a model, never measured): the wait is at least twice the slowest."""
+    """The bench runs of 2026-12-13 reached the ROM's DFU 35.63 s and 35.50 s after the drill image left DFU (issue #892: the ROM leaves the IWDG at /256, a 32.8 s dog, until hal_halt.c writes the period): the wait is at least twice that."""
     script = (G474 / "bootdrill.sh").read_text()
     wait = re.search(r"DFU_S=\$\{DFU_S:-(\d+)\}", script)
-    assert wait and int(wait.group(1)) >= 2 * 76
+    assert wait and int(wait.group(1)) >= 2 * 35.63
 
 
 def test_a_main_loop_that_reads_the_time_base_is_caught(copy: Path) -> None:

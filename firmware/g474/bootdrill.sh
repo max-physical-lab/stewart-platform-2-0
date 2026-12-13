@@ -14,8 +14,8 @@ here=$(dirname "$0")
 dfu=$(command -v dfu-util || echo "$HOME/.platformio/packages/tool-dfuutil/bin/dfu-util")
 in_dfu() { "$dfu" -l 2>/dev/null | grep -q '0483:df11'; }
 have_port() { ls /dev/cu.usbmodem* >/dev/null 2>&1; }
-DFU_S=${DFU_S:-160} # MEASURED, not modelled: the first run on the bench (2026-12-13) went into the ROM's DFU 29-76 s after the drill image started, 10-20x the ~3.5 s of the model
-# (FW_BOOTLOOP_N 5 x ~0.5 s of IWDG + a boot each; why it is slower is open: issue #892). 160 s = twice the slowest run (152 s) rounded up; the path is told by what appears first, not by the time.
+DFU_S=${DFU_S:-90} # the first drill took 35.5 s (twice: 35.63, 35.50), not the modelled ~3.5 s: the ROM's DFU leaves the IWDG at /256 (a 32.8 s dog) and the first fault waited for it, 32.8 + 4 x 0.5 s (#892).
+# firmware/g474/src/hal_halt.c now writes the 512 ms period itself, so ~3.5 s is the expectation again; 90 s still covers an image without that (2.5x the measured 35.5 s). The path is told by what appears first, not by the time.
 cmp -s "$drill" "$good" && { echo "drill and good image are the same file" >&2; exit 1; }
 sh "$here/flash.sh" --no-port-wait "$drill"
 t0=$(date +%s)
