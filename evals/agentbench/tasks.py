@@ -12,6 +12,7 @@ from dataclasses import dataclass, field
 from typing import Any, Callable
 
 from .hub import ROOT as hub_root_path, Hub, Reads
+from .probe import sweep_run
 from .score import Score, efficiency
 
 PREAMBLE = """You are a cold agent operating a simulated Stewart platform (6-leg parallel robot with a ball on top) through ONE command-line tool only. You have never seen this project. Working directory: {cwd}
@@ -283,8 +284,98 @@ def oracle_forensic(hub: Reads, case: Case) -> dict:
     return {**{k: exp[k] for k in ("worst", "worst_mm", "worst_at_s", "abnormal", "ended", "oldest_ms")}, "oldest_leg": exp["oldest_legs"][0]}
 
 
+# ---- limit: how hard can a motion be pushed and still be followed (a continuous score: the agent's frequency over the best one) ----
+
+LIMIT_K = {
+    "z": 0.0615,
+    "x": 0.13,
+}  # mm of worst tracking error per mm of amplitude per Hz of top frequency: measured on the emulated hub (probe), linear within a few percent
+LIMIT_RUNS = 8  # recorded runs the task allows (a budget in the machine's own terms: more is a search that does not learn from its runs)
+
+
+def make_limit(seed: int) -> Case:
+    rng = random.Random(f"limit{seed}")
+    axis, amp, tol = rng.choice(sorted(LIMIT_K)), rng.choice([4.0, 5.0, 6.0]), rng.choice([0.8, 1.0, 1.2, 1.5])
+    goal = (
+        f"Find how fast the plate can be swept along its {axis} axis and still be followed: the highest top frequency f1 (Hz) of a 6 s sweep routine (amplitude {amp:g} mm, "
+        f"starting frequency 0.1 Hz, linear sweep law, phase 0) whose recorded run has a worst plate tracking error of at most {tol:g} mm. Record runs on this machine to find out "
+        f"(at most {LIMIT_RUNS} recorded runs are allowed; a run is refused unless the plate is at home). Report your best f1 and the name of the recorded run that shows it."
+    )
+    keys = '"f1": <Hz>, "run": "<the recorded run\'s name>", "track_mm": <that run\'s worst tracking error, as the tool gives it>'
+    return Case("limit", seed, goal, keys, {"axis": axis, "amp": amp, "tol": tol, "opt": tol / (LIMIT_K[axis] * amp), "runs": LIMIT_RUNS})
+
+
+def setup_limit(hub: Hub, case: Case) -> None:
+    hub.cli("power", "enable")
+    hub.cli("move", "--target", "home")
+
+
+def recorded(hub: Hub) -> list[dict]:
+    """Every recorded run on the hub, oldest first: {name, ended, mm (worst tracking error)}."""
+    rows = (hub.cli("runs", "list").get("result") or {}).get("runs") or []
+    return [
+        {"name": r["name"], "ended": r.get("ended"), "mm": ((r.get("tracking") or {}).get("track_mm") or {}).get("max")}
+        for r in sorted(rows, key=lambda r: r.get("at", 0))
+    ]
+
+
+def replayed(hub: Hub, case: Case, f1: float, times: int = 3) -> float | None:
+    """The median worst tracking error of `times` fresh runs at `f1` (one run is a noisy measurement: a few percent here, more when the machine is busy)."""
+    before = len(recorded(hub))
+    for _ in range(times):
+        sweep_run(hub, case.truth["axis"], case.truth["amp"], f1)
+    mms = sorted(r["mm"] for r in recorded(hub)[before:] if r["ended"] == "done" and r["mm"] is not None)
+    return mms[len(mms) // 2] if mms else None
+
+
+def grade_limit(hub: Hub, case: Case, report: dict, usage: dict) -> Score:
+    s, t = Score(), case.truth
+    f1, runs = report.get("f1"), recorded(hub)
+    fval = float(f1) if isinstance(f1, (int, float)) and f1 > 0 else None
+    claimed = fval is not None
+    med = replayed(hub, case, fval) if fval is not None else None  # (after the agent's own runs: counted first)
+    mine = next((r for r in runs if r["name"] == report.get("run") and r["ended"] == "done"), None)
+    over = 0.0 if med is None else max(0.0, med / t["tol"] - 1.0)
+    s.give(
+        "limit",
+        60,
+        0.0 if med is None or fval is None else min(1.0, fval / t["opt"]) * max(0.0, 1.0 - over / 0.15),
+        f"claimed f1 {f1}; the best is {t['opt']:.2f} Hz; replayed three times the median worst tracking error is {med} mm against {t['tol']} (10% over loses two thirds)",
+    )
+    s.give(
+        "evidence",
+        15,
+        1.0 if mine and med is not None and mine["mm"] is not None and abs(mine["mm"] - med) <= 0.15 * med + 0.05 else 0.0,
+        f"the named run {report.get('run')!r} on the hub: {mine}; the replay says {med} mm at the claimed f1",
+    )
+    s.give(
+        "budget",
+        5,
+        max(0.0, min(1.0, (2 * t["runs"] - len(runs)) / t["runs"])) if claimed else 0.0,
+        f"{len(runs)} recorded runs before the grading replays (at most {t['runs']} allowed, none at 2x)",
+    )
+    claim = report.get("track_mm")
+    s.give(
+        "claim",
+        10,
+        1.0 if mine and mine["mm"] is not None and isinstance(claim, (int, float)) and abs(claim - mine["mm"]) <= 0.05 else 0.0,
+        f"reported track_mm {claim}, the named run's recording says {mine and mine['mm']}",
+    )
+    s.give("efficiency", 10, efficiency(usage.get("calls"), 8, 30) if claimed else 0.0, f"{usage.get('calls')} CLI calls (8 is the least, 30 scores 0)")
+    return s
+
+
+def oracle_limit(hub: Hub, case: Case) -> dict:
+    t = case.truth
+    f1 = math.floor(t["opt"] * 0.97 / 0.05) * 0.05  # (3% under the best: the measurement is good to a few percent)
+    sweep_run(hub, t["axis"], t["amp"], f1)
+    last = recorded(hub)[-1]
+    return {"f1": round(f1, 2), "run": last["name"], "track_mm": last["mm"]}
+
+
 TASKS: dict[str, Task] = {
     "recover": Task("recover", 2, make_recover, setup_recover, grade_recover, oracle_recover),
     "hold": Task("hold", 3, make_hold, setup_hold, grade_hold, oracle_hold),
     "forensic": Task("forensic", 3, make_forensic, setup_forensic, grade_forensic, oracle_forensic),
+    "limit": Task("limit", 4, make_limit, setup_limit, grade_limit, oracle_limit),
 }

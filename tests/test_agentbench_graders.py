@@ -4,6 +4,8 @@ A grader that measures nothing (a fault the agent cannot meet, a figure read aft
 
 from __future__ import annotations
 
+import json
+
 import pytest
 
 from evals.agentbench import tasks
@@ -153,3 +155,72 @@ def test_forensic_naming_the_cut_run_as_the_worst_or_a_tied_leg_wrongly_loses_th
     assert {x["component"] for x in got.losses} >= {"worst", "oldest"}
     tie = tasks.grade_forensic(hub, case, {**said, "oldest_leg": 2 + tasks.LEG_BASE}, {"calls": 4})
     assert tie.total == 100.0  # (legs 1 and 2 read equally old: either is right)
+
+
+# ---- limit ----
+
+
+class SweepHub(FakeHub):
+    """A hub that records a run for every `run` with the tracking error the measured law gives (K * amplitude * top frequency, `noise` times it)."""
+
+    def __init__(self, axis: str, amp: float, noise: float = 1.0) -> None:
+        super().__init__()
+        self.axis, self.amp, self.noise, self.f1, self.n = axis, amp, noise, 0.0, 0
+
+    def cli(self, *args: str) -> dict:
+        if args[:3] == ("routines", "compile", "sweep"):
+            self.f1 = json.loads(args[4])["components"][0]["f1"]
+            return {"ok": True, "result": {"id": "x"}}
+        if args[0] == "run":
+            self.n += 1
+            mm = tasks.LIMIT_K[self.axis] * self.amp * self.f1 * self.noise
+            self._listing.append({"name": f"{args[2]}-{self.n}", "at": self.n, "ended": "done", "tracking": {"track_mm": {"max": mm}}})
+            return {"ok": True}
+        if args[0] in ("routines", "power", "move"):
+            return {"ok": True}
+        return super().cli(*args)
+
+    def best_run(self, f1: float) -> dict:
+        self.cli("routines", "compile", "sweep", "--params", json.dumps({"components": [{"f1": f1}]}))
+        self.cli("run", "--routine", "mine")
+        return {"f1": f1, "run": f"mine-{self.n}", "track_mm": round(self._listing[-1]["tracking"]["track_mm"]["max"], 3)}
+
+
+def _limit(axis: str) -> tuple[tasks.Case, SweepHub]:
+    seed = next(s for s in range(200) if tasks.make_limit(s).truth["axis"] == axis)
+    case = tasks.make_limit(seed)
+    return case, SweepHub(axis, case.truth["amp"])
+
+
+@pytest.mark.parametrize("axis", sorted(tasks.LIMIT_K))
+def test_limit_the_oracle_scores_full_marks_and_an_agent_that_did_nothing_zero(axis):
+    case, hub = _limit(axis)
+    said = tasks.oracle_limit(hub, case)
+    assert tasks.grade_limit(hub, case, said, {"calls": 0}).total >= 95.0
+    case, hub = _limit(axis)
+    assert tasks.grade_limit(hub, case, {}, {"calls": 0}).total == 0.0
+
+
+def test_limit_the_score_follows_how_close_to_the_best_the_claim_is_and_zero_beyond_it():
+    case, hub = _limit("z")
+    opt = case.truth["opt"]
+    half = tasks.grade_limit(hub, case, hub.best_run(opt / 2), {"calls": 8})
+    assert 25.0 <= half.earned["limit"] <= 35.0  # (half the best frequency is worth half the component's 60)
+    case, hub = _limit("z")
+    over = tasks.grade_limit(hub, case, hub.best_run(opt * 1.5), {"calls": 8})
+    assert over.earned["limit"] == 0.0 and over.total < 50.0
+
+
+def test_limit_a_claim_with_no_run_behind_it_loses_the_evidence_and_the_claim():
+    case, hub = _limit("x")
+    said = {"f1": case.truth["opt"] * 0.9, "run": "never-recorded", "track_mm": 0.5}
+    got = tasks.grade_limit(hub, case, said, {"calls": 8})
+    assert {"evidence", "claim"} <= {x["component"] for x in got.losses}
+
+
+def test_limit_more_runs_than_allowed_costs_the_budget():
+    case, hub = _limit("z")
+    for f in range(3 * tasks.LIMIT_RUNS):
+        hub.best_run(0.1 + f / 100)
+    got = tasks.grade_limit(hub, case, hub.best_run(case.truth["opt"] * 0.9), {"calls": 8})
+    assert got.earned["budget"] == 0.0
