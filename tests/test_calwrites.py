@@ -188,7 +188,7 @@ def test_fold_commit_clears_trim_pending(tmp_path, cal_file, monkeypatch):
             doc.pop("trim_pending", None)
 
         CalStore(cal_file).update("host:rezero", "fake fold", fn, expect_rev=session.calib.rev, guard=("zero",))
-        session.calib = session.machine.calib = calib.load(cal_file)
+        session.calib = calib.load(cal_file)
         return {"turns": {}, "zero": {}, "read": None}
 
     monkeypatch.setattr(rezero, "rezero", fake_rezero)

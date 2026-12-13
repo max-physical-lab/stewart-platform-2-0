@@ -39,7 +39,7 @@ def test_a_leg_a_turn_off_after_an_mcu_reset_is_put_back_by_the_imu_and_enable_r
     rezero.rezero(s, truth, range(6))  # the reference (the reads as they are)
     verify_zeros(s)
     s.clock.sleep(0.3)
-    s.calib = s.machine.calib = replace(s.calib, rev=s.calib.rev or 0)
+    s.calib = replace(s.calib, rev=s.calib.rev or 0)
     s.emulator.command("fault 3 turn -1")  # the CONFIG window's whole-turn error (the shaft stays)
     s.emulator.command("reboot 2")
     assert s.wait("off", 30.0)

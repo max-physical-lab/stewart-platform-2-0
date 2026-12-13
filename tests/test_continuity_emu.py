@@ -183,7 +183,7 @@ def test_a_confirmed_landing_seeds_the_reference_and_enable_runs(emu):
     wait_booted(s)
     assert s.keeper.held is not None and "no last_q" in s.keeper.held
     before = _read(s)
-    s.calib = s.machine.calib = replace(s.calib, rev=0)  # (the real hub's flat file reads as rev 0: host/cal/calib.py load)
+    s.calib = replace(s.calib, rev=0)  # (the real hub's flat file reads as rev 0: host/cal/calib.py load)
     eng = SimpleNamespace(
         s=s, m=s.machine, zero=None, ramp_deg=None, log=lambda _m: None, lock=s.runner.lock
     )  # (zero_apply reads these of the rig's engine; its lock is the runner's)

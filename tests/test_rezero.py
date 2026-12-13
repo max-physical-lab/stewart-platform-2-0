@@ -137,7 +137,7 @@ def test_conflict_before_origin_moves_nothing(tmp_path, monkeypatch):
     try:
         wait_booted(s)
         seed_cal(s.calib, path)  # rev 1
-        s.calib = s.machine.calib = replace(s.calib, rev=1)  # (loaded at rev 1, as the real gate would have)
+        s.calib = replace(s.calib, rev=1)  # (loaded at rev 1, as the real gate would have)
         C.write_host(replace(s.calib, zero=(0.01, 0.0, 0.0, 0.0, 0.0, 0.0)), ("zero",), "host:trim", "another writer", path)  # rev 2
         moves = []
         origin = s.machine.origin
