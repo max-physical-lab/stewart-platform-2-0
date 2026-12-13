@@ -471,6 +471,6 @@ def seed_recovered(s, turns: Turns) -> bool:
     verdicts = c.classify(last.q, reads.tolist(), TURN)
     if any(v.kind != "ok" for i, v in enumerate(verdicts) if i not in turns.verified):
         return False
-    keeper.seed(s.calib, None, legs=reads.tolist())
+    keeper.seed(s.calib, None, angles=reads.tolist(), proved=sorted(turns.verified))
     s.log.add("turn_seeded", legs=sorted(turns.verified))
     return True

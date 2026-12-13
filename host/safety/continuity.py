@@ -78,7 +78,9 @@ class LastPose:
     seq: int
     t: float  # utc
     rest: bool = False  # written from a settled rest (the drives not on, the reads still for SETTLE_S): the plate stands where this says, not where it was before a sag; absent in an older file = False
-    doubt: tuple[int, ...] = ()  # legs whose turn a jump under drive left unknown (#929): held whatever the reads say, until a seed; absent = none
+    doubt: tuple[
+        int, ...
+    ] = ()  # legs whose turn is unknown (a jump under drive, #929; a doubted leg a commit did not re-zero, #935): held whatever the reads say; absent = none
 
 
 N_LEGS = 6  # the length a file read without a frame must have (with one: len(sign) == len(turns) == len(q))
@@ -130,9 +132,9 @@ def may_write(*, linked: bool, state: str, qok: int, q: Sequence[float], age_s: 
     return reference_ok and linked and state != "fault" and qok == QOK_ALL and age_s <= MAX_AGE_S and all(math.isfinite(x) for x in q)
 
 
-def seed_last_pose(path: str, q: Sequence[float], frame: Frame, seq: int, t: float, *, qok: int) -> None:
+def seed_last_pose(path: str, q: Sequence[float], frame: Frame, seq: int, t: float, *, qok: int, doubt: Sequence[int] = ()) -> None:
     """The only way a reference starts (or is replaced against a disagreeing one): at a rezero commit (`calrun.zero.apply`, an ORIGIN the
     operator confirmed), with every leg's angle known. Not from the periodic path (`may_write` needs `reference_ok`)."""
     if qok != QOK_ALL or not all(math.isfinite(x) for x in q):
         raise ValueError(f"seed_last_pose: every leg's angle must be known and finite (qok {qok:#x}, q {list(q)})")
-    write_last_pose(path, q, frame, seq, t)
+    write_last_pose(path, q, frame, seq, t, doubt=doubt)

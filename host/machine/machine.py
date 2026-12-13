@@ -56,7 +56,7 @@ class BootReference(Protocol):
 
     path: str
 
-    def seed(self, calib: Calib, rev: int | None, legs: Sequence[float] | None = None) -> None: ...
+    def seed(self, calib: Calib, rev: int | None, angles: Sequence[float] | None = None) -> None: ...
 
 
 class EnableHeld(ValueError):

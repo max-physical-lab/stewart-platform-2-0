@@ -252,7 +252,7 @@ class _StalledKeeper:
     def __init__(self):
         self.seeds: list[int] = []
 
-    def seed(self, calib, rev) -> None:
+    def seed(self, calib, rev, proved=()) -> None:
         time.sleep(0.3)
         self.seeds.append(rev)
 

@@ -6,6 +6,7 @@ import os
 
 import numpy as np
 
+from host.link.calmodel import TURN
 from host.served.realsession import Session
 from host.session import machsel
 
@@ -40,3 +41,15 @@ def wait_booted(session: Session, timeout: float = 15.0) -> None:
 def booted_session(scale: float = SCALE) -> Session:
     """An emulator already booted and powered (seed 3): the caller closes it."""
     return Session.open(machsel.parse("emu"), scale=scale, emu=powered({"booted": True, "seed": 3}))
+
+
+def jump_one_status(turns) -> None:
+    """The next STATUS the link's detector sees has leg 0 a whole turn on; the ones after agree with the reference again."""
+    judge, step = turns.judge, [TURN]
+
+    def jumped(qok, q, t):
+        q = np.array(q, float)
+        q[0] += step.pop() if step else 0.0
+        return judge(qok, q, t)
+
+    turns.judge = jumped

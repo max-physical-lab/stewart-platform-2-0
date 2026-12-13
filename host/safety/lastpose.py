@@ -13,7 +13,7 @@
                 say, the reference is marked (a restart holds too), and the runner stops the drives (whoever saw the jump first: check() and
                 the passes latch it too).
     seed()      a rezero commit (host/calrun/rezero.py, host/served/realsession.py at open): the reference becomes the G474's angles in the frame that
-                commit made, and it is the only exit from a continuity hold.
+                commit made, and it is the only exit from a continuity hold, for the legs the commit proved: any other leg in doubt stays held and marked.
 
 Nothing here moves a drive or a turn: the hold only refuses Enable, and the reference is never seeded by the periodic path.
 """
@@ -204,7 +204,7 @@ class Keeper:
         if last is None:
             return NO_REFERENCE, ()
         if last.doubt:  # (marked by a run before this one: the reads may well agree with it)
-            return _driven_why(last.doubt), last.doubt
+            return _left_why(last.doubt), last.doubt
         bad = [(i, v) for i, v in enumerate(c.classify(last.q, _legs(st.q), TURN)) if v.holds]
         if not bad:
             return None
@@ -337,30 +337,39 @@ class Keeper:
         if why:
             self._note("write", seq=seq, why=why)
 
-    def seed(self, calib: Calib, rev: int | None, legs: Sequence[float] | None = None) -> None:
-        """A rezero commit: the reference becomes the G474's angles (its turns are `calib`'s, the commit's). `legs`: the angles a simulated
-        machine truly stood at, where the real one has only its reads (CMachine._boot: the previous session's stop, not the boot's own pick).
-        Never raises: the commit has happened and rezero does not undo it on an error here, so a reference that cannot be written holds
+    def _unproved(self, proved: Sequence[int]) -> tuple[int, ...]:
+        """The legs in doubt (held, latched, or marked in the file, whatever its frame) that a commit proving `proved` leaves in doubt."""
+        self._latch_driven()
+        last = c.read_last_pose(self.path)
+        return tuple(sorted({*self.doubted, *self._mark, *(() if last is None else last.doubt)} - set(proved)))
+
+    def seed(self, calib: Calib, rev: int | None, angles: Sequence[float] | None = None, proved: Sequence[int] = ()) -> None:
+        """A rezero commit: the reference becomes the G474's angles (its turns are `calib`'s, the commit's). `proved`: the legs whose whole turn
+        this commit settled (the ones it zeroed); a doubted leg outside it stays held (#935). `angles`: where a simulated machine truly stood,
+        where the real one has only its reads (CMachine._boot: the previous session's stop, not the boot's own pick). Never raises: the commit has happened and rezero does not undo it on an error here, so a reference that cannot be written holds
         Enable instead."""
         m = self.machine
         with self._wlk:
+            left = self._unproved(proved)
             try:
-                legs = _legs(m.status().q if legs is None else np.asarray(legs, float))
-                c.seed_last_pose(self.path, legs, self.frame(calib), self.seq + 1, time.time(), qok=m.qok)
+                q = _legs(m.status().q if angles is None else np.asarray(angles, float))
+                c.seed_last_pose(self.path, q, self.frame(calib), self.seq + 1, time.time(), qok=m.qok, doubt=left)
             except Exception as e:  # noqa: BLE001 (any failure: the commit stands, the hold is what is left to do)
                 with self._lk:
-                    self._hold(f"turn_doubt: no last_q — confirm landing (the reference after rev {rev} was not recorded: {e})")
+                    self._hold(f"turn_doubt: no last_q — confirm landing (the reference after rev {rev} was not recorded: {e})", left)
                 return
             with self._lk:
                 self.seq += 1
-                self._trail, self._jumps = tuple(legs), m.jumps
+                self._trail, self._jumps = tuple(q), m.jumps
                 self._driven, self._mark, self._untold = m.driven_jumps, (), None
-                self.pacer.wrote(self.clock.now(), legs)
+                self.pacer.wrote(self.clock.now(), q)
                 self._marked = False  # (seed_last_pose writes it unmarked: the plate may still move)
                 if self.held is not None:
                     if m.hold_enable == self.held:
                         m.hold_enable = None
                     self.held, self.doubted = None, ()
+                if left:
+                    self._hold(_left_why(left), left)
                 self._note("seed", seq=self.seq, rev=rev)
 
     # ---- the housekeeping thread ----
@@ -387,6 +396,10 @@ class Keeper:
 
 def _driven_why(legs: Sequence[int]) -> str:
     return "turn_doubt: continuity " + "; ".join(f"leg {i} read jumped a whole turn under drive" for i in legs)
+
+
+def _left_why(legs: Sequence[int]) -> str:
+    return "turn_doubt: continuity " + "; ".join(f"leg {i} turn unknown, re-zero it" for i in legs)
 
 
 def _word(i: int, v: c.Verdict) -> str:

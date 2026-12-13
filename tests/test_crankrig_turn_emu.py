@@ -12,11 +12,10 @@ import pytest
 from host.session import machsel
 from host.calrun import rezero
 from host.cranklevel.rigengine import Engine
-from host.link.calmodel import TURN
 from host.safety import continuity as c
 from host.served.realsession import Session
 from tests.calfixtures import verify_zeros
-from tests.emufix import powered
+from tests.emufix import jump_one_status, powered
 
 SCALE = float(os.environ.get("SP2_EMU_SCALE", "0.25"))
 
@@ -74,18 +73,6 @@ def test_a_ramp_across_a_turn_boundary_reads_back_its_command(booted):
     eng.start_move([0], th=th0 + 20.0, speed=7.0 / 15, epoch=0)  # crosses a boundary of the crank's residue (22.5 deg steps)
     assert run_until(eng, s, lambda: eng.ramp_deg is None, 120.0)
     assert abs(theta_now(eng) - (th0 + 20.0)) < 0.05
-
-
-def jump_one_status(turns) -> None:
-    """The next STATUS the link's detector sees has leg 0 a whole turn on; the ones after agree with the reference again."""
-    judge, step = turns.judge, [TURN]
-
-    def jumped(qok, q, t):
-        q = np.array(q, float)
-        q[0] += step.pop() if step else 0.0
-        return judge(qok, q, t)
-
-    turns.judge = jumped
 
 
 def test_a_whole_turn_jump_under_drive_stops_the_drives_and_holds_enable_until_a_rezero(booted):

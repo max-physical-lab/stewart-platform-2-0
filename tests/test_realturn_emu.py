@@ -79,7 +79,7 @@ class _Rig:
         self.m = m
         self.keeper = Keeper(m, path)
         m.attach_gate(self.keeper)
-        self.keeper.seed(m.calib, None)  # the session's boot reads are the reference (host/served/realsession.py start_keeper, boot_truth)
+        self.keeper.seed(m.calib, None, proved=range(6))  # the session's boot reads are the reference (host/served/realsession.py start_keeper, boot_truth)
         self.logged: list = []
         self.started: list = []
         self.configs: list[dict] = []

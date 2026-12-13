@@ -404,7 +404,7 @@ def _commit_zero(
     if (
         session.keeper is not None
     ):  # the commit's own reference (and the one exit from a continuity hold: host/safety/lastpose.py): a file write, so after R (#263)
-        session.keeper.seed(replace(new, rev=doc["rev"]), doc["rev"])
+        session.keeper.seed(replace(new, rev=doc["rev"]), doc["rev"], proved=legs)
     return doc
 
 

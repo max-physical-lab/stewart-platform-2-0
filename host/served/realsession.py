@@ -259,7 +259,7 @@ class Session:
         if calib.rev != rev0:  # (after ready: reconcile committed a new calibration, and its angles are the reference of that frame)
             keeper.seed(calib, calib.rev)
         if boot_truth and self.machine.qok == wire.QOK_ALL:
-            keeper.seed(calib, None)
+            keeper.seed(calib, None, proved=range(wire.N))  # (the boot's reads are the truth: every leg)
         keeper.check()
         keeper.start()
 

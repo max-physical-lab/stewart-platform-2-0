@@ -361,7 +361,7 @@ def test_seed_only_after_a_camera_verified_relabel_and_agreeing_legs(monkeypatch
     last = np.array([0.1, 0.2, 0.3, 0.4, 0.5, 0.6])
     monkeypatch.setattr(c, "read_last_pose", lambda path, frame=None: SimpleNamespace(q=last, doubt=()))
     seeded: list = []
-    keeper = SimpleNamespace(path="/x", frame=lambda: None, seed=lambda calib, rev, legs=None: seeded.append(legs))
+    keeper = SimpleNamespace(path="/x", frame=lambda: None, seed=lambda calib, rev, angles=None, proved=(): seeded.append(angles))
     reads = last.copy()
     reads[2] = last[2] + TURN  # leg 2 relabelled by a whole turn (flipped), the others unchanged
     s, seen = _session(keeper=keeper, machine=SimpleNamespace(health=lambda: [], status=lambda: SimpleNamespace(q=reads)))
@@ -375,7 +375,7 @@ def test_no_seed_when_another_leg_disagrees_with_the_file(monkeypatch):
     last = np.array([0.1, 0.2, 0.3, 0.4, 0.5, 0.6])
     monkeypatch.setattr(c, "read_last_pose", lambda path, frame=None: SimpleNamespace(q=last, doubt=()))
     seeded: list = []
-    keeper = SimpleNamespace(path="/x", frame=lambda: None, seed=lambda calib, rev, legs=None: seeded.append(legs))
+    keeper = SimpleNamespace(path="/x", frame=lambda: None, seed=lambda calib, rev, angles=None, proved=(): seeded.append(angles))
     reads = last.copy()
     reads[2] = last[2] + TURN
     reads[4] = last[4] + TURN  # not verified, and not the same turn as the file: a doubt the keeper keeps

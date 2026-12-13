@@ -64,9 +64,25 @@ def test_a_jump_under_drive_holds_though_the_angles_agree_and_the_next_session_h
     again.housekeep()
     assert c.read_last_pose(p, again.frame()) == last  # and no periodic write wipes the mark
 
-    again.seed(again.machine.calib, None)  # the turn resolved
+    again.seed(again.machine.calib, None, proved=[0, 1, 3, 4, 5])  # a commit of the other legs proves nothing about this one (#935)
+    kept = c.read_last_pose(p, again.frame())
+    assert again.held is not None and again.machine.hold_enable == again.held and again.doubted == (2,) and kept is not None and kept.doubt == (2,)
+
+    again.seed(again.machine.calib, None, proved=[2])  # the turn resolved
     cleared = c.read_last_pose(p, again.frame())
     assert again.held is None and again.machine.hold_enable is None and cleared is not None and cleared.doubt == ()
+
+
+def test_a_commit_of_another_leg_keeps_a_leg_the_continuity_check_found_a_turn_off(tmp_path):
+    m = _machine()
+    k = Keeper(m, str(tmp_path / "last_pose.json"))
+    c.seed_last_pose(k.path, [0.0] * 6, k.frame(), 1, 0.0, qok=wire.QOK_ALL)
+    m.status = lambda: SimpleNamespace(state="stopped", q=[0.0, TURN, 0.0, 0.0, 0.0, 0.0])
+    k.check()
+    assert k.doubted == (1,)
+    k.seed(m.calib, None, proved=[0])
+    kept = c.read_last_pose(k.path, k.frame())
+    assert k.doubted == (1,) and m.hold_enable == k.held and kept is not None and kept.doubt == (1,)
 
 
 @pytest.mark.parametrize("first", ["check", "housekeep"])
