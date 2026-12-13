@@ -28,7 +28,7 @@ def _setup(monkeypatch, which):
         monkeypatch.setattr(
             realmodes,
             "plan",
-            lambda snap, msg: SimpleNamespace(request=SimpleNamespace(mode="balance", record=None, secs=1.0, at=None), stage="S1", tier="t", scale=0.25),
+            lambda snap, msg: SimpleNamespace(request=SimpleNamespace(mode="balance", record=None, secs=1.0, at=None), stage="S1", scale=0.25),
         )
         monkeypatch.setattr(realmodes, "finish", lambda *a, **k: None)  # (no evidence file in a test)
         live.spec = SimpleNamespace(kind="emu")

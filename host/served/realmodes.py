@@ -1,7 +1,7 @@
 """The real machine's mode request, checked before anything moves (`{type: mode, mode, secs, scale?, record?, base?}`).
 
 Pure: `plan` joins the request's own limits (secs, record name, base: balance only, host/served/realmodes.py `parse`) with the readiness
-gate (host/session/modegate.py `require`: the stage, tier and scale the mode runs at, or every missing item). It changes nothing. Starting
+gate (host/session/modegate.py `require`: the stage and scale the mode runs at, or every missing item). It changes nothing. Starting
 the mode (the way home, the drive, the trial's recording) is host/served/reallive.py's and host/served/realcmd.py's, which call `plan` first and
 refuse with its ValueError; that wiring waits for p1-7 on main (the hot files)."""
 
@@ -43,7 +43,6 @@ class Request:
 class Plan:
     request: Request
     stage: str | None  # None: a mode with no stage (idle, move, script)
-    tier: str | None
     scale: float | None
 
 
@@ -80,16 +79,16 @@ def parse(msg: dict) -> Request:
 
 
 def plan(snap: modegate.Snapshot, msg: dict) -> Plan:
-    """The start of `msg`'s mode on the machine `snap` describes: refused (ValueError) with every missing item, or the stage, tier and
+    """The start of `msg`'s mode on the machine `snap` describes: refused (ValueError) with every missing item, or the stage and
     scale it runs at. The request's own limits are checked against the ladder's allowance for that stage."""
     mode = msg.get("mode")
     if mode not in MODES:
         raise ValueError(f"mode {mode!r}: one of {tuple(MODES)}")
-    stage, tier, scale = modegate.require(snap, mode, {"scale": msg["scale"]} if "scale" in msg else {})
+    stage, scale = modegate.require(snap, mode, {"scale": msg["scale"]} if "scale" in msg else {})
     req = parse(msg)
     if scale is not None:  # (none named: the stage's allowance, not parse's)
         req = replace(req, scale=scale)
-    return Plan(req, stage, tier, scale)
+    return Plan(req, stage, scale)
 
 
 def finish(tr, meter, ended: str, sig: str, machine: str, store, overrun: float) -> Evidence | None:
@@ -265,7 +264,7 @@ def install_trial(live, page, p, rec, sig: str, epoch: int | None = None) -> Non
         h = s.host
         seen = live.stops.epoch  # (the thaw is kept only if no Stop came since: thaw_if_no_stop)
         # every fallible step before the thaw: a start that fails leaves the freeze as it was (round 7 P2, round 9 M3); the thaw is the last
-        tr = Trial(req.mode, p.stage, p.tier, p.scale, h.t, req.secs, req.record)
+        tr = Trial(req.mode, p.stage, p.scale, h.t, req.secs, req.record)
         plant = s.ready()[0]
         meter = Meter(tr, plant.home)
         if isinstance(h.mode, Balance):

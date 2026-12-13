@@ -9,8 +9,8 @@ from host.safety.ladder import Ladder
 from host.safety.trialmeter import TRIAL_MAX_S, Meter, Trial, judge, verdict
 
 
-def trial(stage="S1", mode="balance", secs=12.0, tier="bring-up", scale=0.25):
-    return Trial(mode=mode, stage=stage, tier=tier, scale=scale, t0=0.0, secs=secs)
+def trial(stage="S1", mode="balance", secs=12.0, scale=0.25):
+    return Trial(mode=mode, stage=stage, scale=scale, t0=0.0, secs=secs)
 
 
 def run(tr, pose=(0.0, 0.0, 0.0, 0.0, 0.0, 0.0), n=120):

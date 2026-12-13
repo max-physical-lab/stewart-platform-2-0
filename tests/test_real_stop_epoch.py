@@ -135,7 +135,7 @@ def test_a_stop_admitted_in_the_window_before_a_start_takes_its_snapshot_refuses
 
 
 def balance_fakes(monkeypatch, live):
-    p = SimpleNamespace(request=SimpleNamespace(mode="balance", record=None, secs=1.0, at=None), stage="s", tier="t", scale=0.25)
+    p = SimpleNamespace(request=SimpleNamespace(mode="balance", record=None, secs=1.0, at=None), stage="s", scale=0.25)
     monkeypatch.setattr(realmodes.modegate, "snapshot", lambda live_: SimpleNamespace(sig="sig"))
     monkeypatch.setattr(realmodes, "plan", lambda snap, msg: p)
     monkeypatch.setattr(realmodes, "TRIAL_MODES", ("balance",))
@@ -284,7 +284,7 @@ def test_a_stop_between_the_two_checks_refuses_start_trial_and_installs_no_trial
         reallive.RealLive.start_trial(
             cast(Any, stub),
             "page",
-            SimpleNamespace(request=SimpleNamespace(mode="balance", secs=1.0, record=None, at=None), stage="s", tier="t", scale=1.0),
+            SimpleNamespace(request=SimpleNamespace(mode="balance", secs=1.0, record=None, at=None), stage="s", scale=1.0),
             None,
             "sig",
             epoch,

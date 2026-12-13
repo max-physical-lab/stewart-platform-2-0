@@ -42,7 +42,6 @@ class Summary(TypedDict):
     """What a stage's checks read: a trial's summary (host/safety/trialmeter.py Meter.summary)."""
 
     ended: str
-    tier: str
     secs: float
     dev_mm: float
     roll_deg: float

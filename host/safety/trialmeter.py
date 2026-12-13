@@ -29,7 +29,6 @@ TRIAL_MAX_S = 120.0
 class Trial:
     mode: str
     stage: str
-    tier: str
     scale: float
     t0: float  # link s the trial started
     secs: float
@@ -118,7 +117,6 @@ class Meter:
         half = tracking.ball_score(self.off, self.trial.secs, S2_BALL_MM, start=self.trial.secs / 2)  # (the ladder judges the second half)
         return {
             "ended": ended,
-            "tier": self.trial.tier,
             "secs": self.trial.secs,
             "dev_mm": worst,
             "roll_deg": math.inf if self.bad else self.roll,

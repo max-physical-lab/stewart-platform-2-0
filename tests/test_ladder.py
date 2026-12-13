@@ -158,7 +158,6 @@ def test_s1_keeps_a_ten_second_trial_as_evidence_and_refuses_a_nine_point_five(t
     def summary(secs: float) -> ladder.Summary:
         return {
             "ended": "done",
-            "tier": "bring-up",
             "secs": secs,
             "dev_mm": 0.5,
             "roll_deg": 0.1,
@@ -174,12 +173,12 @@ def test_s1_keeps_a_ten_second_trial_as_evidence_and_refuses_a_nine_point_five(t
         kind="real", power="on", tilt_cap=2.4, planner=True, stage_max="S1", sig="abc", camera="none", ladder=Ladder(tmp_path / "l.json", "real")
     )
     assert realmodes.plan(snap, {"mode": "balance", "secs": 9.5}).request.secs == 9.5  # planned and run: the evidence is what counts
-    short = judge(Trial(mode="balance", stage="S1", tier="bring-up", scale=0.25, t0=0.0, secs=9.5), summary(9.5), machine="real", sig="abc")
+    short = judge(Trial(mode="balance", stage="S1", scale=0.25, t0=0.0, secs=9.5), summary(9.5), machine="real", sig="abc")
     assert short.ok is False and any(c["name"] == "secs" and not c["ok"] for c in short.checks)
     Ladder(tmp_path / "l.json", "real").add(short)
     assert not Ladder(tmp_path / "l.json", "real").passed("S1", "abc")
 
-    full = judge(Trial(mode="balance", stage="S1", tier="bring-up", scale=0.25, t0=0.0, secs=10.0), summary(10.0), machine="real", sig="abc")
+    full = judge(Trial(mode="balance", stage="S1", scale=0.25, t0=0.0, secs=10.0), summary(10.0), machine="real", sig="abc")
     assert full.ok is True
     Ladder(tmp_path / "l.json", "real").add(full)
     assert Ladder(tmp_path / "l.json", "real").passed("S1", "abc")

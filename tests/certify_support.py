@@ -115,7 +115,7 @@ def balance_live(monkeypatch, frames: list):
     s.ready = lambda: (SimpleNamespace(home=stream_home(), signature="sig", rig=TWIN_RIG), None)
     s.require_on = lambda *a, **k: None
     s.host.mode = None
-    p = SimpleNamespace(request=SimpleNamespace(mode="balance", record=None, secs=20.0, at=None), stage="s", tier="t", scale=1.0)
+    p = SimpleNamespace(request=SimpleNamespace(mode="balance", record=None, secs=20.0, at=None), stage="s", scale=1.0)
     monkeypatch.setattr(realmodes.modegate, "snapshot", lambda live: SimpleNamespace(sig="sig"))
     monkeypatch.setattr(realmodes, "plan", lambda snap, msg: p)
     monkeypatch.setattr(realmodes, "TRIAL_MODES", ("balance",))

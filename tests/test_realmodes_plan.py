@@ -1,5 +1,5 @@
 """host/served/realmodes.py plan and host/session/modegate.py require: a mode's start on a snapshot of the real machine is refused with every
-missing item, or runs at the stage, tier and scale the ladder allows. And the ladder's status for the hub. Pure: snapshots, tmp files."""
+missing item, or runs at the stage and scale the ladder allows. And the ladder's status for the hub. Pure: snapshots, tmp files."""
 
 import pytest
 from typing import Any
@@ -25,7 +25,7 @@ def passed_s1(store, scale=0.25):
 def test_a_ready_s1_balance_runs_at_the_first_rung_and_its_plan_says_so(tmp_path):
     snap = ready(camera="none", ladder=Ladder(tmp_path / "l.json", "real"), stage_max="S1")
     p = realmodes.plan(snap, {"mode": "balance", "secs": 10.0})
-    assert (p.stage, p.tier, p.scale) == ("S1", "bring-up", 0.25) and p.request.secs == 10.0
+    assert (p.stage, p.scale) == ("S1", 0.25) and p.request.secs == 10.0
 
 
 def test_a_mode_refused_names_every_missing_item_and_changes_nothing(tmp_path):
@@ -60,7 +60,7 @@ def test_s2_needs_no_earlier_pass_and_takes_any_scale(tmp_path):
 def test_a_mode_with_no_stage_runs_without_a_ladder(tmp_path):
     snap = ready(kind="real", ladder=Ladder(tmp_path / "l.json", "real"), power="off")
     p = realmodes.plan(snap, {"mode": "idle", "secs": 1.0})
-    assert (p.stage, p.tier, p.scale) == (None, None, None)
+    assert (p.stage, p.scale) == (None, None)
 
 
 def test_base_is_balance_s_only_and_only_home_is_offered():

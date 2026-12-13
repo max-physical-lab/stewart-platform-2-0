@@ -73,23 +73,33 @@ class Scale(TypedDict):
 
 
 class StageView(TypedDict):
-    """One mode's readiness: ok, its stage and tier and scale (None when it has none or is refused), the tilt cap, and what is missing."""
+    """One mode's readiness: ok, its stage and scale (None when it has none or is refused), the tilt cap, and what is missing."""
 
     ok: bool
     stage: str | None
-    tier: str | None
     scale: Scale | None
     tiltCapDeg: float | None
     missing: list[Missing]
 
 
+class ZeroFact(TypedDict):
+    """Where the encoders' zero came from: the calibration store's rev it was written at, the writer (host/cal/calstore.py `host_writes`: host:rezero,
+    host:trim, ...) and when (ISO time). The camera's re-zero and the IMU's turn check write through the same record."""
+
+    rev: int
+    actor: str
+    at: str
+
+
 class Readiness(TypedDict):
-    """The readiness document (hello.readiness): every mode's view, under the machine's kind and rig."""
+    """The readiness document (hello.readiness): every mode's view, under the machine's kind and rig, and the zero's provenance (None: no host
+    writer has written it: a seed or a bring-up file)."""
 
     rev: int
     kind: str | None
     rig: str
     modes: dict[str, StageView]
+    zero: ZeroFact | None
 
 
 class SensorLike(Protocol):
@@ -139,6 +149,7 @@ class Snapshot:
     tilt_cap: float | None = None  # deg, the Balance cone of this ball (the twin's), None: not known
     tilt_why: str | None = None  # why the cap cannot be read (modectx.tilt_cap's reason), when it cannot
     planner: bool = False  # the twin (plan and lag fit) is built
+    zero: ZeroFact | None = None  # where the encoders' zero came from (the readiness shows it: _zero_fact)
     sig: str = "none"  # the calibration signature the ladder's evidence must match (host/safety/ladder.py signature)
     ladder: Ladder | None = None
     delivery: str | None = None  # why no motion can be planned on the delivery measurement (the planner's own refusal, delivery_fault), or None
@@ -200,9 +211,8 @@ def missing(snap: Snapshot, mode: str) -> list[Missing]:
 
 def _stage_view(snap: Snapshot, mode: str, miss: list[Missing]) -> StageView:
     stage = stage_of(mode, snap.camera != "none")
-    view: StageView = {"ok": not miss, "stage": stage, "tier": None, "scale": None, "tiltCapDeg": None, "missing": miss}
+    view: StageView = {"ok": not miss, "stage": stage, "scale": None, "tiltCapDeg": None, "missing": miss}
     if stage is not None and not miss:
-        view["tier"] = "calibrated" if snap.steps.get("zero") == "done" else "bring-up"
         view["scale"] = {
             "done": snap.ladder.done(stage, snap.sig) if snap.ladder else 0.0,
             "allowed": snap.ladder.allowed(stage, snap.sig) if snap.ladder else FIRST_SCALE,
@@ -267,8 +277,17 @@ def _session_snapshot(snap: Snapshot, s: SessionLike, kind: str) -> Snapshot:
         planner=twin is not None,
         tilt_cap=cap,
         tilt_why=why,
+        zero=_zero_fact(doc),
         sig=signature(doc.get("legmap"), doc.get("sign"), doc.get("turns"), doc.get("zero"), doc.get("current_ma")),
     )
+
+
+def _zero_fact(doc: dict) -> ZeroFact | None:
+    """The zero's provenance from the store's `host_writes` (host/cal/calstore.py), or None when no host writer has written it."""
+    w = (doc.get("host_writes") or {}).get("zero")
+    if not isinstance(w, dict) or not isinstance(w.get("rev"), int):
+        return None
+    return {"rev": w["rev"], "actor": str(w.get("actor")), "at": str(w.get("at"))}
 
 
 _delivery_memo: tuple[object, str | None] | None = None  # (the path and the judged files' identities, the refusal)
@@ -373,7 +392,6 @@ def _mode_view(snap: Snapshot, mode: str) -> StageView:
         return {
             "ok": False,
             "stage": stage_of(mode, snap.camera != "none"),
-            "tier": None,
             "scale": None,
             "tiltCapDeg": None,
             "missing": [_missing("unreadable", f"{type(e).__name__}: {e}")],
@@ -381,26 +399,27 @@ def _mode_view(snap: Snapshot, mode: str) -> StageView:
 
 
 def report(live: LiveLike, revs: Revisions) -> Readiness:
-    """The readiness document of `live`'s machine: every mode's ok, stage, tier, scale, tilt cap and missing list. Its rev is `revs`'s:
-    it moves only when the content does."""
+    """The readiness document of `live`'s machine: every mode's ok, stage, scale, tilt cap and missing list, and the zero's provenance. Its rev is
+    `revs`'s: it moves only when the content does."""
     snap = snapshot(live)
     modes = {m: _mode_view(snap, m) for m in MODES}
-    return {"rev": revs.stamp({"kind": snap.kind, "rig": snap.rig, "modes": modes}), "kind": snap.kind, "rig": snap.rig, "modes": modes}
+    content = {"kind": snap.kind, "rig": snap.rig, "modes": modes, "zero": snap.zero}
+    return {"rev": revs.stamp(content), **content}
 
 
-def require(snap: Snapshot, mode: str, msg: Mapping[str, object]) -> tuple[str | None, str | None, float | None]:
-    """(stage, tier, scale) a start of `mode` runs at on this machine. ValueError naming EVERY missing item, one line each (nothing
-    changed); a mode with no stage (idle, move, script) runs at (None, None, None). `msg.scale` (default: the allowance) is checked
+def require(snap: Snapshot, mode: str, msg: Mapping[str, object]) -> tuple[str | None, float | None]:
+    """(stage, scale) a start of `mode` runs at on this machine. ValueError naming EVERY missing item, one line each (nothing
+    changed); a mode with no stage (idle, move, script) runs at (None, None). `msg.scale` (default: the allowance) is checked
     against the ladder's allowance (ValueError: the allowance, so the page can say it)."""
     view = _stage_view(snap, mode, missing(snap, mode))
     if not view["ok"]:
         raise ValueError(f"mode {mode}: not ready:\n" + "\n".join(f"  {x['code']}: {x['why']}" for x in view["missing"]))
     if view["stage"] is None:
-        return None, None, None
+        return None, None
     granted = view["scale"]
     assert granted is not None  # a stage that is not refused has its scale (_stage_view)
     scale = scale_ok(msg.get("scale", granted["allowed"]), granted["allowed"], f"mode {mode}", f" for {view['stage']} now")
-    return view["stage"], view["tier"], scale
+    return view["stage"], scale
 
 
 def refusal(doc: Readiness, mode: str) -> str | None:

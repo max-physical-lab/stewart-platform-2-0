@@ -1272,11 +1272,35 @@
         "rev",
         "kind",
         "rig",
-        "modes"
+        "modes",
+        "zero"
       ],
       "properties": {
         "type": {
           "const": "readiness"
+        },
+        "zero": {
+          "description": "where the encoders' zero came from (host/session/modegate.py _zero_fact): the calibration store's rev it was written at, the writer (host_writes: host:rezero, host:trim, ...) and when; null: no host writer has written it",
+          "type": [
+            "object",
+            "null"
+          ],
+          "required": [
+            "rev",
+            "actor",
+            "at"
+          ],
+          "properties": {
+            "rev": {
+              "type": "integer"
+            },
+            "actor": {
+              "type": "string"
+            },
+            "at": {
+              "type": "string"
+            }
+          }
         },
         "rev": {
           "type": "integer"
@@ -1301,7 +1325,6 @@
             "required": [
               "ok",
               "stage",
-              "tier",
               "scale",
               "tiltCapDeg",
               "missing"

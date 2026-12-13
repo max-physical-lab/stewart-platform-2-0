@@ -74,7 +74,7 @@ def test_p1_rules():
     assert [x["code"] for x in real["modes"]["balance"]["missing"]] == ["power", "tilt_cap", "planner", "stage_max"]
     assert ok(_rep(_live("emu", "crank-level"))) == {"idle"}
     assert _rep(_live("emu", "crank-level"))["modes"]["move"]["missing"][0]["code"] == "rig"
-    assert set(real["modes"]["balance"]) == {"ok", "stage", "tier", "scale", "tiltCapDeg", "missing"}
+    assert set(real["modes"]["balance"]) == {"ok", "stage", "scale", "tiltCapDeg", "missing"}
     assert modegate.refusal(real, "idle") is None and "stage_max" in (modegate.refusal(real, "balance") or "")
 
 
@@ -127,12 +127,12 @@ def test_a_stalled_camera_refuses_the_camera_modes_and_a_dead_one_says_so():
     assert [x["why"] for x in modegate.missing(_ready(camera="dead", stage_max="S2"), "balance") if x["code"] == "camera"] == ["camera is dead"]
 
 
-def test_the_view_gives_stage_tier_and_scale_only_when_ok(tmp_path):
+def test_the_view_gives_stage_and_scale_only_when_ok(tmp_path):
     lad = Ladder(tmp_path / "l.json", "real")
     view = modegate._stage_view(_ready(ladder=lad), "balance", modegate.missing(_ready(ladder=lad), "balance"))
-    assert view["ok"] and view["stage"] == "S1" and view["tier"] == "bring-up" and view["scale"] == {"done": 0.0, "allowed": 0.25}
+    assert view["ok"] and view["stage"] == "S1" and "tier" not in view and view["scale"] == {"done": 0.0, "allowed": 0.25}
     bad = modegate._stage_view(_ready(power="off"), "balance", modegate.missing(_ready(power="off"), "balance"))
-    assert not bad["ok"] and bad["scale"] is None and bad["tier"] is None and bad["stage"] == "S1"
+    assert not bad["ok"] and bad["scale"] is None and bad["stage"] == "S1"
 
 
 def test_the_snapshot_of_a_session_that_is_not_up_refuses_everything():
@@ -170,3 +170,11 @@ def test_the_delivery_judge_is_asked_again_only_when_a_file_changed(monkeypatch,
     assert [JUDGE(), JUDGE()] == ["no delivery.json"] * 2 and len(asked) == 1
     path.write_text("{}")
     assert [JUDGE(), JUDGE()] == [None] * 2 and len(asked) == 2
+
+
+def test_the_readiness_says_where_the_zero_came_from_and_moves_its_rev_with_it():
+    """No `tier` label: the facts instead (#899): the store rev the zero was written at, its writer and when (host_writes), None when no host wrote it."""
+    assert modegate._zero_fact({}) is None and modegate._zero_fact({"host_writes": {"turns": {"rev": 3}}}) is None
+    fact = modegate._zero_fact({"host_writes": {"zero": {"rev": 7, "actor": "host:rezero", "at": "2026-12-13T10:00:00"}}})
+    assert fact == {"rev": 7, "actor": "host:rezero", "at": "2026-12-13T10:00:00"}
+    assert modegate.Snapshot().zero is None and "tier" not in modegate.Snapshot.__dataclass_fields__

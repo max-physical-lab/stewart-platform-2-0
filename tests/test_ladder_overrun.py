@@ -13,7 +13,7 @@ REAL_RUNS = (
 
 def _summary(overrun: float) -> ladder.Summary:
     return {
-        "ended": "done", "tier": "bring-up", "secs": 30.0, "dev_mm": 0.5, "roll_deg": 0.1, "pitch_deg": 0.1,
+        "ended": "done", "secs": 30.0, "dev_mm": 0.5, "roll_deg": 0.1, "pitch_deg": 0.1,
         "overrun": overrun, "lost": False, "seen_frac": 1.0, "lost_resets": 0, "held_s": 5.0,
     }  # fmt: skip
 
