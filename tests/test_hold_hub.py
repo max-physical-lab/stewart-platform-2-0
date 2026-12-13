@@ -77,17 +77,17 @@ def test_the_keeper_holds_while_its_command_runs_and_lets_go_after(tmp_path, mon
                 "host.client.keeper",
                 "--hub",
                 str(c.server.make_url("")),
-                "--why",
-                "a batch",
+                "--id",
+                "h9",
                 "--who",
                 "me",
                 "--",
                 sys.executable,
                 "-c",
-                f"import os, time; assert os.environ['{holding.ENV}']; time.sleep(8)",
+                f"import os, time; assert os.environ['{holding.ENV}'] == 'h9'; time.sleep(8)",
             )
             await until(lambda: (tmp_path / holding.FILE).exists(), 90)
-            assert (await (await c.get("/api/deploy")).json())["hold"]["why"] == "a batch"
+            assert (await (await c.get("/api/deploy")).json())["hold"]["why"].startswith(sys.executable)  # no --why: the command says it
             assert await asyncio.wait_for(holder.wait(), 90) == 0
             assert not (tmp_path / holding.FILE).exists()
 

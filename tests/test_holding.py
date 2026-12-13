@@ -2,7 +2,8 @@
 
 import pytest
 
-from host.session import holding
+from host.session import holding, leasing
+from host.tools import deploygate
 
 
 @pytest.fixture
@@ -17,7 +18,7 @@ def holder(path, now=None):
 
 def test_one_holder_and_the_refusal_says_how_to_get_it(path):
     holding.take(path, "a", "session-a", "current sweep", now=100.0)
-    with pytest.raises(holding.Held, match=r"held by session-a \(current sweep\).*jobdesk real hold"):
+    with pytest.raises(holding.Held, match=r"held by session-a \(current sweep\).*jobdesk real --"):
         holding.take(path, "b", "session-b", "balance", now=101.0)
     assert holding.take(path, "a", "session-a", "current sweep", now=105.0).since == 100.0  # its own again: renewed
     assert holder(path, now=106.0) == "a"  # (read from the file: what a restarted hub and the flash tools see)
@@ -67,3 +68,14 @@ def test_check_lets_the_holder_and_nobody_else(monkeypatch, tmp_path, capsys):
     monkeypatch.setenv(holding.ENV, "a")
     assert holding.main(["check"]) == 0
     assert holding.main(["show"]) == 0 and '"id"' not in capsys.readouterr().out
+
+
+def test_a_live_hold_is_the_claim_that_refuses_a_real_restart(tmp_path, monkeypatch):
+    monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path))
+    holding.take(holding.record_path(), "h1", "ana", "current sweep")
+    claim = leasing.claim_info(None)  # no machine open, nothing driven yet: the hold alone says it
+    assert claim and claim["who"] == "ana" and 0 == claim["idle_s"] < claim["ttl_s"] <= holding.TTL_S
+    ok, code, _ = deploygate.verdict({"energized": False, "claim": claim}, "real", None, None)
+    assert (ok, code) == (False, "claimed")
+    holding.release(holding.record_path())
+    assert leasing.claim_info(None) is None

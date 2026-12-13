@@ -1,4 +1,4 @@
-"""Have the bench for a while: `python -m host.client.keeper --why W [--hub real] [-- CMD ...]`, what `jobdesk real` runs.
+"""Have the bench for a while: `python -m host.client.keeper [--why W] [--id NAME] [--hub real] [-- CMD ...]`, what `jobdesk real` runs.
 
 It takes the hold on the hub (host/session/holding.py), renews it, and lets it go when it ends, which releases the drives. With a command it runs
 it with SP2_HOLD set, so everything the command starts is the holder; the hold lives as long as the command. Without one it prints the id to
@@ -81,21 +81,24 @@ class Keeper:
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="python -m host.client.keeper", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--why", required=True, help="what the bench is for (shown to whoever is refused)")
+    # (not required: `jobdesk real --why` is jobdesk's own label and does not reach the task's command)
+    ap.add_argument("--why", help="what the bench is for (shown to whoever is refused; default: the command)")
+    ap.add_argument("--id", help="the hold's id, chosen by the caller: an interactive window sent with --no-wait knows it without reading the task's output")
     ap.add_argument("--who", default=os.environ.get("SP2_WHO") or getpass.getuser())
     ap.add_argument("--hub", default="real", help="a hub's name in deploy/ops.json, or its URL")
     ap.add_argument("--for", dest="minutes", type=float, default=45.0, help="minutes an interactive hold lasts")
     ap.add_argument("--wait", type=float, default=10.0, help="minutes to wait for a bench somebody else has")
     ap.add_argument("command", nargs="*", help="run it as the holder (after --)")
     args = ap.parse_args(argv)
-    hold_id = os.environ.get(holding.ENV) or uuid.uuid4().hex[:12]
+    hold_id = args.id or os.environ.get(holding.ENV) or uuid.uuid4().hex[:12]
     os.environ[holding.ENV] = hold_id  # (the client's URL names it, and so do the command's)
 
     def stop(signum, _frame):
         raise SystemExit(128 + signum)
 
     signal.signal(signal.SIGTERM, stop)
-    keeper = Keeper(args.hub if "://" in args.hub else paths.url(args.hub), args.why, args.who)
+    why = args.why or " ".join(args.command)[:120] or "an interactive window"
+    keeper = Keeper(args.hub if "://" in args.hub else paths.url(args.hub), why, args.who)
     keeper.take(args.wait * 60)
     child = None
     try:

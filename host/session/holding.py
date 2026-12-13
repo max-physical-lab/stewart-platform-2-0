@@ -62,7 +62,7 @@ def refusal(hold: Hold, now: float) -> str:
     left = max(0.0, min(hold.expires, hold.used + hold.idle_s) - now)
     return (
         f"the bench is held by {hold.who} ({hold.why}), for at least {left:.0f} s more: queue for it with "
-        "`jobdesk real hold --why ...` (or `jobdesk real sh <script>`)"
+        "`jobdesk real -- sh <script>`, or `jobdesk real --no-wait --id NAME` for a window of your own (then SP2_HOLD=NAME)"
     )
 
 

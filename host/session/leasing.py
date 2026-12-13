@@ -42,7 +42,15 @@ CLAIM_HOLD_S = 120.0  # s after the last taken command during which the deploy g
 def claim_info(live) -> dict | None:
     """/api/deploy `claim`: who last drove the machine and how long ago {who, idle_s, ttl_s} (hwc's gate refuses a restart while idle_s < ttl_s,
     drives on or off); None before any command was taken. The lease is let go when its page leaves, but its `last` stays, so a bench flow that
-    opens one connection per step still shows between its steps."""
+    opens one connection per step still shows between its steps. A live hold on the bench is the claim whatever was last driven: the holder's window
+    has gaps far longer than CLAIM_HOLD_S, and it survives a hub restart (an unreadable record counts as no hold, as the gate counts the unknown)."""
+    now = time.time()
+    try:
+        hold = holding.read(holding.record_path(), now)
+    except (OSError, ValueError, TypeError):
+        hold = None
+    if hold:
+        return {"who": hold.who, "idle_s": 0.0, "ttl_s": round(min(hold.expires, hold.used + hold.idle_s) - now, 1)}
     lease = None if live is None else live.lease  # (the hub has no session until its machine opens)
     if lease is None or not lease.last:
         return None
