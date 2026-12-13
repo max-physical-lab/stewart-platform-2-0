@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import socket
 import stat
 import subprocess
@@ -200,6 +201,44 @@ def test_a_daemon_that_goes_down_and_comes_back_logs_each_edge_once_and_releases
             srv.server_close()
         job.kill()
         job.wait()
+
+
+def test_a_read_with_no_answer_logs_where_its_second_went_and_the_return_counts_the_reads_that_missed(tmp_path):
+    """#807: a failed read left only "unreachable", so nothing said whether its second went on the way to the hub or waiting on it; and the time
+    from that line to "answering again" held the watcher's own demotion pass, read as the hub's silence. Here the hub takes the first two reads
+    and answers neither within curl's second: connected, no first byte."""
+    _fake_taskpolicy(tmp_path)
+    reads: list[int] = []
+
+    class Held(BaseHTTPRequestHandler):
+        def do_GET(self):
+            reads.append(1)
+            if len(reads) <= 2:
+                time.sleep(2.0)  # past curl's 1 s, then the connection closes with nothing sent
+                return
+            body = json.dumps(OFF).encode()
+            self.send_response(200)
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+        def log_message(self, *a):
+            pass
+
+    srv = ThreadingHTTPServer(("127.0.0.1", 0), Held)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    try:
+        w = subprocess.run(["sh", str(WATCH)], env=_env(tmp_path, f"http://127.0.0.1:{srv.server_address[1]}/api/status", 3), timeout=60)
+        assert w.returncode == 0
+    finally:
+        srv.shutdown()
+        srv.server_close()
+    log = _log(tmp_path)
+    clocks = re.search(r"curl exit 28: connect ([\d.]+)s, first byte ([\d.]+)s, total ([\d.]+)s", log)
+    assert clocks, log
+    connect, first_byte, total = (float(v) for v in clocks.groups())
+    assert 0 < connect < 0.9 and first_byte == 0 and total >= 0.9, log
+    assert "daemon answering again (reads without an answer: 2)" in log, log
 
 
 def test_off_legs_leave_the_jobs_alone(tmp_path):

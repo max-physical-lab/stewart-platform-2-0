@@ -7,6 +7,9 @@
 # legs are energized, or a run is under way, or the daemon does not answer within 1 s (unsafe: it may be stalling), every lane job tree (the processes whose command line holds /tmp/sp2-run-, and their descendants) runs under background QoS
 # (`taskpolicy -b -p`, efficiency cores, throttled I/O), every tick, so a job started meanwhile is caught. Back to normal (`taskpolicy -B -p`)
 # once neither holds. An unreachable daemon is unsafe, and logged once per edge (down, back). Nothing is stopped or held; only QoS changes (except the one-time SIGCONT of --continue-stopped).
+# The down line carries curl's exit and clocks of the read that got no answer (no connect: the path to the address; connected, no first byte:
+# the hub); the back line, how many reads missed. The time between the two lines is not the hub's silence: the demotion pass runs between
+# reads and takes seconds on a loaded Mac (#807).
 #
 #   --restore            once, and exit: every lane job tree back to normal QoS (taskpolicy -B -p), and the demotion marker removed.
 #                        deploy/install.sh --uninstall runs it after the watchdog has stopped, so no job is left throttled with nothing watching.
@@ -87,14 +90,25 @@ if [ "${1:-}" = --continue-stopped ]; then
 fi
 low=0
 [ -e "$dir/lanewatch.demoted" ] && low=1  # a previous instance left jobs demoted: the first safe tick releases them
-down=0
+missed=0 # reads with no answer since the down edge; 0 while the daemon answers
+nl='
+'
 n=0
 log "status: real hub at $url"
 while :; do
-  s=$(curl -s -m 1 "$url" 2>/dev/null)
+  # curl's clocks of this read, on a line after the body; written when there is no answer too
+  s=$(curl -s -m 1 -w '\nconnect %{time_connect}s, first byte %{time_starttransfer}s, total %{time_total}s' "$url" 2>/dev/null)
+  rc=$?
+  clocks=${s##*"$nl"}
+  s=${s%"$nl"*}
   # the unreachable edge, logged once each way (down: no answer; up: answering again)
-  if [ -z "$s" ] && [ "$down" = 0 ]; then log "daemon unreachable at $url: unsafe, lane jobs demoted (logged once per edge)"; down=1; fi
-  if [ -n "$s" ] && [ "$down" = 1 ]; then log "daemon answering again"; down=0; fi
+  if [ -z "$s" ]; then
+    [ "$missed" = 0 ] && log "daemon unreachable at $url: unsafe, lane jobs demoted (logged once per edge; curl exit $rc: $clocks)"
+    missed=$((missed + 1))
+  elif [ "$missed" -gt 0 ]; then
+    log "daemon answering again (reads without an answer: $missed)"
+    missed=0
+  fi
   if unsafe "$s"; then
     count=0
     for p in $(tree); do "$tp" -b -p "$p" 2>/dev/null && count=$((count + 1)); done  # every tick: a job started meanwhile is caught
