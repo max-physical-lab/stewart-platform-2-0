@@ -126,10 +126,6 @@ EXEMPT = {
     ("host/cal/calib.py", "store_write"): "the store write helper: its host/ callers are calwrites' trim write and calcurrent's two, each in a guarded writer",
     ("host/cal/calfile.py", "_write"): "the bringup file's store write (a bring-up tool, not the served machine)",
     (
-        "host/cal/geomstore.py",
-        "write",
-    ): "the geometry fit's sections, written by the fit job's child process (geomfit): a Stop kills the job; no zero or current is written",
-    (
         "host/tools/calcli.py",
         "cmd_restore",
     ): "the operator CLI, run by hand against a file: no served machine runs in this process, so no Stop admission exists",
@@ -297,10 +293,6 @@ PENDING = {  # key: (reason, ((path, unit, token), ...)). The test below confirm
             ("tests/test_calstore.py", "test_guarded_conflict_names_the_writer", "calib.write_host("),
             ("tests/test_calgeom.py", "test_a_writer_with_no_rig_drops_the_stamp", "calib.write_host("),
         ),
-    ),
-    ("host/cal/geomstore.py", "write"): (
-        "written by the geometry fit's child process (caljobs FIT_MODULE), which a Stop kills",
-        (("host/cal/geomfit.py", "main", 'f"geometric identification'), ("host/calrun/caljobs.py", "FIT_MODULE", "host.cal.geomfit")),
     ),
 }
 

@@ -32,7 +32,7 @@ def test_the_recs_are_names_not_paths():
         caljobs.fit("lens", " , ")
 
 
-@pytest.mark.parametrize("argv", [caljobs.fit_argv("geom", ["/d/a"]), caljobs.step_argv("validate", "/d/b")], ids=["fit", "step"])
+@pytest.mark.parametrize("argv", [caljobs.fit_argv("selfcal", ["/d/a"]), caljobs.step_argv("validate", "/d/b")], ids=["fit", "step"])
 def test_lane_sh_takes_the_command_head(argv):
     """The hub starts these: a head lane.sh refuses fails every fit (5ef61fa70 tightened the order, the hub's two heads kept the old one)."""
     env = os.environ | {"SP2_PLAT_OS": "linux", "SP2_JOBDESK": "/nonexistent", "SP2_NO_STAGES": "1", "SP2_LANE_MAIN": "1", "SP2_LANE_HELD": ""}

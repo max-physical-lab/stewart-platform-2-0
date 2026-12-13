@@ -242,10 +242,11 @@ def _rev() -> int | None:
 
 # ---- the fit (calrun.fit): the scripts' own numbers, under lane.sh; the hub only starts them and reads their progress ----
 ROOT = Path(__file__).resolve().parents[2]
-FIT_STEPS = ("lens", "selfcal", "baseline", "geom")  # boardcal's lens and selfcal, skipwatch's baseline, the geometric identification
-FIT_MODULE = {"lens": "host.calrun.boardcal", "selfcal": "host.calrun.boardcal", "baseline": "host.calrun.skipwatch", "geom": "host.cal.geomfit"}
+# boardcal's lens and selfcal, skipwatch's baseline (the geometric identification is retired: geometry frozen at rev 2009)
+FIT_STEPS = ("lens", "selfcal", "baseline")
+FIT_MODULE = {"lens": "host.calrun.boardcal", "selfcal": "host.calrun.boardcal", "baseline": "host.calrun.skipwatch"}
 FIT_GB = 4.0  # GB the fit lane is given (lane.sh -m; a measured value should replace this one)
-PROGRESS_FITS = ("selfcal", "baseline", "geom")  # the fits that print PROGRESS (lens is one solve: its progress is indeterminate)
+PROGRESS_FITS = ("selfcal", "baseline")  # the fits that print PROGRESS (lens is one solve: its progress is indeterminate)
 JOBS = Jobs()
 
 
@@ -262,8 +263,7 @@ def fit(step: str, recs: str) -> dict:
     if not names or not all(paths.RECORD_NAME.match(r) for r in names):
         raise ValueError("calrun.fit: recs: one or more recording names, comma-separated")
     _no_lens_under_way("calrun.fit")
-    base = paths.board_dir() / "geom" if step == "geom" else paths.board_dir()  # (geom: host/analysis/geomrec.py's records)
-    dirs = [str(base / r) for r in names]
+    dirs = [str(paths.board_dir() / r) for r in names]
     job = JOBS.start(fit_argv(step, dirs), paths.logs_dir(), cwd=ROOT, determinate=step in PROGRESS_FITS)
     job.rev_before = _rev()
     return job.view()

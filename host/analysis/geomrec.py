@@ -7,7 +7,7 @@ inside it); at least REVERSED_MIN of them with a leg's load on its other side th
 only by stills on both of its sides). Taken in random order (a tour would correlate the poses with the path between them: the 12-01
 repeatability test). A pose the hub does not certify is skipped. Each pose is approached from below: first the pose where every crank is
 APPROACH_DEG lower (`approach`), then the pose: the same way into every still (where the backlash then rests is the load's: kin/lash.py). Every HOME_EVERY-th still is home
-(drift and repeatability). Stills are tagged train or test (held out by the fit, host/cal/geomfit.py) to N_TEST of N_TRAIN + N_TEST.
+(drift and repeatability). Stills are tagged train or test (held out by the retired fit) to N_TEST of N_TRAIN + N_TEST.
 
 A scan (`scan_line`, step `scan`): for each leg asked, SCAN_STEPS stills on a straight line through home along which that leg's load
 runs from -SCAN_LOAD to +SCAN_LOAD, its backlash crossed. Random stills reverse a leg's load in a few of them only, where a backlash is
@@ -19,7 +19,6 @@ then one line per still as it is taken, so the fit can run on what is in while t
 
     uv run python -m host.analysis.geomrec record [NAME] [--hub real] [--train 40] [--test 16] [--seed 1] [--rho R] [--plan]
     uv run python -m host.analysis.geomrec scan [NAME] --legs 0,1,2 [--steps 13] [--seed 1] [--plan]
-    uv run python -m host.cal.geomfit geom <board dir>/geom/NAME       (or calrun.fit geom geom/NAME through the hub)
 
 Ends at home, then pose 0, then released; stopped early (a fault, a refusal that is not the space's), the legs are left as they are."""
 
@@ -46,7 +45,7 @@ from host.calrun.calreads import store
 MIN_SEEN = 0.8  # of the board's printed corners (70 of the paper board's 88, 110 of the plate's 137) in the image (20 px in from its edge) at the pose
 APPROACH_DEG = 2.0  # deg every crank is below the pose before it
 CLEAR_LOAD = 4.0  # load units (kin/lash.py): a pose with a leg's load nearer its side's change than this is not taken (2 BAND)
-REVERSED_MIN = 6  # poses per leg with its load on the other side than at home (about 4 of them train: host/cal/geomfit.py LASH_SEEN_MIN)
+REVERSED_MIN = 6  # poses per leg with its load on the other side than at home (about 4 of them train: the retired fit's LASH_SEEN_MIN)
 HOME_EVERY = 8
 NO_STILL_MAX = 3  # stills in a row that the camera does not give: the record stops (the board out of view, camd down)
 SPEED, SETTLE, FRAMES = 0.5, 1.5, 24  # the moves' share of the fastest; s held before a still; frames a still is made of (~1.6 s)
@@ -68,7 +67,7 @@ def design(
     rho: float | None = None,
 ) -> np.ndarray:
     """(n, 6) poses in BOX (rho: a region's record, each pose at a uniform share of rho of the box's half widths from home, so that every
-    region host/cal/geomfit.py judges within rho has its stills) that every leg reaches, the camera sees at least min_corners printed corners of (None: MIN_SEEN of the board's, `in_view`), and no leg's load is within CLEAR_LOAD
+    region the retired fit judged within rho has its stills) that every leg reaches, the camera sees at least min_corners printed corners of (None: MIN_SEEN of the board's, `in_view`), and no leg's load is within CLEAR_LOAD
     of its side's change; among them `reversed_min` per leg with that leg's load on its other side than at home (as they come: one of
     those is kept first while a leg lacks them, the rest fill the others' places). In the order drawn."""
     from kin.lash import crank_ik, load  # lazy: defers numba

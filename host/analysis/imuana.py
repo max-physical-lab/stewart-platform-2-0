@@ -79,7 +79,7 @@ def tape_motion(ik, path: Path) -> D.Motion:
 def board_of(hdr: dict, rig: dict, holds: list[dict]):
     """(VisionBoard, its values) for the record's stills: the store's, or, when the header names another board (`target`: the one camd
     tracked, #501: the store may not say), that board on the store's camera with its place seeded from the home stills (CAD's FK of the
-    encoders), as host/cal/geomfit.py seed_new_board does. A store with no board model: (None, None)."""
+    encoders), as the retired fit's seed_new_board did. A store with no board model: (None, None)."""
     from host.cal import geomstore as GS  # lazy: numba
     from host.cal.boardstore import same_board  # lazy: cv2
     from kin.crank import CrankIK  # lazy: numba

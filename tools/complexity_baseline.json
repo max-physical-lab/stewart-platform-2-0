@@ -35,10 +35,6 @@
   "cc": 21,
   "stmts": 0
  },
- "host/cal/geomfit.py::fit": {
-  "cc": 22,
-  "stmts": 0
- },
  "host/cal/geomsolve.py::solve": {
   "cc": 29,
   "stmts": 82

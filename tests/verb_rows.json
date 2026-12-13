@@ -863,8 +863,7 @@
       "step": [
         "lens",
         "selfcal",
-        "baseline",
-        "geom"
+        "baseline"
       ]
     }
   },

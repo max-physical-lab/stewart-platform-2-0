@@ -13,7 +13,7 @@ ROOT = Path(__file__).resolve().parent.parent
 SELECTED_BY = ("*.py", "pyproject.toml")  # any Python change can add or fix a function-level import; the packages come from pyproject.toml
 PACKAGES = tuple(tomllib.loads((ROOT / "pyproject.toml").read_text())["tool"]["importlinter"]["root_packages"])
 BUDGET = {  # package directory -> unannotated function-level first-party imports (measured; lower it when one is fixed)
-    "host/cal": 2,
+    "host/cal": 0,
     "host/safety": 1,
     "host/served": 0,
     "host/session": 30,

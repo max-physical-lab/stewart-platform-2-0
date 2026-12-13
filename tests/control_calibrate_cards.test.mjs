@@ -357,9 +357,9 @@ test('the fit step list refills when its steps change with the same length: opti
     const all = () => [card.root, ...card.root.querySelectorAll("*")];
     const sel = () => all().find((n) => n.getAttribute?.('aria-label') === 'fit step');
     const fit = () => all().find((n) => n.getAttribute?.('data-verb') === 'calrun.fit');
-    setRows(withSteps(['lens', 'geom']));
+    setRows(withSteps(['lens', 'baseline']));
     card.update(null);
-    assert.deepEqual(sel().children.map((o) => o.value), ['lens', 'geom']);
+    assert.deepEqual(sel().children.map((o) => o.value), ['lens', 'baseline']);
     assert.equal(fit().getAttribute('data-widget'), 'cal-fit-lens');
     setRows(withSteps(['selfcal', 'baseline']));
     card.update(null);

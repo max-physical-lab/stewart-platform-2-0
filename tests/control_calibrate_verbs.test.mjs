@@ -33,15 +33,15 @@ test('the job card builds the fit from the row: its steps are the row’s enum (
   const fit = rowOf('calrun', 'fit');
   const stepSelect = [card.root, ...card.root.querySelectorAll("*")].find((n) => n.tagName === 'SELECT');
   assert.deepEqual(stepSelect.children.map((o) => o.getAttribute('value')), fit.choices.step);
-  assert.ok(fit.choices.step.includes('geom'));
-  stepSelect.value = 'geom';
+  assert.ok(fit.choices.step.includes('baseline'));
+  stepSelect.value = 'baseline';
   stepSelect.dispatchEvent(new Event('change'));
-  assert.ok(byWidget(card.root, 'cal-fit-geom'), 'the geom step tags its Fit button');
+  assert.ok(byWidget(card.root, 'cal-fit-baseline'), 'the baseline step tags its Fit button');
   const recs = [card.root, ...card.root.querySelectorAll("*")].find((n) => n.getAttribute('aria-label') === 'recordings');
   recs.value = 'a,b';
   byVerb(card.root, 'calrun.fit')[0].dispatchEvent(new Event('click'));
-  assert.deepEqual(noAsk(sent[0]), want('calrun', 'fit', { step: 'geom', recs: 'a,b' }));
-  assert.deepEqual(noAsk(sent[0]), { type: 'calrun', action: 'fit', step: 'geom', recs: 'a,b' });
+  assert.deepEqual(noAsk(sent[0]), want('calrun', 'fit', { step: 'baseline', recs: 'a,b' }));
+  assert.deepEqual(noAsk(sent[0]), { type: 'calrun', action: 'fit', step: 'baseline', recs: 'a,b' });
 });
 
 test('the lens record sends the row’s default seconds (120; bounds 1..600 published) and the name it is given', () => {

@@ -93,7 +93,7 @@ class Model:
         # A new board on the plate, the store's model the old one's (12-05: the calibration plate, the store's the paper board's): the
         # store's camera and lens, the mounted board where its holes put it, CAD's rods (boardstore.mounted), on each of the plate's
         # flats; a still is judged on the flat whose pixels fit best (12-05 rest still: 0.61 px at +120°, no leg reaches at 0°, −120°).
-        # Its error is the camera model's, this board not fitted yet: a check, not a calibration (host/cal/geomfit.py is).
+        # Its error is the camera model's, this board not fitted yet: a check, not a calibration (the retired geometric fit is).
         flats = [of(BS.mounted(m, y)) for y in BS.FLATS]
         flats[0].flats = flats
         return flats[0]

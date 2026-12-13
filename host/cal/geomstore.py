@@ -1,12 +1,12 @@
-"""The geometric identification's sections of the calibration store (written by host/cal/geomfit.py, actor `ident:geom`), and the
-starting values a fit or a design reads from the store. Pure but for `write` (CalStore.update).
+"""The geometric identification's sections of the calibration store (the retired fit wrote them as actor `ident:geom`; they are read only), and the
+starting values a fit or a design reads from the store. Pure.
 
     sense.board   the vision source's blocks (host/sense/board.py), each absolute, with what the fit saw:
                   target {squares, square, marker, surface, dictionary}, through_cover, lens {K, dist} (the correction folded in),
                   camera [6] (eye mm, turn deg about the rig's camera through the slabs), map [3N] (mm), place [3] (x, y mm, yaw deg)
     mech          legs [66] (kin/mech.py NAMES per leg, mm and rad, each crank's zero in its leg's z), names, lash [6] (each drive's
                   backlash, rad: kin/lash.py; absent: none), lash_band (kin/lash.py BAND it was fitted with)
-    geomfit       how they were made: recs, stills, the held-out scorecard (host/cal/geomfit.py budget), px rms, `accepted`,
+    geomfit       how they were made: recs, stills, the held-out scorecard (the retired fit's budget), px rms, `accepted`,
                   rig_sha, code, at; a consumer (Follow, the skip watch, the host's IK) reads sense/mech only when accepted
 
 Where there is no sense.board yet, the start is the store's `lens` (the hand-held calibration) and the board model the vision fit wrote
@@ -19,8 +19,6 @@ from dataclasses import asdict
 import numpy as np
 
 from host.emu.geomread import FIT, MECH, SENSE, legs, lash
-
-ACTOR = "ident:geom"
 
 
 def tracked():
@@ -128,12 +126,3 @@ def sections(vb, p: dict, d, fit: dict, lash=None) -> dict:
     if lash is not None:
         mech |= {"lash": np.asarray(lash, float).tolist(), "lash_band": LA.BAND}
     return {SENSE: sense, MECH: mech, FIT: fit}
-
-
-def write(store, secs: dict, reason: str) -> dict:
-    """The sections into the store as one new rev (CalStore.update, actor ident:geom)."""
-
-    def fn(doc: dict) -> None:
-        doc.update(secs)
-
-    return store.update(ACTOR, reason, fn)

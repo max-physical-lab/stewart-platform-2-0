@@ -671,8 +671,7 @@
     "choices": [
      "lens",
      "selfcal",
-     "baseline",
-     "geom"
+     "baseline"
     ]
    },
    "recs": {
