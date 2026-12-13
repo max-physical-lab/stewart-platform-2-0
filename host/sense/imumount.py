@@ -1,6 +1,6 @@
 """The plate's IMU as built (cad/imu.step, the user's 12-04 Shapr3D export) and its lines in physical units.
 
-Where it is: twin/imu.py (the CAD measurement, cad/imu.step; the build stores it in the rig JSON's `imu` section, read here by `lever`).
+Where it is: twin/imu.py measures the CAD (cad/imu.step) in the build, which stores it in the rig JSON's `imu` section, read here by `plate_frame`.
 The lever arm `r` is the module's centroid: the chip's place on the board is not in the CAD (±10 mm), which is what the dynamic fit
 refines (host/cal/imudyn.py: the centripetal and tangential accelerations see the lever arm).
 
@@ -16,14 +16,12 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from itertools import product
-from pathlib import Path
 
 import numpy as np
 
 from core.rig import rig_of
-from twin import imu as IMU  # the mount's measurement and the rig's `imu` section (twin/imu.py)
+from twin import imu as IMU  # the mount's azimuth: from the rig alone (its STEP loader is never called here)
 
-STEP = IMU.STEP
 # The die's temperature, the one place for it: the MPU-6500's transfer (datasheet §4.17: counts per °C, °C at count 0). The bench's chip is a
 # clone (WHO_AM_I 0x72) whose own transfer is not measured: its counts of 12-05..12-12 (63 records, 1792..3862) read 26..33 °C by this, indoor
 # air plus self-heating, and 42..48 °C by the MPU-6050's (340, 36.53), which would take some 20 °C of self-heating (#481). Nothing compensates by it.
@@ -39,20 +37,19 @@ class Mount:
     note: str
 
 
-def plate_frame(step: Path = STEP, rig: dict | None = None) -> Mount:
-    """The module's place and normal in the plate's frame (twin/imu.py measure: the CAD, loaded once per process)."""
-    rig = rig_of() if rig is None else rig
-    r, radial, note = IMU.measure(rig, step)
-    return Mount(r, radial, np.array([0.0, 0.0, 1.0]), note)
-
-
-def lever(rig: dict | None = None) -> np.ndarray:
-    """mm: the IMU's centroid in the plate's frame, from the rig JSON's `imu` section (written by the build, twin/build.py): the runtime's
-    value, no STEP loaded."""
+def plate_frame(rig: dict | None = None) -> Mount:
+    """The module's place and normal in the plate's frame, from the rig JSON's `imu` section (written by the build, twin/build.py). No process that
+    asks loads the STEP: reading it brings in OpenCASCADE, which held a live hub for 23 s on the first `cal status` after a restart (#807)."""
     rig = rig_of() if rig is None else rig
     if "imu" not in rig:
         raise RuntimeError("the rig JSON has no imu section: run `npm run build`")
-    return np.asarray(rig["imu"]["r_mm"], float)
+    s = rig["imu"]
+    return Mount(np.asarray(s["r_mm"], float), np.asarray(s["radial"], float), np.array([0.0, 0.0, 1.0]), s["note"])
+
+
+def lever(rig: dict | None = None) -> np.ndarray:
+    """mm: the IMU's centroid in the plate's frame (plate_frame's r)."""
+    return plate_frame(rig).r
 
 
 FRAME = 0  # the bench's: x up, z radial out (12-04 c1204d and c1204e holds: 0.8-1.1° rms against the encoders, every other frame ≥ 9°)
