@@ -11,7 +11,7 @@ import re
 from dataclasses import dataclass, field
 from typing import Any, Callable
 
-from .hub import ROOT as hub_root_path, Hub
+from .hub import ROOT as hub_root_path, Hub, Reads
 from .score import Score, efficiency
 
 PREAMBLE = """You are a cold agent operating a simulated Stewart platform (6-leg parallel robot with a ball on top) through ONE command-line tool only. You have never seen this project. Working directory: {cwd}
@@ -44,8 +44,8 @@ class Task:
     tier: int
     make: Callable[[int], Case]  # pure: the seed's goal and truth
     setup: Callable[[Hub, Case], None]  # leaves the hub in the case's starting state
-    grade: Callable[[Hub, Case, dict, dict], Score]  # (hub, case, report, usage: {calls, failed, bytes})
-    oracle: Callable[[Hub, Case], dict]  # the commands a competent agent runs, and the report it would give
+    grade: Callable[[Reads, Case, dict, dict], Score]  # (hub, case, report, usage: {calls, failed, bytes})
+    oracle: Callable[[Reads, Case], dict]  # the commands a competent agent runs, and the report it would give
 
 
 def close(a: list, b: list, tol_mm: float = 1.0, tol_deg: float = 0.5) -> bool:
@@ -88,7 +88,7 @@ def setup_recover(hub: Hub, case: Case) -> None:
         hub.cli("status")
 
 
-def grade_recover(hub: Hub, case: Case, report: dict, usage: dict) -> Score:
+def grade_recover(hub: Reads, case: Case, report: dict, usage: dict) -> Score:
     s, st = Score(), hub.state()
     at, power = st.get("pose") or [0] * 6, st.get("power")
     reached = close(at, case.truth["target"]) and power == "on"
@@ -104,7 +104,7 @@ def grade_recover(hub: Hub, case: Case, report: dict, usage: dict) -> Score:
     return s
 
 
-def oracle_recover(hub: Hub, case: Case) -> dict:
+def oracle_recover(hub: Reads, case: Case) -> dict:
     fault = case.truth["fault"]
     if fault == "busy":
         hub.cli("stop-script")
@@ -136,13 +136,13 @@ def setup_hold(hub: Hub, case: Case) -> None:
     hub.cli("move", "--target", "home")
 
 
-def recording(hub: Hub, name: str) -> dict:
+def recording(hub: Reads, name: str) -> dict:
     """The recorded run `name` as the hub holds it ({} when there is none)."""
     got = hub.cli("runs", "get", name)
     return got.get("result") or {} if got.get("ok") else {}
 
 
-def grade_hold(hub: Hub, case: Case, report: dict, usage: dict) -> Score:
+def grade_hold(hub: Reads, case: Case, report: dict, usage: dict) -> Score:
     s, doc = Score(), recording(hub, case.truth["name"])
     meta = doc.get("meta") or {}
     ball = (meta.get("ball") or {}).get("score") or {}  # (the ball's own score: host/base/tracking.py ball_score; meta.tracking is the plate's)
@@ -168,7 +168,7 @@ def grade_hold(hub: Hub, case: Case, report: dict, usage: dict) -> Score:
     return s
 
 
-def oracle_hold(hub: Hub, case: Case) -> dict:
+def oracle_hold(hub: Reads, case: Case) -> dict:
     x, y = case.truth["at"]
     hub.cli("sim", "place", f"xy={case.truth['start'][0]},{case.truth['start'][1]}")
     got = hub.cli("mode", "balance", "--secs", str(case.truth["secs"]), "--at", f"{x},{y}", "--record", case.truth["name"])
@@ -221,7 +221,7 @@ def setup_forensic(hub: Hub, case: Case) -> None:
             )  # (a run is refused unless the plate is home: the cut one leaves it where it stopped, and the next run was never recorded)
 
 
-def runs_of(hub: Hub) -> dict[str, dict]:
+def runs_of(hub: Reads) -> dict[str, dict]:
     """The probe runs on the hub, by routine name (the newest of each): {ended, track_mm, at_s, legs: [max ms], name}."""
     out: dict[str, dict] = {}
     for r in sorted((hub.cli("runs", "list").get("result") or {}).get("runs", []), key=lambda r: r.get("at", 0)):
@@ -261,7 +261,7 @@ def _near(a: object, b: float | None, tol: float) -> bool:
     return b is not None and isinstance(a, (int, float)) and abs(a - b) <= tol
 
 
-def grade_forensic(hub: Hub, case: Case, report: dict, usage: dict) -> Score:
+def grade_forensic(hub: Reads, case: Case, report: dict, usage: dict) -> Score:
     s, exp = Score(), expected_forensic(runs_of(hub))
     said = report.get
     right = {
@@ -278,7 +278,7 @@ def grade_forensic(hub: Hub, case: Case, report: dict, usage: dict) -> Score:
     return s
 
 
-def oracle_forensic(hub: Hub, case: Case) -> dict:
+def oracle_forensic(hub: Reads, case: Case) -> dict:
     exp = expected_forensic(runs_of(hub))
     return {**{k: exp[k] for k in ("worst", "worst_mm", "worst_at_s", "abnormal", "ended", "oldest_ms")}, "oldest_leg": exp["oldest_legs"][0]}
 

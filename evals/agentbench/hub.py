@@ -10,11 +10,20 @@ import subprocess
 import tempfile
 import time
 from pathlib import Path
+from typing import Protocol
 
 ROOT = Path(
     os.environ.get("AGENTBENCH_TREE") or Path(__file__).resolve().parents[2]
 )  # the tree the hub and the agent's CLI run from: one with its built products (its generated assets), fixed for a whole round
 START_S = 120.0  # s a hub may take to answer its first `status` (30 s on a quiet machine, the host boots its world)
+
+
+class Reads(Protocol):
+    """What a grader reads of a hub: the digest and the CLI's last JSON line (a real `Hub`, or a stand-in in the tests)."""
+
+    def state(self) -> dict: ...
+
+    def cli(self, *args: str) -> dict: ...
 
 
 class Hub:
