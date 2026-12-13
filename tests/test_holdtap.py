@@ -14,7 +14,7 @@ from host.session import holdtap
 from host.session.modes import Balance
 from core import paths
 from host.cal.levelhold import START, WINDOW
-from tests.livestub import session_stub
+from tests.livestub import runner_stub, session_stub
 
 
 def balance_with(est_x):
@@ -77,17 +77,17 @@ def test_the_level_recorder_asks_a_balance_trial_of_the_recipes_length(tmp_path,
         asked.update(msg)
 
     hub = calrecord.Hub(script=_unused, mode=start, tape_path=_unused)
-    out = calrecord.start(SimpleNamespace(session=session_stub()), "page-1", {"step": "level"}, hub)
+    out = calrecord.start(SimpleNamespace(session=session_stub(runner=runner_stub(sensor=object()))), "page-1", {"step": "level"}, hub)
     assert asked == {"mode": "balance", "secs": START + WINDOW + 0.2, "record": "hold_level_0"}
     assert out["record"] == "hold_level_0"
-    calrecord.start(SimpleNamespace(session=session_stub()), "page-1", {"step": "level-final"}, hub)
+    calrecord.start(SimpleNamespace(session=session_stub(runner=runner_stub(sensor=object()))), "page-1", {"step": "level-final"}, hub)
     assert asked["record"] == "hold_final_0"
 
 
 def test_a_plan_base_other_than_home_is_refused_with_the_reason(tmp_path, monkeypatch):
     monkeypatch.setattr(paths, "calibration_path", lambda: tmp_path / "calibration.json")
     with pytest.raises(ValueError, match="only home"):
-        calrecord.start(SimpleNamespace(session=session_stub()), "p", {"step": "level", "k": 3})
+        calrecord.start(SimpleNamespace(session=session_stub(runner=runner_stub(sensor=object()))), "p", {"step": "level", "k": 3})
 
 
 def test_the_release_is_proposed_at_the_first_settled_tick_and_the_file_counts_from_it(tmp_path):
