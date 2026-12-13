@@ -10,7 +10,7 @@ from dataclasses import replace
 from host.base.rigdata import MOVE_SPEED
 from host.contract.calrows import CAL_ROWS
 from host.contract.routinerows import ROWS as ROUTINE_ROWS
-from host.contract.verbs import BOTH, CRANK, EMU, Verb, args
+from host.contract.verbs import BOTH, CRANK, EMU, ClientOpt, Verb, args
 from host.rules.streamband import OMEGA, OMEGA_MAX, OMEGA_MIN
 from host.world.actions import BALL_ACTIONS, SIM_HELP  # the world's hand and its disturbances: the verb rows name them
 
@@ -115,9 +115,13 @@ _ROWS: tuple[Verb, ...] = (
         drives=True,
         power="on",
         args=args(f"mode:{MODE_ENUM}@ secs?:num scale?:num record?:slug base?:str at?:xy"),
+        client_opts=(
+            ClientOpt("disturb", "num", "timed balance trial: every S s push the ball off with `target`, then bring it back"),
+            ClientOpt("steps", "num", "timed balance trial: every S s send the ball to the next point and hold it there"),
+        ),
         widget="bar.modes",
         value_defaults=(("mode", "balance", "secs", BALANCE_TRIAL_S),),
-        cli="mode NAME [--secs S] [--scale S] [--record NAME] [--base K] [--at X,Y]",
+        cli="mode NAME [--secs S] [--scale S] [--record NAME] [--base K] [--at X,Y] [--disturb S] [--steps S]",
         summary=f"switch the mode; balance on the real machine is a timed trial (secs, scale, record): one under {BALANCE_MIN_S:g} s runs but never passes, and ends at home (the stream target is dropped), at X,Y rests the ball there from the first tick (balance only, within the target's reach), its record name is taken even when it fails. A trial's checks include `overrun`, the share of host ticks that ran late (<= {BALANCE_OVERRUN_PCT:g} %): a loaded machine fails it with the plate and ball held fine; the ball rests only where the plate is level. power is the strictest of its values: idle takes any state (host/served/realcmd.mode has no state check; the page reads mode:idle as any)",
     ),
     Verb(
@@ -161,7 +165,8 @@ _ROWS: tuple[Verb, ...] = (
         rigs=BOTH,
         args=args("target:pose|deg6|num legs?:legs speed?:num[0,1] dry?:bool"),
         widget="move.go",
-        cli="move --target x,y,z,roll,pitch,yaw|home [--legs L] [--speed S] [--dry]",
+        client_opts=(ClientOpt("no-wait", "flag", "return with the plan, not when the plate has arrived"),),
+        cli="move --target x,y,z,roll,pitch,yaw|home [--legs L] [--speed S] [--dry] [--no-wait]",
         summary="Go: a certified move; the target is a pose (platform: mm and deg, comma-separated in the order x,y,z,roll,pitch,yaw; `home`: the hub's home pose) or the crank-level rig's theta (one, or six); speed: the share (0, 1] of the rig's own budget the plan uses, "
         f"default {MOVE_SPEED['platform']:g} on the platform; dry: planned only. A platform target is absolute, not an offset: z too (home is `hello.home`, z about 32.5), so a few mm from home is home's z plus them. "
         "The reply's `T` is the planned seconds, `Tmin` the shortest at full speed and `binding` the limit that sets it (speed|torque, which leg). A plate that tilts rolls a ball on it off (its reply does not say: `state.ball_gone` does)",
@@ -185,7 +190,7 @@ _ROWS: tuple[Verb, ...] = (
         rigs=BOTH,
         args=args("name?:str@ traj?:traj dt?:num to?:num peak?:num gate?:num cmd_sha1?:str replay_of?:str record?:slug routine?:slug"),
         widget="script.run",
-        cli="run [NAME] [--traj FILE --dt S] [--to T] [--peak P] [--gate G] [--record ID] [--routine NAME]",
+        cli="run [NAME] [--traj FILE --dt S] [--to T] [--peak P] [--gate G] [--record ID] [--routine NAME] [--cmd-sha1 H] [--replay-of H]",
         summary="run a script: the platform runs a saved routine as it was compiled (`run --routine NAME`; no parameters: a different amplitude is a different routine, planned and compiled on /script.html, picked on the Playground's Script card; the plate must be home, and the routine compiled for this machine, else refused: Move home, or recompile; nothing is walked or planned at the press; always recorded, under `--record ID` or a stamped name; never slowed), the crank-level rig arrive, roundtrip, or a sampled traj (record: tape it). Crank rig: a stopped machine is enabled first (rigengine.start_run); a run under way refuses at the press (known gap: press-then-refuse)",
     ),
     Verb(

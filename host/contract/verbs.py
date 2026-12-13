@@ -74,6 +74,17 @@ class Arg:
         return tuple(getattr(importlib.import_module(mod), name))
 
 
+@dataclass(frozen=True)
+class ClientOpt:
+    """An option of a verb's CLI that the client itself acts on and never sends (a timed trial's disturbances, not waiting for the plan): the row names it
+    so `verbs`, `--help` and the table say it (host/client/cli.py adds it to the verb's parser, tests/test_cli_options_listed.py holds the two together)."""
+
+    name: str
+    kind: str  # "num" (a value: metavar says its unit) | "flag"
+    help: str
+    metavar: str = "S"
+
+
 def args(spec: str) -> tuple[Arg, ...]:
     """'mode:enum(host.contract.modereg:MODES)@ speed?:num' -> Args: `?` optional, `@` positional, enum(<module:NAME>) its values' source.
     A numeric bound and default follow the type: 'deg:num[-2,2]', 'ma:ma6[100,3000]=1000' (a bound is inclusive; `[`…`]` only)."""
@@ -110,6 +121,7 @@ class Verb:
     data: bool = False  # touches only saved or recorded data, never the machine or a simulation (the routines' and the runs' rows): a page playing a recording leaves it open (web/control/gate/gate.js)
     needs_device: bool = False  # an absent machine (no G474 plugged in: host/machine/absent.py) refuses it: the verbs that move or calibrate
     args: tuple = ()
+    client_opts: tuple = ()  # ClientOpt: the CLI's own options (never in the message)
     widget: str | None = None  # the playground control's id; its data-verb is "type.action"
     cli: str | None = None  # host.client usage; None: not exposed (cli_why says why)
     cli_why: str = ""

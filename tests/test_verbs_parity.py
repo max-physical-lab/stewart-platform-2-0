@@ -40,6 +40,7 @@ def example(row) -> tuple[list[str], dict]:
 
     toks = [t.strip("[]") for t in row.cli.split() if t.strip("[]") not in ("…", "")]
     by, pos = {a.name: a for a in row.args}, [a for a in row.args if a.pos]
+    own = {o.name.replace("-", "_"): o.kind for o in getattr(row, "client_opts", ())}
     argv, want, i = list(cli.words(row.cli)), {}, len(cli.words(row.cli))
 
     def sample(a):
@@ -54,8 +55,11 @@ def example(row) -> tuple[list[str], dict]:
         t = toks[i]
         if t.startswith("--"):
             name = t.split("|")[0][2:].replace("-", "_")
-            a = by[name]
-            if a.type == "bool":
+            a = by.get(name)
+            if a is None:  # the client's own option (verbs.ClientOpt): on the command line, not in the message
+                argv += [t] if own[name] == "flag" else [t, "2.5"]
+                i += own[name] == "num"
+            elif a.type == "bool":
                 argv.append(t.split("|")[0])
                 want[name] = True
             else:

@@ -144,11 +144,9 @@ def parser() -> argparse.ArgumentParser:
             _add(sp, a)
         if isinstance(row, verbs.Verb) and (row.type, row.action) == ("routines", "compile"):
             help_with_generators(sp)
-        if isinstance(row, verbs.Verb) and row.type == "move":
-            sp.add_argument("--no-wait", action="store_true", help="return with the plan, not when the plate has arrived")
-        if isinstance(row, verbs.Verb) and row.type == "mode":  # (the client's own: it drives `target` while the trial runs)
-            sp.add_argument("--disturb", type=float, metavar="S", help="timed balance trial: every S s push the ball off with `target`, then bring it back")
-            sp.add_argument("--steps", type=float, metavar="S", help="timed balance trial: every S s send the ball to the next point and hold it there")
+        for o in row.client_opts if isinstance(row, verbs.Verb) else ():  # (the client's own, never in the message: the row names them, #725)
+            kw: dict[str, Any] = {"action": "store_true"} if o.kind == "flag" else {"type": float, "metavar": o.metavar}
+            sp.add_argument(f"--{o.name}", dest=o.name.replace("-", "_"), help=o.help, **kw)
     return ap
 
 
