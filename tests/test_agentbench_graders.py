@@ -5,6 +5,7 @@ A grader that measures nothing (a fault the agent cannot meet, a figure read aft
 from __future__ import annotations
 
 import json
+from pathlib import Path
 
 import pytest
 
@@ -265,3 +266,16 @@ def test_limit_a_host_that_gives_no_loop_verdict_cannot_certify_a_replay():
     hub = SweepHub("z", case.truth["amp"], certified=False)
     got = tasks.grade_limit(hub, case, hub.best_run(case.truth["opt"] * 0.97), {"calls": 8})
     assert got.inconclusive
+
+
+def test_an_unmeasurable_trials_hub_files_outlive_the_hub(tmp_path, monkeypatch):
+    """`calibrate` deletes a hub's state directory at exit; an inconclusive trial's logs are the only evidence of why, so they are copied out first."""
+    from evals.agentbench import __main__ as cli
+
+    monkeypatch.setattr(cli, "KEPT", tmp_path / "kept")
+    state = tmp_path / "state"
+    state.mkdir()
+    (state / "hub.log").write_text("late tick")
+
+    where = cli.keep(state, "hold-oracle")
+    assert (tmp_path / "kept").is_dir() and (Path(where) / "hub.log").read_text() == "late tick"

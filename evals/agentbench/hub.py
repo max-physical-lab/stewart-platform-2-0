@@ -52,6 +52,8 @@ class Hub:
             "emu",
             "--scale",
             f"{self.scale:g}",
+            "--log",
+            str(self.state_dir / "link.jsonl"),  # (the host's stall and fault events: what an unmeasurable trial's evidence needs)
             str(self.port),
             "127.0.0.1",
         ]

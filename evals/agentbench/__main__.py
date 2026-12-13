@@ -13,6 +13,7 @@ import os
 import shutil
 import signal
 import sys
+import time
 from pathlib import Path
 
 from .hub import ROOT, Hub
@@ -30,7 +31,20 @@ def _report(path: str | None) -> dict:
         return {}
 
 
-def calibrate(task: Task, case: Case, port: int, scale: float) -> int:
+KEPT = Path(os.environ.get("AGENTBENCH_KEPT", "/tmp/agentbench-kept"))
+
+
+def keep(state_dir: Path, name: str) -> str:
+    """A copy of the hub's state directory (hub.log, runs, link logs) that outlives it; its path."""
+    dest = KEPT / f"{name}-{int(time.time())}"
+    try:
+        shutil.copytree(state_dir, dest)
+    except OSError as e:
+        return f"not kept: {e}"
+    return str(dest)
+
+
+def calibrate(task: Task, case: Case, port: int, scale: float, ns_name: str = "") -> int:
     """The oracle's score (must be 100) and the null agent's (must be 0), each on its own fresh hub; one short last line says both and the load."""
     out = {}
     load = [os.getloadavg()[0]]
@@ -39,6 +53,10 @@ def calibrate(task: Task, case: Case, port: int, scale: float) -> int:
             task.setup(hub, case)
             report = task.oracle(hub, case) if who == "oracle" else {}
             out[who] = task.grade(hub, case, report, {"calls": 0 if who == "oracle" else None}).as_dict()
+            if out[who]["inconclusive"]:
+                out[who]["kept"] = keep(
+                    hub.state_dir, f"{ns_name}-{who}"
+                )  # (the hub's logs and runs are deleted at exit: an unmeasurable trial's are the evidence)
     load.append(os.getloadavg()[0])
     brief = {
         w: {
@@ -46,6 +64,7 @@ def calibrate(task: Task, case: Case, port: int, scale: float) -> int:
             "earned": r["earned"],
             "lost": [(x["component"], x["lost"], x["evidence"][:160]) for x in r["losses"]],
             "inconclusive": r["inconclusive"],
+            "kept": r.get("kept", ""),
         }
         for w, r in out.items()
     }
@@ -69,7 +88,7 @@ def main(argv: list[str] | None = None) -> int:
     case = task.make(ns.seed)
     pidfile = Path(f"/tmp/sp2bench-{ns.port}.json")
     if ns.cmd == "calibrate":
-        return calibrate(task, case, ns.port, ns.scale)
+        return calibrate(task, case, ns.port, ns.scale, ns.task)
     if ns.cmd == "prepare":
         hub = Hub(ns.port, ns.scale).start()
         task.setup(hub, case)
@@ -80,7 +99,11 @@ def main(argv: list[str] | None = None) -> int:
     hub = Hub(ns.port, ns.scale)
     saved = json.loads(pidfile.read_text())
     out = task.grade(hub, case, _report(ns.report), _usage(ns.usage)).as_dict()
+    if out["inconclusive"]:
+        out["kept"] = keep(Path(saved.get("state_dir", "")), f"{ns.task}-{ns.port}")
     print(json.dumps(out, indent=1))
+    if out["inconclusive"]:
+        return 3  # (the hub stays up with its recordings: grade it again when the machine is quiet)
     if saved.get("pid"):
         try:
             os.killpg(saved["pid"], signal.SIGTERM)
