@@ -135,7 +135,8 @@ def build_rig(parts: list[Part], catalog: dict) -> dict:
         bodies["crank"].extend(g["output_ids"])  # gearbox output turns with the crank
         moving.update(pid for ids in bodies.values() for pid in ids)
         bolts.append(bolt_mount([by_id[pid] for pid in bodies["mount"]], holes, under, up, info["joints"][-1]["dir"]))
-        legs.append({"index": i, "motor_id": None, **info, "bodies": bodies, **({"drive": g["drive"]} if "drive" in g else {})})
+        # ADR-0009: leg i's drive is CAN address i + 1 (bus (motor_id - 1) // 3: FDCAN2 = 1-3, FDCAN1 = 4-6), #906
+        legs.append({"index": i, "motor_id": i + 1, **info, "bodies": bodies, **({"drive": g["drive"]} if "drive" in g else {})})
     seats = {tuple(np.round(b["triplet"], 3)) for b in bolts}
     if len(seats) != len(legs):
         raise ValueError(f"mounts share plate hole triangles: {sorted(seats)}")
@@ -154,7 +155,7 @@ def build_rig(parts: list[Part], catalog: dict) -> dict:
     return {
         "chain": CHAIN,
         "bodies": BODIES,
-        "note": "legs CCW from +X by crank azimuth; motor_id (CAN address) unknown",
+        "note": "legs CCW from +X by crank azimuth; motor_id = leg + 1 (the CAN address, ADR-0009; not measured: the bench's legmap is calibration's)",
         "frame": sorted(pid for pid in names if pid not in moving and pid not in platform),
         "platform": {
             "ids": platform,

@@ -294,6 +294,18 @@ def test_camera_optics_through_acrylic(rig):
     assert f["refracted"]["h"] > 110 > f["refracted"]["v"]  # plate r=110 overflows in v
 
 
+def test_each_leg_names_its_can_address_and_the_bus_the_host_splits(rig):
+    """#906 (ADR-0009): leg i's drive is CAN address i + 1, and that address sits on the bus host/calrun/wiring.py's split (board.h) gives:
+    the rig names the wire, so the 0-based leg and the 1-based ID are one fact in the data, not a note."""
+    from host.calrun.wiring import buses
+
+    spans = [range(b["ids"][0], b["ids"][1] + 1) for b in buses()]
+    ids = [leg["motor_id"] for leg in rig["legs"]]
+    assert ids == list(range(1, len(rig["legs"]) + 1))
+    assert [sum(i in s for s in spans) for i in ids] == [1] * len(ids)  # each ID on exactly one bus
+    assert [next(b for b, s in enumerate(spans) if i in s) for i in ids] == [0, 0, 0, 1, 1, 1]  # FDCAN2: legs 0-2; FDCAN1: legs 3-5
+
+
 def test_flat_slab_optics():
     from twin.camera import reach, slab_shift
 
