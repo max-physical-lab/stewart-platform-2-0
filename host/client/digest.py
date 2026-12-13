@@ -11,7 +11,8 @@ from typing import Any
 
 from host.safety.boardstate import STATES  # (what each board state means and the way on: the page's words, one table)
 
-BALL_REST_MM_S = 1.0  # mm/s: under it the ball counts as at rest (proposed; measured rest speeds were 0.0-0.8)
+BALL_REST_MM_S = 1.0  # mm/s across the plate: under it (and under BALL_REST_VZ_MM_S up or down) the ball counts as at rest
+BALL_REST_VZ_MM_S = 5.0  # mm/s: the contact's jitter under a ball lying on a held plate reads up to 2.8 up and down (emulator, 2026-12-14; across 0.007), and 5 mm/s is a 1.3 µm hop
 BALL_REST_HOLD_S = 0.5  # s (frame time) the ball must stay under BALL_REST_MM_S for `wait ball_at_rest`: a bounce's apex is slow for an instant
 POSE_DIGITS = 3  # mm and deg: the machine's own resolution is far coarser
 SHOWN = ("move", "script", "stream", "limit", "recording")  # the host block's keys an agent sees while they are not null
@@ -46,13 +47,16 @@ STOPPED = (
 
 
 def ball_at_rest(frame: dict) -> bool:
-    """A ball is on the machine and moves under BALL_REST_MM_S (False: none, or still rolling)."""
+    """A ball is on the machine and neither rolls (BALL_REST_MM_S) nor bounces (BALL_REST_VZ_MM_S); False: none, or still moving."""
     ball = (frame.get("sim") or {}).get("ball") or {}
-    return ball.get("vel") is not None and math.hypot(*map(float, ball["vel"])) < BALL_REST_MM_S
+    if (vel := ball.get("vel")) is None:
+        return False
+    x, y, z = map(float, vel)
+    return math.hypot(x, y) < BALL_REST_MM_S and abs(z) < BALL_REST_VZ_MM_S
 
 
 class RestHold:
-    """`wait ball_at_rest`'s predicate: the ball has been under BALL_REST_MM_S for BALL_REST_HOLD_S of frame time (the apex of a bounce is one slow frame, not rest),
+    """`wait ball_at_rest`'s predicate: the ball has been at rest (ball_at_rest) for BALL_REST_HOLD_S of frame time (the apex of a bounce is one slow frame, not rest),
     or no rest can come (`blocker`: no ball, or the world paused, so frame time stands still). `moving`: a frame saw it moving, so `since` is when it came to rest;
     False: it was already at rest when the wait began and `since` is the first frame it looked at (it came to rest at or before it)."""
 
@@ -84,10 +88,13 @@ def rest_blocker(frame: dict) -> tuple[str, str] | None:
     return None
 
 
-def ball_speed(frame: dict) -> float | None:
-    """The ball's speed, mm/s (None: no ball, or no velocity)."""
+def ball_motion(frame: dict) -> str | None:
+    """The ball's speed beside what rest asks of it (None: no ball, or no velocity)."""
     ball = (frame.get("sim") or {}).get("ball") or {}
-    return None if ball.get("vel") is None else math.hypot(*map(float, ball["vel"]))
+    if (vel := ball.get("vel")) is None:
+        return None
+    x, y, z = map(float, vel)
+    return f"{math.hypot(x, y, z):.1f} mm/s: {math.hypot(x, y):.1f} across, {abs(z):.1f} up/down; at rest: under {BALL_REST_MM_S:g} and {BALL_REST_VZ_MM_S:g}"
 
 
 def ball_left(frame: dict) -> dict | None:

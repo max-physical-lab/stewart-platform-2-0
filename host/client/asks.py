@@ -9,7 +9,7 @@ from host.base.refused import Refused
 
 from ..contract.verbs import rig_of_hello
 from .api import Client
-from .digest import ball_speed, busy, way_out
+from .digest import ball_motion, busy, way_out
 from .envelope import Fail
 from .reasons import counts_line, saved_as, stale_reads
 
@@ -29,8 +29,8 @@ def wait_late(c: Client, state: str, timeout: float, t0: float | None = None) ->
     """Why `wait STATE` timed out, in what the last frame says, and the command that gets there. `t0`: state.t when the wait began, which gives the
     machine's pace against wall time, so a running script's time left becomes a --timeout."""
     f = c.frame()
-    speed = ball_speed(f) if state == "ball_at_rest" else None
-    what = f"the ball was still moving ({speed:.1f} mm/s)" if speed is not None else "still moving" if state == "idle" else f"not {state}"
+    motion = ball_motion(f) if state == "ball_at_rest" else None
+    what = f"the ball was still moving ({motion})" if motion is not None else "still moving" if state == "idle" else f"not {state}"
     said = [
         f"{what} after {timeout:g} s of wall clock (state.t runs at the machine's own pace, slower than wall time under load; it stands still while the world is paused)"
     ]
