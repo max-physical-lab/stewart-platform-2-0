@@ -1,6 +1,6 @@
 """The emulator's `turn` fault (host/emu/drivelink.py) is a relabel of a drive's count, nothing that moves the leg (#680): reads and F5
 targets are in one count, as on the drive. A relabel put on an enabled drive is gone at its next 0x92; one put on a drive that is off stays
-(it stands for the G474 taking the wrong turn at boot). Fakes only."""
+past the 0x92s it gets while off (it stands for the G474 taking the wrong turn at boot) and is gone at the first one it gets enabled. Fakes only."""
 
 import math
 
@@ -43,3 +43,18 @@ def test_a_0x92_takes_away_only_a_relabel_put_on_an_enabled_drive(enabled, left)
     link.turn(1)
     link.zero(0.0)
     assert link.read_pos() == pytest.approx(left, abs=1 / Q)
+
+
+def test_enable_after_a_relabel_on_an_off_drive_holds_the_shaft_where_it_is():
+    """#910: Enable sends each drive 0x92 and then F5 0 ("hold here"). The relabel stayed, so the F5 turned the shaft a whole turn, and a Stop
+    that landed in the move faulted the machine as a restarted drive."""
+    shaft = Shaft(enabled=False)
+    link = DriveLink(0, [], shaft)
+    link.turn(-1)
+    link.zero(0.0)  # the boot's origin: the drive is off, the relabel is still read
+    assert link.read_pos() == pytest.approx(-MOTOR_TURN, abs=1 / Q)
+    shaft.enabled = True  # F3 1
+    link.zero(0.0)
+    link.f5(0.0, 0.0, 0, 0)
+    assert shaft.told == pytest.approx(shaft.at, abs=1 / Q)
+    assert link.read_pos() == pytest.approx(0.0, abs=1 / Q)

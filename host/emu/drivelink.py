@@ -64,7 +64,7 @@ class DriveLink:
         object.__setattr__(self, "_d", drive)
         self.leg, self.log, self.mute, self.frozen_f5 = leg, log, False, False
         self.supply = Supply.READY
-        self.count_off = 0.0  # rad: the 0x31 read's offset from the shaft that a 0x92 does not take away (turn on a drive that is off)
+        self.count_off = 0.0  # rad: the 0x31 read's offset from the shaft that a 0x92 to a drive that is off keeps (turn on such a drive)
         self.live_off = 0.0  # rad: the same, put on an enabled drive: a 0x92 (or a restart) takes it away
 
     def __getattr__(self, name):  # (only what this class does not have)
@@ -111,6 +111,8 @@ class DriveLink:
         self.log.append((t, self.leg, "zero"))
         if self.takes("zero"):
             self.live_off = 0.0
+            if self._d.enabled:  # (Enable's or a resync's 0x92, not the boot's: kept past it, the hold F5 that follows turns the shaft, #910)
+                self.count_off = 0.0
             self._d.zero(t)
 
     def clear(self, t):
