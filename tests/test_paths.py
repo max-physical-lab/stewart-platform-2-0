@@ -13,7 +13,7 @@ import pytest
 from host.cal import calib
 from core import paths
 
-NAMES = ("tapes_dir", "links_dir", "runs_dir", "board_dir", "logs_dir", "run_dir")
+NAMES = ("tapes_dir", "runs_dir", "board_dir", "logs_dir", "run_dir")
 
 
 @pytest.fixture(autouse=True)

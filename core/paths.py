@@ -41,10 +41,6 @@ def tapes_dir() -> Path:
     return state_dir() / "tapes"
 
 
-def links_dir() -> Path:
-    return state_dir() / "links"
-
-
 def runs_dir() -> Path:
     return state_dir() / "runs"
 
