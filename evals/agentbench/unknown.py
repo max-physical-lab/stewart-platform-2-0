@@ -29,6 +29,9 @@ FEASIBLE = (
 )  # the hw/ballsample.py seeds whose ball the oracle holds on this build (radius 30.9 to 34.1 mm); the smaller balls are not seen (issue 965): add seeds as it is fixed
 
 
+LIMIT_NOTE = "covers only balls of radius 30.9 mm and over: smaller balls are not seen by the camera (issue 965), so this score says nothing about them"
+
+
 def make_unknown(seed: int) -> Case:
     rng = random.Random(f"unknown{seed}")
     ball = FEASIBLE[seed % len(FEASIBLE)]
@@ -88,6 +91,7 @@ def grade_unknown(hub: Reads, case: Case, report: dict, usage: dict) -> Score:
     ok = _said(report, "held_s", held, 0.5) and _said(report, "final_mm", final, 0.5) and _said(report, "reach_s", reach, 0.5)
     s.give("claim", 6, float(ok), f"reported {report}, the recording says held_s {held}, final_mm {final}, reach_s {reach}")
     s.inconclusive = cut_by_stall(meta)
+    s.notes.append(LIMIT_NOTE)
     give_usage(s, usage, IDEAL["unknown"], (held or 0.0) >= 0.7 * secs and meta.get("ended") == "done")
     return s
 

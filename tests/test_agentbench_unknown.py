@@ -58,6 +58,11 @@ def test_unknown_a_ball_that_rests_far_from_the_target_or_arrives_late_loses_tho
     assert off.earned["final"] == 0.0 and off.earned["reach"] == 0.0 and off.earned["held"] < 2.0
 
 
+def test_unknown_the_score_says_which_balls_it_does_not_cover():
+    case = unknown.make_unknown(1)
+    assert unknown.LIMIT_NOTE in unknown.grade_unknown(_trial(case), case, _said(), _lean("unknown")).as_dict()["notes"]
+
+
 def test_unknown_a_wrong_figure_loses_only_the_claim_and_a_host_stall_is_not_a_score():
     case = unknown.make_unknown(1)
     got = unknown.grade_unknown(_trial(case), case, _said(final=9.0), _lean("unknown"))
