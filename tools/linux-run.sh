@@ -6,7 +6,8 @@
 #   jobdesk linux -o tests/goldens/linux-aarch64-openblas uv run --frozen pytest -q tests/test_g474c_scenarios.py -k out_of_turn --force-regen
 #   jobdesk linux uv run --frozen pytest -q tests/test_g474c_scenarios.py
 # The tree is the one jobdesk ships (the pushed HEAD, or a snapshot of a dirty tree on oscar), copied into the container without .git, the
-# built products (web/assets, cad/out: they are a Mac's meshes) and any .venv. `uv sync --frozen` runs first (a non-root user, the uv cache
+# cad/out (a Mac's meshes, not read by what runs here) and any .venv; web/assets goes in as it stands (the checkout's built products, which the
+# jobdesk placement keeps fresh; a scenario reads its small rig and servo files, not platform output). `uv sync --frozen` runs first (a non-root user, the uv cache
 # and the Pythons kept in ~/.cache/sp2-linux on felix, with the copy of the tree and its venv, so only the first run downloads). The outputs land under
 # ~/sp2-state/linux-run/<short sha>/<path> on felix and are listed on stdout: `xcp felix:<that path> <checkout>/<path>` brings them back.
 # The image is built once from the Dockerfile below (ubuntu:24.04 + gcc for the firmware core's C library, gawk and rsync, uv pinned to the
@@ -46,7 +47,7 @@ fi
 # the container's own script: copy the tree in, sync, run, copy the outputs out (it runs as the caller's uid, never root)
 inner='set -eu
 mkdir -p /cache/work && cd /cache/work
-rsync -a --delete --exclude=.venv-linux --exclude=.git --exclude=.venv --exclude=web/assets --exclude=cad/out --exclude=node_modules --exclude=__pycache__ /src/ /cache/work/
+rsync -a --delete --exclude=.venv-linux --exclude=.git --exclude=.venv --exclude=cad/out --exclude=node_modules --exclude=__pycache__ /src/ /cache/work/
 export UV_PROJECT_ENVIRONMENT=/cache/work/.venv-linux
 uv sync --frozen -q
 rc=0
