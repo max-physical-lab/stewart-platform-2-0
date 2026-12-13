@@ -2,10 +2,12 @@
 
 import asyncio
 import subprocess
+import time
 from types import SimpleNamespace
 
 import psutil
 import pytest
+from aiohttp import web
 from aiohttp.test_utils import TestClient, TestServer
 
 from host.tools import deployinfo, footprint
@@ -176,5 +178,56 @@ def test_a_request_never_scans_the_process_table_itself(monkeypatch, tmp_path):
             for _ in range(20):
                 assert (await (await c.get("/api/deploy")).json())["footprint"]["total_mb"] > 0
             assert len(scans) <= 2  # (the watch's own; a request's own scan made it 20 or more)
+
+    asyncio.run(go())
+
+
+def _counting_facts(monkeypatch, tmp_path):
+    """/api/deploy's fixed facts as a stub that counts its reads and takes a moment (`git describe` and the assets' judge take 1 s on felix)."""
+    monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path))
+    reads: list[float] = []
+
+    def git():
+        time.sleep(0.2)
+        reads.append(time.perf_counter())
+        return "3ba6e4174bd5"
+
+    monkeypatch.setattr(deployinfo, "_git", git)
+    monkeypatch.setattr(deployinfo, "extra_facts", lambda spec, rig=None: {"machine": {"kind": spec.kind}})
+    return reads
+
+
+def _deploy_app(warm: bool) -> web.Application:
+    app = web.Application()
+    app.router.add_get("/api/deploy", deployinfo.handler(machsel.MachineSpec(), lambda: None, None, app, warm=warm))
+    return app
+
+
+def test_the_first_request_after_a_restart_finds_the_facts_read(monkeypatch, tmp_path):
+    """#807: the first /api/deploy of every hub took 1.0-1.4 s (git describe, the machine, the assets' judge: deploy_slow in real.err.log) and
+    lanewatch's 1 s read took the hub for down. The server's own run reads them as soon as it is up."""
+    reads = _counting_facts(monkeypatch, tmp_path)
+
+    async def go():
+        async with TestClient(TestServer(_deploy_app(warm=True))) as c:
+            await asyncio.sleep(0.6)  # (a hub is up for a moment before a request comes)
+            assert len(reads) == 1
+            t0 = time.perf_counter()
+            d = await (await c.get("/api/deploy")).json()
+            assert time.perf_counter() - t0 < 0.15 and d["sha"] == "3ba6e4174bd5"
+            assert len(reads) == 1
+
+    asyncio.run(go())
+
+
+def test_requests_that_come_first_wait_for_the_one_read(monkeypatch, tmp_path):
+    """Two first requests read the facts twice (two `deploy_slow` in one millisecond, 12-13): the read is made once, the other waits for it."""
+    reads = _counting_facts(monkeypatch, tmp_path)
+
+    async def go():
+        async with TestClient(TestServer(_deploy_app(warm=False))) as c:
+            got = await asyncio.gather(*[c.get("/api/deploy") for _ in range(4)])
+            assert [r.status for r in got] == [200] * 4
+            assert len(reads) == 1
 
     asyncio.run(go())

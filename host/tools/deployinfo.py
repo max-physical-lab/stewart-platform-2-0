@@ -13,6 +13,7 @@ import contextlib
 import hashlib
 import json
 import logging
+import threading
 import time
 from collections.abc import Awaitable, Callable
 
@@ -99,25 +100,43 @@ def _git() -> str | None:
     return provenance.commit()  # the string runs carry: `git describe --always --dirty --abbrev=12`
 
 
+class _Facts:
+    """What does not change while the hub runs (`git describe`, the machine, calibration and assets), read once under a lock: the hub starts
+    reading them as soon as it is up, so the first request finds them done (it took 1.0-1.4 s after each restart, and two first requests
+    read them twice: #807, `deploy_slow` in real.err.log), and a request that comes first waits for that one read."""
+
+    def __init__(self, spec, rig: str | None):
+        self._spec, self._rig, self._lock = spec, rig, threading.Lock()
+        self._read: tuple[str | None, dict] | None = None
+
+    def get(self) -> tuple[str | None, dict]:
+        with self._lock:
+            if self._read is None:
+                self._read = (_git(), extra_facts(self._spec, self._rig))
+            return self._read
+
+
 def _loop_stalled(**fields) -> None:
     jsonlog.event(_LOG, logging.WARNING, "loop_stall", f"the event loop was held {fields['ms']:.0f} ms (no request answered meanwhile)", **fields)
 
 
 def handler(
-    spec, live: Callable[[], object], rig: str | None, app: web.Application, siblings: tuple[int, ...] = ()
+    spec, live: Callable[[], object], rig: str | None, app: web.Application, siblings: tuple[int, ...] = (), warm: bool = False
 ) -> Callable[[web.Request], Awaitable[web.Response]]:
     """The GET /api/deploy handler (host/server.py registers it, inside the access guard as every route): `live()` is the hub's session, or None.
     It adds `footprint`: the hub's process tree's memory per pid and role (host/tools/footprint.py), the newest sample of the watch that runs
     with `app` and judges every one, together with the `siblings` hubs' (their ports; each one's own tree from its /api/deploy), against the
     limits, saying so in the log. A request never scans the process table itself: that was 93-97 % of its time and grew with the machine's load
-    (#807). The event loop is watched too (`loop_stall`), and a slow answer logged (`deploy_slow`)."""
+    (#807). The event loop is watched too (`loop_stall`), and a slow answer logged (`deploy_slow`). `warm`: the server's own run reads the fixed
+    facts as soon as it is up (`_Facts`); a test's app leaves them to its first request."""
+    facts = _Facts(spec, rig)
     inner = hwc_deployinfo.handler(
         paths.ROOT,
         lambda: paths.state_dir(),
         schema=SCHEMA,
         service_env=SERVICE_ENV,
-        git=_git,
-        extra_facts=lambda: extra_facts(spec, rig),
+        git=lambda: facts.get()[0],
+        extra_facts=lambda: facts.get()[1],
         live_status=lambda: power_info(live()),
         claim_status=lambda: leasing.claim_info(live()),
     )
@@ -126,8 +145,16 @@ def handler(
     watch = footprint.Watch(peers=footprint.peers_of(origins))
     beats: list[asyncio.Task] = []
 
+    async def read_facts() -> None:
+        try:
+            await asyncio.get_running_loop().run_in_executor(None, facts.get)
+        except Exception as e:  # noqa: BLE001 the first request reads them again and answers with the error; this is only the early start
+            _LOG.warning("the facts of /api/deploy were not read at startup: %s: %s", type(e).__name__, e)
+
     async def start(_app: web.Application) -> None:
         watch.start()
+        if warm:
+            beats.append(asyncio.get_running_loop().create_task(read_facts()))
         beats.append(asyncio.get_running_loop().create_task(LoopWatch(_loop_stalled).run()))
 
     async def stop(_app: web.Application) -> None:

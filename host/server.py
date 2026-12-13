@@ -94,6 +94,7 @@ class MountCtx:
     rig_kind: str
     runs: Path
     siblings: tuple[int, ...] = ()
+    prewarm: bool = False  # the server's own run (not a test's app): what a mount reads once is read at startup
 
 
 Handler = Callable[[web.Request], Awaitable[web.StreamResponse]]
@@ -134,7 +135,9 @@ def _place(c: MountCtx) -> Handlers:
 # the table is served and one served is in the table (tests/test_route_mounts.py)
 MOUNTS: dict[str, Callable[[MountCtx], Handlers]] = {
     "robot": lambda c: {("/api/robot", "GET"): robot},  # {id, robot_hash}
-    "deploy": lambda c: {("/api/deploy", "GET"): deployinfo.handler(c.machine, lambda: c.app[HUB].live, c.rig_kind, c.app, c.siblings)},  # what this server is
+    "deploy": lambda c: {
+        ("/api/deploy", "GET"): deployinfo.handler(c.machine, lambda: c.app[HUB].live, c.rig_kind, c.app, c.siblings, warm=c.prewarm)
+    },  # what this server is
     "hubs": lambda c: {("/api/hubs", "GET"): hubs.handler()},  # the machines' hubs as they answer now (the page's switcher)
     "monitor": lambda c: {("/ws/monitor", "GET"): monitorfeed.handler()},  # the real hub's frames, one way, for the monitor page (host/tools/monitorfeed.py)
     "runsframes": lambda c: {
@@ -188,7 +191,7 @@ def make_app(
     app = hwc_app(config(machine, opening), allow=Allow.parse(allowed, bind, ALLOW_HINT, siblings=sibs), prewarm=prewarm)
     runs = paths.runs_dir()  # read when the app is made (SP2_STATE_DIR), not at import
     runs.mkdir(parents=True, exist_ok=True)
-    ctx = MountCtx(app=app, machine=machine, rig_kind=machsel.rig_kind(), runs=runs, siblings=tuple(sibs))
+    ctx = MountCtx(app=app, machine=machine, rig_kind=machsel.rig_kind(), runs=runs, siblings=tuple(sibs), prewarm=prewarm)
     for name in routetable.mounts(machine.kind):  # the table's order; never beside the real host's tick
         if name in STATIC_MOUNTS:
             STATIC_MOUNTS[name](ctx)
