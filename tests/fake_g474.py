@@ -1,6 +1,9 @@
 """A scripted G474 on a pty, for the link's supervision tests (no simulator): it answers CONFIG and POWER,
-streams a STATUS at `hz`, records every TARGET, and can go silent, deaf, or away."""
+streams a STATUS at `hz`, records every TARGET, and can go silent, deaf, or away. A POWER is refused where the firmware refuses it:
+the states are the C core's own answer (`not_from`), so this fake cannot accept what the board would not (#847). What it leaves out:
+drives that trip, a platform that moves, and `enabling` (an Enable is `on` at once)."""
 
+import functools
 import math
 import os
 import threading
@@ -9,9 +12,21 @@ import tty
 
 import numpy as np
 
+from host.emu import lib
 from host.link import wire
 from host.link.linkio import FdTransport, LinkClosed
-from host.link.wiremsg import Status
+from host.link.wiremsg import ACTIONS, STATES, Status
+
+
+@functools.cache
+def not_from(state: str, action: str) -> str | None:
+    """The firmware's refusal (firmware/g474/core/fw_power.c) of `action` in `state` with no drive tripped and none found enabled, or None
+    where the state allows it: asked of the C core itself, forced into that state. (Its other refusals are about drives a bare core has not heard.)"""
+    fw = lib.FwC(0.0, hardened=True)
+    fw.force_state(STATES.index(state))
+    if fw.power(0.0, ACTIONS.index(action)) or not (action == "clear" or "not while" in fw.err):
+        return None
+    return fw.err
 
 
 class FakeG474:
@@ -132,6 +147,32 @@ class FakeG474:
         self.cfg = self.last_config.crc
         self._put(wire.Reply(m.seq, True))
 
+    def _refusal(self, action: str, leg: int | None) -> str | None:
+        """Why the firmware refuses this POWER now (fw_power, fw_reboot), None where it takes it."""
+        if action in self.refuse:
+            return self.refuse[action]
+        if not self.supply_on and action != "stop":
+            return f"{action}: the motor supply is off (switch it on: MPWR)"
+        if action == "reboot":
+            if self.state not in ("off", "fault"):
+                return f"reboot: not while {self.state} (off or fault only)"
+            return f"reboot: leg {leg}'s crank angle is known (qok 1): it is not taken from the landing again" if self.qok >> (leg or 0) & 1 else None
+        if action == "stop" and self.state == "booting" and self.adopted:
+            return None
+        if (why := not_from(self.state, action)) is None and action == "enable" and self.qok != wire.QOK_ALL:
+            return "enable: legs have no crank angle (qok 0): Release, then reboot the legs"
+        return why
+
+    def _power(self, m: wire.PowerCmd) -> None:
+        self.powers.append(m.action)
+        self.ack = m.seq
+        why = self._refusal(m.action, m.leg)
+        if m.action == "reboot":
+            self.reboots.append(m.leg)
+        elif why is None and (m.action != "stop" or (self.supply_on and self.state != "booting")):  # (a Stop brakes; a boot, or a dark fault, goes on)
+            self.state = {"enable": "on", "release": "off", "stop": "stopped"}[m.action]
+        self._put(wire.Reply(m.seq, why is None, why or ""))
+
     def _run(self) -> None:
         dec, due = wire.Decoder(), time.monotonic()
         while not self._stop.is_set():
@@ -158,14 +199,7 @@ class FakeG474:
                         self.supply_on = m.level == wire.MPWR_ON
                     self._put(wire.MpwrState(on=self.supply_on, ms=0, dwell_ms=0, seq=m.seq))
                 elif isinstance(m, wire.PowerCmd):
-                    self.powers.append(m.action)
-                    self.ack = m.seq
-                    why = self.refuse.get(m.action)
-                    if m.action == "reboot":
-                        self.reboots.append(m.leg)
-                    elif why is None:
-                        self.state = {"enable": "on", "release": "off", "stop": "stopped", "clear": "off"}[m.action]
-                    self._put(wire.Reply(m.seq, why is None, why or ""))
+                    self._power(m)
             if self.usb_fault and self.state == "on" and time.monotonic() - self.rx_t > self.usb_fault:
                 self.state, self.fault = "fault", f"host silent for {self.usb_fault * 1e3:.0f} ms"  # (the firmware's USB_FAULT)
             if time.monotonic() >= due:

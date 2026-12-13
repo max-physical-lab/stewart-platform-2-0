@@ -11,6 +11,7 @@ import numpy as np
 import pytest
 
 from host.base.refused import Refused
+from host.link import wire
 from host.link.calmodel import IDENTITY
 from host.link.linkio import Clock, EventLog, Unanswered
 from host.link.wiremsg import Status
@@ -185,6 +186,7 @@ def test_a_reboot_that_is_answered_clears_the_count(fake):
     clock = Clock()
     m = RealMachine(fake.connect, IDENTITY, clock, EventLog(clock=clock), link_timeout=3.0).open()
     try:
+        fake.qok = wire.QOK_ALL & ~1  # leg 0's crank angle is unknown: the only leg the firmware reboots
         fake.deaf = True
         with pytest.raises(Unanswered):
             m.power("reboot", 0)
