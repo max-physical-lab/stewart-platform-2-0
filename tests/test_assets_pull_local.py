@@ -1,6 +1,9 @@
 """tools/assets-pull.sh local (#797): this Mac's own copies (kept sets, other checkouts, deployed builds) are judged and the first fresh one
 is taken, with no ssh; a judge that crashes is an error, not a stale copy (#827). The sandbox is the lane Box, as in tests/test_assets_pull.py."""
 
+import shutil
+import subprocess
+
 from tests.assets_pull_box import pull, staged
 from tests.lane_box import Box, is_stale, mark_stale
 
@@ -24,6 +27,17 @@ def test_local_takes_a_fresh_set_this_mac_keeps_with_no_ssh(tmp_path):
     took = pull(b, source="local", **env)
     assert took.returncode == 0 and (b.repo / "web" / "assets" / "motion_space.json").read_text() == "kept\n", (took.stdout, took.stderr)
     assert not (tmp_path / "ssh-calls").exists()
+
+
+def test_local_passes_over_a_source_that_is_gone(tmp_path):
+    """Another run's temporary worktree, listed as a source and removed before the copy, ended a deploy-build with exit 73 (12-14)."""
+    b = Box(tmp_path)
+    mark_stale(b)
+    gone = tmp_path / "gone"
+    subprocess.run(["git", "-C", str(b.repo), "worktree", "add", "-q", "--detach", str(gone)], check=True, env=b.env)
+    shutil.rmtree(gone)  # git still lists it
+    r = pull(b, source="local", HOME=str(tmp_path / "home"), SP2_PRODUCT_CACHE=str(tmp_path / "cache"))
+    assert r.returncode == 1 and "not judged" not in r.stderr and is_stale(b) and staged(b) == [], (r.stdout, r.stderr)
 
 
 def test_local_says_a_crashing_judge_instead_of_calling_every_copy_stale(tmp_path):

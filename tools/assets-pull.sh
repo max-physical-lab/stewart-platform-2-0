@@ -83,10 +83,11 @@ lockf_cmd=$(plat_lockf_cmd "$here")  # the lockf command word for this platform 
 LEAF='$(for f in stewart.xml motion_space.json provenance.json delivery.json ball_lag.json rig.json catalog.json joint_limits.json servo.json collision.npz model.glb model_display.glb; do [ -e "web/assets/$f" ] && echo "web/assets/$f"; done)'
 WHOLE='web/assets $( [ -d cad/out ] && echo cad/out )'
 # download <src> <leaf|whole> <dir>: that part of the peer's copy unpacked into <dir>. Status 0; 3 when <src> has no built assets or none of the
-# part is there (checked on its side, so a transfer that dies midway is not mistaken for that); 4 did not unpack; otherwise the ssh or tar status
+# part is there (checked on its side, so a transfer that dies midway is not mistaken for that), or <src> is gone (a run's temporary worktree, removed
+# after it was listed); 4 did not unpack; otherwise the ssh or tar status
 download() {
   case $2 in leaf) _part=$LEAF ;; *) _part=$WHOLE ;; esac
-  ssh_ "$target" "cd $1 && { [ -d web/assets ] || exit 3; set -- $_part; [ \$# -gt 0 ] || exit 3; tar -c${z}${th}f - \"\$@\"; }" </dev/null >"$3/pull.tar" || return  # (ssh's own words reach the job's output: two 255s in one evening could not be told apart)
+  ssh_ "$target" "cd $1 2>/dev/null || exit 3; [ -d web/assets ] || exit 3; set -- $_part; [ \$# -gt 0 ] || exit 3; tar -c${z}${th}f - \"\$@\" || { rc=\$?; [ -d web/assets ] || exit 3; exit \$rc; }" </dev/null >"$3/pull.tar" || return  # (ssh's own words reach the job's output: two 255s in one evening could not be told apart)
   tar -C "$3" -xf "$3/pull.tar" && rm -f "$3/pull.tar" || return 4
 }
 if [ -n "$fetching" ]; then  # one download on this Mac, at <dir> whole or not at all; a waiter finds it there
