@@ -25,7 +25,7 @@ def _drive_self(owned: list):
         runner = SimpleNamespace(lock=lock)
         _mode = "idle"
 
-        def require_on(self, planning=False):
+        def require_on(self, planning=False, settle=False):
             return None
 
         @property
@@ -60,7 +60,7 @@ def test_move_does_not_write_its_own_label_after_the_drive(monkeypatch):
     p = SimpleNamespace(signature="sig", rig=None, rate=1.0, home=None)
     host = SimpleNamespace(trim_frozen=False, mode=None, setpoint=[0.0])
     s = session_stub(host=host, mode="idle", machine=SimpleNamespace(status=lambda: SimpleNamespace(state="on"), zeros_unverified=None))
-    s.require_on = lambda planning=False: None
+    s.require_on = lambda *a, **k: None
     s.ready = lambda: [p]
     s.plan_start = lambda: [0.0]
     s.runner.rate = 1.0

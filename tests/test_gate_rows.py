@@ -126,7 +126,7 @@ def _probe_platform_trim(monkeypatch, tmp_path=None):
 def _probe_require_on(monkeypatch, tmp_path=None):
     # stream, move (driving or dry) and the scripts take Session.require_on: the machine on, then the pose known
     def fn(state):
-        fake = SimpleNamespace(machine=_machine(state), host=SimpleNamespace(lost=None), waiting=None)
+        fake = SimpleNamespace(machine=_machine(state), host=SimpleNamespace(lost=None, power="on"), waiting=None)
         realsession.Session.require_on(cast(Any, fake))
 
     return fn
@@ -135,7 +135,7 @@ def _probe_require_on(monkeypatch, tmp_path=None):
 def _probe_run_mode(monkeypatch, tmp_path=None):
     # a run mode (stream, move, script): realcmd.mode -> live.session.require_on() (the machine on, the pose known)
     def fn(state):
-        realsession.Session.require_on(cast(Any, SimpleNamespace(machine=_machine(state), host=SimpleNamespace(lost=None), waiting=None)))
+        realsession.Session.require_on(cast(Any, SimpleNamespace(machine=_machine(state), host=SimpleNamespace(lost=None, power="on"), waiting=None)))
 
     return fn
 

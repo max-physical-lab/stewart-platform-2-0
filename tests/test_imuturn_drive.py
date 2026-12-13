@@ -1,14 +1,15 @@
-"""host/calrun/imuturn.py driving() and step(): the probe's first move must not be lost to the host's tick that takes in the Enable (#833: 4 of 32
+"""Session.wait_driving and host/calrun/imuturn.py step(): the probe's first move must not be lost to the host's tick that takes in the Enable (#833: 4 of 32
 emulated runs left leg 0 3° off where it started, because the move was installed before that tick and the tick held the reads over it)."""
 
 import threading
-from types import SimpleNamespace
+from types import MethodType, SimpleNamespace
 
 import numpy as np
 import pytest
 
 from host.base.refused import Refused
 from host.calrun import imuturn as T
+from host.served.realsession import Session
 from host.session.host import Hold
 
 
@@ -37,15 +38,16 @@ def session(*, host_sees_on_after: int):
         machine=SimpleNamespace(status=lambda: SimpleNamespace(state="on")),
         wait=lambda state, timeout=20.0: True,
     )
+    s.wait_driving = MethodType(Session.wait_driving, s)
     s.runner = SimpleNamespace(lock=threading.RLock(), failed=None)  # (set after: a stub built with runner= is the ratchet's)
     return s, sleeps
 
 
 def test_the_probe_waits_for_the_host_to_take_the_drives_in_before_its_first_move():
     s, sleeps = session(host_sees_on_after=4)
-    assert T.driving(s) is True and s.host.power == "on" and sleeps[0] == 4  # (waited for the tick, not just the machine's status)
+    assert s.wait_driving(10.0) is True and s.host.power == "on" and sleeps[0] == 4  # (waited for the tick, not just the machine's status)
     s, _ = session(host_sees_on_after=10**6)
-    assert T.driving(s, 0.5) is False  # (a host that never takes it in: the probe says the drives did not come on)
+    assert s.wait_driving(0.5) is False  # (a host that never takes it in: the probe says the drives did not come on)
 
 
 def test_a_move_the_host_dropped_is_refused_not_gone_on_with():

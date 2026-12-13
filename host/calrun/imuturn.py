@@ -341,21 +341,6 @@ def probe_enable(s) -> None:
             m.zeros_unverified = why
 
 
-def driving(s, timeout: float = 10.0) -> bool:
-    """The drives on and the host's tick has taken that in (False after `timeout` link s). `s.wait("on")` reads the machine's status; the host's tick
-    that first sees the transition holds the reads (host/session/host.py `_truth`) and so drops a Nudge installed before it did: the probe's first
-    step was lost in 4 of 32 emulated runs (REAL was never measured), the leg left 3° off where it started and the zero written 3° wrong (#833)."""
-    end = s.clock.now() + timeout
-    if not s.wait("on", timeout):
-        return False
-    while s.host.power != "on" and s.clock.now() < end:
-        s.clock.sleep(0.01)
-    if s.host.power != "on":
-        return False
-    with s.runner.lock:  # (the tick that took it is done: it holds the lock)
-        return True
-
-
 def step(s, dq, voided: Callable[[], bool], settle: float = SETTLE_S) -> None:
     """One Nudge of the cranks by `dq` (rad, six legs), run to rest (T from the peak acceleration the 8° in 1 s step was proven at: ACC_DEG_S2);
     Refused if the session stopped driving (a Stop, the host's death, the drives not on) or the move closes on no pose."""
@@ -421,7 +406,7 @@ def probe(s, probes: list[tuple[int, int]], voided: Callable[[], bool], cal: imu
     with held_lifted(s):
         probe_enable(s)
         try:
-            if not driving(s):
+            if not s.wait_driving(10.0):
                 raise Refused("zero.apply imu: the drives did not come on for the probe")
             with s.runner.lock:
                 s.host.trim_frozen = True

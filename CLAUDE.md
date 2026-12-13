@@ -105,6 +105,7 @@
 - 專案不依賴 macOS，平台差只在浮點最後一位（OCC 網格化例外：跨機頂點數會不同，見 `docs/pitfalls.md#tessellation-platform`）：測試只用容差／同機 A/B／per-platform golden；不呼叫 libm 的 numba 核心（kf、cam、setpoint）用一份跨平台 shared golden（`golden(..., shared=True)`，`docs/decisions.md` ADR-0016）（缺 golden 與缺建置產物的規則見 `docs/pitfalls.md#missing-product`）；腳本走 `tools/plat.sh`，不直接呼叫 `nproc`／`sysctl`／`stat -f`。
 
 **[實機主機](docs/pitfalls.md#real-host-group)**
+- 機器回報 on 早於主機的 tick：窗口內安裝的動作被無聲換成 Hold；要動的入口先 `require_on(settle=True)`，鎖內用 `require_on()`（[#](docs/pitfalls.md#drives-on-before-host)）。
 - 跳變守衛以經過的 tick 計（tick 被餓死時同一條軌跡的下一點不是跳變）（[#](docs/pitfalls.md#jump-per-elapsed-tick)）。
 - 靠近奇異點的坍塌先原地解扭（塌的一側推高、另一側拉低）再回家；姿態出路都被拒時走曲柄直線（[#](docs/pitfalls.md#collapse-near-singular)）。
 

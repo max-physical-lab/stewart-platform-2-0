@@ -22,7 +22,7 @@ def crank_filter(start=None):
     return StreamFilter(CrankBudget(30.0, 5000.0), np.zeros(6) if start is None else start)
 
 
-def session_at(pose, mode=None, require_on=lambda: None):
+def session_at(pose, mode=None, require_on=lambda *a, **k: None):
     plant = SimpleNamespace(rig={})
     return SimpleNamespace(
         host=SimpleNamespace(mode=mode or object(), setpoint=np.asarray(pose, float)),
@@ -71,7 +71,7 @@ def test_a_rest_pose_the_budget_does_not_hold_is_refused_before_the_machine_is_t
 
 
 def test_the_machine_must_be_on_before_a_stream_is_installed():
-    def not_on():
+    def not_on(*a, **k):
         raise ValueError("not on: enable it first")
 
     live = SimpleNamespace(

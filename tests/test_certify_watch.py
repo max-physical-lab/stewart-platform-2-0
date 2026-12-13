@@ -94,7 +94,7 @@ def _work(record_frames: list, live_ref: dict):
 
 def _live(monkeypatch, frames, worker):
     s = SimpleNamespace(
-        require_on=lambda: None,
+        require_on=lambda *a, **k: None,
         host=SimpleNamespace(mode=None, setpoint=np.zeros(6)),
         ready=lambda: (SimpleNamespace(home=stream_home(), signature="sig", rig=TWIN_RIG), None),
         runner=SimpleNamespace(lock=threading.Lock(), rate=800.0, next=0.0),
@@ -116,15 +116,15 @@ def _live(monkeypatch, frames, worker):
     return live, ref
 
 
-def test_a_balance_way_home_is_planned_in_the_worker_and_said_as_balance(monkeypatch):
-    frames: list = []
+def _balance_live(monkeypatch, frames: list):
+    """A stub hub whose Balance start runs through realmodes.start with a worker that plans the way home: (live, worker)."""
     worker = FakeWorker({})
     live, ref = _live(monkeypatch, frames, worker)
     worker.work = _work(frames, ref)
     s = live.session
     s.runner.sensor_fault = None
     s.ready = lambda: (SimpleNamespace(home=stream_home(), signature="sig", rig=TWIN_RIG), None)
-    s.require_on = lambda: None
+    s.require_on = lambda *a, **k: None
     s.host.mode = None
     p = SimpleNamespace(request=SimpleNamespace(mode="balance", record=None, secs=20.0, at=None), stage="s", tier="t", scale=1.0)
     monkeypatch.setattr(realmodes.modegate, "snapshot", lambda live: SimpleNamespace(sig="sig"))
@@ -139,11 +139,37 @@ def test_a_balance_way_home_is_planned_in_the_worker_and_said_as_balance(monkeyp
     live.start_trial = lambda *a, **k: None
     s.runner.lock = threading.Lock()
     s.log = SimpleNamespace(add=lambda *a, **k: None)
+    return live, worker
+
+
+def test_a_balance_way_home_is_planned_in_the_worker_and_said_as_balance(monkeypatch):
+    frames: list = []
+    live, worker = _balance_live(monkeypatch, frames)
+    s = live.session
     realmodes.start(live, "page", {"type": "mode", "mode": "balance"})
     assert [c[0] for c in worker.calls] == ["plan_home"], "the way home is the worker's"
     assert worker.calls[0][1][3] is TWIN_RIG, "planned and judged on the twin's rig (its args: start, home, rate, rig)"
     assert {f["kind"] for f in frames} == {"balance"} and {f["mode"] for f in frames} == {"balance"}
     assert live.planning is None and s.host.mode is not None and s.host.mode[0] == "built"
+
+
+def test_a_balance_is_not_installed_when_the_drives_were_taken_in_only_after_the_way_was_planned(monkeypatch):
+    """#863: the check before the plan (settle) passed, but under the install's lock the host has not taken the drives in (a tick would drop the
+    Balance with a Hold): refused, nothing installed, no trial started."""
+    live, worker = _balance_live(monkeypatch, [])
+    s = live.session
+    calls: list[bool] = []
+
+    def require_on(*a, settle=False, **k):
+        calls.append(settle)  # (True: the early call, which may wait; False: the call under the install's lock)
+        if not settle:
+            raise ValueError("the drives just came on and the host has not taken that in yet")
+
+    s.require_on = require_on
+    live.start_trial = lambda *a, **k: pytest.fail("a trial must not start")
+    with pytest.raises(ValueError, match="has not taken that in yet"):
+        realmodes.start(live, "page", {"type": "mode", "mode": "balance"})
+    assert calls == [True, False] and s.host.mode is None
 
 
 def test_within_one_call_the_percent_never_goes_back():
@@ -293,7 +319,7 @@ def test_a_balance_way_home_not_certified_in_time_is_refused_and_nothing_is_inst
     worker.work = _work(frames, ref)
     s = live.session
     s.runner.sensor_fault = None
-    s.require_on = lambda: None
+    s.require_on = lambda *a, **k: None
     s.host.mode = None
     p = SimpleNamespace(request=SimpleNamespace(mode="balance", record=None, secs=20.0, at=None), stage="s", tier="t", scale=1.0)
     monkeypatch.setattr(realmodes.modegate, "snapshot", lambda live: SimpleNamespace(sig="sig"))
@@ -333,7 +359,7 @@ def test_a_balance_start_that_fails_before_its_try_leaves_no_planning_watch(monk
     live, _ref = _live(monkeypatch, frames, worker)
     s = live.session
     s.runner.sensor_fault = None
-    s.require_on = lambda: None
+    s.require_on = lambda *a, **k: None
 
     def boom():
         raise RuntimeError("ready gate broke")

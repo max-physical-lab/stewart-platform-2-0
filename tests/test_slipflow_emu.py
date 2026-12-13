@@ -140,11 +140,11 @@ def test_the_gyros_hops_name_two_legs_gravity_leaves_to_the_camera(tmp_path, mon
 
 
 def test_the_slip_probe_takes_the_drives_in_through_the_one_wait_the_whole_turn_probe_uses(tmp_path, monkeypatch):
-    """#833: both probes come on through `imuturn.driving` (the machine on AND the host's tick past it), not the machine's status alone."""
+    """#833: both probes come on through `Session.wait_driving` (the machine on AND the host's tick past it), not the machine's status alone."""
     s, _ = slipped(tmp_path, monkeypatch, (2,), [20.0])
     calls = []
-    real = T.driving
-    monkeypatch.setattr(T, "driving", lambda *a, **k: calls.append(1) or real(*a, **k))
+    real = type(s).wait_driving
+    monkeypatch.setattr(type(s), "wait_driving", lambda self, *a, **k: calls.append(1) or real(self, *a, **k))
     try:
         slipflow.truth(s, list(range(6)))
     finally:

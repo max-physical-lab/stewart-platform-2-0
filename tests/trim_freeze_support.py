@@ -35,7 +35,7 @@ def make_live(h, *, ready=None, epoch: int = 0):
     def unready():
         raise RuntimeError("probe: not ready")
 
-    s = session_stub(host=h, mode="idle", require_on=lambda: None, ready=ready or unready)
+    s = session_stub(host=h, mode="idle", require_on=lambda *a, **k: None, ready=ready or unready)
     live = SimpleNamespace(
         session=s,
         vision=None,

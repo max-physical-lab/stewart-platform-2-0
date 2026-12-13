@@ -72,7 +72,7 @@ def mode(live, name: str, msg: dict | None = None, page=None) -> None:
         s.set_mode("idle")
         live.hold()
     elif name in RUNS:
-        s.require_on()
+        s.require_on(settle=True)
         live.hold(keep_label=True)
         with s.runner.lock:
             s.mode = name

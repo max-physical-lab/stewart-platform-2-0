@@ -114,7 +114,7 @@ def test_a_platform_stream_starts_on_the_omega_it_asked_for(monkeypatch):
     monkeypatch.setattr(streambudget, "stream_filter", lambda rig, rate, start: _filter(OMEGA, start))
     seen = {}
     plant = SimpleNamespace(rig={})
-    session = session_stub(host=SimpleNamespace(mode=object(), setpoint=since), require_on=lambda: None, ready=lambda: (plant, None))
+    session = session_stub(host=SimpleNamespace(mode=object(), setpoint=since), require_on=lambda *a, **k: None, ready=lambda: (plant, None))
     session.runner.rate, session.runner.next = 800.0, 0.0  # (the stream's filter is sized on the runner's rate and starts at its next tick)
     wall = SimpleNamespace(mode=None, anchor=lambda mode, pose: None, stream=lambda t: None)
     live = SimpleNamespace(

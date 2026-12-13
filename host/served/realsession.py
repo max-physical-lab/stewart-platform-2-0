@@ -56,6 +56,7 @@ if TYPE_CHECKING:
     from ..emu.process import EmuProcess
 
 _log = logging.getLogger(__name__)
+ON_SETTLE_S = 2.0  # link s: how long a command that drives waits for the host's tick to take an Enable in (Session.wait_driving)
 READY_TIMEOUT = 15.0  # link s: what Session.open waits for the machine and its clock fit (host/session/ready.py)
 # The mode this session takes itself: idle (a page's `mode idle`). The ball modes are trials (host/served/realmodes.py), built by host/session/automodes.py.
 
@@ -359,18 +360,37 @@ class Session:
         host/session/modectx.py's from_real and started as a trial (host/served/realmodes.py start): not here."""
         if mode != "idle":
             raise ValueError(f"mode {mode!r}: a ball mode is a trial (host/served/realmodes.py start); this session sets 'idle'")
-        self.require_on()
+        self.require_on(settle=True)
         with self.runner.lock:
             self.host.mode = stop_mode(self.host)
             self.mode = "idle"
         self.log.add("mode", mode="idle")
 
-    def require_on(self, planning: bool = False) -> None:
-        """What anything that drives needs (ValueError: not): the machine on, and the pose known. `planning`: a plan that drives nothing
-        (a dry move) also goes ahead on a lost pose when the camera saw the plate lately (plan_start)."""
+    def wait_driving(self, timeout: float = ON_SETTLE_S) -> bool:
+        """The drives on AND the host's tick has taken that in (False after `timeout` link s). The one wait for it: the machine says `on` a tick
+        or more before the host does, and the tick that first sees it replaces the host's mode with a Hold (host/session/host.py `_truth`), so a
+        motion installed in between is silently dropped (#833: 4 of 32 probes; a stream or a Balance started right after an Enable the same).
+        Never call it holding the runner's lock: that tick takes it."""
+        end = self.clock.now() + timeout
+        if not self.wait("on", timeout):
+            return False
+        while self.host.power != "on" and self.clock.now() < end:
+            self.clock.sleep(0.01)
+        if self.host.power != "on":
+            return False
+        with self.runner.lock:  # (host.power turns on at the head of the tick that takes it in; the Hold that tick installs is written under this lock)
+            return True
+
+    def require_on(self, planning: bool = False, settle: bool = False) -> None:
+        """What anything that drives needs (ValueError: not): the machine on and the host's tick has taken that in, and the pose known.
+        `settle`: wait ON_SETTLE_S for that tick (wait_driving; for a caller outside the runner's lock, before it plans); else it refuses at once, the
+        form for a caller holding the lock, where that tick cannot run: a mode installed under it is never overwritten by the tick's Hold.
+        `planning`: a plan that drives nothing (a dry move) also goes ahead on a lost pose when the camera saw the plate lately (plan_start)."""
         realreprobe.refuse_while_waiting(self.waiting, "drive")
         if self.machine.status().state != "on":
             raise ValueError(f"the machine is {self.machine.status().state}: Enable it first")
+        if self.host.power != "on" and not (settle and self.wait_driving()):
+            raise ValueError("the drives just came on and the host has not taken that in yet: again in a moment (the tick that does would drop a motion)")
         if self.host.lost and not (planning and self.host.camera.fresh(self.host.t) is not None):
             raise ValueError(f"not while the pose is unknown: {self.host.lost}")
 

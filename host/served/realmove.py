@@ -60,7 +60,7 @@ def start(live, page, msg: dict, park: bool = False) -> None:
     s = live.session
     if isinstance(s.host.mode, (Go, ScriptRun)):
         raise ValueError("still moving: Stop it, or wait for it to end")
-    s.require_on(planning=dry)  # a dry move plans on a lost pose from the camera's (plan_start); a move that drives needs the pose
+    s.require_on(planning=dry, settle=True)  # a dry move plans on a lost pose from the camera's (plan_start); a move that drives needs the pose
     if not dry and (why := zerogate.gate(live)) is not None:  # driving on zeros the camera has not checked (host/calrun/zerocheck.py)
         raise ValueError(f"move: {why}")
     p = s.ready()[0]

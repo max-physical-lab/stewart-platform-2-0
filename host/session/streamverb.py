@@ -50,7 +50,7 @@ def _platform(live, page, msg: dict) -> None:
             if omega is not None:  # (after the walk took the target: a refused one changes nothing; the tick reads it under this lock)
                 s.host.mode.filter.omega = omega
             return
-    s.require_on()
+    s.require_on(settle=True)
     s.ready()
     with s.runner.lock:
         since = s.host.setpoint.copy()

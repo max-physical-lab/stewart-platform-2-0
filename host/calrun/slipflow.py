@@ -93,7 +93,7 @@ def _drive(s, cal: imucal.Cal, first: tuple[slipsolve.Obs, imuturn.Rest], legs: 
             if not state["driving"]:
                 state["driving"] = True  # (before the Enable: whatever comes on is stopped below, a wait that timed out included)
                 imuturn.probe_enable(s)
-                if not imuturn.driving(s):
+                if not s.wait_driving(10.0):
                     raise Refused("zero.apply slip: the drives did not come on for the probe")
                 with s.runner.lock:
                     s.host.trim_frozen = True

@@ -129,7 +129,7 @@ def start(live, page, msg: dict) -> None:
     s = live.session
     if s.runner.sensor_fault is not None:
         raise ValueError(f"camera: {s.runner.sensor_fault}: Balance is not run without its camera (open the session again)")
-    s.require_on()
+    s.require_on(settle=True)
     assert p.scale is not None  # (a ball mode has a stage, so a rung: plan)
     ctx = modectx.from_real(live, p.scale)  # (refused: ValueError, nothing started)
     epoch = live.admitted_epoch()  # (a Stop after this command was admitted voids this trial: checked again under the lock, before anything is installed)
@@ -149,6 +149,7 @@ def start(live, page, msg: dict) -> None:
             ) from e
         mode = automodes.build(ctx, p.request.mode, way)
         with s.runner.lock:  # one section: the check, the install and the trial's bookkeeping (no Stop lands between them)
+            s.require_on()  # (again, under the lock: the tick that takes an Enable in cannot run now, and would drop this install if it had not)
             live.stops.check(epoch)  # (a Stop during the build holds the machine: the way home must not be installed over that Hold)
             if p.request.at is not None:
                 if not isinstance(mode, Policed) or not isinstance(mode.policy, Targets):
