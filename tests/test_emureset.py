@@ -13,6 +13,7 @@ from host.session import machsel
 from host.contract import verbs
 from host.served import reallive
 from host.rules.opening import Opening
+from hw.ball import BENCH
 
 
 def _live(state="on", k=0.5):
@@ -58,7 +59,7 @@ def test_a_new_ball_comes_back_as_a_new_emulator_adopted_and_the_old_one_is_gone
     live.start()
     try:
         first = live.session.emulator
-        assert first is not None and first.ball_kind == "golf"
+        assert first is not None and first.ball_kind == BENCH
         emureset.reopen(live, None, {"type": "sim", "action": "kind", "kind": "pingpong"})
         assert live.absent and "pingpong" in live.session.machine.why
         end = time.monotonic() + 120
