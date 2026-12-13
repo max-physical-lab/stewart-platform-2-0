@@ -1,5 +1,6 @@
-// The data of control_window_api.test.mjs (Phase 0b, pinned, no behaviour). Generated once from build() and reviewed; each table is
-// the reference the test compares with, so a change to any of them is a change to the page's window API and goes in the same commit.
+// The data of control_window_api.test.mjs (pinned, no behaviour). Written from build() by `UPDATE_WINDOW_API=1 sh tools/node-test.sh
+// tests/control_window_api.test.mjs`: after a change to the page's window API, run it, read the diff and commit it with the change.
+// NOT_WINDOWS is written by hand. Comments inside a written table do not survive a rewrite.
 // SNAPSHOT: each object build() leaves (and each nested object web/control/main.js reaches): its members, own and inherited, with their kinds.
 // API: the object build() returns, in its order. UNITS: build()'s units in source order (see control_window_reach.mjs); a bus.add unit
 // lists its stages and the calls of each. DESK, DESK_TABS, DESK_WIN: the members of the desk, of desk.tabs and of a desk window.
@@ -105,7 +106,7 @@ export const UNITS = {
     'reasonSlot',
     'movePanel',
     'targetReason.lane',
-    'modeOf', // the lane's visible() reads the mode (web/control/page.js)
+    'modeOf',
     'target.sentOwn',
     'cmd.run',
     'refusals.refused',
@@ -114,7 +115,7 @@ export const UNITS = {
     'pose.decided',
     'posePanel',
     'targetReason.lane',
-    'modeOf', // the lane's visible() reads the mode (web/control/page.js)
+    'modeOf',
     'ask',
     'ghost.show',
     'inspect.onPose',
@@ -146,7 +147,7 @@ export const UNITS = {
     'pick.sync',
     'scriptCard',
     'targetReason.lane',
-    'modeOf', // the lane's visible() reads the mode (web/control/page.js)
+    'modeOf',
     'modeSwitch',
     'has',
     'modeList',
@@ -211,7 +212,7 @@ export const UNITS = {
     'gate.why',
     'poseCtl.readiness',
     'store.get',
-    'consoleRefusal', // the console's refusal (refusals.js): its say, alert and pauseFailed are the arrows below
+    'consoleRefusal',
     'bar.say',
     'now.alert',
     'pause.failed',
@@ -448,5 +449,4 @@ export const DESK_TABS = ['away', 'isAway', 'isShown', 'item', 'offer', 'onChang
 export const DESK_WIN = ['body', 'root', 'show', 'size'];
 
 // ---- the event types the page's listeners are registered for (document, elements and window), sorted: a misspelt type is a new one ----
-export const EVENTS = ['blur', 'change', 'click', 'contextmenu', 'dblclick', 'input', 'keydown', 'keyup', 'lostpointercapture', 'mousedown',
-  'pointercancel', 'pointerdown', 'pointerleave', 'pointermove', 'pointerup', 'resize', 'visibilitychange', 'wheel'];
+export const EVENTS = ['blur', 'change', 'click', 'contextmenu', 'dblclick', 'input', 'keydown', 'keyup', 'lostpointercapture', 'mousedown', 'pointercancel', 'pointerdown', 'pointerleave', 'pointermove', 'pointerup', 'resize', 'visibilitychange', 'wheel'];

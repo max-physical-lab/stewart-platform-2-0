@@ -2,7 +2,7 @@
 // own text and imports); what it builds, returns and calls is pinned in control_window_api_data.mjs: each window's members (SNAPSHOT),
 // the returned API (API), each unit of build() with its calls in order (UNITS), the desk's allowlists, the event types the page
 // listens for (EVENTS).
-// Any drift fails here: update the data in the same commit as the change (Phase 4 replaces it with defineWindow).
+// Any drift fails here: UPDATE_WINDOW_API=1 rewrites the data from the page; commit its diff with the change.
 // KNOWN LIMITS (not checked here; Phase 4's contract replaces this snapshot):
 //  - call ARGUMENTS are not pinned, only callee names: `lead.hello(m.you)` → `m.them`, `pause.hello(m.sim ?? null)` → `pause.hello(m)`
 //    and `lockModes(sw, ready, …)` → `null` all stay green.
@@ -14,7 +14,7 @@
 // build()'s locals are pinned by name (the units and their calls): a rename fails UNITS on purpose. Phase 5 moves them into modules
 // and replaces this test.
 import assert from 'node:assert/strict';
-import { readFileSync, readdirSync } from 'node:fs';
+import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { buildPage, MAIN } from './control_window_api.mjs';
 import { FIRST, LINK, LISTENED } from './control_window_env.mjs';
@@ -41,7 +41,7 @@ function sameUnits(want, got) {
   if (!added.length && !removed.length) return;
   const change = removed.length === added.length ? removed.map((r, i) => `${r} -> ${added[i]}`).join(', ') : `removed ${removed.join(', ')}; added ${added.join(', ')}`;
   assert.fail(`build()'s units drifted: ${change}. Intended for a local of build(): its locals are pinned by name (control_window_api_data.mjs UNITS,\
- and the calls it reads). Update UNITS in the same commit; Phase 5 moves them into modules and replaces this test.`);
+ and the calls it reads). Run this file with UPDATE_WINDOW_API=1 and commit the diff; Phase 5 moves them into modules and replaces this test.`);
 }
 // a set comparison that names each member added and each removed (the failure says which)
 function sameSet(what, want, got) {
@@ -68,8 +68,35 @@ walk(new URL('../web/control/', import.meta.url));
 const pageJs = pageFiles.filter((u) => u.pathname.endsWith('.js'));
 const rel = (u) => u.pathname.split('/web/control/')[1];
 
+const objects = Object.keys(win).filter((k) => isWindow(win[k]) && !NOT_WINDOWS.includes(k));
+const namesOf = (o) => membersOf(o).map((m) => m.split(':')[0]);
+
+if (process.env.UPDATE_WINDOW_API) {
+  // each table is rewritten in place (`export const NAME = …;`), in its order: the members that stay keep their place in the diff
+  const kept = (want, got) => [...want.filter((x) => got.includes(x)), ...got.filter((x) => !want.includes(x))];
+  const row = (a) => `[${a.map((x) => `'${x}'`).join(', ')}]`;
+  const tree = (v, pad = '') => {
+    const [open, close, items] = Array.isArray(v) ? ['[', ']', v.map((x) => `'${x}'`)] : ['{', '}', Object.entries(v).map(([k, x]) => `'${k}': ${tree(x, `${pad}  `)}`)];
+    return items.length ? `${open}\n${items.map((x) => `${pad}  ${x},\n`).join('')}${pad}${close}` : open + close;
+  };
+  const windows = kept(Object.keys(SNAPSHOT), [...objects, ...Object.keys(SNAPSHOT).filter((k) => k.includes('.') && at(k) !== undefined)]);
+  const snapshot = windows.map((k) => `  '${k}': ${row(kept(SNAPSHOT[k] ?? [], membersOf(at(k))))},\n`).join('');
+  const tables = {
+    SNAPSHOT: `{\n${snapshot}}`,
+    API: row(kept(API, Object.keys(page.api))),
+    UNITS: tree(Object.fromEntries([...units].map(([k, u]) => [k, u.stages ? { calls: u.calls } : u.calls]))),
+    DESK: row(namesOf(win.desk)), DESK_TABS: row(namesOf(win.desk.tabs)), DESK_WIN: row(namesOf(win.collision)),
+    EVENTS: row([...new Set(LISTENED)].sort()),
+  };
+  const url = new URL('./control_window_api_data.mjs', import.meta.url);
+  let text = readFileSync(url, 'utf8');
+  for (const [name, value] of Object.entries(tables)) text = text.replace(new RegExp(`(export const ${name} = )[^;]*;`), (_, head) => `${head}${value};`);
+  writeFileSync(url, text);
+  console.log('control_window_api_data.mjs rewritten from the page: read its diff, then run this file without UPDATE_WINDOW_API');
+  process.exit(0);
+}
+
 test('SNAPSHOT: every object build() leaves in a top-level name, and the nested objects main.js reaches, with their members', () => {
-  const objects = Object.keys(win).filter((k) => isWindow(win[k]) && !NOT_WINDOWS.includes(k));
   sameSet('top-level objects', Object.keys(SNAPSHOT).filter((k) => !k.includes('.')), objects);
   for (const key of Object.keys(SNAPSHOT)) {
     assert.ok(at(key) !== undefined, `${key}: nested path is gone`);
@@ -126,8 +153,8 @@ test('every top-level name build() declares is a snapshot object, a data name or
 });
 
 test('desk and desk.tabs: the members the page has are the members declared; every use of desk.tabs in a module names a declared one', () => {
-  sameSet('desk', DESK, membersOf(win.desk).map((m) => m.split(':')[0]));
-  sameSet('desk.tabs', DESK_TABS, membersOf(win.desk.tabs).map((m) => m.split(':')[0]));
+  sameSet('desk', DESK, namesOf(win.desk));
+  sameSet('desk.tabs', DESK_TABS, namesOf(win.desk.tabs));
   // a use is `desk.tabs.<member>` (declared), or the wrapper's definition `td.tabs = {` in library.js; an alias (`= desk.tabs`), a
   // bracket (`desk.tabs[…]`) or a bare use is a failure, since its member cannot be checked
   for (const src of pageJs) {
@@ -148,7 +175,7 @@ test('desk.add takes its body as an array (desk.add spreads it); a single node i
 });
 
 test('desk windows (the desk\'s add): the members the window has', () => {
-  for (const w of [win.collision, win.catcher.card.win]) sameSet('a desk window', DESK_WIN, membersOf(w).map((m) => m.split(':')[0]));
+  for (const w of [win.collision, win.catcher.card.win]) sameSet('a desk window', DESK_WIN, namesOf(w));
 });
 
 test('event listeners: the page registers exactly these event types (a misspelt type is a new one)', () => {

@@ -15,7 +15,7 @@ globalThis.window = { matchMedia: () => ({ addEventListener() {} }) };
 const I = { R: [[1, 0, 0], [0, 1, 0], [0, 0, 1]], t: [0, 0, 0] };
 const BODIES = ['crank', 'crank_yoke', 'rod', 'rod_yoke', 'fork', 'mount'];
 const rig = {
-  frame: ['f'], bodies: BODIES, platform: { ids: ['p'], center: [0, 0, 100], home: I },
+  frame: ['f'], bodies: BODIES, platform: { ids: ['p'], center: [0, 0, 100], zero_placement: I },
   legs: [0, 1, 2, 3, 4, 5].map((i) => ({
     joints: BODIES.map((b, k) => ({ point: [10 * i, k, 0], dir: [k % 2, 1 - (k % 2), 0] })),
     bodies: Object.fromEntries(BODIES.map((b) => [b, [`l${i}${b}`]])), mount: I })),
