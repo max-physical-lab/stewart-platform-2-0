@@ -100,7 +100,11 @@ def _cal():
 def test_the_1207_probes_choose_the_reads_with_the_runs_margins(rig):
     _, ik = rig
     cal = _cal()
-    out, table = T.choose_probed(ik, Q, LEGS, [tuple(c) for c in CANDS], [tuple(p) for p in PROBES], cal, DF)
+    sift = T.Sift(ik, Q, LEGS, [tuple(c) for c in CANDS], cal)
+    for p, f in zip(PROBES, DF, strict=True):
+        sift.add(tuple(p), f)
+    table = sift.choose()
+    out = T.turned(Q, LEGS, table[0][1])
     assert table[0][1] == ZERO
     assert table[0][0] == pytest.approx(0.1128, abs=2e-3)  # the run's truth (its log: 0.113°)
     assert table[1][0] == pytest.approx(0.2732, abs=3e-3)  # the next choice (its log: 0.273°, (1, −1, 1, −1, 1, −1))
@@ -129,9 +133,10 @@ def test_every_two_leg_mislabel_is_resolved_by_gravity_or_the_probes(rig, where)
             except Refused:
                 refused += 1
             cands = T.candidates(T.fits(ik, off, list(legs), axes, f))
-            probes = T.plan(ik, off, list(legs), cands, axes)
-            df = [T.change(ik, q, leg, d, axes) for leg, d in probes]
-            out, _ = T.choose_probed(ik, off, list(legs), cands, probes, axes, df)
+            sift = T.Sift(ik, off, list(legs), cands, axes)
+            while (ask := sift.next()) is not None:
+                sift.add(ask, T.change(ik, q, *ask, axes))
+            out = T.turned(off, list(legs), sift.choose()[0][1])
             assert np.allclose(out, q)
             resolved += 1
     assert refused == resolved and refused > 0

@@ -10,6 +10,7 @@ import pytest
 
 from host.base.refused import Refused
 from host.calrun import imuturn as T
+from host.cal import imucal
 from host.sense import imumount as IM
 from kin.crank import CrankIK
 from tests.built import fresh_rig
@@ -42,9 +43,10 @@ def _ambiguous(ik, axes, pose):
 def _resolve(ik, axes, q, f, legs, ks, df_of):
     off = T.turned(q, legs, ks)
     cands = T.candidates(T.fits(ik, off, legs, axes, f))
-    probes = T.plan(ik, off, legs, cands, axes)
-    df = [df_of(q, leg, d) for leg, d in probes]
-    return T.choose_probed(ik, off, legs, cands, probes, axes, df)[0]
+    sift = T.Sift(ik, off, legs, cands, axes)
+    while (ask := sift.next()) is not None:
+        sift.add(ask, df_of(q, *ask))
+    return T.turned(off, legs, sift.choose()[0][1])
 
 
 @pytest.mark.parametrize("where", list(POSES))
@@ -111,3 +113,41 @@ def test_no_choice_fits_the_probes_alone_is_refused(rig):
     q, f, legs, ks = _ambiguous(ik, axes, POSES["real-1205"])[0]
     with pytest.raises(Refused, match="the probes fit no whole turns alone"):
         _resolve(ik, axes, q, f, legs, ks, lambda q_, leg, d: np.zeros(3))
+
+
+# REAL 12-13 (felix link log 20261213-075309): the rest pose, legs 0/1/2/5 re-zeroed, the calibration board off. The run's read q, its 48
+# gravity candidates, its one probe (leg 5) and measured change, and the stored IMU calibration (rev 2005): that probe alone left the truth
+# at 0.110° and the next at 0.163° (< D_APART_DEG), refused.
+CAL_1213 = imucal.Cal(
+    np.array([[-0.032529, -0.492719, 0.869580], [0.011468, -0.870167, -0.492623], [0.999405, -0.006052, 0.033956]]),
+    np.array([1.002057, 0.988575, 1.019445]),
+    np.array([0.022700, 0.014938, 0.144006]),
+    np.array([0.019625, -0.012152]),
+    2005,
+)
+Q_1213 = np.array([-0.144141, 0.069198, -0.153583, 0.204916, -0.200115, 0.140715])
+LEGS_1213, FIRST_1213 = [0, 1, 2, 5], (5, 1)
+DF_1213 = np.array([-0.005874, 0.000766, 0.062950])
+CANDS_1213 = [
+    tuple(map(int, c.split(",")))
+    for c in (
+        "1,-2,3,-3 1,-1,2,-2 0,-1,1,-1 0,0,0,0 -1,2,-2,2 2,-1,3,-3 -1,-4,3,-2 1,0,1,-1 4,1,2,-3 0,-2,2,-2 -3,-1,-1,1 -1,-1,0,0 "
+        "1,1,0,0 0,-3,3,-3 -2,1,-2,2 4,1,2,-4 2,0,2,-2 0,1,-1,1 1,3,-1,1 3,0,2,-3 -2,-3,2,-1 3,2,1,-2 -1,0,-1,1 -3,-2,0,1 "
+        "2,3,-1,0 2,-1,3,-4 4,2,1,-3 3,0,3,-4 3,0,3,-3 3,1,2,-3 -1,-4,4,-2 -1,-2,1,-1 0,3,-2,2 0,-3,3,-2 -1,-3,3,-2 -2,-4,3,-1 "
+        "0,-3,4,-3 2,2,0,-1 2,0,2,-3 -2,-2,1,0 2,1,1,-1 3,3,0,-1 1,-2,4,-3 2,1,1,-2 3,1,1,-2 -1,-3,2,-2 1,-2,3,-4 -2,-4,3,-2 0,-2,3,-2"
+    ).split()
+]
+
+
+def test_the_probes_that_close_only_for_the_survivors_are_made_after_the_first(rig):
+    """A choice the first probe ruled out no longer narrows the next: the second probe closes and tells the two left apart."""
+    _, ik, _ = rig
+    assert T.plan(ik, Q_1213, LEGS_1213, CANDS_1213, CAL_1213) == [FIRST_1213]  # (one leg closes for all 48)
+    sift = T.Sift(ik, Q_1213, LEGS_1213, CANDS_1213, CAL_1213)
+    assert sift.next() == FIRST_1213
+    sift.add(FIRST_1213, DF_1213)
+    with pytest.raises(Refused, match="best 0.110°, next 0.163°"):
+        sift.choose()
+    while (ask := sift.next()) is not None:
+        sift.add(ask, T.change(ik, Q_1213, *ask, CAL_1213))  # (the truth's own change, as the model has it)
+    assert len(sift.probes) > 1 and sift.choose()[0][1] == (0, 0, 0, 0)
