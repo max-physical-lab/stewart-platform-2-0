@@ -110,6 +110,16 @@ def test_sense_reads_the_ball_through_camd(tmp_path, monkeypatch, xy, radius):
     assert got["conf"] >= 0.5 and 0 <= got["age_ms"] < 1000 and got["t"] > 0, got
 
 
+def test_no_ball_is_said_after_a_few_frames_not_the_whole_wait(tmp_path, monkeypatch):
+    cam = Camera(rig_of())
+    monkeypatch.setattr(realball, "SEEN_S", 5.0)  # (how long a frame may take to come: not how long a ball is looked for)
+    with _camd(np.zeros_like(_picture(cam, (30.0, -20.0), 20.0)), cam, tmp_path, monkeypatch) as (sensor, _, _):
+        realball.ball(_session(sensor))  # (the open)
+        asked = time.monotonic()
+        got = realball.ball(_session(sensor))
+    assert got["seen"] is False and got["t"] - asked < 2.0, (got, got["t"] - asked)
+
+
 def test_reads_within_the_linger_open_camd_once_and_it_closes_after(tmp_path, monkeypatch):
     cam = Camera(rig_of())
     with _camd(_picture(cam, (30.0, -20.0), 20.0), cam, tmp_path, monkeypatch) as (sensor, remote, _):

@@ -17,7 +17,8 @@ from .realsensor import Holdable, measured_plate
 if TYPE_CHECKING:
     from hw.camera import Frame
 
-SEEN_S = 0.5  # s of frames exposed after the ask that are looked through for one with the ball
+SEEN_S = 0.5  # s waited for a frame exposed after the ask
+LOOK_S = 0.1  # s of exposures after the ask looked through for one with the ball (12 at 120 fps): none shows it, there is none in view
 SWITCH_S = 5.0  # s waited for camd to be back on its board profile and grabbing, once the readers let go (it reopens the camera)
 
 
@@ -48,12 +49,12 @@ def _in_use() -> str | None:
 
 
 def _frame(session, sensor) -> Frame | None:
-    """The first frame exposed after now that shows a ball, else the newest exposed after now; None: none within SEEN_S."""
+    """The first frame exposed after now that shows a ball, else the newest of LOOK_S of them; None: none within SEEN_S."""
     asked, end, got = session.clock.now(), time.monotonic() + SEEN_S, None
     while time.monotonic() < end:
         if (f := sensor.newest) is not None and f.t >= asked:
             got = f
-            if f.px is not None:
+            if f.px is not None or f.t >= asked + LOOK_S:
                 break
         time.sleep(0.005)
     return got

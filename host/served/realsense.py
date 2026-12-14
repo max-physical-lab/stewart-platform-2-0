@@ -7,6 +7,7 @@ answers {why}."""
 from __future__ import annotations
 
 import threading
+import time
 
 import numpy as np
 
@@ -83,12 +84,9 @@ def camera() -> dict:
 
 
 def sense(live, page, msg: dict) -> None:
-    live._out(
-        {
-            "type": "sense",
-            "to": page,
-            "id": msg.get("id"),
-            "ok": True,
-            "data": {"imu": imu(live.session), "ball": realball.ball(live.session), "camera": camera()},
-        }
-    )
+    data, took = {}, {}  # (took_ms: the hub's time on each, so a slow reply says which sensor cost it, or that it was not the hub)
+    for name, read in (("imu", lambda: imu(live.session)), ("ball", lambda: realball.ball(live.session)), ("camera", camera)):
+        began = time.perf_counter()
+        data[name] = read()
+        took[name] = round((time.perf_counter() - began) * 1000)
+    live._out({"type": "sense", "to": page, "id": msg.get("id"), "ok": True, "data": {**data, "took_ms": took}})

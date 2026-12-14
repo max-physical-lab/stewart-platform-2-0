@@ -34,6 +34,7 @@ def test_sense_reads_the_tilt_while_another_client_drives_and_starts_no_stream(m
 
     got, streaming = run(body(), timeout=300)
     for one in got:
+        assert set(one["took_ms"]) == {"imu", "ball", "camera"} and one["took_ms"]["imu"] < 5000, one["took_ms"]
         imu = one["imu"]
         assert "why" not in imu, imu
         roll, pitch = imu["tilt_deg"]
