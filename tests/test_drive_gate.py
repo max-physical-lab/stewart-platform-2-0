@@ -124,3 +124,14 @@ def test_an_install_keeps_the_admissions_excuse_where_no_watch_can_look(monkeypa
     assert zerogate.drive_gate(live) is None
     monkeypatch.setattr(consistency, "blind", lambda live: pytest.fail("read under the runner's lock"))
     assert zerogate.drive_gate(live, installing=True) is None
+
+
+def test_the_stall_window_is_served_as_how_long_it_still_runs_and_why():
+    """jobdesk#104: /api/deploy says it (`hold_off`), so the bench's queue does not start a holder only to have its first motion refused."""
+    live = _live("real", (12.0, 469.0, "real-link"))
+    off = zerogate.hold_off(live)
+    assert off is not None and off["s"] == pytest.approx(48.0, abs=0.5) and off["why"] == zerogate.stalled(live)
+    assert "469 ms (real-link)" in off["why"]
+    assert zerogate.hold_off(_live("real", (61.0, 8850.0, "process"))) is None  # (the window is over)
+    assert zerogate.hold_off(_live("real", (5.0, 240.0, "real-link"))) is None  # (under the board's silence limit)
+    assert zerogate.hold_off(_live("emu", (1.0, 900.0, "process"))) is None

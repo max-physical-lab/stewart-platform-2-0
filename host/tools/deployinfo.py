@@ -25,11 +25,12 @@ from core.rig import rig_of
 from host import jsonlog
 from host.base.stallwatch import LoopWatch
 from host.base.rigdata import PLATFORM
+from host.cal import zerogate
 from host.rules import robotjson
 from host.session import holding, leasing
 from host.tools import footprint, hubs
 
-__all__ = ["DRIVING", "SCHEMA", "SERVICE_ENV", "assets", "calibration", "describe", "energized", "extra_facts", "git_text", "handler", "power_info"]
+__all__ = ["DRIVING", "SCHEMA", "SERVICE_ENV", "assets", "calibration", "describe", "energized", "extra_facts", "git_text", "handler", "hold_off", "power_info"]
 
 SCHEMA = "sp2.deploy/1"
 SERVICE_ENV = "SP2_SERVICE"  # deploy/sp2-host.sh sets it (sim | real | camd); a hand-started server is `dev`
@@ -109,6 +110,12 @@ def loop_info(live) -> dict | None:
         return None
     ticks, overruns, skipped, _ = session.runner.mark()
     return {"target_gap_ms": link.target_gap_ms(), "ticks": ticks, "overruns": overruns, "skipped": skipped}
+
+
+def hold_off(live) -> dict | None:
+    """SC9's stall window as the bench's queue reads it (host/cal/zerogate.py hold_off): how long a driving verb is still refused for a host
+    stall, and why; None where there is no machine session (the simulated one, or before it is built) or no such window."""
+    return None if _machine_session(live) is None else zerogate.hold_off(live)
 
 
 def git_text() -> str | None:
@@ -193,6 +200,8 @@ def handler(
         out["footprint"] = watch.last or await asyncio.get_running_loop().run_in_executor(None, watch.latest)
         if loop := loop_info(live()):
             out["loop"] = loop
+        if off := hold_off(live()):
+            out["hold_off"] = off  # (jobdesk keeps the bench's holder from starting meanwhile, jobdesk#104)
         if (t2 := time.perf_counter()) - t0 >= SLOW_S:
             jsonlog.event(
                 _LOG,

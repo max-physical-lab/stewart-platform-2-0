@@ -259,3 +259,22 @@ def test_the_hold_is_read_at_every_request_not_frozen_at_the_first(monkeypatch, 
             assert (await (await c.get("/api/deploy")).json())["hold"] is None
 
     asyncio.run(go())
+
+
+def test_the_stall_window_is_served_only_while_it_runs(monkeypatch, tmp_path):
+    """jobdesk#104: the bench's queue reads `hold_off` (host/cal/zerogate.py) from /api/deploy at every look, so it is read per request; a hub
+    with no machine session (the simulated one, or before it is built) serves none."""
+    assert deployinfo.hold_off(None) is None and deployinfo.hold_off(SimpleNamespace(session=None)) is None
+    monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path))
+    monkeypatch.setattr(deployinfo, "git_text", lambda: "3ba6e4174bd5")
+    monkeypatch.setattr(deployinfo, "extra_facts", lambda spec, rig=None: {"machine": {"kind": spec.kind}})
+    off: list[dict | None] = [{"s": 48.0, "why": "the host stalled 469 ms (real-link) 12 s ago"}]
+    monkeypatch.setattr(deployinfo, "hold_off", lambda live: off[0])
+
+    async def go():
+        async with TestClient(TestServer(_deploy_app(warm=False))) as c:
+            assert (await (await c.get("/api/deploy")).json())["hold_off"] == {"s": 48.0, "why": "the host stalled 469 ms (real-link) 12 s ago"}
+            off[0] = None
+            assert "hold_off" not in await (await c.get("/api/deploy")).json()
+
+    asyncio.run(go())

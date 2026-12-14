@@ -46,9 +46,25 @@ def drive_gate(live, installing: bool = False) -> str | None:
 def stalled(live) -> str | None:
     """Why the host is in no state to drive the real machine: it stalled past the G474's silence limit in the last STALL_HOLD_S (the stall watch's
     record, host/base/stallwatch.py). An emulated machine's stall is the test computer's load: nothing moves."""
-    if live.spec.kind != "real" or (got := live.session.runner.stalls.over(HOST_QUIET_S, STALL_HOLD_S)) is None:
+    return None if (got := _stall(live)) is None else _stall_why(*got)
+
+
+def hold_off(live) -> dict | None:
+    """What `stalled` refuses for, as /api/deploy serves it (`hold_off`): the seconds until a driving verb is no longer refused for a stall, and
+    why; None while it is not. jobdesk keeps the bench's holder from starting meanwhile (jobdesk#104: a REAL job that started inside the window
+    was refused at its first motion, `move home`)."""
+    if (got := _stall(live)) is None:
         return None
-    ms, ago, who = got
+    return {"s": round(STALL_HOLD_S - got[1], 1), "why": _stall_why(*got)}
+
+
+def _stall(live) -> tuple[float, float, str] | None:
+    if live.spec.kind != "real":
+        return None
+    return live.session.runner.stalls.over(HOST_QUIET_S, STALL_HOLD_S)
+
+
+def _stall_why(ms: float, ago: float, who: str) -> str:
     at = time.strftime("%H:%M:%S", time.localtime(time.time() - ago))
     return (
         f"the host stalled {ms:.0f} ms ({who}) at {at}, {ago:.0f} s ago: the G474 holds past {HOST_QUIET_S * 1e3:.0f} ms of host silence, "
