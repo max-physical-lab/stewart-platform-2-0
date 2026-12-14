@@ -24,6 +24,7 @@ from . import emuadmit
 from host.machine import fan as fanmod, light as lightmod, realmachine
 from host.machine.absent import AbsentMachine
 from host.served import (
+    realsense,
     realmodes,
     realmove,
     realpark,
@@ -260,6 +261,7 @@ REAL_HANDLERS = {
     "stream": lambda live, page, msg: streamverb.stream(live, page, msg),
     "fw": fw,
     "esp": esp,
+    "sense": realsense.sense,
     "fan": fan,
     "light": light,
     "sim.timescale": emutime.timescale,  # (the emulated machine's: its row is on sim and emu; sim.pause is acted on at admission)

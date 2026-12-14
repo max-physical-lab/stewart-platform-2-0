@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
+import json
 import math
+import urllib.error
+import urllib.request
 from typing import Any
 
 from host.base.refused import Refused
@@ -19,7 +22,7 @@ ESP_FLASH_S = 120.0  # s an `esp flash` may take (espflash.flash: ~15 s to send,
 
 
 QUICK = frozenset(
-    {("runs", "list"), ("runs", "delete"), ("routines", "list"), ("routines", "get"), ("routines", "save"), ("routines", "delete")}
+    {("sense", None), ("runs", "list"), ("runs", "delete"), ("routines", "list"), ("routines", "get"), ("routines", "save"), ("routines", "delete")}
 )  # answered at once: no estimate line (its "N runs on oscar" is the run history's, not the catalogue's)
 
 DRIVES_ON = ("move", "stream", "script")  # modes whose verbs need the drives on, which hello.readiness does not say
@@ -149,10 +152,32 @@ def ask(c: Client, msg: dict, timeout: float, opts: dict | None = None) -> objec
             raise
         return _existing(c, msg, str(e), timeout)
     shown = _shown(label, got, opts)
+    if label == "sense" and (out := opts.get("out")) and isinstance(shown, dict):
+        return {**shown, "picture": picture(c.url, out, timeout)}
     if label == "routines compile" and isinstance(got, dict) and isinstance(shown, dict):
         if (predicted := of_compile(c, msg, got, opts.get("tol"), wait)) is not None:
             return {**shown, "predicted": predicted}
     return shown
+
+
+def picture(url: str, out: str, timeout: float) -> dict:
+    """The hub's camera picture now (camd's, proxied: /api/camera/snap) saved to `out`: {written, bytes}, or {why}."""
+    try:
+        with urllib.request.urlopen(url.rstrip("/") + "/api/camera/snap", timeout=timeout) as resp:
+            data = resp.read()
+    except urllib.error.HTTPError as e:  # (camd down or no picture: the proxy says which in its body)
+        try:
+            return {"why": json.loads(e.read()).get("msg") or str(e)}
+        except (ValueError, AttributeError):
+            return {"why": str(e)}
+    except OSError as e:
+        return {"why": f"the hub did not answer: {e}"}
+    try:
+        with open(out, "wb") as f:
+            f.write(data)
+    except OSError as e:
+        return {"why": f"--out {out}: {e.strerror or e}"}
+    return {"written": out, "bytes": len(data)}
 
 
 RUN_NOTE = (

@@ -116,6 +116,19 @@ def _listen(link: LinkCore, t0: float, wait: float) -> list:
             link.cond.wait(link.clock.wall(min(stop - now, 0.05)))
 
 
+def sample(link: LinkCore, wait: float) -> list[str]:
+    """One `imu` sample asked of the ESP -> the lines it answered. It is no stream: the sample does not make `streaming` true, or a recording
+    that begins just after would take it for a stream already running and start none."""
+    heard = link.on_aux if isinstance(link.on_aux, Heard) else None
+    if heard is not None:
+        heard.asked += 1
+    try:
+        return [row["text"] for row in send(link, "imu", wait)["lines"]]
+    finally:
+        if heard is not None:
+            heard.asked = 0  # (an answer that never came awaits nothing)
+
+
 def streaming(machine) -> bool | None:
     """Whether the ESP's IMU stream is running on `machine` (a sample heard within STREAM_LIVE_S); None: no ESP link (the in-process simulator)."""
     link = machine.link
@@ -162,6 +175,7 @@ class Heard:
         self.tap: Callable[[float, Any], None] | None = None  # a recording's AUX tap while one runs (host/served/realrecord.py _aux)
         self.pong_us = -1  # the last pong's µs since boot: lower next time means the ESP restarted and its `boot` line was lost
         self.imu_at = -math.inf  # link s of the last `imu` sample heard: a stream is running while these come (host/served/recimu.py)
+        self.asked = 0  # answers awaited to single samples (`sample`): they are no stream
         self.gate = threading.Lock()  # the stream's changeover: held while a sampler (the slip sentinel) or a recording's start turns it on or off (#541)
         meter.reset("esp", self.REBASE)
 
@@ -176,7 +190,10 @@ class Heard:
             self.meter.reset("esp", self.REBASE)
             return
         if f[0] == "imu" and len(f) == 9:
-            self.imu_at = now
+            if self.asked:
+                self.asked -= 1
+            else:
+                self.imu_at = now
             frac = _ticks(f[8])
             if math.isnan(frac):
                 return

@@ -92,6 +92,17 @@ _ROWS: tuple[Verb, ...] = (
         cli="readiness [MODE]",
         summary="which modes may run now, and why not (also hello.readiness): per mode `ok` and `missing` (code + why). move, stream and script need the drives `on`: while they are not, the command-line client lists them not ok with code `power` (hello.readiness does not)",
     ),
+    Verb(
+        "sense",
+        None,
+        rigs=BOTH,
+        lease="free",
+        observe=True,
+        paused_ok=True,
+        client_opts=(ClientOpt("out", "str", "save the camera's picture now (JPEG) to FILE", "FILE"),),
+        cli="sense [--out FILE]",
+        summary="what the sensors say now, any time, whoever drives the machine: `imu` (the plate's roll and pitch against gravity `tilt_deg`, `accel_g`, `gyro_dps` in the plate's axes, `age_ms`; a running stream's newest sample, else one asked for) and `camera` (camd's health); a sensor that says nothing answers {why}. --out: the picture too",
+    ),
     # ---- power ----
     _power("enable", summary="the drives on, holding where they stand (also resumes a `stopped` machine)"),
     _power(
@@ -338,6 +349,7 @@ _ROWS: tuple[Verb, ...] = (
         "lines",
         rigs=BOTH,
         lease="free",
+        observe=True,
         args=args("n?:int[1,1024]"),
         cli="esp lines [--n N]",
         summary="the ESP32-C3's last n lines (20), whenever they came",

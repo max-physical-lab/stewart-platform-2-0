@@ -74,6 +74,11 @@
   }
  },
  {
+  "verb": "sense",
+  "widget": null,
+  "args": {}
+ },
+ {
   "verb": "power.enable",
   "widget": "power.enable",
   "args": {}

@@ -40,7 +40,7 @@ def read(path, cfg: IM.Range | None = None) -> Imu:
     return of(_tape.read(str(path)), cfg)
 
 
-def _by_gravity(samples: list) -> IM.Range:
+def by_gravity(samples: list) -> IM.Range:
     """The ranges of `imu` samples no answer spoke for, read at the reset ranges: a plate reads 1 g, so half a g says the sensor ran at
     IM.RANGE (twice the scale; the only other ranges anything here sets). The 12-12 ball tapes: 0.49 g."""
     g = float(np.median([np.linalg.norm(s[0]) for s in samples])) if samples else 1.0
@@ -55,13 +55,13 @@ def _begin(rec: _tape.TapeFile, aux: list[dict], cfg: IM.Range | None, simulated
         return known or IM.RESET, False
     head = itertools.takewhile(lambda e: IM.parse_cfg(e["text"]) is None, aux)
     unspoken = [x for e in head if (x := IM.parse(e["text"])) is not None]
-    return _by_gravity(unspoken), bool(unspoken)
+    return by_gravity(unspoken), bool(unspoken)
 
 
 def of(rec: _tape.TapeFile, cfg: IM.Range | None = None) -> Imu:
     """The IMU samples of a read tape: its aux events in order, the ranges as above. `cfg`: the ranges the recording began in when the tape
     does not say (its answer preceded the recording, #490); the tape's own answer wins. Samples of a REAL tape that neither speaks for are read at
-    the ranges gravity shows (`_by_gravity`) and the tape is marked `assumed`."""
+    the ranges gravity shows (`by_gravity`) and the tape is marked `assumed`."""
     machine = str(rec.header.get("machine", ""))
     simulated = machine.split(":")[0] == "emu"
     aux = [e for e in rec.events if e.get("type") == "aux"]
