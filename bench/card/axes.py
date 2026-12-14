@@ -2,7 +2,7 @@
 
 An axis is a distribution read at one point, never a pass line: the same pool gives final error's median and 90th percentile, and the share
 within any tolerance is `share_within`. The pool's units: a step (final, hold, settle, overshoot, jitter, tilt, far), a push, a trial
-(pass, lost). Rates (slips per minute, exits per step) are sums over sums. A value of inf (a step that never settled, a push that never
+(pass, tracking lost). Rates (slips per minute, exits per step) are sums over sums. A value of inf (a step that never settled, a push that never
 came back) is a value, not a gap: the quantile reads it as the worst there is.
 The interval is a cluster bootstrap over trials (a trial's steps are not independent draws): BOOT resamples of the trials, 95 %.
 """
@@ -51,9 +51,9 @@ def _mean(key: str) -> Callable[[Records], float | None]:
 
 
 def passed(r: dict[str, Any]) -> bool:
-    """The trial passes: the ball was not lost, and every step it was given to move settled (at least one step)."""
+    """The trial passes: tracking was not lost, and every step it was given to move settled (at least one step)."""
     moves = [s["settle_s"] for s in r["steps"] if "settle_s" in s]
-    return not r["lost"] and bool(moves) and all(math.isfinite(x) for x in moves)
+    return not r["tracking_lost"] and bool(moves) and all(math.isfinite(x) for x in moves)
 
 
 def _trial_rate(f: Callable[[dict[str, Any]], bool]) -> Callable[[Records], float | None]:
@@ -75,7 +75,7 @@ class Axis:
 
 AXES: tuple[Axis, ...] = (
     Axis("pass_rate", "share", +1, _trial_rate(passed), True),
-    Axis("lost_rate", "share", -1, _trial_rate(lambda r: r["lost"]), True),
+    Axis("tracking_lost_rate", "share", -1, _trial_rate(lambda r: r["tracking_lost"]), True),
     Axis("final_mm_p50", "mm", -1, _dist("final_mm", 0.5), True),
     Axis("final_mm_p90", "mm", -1, _dist("final_mm", 0.9), False),
     Axis("hold_mm_p50", "mm", -1, _dist("hold_mm", 0.5), True),
@@ -91,6 +91,7 @@ AXES: tuple[Axis, ...] = (
     Axis("peak_tilt_deg_p90", "deg", -1, _dist("peak_tilt_deg", 0.9), True),
     Axis("near_cap_pct", "%", -1, _mean("near_cap_pct"), True),
     Axis("far_mm_p90", "mm", -1, _dist("far_mm", 0.9), False),
+    Axis("dropout_gap_s_max", "s", -1, _dist("dropout_gap_s", 1.0), False),
     Axis("push_peak_mm_p90", "mm", -1, _dist("peak_mm", 0.9, "pushes"), False),
     Axis("push_back_s_p90", "s", -1, _dist("back_s", 0.9, "pushes"), True),
 )

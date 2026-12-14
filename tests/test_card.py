@@ -31,7 +31,7 @@ def test_a_ball_that_decays_to_the_target_settles_when_the_log_says_and_ends_at_
     (s,) = steps_of(rec)
     assert s["settle_s"] == pytest.approx(math.log(5.0), abs=0.05)  # (inside 10 mm when 50 e^-t = 10)
     assert s["final_mm"] < 0.01 and s["hold_mm"] < 0.01 and s["overshoot_mm"] == 0.0 and s["exits"] == 0
-    assert passed(rec) and not rec["lost"]
+    assert passed(rec) and not rec["tracking_lost"]
 
 
 def test_a_step_that_overshoots_by_twelve_is_twelve_and_leaves_the_band_once():
@@ -75,14 +75,14 @@ def test_jitter_is_the_rms_of_the_tilt_rate_and_the_cap_share_is_the_time_near_i
     assert steps_of(rec)[0]["near_cap_pct"] == 0.0
 
 
-def test_a_ball_unseen_at_the_end_or_off_the_plate_is_lost_and_one_that_stays_is_not():
+def test_a_ball_unseen_at_the_end_or_off_the_plate_is_tracking_lost_and_one_that_stays_is_not():
     t = np.arange(0.0, 10.0, 1 / 60)
     tick = np.arange(0.0, 10.0, 0.005)
     zero = np.zeros((len(tick), 2))
     gone = of(t[t < 7.0], np.zeros((int((t < 7.0).sum()), 2)), tick, zero, [], 10.0)
     off = of(t, np.full((len(t), 2), 300.0), tick, zero, [], 10.0, edge_mm=140.0)
     here = of(t, np.zeros((len(t), 2)), tick, zero, [], 10.0)
-    assert measure(gone)["lost"] and measure(off)["lost"] and not measure(here)["lost"]
+    assert measure(gone)["tracking_lost"] and measure(off)["tracking_lost"] and not measure(here)["tracking_lost"]
 
 
 def test_a_push_is_timed_from_leaving_the_far_ring_to_resting_again():
@@ -99,7 +99,7 @@ def test_a_dense_log_is_thinned_to_the_cameras_rate_and_from_log_reads_a_simulat
     assert np.diff(t[thin(t, SIGHT_HZ)]).min() >= 1 / SIGHT_HZ - 1e-9
     log = {"t": t, "pos": np.stack([40 * np.exp(-t), 0 * t], axis=1), "cmd": np.zeros((len(t), 6))}
     tr = from_log(log, meta={"variant": "a"})
-    assert len(tr.t) < 5 * 61 and tr.t_end == pytest.approx(4.999) and not measure(tr)["lost"]
+    assert len(tr.t) < 5 * 61 and tr.t_end == pytest.approx(4.999) and not measure(tr)["tracking_lost"]
 
 
 def test_quantiles_have_no_nan_with_an_inf_and_the_worst_is_inf():
@@ -111,7 +111,7 @@ def rec_of(settles, variant="a", ball=None, source="sim"):
     steps = [{"seen": True, "secs": 5.0, "hold_s": 3.0, "slips": 0, "final_mm": 1.0, "settle_s": s, "overshoot_mm": 0.0} for s in settles]
     return {
         "meta": {"variant": variant, "source": source, "ball": ball or {"radius_mm": 33.5, "roll_mm_s2": 110, "breakaway_deg": 3.9}},
-        "lost": False,
+        "tracking_lost": False,
         "steps": steps,
         "pushes": [],
     }
@@ -198,3 +198,12 @@ def test_two_trials_give_no_interval_and_three_do():
     recs = [rec_of([1.0]) for _ in range(3)]
     ax = BY_NAME["final_mm_p50"]
     assert interval(ax, recs[:2]) is None and interval(ax, recs) is not None
+
+
+def test_a_hole_in_the_sightings_is_the_dropout_gap_and_is_no_tracking_loss():
+    t = np.arange(0.0, 10.0, 1 / 60)
+    keep = (t < 5.0) | (t > 5.06)  # (a 60 ms hole in the middle)
+    tick = np.arange(0.0, 10.0, 0.005)
+    tr = of(t[keep], np.zeros((int(keep.sum()), 2)), tick, np.zeros((len(tick), 2)), [], 10.0)
+    rec = measure(tr)
+    assert steps_of(rec)[0]["dropout_gap_s"] == pytest.approx(0.077, abs=0.01) and not rec["tracking_lost"]

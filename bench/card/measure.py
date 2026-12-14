@@ -1,12 +1,12 @@
 """One trial's numbers, per commanded step: how the ball and the tilt did in each stretch between two target moves (the stretch, not the
-trial, is the unit: a trial of six steps is six draws), plus the pushes it took and whether the ball was lost.
+trial, is the unit: a trial of six steps is six draws), plus the pushes it took and whether tracking was lost (no sighting in the last BALL_END_S of the trial, or one outside the plate: a ball does not leave the plate).
 
 Per step: `final_mm` (median distance over the step's last STEP_TAIL_S), `hold_mm` (median distance while holding: from HOLD_FROM_S after the
 move), and for a step of at least STEP_MIN_MM, `settle_s` (inf: never within the tolerance), `overshoot_mm`, `exits`, `reach_s`: those four come
 from host/base/tracking.py step_score, the one step score (REAL tapes and randomballs use it), so they are the same numbers. `slips` (the ball
 starts to roll again after resting: speed from under SLIP_LO to over SLIP_HI mm/s, over ±SLIP_HALF s of sightings; the hunting of #985) and
 `jitter_dps` (rms of the commanded tilt's rate) are of the hold, `peak_tilt_deg` and `near_cap_pct` (time within NEAR_CAP_DEG of the cap) of the
-whole step, `far_mm` the farthest the ball went from the plate's centre. Every distance is from the target in force.
+whole step, `far_mm` the farthest the ball went from the plate's centre, `dropout_gap_s` the longest time between two sightings. Every distance is from the target in force.
 Per push (bench/ballrun.py pushes: rested, then past FAR mm, until it rests again): `peak_mm`, `back_s` (inf: never rested again).
 """
 
@@ -83,7 +83,7 @@ def _step_fields(one: dict[str, Any] | None) -> dict[str, Any]:
 
 
 def measure(tr: Trial) -> dict[str, Any]:
-    """The trial's record: `steps` (one row per stretch), `pushes`, `lost`, `seen_pct`, `secs`, `meta`."""
+    """The trial's record: `steps` (one row per stretch), `pushes`, `tracking_lost`, `seen_pct`, `secs`, `meta`."""
     t, p = tr.t, tr.xy
     starts = [0.0, *(m[0] for m in tr.marks)]
     ends = [*starts[1:], tr.t_end]
@@ -109,10 +109,11 @@ def measure(tr: Trial) -> dict[str, Any]:
                 "hold_s": max(b - a - HOLD_FROM_S, 0.0),
                 "slips": slips(t, v, a + HOLD_FROM_S, b),
                 "far_mm": float(np.linalg.norm(p[i0:i1], axis=1).max()),
+                "dropout_gap_s": float(np.diff(ts).max()),
                 **_tilt_fields(tr, rate, mag, a, b),
                 **_step_fields(by.get(round(a - first, 2))),
             }
         )
         pushed += _pushes(ts, r)
     lost = not len(t) or tr.t_end - float(t[-1]) > tracking.BALL_END_S or float(np.hypot(*p[-1])) > tr.edge_mm
-    return {"meta": tr.meta, "secs": tr.t_end, "seen_pct": tr.seen_pct, "lost": bool(lost), "steps": steps, "pushes": pushed}
+    return {"meta": tr.meta, "secs": tr.t_end, "seen_pct": tr.seen_pct, "tracking_lost": bool(lost), "steps": steps, "pushes": pushed}
