@@ -145,3 +145,21 @@ def test_stale_status_read_after_a_reconnect_is_not_deaf_and_a_deaf_g474_still_i
     for k in range(80):  # caught up: fresh STATUS, made after the TARGETs, the count still standing
         c.check_heard(status(100, 7.0 + 13.0 + k * 0.00125), now=13.0 + k * 0.00125)
     assert c.deaf and "applied none" in c.trouble
+
+
+def test_a_delay_bursts_old_targets_are_no_ones_the_g474_should_have_counted():
+    """12-14 REAL, link inject delay 0.6 s on the #1116 firmware: the G474 drops the burst's TARGETs older than its silence budget and counts none, and 9 ms in the host called
+    that deaf (#1202). A TARGET written already older than FW_SILENCE_S is not owed; fresh ones the G474 applies none of still are."""
+    c, q = core([]), np.zeros(6)
+    for k in range(52):  # the burst's first frames: made 0.6 s ago, written 0.2 ms apart
+        c.target_sent(10.0 + k * 0.0002, wire.Target(9.4 + k * 0.00125, q))
+    assert len(c.sent_times) == 0 and c.stats["sent"] == 52
+    c.check_heard(status(10, 5.000), now=10.0)
+    for k in range(1, 40):  # a stall over the stale ones: no one is owed
+        c.check_heard(status(10, 5.000 + k * 0.00125), now=10.0 + k * 0.00125)
+    assert not c.deaf and c.trouble is None
+    for k in range(40):  # then the host's own, fresh ones, none applied
+        c.target_sent(10.1 + k * 0.00125, wire.Target(10.1 + k * 0.00125 - 0.002, q))
+    for k in range(1, 40):
+        c.check_heard(status(10, 5.2 + k * 0.00125), now=10.2 + k * 0.00125)
+    assert c.deaf

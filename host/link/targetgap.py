@@ -54,11 +54,11 @@ class TargetFault:
             raise ValueError(f"link inject: {mode!r} is not one of {', '.join(FAULTS)}")
         self.mode, self.start, self.end, self.held = mode, now + after, now + after + secs, []
 
-    def write(self, frame: object, now: float, on: bool, write: Callable[..., object], sent: Callable[[float], object]) -> None:
+    def write(self, frame: object, now: float, on: bool, write: Callable[..., object], sent: Callable[..., object]) -> None:
         """`write` what goes down at `now` in place of `frame`, telling `sent` of each."""
         for f in self.frames(frame, now, on):
             write(f)
-            sent(now)
+            sent(now, f)
 
     def frames(self, frame: object, now: float, on: bool) -> list[object]:
         """What to write at `now` in place of `frame`."""

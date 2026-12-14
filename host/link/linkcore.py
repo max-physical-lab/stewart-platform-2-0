@@ -18,7 +18,7 @@ from typing import Callable
 from . import linkrx, stopnote, wire
 from .calmodel import Calib
 from .faulttext import FaultText
-from .linkio import REAL_LOCK_WAIT, WRITE_STALL_S, Clock, EventLog, LinkBusy, LinkClosed, LinkError, Transport
+from .linkio import FW_SILENCE_S, REAL_LOCK_WAIT, WRITE_STALL_S, Clock, EventLog, LinkBusy, LinkClosed, LinkError, Transport
 from .lagwatch import LagWatch, flush
 from .linkwatch import LinkWatch
 from .rtt import Rtt
@@ -204,10 +204,13 @@ class LinkCore:
         self.enable_seq, self.idle = seq, False  # (first: the woken tick must see it pending)
         self.wake_tick()
 
-    def _target_sent(self, now: float) -> None:
-        """A TARGET was written at link time `now`."""
+    def target_sent(self, now: float, frame: wire.Target | None = None) -> None:
+        """A TARGET was written at link time `now`. One the host made more than the G474's silence budget ago (a `link inject` delay's burst) is a backlog to
+        the G474: it drops it and does not count it (fw_admit.c, #1116), so it is no TARGET the deaf check can say went unheard."""
+        stale = frame is not None and now - frame.tag > FW_SILENCE_S
         with self._stats_lock:
-            self.sent_times.append(now)
+            if not stale:
+                self.sent_times.append(now)
             self.stats["sent"] += 1
             self.gap.note(now, self.last_state == "on")
 
@@ -462,7 +465,7 @@ class LinkCore:
         n = sum(1 for ts in sent if lo < ts < hi and (due is None or ts <= due))
         if n >= DEAF_FRAMES:
             self.deaf = True
-            self.trouble = f"the G474 applied none of our last {n} TARGETs (tgt stands at {m.tgt}): its USB receive hears nothing"
+            self.trouble = f"the G474 applied none of our last {n} TARGETs (tgt stands at {m.tgt}): its USB receive hears nothing, or drops what it hears"
             self.log.add("deaf", tgt=m.tgt, sent=n, stalled=round(now - self.tgt_changed, 4), state=m.status.state, late=round(now - made, 4))
 
     @property
