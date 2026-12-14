@@ -27,6 +27,17 @@ def test_waits_reads_the_total_and_the_three_biggest_causes(monkeypatch):
     assert dr.waits() is None
 
 
+def test_land_reads_asked_landed_wait_and_redone_pushes(monkeypatch):
+    out = "last 24 h: 2 asked, 2 landed, 0 not\nwait: median 214 s, p90 300 s, max 400 s\ngate runs 3 for 2 landed; pushes redone 1\n"
+    monkeypatch.setattr(dr, "run", lambda *cmd: out)
+    got = dr.land()
+    assert got == {"asked": 2, "landed": 2, "rejected": 0, "wait_median_s": 214, "wait_p90_s": 300, "gate_runs": 3, "redone": 1}
+    text = "\n".join(dr._land({"land": got}, {"land": {"redone": 4}}))
+    assert "pushes redone 1 (-3)" in text and "wait median 214 s" in text
+    monkeypatch.setattr(dr, "run", lambda *cmd: None)
+    assert dr.land() is None
+
+
 def test_lint_counts_only_failed_lint_runs_of_the_last_day(tmp_path, monkeypatch):
     monkeypatch.setenv("SP2_ESTIMATE_DIR", str(tmp_path))
     (tmp_path / "runs").mkdir()

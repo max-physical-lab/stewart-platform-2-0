@@ -61,8 +61,31 @@ def waits() -> dict[str, Any] | None:
 
 
 def land() -> dict[str, Any] | None:
-    """2: push-to-main retries come from `jobdesk land`'s report; the verb does not exist yet (Agent3), so there is nothing to read."""
-    return None
+    """2: `jobdesk land --report --hours 24` -> {asked, landed, rejected, wait_median_s, wait_p90_s, gate_runs, redone}."""
+    out = run("jobdesk", "land", "--report", "--hours", "24")
+    head = re.search(r"(\d+) asked, (\d+) landed, (\d+) not", out or "")
+    if not out or not head:
+        return None
+    wait = re.search(r"wait: median (\d+) s, p90 (\d+) s", out)
+    gate = re.search(r"gate runs (\d+) for (\d+) landed; pushes redone (\d+)", out)
+    return {
+        "asked": int(head.group(1)),
+        "landed": int(head.group(2)),
+        "rejected": int(head.group(3)),
+        "wait_median_s": int(wait.group(1)) if wait else None,
+        "wait_p90_s": int(wait.group(2)) if wait else None,
+        "gate_runs": int(gate.group(1)) if gate else None,
+        "redone": int(gate.group(3)) if gate else None,
+    }
+
+
+def _land(d: dict[str, Any], prev: dict[str, Any]) -> list[str]:
+    n, pn = d["land"], prev.get("land") or {}
+    if n is None:
+        return ["2 Push-to-main retries: " + NOT_YET + " (no `jobdesk land --report`)"]
+    wait = "" if n["wait_median_s"] is None else f", wait median {n['wait_median_s']} s, p90 {n['wait_p90_s']} s"
+    redone = "" if n["redone"] is None else f"; pushes redone {n['redone']}{delta(n['redone'], pn.get('redone'), '{:+.0f}')}, gate runs {n['gate_runs']}"
+    return [f"2 Landing: {n['asked']} asked, {n['landed']} landed, {n['rejected']} not{wait}{redone}"]
 
 
 def estimate_dir() -> Path:
@@ -215,9 +238,8 @@ def _bench(d: dict[str, Any], prev: dict[str, Any]) -> list[str]:
 
 def render(d: dict[str, Any], prev: dict[str, Any]) -> list[str]:
     """One page: a block per number; `(+x)` is the change from the previous day's file."""
-    land = "2 Push-to-main retries: " + (NOT_YET + " (jobdesk land is not built)" if d["land"] is None else str(d["land"]))
     head = [f"Daily report {d['date']} (change vs {prev.get('date', 'no earlier file')})", ""]
-    return [*head, *_waits(d, prev), land, *_lint(d, prev), *_issues(d, prev), *_size(d, prev), *_card(d, prev), *_bench(d, prev)]
+    return [*head, *_waits(d, prev), *_land(d, prev), *_lint(d, prev), *_issues(d, prev), *_size(d, prev), *_card(d, prev), *_bench(d, prev)]
 
 
 def collect(root: Path) -> dict[str, Any]:
