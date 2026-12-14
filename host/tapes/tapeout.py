@@ -5,12 +5,14 @@ from __future__ import annotations
 
 import itertools
 import json
+import math
 from collections.abc import Iterator
 from pathlib import Path
 
 import numpy as np
 
 from host.tapes import sources
+from host.tapes.columns import DET
 from host.tapes.tape import json_safe
 
 LEGS_CHANNELS = {
@@ -53,12 +55,21 @@ def _tick(run, i: int) -> dict:
     }
 
 
+def _detection(row) -> dict:
+    """The frame line's detection keys that were said (host/tapes/columns.py DET)."""
+    said = {k: float(v) for k, v in zip(DET, row, strict=True) if not math.isnan(v)}
+    if "acquire" in said:
+        said["mode"] = "acquire" if said.pop("acquire") else "track"
+    return {k: int(v) if k.startswith("drop_") else v for k, v in said.items()}
+
+
 def _frames(run) -> Iterator[dict]:
     truth, poses = run.frame_truth_t, run.frame_pose
     for i, t in enumerate(run.frame_t):
         px = run.frame_px[i]
         exp = json_safe(truth[i]) if i < len(truth) else None
         pose = poses[i] if i < len(poses) else None
+        said = _detection(run.frame_det[i]) if i < len(run.frame_det) else {}
         yield {
             "kind": "event",
             "type": "frame",
@@ -67,6 +78,7 @@ def _frames(run) -> Iterator[dict]:
             "px": None if px is None else [_row(p) for p in np.asarray(px, float).reshape(-1, 2)],
             "pose": None if pose is None else _row(pose),
             "simulated": bool(run.frame_simulated),
+            **said,
         }
 
 

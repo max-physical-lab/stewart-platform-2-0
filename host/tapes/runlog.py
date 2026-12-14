@@ -25,7 +25,7 @@ from host.link import reads as rd
 from host.machine.machine import MachineView
 from host.sense.marker import MarkFrame, pad
 from host.tapes import tape as _tape
-from host.tapes.columns import Floats, Frames
+from host.tapes.columns import DET, Floats, Frames, det_row
 
 
 FIELDS = ("f5_deferred", "f5_clipped", "stray", "bad_crc", "tx_refused")  # the core's lifetime counters, one each per frame
@@ -80,6 +80,7 @@ class RunLog:
     )  # per frame, the plate pose (6, mm and deg, the host's frame) it carries: REAL's, the camera's own measurement (camd's
     # pixels through the judge); SIM's, the twin's at the exposure (host/served/simcam.py). None: none for that frame; empty list: none kept (#423)
     frame_simulated: bool = False  # the frames are the simulated machine's (their pixels and pose are the twin's, not a camera's): the tape's `simulated`
+    frame_det: np.ndarray = field(default_factory=lambda: np.zeros((0, len(DET))))  # per frame, what the detector said (columns.DET), NaN: not
 
     def host_reads(self, leg: int) -> tuple[np.ndarray, np.ndarray]:
         """`reads` in the host's frame (read_q + trim: what the hub drives, judges and shows; host/session/host.py tick). The trim is the run's
@@ -116,6 +117,7 @@ class RunLog:
                 frame_t=self.frame_t,
                 frame_px=px,
                 frame_truth_t=self.frame_truth_t,
+                frame_det=self.frame_det,
                 meta=json.dumps(self.meta),
                 h_present=self.health.present,
                 h_t=self.health.t,
@@ -150,6 +152,7 @@ class RunLog:
             d["frame_truth_t"] if "frame_truth_t" in d.files else np.zeros(0),
             json.loads(str(d["meta"])),
             exact,
+            **({"frame_det": d["frame_det"]} if "frame_det" in d.files else {}),
         )
 
     def wire(self) -> RunLog:
@@ -327,7 +330,7 @@ class Recorder:
             else:
                 px = marks if marks is not None else (None if f.px is None else np.asarray(f.px)[None])
                 self.ball_head = self.ball_head or not isinstance(f, MarkFrame)
-            self.frames.add(f.ready, px, f.t, None)
+            self.frames.add(f.ready, px, f.t, None, det_row(f.d_px, f.det))
             return frame(f)
 
         host.tick, host.frame = tick_, frame_
@@ -356,6 +359,7 @@ class Recorder:
             frame_truth_t=self.frames.exp.arr(),
             meta=meta,
             frame_pose=pose if self.frames.has_pose() else [],
+            frame_det=self.frames.det.arr(len(DET)),
         )
 
 
@@ -392,6 +396,7 @@ def _frame_fields(frame_events: list[dict]) -> dict:
         "frame_truth_t": np.array(truth, float) if frame_events and all(t is not None for t in truth) else np.zeros(0),
         "frame_pose": pose if any(p is not None for p in pose) else [],
         "frame_simulated": bool(frame_events) and all(e.get("simulated") for e in frame_events),
+        "frame_det": np.array([det_row(e.get("d_px"), e) for e in frame_events], float).reshape(-1, len(DET)),
     }
 
 

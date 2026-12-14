@@ -234,3 +234,4 @@ class Frame:
     xy: np.ndarray | None = None  # the host's reading of px: ball center, plate frame, mm
     d_px: float | None = None  # the ball's apparent diameter, px (its distance: hw/camera.py)
     conf: float | None = None  # the detector's confidence in px (a real camera's; None: a simulated one has no detector)
+    det: dict | None = None  # what else camd said of this detection, for the record only: mode, drop_q, drop_drv (vision/camd_uds.py)

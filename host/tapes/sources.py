@@ -58,13 +58,19 @@ CAMERA = Source(
     "camera frame: t_ready (host s it arrived), t_exp (the exposure: the simulated camera's true one; REAL's, arrival − τ, meta.camera.tau_s), px "
     "(the board's corners at their ChArUco ids, NaN: unseen or not printed; one row: the ball; null: none seen), pose (the plate pose it carries, mm and deg, the host's frame: "
     "REAL's the camera's own measurement through the judge, SIM's the twin's at the exposure; null: none), simulated (true: the simulated machine's, "
-    "pixels from the virtual camera, host/served/simcam.py; false: a real camera's) (#423; add-only: a tape from before has no `pose` or `simulated`)",
+    "pixels from the virtual camera, host/served/simcam.py; false: a real camera's) (#423; add-only: a tape from before has no `pose` or `simulated`), "
+    "and, where the detector said them, d_px (the ball's apparent diameter), conf, mode (acquire|track) and camd's drop_q, drop_drv counters (#1012)",
     (
         Field("t_ready", unit="s", frame="host clock"),
         Field("t_exp", unit="s", frame="host clock"),
         Field("px", (-1, 2), "px"),
         Field("pose", (6,), "mm, deg"),
         Field("simulated", kind="boolean"),
+        Field("d_px", unit="px"),
+        Field("conf"),
+        Field("mode", kind="string"),
+        Field("drop_q", kind="integer"),
+        Field("drop_drv", kind="integer"),
     ),
 )
 HEALTH = Source("health", "health", "one G474 HEALTH frame: t, core, leg", (T, Field("core", kind="object"), Field("leg", kind="object")))

@@ -9,6 +9,7 @@ and the plate poses ragged over one buffer each (`_Ragged`: per frame a row coun
 
 from __future__ import annotations
 
+import math
 from array import array
 from collections.abc import Sequence
 from typing import Any
@@ -64,6 +65,17 @@ class _Ragged(Sequence):
         return self.flat[at : at + n * self.width].reshape(n, self.width).copy()
 
 
+DET = ("d_px", "conf", "acquire", "drop_q", "drop_drv")  # a frame's detection columns, NaN: not said (`mode` is kept as acquire 1 / track 0)
+_NO_DET = (math.nan,) * len(DET)
+
+
+def det_row(d_px: float | None, det: dict | None) -> tuple[float, ...]:
+    said = det or {}
+    mode = said.get("mode")
+    values = (d_px, said.get("conf"), None if mode is None else mode == "acquire", said.get("drop_q"), said.get("drop_drv"))
+    return tuple(math.nan if v is None else float(v) for v in values)
+
+
 class Frames:
     """The camera frames of a recording as columns: per frame the host time it arrived (`ready`), its exposure (`exp`), its pixels (rows of
     PX_COLS, or none) and its plate pose (POSE_LEN, or none). `add` takes what a frame carries, `view()` the run's pixels and poses."""
@@ -72,11 +84,13 @@ class Frames:
         self.ready, self.exp = Floats(), Floats()
         self._px_rows, self._px = array("q"), Floats()
         self._pose_rows, self._pose = array("q"), Floats()
+        self.det = Floats()
 
     def __len__(self) -> int:
         return len(self.ready)
 
-    def add(self, ready: float, px, t_exp: float, pose) -> None:
+    def add(self, ready: float, px, t_exp: float, pose, det: tuple[float, ...] = _NO_DET) -> None:
+        self.det.add(det)
         self.ready.add(ready)
         self.exp.add(t_exp)
         if px is None:
