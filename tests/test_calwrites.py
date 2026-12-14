@@ -227,6 +227,20 @@ def test_trim_conflict_leaves_memory_unchanged(tmp_path, cal_file):
     assert e.s.host.cal is host_before and e.ramp_deg is None
 
 
+def test_a_trim_ramps_from_the_command_of_the_moment_it_publishes_not_the_one_it_staged(tmp_path, cal_file, monkeypatch):
+    """#1147: the store write runs outside the engine's lock; a stream that moves the command meanwhile must not be stepped back by the ramp."""
+    e = engine(tmp_path, Machine(), calib.load(cal_file))
+    real_save = calwrites.save_zero
+
+    def save_while_the_stream_moves(*a, **k):
+        e.c_deg = e.c_deg + 3.0  # (the tick's stream filter, 0.2 s of it)
+        return real_save(*a, **k)
+
+    monkeypatch.setattr(calwrites, "save_zero", save_while_the_stream_moves)
+    assert verb(calwrites.trim, e, 0, 2.0)["ok"]
+    assert e.ramp_deg is not None and np.allclose(e.ramp_deg["c0_deg"], e.c_deg)  # starts where the command is, not 3 deg behind it
+
+
 def test_trim_lock_busy_returns_retry_message(tmp_path, cal_file):
     e = engine(tmp_path, Machine(), calib.load(cal_file))
     held = CalStore(cal_file).lock_path
