@@ -1,0 +1,324 @@
+"""The ball detector's scorecard: clips of recordings with where the ball was in each frame (or nowhere), read the way the real sensor reads them.
+
+    uv run python -m bench.detecteval cut NAME --clip pp-lamp0 --at 5 --secs 3 --radius 20 [--gone 1.6 --ignore U,V]    # <state>/board/NAME and its tape
+    uv run python -m bench.detecteval empty SNAP_DIR --clip empty-lamp1 [--ignore U,V]        # camd snaps with no ball to be found
+    uv run python -m bench.detecteval sheet -o DIR                                               # each clip's truth drawn, to be looked at
+    uv run python -m bench.detecteval score [--detect FILE.py] [-o OUT.json]                      # every clip; A/B: another detect.py
+
+Clips live outside the repo (they show the room): SP2_DETECT_EVAL, else ~/sp2-state/fixtures/detect-eval, beside the camera's calibration. A clip
+is <name>.npz: the frames (camd's own JPEGs, byte for byte; a recording's are half size), their times, the ball's model pixel in each (NaN: not
+known) and whether it is `gone` (not to be found: a reading at its pixel, if it has one, is then neither right nor wrong, any other is false; a
+ball half hidden). The truth is what the live detector tracked, gaps up to GAP_S filled and jumps dropped: what it saw wrong for longer is taken
+for the ball, so look at the sheet. The gate is the hubs' (the bench ball), whatever ball the clip shows.
+
+Three readings: `search` every SEARCH_EVERY-th frame by itself; `acquire` from every ACQUIRE_STEP_S the search until it answers (how long to the ball, and how often
+something else answers first, which a track would then hold); `sensor` the clip through VisionSensor (search, then track): what balance is told."""
+
+from __future__ import annotations
+
+import argparse
+import importlib.util
+import json
+import os
+import sys
+from pathlib import Path
+from types import ModuleType
+from typing import Any, NamedTuple
+
+import cv2
+import numpy as np
+
+from bench import ballrun as br
+from core import paths
+from core.rig import rig_of
+from host.rules.applied import Applied
+from hw.ball import BALLS, BENCH
+from hw.camera import Camera
+from vision import cli
+from vision import detect as current
+from vision.sensor import VisionSensor
+from vision.source import Grab, Source, Want, always
+
+GAP_S, JUMP_PX = 0.6, 60.0  # truth: gaps up to this are filled from both sides; a point this far from its neighbors' median is dropped
+ACQUIRE_STEP_S = 0.5
+SEARCH_EVERY = 4  # the search is scored at 30 Hz of a 120 fps recording
+
+
+class Scene(NamedTuple):
+    """The camera the clips are read with: the board's model, and its raw -> model pixels (host/rules/applied.py)."""
+
+    cam: Camera
+    to_model: Any
+
+
+class Clip(NamedTuple):
+    jpeg: list[np.ndarray]  # per frame, the JPEG's bytes
+    t: np.ndarray  # s
+    truth: np.ndarray  # (n, 2) model px; NaN: not known
+    radius: float  # mm
+    gone: np.ndarray  # (n,) bool: no ball to be found there
+
+
+def clips_dir() -> Path:
+    return Path(os.environ.get("SP2_DETECT_EVAL", "~/sp2-state/fixtures/detect-eval")).expanduser()
+
+
+def scene(calibration: Path) -> Scene:
+    applied = Applied.load(calibration)
+    cam = applied.camera(Camera(rig_of()))
+    return Scene(cam, applied.pixel_map(cam))
+
+
+def full(jpeg: np.ndarray) -> np.ndarray:
+    """The frame, gray, at the camera's own 1280 px width (a recording's is half that)."""
+    frame = cv2.imdecode(jpeg, cv2.IMREAD_GRAYSCALE)
+    return frame if frame.shape[1] >= 1280 else cv2.resize(frame, None, fx=2, fy=2, interpolation=cv2.INTER_CUBIC)
+
+
+def save(out: Path, name: str, clip: Clip) -> None:
+    out.mkdir(parents=True, exist_ok=True)
+    ends = np.cumsum([len(j) for j in clip.jpeg])
+    np.savez(out / f"{name}.npz", jpeg=np.concatenate(clip.jpeg), ends=ends, t=clip.t, truth=clip.truth, radius=np.array(clip.radius), gone=clip.gone)
+    (out / "calibration.json").write_bytes(paths.calibration_path().read_bytes())
+    known = int((np.isfinite(clip.truth[:, 0]) & ~clip.gone).sum())
+    print(f"{name}: {len(clip.jpeg)} frames, ball known in {known}, gone in {int(clip.gone.sum())}")
+
+
+def load(path: Path) -> Clip:
+    with np.load(path) as z:
+        return Clip(np.split(z["jpeg"], z["ends"][:-1]), z["t"], z["truth"], float(z["radius"]), z["gone"])
+
+
+def truth_of(t: np.ndarray, at: np.ndarray, px: np.ndarray) -> np.ndarray:
+    """The ball at each frame time `t` from the tracked positions `px` (n × 2) seen at times `at`: NaN where none is near enough."""
+    near = np.array([np.median(px[max(i - 5, 0) : i + 6], axis=0) for i in range(len(px))])
+    keep = np.hypot(*(px - near).T) <= JUMP_PX
+    at, px = at[keep], px[keep]
+    out = np.full((len(t), 2), np.nan)
+    for i, x in enumerate(t):
+        j = int(np.searchsorted(at, x))
+        before, after = x - (at[j - 1] if j else -np.inf), (at[j] if j < len(at) else np.inf) - x
+        if min(before, after) <= 0.012 or before + after <= GAP_S:
+            out[i] = [np.interp(x, at, px[:, k]) for k in (0, 1)]
+    return out
+
+
+def hidden(truth: np.ndarray, gone: np.ndarray, ignore: str | None) -> np.ndarray:
+    """`truth` with the frames where no ball is to be found holding `ignore` (raw px "u,v" of what is left of it; None: nothing)."""
+    at = np.full(2, np.nan) if ignore is None else scene(paths.calibration_path()).to_model([float(x) for x in ignore.split(",")])[0]
+    truth[gone] = at
+    return truth
+
+
+def cut(name: str, clip: str, at: float, secs: float, radius: float, gone_s: float, ignore: str | None) -> None:
+    b = br.read_ball(name, scene(paths.calibration_path()).cam, np.asarray(rig_of()["platform"]["center"], float), radius)
+    seen = [(x, b.run.frame_px[i][0]) for x, i in zip(b.t, b.keep, strict=True) if b.run.frame_px[i] is not None]
+    video = paths.board_dir() / name
+    mono = np.array([json.loads(x)["mono"] for x in (video / "rows.jsonl").read_text().splitlines()])
+    offset = br.clock_offset(mono, b.t)
+    lo, hi = (int(i) for i in np.searchsorted(mono - mono[0], [at, at + secs]))
+    cap = cv2.VideoCapture(str(video / "video.avi"), cv2.CAP_FFMPEG, [cv2.CAP_PROP_FORMAT, -1])  # (the packets, not decoded)
+    frames = []
+    for i in range(hi):
+        ok, packet = cap.read()
+        if not ok:
+            break
+        if i >= lo:
+            frames.append(packet.ravel().copy())
+    if not frames:
+        raise SystemExit(f"{name}: no frames {at}..{at + secs} s into it (it is {mono[-1] - mono[0]:.0f} s)")
+    t = mono[lo : lo + len(frames)] - offset
+    truth = truth_of(t, np.array([x for x, _ in seen]), np.array([p for _, p in seen], float))
+    gone = t - t[0] < gone_s
+    save(clips_dir(), clip, Clip(frames, t - t[0], hidden(truth, gone, ignore), radius, gone))
+
+
+def empty(snaps: Path, clip: str, ignore: str | None) -> None:
+    good = [np.fromfile(p, np.uint8) for p in sorted(snaps.glob("*.jpg"))]
+    gone = np.ones(len(good), bool)
+    save(clips_dir(), clip, Clip(good, np.arange(len(good)) / 30, hidden(np.zeros((len(good), 2)), gone, ignore), BALLS[BENCH].radius * 1000, gone))
+
+
+class ClipSource(Source):
+    """A clip's frames, full size, on its own clock."""
+
+    virtual = True
+
+    def __init__(self, clip: Clip):
+        self.clip, self.i, self.t, self.info = clip, 0, 0.0, {}
+
+    def now(self) -> float:
+        return self.t
+
+    def read(self, want: Want = always) -> Grab | None:
+        if self.i >= len(self.clip.jpeg):
+            return None
+        i, self.i = self.i, self.i + 1
+        self.t = float(self.clip.t[i])
+        return Grab(full(self.clip.jpeg[i]), self.t, self.t, i)
+
+
+def verdict(px: np.ndarray | None, d_px: float, truth: np.ndarray, gone: bool, ball_d: float) -> str:
+    """hit | false | miss | quiet (nothing to find, nothing said) | unknown (the ball's place is not known here). px: model pixels."""
+    if gone:
+        if px is None:
+            return "quiet"
+        return "unknown" if np.isfinite(truth[0]) and np.hypot(*(px - truth)) <= ball_d else "false"
+    if not np.isfinite(truth[0]):
+        return "unknown"
+    if px is None:
+        return "miss"
+    return "hit" if np.hypot(*(px - truth)) <= 0.5 * ball_d and 2 / 3 <= d_px / ball_d <= 1.5 else "false"
+
+
+def acquisitions(t: np.ndarray, found: list[str]) -> tuple[list[float], int, int]:
+    """From every ACQUIRE_STEP_S, the first frame the search answers on: (the seconds to each right answer, wrong first answers, starts)."""
+    waits, wrong, starts = [], 0, 0
+    for start in np.arange(0.0, max(float(t[-1]) - ACQUIRE_STEP_S, 1e-9), ACQUIRE_STEP_S):
+        starts += 1
+        for x, v in zip(t, found, strict=True):
+            if x < start or v not in ("hit", "false"):
+                continue
+            if v == "hit":
+                waits.append(round(float(x - start), 3))
+            wrong += v == "false"
+            break
+    return waits, wrong, starts
+
+
+def jitter(px: list) -> list[float]:
+    """px: each hit's distance from the quadratic through its 12 neighbors' run (None: no hit): what the measurement adds to a smooth path."""
+    out, k = [], np.arange(13.0) - 6
+    for i in range(6, len(px) - 6):
+        w = px[i - 6 : i + 7]
+        if not any(p is None for p in w):
+            y = np.array(w)
+            out.append(float(np.hypot(*(y[6] - np.polyfit(k, y, 2)[2]))))
+    return out
+
+
+def load_detect(path: Path | None) -> ModuleType:
+    if path is None:
+        return current
+    spec = importlib.util.spec_from_file_location("vision.detect_ab", path)
+    assert spec is not None and spec.loader is not None, path
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = module
+    spec.loader.exec_module(module)
+    return module
+
+
+def score_clip(clip: Clip, view: Scene, mod: ModuleType) -> dict:
+    gate = cli.ball_gate(view.cam, BALLS[BENCH].radius * 1000)
+    ball_d = cli.ball_gate(view.cam, clip.radius)["d_expect"]
+
+    def detector():
+        return mod.Detector(mod.DetectorSpec(**gate), view.cam.f, (view.cam.cx, view.cam.cy))
+
+    def judge(px: np.ndarray | None, d_px: float, i: int) -> tuple[str, float]:
+        at, truth = None if px is None else view.to_model(px).reshape(-1), clip.truth[i]
+        v = verdict(at, d_px, truth, bool(clip.gone[i]), ball_d)
+        return v, float(np.hypot(*(at - truth))) if v == "hit" else np.nan
+
+    det, search, err = detector(), [], []
+    for i in range(0, len(clip.jpeg), SEARCH_EVERY):
+        r = det.detect(full(clip.jpeg[i]))
+        v, e = judge(None, 0.0, i) if r is None else judge(r.px, r.d_px, i)
+        search.append(v)
+        err += [e] if v == "hit" else []
+    sensor = VisionSensor(ClipSource(clip), view.cam, detector(), keep=len(clip.jpeg), autostart=False)
+    sensor.start()
+    sensor.ended.wait()
+    sensor.update()  # (raises what the thread died of)
+    told, path = [], []
+    for i, (f, _) in enumerate(sensor.log):
+        v, _ = judge(f.px, f.d_px or 0.0, i)
+        told.append(v)
+        path.append(f.px if v == "hit" else None)
+    waits, wrong, starts = acquisitions(clip.t[::SEARCH_EVERY], search)
+    return {
+        "frames": len(told),
+        "search": {k: search.count(k) for k in sorted(set(search))},
+        "acquire": {"starts": starts, "right": len(waits), "wrong_first": wrong, "wait_s": waits},
+        "sensor": {k: told.count(k) for k in sorted(set(told))},
+        "err_px": err,
+        "jitter_px": jitter(path),
+    }
+
+
+def line(name: str, r: dict) -> str:
+    def rate(c: dict, k: str) -> str:
+        n = sum(v for key, v in c.items() if key != "unknown")
+        return f"{100 * c.get(k, 0) / n:5.1f}" if n else "    -"
+
+    def mid(values: list[float]) -> str:
+        return f"{np.median(values):5.2f}" if values else "    -"
+
+    a = r["acquire"]
+    wait = f"{mid(a['wait_s'])} p95 {np.percentile(a['wait_s'], 95):4.2f}" if a["wait_s"] else "    - p95    -"
+    return (
+        f"{name:18s} search hit {rate(r['search'], 'hit')} false {rate(r['search'], 'false')}"
+        f" | acquire {a['right']:3d}/{a['starts']:<3d} wrong {a['wrong_first']:2d} wait {wait}"
+        f" | sensor hit {rate(r['sensor'], 'hit')} false {rate(r['sensor'], 'false')} | err {mid(r['err_px'])} jitter {mid(r['jitter_px'])} px"
+    )
+
+
+def score(detect: Path | None, out: Path | None) -> None:
+    view, mod, results = scene(clips_dir() / "calibration.json"), load_detect(detect), {}
+    for path in sorted(clips_dir().glob("*.npz")):
+        results[path.stem] = score_clip(load(path), view, mod)
+        print(line(path.stem, results[path.stem]), flush=True)
+    if out is not None:
+        out.write_text(json.dumps(results) + "\n")
+
+
+def sheet(out: Path, cols: int = 6, rows: int = 5) -> None:
+    """One picture per clip: cols × rows of its frames, a circle where the truth says the ball is (the ball's own size)."""
+    view = scene(clips_dir() / "calibration.json")
+    out.mkdir(parents=True, exist_ok=True)
+    for path in sorted(clips_dir().glob("*.npz")):
+        clip = load(path)
+        d = cli.ball_gate(view.cam, clip.radius)["d_expect"]
+        tiles = []
+        for i in np.linspace(0, len(clip.jpeg) - 1, cols * rows).astype(int):
+            tile = cv2.cvtColor(cv2.resize(full(clip.jpeg[i]), (640, 480)), cv2.COLOR_GRAY2BGR)
+            if not clip.gone[i] and np.isfinite(clip.truth[i, 0]):  # (model px on a raw picture: off by the lens's distortion there, a few px)
+                cv2.circle(tile, (int(clip.truth[i, 0] / 2), int(clip.truth[i, 1] / 2)), int(d / 4), (0, 255, 255), 1)
+            cv2.putText(tile, f"{clip.t[i]:.2f}", (6, 20), cv2.FONT_HERSHEY_SIMPLEX, 0.6, (0, 255, 0), 1)
+            tiles.append(cv2.resize(tile, (320, 240)))
+        cv2.imwrite(str(out / f"{path.stem}.jpg"), np.vstack([np.hstack(tiles[k * cols : (k + 1) * cols]) for k in range(rows)]))
+
+
+def main(argv: list[str] | None = None) -> None:
+    ap = argparse.ArgumentParser(prog="bench.detecteval", description="The ball detector scored on recorded clips.")
+    sub = ap.add_subparsers(dest="verb", required=True)
+    c = sub.add_parser("cut", help="a clip from a recording and its tape")
+    c.add_argument("name")
+    c.add_argument("--clip", required=True)
+    c.add_argument("--at", type=float, default=0.0)
+    c.add_argument("--secs", type=float, default=3.0)
+    c.add_argument("--radius", type=float, default=BALLS[BENCH].radius * 1000, help="the clip's ball, mm")
+    c.add_argument("--gone", type=float, default=0.0, help="s from the clip's start with no ball to be found")
+    e = sub.add_parser("empty", help="a clip with no ball, from snaps")
+    e.add_argument("snaps", type=Path)
+    e.add_argument("--clip", required=True)
+    for p in (c, e):
+        p.add_argument("--ignore", help="raw full-size px u,v of what is left of a ball not to be found: a reading there is not judged")
+    s = sub.add_parser("score", help="every clip")
+    s.add_argument("--detect", type=Path, help="another detect.py to score (A/B)")
+    s.add_argument("-o", "--out", type=Path)
+    h = sub.add_parser("sheet", help="the clips' truth, drawn")
+    h.add_argument("-o", "--out", type=Path, required=True)
+    a = ap.parse_args(argv)
+    if a.verb == "cut":
+        cut(a.name, a.clip, a.at, a.secs, a.radius, a.gone, a.ignore)
+    elif a.verb == "empty":
+        empty(a.snaps, a.clip, a.ignore)
+    elif a.verb == "score":
+        score(a.detect, a.out)
+    else:
+        sheet(a.out)
+
+
+if __name__ == "__main__":
+    main()
