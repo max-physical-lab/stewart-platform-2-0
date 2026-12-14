@@ -145,8 +145,9 @@ def _unreachable_no(action: str, v: View) -> Verdict | None:
 def supply_off(v: View) -> bool:
     """The motor supply is switched off and no drive is held or tripped: the switch is the one way on, and no power verb reaches a drive. (A drive
     still on or tripped: the G474 takes no supply ON before it is released or cleared, #865, so those verbs keep their own rules. A leg with a valid
-    position: a G474 that rebooted says `off` while something else feeds the drives, and what it reads, a turn in doubt first, is what matters.)"""
-    return v.motor == "off" and v.qok == 0 and not {"on", "tripped"} & set(v.drives)
+    position: a G474 that rebooted says `off` while something else feeds the drives, and what it reads, a turn in doubt first, is what matters. A link that is down: the switch is the last one heard, so nothing is
+    known to be off.)"""
+    return v.link is None and v.motor == "off" and v.qok == 0 and not {"on", "tripped"} & set(v.drives)
 
 
 def _moving(action: str, v: View) -> bool:

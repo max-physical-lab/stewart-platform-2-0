@@ -8,8 +8,7 @@ has no ball or camera here (the camera pipeline is its own), so Balance levels t
 Safety: a release is not guarded on the pose (host/safety/powerrules.py: 2.0's gearbox holds a released plate by its friction). Enable is
 refused while the pose is unknown; a way to home is certified in the motion space
 (host/safety/guard.py) before it is driven; a crashed tick loop stops the drives (host/served/realrun.py).
-The bring-up console is retired: the served machine's commands are host/served/realcmd.py's, and the session closes through `close()`:
-the tick loop stops, the drives are told `stop` (braked and holding), the port is let go.
+Its commands are host/served/realcmd.py's. `close()`: the tick loop stops, the drives are told `stop` (braked and holding), the port is let go.
 """
 
 from __future__ import annotations
@@ -61,16 +60,16 @@ RELEASE_PATIENCE_S = 1.0  # link s: how long a release is asked again while a mo
 RELEASE_ASK_S = 0.2  # link s between two asks
 ON_SETTLE_S = 2.0  # link s: how long a command that drives waits for the host's tick to take an Enable in (Session.wait_driving)
 READY_TIMEOUT = 15.0  # link s: what Session.open waits for the machine and its clock fit (host/session/ready.py)
-# The mode this session takes itself: idle (a page's `mode idle`). The ball modes are trials (host/served/realmodes.py), built by host/session/automodes.py.
 
 
 def own_file(stem: str, boot_truth: bool) -> str:
-    """A state file of this machine's (the keeper's last_pose, the motor_supply asked for, the idle park's record). A simulated machine that boots with its reads as truth (#346) is a new machine each time it is opened: it
-    has a file of its own, never the real machine's, emptied here, before the boot CONFIG would name the last emulator's legs as where these
-    stand (the G474 then refuses them as ambiguous, and only a camera could pick: #684)."""
+    """A state file of this machine's (last_pose, motor_supply, idlepark). A simulated machine that boots with its reads as truth (#346) is new at
+    each open: its own file, emptied here, before the boot CONFIG would name the last emulator's legs (the G474 refuses them as ambiguous: #684)."""
     if not boot_truth:
         return str(paths.state_dir() / f"{stem}.json")
     path = paths.state_dir() / f"{stem}.emu.json"
+    with contextlib.suppress(OSError):  # (its own first start; a real machine's missing directory is a fault: supplywant.recorded)
+        path.parent.mkdir(parents=True, exist_ok=True)
     path.unlink(missing_ok=True)
     return str(path)
 
@@ -300,9 +299,8 @@ class Session:
         """The power verb on the platform: the rules (`power_rules`), then the machine's action (`send_power`). The energizing verbs call the two
         halves themselves (host/session/powerverb.py energize_locked), so every read is made before their final Stop check (#242).
         A release is asked again (`RELEASE_ASK_S` apart, for `patience` link s) while it is refused for a reason a moment lifts: the platform still
-        settling from a stop (the rules' `moving`, the G474's own at_rest check) or a leg's last read being old (~0.1 s). A release is idempotent:
-        with the drives off already it is done (the rules say so: powerrules.check; the machine's `not while off` is the same answer), a
-        success that sends nothing. Any other refusal is raised at once; the last refusal is raised when the patience is out."""
+        settling from a stop (the rules' `moving`, the G474's own at_rest check) or a leg's last read being old (~0.1 s). With the drives off
+        already it is done (powerrules.check). Any other refusal is raised at once; the last one is raised when the patience is out."""
         end = self.clock.now() + patience
         while True:
             try:
@@ -318,14 +316,16 @@ class Session:
 
     def power_rules(self, action: str, leg: int | None = None) -> bool:
         """The reads and the rule set (host/safety/powerrules.py) on the View the reads give (host/safety/powerview.py): Refused unless the rules
-        let `action` go; True: nothing to do (a release while off: already released, nothing to send). This is I/O (the View): nothing that must follow a Stop check may be placed after it. A Stop is never refused
-        (powerrules.verdict), and its view would wait for the runner's lock (round 10 B1)."""
+        let `action` go; True: nothing to do (a release while off). I/O (the View): nothing that must follow a Stop check is placed after it.
+        A Stop is never refused (powerrules.verdict), and its view would wait for the runner's lock (round 10 B1)."""
         if action == "stop":
             return False
         # (a reboot without a leg is never let through while waiting: the G474's Status.back is read only for the one leg it could exempt)
         back = self.machine.status().back if self.waiting is not None and action == "reboot" and leg is not None else None
         view = powerview.view(self.host, self.machine, failed=self.runner.failed, lock=self.runner.lock)
-        realreprobe.refuse_while_waiting(None if powerrules.supply_off(view) else self.waiting, action, leg, back)  # (switched off: the rules name the switch)
+        # (a link that is down or a supply switched off is said as such, by the rules or by the machine: not as the wait)
+        waiting = None if view.link is not None or powerrules.supply_off(view) else self.waiting
+        realreprobe.refuse_while_waiting(waiting, action, leg, back)
         return powerrules.check(action, view, powerrules.Ctx("real", leg=leg))
 
     def send_power(self, action: str, leg: int | None = None) -> None:

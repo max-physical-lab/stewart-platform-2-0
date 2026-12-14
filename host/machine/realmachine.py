@@ -354,7 +354,7 @@ class RealMachine:
         link = self.link
         msg, now = link.msg, link.clock.now()
         if link.lost is not None:
-            raise LinkError(f"{what}: the link is down ({link.lost})")
+            raise LinkError(f"{what}: the link is down ({link.lost}): not sent, and what the drives do cannot be confirmed until the host has reconnected")
         if link.deaf:
             raise LinkError(f"{what}: the G474 is not applying our TARGETs ({link.trouble or 'deaf'})")
         if msg is None or not link.holds(msg.cfg):

@@ -93,7 +93,12 @@ def test_a_platform_hub_doubts_its_zeros_on_three_looks_over_the_threshold_and_r
     q_plate[0] = np.radians(10.0)
     g = np.linalg.inv(cal.A) @ imucal.plate_vertical(ik, cal.up, q_plate)
     machine = SimpleNamespace(
-        status=lambda: SimpleNamespace(q=q_enc, state="stopped", fault=""), link=None, zeros_unverified=None, zeros_injected=None, motor_supply=lambda: "off"
+        status=lambda: SimpleNamespace(q=q_enc, state="stopped", fault=""),
+        link=None,
+        lost=None,
+        zeros_unverified=None,
+        zeros_injected=None,
+        motor_supply=lambda: "off",
     )
     live = _absent_hub()
     try:

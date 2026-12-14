@@ -108,13 +108,17 @@ def _motor_on_refused(s) -> str | None:
     return None
 
 
-def _asked(s, state: str) -> None:
-    """`on` / `off` into the session's supply record (host/safety/supplywant.py); a record that cannot be written never holds back the switch."""
+def _asked(s, state: str) -> str | None:
+    """`on` / `off` into the session's supply record (host/safety/supplywant.py); a record that cannot be written never holds back the switch:
+    -> the words that say so (None: saved)."""
     if (want := s.supply) is not None:
         try:
             want.ask(state)
         except OSError as e:
-            jsonlog.event(_LOG, logging.ERROR, "motor_want_not_saved", f"the asked motor power ({state}) was not saved for the next start: {e}")
+            why = want.unsaved(state, e)
+            jsonlog.event(_LOG, logging.ERROR, "motor_want_not_saved", why)
+            return why
+    return None
 
 
 def restore_supply(s) -> None:
@@ -134,7 +138,7 @@ def restore_supply(s) -> None:
 
 
 def motor(live, msg: dict) -> dict:
-    """`power motor on|off|ask` (host/machine/mpwr.py): one MPWR to the G474 -> the state it answers (mpwr.state); a refusal (the G474's words) is a ValueError. OFF is
+    """`power motor on|off|ask` (host/machine/mpwr.py): one MPWR to the G474 -> the state it answers (mpwr.state), and `unsaved` when what was asked could not be recorded; a refusal (the G474's words) is a ValueError. OFF is
     preceded by the last-pose write (Keeper.flush), is always taken and logged with who (the lease holder), then the platform holds (as every verb but Enable does); ON is refused here while a mode
     runs or a drive is on, and by the G474 within its off-dwell."""
     state = msg.get("state")
@@ -143,18 +147,19 @@ def motor(live, msg: dict) -> dict:
     s = live.session
     if state == "off" and s.keeper is not None:  # (the reads end with the supply; outside the tick's lock: it waits and fsyncs, #907)
         s.keeper.flush()
+    unsaved = None
     with s.runner.lock:
         if state == "on" and (why := _motor_on_refused(s)) is not None:
             raise ValueError(f"power motor on: {why}")
         if state == "off":  # (recorded before the cut: a hub that dies here still leaves it off, #912)
-            _asked(s, state)
+            unsaved = _asked(s, state)
         said = mpwr.state(s.machine.motor_power(mpwr.LEVEL[state]))
         if state == "on":
-            _asked(s, state)
+            unsaved = _asked(s, state)
     if state == "off":
         jsonlog.event(_LOG, logging.WARNING, "motor_power_off", f"motor power off: who={live.lease.holder}")
         live.hold()
-    return said
+    return said if unsaved is None else {**said, "unsaved": unsaved}
 
 
 def power(live, msg: dict) -> dict | None:

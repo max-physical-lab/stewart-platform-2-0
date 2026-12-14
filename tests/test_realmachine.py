@@ -93,6 +93,8 @@ def test_silence_is_a_loss_the_host_stops_the_drives_reports_a_fault_and_reconne
         assert m.stats["sent"] == sent and m.stats["dropped"] > 0  # nothing is written to a lost link
         with pytest.raises(LinkError, match="link is down"):
             m.power("enable")
+        with pytest.raises(LinkError, match="not sent.*cannot be confirmed"):  # (a release is no done thing while nobody answers)
+            m.power("release")
         fake.mute = False  # it comes back
         assert holds_within(lambda: m.status().fault is None, 10)
         assert m.status().state == "stopped" and m.stats["reconnects"] == 1 and m.stats["losses"] == 1  # not enabled again by itself

@@ -125,7 +125,7 @@ def world(monkeypatch, rig, esp, q_reported, *, mode="idle", fault="", powered=F
     ik, cal = rig
     status = SimpleNamespace(q=np.asarray(q_reported, float), state="stopped", drives=("on" if powered else "off",) * 6, fault=fault)
     machine = SimpleNamespace(
-        status=lambda: status, link=esp, esp=esp.esp, zeros_unverified=None, zeros_injected=None, motor_supply=lambda: "on" if powered else "off"
+        status=lambda: status, link=esp, esp=esp.esp, zeros_unverified=None, zeros_injected=None, lost=None, motor_supply=lambda: "on" if powered else "off"
     )
     session = SimpleNamespace(
         mode=mode,

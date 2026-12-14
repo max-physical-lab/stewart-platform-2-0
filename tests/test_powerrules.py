@@ -67,6 +67,12 @@ def test_a_supply_switched_off_names_the_switch_for_every_verb_and_a_release_is_
     assert code("clear", v(state="fault", drives=("tripped",) + ("off",) * 5, clearable=True, motor="off")) == "ok"
 
 
+def test_with_the_link_down_the_switch_last_heard_says_nothing_and_a_release_is_not_called_done():
+    stale = v(state="fault", drives=("off",) * 6, qok=0, motor="off", link="silent 250 ms")
+    assert code("enable", stale) == code("reboot", stale, leg=1) == "link_down"
+    assert R.check("release", stale, Ctx("real")) is False  # (it goes to the machine, whose answer is that it cannot be sent)
+
+
 def test_release_is_not_guarded_on_the_pose():
     """2.0's 16:1 gearbox holds a released plate by its friction (user, 12-01): a release is taken whatever the pose, known or not, tilted
     or not, on either rig; only the state (and the firmware's at-rest rule, `moving`) refuses it."""

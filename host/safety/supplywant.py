@@ -2,7 +2,7 @@
 last asked (`power motor on|off`, host/session/powerverb.py) and sends ON again when it finds the supply off while `on` is wanted (restore_supply there,
 called by the power-up companion). A deliberate off stays off. No record: `on` is wanted, on every machine (the supply is on normally and off only by
 command; an emulated machine is new at each hub start, so it has none then: host/served/realsession.py own_file). A record that cannot be read may have
-been a deliberate off: nothing is restored."""
+been a deliberate off: nothing is restored. A missing directory (a volume not mounted, a broken link) is such a record, not the lack of one."""
 
 from __future__ import annotations
 
@@ -20,15 +20,22 @@ WINDOW_S = 60.0
 _LOG = logging.getLogger("host.safety.supplywant")
 
 
+def recorded(path: Path) -> str | None:
+    """What a hub that starts now would want of the supply: the record's word, `on` with none, None when it cannot be read."""
+    try:
+        return json.loads(path.read_text())["want"]
+    except FileNotFoundError:
+        return "on" if path.parent.is_dir() else None
+    except (OSError, ValueError, KeyError, TypeError):  # (unreadable, or not written by this code)
+        return None
+
+
 class SupplyWant:
     def __init__(self, path: str | Path):
         self.path = Path(path)
-        try:
-            self.want: str | None = json.loads(self.path.read_text())["want"]
-        except FileNotFoundError:
-            self.want = "on"
-        except (OSError, ValueError, KeyError, TypeError):  # (unreadable, or not written by this code)
-            self.want = None
+        self.want = recorded(self.path)
+        if self.want is None:
+            jsonlog.event(_LOG, logging.ERROR, "motor_want_unread", f"{self.path} cannot be read: the motor supply is not switched on by itself")
         self._off_since: float | None = None
         self._restores: deque[float] = deque(maxlen=RESTORES_MAX)
         self._gave_up = False
@@ -38,6 +45,11 @@ class SupplyWant:
         self.want, self._off_since, self._gave_up = state, None, False
         self._restores.clear()
         replace_file(self.path, json.dumps({"want": state}).encode())
+
+    def unsaved(self, state: str, why: OSError) -> str:
+        """The words of an `ask` whose record was not written: what the hub's next start does instead."""
+        then = "switches the motor supply on again" if recorded(self.path) == "on" else "does not switch the motor supply on by itself"
+        return f"motor {state} was not saved ({why}): the hub's next start {then}"
 
     def due(self, supply: str | None, now: float) -> bool:
         """One look (`supply`: the switch as the board last said it; `now`: link s): True when an ON is owed now. It is owed once `on` is wanted and

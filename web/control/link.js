@@ -31,7 +31,8 @@ export function makeLink({ onHello = (..._a) => {}, onFrame = (..._a) => {}, onP
   const query = '?progress=1&role=gui';
   // the types a verb answers to this page only (their own function: onMessage's chain stays under the complexity limit):
   // a routines verb's answer (web/control/script/main.js; the Playground gives no hook), the fan's or lamp's state as the G474 answered it (panels/fan.js)
-  const toThisPage = (m) => { if (m.type === 'routines') onRoutines(m); else if (m.type === 'fan' || m.type === 'light') onFan(m); };
+  const toThisPage = (m) => { if (m.type === 'routines') onRoutines(m); else if (m.type === 'fan' || m.type === 'light') onFan(m);
+    else if (m.type === 'power' && m.data?.unsaved) onError({ type: 'error', message: m.data.unsaved }); }; // Motor on/off was done, its record was not written
   // the page's clock is in seconds for makeHandOn (its delay and base are in s)
   let pacer = null; // the line's playout (hwc makes it through `playout` below): retarget drops what it holds
   const line = makeHwcLink({

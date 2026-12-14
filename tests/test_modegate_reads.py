@@ -70,6 +70,14 @@ def test_a_calibration_that_reads_feeds_the_gate_its_steps_and_signature(tmp_pat
     assert modegate.snapshot(_live(readiness_session("on"))).sig != sig_a  # what the ladder's evidence must match
 
 
+def test_with_the_link_down_the_supply_switch_is_not_known(tmp_path, monkeypatch):
+    s = readiness_session("fault")
+    s.machine.motor_supply = lambda: "off"
+    assert modegate.snapshot(_live(s)).motor == "off"
+    s.machine.lost = "silent 250 ms"
+    assert modegate.snapshot(_live(s)).motor is None  # (the last word heard is stale)
+
+
 def test_the_calibration_is_read_once_per_change_of_its_file(tmp_path, monkeypatch):
     """Finding 7: unchanged bytes are not re-read per frame; a rewritten file (new mtime) is read again."""
     _cal(tmp_path, ["can"])

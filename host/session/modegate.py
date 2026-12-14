@@ -133,6 +133,8 @@ class ZerosHolderLike(Protocol):
     zeros_unverified: str | None
     zeros_injected: str | None
 
+    @property
+    def lost(self) -> str | None: ...
     def motor_supply(self) -> str | None: ...
 
 
@@ -305,7 +307,7 @@ def _session_snapshot(snap: Snapshot, s: SessionLike, kind: str) -> Snapshot:
     return replace(
         snap,
         power=s.status().state,
-        motor=s.machine.motor_supply(),
+        motor=None if s.machine.lost is not None else s.machine.motor_supply(),  # (a link that is down: the last word is stale)
         lost=_pose_lost(s.host),
         busy=_busy(s),
         steps=steps,

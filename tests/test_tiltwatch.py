@@ -42,7 +42,9 @@ def watch_of(monkeypatch, rig, tmp_path, q_reported, g_reads, *, mode="idle", fa
     `legs`: the host's identified legs (`host.ik`, the control's); the CAD ones stay `host.cad`."""
     ik, cal = rig
     status = SimpleNamespace(q=np.asarray(q_reported, float), state="stopped", drives=("on" if powered else "off",) * 6, fault=fault)
-    machine = SimpleNamespace(status=lambda: status, link=None, zeros_unverified=None, zeros_injected=None, motor_supply=lambda: "on" if powered else "off")
+    machine = SimpleNamespace(
+        status=lambda: status, link=None, lost=None, zeros_unverified=None, zeros_injected=None, motor_supply=lambda: "on" if powered else "off"
+    )
     session = SimpleNamespace(
         mode=mode,
         machine=machine,

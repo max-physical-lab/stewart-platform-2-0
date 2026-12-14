@@ -7,6 +7,8 @@ from types import SimpleNamespace
 import pytest
 
 from host.link import wire
+from host.safety import supplywant
+from host.safety.supplywant import SupplyWant
 from host.served import realcmd
 from host.session import powerverb
 from host.session.basicmodes import Hold
@@ -90,6 +92,22 @@ def test_motor_on_is_taken_when_the_supply_is_off_whatever_the_last_read_of_a_dr
     live, sent = motor_live(drives=["off"] * 5 + ["on"], supply="off")
     powerverb.power(live, {"type": "power", "action": "motor", "state": "on"})
     assert sent == [powerverb.mpwr.LEVEL["on"]]
+
+
+@pytest.mark.parametrize("state", ["off", "on"])
+def test_a_motor_command_that_could_not_be_saved_is_done_and_says_so(tmp_path, monkeypatch, state):
+    live, sent = motor_live(drives=["off"] * 6, supply="off")
+    live.session.supply = want = SupplyWant(tmp_path / "motor_supply.json")
+    assert "unsaved" not in powerverb.motor(live, {"state": state})  # (saved: nothing to say)
+    want.path.unlink()
+
+    def full(*a, **k):
+        raise OSError("disk full")
+
+    monkeypatch.setattr(supplywant, "replace_file", full)
+    said = powerverb.motor(live, {"state": state})
+    assert sent == [powerverb.mpwr.LEVEL[state]] * 2 and said["on"] is (state == "on")  # (the switch is never held back)
+    assert f"motor {state} was not saved" in said["unsaved"] and "switches the motor supply on again" in said["unsaved"]
 
 
 def test_power_motor_answers_the_asking_page_with_the_state_the_board_said():

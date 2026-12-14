@@ -13,7 +13,7 @@ import pytest
 from host.base.refused import Refused
 from host.link import wire
 from host.link.calmodel import IDENTITY
-from host.link.linkio import Clock, EventLog, Unanswered
+from host.link.linkio import Clock, EventLog, LinkError, Unanswered
 from host.link.wiremsg import Status
 from host.machine.realmachine import RealMachine
 from host.safety import powerview
@@ -146,6 +146,22 @@ def test_with_the_supply_switched_off_a_release_is_done_and_the_other_verbs_name
         with pytest.raises(Refused, match="power motor on") as e:
             s.power_rules(action, leg=0)
         assert e.value.code == "supply_off"
+
+
+def test_a_release_with_the_link_down_is_answered_by_the_machine_not_by_the_last_switch_or_the_wait(monkeypatch):
+    s = _waiting_on_view(monkeypatch, "off")
+    view = View("fault", ("off",) * 6, qok=0, unread=tuple(LEGS), motor="off", link="silent 250 ms")
+    monkeypatch.setattr(powerview, "view", lambda *a, **k: view)
+
+    def down(action, leg=None):
+        raise LinkError(f"power {action}: the link is down")
+
+    s.machine.power = down
+    with pytest.raises(LinkError, match="link is down"):
+        s.drive_power("release")
+    with pytest.raises(Refused) as e:
+        s.power_rules("enable")
+    assert e.value.code == "link_down"
 
 
 @pytest.mark.parametrize("tripped", [False, True])
