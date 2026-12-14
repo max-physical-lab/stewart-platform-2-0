@@ -74,6 +74,7 @@ gb = 2
 [[rule]]
 match = 'deploy/deploy-felix\.sh|sp2-state|/tmp/sp2_trial|deploy/(backup|install|prune-deploys)\.sh'
 needs = ["felix"]
+own = ["~/sp2-state"]    # felix's own directory: a path under it is felix's copy, not the sender's, so it is neither measured nor shipped (jobdesk#34)
 
 [[rule]]
 # A deploy and its prepare serve the bench: short ones may use what felix keeps free for it (jobdesk `serves`). A full build never does.
