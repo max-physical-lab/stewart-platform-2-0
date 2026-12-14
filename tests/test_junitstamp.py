@@ -88,6 +88,17 @@ def test_a_report_that_does_not_parse_goes_when_an_hour_old_and_files_deleted_si
     assert fresh.exists() and not stale.exists() and not gone.exists()  # (a run may be writing the first)
 
 
+def test_a_report_another_prune_took_since_it_was_listed_does_not_stop_the_run(tmp_path):
+    """The race of two pytest sessions starting together: one prune deletes a report between the other's glob and its stat (hub-imports lint,
+    INTERNALERROR FileNotFoundError). A dangling link is a name the glob lists whose stat fails the same way."""
+    root, out = _tree(tmp_path, "a"), tmp_path / "junit"
+    out.mkdir()
+    (out / "9-9.xml").symlink_to(tmp_path / "nowhere.xml")
+    kept = _report(out, "1-1.xml", ["a"], finished=1)
+    junitstamp.prune(out, root)
+    assert kept.exists()
+
+
 def test_a_run_with_its_own_junitxml_or_no_folder_writes_no_report_of_ours(tmp_path):
     out = tmp_path / "junit"
     own = tmp_path / "mine.xml"

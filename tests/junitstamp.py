@@ -98,10 +98,13 @@ def prune(d: Path, root: Path = ROOT) -> None:
     does not parse goes once it is an hour old (a run that died writing it)."""
     covers: dict[Path, dict[str, Any]] = {}
     for p in d.glob("*.xml"):
-        if (c := _cover(p, root)) is not None:
-            covers[p] = c
-        elif time.time() - p.stat().st_mtime > 3600:
-            p.unlink(missing_ok=True)
+        try:
+            if (c := _cover(p, root)) is not None:
+                covers[p] = c
+            elif time.time() - p.stat().st_mtime > 3600:
+                p.unlink(missing_ok=True)
+        except FileNotFoundError:  # another pytest's prune took it since it was listed: nothing left to judge
+            continue
     seen: set[str] = set()
     for p in sorted(covers, key=lambda q: (covers[q]["key"], q.name), reverse=True):  # newest first
         files = set(covers[p]["files"])
