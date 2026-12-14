@@ -445,16 +445,13 @@ def stickers_check_png(m: Markers, ppm: float = 6.0) -> np.ndarray:
             1,
             cv2.LINE_AA,
         )
-    cv2.putText(
-        img,
-        "moving plate underside, the camera's view: x right, y down. red: plate edge R140; grey: calibration sheet; orange: no-sticker discs",
-        (8, 20),
-        cv2.FONT_HERSHEY_SIMPLEX,
-        0.45,
-        (0, 0, 0),
-        1,
-        cv2.LINE_AA,
-    )
+    for k, line in enumerate(
+        (
+            "moving plate underside, the camera's view: x right, y down. red: plate edge R140; grey: calibration sheet; orange: no-sticker discs",
+            "the sheet lies on the plate's TOP surface (drawn in this plane for reference only); the stickers go on the UNDERSIDE, in front of it",
+        )
+    ):
+        cv2.putText(img, line, (8, 20 + 20 * k), cv2.FONT_HERSHEY_SIMPLEX, 0.45, (0, 0, 0), 1, cv2.LINE_AA)
     return img
 
 
