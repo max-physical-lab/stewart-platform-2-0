@@ -106,10 +106,8 @@ def test_a_doubt_while_powered_holds_the_plate_where_it_is_and_an_unpowered_one_
     assert len(held) == holds and all("tilt watch" in why for why in held)
 
 
-@pytest.mark.parametrize(
-    ("kw", "why"), [({"mode": "run"}, "busy: run"), ({"fault": "x"}, "fault: x"), ({"streaming": True}, "stream"), ({"streaming": None}, "no ESP")]
-)
-def test_a_plate_or_stream_that_is_someone_elses_is_not_read(monkeypatch, rig, tmp_path, kw, why):
+@pytest.mark.parametrize(("kw", "why"), [({"mode": "run"}, "busy: run"), ({"fault": "x"}, "fault: x"), ({"streaming": None}, "no ESP")])
+def test_a_plate_that_is_someone_elses_or_has_no_esp_is_not_read(monkeypatch, rig, tmp_path, kw, why):
     q = np.zeros(6)
     w, _, owed, held = watch_of(monkeypatch, rig, tmp_path, q, sensor_g(rig, q), **kw)
     assert w.sample() == tiltwatch.SKIPPED and w.last is not None and w.last["skipped"] == why

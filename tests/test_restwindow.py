@@ -1,5 +1,5 @@
 """host/calrun/restwindow.py: the plate IMU's still window is refused, never guessed. The stream's gate and the stillness across the window (#541) are the
-window's; the tilt of the calibrated reads against the plate's gravity is the look's (#543: the floor for a one-leg slip rises with the plate's tilt);
+window's (a stream that is running is listened to, not refused: tests/test_imu_stream_share.py); the tilt of the calibrated reads against the plate's gravity is the look's (#543: the floor for a one-leg slip rises with the plate's tilt);
 the camera's claim (SlipGuard.imu_tilts, #585) is judged against the same window and holds it for REUSE_S while the stream reads as running."""
 
 from __future__ import annotations
@@ -83,8 +83,6 @@ def test_rest_tilt_holds_one_window_off_the_wire_against_the_calibrated_reads(mo
     status.q = status.q + np.array([0, 0, np.radians(15.0), 0, 0, 0])
     off = restwindow.rest_tilt(s)
     assert fits is not None and off is not None and fits < 0.1 < slipsolve.CLEAN_DEG < off, (fits, off)
-    monkeypatch.setattr(realesp, "streaming", lambda m: True)
-    assert restwindow.rest_tilt(s) is None  # the stream is someone else's: no window, no verdict
 
 
 def test_a_window_refused_while_a_recording_holds_the_stream_gate(monkeypatch, rig):

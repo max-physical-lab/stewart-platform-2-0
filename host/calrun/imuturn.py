@@ -36,7 +36,9 @@ import numpy as np
 
 from host.base.refused import Refused
 from host.cal import imucal
+from host.calrun.imuwindow import MIN_SAMPLES, SECS, read_texts, take
 from host.link.calmodel import TURN
+from host.machine import realesp
 from host.sense import imumount as IM
 from host.session.host import Hold
 
@@ -58,8 +60,6 @@ D_OK_DEG, D_APART_DEG = 0.17, 0.20  # the probes' combined misfit: the best's at
 # the next ≥ 0.20° (home), ≥ 0.355° (12-05). REAL 12-07: truth 0.113-0.134°, next 0.247-0.273°; D_OK = its largest truth + 3.5× the runs' spread (0.01°).
 # #434 sweep (D_OK 0.30; D_APART 0.20|0.22|0.25|0.28|0.30): home noise-free refused 0|0|0|0|16; home noisy ok of 640: 640|592|496|492|488; leg wrong at 1.0/1.5/2.0×:
 #   3,33,86 | 1,30,76 | 1,24,59 | 1,17,44 | 0,8,27. None passes all three: the prior 0.17/0.20 ships (same run: noisy 640/640, leg wrong 0,4,15). Pinned: tests/test_imuturn_limit_mc.py
-STREAM_HZ, SECS, MIN_SAMPLES = 100, 1.0, 50  # Hz, s of gravity read at rest, samples it needs
-WINDOWS = 3  # reads of SECS at most until MIN_SAMPLES (REAL 12-07, the drives on in the probe: one read gave 45; off and stopped: 100/s)
 EZ = np.array([0.0, 0.0, 1.0])
 type Axes = np.ndarray | imucal.Cal  # the sensor's axes in the plate's frame (3×3, a level base), or its stored calibration
 
@@ -76,24 +76,11 @@ class Rest:
 
 
 def rest(machine, cal: imucal.Cal | None = None, between: Callable[[], None] | None = None) -> Rest:
-    """The plate IMU's mean specific force and mean rate at rest (reads of SECS link s until MIN_SAMPLES, WINDOWS at most; the stream stopped
-    after), gravity's bias and gain removed by `cal`. A read can come back short: the listen ends at 50 ms of quiet (host/machine/realesp.py
-    QUIET), and lines can be lost on the link (`lost`); which one cut REAL's probe read to 45 is in the refusal. `between`: called after each read
-    (the tilt watch looks at the reads there: a move and back inside the window is seen, #541)."""
-    machine.esp(IM.RANGE.command)
-    texts: list[str] = []
-    reads: list[tuple[int, int]] = []  # (IMU samples, lines the link lost) per read
-    try:
-        for _ in range(WINDOWS):
-            got = machine.esp(f"imu {STREAM_HZ}", wait=SECS)
-            texts += [ln["text"] for ln in got["lines"]]
-            reads.append((sum(IM.parse(ln["text"], IM.RANGE) is not None for ln in got["lines"]), int(got.get("lost", 0))))
-            if between is not None:
-                between()
-            if sum(n for n, _ in reads) >= MIN_SAMPLES:
-                break
-    finally:
-        machine.esp("imu 0")
+    """The plate IMU's mean specific force and mean rate at rest (host/calrun/imuwindow.py: a stream that is running is listened to and left as it is;
+    with none, it is asked for and stopped after), gravity's bias and gain removed by `cal`. A read can come back short: the listen ends at 50 ms of
+    quiet (host/machine/realesp.py QUIET), and lines can be lost on the link (`lost`); which one cut REAL's probe read to 45 is in the refusal.
+    `between`: called after each read (the tilt watch looks at the reads there: a move and back inside the window is seen, #541)."""
+    texts, reads = read_texts(machine, between)
     return mean_rest(texts, cal, reads)
 
 
@@ -406,7 +393,7 @@ def listening(s, capture: list[str]) -> Iterator[None]:
     def pump() -> None:
         try:
             while not done.is_set():
-                got = s.machine.esp(f"imu {STREAM_HZ}", wait=1.0)
+                got = take(s.machine, bool(realesp.streaming(s.machine)), 1.0)  # (a recording's stream stays at its rate)
                 capture.extend(ln["text"] for ln in got["lines"])
                 done.wait(0.05 if not got["lines"] else 0.02)
         except Exception:  # noqa: BLE001 best effort: a hop without samples is gravity's alone

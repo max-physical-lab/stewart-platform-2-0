@@ -5,7 +5,7 @@ import pytest
 from scipy.spatial.transform import Rotation
 
 from host.base.refused import Refused
-from host.calrun import imuturn
+from host.calrun import imuturn, imuwindow
 from host.cal import imucal
 from host.link.calmodel import TURN
 from host.sense import imumount as IM
@@ -64,9 +64,11 @@ def test_gravity_reads_again_until_enough_samples(per_read, reads, ok):
     sent = []
 
     class Machine:
+        link = None  # (no ESP link: no stream to listen to; the window is asked for)
+
         def esp(self, text, wait=0.5):
             sent.append(text)
-            if text != f"imu {imuturn.STREAM_HZ}":
+            if text != f"imu {imuwindow.STREAM_HZ}":
                 return {"lines": []}
             return {"lines": [{"text": "imu 0 0 8192 0 0 0 0 1234567"}] * per_read, "lost": 3}
 
@@ -75,7 +77,7 @@ def test_gravity_reads_again_until_enough_samples(per_read, reads, ok):
     else:
         with pytest.raises(Refused, match=r"30 IMU samples in 3 reads .*\(10, 3\)"):
             imuturn.gravity(Machine())
-    assert sent.count(f"imu {imuturn.STREAM_HZ}") == reads and sent[-1] == "imu 0"
+    assert sent.count(f"imu {imuwindow.STREAM_HZ}") == reads and sent[-1] == "imu 0"
 
 
 # 12-07 22:28 (REAL, motor power off; link log 130424, the zero check's `imu_turns` at imu_rev 1868): the reads the IMU read against (the last

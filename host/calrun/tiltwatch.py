@@ -2,11 +2,11 @@
 statuses cannot disagree). Its blind spot (a whole-tooth slip on three alternating legs leaves the tilt at 0.00°) is #1030; the camera's SlipGuard
 stays the net for it.
 
-Every POLL_S (CONFIRM_S while it holds over the threshold) the thread takes one still window of the plate IMU's raw reads (imuturn.SECS at
-STREAM_HZ) when nothing else owns the plate or the ESP's stream (restwindow.due, the tilt watch's own gate), judges it as one look on the 200 Hz grid
-(zeroswatch.look_residual_deg, the crank held at the window's pose, which is still), and steps the watch. CONFIRM_HOLDS looks in a row over
-THRESHOLD_DEG are a doubt: zerocheck.owe doubts every leg's zeros, so Enable is refused and the file remembers it. While the motor is powered the
-plate holds where it is (fault-holds-power: a doubt never releases the drives). The watch never drives on its own.
+Every POLL_S (CONFIRM_S while it holds over the threshold) the thread takes one still window of the plate IMU's raw reads (imuwindow.SECS) when the
+plate is idle (restwindow.due): a stream a recording keeps open is listened to (#1065), else it is asked for (imuwindow.STREAM_HZ) and stopped after.
+It judges the window as one look on the 200 Hz grid (zeroswatch.look_residual_deg, the crank held at the window's pose, which is still), and steps the
+watch. CONFIRM_HOLDS looks in a row over THRESHOLD_DEG are a doubt: zerocheck.owe doubts every leg's zeros, so Enable is refused and the file remembers
+it. While the motor is powered the plate holds where it is (fault-holds-power: a doubt never releases the drives). The watch never drives on its own.
 """
 
 from __future__ import annotations
@@ -26,7 +26,7 @@ from core import paths
 from host import jsonlog
 from host.base.stopthread import join as join_thread
 from host.cal import imucal
-from host.calrun import imuturn, restwindow, zerocheck
+from host.calrun import imuturn, imuwindow, restwindow, zerocheck
 from host.calrun.calreads import store
 from host.rules import zeros, zeroswatch
 from host.sense import imumount as IM
@@ -40,28 +40,15 @@ REMEASURE = "uv run python -m host.analysis.imurec level NAME"  # a stale IMU ca
 
 def samples(machine: Any, between: Callable[[], None] | None = None) -> tuple[np.ndarray, np.ndarray]:
     """One still window of the plate IMU's raw reads: stamps (s, unwrapped across the ESP's wrap) and specific force (n, 3) g in the sensor's axes.
-    The reads run as imuturn.rest runs them (WINDOWS at most, until MIN_SAMPLES); `between` is called after each (restwindow.still_read: a move and back
-    inside the window is seen, #541). ValueError when too few samples came back (the ESP's IMU is not there, or the link lost them)."""
-    machine.esp(IM.RANGE.command)
-    stamps: list[float] = []
-    forces: list[np.ndarray] = []
-    try:
-        for _ in range(imuturn.WINDOWS):
-            got = machine.esp(f"imu {imuturn.STREAM_HZ}", wait=imuturn.SECS)
-            for p in (IM.parse(ln["text"], IM.RANGE) for ln in got["lines"]):
-                if p is not None:
-                    forces.append(p[0])
-                    stamps.append(p[3])
-            if between is not None:
-                between()
-            if len(forces) >= imuturn.MIN_SAMPLES:
-                break
-    finally:
-        machine.esp("imu 0")
-    if len(forces) < imuturn.MIN_SAMPLES:
-        raise ValueError(f"tilt watch: {len(forces)} IMU samples in {imuturn.SECS:g} s (≥ {imuturn.MIN_SAMPLES} wanted)")
-    t = np.unwrap(np.array(stamps, float), period=imuturn.STAMP_WRAP)
-    f = np.array(forces, float)
+    The reads are imuwindow.read_texts': a stream a recording keeps open is listened to and left as it is, else it is asked for and stopped after;
+    `between` is called after each (restwindow.still_read: a move and back inside the window is seen, #541). ValueError when too few samples came back
+    (the ESP's IMU is not there, or the link lost them; a stream that ended inside the window), Refused when the stream running is not in IM.RANGE."""
+    texts, _ = imuwindow.read_texts(machine, between)
+    got = [p for p in (IM.parse(t, IM.RANGE) for t in texts) if p is not None]
+    if len(got) < imuwindow.MIN_SAMPLES:
+        raise ValueError(f"tilt watch: {len(got)} IMU samples in {imuwindow.SECS:g} s (≥ {imuwindow.MIN_SAMPLES} wanted)")
+    t = np.unwrap(np.array([p[3] for p in got], float), period=imuturn.STAMP_WRAP)
+    f = np.array([p[0] for p in got], float)
     t, first = np.unique(t, return_index=True)  # strictly increasing for the look: a repeated stamp is one sample
     return t, f[first]
 

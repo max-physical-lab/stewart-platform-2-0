@@ -20,12 +20,13 @@ import threading
 
 from host.link import wire
 from host.link.linkio import LinkBusy, LinkClosed, LinkError
-from host.sense.imumount import parse_cfg
+from host.sense.imumount import Range, parse_cfg
 
 if TYPE_CHECKING:
     from host.link.linkcore import LinkCore
 
 STREAM_LIVE_S = 1.0  # s: a sample heard this recently means a stream is running (a recording's or the tilt watch's to leave alone)
+LIVE_S = 0.25  # s: a sample heard this recently means the stream is delivering now (STREAM_LIVE_S: one that was a moment ago, or stalled: its tail)
 QUIET = 0.05  # s of silence after a line that ends an answer (the ESP's one-line answer is back within ~1 ms at 1 Mbaud)
 WAIT_MAX = 5.0  # s an answer may be listened for (the verb's `wait`)
 IMU_RATE_MAX = 200  # Hz an `imu <hz>` stream may ask (#333): the G474 forwards each ESP line as its own AUXLINE, and at 1 kHz that raised
@@ -94,6 +95,17 @@ def listen(link: LinkCore, t0: float, wait: float) -> list[dict]:
     return _rows(_listen(link, t0, wait), t0)
 
 
+def hear(link: LinkCore, wait: float) -> dict:
+    """The ESP's lines for the next `wait` s with nothing sent: {lines: [{t, seq, text}], lost}, as `send` answers. How a stream somebody else keeps
+    open (a recording's, #1004) is read: its rate, its ranges and its end stay its owner's (#1065: many readers, one owner)."""
+    if not 0 <= wait <= WAIT_MAX:
+        raise ValueError(f"esp: wait {wait!r} s: 0 <= wait <= {WAIT_MAX}")
+    lost0 = link.stats_snapshot().get("aux_lost", 0)
+    t0 = link.clock.now()
+    got = _listen(link, t0, wait)
+    return {"lines": _rows(got, t0), "lost": link.stats_snapshot().get("aux_lost", 0) - lost0}
+
+
 def _rows(got: list, t0: float) -> list[dict]:
     return [{"t": round(t - t0, 4), "seq": m.seq, "text": m.text} for t, m in got]
 
@@ -136,6 +148,21 @@ def streaming(machine) -> bool | None:
     if not isinstance(heard, Heard):
         return None
     return link.clock.now() - heard.imu_at < STREAM_LIVE_S
+
+
+def flowing(machine) -> bool:
+    """Whether the ESP's IMU stream is delivering now (a sample within LIVE_S): a recording's open stream is. `streaming` and not `flowing`: one that
+    ended (an `imu 0`) or stalled within STREAM_LIVE_S, its tail: nothing to listen to, and not yet a stream that is off."""
+    link = machine.link
+    heard = None if link is None else link.on_aux
+    return isinstance(heard, Heard) and link.clock.now() - heard.imu_at < LIVE_S
+
+
+def stream_ranges(machine) -> Range | None:
+    """The ranges the ESP's imu lines are in: the last `imu cfg` answer heard. None: none heard (or no ESP link)."""
+    link = machine.link
+    heard = None if link is None else link.on_aux
+    return parse_cfg(heard.cfg) if isinstance(heard, Heard) and heard.cfg is not None else None
 
 
 def stream_gate(machine) -> threading.Lock | None:

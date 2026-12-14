@@ -1,0 +1,288 @@
+"""The plate IMU's stream has many readers and one owner (#1065). A recording keeps the 200 Hz stream open for the whole powered time (#1004); the tilt
+watch, the slip guard's IMU veto, the whole-turn judge and the slip flow read a window of it. They listen to a stream that is running and change
+nothing about it (no `imu N`, no `imu 0`, no ranges); with none running they ask for one and stop it after, as before.
+
+The ESP here is a real `realesp.Heard` on a link whose stream flows while link time passes: `realesp.streaming`, the gate and the listener are the
+production ones (the earlier tests stubbed `streaming`, which is how a stream that never closed went unseen)."""
+
+from __future__ import annotations
+
+import dataclasses
+import json
+import threading
+from collections import deque
+from types import SimpleNamespace
+from typing import cast
+
+import numpy as np
+import pytest
+from kin.crank import CrankIK
+
+from host.base.refused import Refused
+from host.cal import imucal
+from host.calrun import imuturn, imuwindow, restwindow, slipguard as SG, slipsolve, tiltwatch
+from host.link import wire
+from host.link.linkcore import LinkCore
+from host.machine import realesp
+from host.sense import imumount as IM
+from tests.built import fresh_rig
+from tests.livestub import live_stub
+
+CFG = "ok imu accel=4g gyro=500dps dlpf=3"  # (what the ESP answers `imu cfg 1 1 3` with: IM.RANGE)
+
+
+class _Meter:
+    """The latency meter Heard files stamps in: none of it matters to the readers."""
+
+    def reset(self, *a) -> None: ...
+
+    def local(self, *a) -> float:
+        return float("nan")
+
+    def heard(self, *a, **k) -> float:
+        return float("nan")
+
+
+class Esp:
+    """A LinkCore's AUX side with the real Heard on it, and the ESP behind it: its plate IMU stream flows at `rate` Hz while link time passes (the clock's
+    `wall`, which `realesp.listen` waits on), `esp` answers a command as the ESP does and `sent` keeps what was sent."""
+
+    def __init__(self, counts, *, stream: bool = True, rate: int = 200, cfg: str | None = CFG):
+        self.cond = threading.Condition()
+        self.aux_rx: deque = deque(maxlen=16384)
+        self.t, self._next, self._seq = 100.0, 100.0, 0
+        self.counts, self.rate, self.stream = counts, rate, stream
+        self.dies_at: float | None = None  # link s the stream ends at (a recording's `imu 0`)
+        self.sent: list[str] = []
+        self.clock = SimpleNamespace(now=lambda: self.t, wall=self._pass)
+        self.on_aux = realesp.Heard(_Meter())
+        if cfg is not None:
+            self.say(cfg)
+
+    def stats_snapshot(self) -> dict:
+        return {}
+
+    def say(self, text: str) -> None:
+        """A line from the ESP, filed as the link's reader does (host/link/linkrx.py on_aux): into the buffer under the lock, then Heard."""
+        self._seq = (self._seq + 1) & 0xFFFF
+        m = wire.AuxLine(self._seq, text)
+        with self.cond:
+            self.aux_rx.append((self.t, m))
+            self.cond.notify_all()
+        self.on_aux(self.t, m, 0)
+
+    def _pass(self, s: float) -> float:
+        """`s` of link time pass, the stream's lines in them; nothing really waits."""
+        end = self.t + s
+        while self.stream and self._next <= end and (self.dies_at is None or self._next < self.dies_at):
+            self.t = self._next
+            x, y, z = self.counts
+            self.say(f"imu {x} {y} {z} 0 0 0 0 {int((self.t % 100.0) * 1e5):07d}")
+            self._next += 1.0 / self.rate
+        self.t = end
+        if not self.stream:
+            self._next = end
+        return 0.0
+
+    def run_for(self, s: float) -> None:
+        """The stream has been running for `s` (a recording's, already on)."""
+        self._pass(s)
+
+    def esp(self, text: str, wait: float = 0.5) -> dict:
+        """RealMachine.esp: `text` to the ESP, its lines for up to `wait`."""
+        self.sent.append(text)
+        t0, w = self.t, text.split()
+        if w[:2] == ["imu", "cfg"]:
+            self.say(CFG)
+        elif w[0] == "imu" and len(w) == 2 and w[1].isdigit():
+            self.stream, self._next = int(w[1]) > 0, self.t
+            self.rate = int(w[1]) or self.rate
+            self.say(f"ok imu rate={w[1]}")
+        return {"lines": realesp.listen(cast(LinkCore, self), t0, wait), "lost": 0}
+
+
+@pytest.fixture
+def rig():
+    r = fresh_rig()
+    return CrankIK(r), dataclasses.replace(imucal.ideal(r), r_mm=np.zeros(3))  # the lever arm is stored (the look needs it)
+
+
+def counts_at(rig, q):
+    """What the plate IMU reads (sensor counts) when the plate is at the crank pose `q`."""
+    ik, cal = rig
+    return np.round(np.linalg.inv(cal.A) @ imucal.plate_vertical(ik, cal.up, q) / IM.RANGE.g_per_count).astype(int)
+
+
+def world(monkeypatch, rig, esp, q_reported, *, mode="idle", fault="", powered=False):
+    """A session whose encoders read `q_reported` and whose machine talks to `esp`: (live, session, status, owed, held)."""
+    ik, cal = rig
+    status = SimpleNamespace(q=np.asarray(q_reported, float), state="stopped", fault=fault)
+    machine = SimpleNamespace(
+        status=lambda: status, link=esp, esp=esp.esp, zeros_unverified=None, zeros_injected=None, motor_supply=lambda: "on" if powered else "off"
+    )
+    session = SimpleNamespace(mode=mode, machine=machine, calib=SimpleNamespace(zero_error=np.zeros(6)), host=SimpleNamespace(ik=ik))
+    held: list[str] = []
+    live = live_stub(session=session, hold=held.append)
+    stored = SimpleNamespace(read=lambda: {}, history=lambda: [])
+    for mod in (tiltwatch, restwindow):
+        monkeypatch.setattr(mod, "store", lambda s: stored)
+    monkeypatch.setattr(SG.calreads, "store", lambda s: stored)
+    monkeypatch.setattr(imucal, "of", lambda doc: cal)
+    monkeypatch.setattr(imucal, "stale", lambda history: False)
+    owed: list[str] = []
+
+    def owe(s, why):
+        owed.append(why)
+        s.machine.zeros_unverified = why
+
+    monkeypatch.setattr(tiltwatch.zerocheck, "owe", owe)
+    return live, session, status, owed, held
+
+
+def ten_degrees_off(rig):
+    """The encoders read zero; the plate sits 10° of crank away: (encoder reads, the sensor's counts)."""
+    q_plate = np.zeros(6)
+    q_plate[0] = np.radians(10.0)
+    return np.zeros(6), counts_at(rig, q_plate)
+
+
+def test_the_tilt_watch_sees_a_slip_while_a_recording_keeps_the_stream_open(monkeypatch, rig, tmp_path):
+    """#1065 on REAL: the auto-recording's stream was open for the whole powered time and the watch's five looks were all `skipped: stream`. A slip
+    injected with the stream open (the plate 10° of crank from where the encoders read it) is doubted in CONFIRM_HOLDS looks, and the stream is
+    left as it was: nothing sent, still running."""
+    q_enc, counts = ten_degrees_off(rig)
+    esp = Esp(counts)
+    esp.run_for(0.5)  # (the recording's stream has been on)
+    live, session, _, owed, held = world(monkeypatch, rig, esp, q_enc, powered=True)
+    w = tiltwatch.TiltWatch(live, tmp_path)
+    assert [w.sample() for _ in range(3)] == ["suspect", "suspect", "doubt"], w.last
+    assert len(owed) == 1 and "tilt watch" in owed[0] and len(held) == 1  # (doubted once; powered: the plate holds where it is)
+    assert esp.sent == [] and esp.stream  # (a reader of the stream: no cfg, no rate, no stop)
+
+
+def test_a_healthy_plate_reads_ok_through_the_open_stream(monkeypatch, rig, tmp_path):
+    q = np.zeros(6)
+    esp = Esp(counts_at(rig, q))
+    esp.run_for(0.5)
+    live, _, _, owed, held = world(monkeypatch, rig, esp, q)
+    w = tiltwatch.TiltWatch(live, tmp_path)
+    assert [w.sample() for _ in range(4)] == ["ok"] * 4 and owed == [] and held == []
+    logged = [json.loads(ln) for ln in (tmp_path / tiltwatch.LOG).read_text().splitlines()]
+    assert len(logged) == 4 and logged[0]["residual_deg"] < 0.1 and esp.sent == [] and esp.stream
+
+
+def test_with_no_stream_running_the_window_is_asked_for_and_stopped_after_as_before(monkeypatch, rig, tmp_path):
+    q = np.zeros(6)
+    esp = Esp(counts_at(rig, q), stream=False)
+    live, _, _, owed, _ = world(monkeypatch, rig, esp, q)
+    assert tiltwatch.TiltWatch(live, tmp_path).sample() == "ok" and owed == []
+    assert esp.sent == [IM.RANGE.command, f"imu {imuwindow.STREAM_HZ}", "imu 0"] and not esp.stream
+
+
+def test_the_busy_and_faulted_plate_and_the_missing_esp_are_still_not_read(monkeypatch, rig, tmp_path):
+    q = np.zeros(6)
+    for mode, fault, why in (("run", "", "busy: run"), ("idle", "x", "fault: x")):
+        esp = Esp(counts_at(rig, q))
+        esp.run_for(0.5)
+        live, *_ = world(monkeypatch, rig, esp, q, mode=mode, fault=fault)
+        w = tiltwatch.TiltWatch(live, tmp_path)
+        assert w.sample() == tiltwatch.SKIPPED and w.last is not None and w.last["skipped"] == why and esp.sent == []
+    esp = Esp(counts_at(rig, q))
+    live, session, *_ = world(monkeypatch, rig, esp, q)
+    session.machine.link = None
+    assert restwindow.due(live, session.machine.status()) == "no ESP"
+
+
+def test_a_recording_starting_the_stream_holds_the_gate_and_the_window_waits(monkeypatch, rig, tmp_path):
+    """#541 stays: with no stream running yet, a held gate is a changeover in progress: the watch skips and turns nothing on under it."""
+    q = np.zeros(6)
+    esp = Esp(counts_at(rig, q), stream=False)
+    live, *_ = world(monkeypatch, rig, esp, q)
+    w = tiltwatch.TiltWatch(live, tmp_path)
+    gate = realesp.stream_gate(live.session.machine)
+    assert gate is not None
+    gate.acquire()
+    assert w.sample() == tiltwatch.SKIPPED and w.last is not None and w.last["skipped"] == "stream" and esp.sent == []
+    gate.release()
+
+
+def test_the_tail_of_a_stream_that_just_ended_is_not_listened_to_nor_asked_over(monkeypatch, rig, tmp_path):
+    """A recording stopped 0.4 s ago: `streaming` still reads True (STREAM_LIVE_S) but nothing flows, and `imu N` over it would race the stop. The look
+    is skipped as a stream's changeover, nothing sent; once the tail has passed the window is asked for again."""
+    q = np.zeros(6)
+    esp = Esp(counts_at(rig, q))
+    esp.run_for(0.5)
+    esp.stream = False
+    esp.run_for(0.4)
+    live, session, status, *_ = world(monkeypatch, rig, esp, q)
+    assert realesp.streaming(session.machine) and not realesp.flowing(session.machine)
+    w = tiltwatch.TiltWatch(live, tmp_path)
+    assert w.sample() == tiltwatch.SKIPPED and w.last is not None and w.last["skipped"] == "stream" and esp.sent == []
+    assert restwindow.gravity_window(session, status) == "stream" and esp.sent == []
+    esp.run_for(realesp.STREAM_LIVE_S)
+    assert w.sample() == "ok" and esp.sent == [IM.RANGE.command, f"imu {imuwindow.STREAM_HZ}", "imu 0"]
+
+
+def test_a_window_is_refused_not_guessed_when_the_stream_is_not_in_the_ranges_the_reads_are_scaled_for(monkeypatch, rig, tmp_path):
+    """The samples are scaled by IM.RANGE: a stream running at other ranges (or none heard) is not read, and its ranges are not changed."""
+    q = np.zeros(6)
+    for cfg in ("ok imu accel=2g gyro=250dps dlpf=0", None):
+        esp = Esp(counts_at(rig, q), cfg=cfg)
+        esp.run_for(0.5)
+        live, *_ = world(monkeypatch, rig, esp, q)
+        with pytest.raises(Refused, match="ranges"):
+            imuwindow.read_texts(live.session.machine)
+        assert esp.sent == [] and esp.stream
+
+
+def test_a_stream_that_ends_inside_the_window_gives_no_verdict(monkeypatch, rig, tmp_path):
+    """A recording ends (its `imu 0`) while the watch listens: the short window is refused, not judged."""
+    q_enc, counts = ten_degrees_off(rig)
+    esp = Esp(counts)
+    esp.run_for(0.5)
+    esp.dies_at = esp.t + 0.1  # (20 samples: under MIN_SAMPLES)
+    live, _, _, owed, held = world(monkeypatch, rig, esp, q_enc)
+    with pytest.raises(ValueError, match="IMU samples"):
+        tiltwatch.TiltWatch(live, tmp_path).sample()
+    assert owed == [] and held == []
+
+
+@pytest.mark.parametrize("mode", ["idle", "run", "move"])
+def test_the_gravity_window_is_had_in_any_mode_with_the_stream_open_as_it_was_before_the_recording(monkeypatch, rig, mode):
+    """The whole-turn judge and the slip flow take a window wherever the plate is still; with a recording running they must still get it (no regression
+    from before #1004 in any mode), and a plate that fits its reads reads level while one a crank off does not."""
+    q = np.zeros(6)
+    esp = Esp(counts_at(rig, q))
+    esp.run_for(0.5)
+    _, session, status, *_ = world(monkeypatch, rig, esp, q, mode=mode)
+    fits = restwindow.rest_tilt(session)
+    status.q = q + np.array([0, 0, np.radians(15.0), 0, 0, 0])
+    off = restwindow.rest_tilt(session)
+    assert fits is not None and off is not None and fits < 0.1 < slipsolve.CLEAN_DEG < off, (fits, off)
+    got = restwindow.gravity_window(session, status)
+    assert isinstance(got, tuple) and esp.sent == [] and esp.stream  # (a reader only: the recording's stream is untouched)
+
+
+def test_the_slip_flows_reader_does_not_stop_a_stream_a_recording_owns(monkeypatch, rig):
+    """host/calrun/slipflow.py observe -> imuturn.rest ended with `imu 0`, which would end a recording's stream: it listens now."""
+    q = np.zeros(6)
+    esp = Esp(counts_at(rig, q))
+    esp.run_for(0.5)
+    live, session, *_ = world(monkeypatch, rig, esp, q)
+    r = imuturn.rest(session.machine, rig[1])
+    assert np.isclose(np.linalg.norm(r.f), 1.0) and esp.sent == [] and esp.stream
+    esp2 = Esp(counts_at(rig, q), stream=False)
+    imuturn.rest(SimpleNamespace(esp=esp2.esp, link=esp2), rig[1])
+    assert esp2.sent == [IM.RANGE.command, f"imu {imuwindow.STREAM_HZ}", "imu 0"] and not esp2.stream  # (no stream running: asked for, stopped after)
+
+
+def test_the_cameras_claim_is_judged_against_the_plate_imu_through_the_open_stream(monkeypatch, rig):
+    """#1065: the slip guard's IMU veto (#585) took no window while the stream was open, so a board lifted off the plate tripped the guard."""
+    q = np.zeros(6)
+    esp = Esp(counts_at(rig, q))
+    esp.run_for(0.5)
+    live, *_ = world(monkeypatch, rig, esp, q)
+    tilts = SG.SlipGuard(live).imu_tilts(np.array([0, 0, 15.0, 0, 0, 0]))
+    assert tilts is not None
+    reads, claimed = tilts
+    assert reads < 0.1 and claimed > 3.0 and esp.sent == [] and esp.stream
