@@ -45,30 +45,39 @@ def pairs(rows: list[dict], task: str, machine: str, a: str, b: str) -> list[tup
     return [(s, ra[s][0], rb[s][0]) for s in sorted(ra) if s in rb]
 
 
+def _cost_stats(both: list[tuple[dict, dict]], c: str) -> dict:
+    """One cost over the seeds both versions passed: the per-seed differences, their spread and A's own spread."""
+    d = [y[c] - x[c] for x, y in both if x[c] is not None and y[c] is not None]
+    own = [x[c] for x, _ in both if x[c] is not None]
+    sd = statistics.stdev(d) if len(d) >= 2 else None
+    return {
+        "k": len(d),
+        "median_diff": round(statistics.median(d), 2) if d else None,
+        "sd_diff": round(sd, 2) if sd is not None else None,
+        "mdd": round(SPREAD_K * sd, 2) if sd is not None else None,
+        "unpaired_mdd": round(SPREAD_K * statistics.stdev(own), 2) if len(own) >= 2 else None,
+    }
+
+
+def _side(runs: list[dict]) -> tuple[float | None, float | None]:
+    """The median seconds of the passed runs and the share of runs that stopped the script."""
+    secs = [r["axes"]["secs"] for r in runs if passed(r) and r["axes"].get("secs") is not None]
+    return (round(statistics.median(secs), 1) if secs else None, round(sum(stopped_script(r) for r in runs) / len(runs), 2) if runs else None)
+
+
 def paired(rows: list[dict], task: str, machine: str, a: str, b: str) -> dict:
     """{seeds, only_a, only_b, <cost>: {k, median_diff, sd_diff, mdd, unpaired_mdd}, secs: {a, b}, stopped: {a, b}} for the seeds both versions ran."""
     ps = pairs(rows, task, machine, a, b)
+    both = [(costs(x), costs(y)) for _, x, y in ps if passed(x) and passed(y)]
     out: dict = {
         "seeds": [s for s, _, _ in ps],
         "only_a": sum(passed(x) and not passed(y) for _, x, y in ps),
         "only_b": sum(passed(y) and not passed(x) for _, x, y in ps),
     }
-    both = [(costs(x), costs(y)) for _, x, y in ps if passed(x) and passed(y)]
-    for c in SPREAD_COSTS:
-        d = [y[c] - x[c] for x, y in both if x[c] is not None and y[c] is not None]
-        own = [x[c] for x, _ in both if x[c] is not None]
-        sd = statistics.stdev(d) if len(d) >= 2 else None
-        out[c] = {
-            "k": len(d),
-            "median_diff": round(statistics.median(d), 2) if d else None,
-            "sd_diff": round(sd, 2) if sd is not None else None,
-            "mdd": round(SPREAD_K * sd, 2) if sd is not None else None,
-            "unpaired_mdd": round(SPREAD_K * statistics.stdev(own), 2) if len(own) >= 2 else None,
-        }
-    for tag, side in (("a", [x for _, x, _ in ps]), ("b", [y for _, _, y in ps])):
-        secs = [r["axes"]["secs"] for r in side if passed(r) and r["axes"].get("secs") is not None]
-        out.setdefault("secs", {})[tag] = round(statistics.median(secs), 1) if secs else None
-        out.setdefault("stopped", {})[tag] = round(sum(stopped_script(r) for r in side) / len(side), 2) if side else None
+    out |= {c: _cost_stats(both, c) for c in SPREAD_COSTS}
+    sides = {"a": _side([x for _, x, _ in ps]), "b": _side([y for _, _, y in ps])}
+    out["secs"] = {k: v[0] for k, v in sides.items()}
+    out["stopped"] = {k: v[1] for k, v in sides.items()}
     return out
 
 
