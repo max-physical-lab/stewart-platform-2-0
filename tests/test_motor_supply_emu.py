@@ -290,6 +290,7 @@ def fresh_session(tmp_path, monkeypatch):
 
 
 def _wait_for(cond, seconds: float) -> bool:
+    """`cond` within `seconds` of the wall's clock: the off-dwell is link time, so a wait for it is DWELL_S / SCALE here."""
     end = time.monotonic() + seconds
     while time.monotonic() < end:
         if cond():
@@ -365,7 +366,7 @@ def test_an_emulated_machine_nobody_asked_anything_of_is_fed_by_the_hub_and_a_de
         _verb(s, "off")
         assert _wait_for(lambda: _supply(s) == "off", 10)
         assert s.drive_power("release") is None  # (done already: not refused)
-        assert not _wait_for(lambda: _supply(s) == "on", 2 * mpwr.DWELL_S)
+        assert not _wait_for(lambda: _supply(s) == "on", 2 * mpwr.DWELL_S / SCALE)
     finally:
         p.stop()
 
@@ -382,13 +383,13 @@ def test_a_g474_reset_under_a_supply_asked_on_is_fed_again_and_one_asked_off_sta
         assert _wait_for(lambda: s.waiting is None, 60), (s.waiting, s.machine.status())
         s.emulator.command("reboot 2")
         assert _wait_for(lambda: _supply(s) == "off", 10), "the reset did not open the switch"
-        assert _wait_for(lambda: _supply(s) == "on", 10 + mpwr.DWELL_S), "the supply asked on was not restored"
+        assert _wait_for(lambda: _supply(s) == "on", 10 + 2 * mpwr.DWELL_S / SCALE), "the supply asked on was not restored"
         assert s.wait("off", 30), s.machine.status()
         assert _wait_for(lambda: bool(np.isfinite(s.machine.status().q).all()), 30)
         _verb(s, "off")
         assert _wait_for(lambda: _supply(s) == "off", 10)
         s.emulator.command("reboot 2")
-        assert not _wait_for(lambda: _supply(s) == "on", 2 * mpwr.DWELL_S), "a supply asked off came back on"
+        assert not _wait_for(lambda: _supply(s) == "on", 2 * mpwr.DWELL_S / SCALE), "a supply asked off came back on"
     finally:
         p.stop()
 
