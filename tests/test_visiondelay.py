@@ -51,6 +51,11 @@ def test_the_offset_is_recovered_from_the_motion():
     assert lag.excitation > 0.5 and lag.n > 200
 
 
+def test_rows_that_no_delay_explains_are_refused():  # #1056: a 4.2° residual was accepted with a 1.85 ms 1σ and stored 48 ms off
+    lag = VD.estimate(*camera(hist_tau=0.03, noise_deg=3.0), encoders().at)
+    assert not lag.ok and "do not fit one delay" in (lag.why or "") and lag.rms_rad > VD.MAX_RMS
+
+
 def test_a_constant_velocity_is_refused_not_guessed():
     hist = ReadHistory()
     for k in range(400):

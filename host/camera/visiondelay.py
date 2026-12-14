@@ -30,6 +30,7 @@ from core.peak import parabola_vertex
 LO, HI, STEP = -0.02, 0.15, 2e-4  # s: the grid (the arrival is never before its exposure: τ ≥ 0 in practice; the grid allows a little less)
 MIN_ROWS = 30  # rows (each with every leg's reading) for an estimate
 MIN_EXCITE = 0.05  # rad/s rms: the encoders' velocity must change this much over the rows (constant velocity: τ is not observable)
+MAX_RMS = math.radians(1.0)  # rad: above this, one delay does not explain the rows (good fits left 0.1-0.46°; one at 4.2° was 48 ms off, #1056)
 
 
 @dataclass(frozen=True)
@@ -89,4 +90,7 @@ def estimate(t_recv, theta, read_at: Callable[[np.ndarray], tuple[np.ndarray, np
     s2 = float(sse[k]) / max(dof, 1)
     sd = math.sqrt(2 * s2 / curv)
     rms = float(np.sqrt(sse[k] / (n * Q.shape[2])))
+    if rms > MAX_RMS:  # (the 1σ above assumes white noise: it says nothing about a residual that large)
+        why = f"the rows do not fit one delay ({math.degrees(rms):.2f}° rms left, at most {math.degrees(MAX_RMS):g}°): check the board and the zeros"
+        return Lag(False, why, rms_rad=rms, excitation=excitation, n=n, grid_min=float(grid[k]))
     return Lag(True, None, tau=tau, sd=sd, rms_rad=rms, excitation=excitation, n=n, grid_min=float(grid[k]))
