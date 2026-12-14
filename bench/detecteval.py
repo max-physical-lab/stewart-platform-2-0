@@ -33,6 +33,7 @@ import cv2
 import numpy as np
 
 from bench import ballrun as br
+from bench import ballvideo
 from core import paths
 from core.rig import rig_of
 from host.rules.applied import Applied
@@ -133,7 +134,7 @@ def cut(name: str, clip: str, at: float, secs: float, radius: float, gone_s: flo
     seen = [(x, b.run.frame_px[i][0]) for x, i in zip(b.t, b.keep, strict=True) if b.run.frame_px[i] is not None]
     video = paths.board_dir() / name  # (with --still the tape still sets the clock)
     frames, mono = span(video, at, secs)
-    offset = br.clock_offset(np.array([json.loads(x)["mono"] for x in (video / "rows.jsonl").read_text().splitlines()]), b.t)
+    offset = ballvideo.clock_offset(np.array([json.loads(x)["mono"] for x in (video / "rows.jsonl").read_text().splitlines()]), b.t)
     t = mono - offset
     if still is None:
         truth = truth_of(t, np.array([x for x, _ in seen]), np.array([p for _, p in seen], float))

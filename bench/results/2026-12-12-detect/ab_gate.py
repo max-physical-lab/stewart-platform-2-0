@@ -15,7 +15,7 @@ from pathlib import Path
 import cv2
 import numpy as np
 
-from bench import ballrun
+from bench import ballrun, ballvideo
 from core.rig import rig_of
 from control.balancer import Balancer, ControlSpec
 from control.ballgate import AIR_MM
@@ -33,7 +33,7 @@ from vision.source import VideoSource
 def detections(video: Path, cam, radius: float, exp: np.ndarray) -> list[tuple[float, np.ndarray | None, float | None]]:
     """Per video frame: (exposure on the tape's clock, the ball's model pixel, its diameter), tracked as the sensor does."""
     mono = np.array([json.loads(x)["mono"] for x in (video / "rows.jsonl").read_text().splitlines()])
-    offset = ballrun.clock_offset(mono, exp)
+    offset = ballvideo.clock_offset(mono, exp)
     det = Detector(cli._spec({**cli.DEFAULTS, **cli.ball_gate(cam, radius)}), cam.f, (cam.cx, cam.cy))
     cap = VideoSource(str(video / "video.avi"))
     out, hist = [], []
