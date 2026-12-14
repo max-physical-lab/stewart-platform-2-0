@@ -31,6 +31,13 @@
     "type": "num",
     "lo": 1.0,
     "hi": 1800.0
+   },
+   "scope": {
+    "type": "enum",
+    "choices": [
+     "bench",
+     "motion"
+    ]
    }
   }
  },
