@@ -100,6 +100,23 @@ def test_the_raw_log_keeps_every_frame_both_ways_across_rotations_and_replays(tm
     assert [t for t, _, _ in raw] == sorted(t for t, _, _ in raw)
 
 
+def test_each_segment_opens_with_a_wall_clock_line_that_maps_link_time(tmp_path):
+    clock = Clock(scale=0.5)  # (link time at half the wall's rate: a mapping that ignores it is off by the elapsed time)
+    before = time.time()
+    log = EventLog(tmp_path / "link.jsonl", clock, raw=True, raw_segment=200)
+    assert log.raw is not None
+    for i in range(12):
+        log.raw.down(wire.encode(wire.Target(i * 1e-3, np.zeros(6))))
+    log.close()
+    lines = log.events("clock")
+    assert [e["segment"] for e in lines] == list(range(len(segments(tmp_path / "link.jsonl.raw")))) and len(lines) > 2
+    assert all(before <= e["wall"] <= time.time() and e["scale"] == 0.5 for e in lines)
+    t = clock.now() + 1.0
+    assert linklog.wall_time(log.events(), t) == pytest.approx(time.time() + 2.0, abs=0.05)
+    assert linklog.wall_time(log.events(), lines[1]["t"]) == lines[1]["wall"]
+    assert linklog.wall_time([{"t": 0.0, "kind": "session"}], 1.0) is None
+
+
 def test_a_restarted_log_appends_new_segments_and_a_cut_record_is_skipped(tmp_path):
     clock = Clock()
     a = RawLog(tmp_path / "r.raw", clock)

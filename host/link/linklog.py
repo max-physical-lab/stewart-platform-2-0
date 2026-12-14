@@ -14,6 +14,8 @@ What leaves the disk is decided by the ops backup and retention (deploy/ops.json
 with the same hash. `segments`/`read_raw(path)` read both disks: retention moves a log's segments one at a time.
 `read_raw(path)` yields (t, dir, bytes) in order; `replay(path)` decodes them with the wire codec (one decoder a
 direction) into (t, dir, message).
+Link time is not wall time: the event log of a raw log carries a `clock` line at each segment's opening (link `t`, UTC `wall`, `mono`,
+link seconds per second `scale`); `wall_time` maps with them (#1067; a log from before has only its name's stamp, to the second).
 """
 
 from __future__ import annotations
@@ -28,6 +30,7 @@ import re
 import shutil
 import struct
 import threading
+import time
 from collections import deque
 from collections.abc import Callable
 from pathlib import Path
@@ -104,8 +107,9 @@ class RawLog:
     one thread. `add` never raises: a full queue drops the record (`dropped`), a write error (`errors`, the first one on stderr)
     closes the file and every later record is dropped. `close()` writes what is queued first."""
 
-    def __init__(self, path: str | Path, clock: Clock, segment: int = SEGMENT, queued: int = QUEUE):
-        self.base, self.clock, self.segment = Path(path), clock, segment
+    def __init__(self, path: str | Path, clock: Clock, segment: int = SEGMENT, queued: int = QUEUE, opened: Callable[[int], None] | None = None):
+        """`opened(n)`: told each segment as it opens (never raises)."""
+        self.base, self.clock, self.segment, self.opened = Path(path), clock, segment, opened
         self.base.parent.mkdir(parents=True, exist_ok=True)
         self.file, self.size, self.n = None, 0, 0
         self._count_lock = threading.Lock()  # leaf lock: guards `dropped` and `errors` across producers and writer
@@ -124,6 +128,8 @@ class RawLog:
         self.path = self.base.with_name(f"{self.base.name}.{self.n}.part")
         self.file, self.size = open(self.path, "wb", buffering=0), 0
         fcntl.flock(self.file, fcntl.LOCK_EX)  # (held until closed: `sweep` in another process leaves it alone)
+        if self.opened is not None:
+            self.opened(self.n)
         self.n += 1
 
     def _seal(self) -> None:
@@ -273,6 +279,15 @@ def read_raw(base: str | Path) -> Iterator[tuple[float, int, bytes]]:
             at += n
 
 
+def wall_time(events: list[dict], t: float) -> float | None:
+    """Link time `t` as UTC epoch seconds, from the event log's last `clock` line at or before `t` (else its first); None: it has none."""
+    anchors = [e for e in events if e.get("kind") == "clock"]
+    if not anchors:
+        return None
+    a = next((e for e in reversed(anchors) if e["t"] <= t), anchors[0])
+    return a["wall"] + (t - a["t"]) / a["scale"]
+
+
 def replay(base: str | Path) -> Iterator[tuple[float, int, object]]:
     decoders = {DOWN: wire.Decoder(), UP: wire.Decoder()}
     for t, direction, data in read_raw(base):
@@ -296,10 +311,14 @@ class EventLog:
             self.file = open(path, "a", buffering=1)
             if raw:
                 try:
-                    self.raw = RawLog(f"{path}.raw", self.clock, raw_segment)
+                    self.raw = RawLog(f"{path}.raw", self.clock, raw_segment, opened=self._anchor)
                 except OSError:
                     self.file.close()
                     raise
+
+    def _anchor(self, segment: int) -> None:
+        """The pair that ties link time to the wall clock, one a raw segment (#1067)."""
+        self.add("clock", wall=time.time(), mono=time.monotonic(), scale=self.clock.scale, segment=segment)
 
     def add(self, kind: str, **fields) -> dict:
         """Never raises (the safety path logs): a file that cannot be written is closed and counted (`errors`); the ring keeps the event."""
