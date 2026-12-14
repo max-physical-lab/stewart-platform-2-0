@@ -32,7 +32,7 @@ def test_a_law_neither_bound_nor_shaped_does_not_run() -> None:
             Balancer(K_BALL, PIVOT, bad)
 
 
-def _adversarial(cone: float, seed: int) -> tuple[Balancer, NDArray[np.float64], NDArray[np.float64]]:
+def adversarial(cone: float, seed: int) -> tuple[Balancer, NDArray[np.float64], NDArray[np.float64]]:
     """The law under estimates that jump every camera frame (±100 mm, ±800 mm/s, ±600 mm/s²), losses, and target changes."""
     rng = np.random.default_rng(seed)
     law = Balancer(K_BALL, PIVOT, cone)
@@ -58,7 +58,7 @@ def _adversarial(cone: float, seed: int) -> tuple[Balancer, NDArray[np.float64],
 @pytest.mark.parametrize("cone", [3.0, 12.0, 23.2])
 def test_whatever_the_estimate_does_the_command_stays_within_its_bounds(cone: float) -> None:
     for seed in range(3):
-        law, ts, a = _adversarial(cone, seed)
+        law, ts, a = adversarial(cone, seed)
         dt = np.diff(ts)
         v = np.diff(a, axis=0) / dt[:, None]
         acc = np.linalg.norm(np.diff(v, axis=0), axis=1) / ((dt[1:] + dt[:-1]) / 2)  # as host/safety/accel.py guard_reading

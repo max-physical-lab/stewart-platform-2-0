@@ -252,7 +252,8 @@ sh tools/lane.sh 12 uv run python -m evals.montecarlo -n 1000 -j 12 --latency 60
 
 1. **有界的指令塑形（`control/balancer.py` 檔頭）。** 送出的不是想要的傾角 u，而是跟隨 u 的兩級限速一階狀態，所以不論估測怎麼跳，傾角、傾角速率與加速度都在界內，不需要夾限、煞車規則或積分器。`Balancer.bound` 依 `control/feasible.py` 的 `crank_limits` 調低角頻率，直到曲柄加速度在 `host/safety/accel.py` 的 A_PLAN 內（停頓後的補步也算在內）。
 2. **LQR 對塑形後的系統設計，積分由濾波器的偏差擔任。** 增益對 [e, v, 兩級狀態] 設計；持續負載、摩擦與水平誤差由 `control/estimator.py` 的 bias（`KFSpec.accel`、`KFSpec.bias_walk`）吸收，取代舊的積分閘門與持續負載檢定。
-3. **Lagged 姿態信念。** 主機指令的姿態領先板 ~4 ms；信念取 `LAG`＝0.004 s 前的設定值。`Host.pose_at(t, kind)`／`belief(t, kind)`，`BELIEFS = ("command", "lagged")`。Return 的 A/B（720 對）：標稱相機 zone ≤ 300 mm Δ 0.000；fish180 level 0 的 ≤ 100 mm Δ +0.088；Catch（j276 對 j273，200／階段）損失相同、各項成對 CI 含 0。
+3. **到新靜止點走規劃的路（`control/pointplan.py`，Ruckig）。** 換目標、球重新找到、新增益時，從球現在的位置、速度、加速度規劃一條到目標靜止的時間最佳路（球的加速度 ≤ `plan`×cap、jerk ≤ `plan_jerk`×速率上限），律沿它走並加前饋；走完回固定目標的律（含靜止區）。Ruckig 找不到路時就直接跳目標（同沒有規劃）。SIM 40 顆隨機球 × 6 步（`evals.randomballs`，2026-12-15，成對於同組球、`share` 0.04 無規劃）：`plan` 0.5 過衝 −9.1 mm [−10.6, −7.7]、沉降 −0.29 s [−0.39, −0.20]、終點 −0.44 mm [−0.81, −0.07]，通過 38/40（對 37），曲柄加速度峰值 1526 → 1303 °/s²；0.3 只差一點（−9.1／−0.27 s），0.8 與 0.5 完全相同（jerk 先綁）。
+4. **Lagged 姿態信念。** 主機指令的姿態領先板 ~4 ms；信念取 `LAG`＝0.004 s 前的設定值。`Host.pose_at(t, kind)`／`belief(t, kind)`，`BELIEFS = ("command", "lagged")`。Return 的 A/B（720 對）：標稱相機 zone ≤ 300 mm Δ 0.000；fish180 level 0 的 ≤ 100 mm Δ +0.088；Catch（j276 對 j273，200／階段）損失相同、各項成對 CI 含 0。
 
 ### 曲柄上限在舊控制律上的量測（#424、#427，歷史）
 

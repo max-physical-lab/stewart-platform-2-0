@@ -2458,6 +2458,29 @@ wheels = [
 ]
 
 [[package]]
+name = "ruckig"
+version = "0.19.4"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/4a/2a/d1c1639bf76699ab1c3c1281101372f2b749d0ad8aee4c19200947b92785/ruckig-0.19.4.tar.gz", hash = "sha256:71d003bf0ff9aa0031d4520b0290a5ffa6458149f5afce8be3ed6d6fba49ea64", size = 886607, upload-time = "2026-07-15T06:59:43.034Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/9b/29/7c705a110ac2c25bfd4c6eeb27ab6b58f34afe25b36166587127216609e9/ruckig-0.19.4-cp313-cp313-macosx_11_0_arm64.whl", hash = "sha256:c9b9e98a1864d59dc67bb3a324a74a3eb92542e8fadb09575522097f51a54248", size = 688153, upload-time = "2026-07-15T06:59:11.498Z" },
+    { url = "https://files.pythonhosted.org/packages/3c/c6/b0ac54f514570bd2626a472e9ec2f8c60353e6156a6c85dbe17929d62ab1/ruckig-0.19.4-cp313-cp313-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl", hash = "sha256:2566a9cb27d3379d113696e5d885c6a3b3a6e10dce2503598aa1b317d8b5cfb6", size = 1061699, upload-time = "2026-07-15T06:59:13.054Z" },
+    { url = "https://files.pythonhosted.org/packages/82/bd/1eb52b4412f91f1043c8de0c56f23f2c2bdd4c05ffec4baaa75cbcfdcd04/ruckig-0.19.4-cp313-cp313-musllinux_1_2_x86_64.whl", hash = "sha256:da0887ac090c327a97a366f6b0b5ec8bfdb28836c20a1afcc4ee5c1bbbd31149", size = 1560189, upload-time = "2026-07-15T06:59:14.82Z" },
+    { url = "https://files.pythonhosted.org/packages/16/42/610cea86a003a8a3475a683c91268f5c524200f5c585fbda6ce3c49572ba/ruckig-0.19.4-cp313-cp313-win32.whl", hash = "sha256:4adc97fdaca33021f311d71925411e79d6fb41e6123b01dd797465111f9a8488", size = 1306132, upload-time = "2026-07-15T06:59:16.275Z" },
+    { url = "https://files.pythonhosted.org/packages/b5/bb/48004d2bb468fee790644e9ed0fefe18929d97dfbadd369553121b8a894b/ruckig-0.19.4-cp313-cp313-win_amd64.whl", hash = "sha256:b5a3cbe5bced4b0993e93737000c49c574786cebca314d1bed725cd44114645c", size = 1534216, upload-time = "2026-07-15T06:59:17.783Z" },
+    { url = "https://files.pythonhosted.org/packages/9c/f1/4046cfebcde683672c0c33f1ee0a94474c87db83849eaf8d4ec7ce3454ac/ruckig-0.19.4-cp314-cp314-macosx_11_0_arm64.whl", hash = "sha256:8406833bbf6fd11f6e6c46ae9290c0a68d6f8abb77590619459e957b66b4c3bc", size = 687981, upload-time = "2026-07-15T06:59:19.461Z" },
+    { url = "https://files.pythonhosted.org/packages/c3/78/3dc19956097ac690f885e4d8e979f3905977ff546f6bdb7386d73e3f31f8/ruckig-0.19.4-cp314-cp314-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl", hash = "sha256:1a32ad56149f34783728f08da67b088ffacc2074f247946da7d83f265af35e82", size = 1061812, upload-time = "2026-07-15T06:59:21.011Z" },
+    { url = "https://files.pythonhosted.org/packages/13/5d/f84d61401b7da196c8bd995fa833ee8cecf9d1e1e8f4d5ff547428ec2b8f/ruckig-0.19.4-cp314-cp314-musllinux_1_2_x86_64.whl", hash = "sha256:5640da60eaf7746942eac6c11a7f0d0ca86a66e3270e7b0fffdedcc1c125a18c", size = 1559934, upload-time = "2026-07-15T06:59:22.762Z" },
+    { url = "https://files.pythonhosted.org/packages/87/8e/6a49a0b43812bc19684e2bd462e64a22b81b4647bcff759a8577b2f08736/ruckig-0.19.4-cp314-cp314-win32.whl", hash = "sha256:45a0d6eda72e8515a7fea4d77a8794671077b9f350c2adcf65352072472d72c3", size = 1320911, upload-time = "2026-07-15T06:59:24.281Z" },
+    { url = "https://files.pythonhosted.org/packages/ce/7b/83c7d6d08bdac0cb43eafce2d8ce01829f9a3f15ba5937c61e028ea64ebb/ruckig-0.19.4-cp314-cp314-win_amd64.whl", hash = "sha256:c57f6405bd00511fcce21aba34ffda8052f4478cd7f0a780607774cdc83bcaf5", size = 1552893, upload-time = "2026-07-15T06:59:25.864Z" },
+    { url = "https://files.pythonhosted.org/packages/56/69/63d6f0080ddc7fa0a4bcd556785ecb9ab7148dd5f89e7eadeb48c27a2e56/ruckig-0.19.4-cp314-cp314t-macosx_11_0_arm64.whl", hash = "sha256:b2a95c93f0786b78ca5fbd753ff23525f33df761a11ba3bc8ffb114c51545f69", size = 691120, upload-time = "2026-07-15T06:59:27.353Z" },
+    { url = "https://files.pythonhosted.org/packages/38/ff/5db0cae7f93a821a99c9814a1c2073a58852ad2c42a09d9b7f6597c01169/ruckig-0.19.4-cp314-cp314t-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl", hash = "sha256:418bd43087271579b4799f5c5d09a32ee9cda73b890bd6d163a130d75b6ba4f3", size = 1065497, upload-time = "2026-07-15T06:59:28.873Z" },
+    { url = "https://files.pythonhosted.org/packages/1b/e1/dd55caa81e62179d39ecc8409e053fc75ad9a330bcf816ee90176f798feb/ruckig-0.19.4-cp314-cp314t-musllinux_1_2_x86_64.whl", hash = "sha256:2a54d6e271fbcba67db9a3291e823ee5f6bbc15e33b328376282f1ff5256b000", size = 1563991, upload-time = "2026-07-15T06:59:30.684Z" },
+    { url = "https://files.pythonhosted.org/packages/36/88/13949791de7844b6556416e13983eb68fec02314b7bb29b1c2cdfa531d44/ruckig-0.19.4-cp314-cp314t-win32.whl", hash = "sha256:31e94f695b74f1c01a533256354428365627a0ce5d78d8f8588eaf5a9f067e61", size = 1322699, upload-time = "2026-07-15T06:59:32.527Z" },
+    { url = "https://files.pythonhosted.org/packages/ca/8a/45afac0f3c376adef1ac356ae6d663bad96bb0917c8a353c5c416a4d6864/ruckig-0.19.4-cp314-cp314t-win_amd64.whl", hash = "sha256:7a6566d207f34c1e493be8092669a2c3f4194c80dda71eea86ae45c7fb804f6c", size = 1555930, upload-time = "2026-07-15T06:59:34.095Z" },
+]
+
+[[package]]
 name = "ruff"
 version = "0.17.1"
 source = { registry = "https://pypi.org/simple" }
@@ -2701,6 +2724,7 @@ dependencies = [
     { name = "psutil" },
     { name = "pyserial" },
     { name = "rtree" },
+    { name = "ruckig" },
     { name = "scipy" },
     { name = "shapely" },
     { name = "trimesh" },
@@ -2746,6 +2770,7 @@ requires-dist = [
     { name = "psutil", specifier = ">=7.2.2" },
     { name = "pyserial", specifier = ">=3.5" },
     { name = "rtree", specifier = ">=1.4.1" },
+    { name = "ruckig", specifier = ">=0.19.4" },
     { name = "scipy", specifier = ">=1.18.1" },
     { name = "shapely", specifier = ">=2.2.0" },
     { name = "trimesh", specifier = ">=5.2.2" },

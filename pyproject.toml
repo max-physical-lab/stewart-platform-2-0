@@ -20,6 +20,7 @@ dependencies = [
     "psutil>=7.2.2",
     "pyserial>=3.5",
     "rtree>=1.4.1",
+    "ruckig>=0.19.4",
     "scipy>=1.18.1",
     "shapely>=2.2.0",
     "trimesh>=5.2.2",

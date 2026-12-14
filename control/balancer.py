@@ -55,6 +55,7 @@ from scipy.linalg import solve_continuous_are
 
 from control.ctlkernel import tilt_pose
 from control.feasible import crank_limits
+from control.pointplan import plan
 from control.reference import check
 from core.angle import DEG
 from core.units import G_MM
@@ -65,12 +66,15 @@ class ControlSpec:
     e: float = 4.0  # mm } Bryson weights: errors of equal cost
     v: float = 100.0  # mm/s
     u: float = 100.0  # mm/s² of tilt (≈ 0.9° for a solid ball)
-    share: float = 0.07  # of the crank's acceleration budget, on the tilt rate's own term (control/feasible.py); the rest sets the shaper's ω
+    share: float = 0.04  # of the crank's acceleration budget, on the tilt rate's own term (control/feasible.py); the rest sets the shaper's ω
     level: float = 10.0  # deg/s, the rate back to level without an estimate (no faster than the rate bound)
     target: tuple[float, float] = (0.0, 0.0)  # mm, where the ball should rest
     rest: float = 8.0  # mm: a ball this close to its target that is slow under a leaning plate is left where it is (at_rest; 0: off)
     rest_v: float = 30.0  # mm/s: the speed at which `rest` has faded to nothing
     rest_lean: float = 120.0  # mm/s² of tilt: a slow ball under this lean is held (none below half of it: ≈ 0.6°–1.2°; 0: no lean asked)
+    plan: float = 0.5  # of the cap: the acceleration the way to a new rest point asks of the ball (control/pointplan.py; 0: the target steps)
+    plan_jerk: float = 0.5  # of the rate bound: the jerk (tilt rate) the way asks
+    plan_v: float = 1000.0  # mm/s: the ball's speed on the way
 
 
 def overrides(text: str) -> dict[str, float]:
@@ -84,7 +88,19 @@ def overrides(text: str) -> dict[str, float]:
     return out
 
 
-TUNABLE = ("e", "v", "u", "share", "level", "rest", "rest_v", "rest_lean")  # what a trial may set (the cone is the plant's, target `at`)
+TUNABLE = (
+    "e",
+    "v",
+    "u",
+    "share",
+    "level",
+    "rest",
+    "rest_v",
+    "rest_lean",
+    "plan",
+    "plan_jerk",
+    "plan_v",
+)  # what a trial may set (the cone is the plant's, target `at`)
 
 
 KF_TUNABLE = ("accel", "bias_walk", "adapt_scale", "gain_sd")  # and of the estimator's (control/estimator.py KFSpec): its noise model
@@ -97,10 +113,12 @@ def trial_overrides(text: str) -> dict[str, float]:
     for k, v in out.items():
         if k not in TUNABLE + KF_TUNABLE:
             raise ValueError(f"ctl {k!r}: one of {', '.join(TUNABLE + KF_TUNABLE)}")
-        if not (math.isfinite(v) and (v > 0 or (v == 0 and k in ("rest", "rest_lean")))):
+        if not (math.isfinite(v) and (v > 0 or (v == 0 and k in ("rest", "rest_lean", "plan")))):
             raise ValueError(f"ctl {k}={v!r}: want a positive number")
         if k == "share" and not v < 1:
             raise ValueError(f"ctl share={v!r}: a fraction of the crank's budget, below 1")
+        if k in ("plan", "plan_jerk") and not v <= 1:
+            raise ValueError(f"ctl {k}={v!r}: a fraction of the plate's bound, at most 1")
     return out
 
 
@@ -193,6 +211,7 @@ class Balancer:
         self.a_cap *= s
         self.w_level *= s
         self.x1, self.a, self.w = self.x1 * s, self.a * s, self.w * s
+        self.way_due = self.way_due or self.way is not None  # (a way planned in the old ball's units: planned anew)
         if self.limits is not None:
             self.limits = self.limits.scaled(s)
             self.w_cap = self.limits.w_cap
@@ -204,7 +223,7 @@ class Balancer:
         r = np.asarray(xy, float)
         if r.shape != (2,) or not np.isfinite(r).all():
             raise ValueError(f"target {xy!r}: two finite mm")
-        self.r, self.ref = r, None
+        self.r, self.ref, self.way_due = r, None, True
 
     def set_reference(self, path, t0: float, feedforward: bool = True) -> None:
         """Follow `path` (control/reference.py Path) from host time t0 on, instead of the target; without `feedforward` the
@@ -224,15 +243,33 @@ class Balancer:
         self.x1, self.a, self.w = np.zeros(2), np.zeros(2), np.zeros(2)
         self.t = t
         self.h_prev = 0.0  # s, the step before (0: none, the first step does not move)
+        self.way, self.way_t0, self.way_due = None, 0.0, True  # the planned way to the rest point (_way)
 
     def warm(self) -> None:
         """The kernel loaded now (numba: milliseconds, once a process), not on the first tick of the balancing."""
         tilt_pose(0.0, 0.0, float(self.k), self.cone, self.c, np.empty(6))
 
+    def _way(self, t: float, est: dict) -> None:
+        """A way to the rest point planned from the ball as it is now, where one is due (a new target, a ball (re)found, a new gain) and
+        `plan` asks for it; dropped once walked."""
+        if self.way_due and self.spec.plan > 0:
+            j = self.spec.plan_jerk * self.w_cap
+            self.way = plan(est["pos"], est["vel"], self.a + est["bias"], self.r, self.spec.plan * self.a_cap, j, self.spec.plan_v)
+            self.way_t0 = t
+        self.way_due = False
+        if self.way is not None and t - self.way_t0 > self.way.duration:
+            self.way = None
+
     def _want(self, t: float, est: dict) -> np.ndarray:
         """u, the tilt the law wants from an estimate (inside the cap's disk)."""
         b, r, rd, f0, f1, f2 = est["bias"], self.r, 0.0, 0.0, 0.0, 0.0
-        if self.ref is not None and t >= self.ref_t0:
+        if self.ref is None:
+            self._way(t, est)
+        if self.way is not None:
+            tau = t - self.way_t0
+            r, rd = self.way.at(tau)[:2]
+            f0, f1, f2 = (self.way.at(tau + self.lag + n / self.omega)[2] for n in range(3))
+        elif self.ref is not None and t >= self.ref_t0:
             tau = t - self.ref_t0
             r, rd = self.ref.at(tau)[:2]
             if self.ref_ff:
@@ -242,7 +279,7 @@ class Balancer:
         K = self.K
         assert K is not None  # (shaped: __call__)
         e = est["pos"] - r
-        if self.ref is None:
+        if self.ref is None and self.way is None:
             e = at_rest(e, est["vel"], self.a, self.spec)
         u = f2 - b - (K[0] * e + K[1] * (est["vel"] - rd) + K[2] * (self.x1 + b - f1) + K[3] * (self.a + b - f0))
         return _clip(u, self.a_cap)
@@ -255,6 +292,8 @@ class Balancer:
         self.t = t
         h = min(dt, 1 / self.omega)
         r = self.rate_at(math.hypot(self.a[0], self.a[1]), h)
+        if not est["ok"]:
+            self.way, self.way_due = None, True  # (a ball found again is planned for from where it is found)
         u, rate = (self._want(t, est), r) if est["ok"] else (np.zeros(2), min(self.w_level, r))
         self.x1 = self.x1 + _clip(self.omega * h * (u - self.x1), rate * min(h, self.h_prev))
         self.x1 = self.a + _clip(self.x1 - self.a, r / self.omega)  # (|ȧ| = ω·|x1 − a| ≤ r where r has come down: farther out)
