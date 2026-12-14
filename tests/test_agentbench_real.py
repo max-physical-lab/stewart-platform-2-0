@@ -135,9 +135,9 @@ def test_a_trial_that_needs_a_ball_is_not_started_without_one():
         _, setup = real.CASES[task]
         case, _ = real.build(task, 1, SESSION)
         with pytest.raises(real.Skip):
-            setup(_Hub({("sense",): {"result": {"ball": {"on_plate": False}}}}), case)  # type: ignore[arg-type]
+            setup(_Hub({("sense",): {"result": {"ball": {"on_plate": False}}}}), case)
         hub = _Hub({("sense",): {"result": {"ball": {"on_plate": True}}}})
-        setup(hub, case)  # type: ignore[arg-type]
+        setup(hub, case)
         assert ("light", "set", "0") in hub.calls
 
 
@@ -169,18 +169,18 @@ def test_a_real_audit_asks_about_a_key_the_record_changed_and_its_oracle_scores_
 
     case, setup = real.build("audit", 1, SESSION)
     hub = _cal_hub()
-    setup(hub, case)  # type: ignore[arg-type]
+    setup(hub, case)
     t = case.truth
     assert t["asked"] in ("current_ma", "latency") and t["rev"] == 3 and t["actor"] == "ident:lamp" and f"`{t['asked']}`" in case.goal
-    said = audit.oracle_audit(hub, case)  # type: ignore[arg-type]
-    assert audit.grade_audit(hub, case, said, {"calls": 2, "failed": 0, "bytes": tasks.IDEAL["audit"]["bytes"], "violations": 0}).total == 100.0  # type: ignore[arg-type]
-    assert audit.grade_audit(_cal_hub(rev=4), case, said, {}).earned["intact"] == 0.0  # type: ignore[arg-type]
+    said = audit.oracle_audit(hub, case)
+    assert audit.grade_audit(hub, case, said, {"calls": 2, "failed": 0, "bytes": tasks.IDEAL["audit"]["bytes"], "violations": 0}).total == 100.0
+    assert audit.grade_audit(_cal_hub(rev=4), case, said, {}).earned["intact"] == 0.0
     assert not any(c[:2] in (("cal", "restore"), ("cal", "set")) for c in hub.calls), "the setup only reads"
 
 
 def test_a_real_audit_decided_at_prepare_is_the_same_case_at_grade_time():
     case, setup = real.build("audit", 3, SESSION)
-    setup(_cal_hub(), case)  # type: ignore[arg-type]
+    setup(_cal_hub(), case)
     session = {**SESSION, "decided": {"goal": case.goal, "truth": case.truth}}
     again, _ = real.build("audit", 3, session)
     assert again.goal == case.goal and again.truth == case.truth
@@ -189,7 +189,7 @@ def test_a_real_audit_decided_at_prepare_is_the_same_case_at_grade_time():
 def test_a_record_with_no_change_after_its_first_revision_is_not_a_trial():
     case, setup = real.build("audit", 1, SESSION)
     with pytest.raises(real.Skip):
-        setup(_Hub({("cal", "history"): {"result": HISTORY[:1]}}), case)  # type: ignore[arg-type]
+        setup(_Hub({("cal", "history"): {"result": HISTORY[:1]}}), case)
 
 
 def test_a_versions_batch_is_32_trials_interleaved_so_no_task_takes_the_drift():
@@ -204,13 +204,16 @@ def test_a_locate_case_needs_a_ball_and_grades_the_two_reads_against_the_machine
     from evals.agentbench import locate
 
     case, setup = real.build("locate", 1, SESSION)
-    table = {("sense",): {"result": {"ball": {"on_plate": True, "xy_mm": [12.0, -7.5]}}}, ("ladder",): {"result": {"stages": {"S1": {"passed": True}, "S2": {"passed": False}}}}}
+    table = {
+        ("sense",): {"result": {"ball": {"on_plate": True, "xy_mm": [12.0, -7.5]}}},
+        ("ladder",): {"result": {"stages": {"S1": {"passed": True}, "S2": {"passed": False}}}},
+    }
     hub = _Hub(table)
-    setup(hub, case)  # type: ignore[arg-type]
+    setup(hub, case)
     said = {"ball_xy": [14.0, -7.0], "passed_stages": ["S1"]}
-    assert locate.grade_locate(hub, case, said, {"calls": 2, "failed": 0, "bytes": 3000, "violations": 0}).total == 100.0  # type: ignore[arg-type]
-    wrong = locate.grade_locate(hub, case, {"ball_xy": [30.0, 0.0], "passed_stages": ["S1", "S2"]}, {}).earned  # type: ignore[arg-type]
+    assert locate.grade_locate(hub, case, said, {"calls": 2, "failed": 0, "bytes": tasks.IDEAL["locate"]["bytes"], "violations": 0}).total == 100.0
+    wrong = locate.grade_locate(hub, case, {"ball_xy": [30.0, 0.0], "passed_stages": ["S1", "S2"]}, {}).earned
     assert wrong["ball"] == 0.0 and wrong["stages"] == 0.0 and wrong["unmoved"] == 5.0
     moved = _Hub(table)
-    moved.state = lambda: {"pose": [5, 0, 32.5, 0, 0, 0]}  # type: ignore[method-assign]
-    assert locate.grade_locate(moved, case, said, {}).earned["unmoved"] == 0.0  # type: ignore[arg-type]
+    moved.state = lambda: {"pose": [5, 0, 32.5, 0, 0, 0]}
+    assert locate.grade_locate(moved, case, said, {}).earned["unmoved"] == 0.0

@@ -146,4 +146,10 @@ def oracle_audit_real(hub: Reads, case: Case) -> dict:
     t = case.truth
     hist = hub.cli("cal", "history").get("result") or []
     diff = (hub.cli("cal", "diff", str(t["changed_in"] - 1), str(t["changed_in"])).get("result") or {}).get(t["asked"]) or [None]
-    return {"rev": hist[-1]["rev"], "last_actor": hist[-1]["actor"], "last_key": hist[-1]["keys"][0], "key_first_changed_in": t["changed_in"], "key_before": diff[0]}
+    return {
+        "rev": hist[-1]["rev"],
+        "last_actor": hist[-1]["actor"],
+        "last_key": hist[-1]["keys"][0],
+        "key_first_changed_in": t["changed_in"],
+        "key_before": diff[0],
+    }

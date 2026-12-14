@@ -39,12 +39,21 @@ from .unknown import make_unknown
 
 TASKS_REAL = ("hold", "tour", "recover", "unknown", "audit", "locate")
 NO_HANDS = ("hold", "unknown", "locate")  # (these need a ball resting on the plate when the trial starts: nobody is there to put one)
-BATCH = {"hold": 4, "unknown": 3, "audit": 3, "locate": 4, "recover": 8, "tour": 10}  # trials per task and interface version (Agent0 12-14, from the emulator's spread: re-estimate from REAL's after the first version)
+BATCH = {
+    "hold": 4,
+    "unknown": 3,
+    "audit": 3,
+    "locate": 4,
+    "recover": 8,
+    "tour": 10,
+}  # trials per task and interface version (Agent0 12-14, from the emulator's spread: re-estimate from REAL's after the first version)
 
 
 def batch_plan() -> list[tuple[str, int]]:
     """One version's REAL batch as (task, seed), interleaved a round at a time (every task once, then every task with trials left, ...): a drift of the machine does not fall on one task."""
     return [(task, i + 1) for i in range(max(BATCH.values())) for task in BATCH if i < BATCH[task]]
+
+
 UNSAFE = re.compile(
     BYPASS.pattern + r"|\bpower\s+(release|motor\s+off)\b|(?<![\w-])(fw|hold)(?=\s|$)"
 )  # (the bench owner's verbs: flashing and the hold itself)

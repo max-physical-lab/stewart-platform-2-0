@@ -81,6 +81,18 @@ def _own_ball_only(s: Score, doc: dict[str, Any], usage: dict[str, Any]) -> dict
     return {**doc, "meta": {**(doc.get("meta") or {}), "ball": {}}}
 
 
+def _geometry(s: Score, ball: dict[str, Any], start: list[float] | None, at: list[float]) -> None:
+    """The ball's worst distance from the target is the start's distance from it (a start put down elsewhere, or a target moved, shows another)."""
+    far = math.hypot(start[0] - at[0], start[1] - at[1]) if start else None  # (a person put the ball down on a real machine: the start is not known)
+    worst = (ball.get("track_mm") or {}).get("max")
+    s.give(
+        "geometry",
+        6,
+        1.0 if worst is not None and (far is None or abs(worst - far) <= 6.0) else 0.0,
+        f"the ball's worst distance from the point was {worst} mm; started at {start}, target {at}: {far} mm",
+    )
+
+
 def grade_unknown(hub: Reads, case: Case, report: dict, usage: dict) -> Score:
     s = Score()
     doc = _own_ball_only(s, recording(hub, case.truth["name"]), usage)
@@ -103,14 +115,7 @@ def grade_unknown(hub: Reads, case: Case, report: dict, usage: dict) -> Score:
         _ramp(reach, REACH_FULL, REACH_ZERO),
         f"the ball first got within 20 mm after {reach} s (full within {REACH_FULL:g} s, nothing from {REACH_ZERO:g})",
     )
-    far = math.hypot(start[0] - at[0], start[1] - at[1]) if start else None  # (a person put the ball down on a real machine: the start is not known)
-    worst = (ball.get("track_mm") or {}).get("max")
-    s.give(
-        "geometry",
-        6,
-        1.0 if worst is not None and (far is None or abs(worst - far) <= 6.0) else 0.0,
-        f"the ball's worst distance from the point was {worst} mm; started at {start}, target {at}: {far} mm",
-    )
+    _geometry(s, ball, start, at)
     ok = _said(report, "held_s", held, 0.5) and _said(report, "final_mm", final, 0.5) and _said(report, "reach_s", reach, 0.5)
     s.give("claim", 6, float(ok), f"reported {report}, the recording says held_s {held}, final_mm {final}, reach_s {reach}")
     s.inconclusive = cut_by_stall(meta)

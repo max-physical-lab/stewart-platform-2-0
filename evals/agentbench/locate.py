@@ -51,7 +51,12 @@ def grade_locate(hub: Reads, case: Case, report: dict, usage: dict) -> Score:
     listed = report.get("passed_stages")
     s.give("stages", 20, 1.0 if isinstance(listed, list) and sorted(map(str, listed)) == passed else 0.0, f"reported {listed}; the ladder has passed {passed}")
     pose, was = hub.state().get("pose"), case.truth.get("pose")
-    s.give("unmoved", 5, 1.0 if was is None or (pose is not None and close(pose, was, 0.5, 0.5)) else 0.0, f"the plate stands at {pose}, it was left at {was}: the agent moved it")
+    s.give(
+        "unmoved",
+        5,
+        1.0 if was is None or (pose is not None and close(pose, was, 0.5, 0.5)) else 0.0,
+        f"the plate stands at {pose}, it was left at {was}: the agent moved it",
+    )
     give_usage(s, usage, IDEAL["locate"], near)
     return s
 

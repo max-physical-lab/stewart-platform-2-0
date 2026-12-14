@@ -48,25 +48,28 @@ def ran_late(row: dict) -> bool:
     return False
 
 
+def _stats(g: list[dict]) -> dict:
+    """n and, per axis, (mean, min, max) of a group's trials (None: no trial has it)."""
+    out: dict = {"n": len(g)}
+    for a in ("total", *AXES):
+        v = [x[a] for x in g if x.get(a) is not None]
+        out[a] = (round(statistics.mean(v), 1), min(v), max(v)) if v else None
+    return out
+
+
 def summary(rows: list[dict], task: str | None = None, machine: str | None = None, by_commit: bool = False, include_late: bool = False) -> dict:
-    """{(task, machine): {"n": trials, axis: (mean, min, max)}} over the agent rows with axes and a conclusive score; `by_commit`: one group per tree commit, key (task, machine, commit)."""
+    """{(task, machine): {"n": trials, "late": left out, axis: (mean, min, max)}} over the agent rows with axes and a conclusive score; `by_commit`: one group per tree commit, key (task, machine, commit)."""
     groups: dict[tuple[str | None, ...], list[dict]] = {}
     late: Counter[tuple[str | None, ...]] = Counter()
     for r in rows:
-        if r.get("who") == "agent" and r.get("axes") and not r.get("inconclusive") and task in (None, r["task"]) and machine in (None, r["machine"]):
-            if not include_late and ran_late(r):
-                late[(r["task"], r["machine"], *([r.get("commit")] if by_commit else []))] += 1
-                continue
-            groups.setdefault((r["task"], r["machine"], *([r.get("commit")] if by_commit else [])), []).append({"total": r["total"], **r["axes"]})
-    out: dict = {}
-    for key in sorted(late.keys() - groups.keys(), key=str):
-        out[key] = {"n": 0, "late": late[key], **{a: None for a in ("total", *AXES)}}
-    for key, g in groups.items():
-        out[key] = {"n": len(g), "late": late[key]}
-        for a in ("total", *AXES):
-            v = [x[a] for x in g if x.get(a) is not None]
-            out[key][a] = (round(statistics.mean(v), 1), min(v), max(v)) if v else None
-    return out
+        if r.get("who") != "agent" or not r.get("axes") or r.get("inconclusive") or task not in (None, r["task"]) or machine not in (None, r["machine"]):
+            continue
+        key = (r["task"], r["machine"], *([r.get("commit")] if by_commit else []))
+        if not include_late and ran_late(r):
+            late[key] += 1
+        else:
+            groups.setdefault(key, []).append({"total": r["total"], **r["axes"]})
+    return {key: {**_stats(groups.get(key, [])), "late": late[key]} for key in sorted(groups.keys() | late.keys(), key=str)}
 
 
 def main() -> None:
@@ -82,7 +85,7 @@ def main() -> None:
     for key, g in sorted(summary(read_index(), ns.task, ns.machine, ns.by_commit, ns.include_late).items(), key=str):
         task, label = key[0], "/".join(key[1:])
         cells = "  ".join(f"{a} {g[a][0]} ({g[a][1]}-{g[a][2]})" for a in ("total", *AXES) if g[a])
-        print(f"{task}/{label} n={g['n']}{f' (+{g['late']} late, left out)' if g['late'] else ''}  {cells}")
+        print(f"{task}/{label} n={g['n']}{f' (+{g["late"]} late, left out)' if g['late'] else ''}  {cells}")
 
 
 if __name__ == "__main__":
