@@ -153,7 +153,8 @@ def test_readiness_says_what_is_running_with_or_without_another_holder():
     assert both == f"a move or a script is running: {what}: page #6 holds the lease"
 
 
-def test_run_help_names_the_way_home_before_a_run_is_refused_for_it():
-    """#1102: a run ends at its last pose, so the next one is refused until the plate is home."""
+def test_run_help_says_it_takes_the_plate_home_first_and_what_the_reply_says_of_that():
+    """#1102: a run ends at its last pose, so `run` takes the plate home itself and says so."""
     [row] = [v for v in verbtable.VERBS if v.cli and v.cli.startswith("run [NAME]")]
-    assert "a run ends at its last pose: `move --target home`" in row.summary
+    assert "(a run ends at its last pose) `host.client run` first takes it there as `move --target home` does" in row.summary
+    assert "result.moved_home_first" in row.summary
