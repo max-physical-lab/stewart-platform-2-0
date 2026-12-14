@@ -1,5 +1,5 @@
-"""The hub's view of camd: /api/camera/status, /api/camera/snap, /api/camera/stream. camd runs on this machine's loopback
-(paths.url("camd")); each call is a blocking HTTP read, made in a thread so the hub's loop never waits on the camera.
+"""The hub's view of camd: /api/camera/status, /api/camera/snap, /api/camera/stream. the camd of this machine and no other
+(paths.own_url("camd"): its stamps are this machine's clock); each call is a blocking HTTP read, made in a thread so the hub's loop never waits on the camera.
 
 The stream is a pass-through of camd's /stream at fps 10 and 640 wide (camd caps the rate at 5); at most two stream clients
 here, a third gets 503. camd unreachable: 503 {"camera": "down"}.
@@ -21,7 +21,7 @@ from aiohttp import web
 
 from core import paths
 
-CAMD = paths.url("camd")
+CAMD = paths.own_url("camd")
 STATUS_TTL = 1.0  # s: health() asks camd at most this often (calreads.status and frame.cal read it per frame)
 STREAM_CLIENTS = 2  # stream clients served at once; a third gets 503
 STREAM_QUERY = "/stream?fps=10&w=640"
@@ -65,7 +65,7 @@ def _connection(timeout: float) -> tuple[http.client.HTTPConnection, bool]:
         return held[1], True
     drop_conn()
     addr = urllib.parse.urlsplit(CAMD)
-    assert addr.hostname is not None  # paths.url("camd") is an http URL with a host
+    assert addr.hostname is not None  # paths.own_url("camd") is an http URL with a host
     c = http.client.HTTPConnection(addr.hostname, addr.port, timeout=timeout)
     thread_conn.held = (CAMD, c)
     return c, False

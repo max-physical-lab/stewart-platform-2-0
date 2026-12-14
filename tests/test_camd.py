@@ -1,5 +1,6 @@
 """vision/camd.py, vision/camd_http.py, vision/tap.py: the supervised daemon on a fake camera (no camera, no felix, no hardware)."""
 
+import io
 import json
 import math
 import subprocess
@@ -8,6 +9,8 @@ import time
 import urllib.error
 import urllib.request
 from http.server import ThreadingHTTPServer
+from types import SimpleNamespace
+from typing import Any, cast
 
 import numpy as np
 import pytest
@@ -402,6 +405,28 @@ def test_http_host_and_origin_rule(out):
     finally:
         server.shutdown()
         d.src.close()
+
+
+def test_only_the_hubs_allow_list_reaches_camd_from_another_address(monkeypatch):
+    """#1207: on felix's tailnet address camd lets in what the hubs let in: this machine and SP2_ALLOW; any other peer is a 403."""
+    made = []
+    monkeypatch.setattr(camd_http, "ThreadingHTTPServer", lambda at, handler: made.append((at, handler)) or SimpleNamespace(serve_forever=lambda: None))
+    monkeypatch.setenv("SP2_ALLOW", "100.79.106.79")
+    camd_http.serve(cast(Any, None), "100.118.39.104", 8751)
+    ((at, handler),) = made
+    assert at == ("100.118.39.104", 8751)
+
+    def answer(peer: str, host: str = "100.118.39.104:8751") -> bytes:
+        out = io.BytesIO()
+        ask = SimpleNamespace(makefile=lambda *a: io.BytesIO(f"GET /nope HTTP/1.1\r\nHost: {host}\r\nConnection: close\r\n\r\n".encode()))
+        ask.sendall, ask.settimeout = out.write, lambda s: None
+        handler(ask, (peer, 5), None)
+        return out.getvalue().split(b"\r\n")[0].split()[1]
+
+    assert answer("100.79.106.79") == b"404"  # oscar: let in (the path is unknown)
+    assert answer("100.118.39.104") == b"404" and answer("127.0.0.1", "127.0.0.1:8751") == b"404"
+    assert answer("100.64.0.9") == b"403" and answer("192.168.50.7") == b"403"  # another tailnet device, the LAN
+    assert answer("100.79.106.79", "evil.example") == b"403"
 
 
 def test_run_as_a_module_the_daemon_is_the_imported_modules_whose_errors_its_http_face_catches(monkeypatch):

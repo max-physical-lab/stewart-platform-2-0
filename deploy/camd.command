@@ -4,7 +4,7 @@
 #   osascript -e 'tell application "System Events" to make login item at end with properties {path:"/Users/chenliangyu/sp2-state/camd.command", hidden:false}' && open ~/sp2-state/camd.command
 # camd, inside Terminal.app: the camera (TCC) is granted to Terminal, not to ssh or launchd. A login item opens this at every login
 # (System Settings > General > Login Items). The loop restarts camd when it exits (a camera unplugged, a crash) and each start runs
-# from the real deploy of that moment (~/deploy/real -> sp2-<sha>, deploy/sp2-host.sh camd: loopback, deploy/ops.json).
+# from the real deploy of that moment (~/deploy/real -> sp2-<sha>, deploy/sp2-host.sh camd: felix's tailnet address, deploy/ops.json).
 # The loop reads this file again at every restart: each pass is a fresh `zsh` on this file with --once, so a rewritten file takes effect
 # at camd's next restart. Only the `if` block at the top is the window's own copy: a window that started an older version keeps that loop
 # until it is restarted (the deploy says so when the file changed).

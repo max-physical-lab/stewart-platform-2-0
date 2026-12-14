@@ -145,7 +145,7 @@ def test_the_lamp_measures_the_profile_asked_for_and_leaves_camd_where_it_was(tm
     d = camd.Camd(source, Target())
     server = ThreadingHTTPServer(("127.0.0.1", 0), make_handler(d, threading.Semaphore(1)))
     threading.Thread(target=server.serve_forever, daemon=True).start()
-    monkeypatch.setattr(paths, "url", lambda name: f"http://127.0.0.1:{server.server_address[1]}")
+    monkeypatch.setattr(paths, "own_url", lambda name: f"http://127.0.0.1:{server.server_address[1]}")
     monkeypatch.setattr("host.client.api.Client", Hub)
     try:
         res = latency.lamp("real", 12, save=True, profile=profile)

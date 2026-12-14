@@ -1,23 +1,27 @@
 """camd's HTTP face (vision/camd.py holds the daemon). GET /status /frame /snap /stream; POST /record /stop /profile.
 
-Status codes: 200 ok; 400 the request is wrong (bad name, seconds, mode, profile, fps, w); 403 the Host or Origin is not this
-computer's (a cross-site or DNS-rebound page: refusal(), the host rule); 404 an unknown path; 405 the path exists with the other
+Status codes: 200 ok; 400 the request is wrong (bad name, seconds, mode, profile, fps, w); 403 the caller is not let in (its
+address, Host or Origin: hwc.serve.access, the hubs' rule and their allow-list, SP2_ALLOW); 404 an unknown path; 405 the path exists with the other
 method; 409 busy (a recording, a name taken, the stream limit); 503 the camera is down or has no frame yet.
 """
 
 from __future__ import annotations
 
 import json
+import os
 import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from urllib.parse import parse_qs, urlsplit, urlparse
+from types import SimpleNamespace
+from typing import Any, cast
+from urllib.parse import parse_qs, urlparse
 
 import cv2
+from hwc.serve.access import LOCAL, Allow
 
 from .camd import BadRequest, Busy, Camd, Unavailable
 
-LOCAL_NAMES = {"127.0.0.1", "localhost", "::1"}  # the names this computer's own pages reach camd by (hwc/serve/access.py LOCAL)
+ALLOW_ENV = "SP2_ALLOW"  # who besides this machine may ask (deploy/ops.json `allow`, set by the service wrapper; unset: nobody)
 GET_PATHS = ("/status", "/detections", "/snap", "/stream")
 WAIT_DEFAULT = 0.0  # s: a /detections call without wait= answers at once
 POST_PATHS = ("/record", "/stop", "/profile")
@@ -46,31 +50,19 @@ def _jpeg(img) -> bytes:
     return cv2.imencode(".jpg", img, [cv2.IMWRITE_JPEG_QUALITY, STREAM_Q])[1].tobytes()
 
 
-def refusal(host: str | None, origin: str | None) -> str | None:
-    """The host rule (hw-console hwc/serve/access.py guard, same test): Host must name this computer (a DNS-rebound page names
-    a host of its own), and an Origin, when a browser sends one, must be this server's own. A cross-site page fails the second."""
-    try:
-        name = urlsplit(f"//{host or ''}").hostname
-    except ValueError:
-        return f"host {host!r} is not a host name"
-    if name not in LOCAL_NAMES:
-        return f"host {host} is not this computer"
-    if origin is not None and urlsplit(origin).netloc != host:
-        return f"origin {origin} is not this server's"
-    return None
-
-
 class _Base(BaseHTTPRequestHandler):
-    """Every request passes the host rule in parse_request, before any do_GET/do_POST (a 403 names the refusal). Connections are kept
+    """Every request passes the access rule in parse_request, before any do_GET/do_POST (a 403 names the refusal). Connections are kept
     alive (HTTP/1.1): every answer carries its Content-Length (_send), and a stream or a refusal ends its connection."""
 
     protocol_version = "HTTP/1.1"
     timeout = KEEPALIVE_IDLE_S
+    allow = Allow.parse(None)  # this machine only (serve() sets the deployed one's)
 
     def parse_request(self) -> bool:
         if not super().parse_request():
             return False
-        if why := refusal(self.headers.get("Host"), self.headers.get("Origin")):
+        asked = SimpleNamespace(host=self.headers.get("Host", ""), headers=self.headers, remote=self.client_address[0])  # what Allow.why reads of a request
+        if why := self.allow.why(cast(Any, asked)):
             self.close_connection = True  # (a refused request's body, if any, is not read: the connection does not go on)
             self._send(403, {"ok": False, "msg": why})
             return False
@@ -106,7 +98,7 @@ def _frames(handler: BaseHTTPRequestHandler, camd: Camd, fps: float) -> None:
         camd.untap(tap)
 
 
-def make_handler(camd: Camd, streams: threading.Semaphore) -> type[BaseHTTPRequestHandler]:
+def make_handler(camd: Camd, streams: threading.Semaphore) -> type[_Base]:
     class Handler(_Base):
         def do_GET(self):
             u = urlparse(self.path)
@@ -180,4 +172,6 @@ def make_handler(camd: Camd, streams: threading.Semaphore) -> type[BaseHTTPReque
 
 def serve(camd: Camd, bind: str, port: int) -> None:
     streams = threading.Semaphore(STREAM_MAX)
-    ThreadingHTTPServer((bind, port), make_handler(camd, streams)).serve_forever()
+    handler = make_handler(camd, streams)
+    handler.allow = Allow.parse(os.environ.get(ALLOW_ENV), None if bind in LOCAL else bind, ALLOW_ENV)
+    ThreadingHTTPServer((bind, port), handler).serve_forever()

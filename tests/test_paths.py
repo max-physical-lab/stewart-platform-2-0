@@ -146,10 +146,18 @@ def test_endpoints_schema():
 
 def test_urls_follow_bind():
     assert paths.url("sim") == "http://100.118.39.104:8730"
-    assert paths.bind_addr("camd") == "127.0.0.1" and paths.url("dev") == "http://127.0.0.1:8710"
+    assert paths.url("camd") == "http://100.118.39.104:8751" and paths.url("dev") == "http://127.0.0.1:8710"
     assert paths.ssh("felix") == "chenliangyu@100.118.39.104"
     with pytest.raises(KeyError):
         paths.port("nope")
+
+
+def test_only_the_machine_camd_runs_on_uses_it_as_its_own(monkeypatch):
+    """#1207: the hub's camera is the camd beside it (its clock); a hub on another machine finds none rather than the real machine's."""
+    monkeypatch.setattr(paths, "bind_addr", lambda s: "192.0.2.1")  # (TEST-NET: no machine has it)
+    assert paths.own_url("camd") == "http://127.0.0.1:8751"
+    monkeypatch.setattr(paths, "bind_addr", lambda s: "127.0.0.1")
+    assert paths.own_url("camd") == paths.url("camd")
 
 
 def test_cli(capsys):

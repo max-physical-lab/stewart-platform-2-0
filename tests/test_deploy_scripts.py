@@ -248,7 +248,7 @@ CACHES = 'env | grep -E "^(UV_CACHE_DIR|UV_LINK_MODE|PIP_CACHE_DIR|npm_config_ca
 def test_a_service_never_runs_on_a_cache_on_a_removable_volume(tmp_path):
     """#438: felix's interactive shell moves uv's cache to /Volumes/SSD-SCRATCH (its shell profile) and Terminal.app's camd.command inherits it;
     macOS then asks Terminal for "Removable Volumes" and `uv run` waits for a click nobody at the clamshell Mac gives (3 h, no listener, no log)."""
-    env = host_env(tmp_path, "camd", "# camd: no machine\n", ifconfig="echo 'inet 127.0.0.1 netmask 0xff000000'", uv=CACHES)
+    env = host_env(tmp_path, "camd", "# camd: no machine\n", ifconfig="echo 'inet 100.118.39.104 netmask 0xffffffff'", uv=CACHES)
     env.update(UV_CACHE_DIR="/Volumes/SSD-SCRATCH/cache/uv", PIP_CACHE_DIR="/Volumes/SSD-SCRATCH/cache/pip", GOMODCACHE="/Volumes/SSD-SCRATCH/cache/go-mod")
     env.update(npm_config_cache="/Volumes/SSD-SCRATCH/cache/npm", HOMEBREW_CACHE="/Volumes/SSD-SCRATCH/cache/homebrew", UV_LINK_MODE="copy")
     r = subprocess.run(["sh", str(DEPLOY / "sp2-host.sh"), "camd"], env=env, capture_output=True, text=True, timeout=30)
@@ -256,7 +256,7 @@ def test_a_service_never_runs_on_a_cache_on_a_removable_volume(tmp_path):
     assert (tmp_path / "uv-caches").read_text() == "UV_LINK_MODE=copy\n"  # (only the volume's paths go; a link mode is no path)
     other = tmp_path / "other"
     other.mkdir()
-    env = host_env(other, "camd", "# camd: no machine\n", ifconfig="echo 'inet 127.0.0.1 netmask 0xff000000'", uv=CACHES)
+    env = host_env(other, "camd", "# camd: no machine\n", ifconfig="echo 'inet 100.118.39.104 netmask 0xffffffff'", uv=CACHES)
     env["UV_CACHE_DIR"] = "/Users/someone/.cache/uv"  # a cache on the internal disk is the caller's choice and stays
     assert subprocess.run(["sh", str(DEPLOY / "sp2-host.sh"), "camd"], env=env, capture_output=True, text=True, timeout=30).returncode == 0
     assert (other / "uv-caches").read_text() == "UV_CACHE_DIR=/Users/someone/.cache/uv\n"

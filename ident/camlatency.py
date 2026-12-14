@@ -213,7 +213,7 @@ def lamp(hub: str, n: int, save: bool, dim: float = 0.2, profile: str = "board")
     from host.client.api import Client  # lazy: defers aiohttp
 
     def camd(query: str) -> None:
-        urllib.request.urlopen(urllib.request.Request(paths.url("camd") + query, method="POST"), timeout=10).close()
+        urllib.request.urlopen(urllib.request.Request(paths.own_url("camd") + query, method="POST"), timeout=10).close()
 
     name, rng = f"lamp-{int(time.time())}", np.random.default_rng(0)
     marks: list[tuple[float, float]] = []  # (command sent, answered) of each switch to full
@@ -224,7 +224,7 @@ def lamp(hub: str, n: int, save: bool, dim: float = 0.2, profile: str = "board")
             c.ask({"type": "light", "action": "set", "level": level})
             return t0, time.monotonic()
 
-        with urllib.request.urlopen(paths.url("camd") + "/status", timeout=10) as r:
+        with urllib.request.urlopen(paths.own_url("camd") + "/status", timeout=10) as r:
             status = json.load(r)
         before = status["profile"]
         if before != profile and status["subscribers"]:

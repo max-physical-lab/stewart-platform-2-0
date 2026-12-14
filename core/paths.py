@@ -144,6 +144,19 @@ def url(service: str) -> str:
     return ep.url(endpoints(), service)
 
 
+def own_url(service: str) -> str:
+    """`url` on the machine the service runs on; elsewhere its port on this machine's loopback, where nobody answers. For what needs the one beside
+    it: camd's frames are stamped with its machine's monotonic clock, and an emulated hub elsewhere never films with the real camera (#1207)."""
+    import socket  # lazy: the shell tools read this module for a path
+
+    try:
+        with socket.socket() as s:
+            s.bind((bind_addr(service), 0))  # (only an address this machine has can be bound)
+    except OSError:
+        return f"http://{LOOPBACK}:{port(service)}"
+    return url(service)
+
+
 def ssh(host: str) -> str:
     return ep.ssh(endpoints(), host)
 
