@@ -69,10 +69,11 @@ class LegRead:
     other: float  # rad: the other branch's angle (NaN: does not close)
 
 
-def plate_pose(cal: BoardCal, cam0: Camera, ids, px, sd_px: float = 0.3) -> tuple[np.ndarray, np.ndarray, float]:
-    """(pose mm/deg, its covariance, rms px) of the plate from the corners `ids` seen at ideal pixels px."""
-    if len(ids) < MIN_CORNERS:
-        raise ValueError(f"{len(ids)} corners seen: ≥ {MIN_CORNERS} are needed (is the board on, lit, in view?)")
+def plate_pose(cal: BoardCal, cam0: Camera, ids, px, sd_px: float = 0.3, min_corners: int = MIN_CORNERS) -> tuple[np.ndarray, np.ndarray, float]:
+    """(pose mm/deg, its covariance, rms px) of the plate from the corners `ids` seen at ideal pixels px. `cal` may be the stickers' (host/cal/stickerfit.py
+    `sticker_cal`: two markers, 8 corners, are enough for a pose; the board wants a dozen)."""
+    if len(ids) < min_corners:
+        raise ValueError(f"{len(ids)} corners seen: ≥ {min_corners} are needed (is the board on, lit, in view?)")
     cam, every = cal.camera(cam0), cal.local(cam0)
     need_ids(ids, len(every))
     local = every[ids]

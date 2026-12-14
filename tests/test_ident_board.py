@@ -20,7 +20,7 @@ from vision.target import Target, nominal, placed
 SAG = np.array([4.0, -6.0, -30.0, 3.0, -2.0, 5.0])  # a platform at rest where the re-home frame is taken
 
 
-def _world(cam0, target, seed):
+def board_world(cam0, target, seed):
     """(hidden params, the true camera, the true corners): the camera off its CAD place, the board put on by hand, printed 0.3 % off."""
     rng = np.random.default_rng(seed)
     d = np.r_[rng.normal(0, 1.7, 3), rng.normal(0, 0.6, 3), rng.normal(0, 3, 2), rng.normal(0, 2), rng.normal(0, 0.003)]
@@ -28,7 +28,7 @@ def _world(cam0, target, seed):
     return d, cam, placed(nominal(target, cam0.plate_top, cam0.plate_t), d[6:])
 
 
-def _reference(cam, local, seed, px_sd=0.1, ids=None):
+def board_reference(cam, local, seed, px_sd=0.1, ids=None):
     """The reference session: the board at CAM_POSES, the host's pose the FK of calibrated encoders (docs/bringup.md §2: 0.05 mm / 0.008°)."""
     rng = np.random.default_rng(100 + seed)
     ids = np.arange(len(local)) if ids is None else ids
@@ -43,9 +43,9 @@ def _reference(cam, local, seed, px_sd=0.1, ids=None):
 @pytest.mark.parametrize("surface, seed", [("top", 0), ("top", 1), ("under", 2)])
 def test_the_camera_and_the_board_placement_are_fitted_from_the_reference_poses(surface, seed, rig_json):
     cam0, t = Camera(rig_json), replace(BOARD, surface=surface)
-    d, cam, local = _world(cam0, t, seed)
+    d, cam, local = board_world(cam0, t, seed)
     ids = np.flatnonzero(t.usable())  # the printed corners
-    cal = BF.fit(cam0, t, _reference(cam, local, seed, ids=ids))
+    cal = BF.fit(cam0, t, board_reference(cam, local, seed, ids=ids))
     err = cal.d - d
     assert np.abs(err[:3]).max() < 0.25 and np.abs(err[6:8]).max() < 0.25, err  # mm: eye, placement
     assert np.abs(err[3:6]).max() < 0.15 and abs(err[8]) < 0.15 and abs(err[9]) < 5e-4, err  # deg (the camera's and the
@@ -59,9 +59,9 @@ def test_the_camera_and_the_board_placement_are_fitted_from_the_reference_poses(
 
 def test_one_frame_rehomes_whole_turns_a_slip_and_a_fold(rig_json):
     cam0, ik, t = Camera(rig_json), CrankIK(rig_json), BOARD
-    d, cam, local = _world(cam0, t, 3)
+    d, cam, local = board_world(cam0, t, 3)
     ids = np.flatnonzero(t.usable())  # the printed corners (the plate's holes sit outside the seats' shadow: docs/hardware/camera.md)
-    cal = BF.fit(cam0, t, _reference(cam, local, 3, ids=ids))
+    cal = BF.fit(cam0, t, board_reference(cam, local, 3, ids=ids))
     remounted = placed(nominal(t, cam0.plate_top, cam0.plate_t), d[6:] + [0.05, -0.05, np.degrees(0.05 / 182), 0])  # off and on
     truth = ik.solve(SAG)
     other = ik.reach(SAG, branch=1 - np.asarray(ik.branch))[0]

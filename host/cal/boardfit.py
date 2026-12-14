@@ -23,7 +23,7 @@ import numpy as np
 from core.gaussnewton import gauss_newton
 from hw.camera import Camera
 from kin.crank import pose_rotation
-from vision.target import PAPER_BOARD, Target, nominal, placed
+from vision.target import PAPER_BOARD, Printed, Target, nominal, placed
 
 from ..sense.geometry import lens, moved, pnp_pose
 from ..sense.marker import pixels
@@ -38,7 +38,7 @@ class BoardCal:
     sd: np.ndarray | None  # their 1σ; None: not fitted here (a skipwatch baseline keeps no σ), and such a BoardCal is not serialised
     rms: float  # px, model pixels
     views: int
-    target: Target
+    target: Printed  # (the stickers too: host/cal/stickerfit.py `sticker_cal`)
     through_cover: bool
 
     @classmethod

@@ -12,10 +12,10 @@ import numpy as np
 from core.rot import rotvec
 from hw.camera import Camera
 from kin.crank import pose_of
-from vision.target import Target
+from vision.target import Printed
 
 
-def lens(cam: Camera, target: Target, through_cover: bool) -> Camera:
+def lens(cam: Camera, target: Printed, through_cover: bool) -> Camera:
     """The rig's camera with the slabs the board's light actually crosses (and the lens's calibration has not absorbed)."""
     c = copy.copy(cam)
     if through_cover:

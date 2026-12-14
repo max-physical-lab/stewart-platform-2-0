@@ -62,6 +62,7 @@
     "host/served/tape_export.py": {"role": "tool", "hardware": false, "owner_check": "n/a"},
     "host/calrun/boardcal.py": {"role": "analysis", "hardware": false, "owner_check": "n/a"},
     "host/cal/boardhome.py": {"role": "analysis", "hardware": false, "owner_check": "n/a"},
+    "host/cal/stickerfit.py": {"role": "analysis", "hardware": false, "owner_check": "n/a"},
     "host/calrun/boardrun.py": {"role": "client", "hardware": false, "owner_check": "n/a"},
     "host/analysis/currentsweep.py": {"role": "client", "hardware": false, "owner_check": "n/a"},
     "host/analysis/imurec.py": {"role": "client", "hardware": false, "owner_check": "n/a"},

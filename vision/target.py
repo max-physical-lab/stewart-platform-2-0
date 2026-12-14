@@ -14,6 +14,10 @@ Two ways to put it on: `top` = lying on the plate's top, **printed face down**, 
 hw/camera.py, refracts through it: up to ~1.7 mm of shift at the field's edge, so it is modeled, not ignored); `under` =
 stuck below the plate, printed face down, seen through the cover only.
 
+`Markers` is the other kind of target: a handful of single ArUco markers stuck permanently on the plate's underside (stickers), where the board
+cannot stay (it hides the ball). Calibrated once against the board (host/cal/stickerfit.py `fit_markers`: each corner's place on the plate), they give
+the plate's pose from the camera alone afterwards; the same `nominal`, `detector` and `detect` serve it, a corner is id 4·m + c.
+
 Board coordinates are OpenCV's (x along the printed rows, y down the printed sheet, origin the board's corner); seen from the
 camera (image x = world +X, image down = world +Y: rig JSON camera right/up) they map to the plate frame as x -> +X, y -> +Y,
 centered: `nominal` is that placement, the fitted one is (x, y, yaw, scale) about it.
@@ -23,6 +27,7 @@ from __future__ import annotations
 
 import functools
 from dataclasses import dataclass, replace
+from typing import cast, overload
 
 import cv2
 import numpy as np
@@ -100,7 +105,7 @@ def _usable(target: Target) -> np.ndarray:
 PAPER_BOARD = Target()  # the older paper board: what a stored file without a target meant (the store's oldest files, a skipwatch baseline without one)
 
 
-def nominal(target: Target, plate_top: float, plate_t: float) -> np.ndarray:
+def nominal(target: Printed, plate_top: float, plate_t: float) -> np.ndarray:
     """(n, 3) plate-frame mm of the corners at the nominal placement: centered, board x along +X, on the surface the target
     lies on (`plate_top`: the plate's top above its frame's origin, `plate_t` its thickness: plant/camera.Camera)."""
     xy = target.corners() - target.size() / 2
@@ -117,7 +122,60 @@ def placed(base: np.ndarray, place) -> np.ndarray:
     return np.column_stack([xy, base[:, 2]])
 
 
-def detector(target: Target) -> cv2.aruco.CharucoDetector:
+MARKER_DICT = cv2.aruco.DICT_4X4_250  # the stickers' dictionary: the plate's (vision/plate.py DICT), its ids 162–249 are the stickers' (the board uses 0–161)
+
+
+@dataclass(frozen=True)
+class Markers:
+    """Single ArUco markers stuck on the plate (stickers), seen in the plate frame (x right, y down: the camera's view of the print, no mirroring).
+    `centers` are the design (mm); `fitted` (4n, 2), when set, is where each corner was measured to be (host/cal/stickerfit.py `fit_markers`): the
+    print and the sticking are good to a fraction of a mm, the fit makes them exact. Corner 4·m + c of marker m (`ids[m]`) is OpenCV's corner c: the
+    marker's top-left, top-right, bottom-right, bottom-left as printed. `side`: the marker's black square, mm; the sticker is its white square around
+    it (vision/plate.py)."""
+
+    ids: tuple[int, ...]
+    centers: tuple[tuple[float, float], ...]
+    side: float
+    surface: str = "under"
+    dictionary: int = MARKER_DICT
+    fitted: tuple[tuple[float, float], ...] | None = None
+
+    def __post_init__(self) -> None:
+        object.__setattr__(self, "ids", tuple(int(i) for i in self.ids))
+        object.__setattr__(self, "centers", tuple((float(x), float(y)) for x, y in self.centers))
+        if self.fitted is not None:
+            object.__setattr__(self, "fitted", tuple((float(x), float(y)) for x, y in self.fitted))
+            if len(self.fitted) != 4 * len(self.ids):
+                raise ValueError(f"fitted: {len(self.fitted)} corners for {len(self.ids)} markers (4 each)")
+        if len(self.ids) != len(self.centers) or len(set(self.ids)) != len(self.ids) or not self.ids:
+            raise ValueError(f"markers: {len(self.ids)} ids and {len(self.centers)} centers (one of each per marker, the ids distinct)")
+        if self.side <= 0 or self.surface not in SURFACES:
+            raise ValueError(f"markers: side {self.side!r} mm > 0, surface {self.surface!r} one of {SURFACES}")
+
+    def design_corners(self) -> np.ndarray:
+        """(4n, 2) plate-frame mm of the corners as designed."""
+        h = self.side / 2
+        offs = np.array([[-h, -h], [h, -h], [h, h], [-h, h]])
+        return np.concatenate([np.asarray(c, float) + offs for c in self.centers])
+
+    def corners(self) -> np.ndarray:
+        """(4n, 2) plate-frame mm: the measured corners when fitted, else the design (the layout `nominal` places)."""
+        return self.design_corners() if self.fitted is None else np.asarray(self.fitted, float)
+
+    def size(self) -> np.ndarray:
+        return np.zeros(2)  # (the corners are already in the plate frame: `nominal` centres nothing)
+
+    def usable(self) -> np.ndarray:
+        return np.ones(4 * len(self.ids), bool)
+
+    def with_fitted(self, xy) -> Markers:
+        return replace(self, fitted=tuple(map(tuple, np.asarray(xy, float))))
+
+
+Printed = Target | Markers  # what is printed on or under the plate: the ChArUco board, or single markers (the stickers)
+
+
+def _params() -> cv2.aruco.DetectorParameters:
     params = cv2.aruco.DetectorParameters()
     params.cornerRefinementMethod = cv2.aruco.CORNER_REFINE_SUBPIX
     # one threshold window, at the markers' scale, a low constant: felix's camera at dusk (mean gray 27, 11-30) gave OpenCV's default
@@ -125,15 +183,52 @@ def detector(target: Target) -> cv2.aruco.CharucoDetector:
     # loaded); its corners within 0.024 px of the default's on average (max 0.14), frame-to-frame jitter 0.50 px against 0.48
     params.adaptiveThreshWinSizeMin = params.adaptiveThreshWinSizeMax = 33
     params.adaptiveThreshConstant = 2
+    return params
+
+
+def marker_dictionary(m: Markers) -> cv2.aruco.Dictionary:
+    """The stickers' ids alone, as a dictionary: a code that is not one of them is no marker (the error correction is that of the few, the false
+    positives that of none), and the dictionary index m is the marker's place in `m.ids`."""
+    d = cv2.aruco.getPredefinedDictionary(m.dictionary)
+    out = cv2.aruco.Dictionary(d.bytesList[list(m.ids)], d.markerSize, 1)
+    return out
+
+
+@overload
+def detector(target: Target) -> cv2.aruco.CharucoDetector: ...
+@overload
+def detector(target: Markers) -> cv2.aruco.ArucoDetector: ...
+def detector(target: Target | Markers) -> cv2.aruco.CharucoDetector | cv2.aruco.ArucoDetector:
+    params = _params()
+    if isinstance(target, Markers):
+        # a sticker's white square on clear acrylic makes a second, outer quad round the marker's own (the grey beside the white reads as dark to the
+        # adaptive threshold): with OpenCV's 0.05 distance rule the bigger one wins the pair and fails to decode, and the marker is lost (bench: 5 to 8 %
+        # of the visible ones, at any size). The stickers stand 60 mm apart: no two candidates are one marker's twins to merge.
+        params.minMarkerDistanceRate = 0.0
+        return cv2.aruco.ArucoDetector(marker_dictionary(target), params)
     cp = cv2.aruco.CharucoParameters()
     cp.minMarkers = 2  # a corner is kept only between two seen markers: a hand or a leg over the board costs only its corners
     return cv2.aruco.CharucoDetector(target.board(), cp, params)
 
 
-def detect(target: Target, gray: np.ndarray, det: cv2.aruco.CharucoDetector | None = None) -> tuple[np.ndarray, np.ndarray]:
-    """(ids (k,), pixels (k, 2), OpenCV's convention: pixel i centered at i) of the corners seen in a gray frame; k may be 0."""
+def detect(target: Target | Markers, gray: np.ndarray, det: cv2.aruco.CharucoDetector | cv2.aruco.ArucoDetector | None = None) -> tuple[np.ndarray, np.ndarray]:
+    """(ids (k,), pixels (k, 2), OpenCV's convention: pixel i centered at i) of the corners seen in a gray frame; k may be 0. Stickers: a marker seen
+    gives its four corners, ids 4·m + c."""
     det = detector(target) if det is None else det
-    corners, ids, _, _ = det.detectBoard(gray)
+    if isinstance(target, Markers):
+        seen, found, _ = cast(cv2.aruco.ArucoDetector, det).detectMarkers(gray)
+        if found is None or len(found) == 0:
+            return np.zeros(0, int), np.zeros((0, 2))
+        quads = [np.asarray(q, float).reshape(4, 2) for q in seen]
+        best: dict[
+            int, int
+        ] = {}  # a marker found twice (its border's outer and inner contour, at a scale the threshold window is small for): the larger quad is the border's edge
+        for i, w in enumerate(found.ravel().astype(int).tolist()):
+            if w not in best or cv2.contourArea(quads[i].astype(np.float32)) > cv2.contourArea(quads[best[w]].astype(np.float32)):
+                best[w] = i
+        order = sorted(best)  # (by the index in `m.ids` of each marker seen)
+        return np.concatenate([4 * w + np.arange(4) for w in order]), np.concatenate([quads[best[w]] for w in order])
+    corners, ids, _, _ = cast(cv2.aruco.CharucoDetector, det).detectBoard(gray)
     if ids is None or len(ids) == 0:
         return np.zeros(0, int), np.zeros((0, 2))
     ids, corners = ids.ravel().astype(int), corners.reshape(-1, 2).astype(float)

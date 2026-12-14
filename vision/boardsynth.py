@@ -11,7 +11,7 @@ from __future__ import annotations
 import cv2
 import numpy as np
 
-from .target import Target
+from .target import Printed, Target
 
 TEXEL = 8.0  # board texture px per mm
 
@@ -33,7 +33,7 @@ def corners_px(target: Target, K, dist, R, t) -> np.ndarray:
 
 
 def render(
-    target: Target,
+    target: Printed,
     K,
     dist,
     R,
@@ -57,7 +57,10 @@ def render(
     lam = -ob[2] / db[:, 2]
     xb = ob[:2] + lam[:, None] * db[:, :2]  # board mm where the ray meets the plane z = 0
     xb[lam <= 0] = -1e6
-    tex = texture(target) if tex is None else tex  # `tex`: the printed face at `texel` px/mm (vision/plate.py `texture`: a board printed in part)
+    if tex is None:
+        if not isinstance(target, Target):
+            raise ValueError("render: single markers have no board texture: pass `tex` (vision/plate.py sticker_texture)")
+        tex = texture(target)  # `tex`: the printed face at `texel` px/mm (vision/plate.py `texture`: a board printed in part)
     mx = (xb[:, 0] * texel - 0.5).reshape(h * ss, w * ss).astype(np.float32)
     my = (xb[:, 1] * texel - 0.5).reshape(h * ss, w * ss).astype(np.float32)
     img = cv2.remap(tex, mx, my, cv2.INTER_LINEAR, borderMode=cv2.BORDER_CONSTANT, borderValue=background)
