@@ -73,7 +73,7 @@ def candidates(state: Path, cold: Path, globs: tuple[str, ...], min_age_days: fl
 
 
 def main() -> None:
-    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    ap = argparse.ArgumentParser(description="pack cold-drive files as .gz under the same content hash (dry run unless --apply)")
     ap.add_argument("--apply", action="store_true")
     ap.add_argument("--min-age-days", type=float, default=7.0)
     ap.add_argument("--glob", action="append")
