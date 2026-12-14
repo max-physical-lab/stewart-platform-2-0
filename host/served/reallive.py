@@ -36,7 +36,7 @@ from host.base.rigdata import PLATFORM
 from host.session import leasing, machsel
 from host.contract import verbs
 from host import jsonlog
-from . import readypush, realcmd, realframe, realhold, realmodes, realrecord, realroutines, realsessionrec
+from . import idlepark, readypush, realcmd, realframe, realhold, realmodes, realrecord, realroutines, realsessionrec
 from host.machine.absent import AbsentMachine
 from ..link.linkio import LinkError
 from .livestate import RELEASE_WAIT, PortClaimState, RecordingState, TrialState
@@ -44,6 +44,7 @@ from .realbuild import RealGate, adopt_rig, build  # noqa: F401 (build: the serv
 from host.rules.opening import Opening
 from .realsession import Session
 from .realtwin import Twin
+from host.session.host import Hold
 from host.session.scriptrun import ScriptRun
 from ..safety import certify
 from host.served.stopadmission import StopAdmission, TrimFreeze
@@ -105,6 +106,7 @@ class RealLive:
             None if session is None else session.log
         )  # this live's readiness on the pages' wire (host/served/readypush.py): its revisions, the push before each frame
         self.routines = realroutines.Registry(self)  # the compiles of the routines page (host/served/realroutines.py)
+        self.idle = idlepark.IdlePark(self)  # the end of work: hold, then park (host/served/idlepark.py)
         self.planning = None  # a Go being certified and planned (host/served/realmove.py: certify.Watch), the frames' `certifying`
         self.policy = verbs.policy_for(spec.kind)  # the rows on this machine's kind (an emulator's include its time: host/emu/emutime.py)
         self.inbox = Inbox(self.policy)
@@ -447,6 +449,8 @@ class RealLive:
                 s.require_on()
                 if page is not None and self.lease.holder != page:
                     raise ValueError("not run: the lease moved on while it was certified")
+                if page is None and not isinstance(h.mode, Hold):  # (the idle park gives way to whatever was started meanwhile)
+                    raise ValueError("not run: something else was started while it was certified")
                 if isinstance(h.mode, ScriptRun) or not np.allclose(h.setpoint, since):
                     raise ValueError("not run: the machine moved while it was certified")
             realmodes.refuse_second_tap(self, recording)

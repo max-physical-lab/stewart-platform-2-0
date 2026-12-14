@@ -12,7 +12,7 @@ Allow.own: the playground switches hubs without loading again; a browser always 
 `who` (≤ 40 chars) is what a claim calls itself: shown, never trusted.
 Above the lease is the hold (host/session/holding.py), who has the bench for a whole window: while one is live, only connections that name it
 (`?hold=<id>`) send what the lease governs; free verbs stay everybody's and a person's `claim.take` ends it. `hold` takes it, `hold.renew`
-carries it on, `hold.release` or running out ends it, and the drives are then released unless the machine is faulted (`watch_hold`). A hold has a scope
+carries it on, `hold.release` or running out ends it, and the drives then hold where they stand (`watch_hold`). A hold has a scope
 (`hold` with `scope`, holding.Hold.scope): a `motion` one admits its connections the verbs of that scope only (the verb table's `scope`: the motion, observe and
 routine verbs; not power off, flash, calibration, zero, restore, inject) and refuses the rest in the verb's own refusal shape, so a trial's refused verb is a
 result. No hold: nothing changes."""
@@ -167,7 +167,7 @@ def admit_hold(live, msg: dict, page) -> str | None:
         path, data = holding.record_path(), None
         if action == "release":
             holding.release(path, hid)
-            _LETGO[lease] = hid  # (a deliberate let-go: the drives may follow it; a hold that merely ran out may not, #953)
+            _LETGO[lease] = hid  # (a deliberate let-go: the end of work; a hold that merely ran out is a fault, #953)
         elif action == "renew":
             used = _USED.get(lease)
             data = holding.renew(path, hid, ttl_s=ttl, used=used[1] if used and used[0] == hid else None)
@@ -182,8 +182,9 @@ def admit_hold(live, msg: dict, page) -> str | None:
 
 
 def watch_hold(live) -> None:
-    """One pass of the watchdog: a hold its holder let go on purpose releases the drives with it; one that ran out (the holder gone or silent) is a fault, not a
-    release (#953): the drives stay enabled where they stand, the running motion ends, and they are let go only when someone says so."""
+    """One pass of the watchdog: a hold on the bench that ends stops the running motion, and the drives hold where they stand; none is released here. Let go on
+    purpose, it is the end of work and the idle park takes it from there (host/served/idlepark.py); run out with its holder gone or silent it is a fault (#953),
+    and the machine does not park by itself."""
     lease = live.lease
     if lease is None:
         return
@@ -197,23 +198,13 @@ def watch_hold(live) -> None:
             _HELD[lease] = now
         if before is None or before == now:
             return
-        from host.session import powerverb  # lazy: the power handler's imports lead back here
-
-        if _LETGO.pop(lease, None) != before:
-            live.hold("the hold on the bench ran out with its holder gone or silent: the drives stay enabled where they stand until someone releases them")
+        if _LETGO.pop(lease, None) == before:
+            live.hold()
             return
-        if (
-            fault := live.snapshot()[0].machine.status().fault
-        ):  # a fault holds power where it stands, whoever lets the bench go (#998): only a `power release` lets them go
-            live.hold(
-                f"the hold on the bench ended while the machine is faulted ({fault}): the drives stay enabled where they stand until someone releases them"
-            )
-            return
-        live.hold("the hold on the bench ended: releasing the drives")
-        powerverb.power(live, {"type": "power", "action": "release"})
+        live.idle.pin("a hold on the bench ran out with its holder gone or silent: `park` parks it, `power release` lets it go")
+        live.hold("the hold on the bench ran out with its holder gone or silent: the drives stay enabled where they stand until someone releases them")
     except Exception as e:  # noqa: BLE001 told, and the watchdog goes on: the drives stay held in place, which is safe
-        if "not while" not in str(e):  # (the drives were off already)
-            live._out({"type": "error", "message": f"the end of a hold: {type(e).__name__}: {e}"})
+        live._out({"type": "error", "message": f"the end of a hold: {type(e).__name__}: {e}"})
 
 
 def not_leading(live, msg: dict) -> str:

@@ -19,7 +19,7 @@ clock.jsonl (mono, link t), holds.jsonl (one still per line), motions.jsonl (one
     SP2_STATE_DIR=~/sp2-state uv run python -m host.analysis.imurec calibrate [NAME] [--hub real]   # the system's own: record, identify, store, say the lean
     SP2_STATE_DIR=~/sp2-state uv run python -m host.analysis.imurec level [NAME] [--hub real]       # ~1 min of stills: the base's level, stored (Balance reads it)
 
-Ends at home, then pose 0, then released; stopped early (a fault, a refusal), the drives are stopped and held."""
+Ends holding at home; stopped early (a fault, a refusal), the drives are stopped and held."""
 
 from __future__ import annotations
 
@@ -325,7 +325,7 @@ def _args() -> argparse.Namespace:
 
 
 def _campaign(c, a: argparse.Namespace, rows: list[dict], todo: tuple, d: Path) -> str:
-    """The stream on, Enable, the holds, the motions, home and Release: how it ended. Raises what the hub raised (main stops the drives)."""
+    """The stream on, Enable, the holds, the motions, home: how it ended. Raises what the hub raised (main stops the drives)."""
     with Tap(c, d) as tap:
         esp(c, f"imu {STREAM_HZ}")
         if recdrive.state(c) != "on":
@@ -337,10 +337,7 @@ def _campaign(c, a: argparse.Namespace, rows: list[dict], todo: tuple, d: Path) 
             recdrive.go(c, home_pose())
             ended = motions(c, a.name, d / "motions.jsonl", todo, camera=a.wide and not a.no_camera, log=log)
         if ended == "done":
-            recdrive.go(c, home_pose())
-            recdrive.go(c, np.zeros(6))
-            time.sleep(1.0)
-            recdrive.release(c)
+            recdrive.go(c, home_pose())  # (ends holding at home: the hub parks it once left unused)
         time.sleep(2 * POLL)
     return ended + f"; tap: {tap.n} lines" + (f", its last error {tap.err}" if tap.err else "")
 

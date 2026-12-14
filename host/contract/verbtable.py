@@ -233,10 +233,10 @@ _ROWS: tuple[Verb, ...] = (
         None,
         drives=True,
         power="on",
-        args=args("speed?:num[0,1] dry?:bool"),
+        args=args("speed?:num[0,1] dry?:bool after?:num[0,86400]"),
         widget="power.park",
-        cli="park [--speed S] [--dry|--no-dry]",
-        summary="Park, to put the machine away: a certified move to the park pose (x y z 0 0 135 mm, far above home, where the load barely turns the cranks; NOT home: `move --target home` goes home), then the drives released: the machine ends off, there is nothing more to release (`power release` answers `not while off`); to use it again `power enable`, then `move --target home`; dry: planned only",
+        cli="park [--speed S] [--dry|--no-dry] [--after S]",
+        summary="Park, to put the machine away: a certified move to the park pose (x y z 0 0 135 mm, far above home, the cranks near upright where the load barely turns them; NOT home: `move --target home` goes home), then the drives released: the machine ends off, there is nothing more to release (`power release` answers `not while off`); to use it again `power enable` and go on (a trial and a script go home first). Nothing else releases at the end of work: every run ends holding where it is, and a hold left unused parks by itself (`status.park.in_s`; `why_not`: it will not, and why). after: only say how long this hold, or the next, waits (`--after 3600`: more is coming; nothing moves); dry: planned only",
     ),
     Verb(
         "script",

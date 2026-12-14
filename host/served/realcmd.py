@@ -20,7 +20,7 @@ from host.emu import emureset, emutime, emuworld
 from host.session import leasing, powerverb, scriptverb, settle, streamverb
 from host.contract import verbs
 from host.link import stopnote
-from . import emuadmit
+from . import emuadmit, idlepark
 from host.machine import fan as fanmod, light as lightmod, realmachine
 from host.machine.absent import AbsentMachine
 from host.served import (
@@ -28,7 +28,6 @@ from host.served import (
     realsense,
     realmodes,
     realmove,
-    realpark,
     realreads,
     realrecord,
     realroutines,
@@ -261,7 +260,7 @@ REAL_HANDLERS = {
     "script": script,
     "stopScript": stop_script,
     "move": move,
-    "park": lambda live, page, msg: realpark.start(live, page, msg),
+    "park": idlepark.park,
     "ranges": ranges,
     "stream": lambda live, page, msg: streamverb.stream(live, page, msg),
     "fw": fw,

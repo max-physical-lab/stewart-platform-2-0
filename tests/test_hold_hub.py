@@ -1,5 +1,5 @@
 """The hold on the bench through the hub (host/session/leasing.py, holding.py), on the emulated machine: while one connection holds it others
-are refused what the lease governs but may always Stop; a hold let go, or left to run out, releases the drives."""
+are refused what the lease governs but may always Stop; a hold let go, or left to run out, leaves the drives holding where they stand (none releases them)."""
 
 import asyncio
 import json
@@ -7,6 +7,7 @@ import sys
 
 import pytest
 
+from host.served import idlepark
 from host.session import holding
 
 from tests.realws import emu_server, enable_on, next_msg, pumping, run, until
@@ -17,7 +18,7 @@ async def say(ws, **msg):
 
 
 @pytest.mark.usefixtures("patient_emulator")
-def test_only_the_holder_drives_and_a_released_hold_releases_the_drives(tmp_path, monkeypatch):
+def test_only_the_holder_drives_and_an_ended_hold_leaves_the_drives_holding(tmp_path, monkeypatch):
     monkeypatch.setattr(holding, "record_path", lambda: tmp_path / holding.FILE)
 
     async def go():
@@ -50,8 +51,10 @@ def test_only_the_holder_drives_and_a_released_hold_releases_the_drives(tmp_path
             assert (await next_msg(a, "hold", action="renew"))["ok"]
             await say(a, type="hold", action="release", id="cli-3")
             assert (await next_msg(a, "hold", action="release"))["data"] is None
-            await until(lambda: live.session.status().state != "on", 30)
+            await asyncio.sleep(1.0)  # (the watchdog's passes: WATCH_HZ)
             assert not (tmp_path / holding.FILE).exists()
+            assert live.session.status().state == "on"  # the end of work holds; the idle park counts (host/served/idlepark.py)
+            assert live.idle.view(live.session)["after_s"] == idlepark.PARK_AFTER
 
             await say(a, type="hold", why="left behind", ttl_s=8, id="cli-4")
             await next_msg(a, "hold", action=None)
@@ -60,6 +63,7 @@ def test_only_the_holder_drives_and_a_released_hold_releases_the_drives(tmp_path
             await next_msg(a, "error", 60, has="ran out")  # nobody renews it: it runs out
             assert holding.read(tmp_path / holding.FILE) is None
             assert live.session.status().state == "on"  # not a release: the drives stay enabled where they stand (#953)
+            assert "ran out" in live.idle.view(live.session)["why_not"]  # nor will it park by itself
             await a.close()
             await b.close()
 
@@ -98,7 +102,7 @@ def test_the_keeper_holds_while_its_command_runs_and_lets_go_after(tmp_path, mon
 
 @pytest.mark.usefixtures("patient_emulator")
 def test_a_hold_that_ends_while_the_machine_is_faulted_leaves_the_drives_holding(tmp_path, monkeypatch):
-    """#998: a deliberate end of a hold released the drives even in a fault; a fault holds power where it stands, only an explicit release lets it go."""
+    """#998: a fault holds power where it stands when the hold on the bench ends; only an explicit release lets it go."""
     monkeypatch.setattr(holding, "record_path", lambda: tmp_path / holding.FILE)
     from host.session import powerverb
 

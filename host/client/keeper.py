@@ -1,6 +1,6 @@
 """Have the bench for a while: `python -m host.client.keeper [--why W] [--id NAME] [--scope motion] [--hub real] [-- CMD ...]`, what `jobdesk real` runs.
 
-It takes the hold on the hub (host/session/holding.py), renews it, and lets it go when it ends, which releases the drives (not while the machine is faulted: a fault holds power, #998). `--scope motion`: what
+It takes the hold on the hub (host/session/holding.py), renews it, and lets it go when it ends: the machine holds where it is, and the hub parks it once left unused (host/served/idlepark.py). `--scope motion`: what
 runs under the hold may send the motion, observe and routine verbs only (the verb table's `scope`; a refused verb is an answer, not a crash). With a command it runs
 it with SP2_HOLD set, so everything the command starts is the holder; the hold lives as long as the command. Without one it prints the id to
 export and holds for `--for`, or until it is stopped (cancel its task) or 10 min pass with no command of the holder's."""

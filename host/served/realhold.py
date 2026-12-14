@@ -139,6 +139,7 @@ def watch(live) -> None:
             live.hold(label=None)
         realsessionrec.watch(live)
         calcurrent.expire(live, isinstance(m, Hold))
+        live.idle.watch()
     except Exception as e:  # noqa: BLE001 the check failed: the safe side, a Hold, and told; the thread goes on
         live._out({"type": "error", "message": f"watchdog: {type(e).__name__}: {e}"})
         live.hold(f"the watchdog failed ({type(e).__name__}): holding")

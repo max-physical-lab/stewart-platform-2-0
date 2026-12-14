@@ -1,0 +1,167 @@
+"""The end of work (host/served/idlepark.py): a hold waits, then parks; `park --after` says how long; what stops it from parking by itself. The rules on a
+fake served machine with a clock of the test's own, then the whole way once through the hub on the emulated machine: hold, timeout, park pose, released, and a
+fault during the wait holds."""
+
+import asyncio
+import json
+import threading
+from types import SimpleNamespace as NS
+
+import pytest
+
+from host.base.rigdata import PLATFORM
+from host.served import idlepark, realpark
+from host.session import holding
+from host.session.host import Hold
+
+from tests.realws import emu_server, enable_on, next_msg, pumping, run, until
+
+
+class Fake:
+    """What IdlePark reads of a RealLive, all of it idle and on."""
+
+    def __init__(self, monkeypatch):
+        self.t, self.parked = 100.0, []
+        monkeypatch.setattr(idlepark.time, "monotonic", lambda: self.t)
+        monkeypatch.setattr(realpark, "start", lambda live, page, msg: self.parked.append((page, msg)))
+        self.fault: str | None = None
+        self.s = NS(
+            runner=NS(lock=threading.Lock(), tripped=None),
+            host=NS(power="on", mode=Hold.__new__(Hold), lost=None),
+            machine=NS(status=lambda: NS(fault=self.fault)),
+            log=NS(add=lambda *a, **k: None),
+        )
+        self.live = NS(
+            rig_kind=PLATFORM,
+            board=None,
+            planning=None,
+            trials=NS(trial=None),
+            recs=NS(recording=None),
+            stops=NS(epoch=0),
+            end=NS(guarded=lambda fn, name: fn),
+            snapshot=lambda: (self.s, None),
+        )
+        self.idle = idlepark.IdlePark(self.live)
+
+    def said(self) -> dict:
+        """The frame's `park` ({}: none)."""
+        return self.idle.view(self.s) or {}
+
+    def after(self, seconds: float) -> list:
+        """A pass, `seconds` pass, another: what was parked."""
+        self.idle.watch()
+        self.t += seconds
+        self.idle.watch()
+        if self.idle.worker is not None:
+            self.idle.worker.join(5)
+        return self.parked
+
+
+def test_a_hold_left_alone_parks_once_after_the_default_wait(monkeypatch):
+    f = Fake(monkeypatch)
+    assert f.after(idlepark.PARK_AFTER - 1) == [] and f.said()["in_s"] == 1
+    assert f.after(1) == [(None, {})]
+
+
+def test_park_after_sets_this_waits_length_and_a_motion_starts_the_default_anew(monkeypatch):
+    f = Fake(monkeypatch)
+    f.idle.watch()
+    f.t += idlepark.PARK_AFTER - 1
+    f.idle.say(3600)  # more is coming: counted from now
+    assert f.after(3599) == []
+    f.s.host.mode = object()  # a motion
+    f.idle.watch()
+    assert f.idle.view(f.s) is None
+    f.s.host.mode = Hold.__new__(Hold)
+    assert len(f.after(idlepark.PARK_AFTER)) == 1
+
+
+def test_after_said_while_something_runs_is_the_next_waits(monkeypatch):
+    f = Fake(monkeypatch)
+    f.live.trials.trial = object()
+    f.idle.watch()
+    f.idle.say(5)
+    assert f.after(60) == [] and f.idle.view(f.s) == {"after_s": 5}
+    f.live.trials.trial = None
+    assert len(f.after(5)) == 1
+
+
+@pytest.mark.parametrize(
+    "what, why",
+    [
+        (lambda f: setattr(f.live.stops, "epoch", 1), "after a Stop"),
+        (lambda f: setattr(f.s.host, "lost", "no pose"), "pose is unknown"),
+        (lambda f: setattr(f.s.runner, "tripped", "too fast"), "guard tripped"),
+        (lambda f: f.idle.pin("a hold ran out"), "ran out"),
+    ],
+)
+def test_what_holds_without_parking_says_why(monkeypatch, what, why):
+    f = Fake(monkeypatch)
+    f.idle.watch()
+    what(f)
+    assert f.after(idlepark.PARK_AFTER * 2) == [] and why in f.said()["why_not"]
+
+
+def test_a_fault_or_the_drives_off_counts_nothing_and_a_stop_takes_after_back(monkeypatch):
+    f = Fake(monkeypatch)
+    f.fault = "leg 2 lost its enable"
+    assert f.after(idlepark.PARK_AFTER * 2) == [] and f.idle.since is None
+    f.fault, f.s.host.power = None, "off"
+    assert f.after(idlepark.PARK_AFTER * 2) == []
+    f.s.host.power = "on"
+    f.idle.watch()
+    f.idle.say(1)
+    f.live.stops.epoch = 1  # a Stop, after it was said
+    assert f.after(idlepark.PARK_AFTER * 2) == [] and f.idle.after is None
+
+
+def test_a_stop_pins_the_hold_until_the_machine_is_off_and_on_again_or_works(monkeypatch):
+    f = Fake(monkeypatch)
+    f.live.trials.trial = object()
+    f.idle.watch()
+    f.live.stops.epoch, f.live.trials.trial = 1, None  # a Stop ends the work
+    assert f.after(idlepark.PARK_AFTER * 2) == []
+    f.s.host.power = "stopped"
+    f.idle.watch()
+    f.s.host.power = "on"  # `power stop`, `power enable`: taken again by hand
+    assert len(f.after(idlepark.PARK_AFTER)) == 1
+
+
+def test_after_takes_no_speed(monkeypatch):
+    with pytest.raises(ValueError, match="only sets the wait"):
+        idlepark.park(None, None, {"type": "park", "after": 5, "speed": 0.5})
+
+
+@pytest.mark.usefixtures("patient_emulator")
+def test_through_the_hub_a_hold_parks_and_releases_and_a_fault_holds(tmp_path, monkeypatch):
+    monkeypatch.setattr(holding, "record_path", lambda: tmp_path / holding.FILE)
+
+    async def go():
+        async with emu_server(booted=True) as (c, hub, _):
+            pumping(c)
+            a = await c.ws_connect("/ws?role=agent")
+            await next_msg(a, "hello", 120)
+            live = hub.live
+
+            async def say(**msg):
+                await a.send_str(json.dumps(msg))
+
+            await say(type="claim")
+            await enable_on(a, live)
+            await say(type="park", after=600)
+            await until(lambda: (live.idle.view(live.session) or {}).get("after_s") == 600, 30)
+            await say(type="claim")
+            await say(type="park", after=2)
+            await until(lambda: live.session.status().state == "off", 120)
+            assert realpark.at_park(live.session.host.measured())
+
+            await say(type="claim")
+            await enable_on(a, live)
+            await say(type="park", after=4)
+            live.session.emulator.command("fault 2 lose_enable")  # (a drive loses its enable: the machine faults)
+            await until(lambda: live.session.status().fault, 60)
+            await asyncio.sleep(8.0)
+            assert live.session.status().fault and live.session.status().state != "off"
+            await a.close()
+
+    run(go(), 240)

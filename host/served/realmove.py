@@ -78,4 +78,5 @@ def start(live, page, msg: dict, park: bool = False) -> None:
             s.log.add("move", target=target.tolist(), speed=float(speed), T=plan.T)
     finally:  # (kept until the drive returns: a Stop in the gap before the install cancels the Go, see realscripts.stop)
         live.planning = None
-    live._out({"type": "planned", "to": page, "T": plan.T, "Tmin": plan.Tmin, "binding": plan.binding, "dry": dry})
+    if page is not None:  # (the idle park's Go answers nobody)
+        live._out({"type": "planned", "to": page, "T": plan.T, "Tmin": plan.Tmin, "binding": plan.binding, "dry": dry})

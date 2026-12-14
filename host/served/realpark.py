@@ -52,4 +52,5 @@ def settle(live, session, go: realmove.Go) -> None:
             session.log.add("parked", pose=[float(x) for x in pose])
             return
     if late:
+        live.idle.pin(f"park: {why}")
         live.hold(f"park: {why}: holding, not released")

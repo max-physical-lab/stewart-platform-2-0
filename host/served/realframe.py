@@ -158,6 +158,7 @@ def frame(live) -> dict:
             "late_frames": live.late_frames,
             "recording": realsessionrec.state(live, t),
             "zeros": zerocheck.frame_block(live),
+            "park": live.idle.view(s),
         },
         **({"legs": live.crank.snap} if live.crank is not None else {}),
         **({"sim": sim} if (sim := emuworld.sim_block(live, time_)) is not None else {}),
