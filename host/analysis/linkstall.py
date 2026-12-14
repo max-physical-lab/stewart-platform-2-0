@@ -77,6 +77,16 @@ def _last_t(path: Path) -> float | None:
     return None
 
 
+def _record(out: Session, e: dict[str, Any], wall: float) -> None:
+    """One event of a session's log: a silence of a thread or of the whole process, or the ticks line it closed with."""
+    if e["kind"] == "thread_stall" and isinstance(e.get("ms"), (int, float)):
+        out.silences.setdefault(str(e.get("thread")), []).append((wall, float(e["ms"]), bool(e.get("open"))))
+    elif e["kind"] == "process_stall" and isinstance(e.get("ms"), (int, float)):
+        out.silences.setdefault(PROCESS, []).append((wall, float(e["ms"]), False))
+    elif e["kind"] == "ticks" and e.get("n"):
+        out.ticks, out.ticks_at = e, wall
+
+
 def session(path: Path) -> Session | None:
     """`path` read as a REAL session, or None: another machine's log, or one with no clock to put it on the wall."""
     named = NAME.match(path.name)
@@ -97,12 +107,7 @@ def session(path: Path) -> Session | None:
         if out is None:
             out = Session(path.name, wall, wall)
         out.end = max(out.end, wall)
-        if e["kind"] == "thread_stall" and isinstance(e.get("ms"), (int, float)):
-            out.silences.setdefault(str(e.get("thread")), []).append((wall, float(e["ms"]), bool(e.get("open"))))
-        elif e["kind"] == "process_stall" and isinstance(e.get("ms"), (int, float)):
-            out.silences.setdefault(PROCESS, []).append((wall, float(e["ms"]), False))
-        elif e["kind"] == "ticks" and e.get("n"):
-            out.ticks, out.ticks_at = e, wall
+        _record(out, e, wall)
     if out is None or not real:
         return None
     out.git = git
@@ -123,49 +128,59 @@ def logs(root: Path) -> list[Path]:
     return [found[n] for n in sorted(found)]
 
 
-def health(sessions: Iterable[Session], since: float, until: float) -> dict[str, Any]:
-    """Metric #8 over [since, until): sessions, hub hours, the reader's silences of STALL_MS or more (count, per hour, the longest of any
-    length), the same for `target`, and the closing tick lateness (p50: median over sessions; p99, max: the worst)."""
-    kept = [s for s in sessions if s.end >= since and s.start < until]
-    hours = sum(min(s.end, until) - max(s.start, since) for s in kept) / 3600
+def _hours(of: Iterable[Session], since: float, until: float) -> float:
+    return sum(min(s.end, until) - max(s.start, since) for s in of) / 3600
 
-    def silences(name: str, of: list[Session] = kept) -> dict[str, Any]:
-        inside = [(ms, opened) for s in of for wall, ms, opened in s.silences.get(name, []) if since <= wall < until]
-        n = sum(1 for ms, opened in inside if ms >= STALL_MS and not opened)
-        h = sum(min(s.end, until) - max(s.start, since) for s in of) / 3600
-        return {"n": n, "per_hour": round(n / h, 2) if h > 0 else None, "max_ms": max((ms for ms, _ in inside), default=0.0)}
 
-    deploys = []  # the sessions of one deploy together, in the order they began: where a fix reached REAL shows as the step between two rows
+def _silences(of: list[Session], name: str, since: float, until: float) -> dict[str, Any]:
+    """The silences of `name` inside [since, until) over the sessions `of`: those of STALL_MS or more that ended (count, per hub hour) and the longest."""
+    inside = [(ms, opened) for s in of for wall, ms, opened in s.silences.get(name, []) if since <= wall < until]
+    n = sum(1 for ms, opened in inside if ms >= STALL_MS and not opened)
+    h = _hours(of, since, until)
+    return {"n": n, "per_hour": round(n / h, 2) if h > 0 else None, "max_ms": max((ms for ms, _ in inside), default=0.0)}
+
+
+def _deploys(kept: list[Session], since: float, until: float) -> list[dict[str, Any]]:
+    """The sessions of one deploy together, in the order they began: where a fix reached REAL shows as the step between two rows."""
+    rows = []
     for git in dict.fromkeys(s.git for s in sorted(kept, key=lambda s: s.start)):
         of = [s for s in kept if s.git == git]
-        deploys.append(
+        rows.append(
             {
                 "git": git or "(unknown)",
-                "hours": round(sum(min(s.end, until) - max(s.start, since) for s in of) / 3600, 2),
-                "reader": silences(READER, of),
-                "process": silences(PROCESS, of),
+                "hours": round(_hours(of, since, until), 2),
+                "reader": _silences(of, READER, since, until),
+                "process": _silences(of, PROCESS, since, until),
             }
         )
+    return rows
 
+
+def _ticks(kept: list[Session], since: float, until: float) -> dict[str, Any] | None:
+    """The tick lateness the sessions closed with inside the span (p50: median over sessions; p99, max: the worst)."""
     closed = [s.ticks for s in kept if s.ticks is not None and s.ticks_at is not None and since <= s.ticks_at < until]
-    ticks = (
-        {
-            "sessions": len(closed),
-            "p50_ms": round(statistics.median(t["p50_ms"] for t in closed), 3),
-            "p99_ms": round(max(t["p99_ms"] for t in closed), 3),
-            "max_ms": round(max(t["max_ms"] for t in closed), 1),
-        }
-        if closed
-        else None
-    )
+    if not closed:
+        return None
+    return {
+        "sessions": len(closed),
+        "p50_ms": round(statistics.median(t["p50_ms"] for t in closed), 3),
+        "p99_ms": round(max(t["p99_ms"] for t in closed), 3),
+        "max_ms": round(max(t["max_ms"] for t in closed), 1),
+    }
+
+
+def health(sessions: Iterable[Session], since: float, until: float) -> dict[str, Any]:
+    """Metric #8 over [since, until): sessions, hub hours, the reader's silences of STALL_MS or more (count, per hour, the longest of any
+    length), the same for `target` and for the whole process, each deploy's own, and the closing tick lateness."""
+    kept = [s for s in sessions if s.end >= since and s.start < until]
     return {
         "sessions": len(kept),
-        "hours": round(hours, 2),
-        "reader": silences(READER),
-        "target": silences(TARGET),
-        "process": silences(PROCESS),
-        "deploys": deploys,
-        "ticks": ticks,
+        "hours": round(_hours(kept, since, until), 2),
+        "reader": _silences(kept, READER, since, until),
+        "target": _silences(kept, TARGET, since, until),
+        "process": _silences(kept, PROCESS, since, until),
+        "deploys": _deploys(kept, since, until),
+        "ticks": _ticks(kept, since, until),
     }
 
 
