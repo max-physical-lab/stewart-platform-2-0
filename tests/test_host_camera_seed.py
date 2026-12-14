@@ -6,7 +6,6 @@ the commit message); the rig test checks the incident pose itself.
 """
 
 import json
-import threading
 from types import SimpleNamespace
 from typing import Any
 
@@ -19,7 +18,7 @@ from host.sense.campose import MAX_AGE, CameraPose, plate_pose
 from host.session.host import Host
 from kin.crank import ZERO, CrankIK
 from tests.built import _built, rig
-from tests.livestub import live_stub
+from tests.livestub import live_stub, runner_stub
 
 STUCK = np.array([-15.218, 4.121, 65.568, 8.394, 29.009, -43.742])  # 2026-12-01 REAL rest (the FK's pose: mm, deg; kin/crank.py)
 A = np.array([0.0, 0.0, 60.0, 0.0, 0.0, 0.0])
@@ -142,7 +141,7 @@ def _session(host):
     """A Session with only what a move's start reads (host, the machine's state, the runner's lock and rate, the twin)."""
     s: Any = object.__new__(Session)  # (a stub: its attributes are set here, not by its constructor)
     s.machine, s.host, s.waiting = _Machine(), host, None
-    s.runner = SimpleNamespace(lock=threading.Lock(), rate=800.0)
+    s.runner = runner_stub()
     s.ready = lambda: (SimpleNamespace(signature="sig", home=ZERO.copy(), rig=None), None)
     return s
 
