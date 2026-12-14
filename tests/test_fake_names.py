@@ -40,7 +40,7 @@ BUILT = {  # role -> what builds its stand-in from the product class, so a field
     "host": "tests/livestub.py host_stub",
     "status": "host/link/wiremsg.py Status(t, q, state=...)",
 }
-HAND_WRITTEN = {  # file -> the hand-written stand-ins of those roles it still has (2026-12-15: 238 in 110 files)
+HAND_WRITTEN = {  # file -> the hand-written stand-ins of those roles it still has (2026-12-15: 243 in 113 files)
     "certify_support.py": 1,
     "readiness_fixtures.py": 2,
     "realturn_box.py": 1,
@@ -67,7 +67,9 @@ HAND_WRITTEN = {  # file -> the hand-written stand-ins of those roles it still h
     "test_crank_trim_freeze.py": 1,
     "test_crankrig_engine.py": 2,
     "test_current_trial.py": 1,
+    "test_drive_gate.py": 2,
     "test_drive_label.py": 3,
+    "test_drive_needs_machine_on.py": 1,
     "test_emu_stall_deaf.py": 1,
     "test_emurate.py": 2,
     "test_emureset.py": 1,
@@ -92,6 +94,7 @@ HAND_WRITTEN = {  # file -> the hand-written stand-ins of those roles it still h
     "test_machine_link_states.py": 1,
     "test_modectx.py": 3,
     "test_motor_supply_emu.py": 2,
+    "test_move_end_verdict.py": 2,
     "test_platform_enable_command_path.py": 4,
     "test_power_dispatch.py": 2,
     "test_power_verb.py": 3,
