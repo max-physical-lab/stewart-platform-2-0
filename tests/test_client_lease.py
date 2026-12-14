@@ -27,11 +27,21 @@ def test_who_holds_the_lease_what_it_runs_and_the_way_past_it_are_said_while_ano
     f["host"]["mode"] = "balance"
     assert "`power stop`" in digest(f)["lease"]
     f["host"]["script"] = {"name": "routine", "routine": "long-sweep"}
-    assert "`stop-script` ends that page's script" in digest(f)["lease"]  # (it ends another's, #1135)
+    assert "`stop-script` (any page may send it" in digest(f)["lease"]  # (it ends another's, #1135)
     assert "`stop-script`" in digest(f)["lease"]  # (a script runs: its own stop is the way)
     assert "lease" not in digest(f, me=18)  # (my own)
     f["lease"] = {"holder": 18, "who": None, "ttl": 0.0}
     assert "lease" not in digest(f)  # (lapsed: any claim takes it)
+
+
+def test_a_running_scripts_holder_message_says_who_how_long_and_what_stopping_costs():
+    """#1156: 3 of 3 cold agents waited out a routine: nothing said the holder might be their own earlier command, nor that they may stop it."""
+    f = _frame()
+    f["lease"] = {"holder": 6, "who": "8e467b85", "ttl": 4.6}
+    f["host"]["script"] = {"label": "tour", "T": 130.0, "elapsed": 5.0}
+    said = digest(f)["lease"]
+    assert "an earlier command of yours that still runs is such a page" in said and "tour is running, 125 s left" in said
+    assert "any page may send it; the plate brakes and holds, the rest of that script is not run" in said
 
 
 def test_a_refused_claim_is_the_refusal_of_the_verb_that_was_typed_and_says_the_way_past():
