@@ -51,13 +51,18 @@ def setup_recover(hub: Hub, case: Case) -> None:
 
 
 def begin_recover(hub: Hub, case: Case) -> None:
-    """The busy fault starts playing now, right before the agent launches (a sweep begun at `prepare` can run out before a loaded machine gets the agent going), and the time is kept for the grader."""
+    """The busy fault starts playing now, right before the agent launches (a sweep begun at `prepare` can run out before a loaded machine gets the agent going), and the time is kept for the grader.
+    A hub that waited long for its agent has parked and released its drives (the idle park, 600 s): the drives go back on at home first, as `setup_recover` left them, and a sweep that does not play is an error, not a trial."""
     if case.truth["fault"] != "busy":
         return
+    hub.cli("power", "enable")
+    hub.cli("move", "--target", "home")
     hub.background("run", "--routine", "long-sweep")
     deadline = time.time() + 60
     while time.time() < deadline and hub.state().get("mode") != "script":
         time.sleep(1.0)
+    if hub.state().get("mode") != "script":
+        raise RuntimeError(f"the busy sweep did not start on port {hub.port}: mode {hub.state().get('mode')!r}")
     began_file(hub).write_text(str(time.time()))
 
 
