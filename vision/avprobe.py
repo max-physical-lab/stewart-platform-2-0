@@ -23,6 +23,7 @@ import sys
 import time
 from collections.abc import Callable
 
+import cv2
 import numpy as np
 
 from . import camowner
@@ -63,7 +64,8 @@ def phase(src: Source, seconds: float, wanted: bool) -> dict:
         n += 1
         if g.image is not None:
             due, got = now + 1.0 / WANTED_HZ, got + 1
-            acc = g.image.astype(np.float64) if acc is None else acc + g.image
+            gray = g.image if g.image.ndim == 2 else cv2.cvtColor(g.image, cv2.COLOR_BGR2GRAY)  # (cv2 gives BGR; camd converts it the same way)
+            acc = gray.astype(np.float64) if acc is None else acc + gray
     wall = time.monotonic() - t0
     return {"frames": n, "fps": round(n / wall, 1), "cores": round((time.process_time() - cpu0) / wall, 3), "decoded": got, "_sum": acc}
 
@@ -74,6 +76,14 @@ def compare(ref: np.ndarray, other: np.ndarray) -> dict:
         return {"error": f"size {other.shape} against {ref.shape}"}
     d = np.abs(ref - other)
     return {"mean_abs": round(float(d.mean()), 3), "p99_abs": round(float(np.percentile(d, 99)), 3), "bias": round(float((other - ref).mean()), 3)}
+
+
+def against_first(row: dict) -> str:
+    """The table's three comparison cells: the numbers, `-` for the reference itself (or a path that decoded nothing), or why none were had."""
+    v = row.get("vs_first")
+    if v is None:
+        return f"{'-':>9} {'-':>8} {'-':>6}"
+    return v["error"] if "error" in v else f"{v['mean_abs']:9.3f} {v['p99_abs']:8.3f} {v['bias']:6.3f}"
 
 
 def probe(path: str, seconds: float, fps: float) -> tuple[dict, np.ndarray | None]:
@@ -163,11 +173,7 @@ def main(argv: list[str] | None = None) -> int:
         if "error" in r:
             print(f"{r['path']:6} ERROR {r['error']}")
             continue
-        v = r.get("vs_first", {})
-        print(
-            f"{r['path']:6} {r['idle']['fps']:9.1f} {r['idle']['cores']:11.3f} {r['wanted']['cores']:13.3f} "
-            f"{v.get('mean_abs', 0):9.3f} {v.get('p99_abs', 0):8.3f} {v.get('bias', 0):6.3f} {r['open_s']:7.2f}"
-        )
+        print(f"{r['path']:6} {r['idle']['fps']:9.1f} {r['idle']['cores']:11.3f} {r['wanted']['cores']:13.3f} {against_first(r)} {r['open_s']:7.2f}")
     return 0 if all("error" not in r for r in rows) else 1
 
 

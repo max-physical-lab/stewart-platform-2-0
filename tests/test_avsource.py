@@ -283,3 +283,27 @@ def test_a_camera_that_delivers_another_size_is_refused_not_measured(monkeypatch
     with pytest.raises(CameraError, match="delivers 1920x1080, not the 1280x960"):
         avsource.AvSource(0, pixel_format="420v")
     assert mac.calls[-1] == "stop"
+
+
+class BgrSource(FakeSource):
+    """cv2's frames: three channels, as UsbSource gives them."""
+
+    def read(self, want=lambda: True):
+        g = super().read(want)
+        return Grab(None if g.image is None else np.dstack([g.image] * 3), 0.0, None, g.index)
+
+
+def test_the_reference_of_bgr_frames_is_compared_in_gray(monkeypatch):
+    """#550 on felix: every AV path said `size (960, 1280) against (960, 1280, 3)` and the table printed 0.000 for it."""
+    now = [0.0]
+    monkeypatch.setattr(avprobe, "time", SimpleNamespace(monotonic=lambda: now[0], process_time=lambda: 0.0))
+    bgr, gray = (avprobe.phase(src(now), 0.5, wanted=True) for src in (BgrSource, FakeSource))
+    assert bgr["_sum"].shape == gray["_sum"].shape == (H, W)
+    assert avprobe.compare(bgr["_sum"] / bgr["decoded"], gray["_sum"] / gray["decoded"])["mean_abs"] == 0.0
+
+
+def test_the_probes_table_says_why_there_are_no_comparison_numbers_rather_than_zeros():
+    assert "size" in avprobe.against_first({"vs_first": {"error": "size (48, 64) against (48, 64, 3)"}})
+    assert "0.000" not in avprobe.against_first({})
+    said = avprobe.against_first({"vs_first": {"mean_abs": 1.5, "p99_abs": 4.0, "bias": -0.25}})
+    assert said.split() == ["1.500", "4.000", "-0.250"]
