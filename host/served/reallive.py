@@ -439,7 +439,7 @@ class RealLive:
         under the tick's lock, ValueError if not: the machine still on, the lease still the page's, no script running, the setpoint where it was;
         `epoch` (the Stop count taken before certifying): no Stop since (check_stop)."""
         s, _ = self.snapshot()
-        with s.runner.lock:
+        with realsessionrec.handover(self, s) as given, s.runner.lock:
             h = s.host
             self.stops.check(epoch)
             seen = self.stops.epoch  # (the thaw below is kept only if no Stop came since: thaw_if_no_stop)
@@ -451,6 +451,7 @@ class RealLive:
                     raise ValueError("not run: the machine moved while it was certified")
             realmodes.refuse_second_tap(self, recording)
             if recording is not None:
+                realsessionrec.yield_auto(self, recording, given)
                 recording.attach(h, s.machine, s.runner, camera=realrecord.camera_of(self))
             h.mode, self.started_by, self.recs.recording = mode, page, recording  # (the mode carries the session's label: Move, Script, Stream, #199, #843)
             # the last step: a NEW drive is installed, so the trim follows its target again (a Stop froze it: _stop_everything_trim). Only here,

@@ -118,7 +118,7 @@ def session_stub(**fields: Any) -> Any:
     log = SimpleNamespace(add=lambda *a, **k: None)
     with mock.patch.object(realsession, "rig_of", lambda: {}), mock.patch.object(realsession, "Host", lambda rig, rate: SimpleNamespace(cal=None)):
         session = cls(SimpleNamespace(), SimpleNamespace(zero_error=np.zeros(6)), cast(Any, clock), cast(Any, log))
-    base = {"runner": runner_stub(), "machine": SimpleNamespace(), "host": None, "calib": None}
+    base = {"runner": runner_stub(), "machine": SimpleNamespace(link=None), "host": None, "calib": None}  # (link: every machine has one; None: no ESP)
     for name, value in {**base, **fields}.items():  # (a test sets its own host, mode or close beside the shape)
         setattr(session, name, value)
     return session

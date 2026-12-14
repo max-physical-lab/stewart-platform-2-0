@@ -178,3 +178,90 @@ def test_the_runs_verbs_list_and_delete_through_the_hub_and_refuse_what_is_being
                 await off_loop(cl.close)
 
     run(go(), 300)
+
+
+def _ticks(tmp_path, name: str) -> np.ndarray:
+    return np.array([d["t"] for d in tape.read(str(tmp_path / "tapes" / f"{name}.tape.mcap"), frames=False).ticks])
+
+
+def _auto_name(live) -> str | None:
+    rec = live.recs.session_rec
+    return rec.name if realsessionrec.auto(rec) else None
+
+
+async def _auto_rolls(cl, live) -> tuple[str, str]:
+    """The drives on start the automatic recording, `rec end` does not end it, and at MAX_S it rolls on: (the first, the second)."""
+    assert live.recs.session_rec is None  # (drives off: nothing records)
+    await enable_when_allowed(cl)
+    await until(lambda: _auto_name(live) is not None, 30)
+    first = live.recs.session_rec.name
+    assert (realsessionrec.state(live, live.session.host.t) or {})["kind"] == "auto"
+    with pytest.raises(hc.Refused, match="automatic one"):
+        await off_loop(lambda: cl.command({"type": "rec", "action": "end"}))
+    await until(lambda: _auto_name(live) not in (None, first), 60)
+    return first, live.recs.session_rec.name
+
+
+async def _auto_yields(cl, live) -> tuple[str, str]:
+    """A Go records nothing of its own (the automatic recording holds it); a routine run and a session recording each take the tap, and the
+    automatic one starts again after each: (the one after the run, the one after the session recording `s1`)."""
+    second = live.recs.session_rec.name
+    await move_home(cl, live)
+    assert live.recs.session_rec.name == second
+    await off_loop(lambda: cl.command(routine_cmd(params={"secs": 1.5, "taper": 0.5})))
+    await until(lambda: live.started_by is None and live.session.mode == "script", 120)
+    await until(lambda: _auto_name(live) is not None, 30)
+    third = live.recs.session_rec.name
+    await off_loop(lambda: cl.command({"type": "rec", "action": "start", "name": "s1"}))
+    assert live.recs.session_rec.name == "s1" and live.recs.session_rec.meta.get("auto") is None
+    await off_loop(lambda: cl.command({"type": "rec", "action": "end"}))
+    await until(lambda: _auto_name(live) is not None, 30)
+    return third, live.recs.session_rec.name
+
+
+def _no_tick_between(tmp_path, live, pairs) -> None:
+    """One tap handed on under one lock: the next tick, neither lost nor held twice."""
+    robot = robotjson.robot_of(realrecord_rig())
+    period = 1.0 / live.session.runner.rate
+    loop = {n: hwcrun.read(tmp_path / "runs" / f"{n}.json", robot)["meta"]["loop"] for pair in pairs for n in pair}
+    for a, b in pairs:
+        ta, tb = _ticks(tmp_path, a), _ticks(tmp_path, b)
+        assert len(ta) == loop[a]["ticks"] and loop[a]["skipped"] == 0, (a, len(ta), loop[a])  # every tick of its span is in its tape
+        # the gap is one period, and the hand-over's lock can make that tick late (b's lateness says by how much): a tick held twice
+        # would give 0, one lost a second period (measured: 1.85 ms at the roll, 1.25 at the yield; 800 Hz, its first tick 0.6 ms late)
+        gap = tb[0] - ta[-1]
+        assert 0 < gap <= period + loop[b]["max_ms"] / 1e3 + 1e-4, (a, b, gap, period, loop[b])
+
+
+@pytest.mark.usefixtures("patient_emulator")
+def test_the_powered_time_records_itself_rolls_on_and_gives_the_tap_to_a_recording_asked_for(tmp_path, monkeypatch):
+    """#1004 on the emulated served machine (AUTO_MACHINES widened to it): the drives on start the automatic recording; `rec end` does not
+    end it; it rolls on at MAX_S with no tick lost or held twice between its segments; a routine run without `record` gets its own recording
+    (the automatic one gives it the tap, again with no tick between, and starts again after it), and so does a session recording; the drives
+    off end it."""
+    monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path))
+    monkeypatch.setattr(realsessionrec, "AUTO_MACHINES", ("emu",))
+    monkeypatch.setattr(realsessionrec, "MAX_S", 2.0)
+
+    async def go():
+        async with emu_server(booted=True) as (c, _hub, live):
+            cl = await off_loop(hc.Client, client_url(c))
+            try:
+                await off_loop(cl.claim)
+                first, second = await _auto_rolls(cl, live)
+                monkeypatch.setattr(realsessionrec, "MAX_S", 120.0)  # (no more rolls while the rest runs)
+                third, fourth = await _auto_yields(cl, live)
+                await off_loop(cl.power, "release", 30.0)
+                await until(lambda: live.recs.session_rec is None, 30)
+                got = {n: await off_loop(cl.wait_recorded, n, 240.0) for n in (first, second, third, "s1", fourth)}
+                assert {n: g["ended"] for n, g in got.items()} == {first: "limit", second: "yielded", third: "yielded", "s1": "ended", fourth: "off"}
+                (script,) = [m["name"] for m in cl.recorded if m.get("type") == "recorded" and m["name"] not in got]  # the routine run's own
+            finally:
+                await off_loop(cl.close)
+        _no_tick_between(tmp_path, live, ((first, second), (second, script)))
+        doc = hwcrun.read(tmp_path / "runs" / f"{second}.json", robotjson.robot_of(realrecord_rig()))
+        assert doc["meta"]["kind"] == "session" and doc["meta"]["auto"] is True
+        kinds = [e["kind"] for e in doc["meta"]["events"]]
+        assert kinds[0] == "rec_start" and kinds[-1] == "rec_end"
+
+    run(go(), 600)

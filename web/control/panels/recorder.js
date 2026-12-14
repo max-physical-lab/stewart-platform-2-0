@@ -59,10 +59,10 @@ export function recorderPanel(desk, send, gate = openGate(), playback = { play: 
   return {
     win,
     refused: (text) => say.set(text, 'bad'),
-    /** a frame's host block: host.recording {name, kind, t} | null */
+    /** a frame's host block: host.recording {name, kind: session | auto | script, t} | null */
     update(host) {
       const r = host.recording ?? null;
-      show(start, r == null); show(end, r?.kind === 'session'); // a control the rig lacks stays hidden (bindLock marks it absent)
+      show(start, r == null || r.kind === 'auto'); show(end, r?.kind === 'session'); // the automatic recording (the drives on) gives way to a Record; a control the rig lacks stays hidden (bindLock marks it absent)
       put(clock, r ? `${r.kind} ${r.name} · ${num(r.t, 1)} s` : '');
       put(mini, r ? `● ${num(r.t, 0)} s` : 'idle');
     },

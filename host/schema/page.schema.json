@@ -1024,7 +1024,7 @@
           ]
         },
         "recording": {
-          "description": "the recording this host runs, or null (host/served/realsessionrec.py state): its name, kind (session or script) and t (s since it began).",
+          "description": "the recording this host runs, or null (host/served/realsessionrec.py state): its name, kind (session; auto: the one kept while the drives are on, #1004; or script) and t (s since it began).",
           "type": [
             "object",
             "null"
@@ -1036,6 +1036,7 @@
             "kind": {
               "enum": [
                 "session",
+                "auto",
                 "script"
               ],
               "type": "string"

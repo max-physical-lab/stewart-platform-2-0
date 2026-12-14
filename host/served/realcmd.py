@@ -223,9 +223,9 @@ def record(live, page, msg: dict) -> None:
             "`routines list` names the saved ones, /script.html plans them)"
         )
     loaded = routinerun.resolve(msg)
-    if live.recs.session_rec is not None and not msg.get(
-        "record"
-    ):  # a session recording is on: its tape holds this run (one bundle, never two taps: refuse_second_tap)
+    if (
+        live.recs.session_rec is not None and not realsessionrec.auto(live.recs.session_rec) and not msg.get("record")
+    ):  # a session recording is on: its tape holds this run (one bundle, never two taps: refuse_second_tap); the automatic one gives the run its own
         realscripts.start(live, page, loaded, None)
         return
     meta = {

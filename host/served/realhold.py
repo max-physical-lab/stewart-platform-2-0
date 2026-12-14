@@ -137,7 +137,7 @@ def watch(live) -> None:
         elif over:  # a script that has run its length: held at home, the recording (if any) written
             live._finishing = None
             live.hold(label=None)
-        realsessionrec.limit(live)
+        realsessionrec.watch(live)
         calcurrent.expire(live, isinstance(m, Hold))
     except Exception as e:  # noqa: BLE001 the check failed: the safe side, a Hold, and told; the thread goes on
         live._out({"type": "error", "message": f"watchdog: {type(e).__name__}: {e}"})

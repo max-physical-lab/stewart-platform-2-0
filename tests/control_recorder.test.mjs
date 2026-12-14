@@ -43,6 +43,9 @@ test('Record sends rec.start (with the typed name), End recording sends rec.end;
   assert.equal(t.sent.at(-1).action, 'end');
   t.panel.update({ recording: { name: 'e1', kind: 'script', t: 1 } }); // a script's own recording: not this window's to end
   assert.equal(t.button('End recording').hidden, true);
+  t.panel.update({ recording: { name: 'real-auto', kind: 'auto', t: 5 } }); // the automatic one (the drives on): a Record takes the tap from it, nothing ends it here
+  assert.equal(t.button('Record').hidden, false);
+  assert.equal(t.button('End recording').hidden, true);
   t.panel.update({ recording: null });
   assert.equal(t.button('Record').hidden, false);
 });

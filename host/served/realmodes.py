@@ -27,7 +27,7 @@ from host.contract.modereg import MODES, TRIAL_MODES
 from ..safety.trialmeter import TRIAL_MAX_S, Meter, Trial, judge
 from host.session import automodes, modectx
 from host.session.modes import Balance
-from . import realrecord, seenball
+from . import realrecord, realsessionrec, seenball
 from .realtarget import check_reach
 from ..safety import certify
 from .realscripts import CertifyTimeout, ask
@@ -189,7 +189,9 @@ def _start(live, page, p, rec, snap, ctx, hold) -> None:
             mode.size.recall(known)
         if hold is not None and (why := s.runner.sensor.wait_ready()) is not None:
             raise ValueError(f"mode {p.request.mode}: camera: {why}: the trial is not run (its camera did not open)")
-        with s.runner.lock:  # one section: the check, the install and the trial's bookkeeping (no Stop lands between them)
+        # one section: the check, the install and the trial's bookkeeping (no Stop lands between them); the automatic recording, if on, gives
+        # its tap to the trial's and is saved once the lock is let go (host/served/realsessionrec.py handover)
+        with realsessionrec.handover(live, s) as given, s.runner.lock:
             live.stops.check(epoch)  # (a Stop during the build holds the machine: the way home must not be installed over that Hold)
             s.require_on()  # (again, under the lock: the tick that takes an Enable in cannot run now, and would drop this install if it had not)
             if not np.allclose(s.host.setpoint, since):  # (a Balance still running or going level: the way home would start with a jump)
@@ -201,6 +203,7 @@ def _start(live, page, p, rec, snap, ctx, hold) -> None:
             automodes.rebase(mode, s.runner.next)  # the way home starts at the next tick after it is installed (building took seconds)
             s.host.mode = mode
             try:
+                realsessionrec.yield_auto(live, rec, given)
                 live.start_trial(page, p, rec, snap.sig, epoch)
                 live.trials.camera = hold  # (under the lock the trial was registered in: a hold that ends it takes the camera's with it)
             except Exception:  # the Balance is installed: it never drives without its trial (its watchdog only holds a started one)
@@ -282,8 +285,9 @@ def finish_trial(live, tr, mt, ended: str, sig: str, kind: str, overrun: float, 
 
 
 def refuse_second_tap(live, rec) -> None:
-    """A script's or a trial's own recording while a session recording taps the host: refused (the tap is one; the session's tape holds the run)."""
-    if rec is not None and live.recs.session_rec is not None:
+    """A script's or a trial's own recording while a session recording taps the host: refused (the tap is one; the session's tape holds the run).
+    The automatic one is no refusal: it gives the tap to `rec` as `rec` attaches (realsessionrec.yield_auto, #1004)."""
+    if rec is not None and live.recs.session_rec is not None and not realsessionrec.auto(live.recs.session_rec):
         raise ValueError(f"record {rec.name}: the session recording {live.recs.session_rec.name} is on (its tape holds this run too): stop it first")
 
 

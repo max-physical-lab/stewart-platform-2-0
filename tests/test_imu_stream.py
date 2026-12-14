@@ -13,7 +13,7 @@ import pytest
 from host.emu import espwire as E
 from host.machine import realesp
 from host.machine.realesp import Heard
-from host.served import realrecord
+from host.served import realrecord, recimu
 from host.tapes import imutape, tape
 from host.tapes.runlog import Health, RunLog
 from host.tapes.tapeout import SCRIPT_CHANNELS, write_run
@@ -225,3 +225,77 @@ def test_a_recording_that_begins_inside_a_tilt_watch_read_starts_the_stream_afte
     gate.release()
     rec.detach()
     cast(Any, rec.imu).settle()
+
+
+def _started(esp, sent, name: str) -> Any:
+    """A recording that turned the stream on, its start answered and samples heard (the stream is a recording's)."""
+    rec = realrecord.ServedRecording(name, "imu", {"kind": "session", "machine": "real:/dev/x"})
+    rec.attach(host_stub(), cast(Any, esp.machine))
+    cast(Any, rec.imu).starter.join()
+    _stream(esp, esp.clock.t, 0.2)
+    assert sent[-1] == "imu 200" and esp.wire.rate == 200
+    return rec
+
+
+def test_a_recording_that_takes_over_with_no_tick_between_keeps_the_stream_on_and_the_last_one_out_turns_it_off(monkeypatch, tmp_path):
+    """#1004: the automatic recording's next segment, or the explicit one it gives the tap to, attaches under the same lock as the last one
+    detaches (host/served/realsessionrec.py handover pins the stream over it): nothing is sent between them, the stream stays on, the one
+    that follows says it shares it, and the last one out turns it off."""
+    _setup(monkeypatch, tmp_path)
+    esp, sent = _esp(), []
+    monkeypatch.setattr(realesp, "send", _send(esp, sent))
+    a = _started(esp, sent, "imu-a")
+    b = realrecord.ServedRecording("imu-b", "imu", {"kind": "session", "machine": "real:/dev/x"})
+    with recimu.pinned(esp.machine):  # (the hand-over: the runner's lock is held over these two)
+        a.detach()
+        b.attach(host_stub(), cast(Any, esp.machine))
+    cast(Any, a.imu).settle()
+    time.sleep(REPLY_S)  # (a stop, had one been sent, would have been answered by now)
+    assert sent == [CFG, "imu 200"] and esp.wire.rate == 200, "the stream was turned off between two recordings"
+    assert b.meta["imu_stream"] == {"was": "on", "started": False, "shared": True} and "stopped" not in a.meta["imu_stream"]
+    b.detach()
+    cast(Any, b.imu).settle()
+    assert sent == [CFG, "imu 200", "imu 0"] and esp.wire.rate == 0 and b.meta["imu_stream"]["stopped"] is True
+
+
+def test_a_stop_waiting_for_the_gate_looks_again_and_leaves_the_stream_to_a_recording_that_began(monkeypatch, tmp_path):
+    """The last one out's stop waits for the stream's gate (a tilt watch reading): a recording that attaches meanwhile shares the stream, and
+    the stop, once it has the gate, sends nothing."""
+    _setup(monkeypatch, tmp_path)
+    esp, sent = _esp(), []
+    monkeypatch.setattr(realesp, "send", _send(esp, sent, delay=0.01))
+    a = _started(esp, sent, "imu-a")
+    gate = cast(Any, esp.heard).gate
+    gate.acquire()  # (a tilt watch's read in progress)
+    a.detach()  # (its stop waits for the gate)
+    b = realrecord.ServedRecording("imu-b", "imu", {"kind": "session", "machine": "real:/dev/x"})
+    b.attach(host_stub(), cast(Any, esp.machine))
+    gate.release()
+    cast(Any, a.imu).settle()
+    assert sent == [CFG, "imu 200"] and esp.wire.rate == 200 and b.meta["imu_stream"]["shared"] is True
+    b.detach()
+    cast(Any, b.imu).settle()
+    assert sent[-1] == "imu 0" and esp.wire.rate == 0
+
+
+def test_a_recording_that_begins_while_the_stop_is_sent_turns_the_stream_on_again_after_it(monkeypatch, tmp_path):
+    """The stop is on the wire when the next recording attaches (a script's recording ended at its hold, the automatic one begins a
+    watchdog pass later): the new one's start waits for the stop's answer and then turns the stream on again; it is the new one's to stop."""
+    _setup(monkeypatch, tmp_path)
+    esp, sent = _esp(), []
+    monkeypatch.setattr(realesp, "send", _send(esp, sent))
+    a = _started(esp, sent, "imu-a")
+    a.detach()
+    deadline = time.monotonic() + 5.0
+    while sent[-1] != "imu 0":  # (the stop is being sent: its REPLY takes REPLY_S)
+        assert time.monotonic() < deadline, "no stop was sent"
+        time.sleep(0.005)
+    b = realrecord.ServedRecording("imu-b", "imu", {"kind": "session", "machine": "real:/dev/x"})
+    b.attach(host_stub(), cast(Any, esp.machine))
+    cast(Any, a.imu).settle()
+    cast(Any, b.imu).starter.join(5.0)
+    assert sent == [CFG, "imu 200", "imu 0", CFG, "imu 200"] and esp.wire.rate == 200
+    assert a.meta["imu_stream"]["stopped"] is True and b.meta["imu_stream"]["started"] is True
+    b.detach()
+    cast(Any, b.imu).settle()
+    assert sent[-1] == "imu 0" and esp.wire.rate == 0

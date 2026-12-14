@@ -5,30 +5,52 @@ tap; its files are the one tape and the one hwc.run/1 export, kind `session`).
 A script's or a trial's own `record` is the same tap for one run; the two never run at once (host/served/realmodes.py refuse_second_tap): the
 session's tape holds the run. A session recording ends at `end`, at the length limit `MAX_S` (`ended: "limit"`) or when the machine's session ends under it (the device goes: `ended:
 "closed"`, written with what it has; at a server's shutdown that is best effort: the process may end before the worker has written). Its files are made in
-the certify worker as a script's are (realrecord.save_soon)."""
+the certify worker as a script's are (realrecord.save_soon).
+
+The automatic one (#1004): while the drives of a machine in AUTO_MACHINES are on and nothing else records, the watchdog (`watch`) keeps a
+session recording on (meta `auto`, the frame's kind `auto`), the same tap and the same tape. It rolls into its next segment at MAX_S (no tick
+between: the next one attaches under the same lock), ends when the drives leave `on` (`ended: "off"`), and gives the tap to any explicit
+recording, a session's, a script's or a trial's, as it attaches (`ended: "yielded"`, saved once the lock is let go: `handover`). Measured
+before it was turned on: neither the tap nor the export child costs the REAL tick (#1004: late ticks 1.02 % recording, 0.52 % saving, 1.08 %
+neither, 3.52 M ticks)."""
 
 from __future__ import annotations
 
+import contextlib
+import time
+
+from host.base.rigdata import PLATFORM
 from host.session import leasing
 
-from . import realrecord
+from . import realrecord, recimu
 
 MAX_S = 120.0  # s: the longest session recording. The tap keeps its rows in memory until the files are made; tests/test_session_rec.py derives it from the
 # measured bytes a tick at the host rate (HOST_HZ × MAX_S × bytes < 150 MB), so a forgotten Stop does not grow without end.
+AUTO_MACHINES = ("real",)  # the machines whose powered time records itself: the bench's (the emulator's runs are made again at will)
+AUTO, OFF, YIELDED = "auto", "off", "yielded"  # the automatic recording's name part, and how its segments end besides the limit
+RETRY_S = MAX_S  # s: an automatic recording that could not attach is tried again after this (told each time, not each watchdog pass)
+
+
+def auto(rec) -> bool:
+    """`rec` is the automatic recording (no one asked for it: it gives the tap to any that is asked for)."""
+    return rec is not None and bool(rec.meta.get(AUTO))
 
 
 def state(live, now: float) -> dict | None:
-    """What a frame says of the recording: {name, kind, t} (s since it began), or None. A script's or trial's own recording is told too."""
+    """What a frame says of the recording: {name, kind, t} (s since it began), or None; kind session, auto or script (a script's or trial's own)."""
     rec = live.recs.session_rec or live.recs.recording
     if rec is None:
         return None
-    return {"name": rec.name, "kind": "session" if rec is live.recs.session_rec else "script", "t": round(now - rec.t0, 3)}
+    kind = "script" if rec is not live.recs.session_rec else AUTO if auto(rec) else "session"
+    return {"name": rec.name, "kind": kind, "t": round(now - rec.t0, 3)}
 
 
 def verb(live, page, msg: dict) -> None:
     """The `rec` verb's handler: start (name?, label?) or end (named end, not stop: the page's gate treats a key that ends in `stop` as a Stop, never locked). Refused (ValueError) with the reason."""
     if msg.get("action") == "start":
         start(live, msg.get("name"), msg.get("label"), leasing.owner_meta(live, page))
+    elif auto(live.recs.session_rec):
+        raise ValueError(f"rec end: no session recording is on (the automatic one, {live.recs.session_rec.name}, records while the drives are on)")
     elif not finish(live, "ended"):  # (the verb table has these two rows)
         raise ValueError("rec end: no session recording is on")
 
@@ -40,13 +62,15 @@ def start(live, name: str | None, label: str | None, owner: dict | None = None) 
     name = name or realrecord.stamp_name(str(live.spec), "session")
     label = label or f"{live.spec} machine: session"
     rec = realrecord.ServedRecording(name, label, {"kind": "session", "machine": str(live.spec), **(owner or {})})
-    with live.swap, s.runner.lock:  # (the swap, as demote takes it: a demote between the read above and here is seen, not attached to)
+    # (the swap, as demote takes it: a demote between the read above and here is seen, not attached to)
+    with handover(live, s) as given, live.swap, s.runner.lock:
         if live.absent or live.session is not s:
             raise ValueError("rec start: the device went away: nothing to record")
-        if live.recs.session_rec is not None:
+        if live.recs.session_rec is not None and not auto(live.recs.session_rec):
             raise ValueError(f"rec start: the session recording {live.recs.session_rec.name} is on")
         if live.recs.recording is not None:
             raise ValueError(f"rec start: the recording {live.recs.recording.name} of the run under way holds the tap: it ends with the run")
+        yield_auto(live, rec, given)
         rec.attach(s.host, s.machine, s.runner, log=s.log, camera=realrecord.camera_of(live))
         live.recs.session_rec = rec
     s.log.add("rec_start", name=name)  # (the tap sees it: the tape's first event)
@@ -56,25 +80,101 @@ def finish(live, ended: str) -> bool:
     """End the session recording (False: none was on): detached under the tick's lock, its files made in the certify worker; the pages are told
     when they are written (`recorded`, host/served/realrecord.py save_soon), which also refuses a recording with no sample period (fewer than two
     ticks: a machine whose loop did not run) as it does a script's or a trial's."""
-    s = live.session
-    failed: list[str] = []
-    with s.runner.lock:
-        rec, live.recs.session_rec = live.recs.session_rec, None  # (cleared first: a step that raises never leaves the recording on)
-        if rec is None:
-            return False
-        for step in (lambda: s.log.add("rec_end", name=rec.name, ended=ended), rec.detach):
-            try:  # (each step runs even when an earlier one raised: the recording is saved with what it holds)
-                step()
-            except Exception as e:  # noqa: BLE001 (said to the page below, not raised: the swap that calls finish goes on)
-                failed.append(f"{type(e).__name__}: {e}")
-    if failed:
-        live._out({"type": "error", "message": f"record {rec.name}: ended with errors ({'; '.join(failed)}); its files hold what was recorded"})
-    realrecord.save_soon(live, rec, ended)
+    with live.session.runner.lock:
+        taken = _take(live, ended)
+    if taken is None:
+        return False
+    _save(live, *taken)
     return True
 
 
-def limit(live) -> None:
-    """The watchdog's: a recording past MAX_S ends (`ended: "limit"`)."""
+def _take(live, ended: str) -> tuple | None:
+    """Under the tick's lock: the session recording off the tap (None: none was on). Returns what `_save` needs, after the lock."""
+    s = live.session
+    rec, live.recs.session_rec = live.recs.session_rec, None  # (cleared first: a step that raises never leaves the recording on)
+    if rec is None:
+        return None
+    failed: list[str] = []
+    for step in (lambda: s.log.add("rec_end", name=rec.name, ended=ended), rec.detach):
+        try:  # (each step runs even when an earlier one raised: the recording is saved with what it holds)
+            step()
+        except Exception as e:  # noqa: BLE001 (said to the page below, not raised: the swap that calls finish goes on)
+            failed.append(f"{type(e).__name__}: {e}")
+    return rec, ended, failed
+
+
+def _save(live, rec, ended: str, failed: list[str]) -> None:
+    if failed:
+        live._out({"type": "error", "message": f"record {rec.name}: ended with errors ({'; '.join(failed)}); its files hold what was recorded"})
+    realrecord.save_soon(live, rec, ended)
+
+
+@contextlib.contextmanager
+def handover(live, s):
+    """Around the tick's lock (of the session `s`) of an install that attaches an explicit recording: `yield_auto` inside the lock takes the
+    automatic one off the tap; it is saved here, once the lock is let go (also when the install then failed: the rows it holds are kept)."""
+    given: list[tuple] = []
+    try:
+        with recimu.pinned(s.machine):  # (the ESP's IMU stream: the one that leaves keeps it on for the next, host/served/recimu.py)
+            yield given
+    finally:
+        for taken in given:
+            _save(live, *taken)
+
+
+def yield_auto(live, rec, given: list) -> None:
+    """Under the tick's lock, just before the explicit recording `rec` attaches: the automatic one comes off the tap (one tap; `given`, from
+    `handover`, saves it). Nothing when `rec` is None or no automatic recording is on."""
+    if rec is not None and auto(live.recs.session_rec) and (taken := _take(live, YIELDED)) is not None:
+        given.append(taken)
+
+
+def watch(live) -> None:
+    """The watchdog's: the automatic recording starts while the drives are on and nothing records, rolls on at MAX_S and ends when the drives
+    leave `on`; any other session recording past MAX_S ends (`ended: "limit"`)."""
     rec = live.recs.session_rec
-    if rec is not None and live.session.host.t - rec.t0 > MAX_S:
-        finish(live, "limit")
+    powered = _powered(live)
+    if rec is not None and not auto(rec):
+        if live.session.host.t - rec.t0 > MAX_S:
+            finish(live, "limit")
+    elif rec is not None and not powered:
+        finish(live, OFF)
+    elif powered and live.recs.recording is None and (rec is None or live.session.host.t - rec.t0 > MAX_S):
+        if rec is None and time.monotonic() < live.recs.auto_retry_t:
+            return
+        try:
+            _auto(live, rec)
+        except Exception as e:  # noqa: BLE001 a recording that fails never holds the machine (the watchdog's own failure would): told once per RETRY_S
+            live.recs.auto_retry_t = time.monotonic() + RETRY_S
+            live._out({"type": "error", "message": f"automatic recording: {type(e).__name__}: {e}; tried again in {RETRY_S:g} s"})
+
+
+def _powered(live) -> bool:
+    """The drives of a machine that records itself are on (#1004)."""
+    return not live.absent and live.rig_kind == PLATFORM and str(live.spec).split(":")[0] in AUTO_MACHINES and live.session.machine.status().state == "on"
+
+
+def _auto(live, last) -> None:
+    """The next automatic segment: started, or rolled on from `last` (ended at the limit under the same lock, so no tick falls between them)."""
+    s = live.session
+    name = _free_name(live)
+    rec = realrecord.ServedRecording(name, f"{live.spec} machine: powered", {"kind": "session", "machine": str(live.spec), AUTO: True})
+    with handover(live, s) as given, live.swap, s.runner.lock:
+        if live.absent or live.session is not s or live.recs.session_rec is not last or live.recs.recording is not None:
+            return  # (a recording began, or the device went, since the look above: the next pass looks again)
+        if last is not None and (taken := _take(live, "limit")) is not None:
+            given.append(taken)
+        rec.attach(s.host, s.machine, s.runner, log=s.log, camera=realrecord.camera_of(live))
+        live.recs.session_rec = rec
+    s.log.add("rec_start", name=name, auto=True)
+
+
+def _free_name(live) -> str:
+    """A stamped name no recording has (the stamp is to the second: a segment that follows a short explicit one can fall in the same second)."""
+    base = realrecord.stamp_name(str(live.spec), AUTO)
+    taken = live.recs.saving | {r.name for r in (live.recs.session_rec, live.recs.recording) if r is not None}
+    name, k = base, 1
+    while name in taken or realrecord.doc_path(name).exists():
+        k += 1
+        name = f"{base}-{k}"
+    return name
