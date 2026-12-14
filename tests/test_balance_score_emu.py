@@ -51,6 +51,6 @@ def test_mode_balance_secs_returns_the_balls_score_and_its_recording_gives_it_ag
 
 def test_the_balance_commands_help_names_the_scores_fields(capsys):
     with pytest.raises(SystemExit):
-        cli.parser().parse_args(["mode", "--help"])
+        cli.parser(full=True).parse_args(["mode", "--help", "--full"])
     out = " ".join(capsys.readouterr().out.split())  # (argparse wraps the epilog)
     assert " ".join(tracking.BALL_HELP.split()) in out

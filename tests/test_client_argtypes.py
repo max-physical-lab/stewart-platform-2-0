@@ -149,3 +149,21 @@ def test_a_summarys_lines_stay_lines_in_its_own_help_and_the_listing_takes_the_f
     with pytest.raises(SystemExit):
         cli.parser().parse_args(["--help"])
     assert "a ball trial" not in capsys.readouterr().out
+
+
+def _help(capsys, *argv) -> str:
+    with pytest.raises(SystemExit):
+        cli.parser("--full" in argv).parse_args([*argv])
+    return " ".join(capsys.readouterr().out.split())  # (argparse wraps)
+
+
+def test_a_listing_says_usage_and_the_scores_fields_come_with_full(capsys):
+    """An agent reads `--help` to write the next command: the prose and the reply's glossary are behind --full."""
+    top, long = _help(capsys, "--help"), _help(capsys, "--help", "--full")
+    assert "--target x,y,z,roll,pitch,yaw|home" in top and "a certified move" not in top and "a certified move" in long
+    assert "[--routine NAME]" in top and "the sliders' target" not in top and len(top) < len(long) / 2
+    move = _help(capsys, "move", "--help")
+    assert "a certified move" in move and "follow_deg" not in move and "`--help --full`" in move
+    assert "follow_deg" in _help(capsys, "move", "--help", "--full")
+    assert "result.score" not in _help(capsys, "script", "pause", "--help", "--full")  # (it returns no score)
+    assert "level [roll, pitch]" in _help(capsys, "status", "--help")

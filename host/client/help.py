@@ -27,7 +27,7 @@ STATUS_HELP = "the machine as an agent needs it: t (the machine's own clock, s; 
 ZSH_NOTE = (
     'zsh does not split a variable into words: keep this client in a function, `h() { uv run python -m host.client --hub HUB "$@"; }`, not in `H="..."; $H`'
 )
-NOTES = f"A reply says what the next step needs: `--full` on any command prints all of it. {ZSH_NOTE}"
+NOTES = f"A reply says what the next step needs: `--full` on any command prints all of it (with `--help`: the long explanations). {ZSH_NOTE}"
 
 
 def grouped_usage(rows: list[dict]) -> dict:
@@ -74,25 +74,47 @@ def help_with_generators(sp: argparse.ArgumentParser) -> None:
     sp.format_help = lambda: f"{usage()}\n{generators_help()}\n"
 
 
-SCORED = {  # the verbs whose result carries a score, and its fields (host/base/tracking.py): a motion's, or a Balance trial's ball
-    **dict.fromkeys(("move", "stream", "script"), tracking.HELP),
-    "mode": tracking.BALL_HELP
+SCORED = {  # the verbs whose own result carries a score (type, action), and its fields (host/base/tracking.py): a motion's, or a Balance trial's ball
+    **dict.fromkeys((("move", None), ("stream", None), ("script", None)), tracking.HELP),
+    ("mode", None): tracking.BALL_HELP
     + " `recorded.tracking` beside it is the plate's own score (the same name, track_mm, of the plate's distance from its setpoint), not the ball's.",
 }
+SCORE_POINTER = "What the fields of result.score mean: `--help --full`."
 
 
-def about(row) -> dict:
-    """A command's help: the verb row's summary (in the listing and at the top of its own --help), and the score's fields for the verbs that return one."""
+def listed(row, full: bool) -> dict:
+    """A command's line in a listing (`--help`, `<head> --help`): its usage after its words; with --full, its summary's first line."""
+    if full:
+        text = row.summary.split("\n")[0] if isinstance(row, verbs.Verb) else ""
+    else:
+        text = " ".join((row.cli or "").split()[len(command_words(row.cli or "")) :])
+    return {"help": text.replace("%", "%%")} if text else {}  # (argparse %-formats a `help` string, not a `description`)
+
+
+def about(row, full: bool) -> dict:
+    """A command's help: its line in the listing, the verb row's summary at the top of its own --help, and, for the verbs that return one, the score's
+    fields (--full; else the line that says where they are)."""
     if not isinstance(row, verbs.Verb):
-        return {}
+        return listed(row, full)
     lines = row.summary.split("\n")  # (a summary with lines keeps them in its own --help; the listing takes the first)
-    epilog = SCORED.get(row.type)
-    about: dict[str, Any] = {"help": lines[0].replace("%", "%%"), "description": row.summary}  # (argparse %-formats a `help` string, not a `description`)
+    score = SCORED.get((row.type, row.action))
+    epilog = score if full or not score else SCORE_POINTER
+    about: dict[str, Any] = {**listed(row, full), "description": row.summary}
     if len(lines) > 1:
         about["description"] = "\n".join(textwrap.fill(x, 79, subsequent_indent="  " if x.startswith(("-", " ")) else "") for x in lines)
         about["formatter_class"] = argparse.RawDescriptionHelpFormatter
         epilog = epilog and textwrap.fill(epilog, 79)
     return {**about, **({"epilog": epilog} if epilog else {})}
+
+
+def command_words(cli: str) -> list[str]:
+    """A row's command words: its leading lowercase tokens (placeholders are upper case, flags start with -, [ is optional)."""
+    out = []
+    for tok in cli.split():
+        if tok[0] in "[-" or not tok.islower() or any(c in tok for c in ",=|"):
+            break
+        out.append(tok)
+    return out
 
 
 def unsplit(argv: list[str], heads: set[str]) -> list[str]:

@@ -41,7 +41,7 @@ def example(row) -> tuple[list[str], dict]:
     toks = [t.strip("[]") for t in row.cli.split() if t.strip("[]") not in ("…", "")]
     by, pos = {a.name: a for a in row.args}, [a for a in row.args if a.pos]
     own = {o.name.replace("-", "_"): o.kind for o in getattr(row, "client_opts", ())}
-    argv, want, i = list(cli.words(row.cli)), {}, len(cli.words(row.cli))
+    argv, want, i = list(cli.command_words(row.cli)), {}, len(cli.command_words(row.cli))
 
     def sample(a):
         if a.type == "enum":

@@ -34,18 +34,8 @@ from .api import Client, Refused
 from .asks import WAIT_STATES, ask, hello_said, new_emulator, readiness_holder, readiness_power, route_brief, wait_answer
 from .digest import digest, way_out
 from .envelope import Fail
-from .help import BUILTIN_USAGE, NOTES, STATUS_HELP, about, grouped_usage, help_with_generators, unsplit, usage_hint
+from .help import BUILTIN_USAGE, NOTES, STATUS_HELP, about, command_words, grouped_usage, help_with_generators, unsplit, usage_hint
 from .trials import DISTURB_MIN, claim_for, run_script, run_trial, timed_trial
-
-
-def words(cli: str) -> list[str]:
-    """A row's command words: its leading lowercase tokens (placeholders are upper case, flags start with -, [ is optional)."""
-    out = []
-    for tok in cli.split():
-        if tok[0] in "[-" or not tok.islower() or any(c in tok for c in ",=|"):
-            break
-        out.append(tok)
-    return out
 
 
 ARG_HELP = {  # what a value is (its unit), by the verb row's type
@@ -89,8 +79,8 @@ def _add(sp: argparse.ArgumentParser, a: verbs.Arg) -> None:
 
 def commands() -> list[tuple[list[str], verbs.Verb | Route]]:
     """Every generated command: (its words, its row). A row without `cli`, or a person's alone (gui_only "*"), has none."""
-    out: list[tuple[list[str], verbs.Verb | Route]] = [(words(v.cli), v) for v in verbs.rows() if v.cli and "*" not in v.gui_only]
-    return out + [(words(r.cli), r) for r in ROUTES if r.cli]
+    out: list[tuple[list[str], verbs.Verb | Route]] = [(command_words(v.cli), v) for v in verbs.rows() if v.cli and "*" not in v.gui_only]
+    return out + [(command_words(r.cli), r) for r in ROUTES if r.cli]
 
 
 class AgentParser(argparse.ArgumentParser):
@@ -102,7 +92,8 @@ class AgentParser(argparse.ArgumentParser):
         raise SystemExit(envelope.USAGE)  # (emit exits on a failure; this is for the type checker)
 
 
-def parser() -> argparse.ArgumentParser:
+def parser(full: bool = False) -> argparse.ArgumentParser:
+    """`full`: the command line says --full, so --help prints the long explanations too (host/client/help.py)."""
     ap = AgentParser(prog="host.client", description=(__doc__ or "").splitlines()[0], epilog=NOTES)
     ap.add_argument("--hub", default="dev", help="dev (default) | sim | real | emu:<port> | URL")
     ap.add_argument("--timeout", type=float, default=30.0, help="s to connect, and for a command to take effect")
@@ -117,7 +108,7 @@ def parser() -> argparse.ArgumentParser:
     wait.add_argument("state", choices=WAIT_STATES, help="on/off/stopped/fault: the drives' power state; idle: no motion (a script has ended); ball_at_rest")
     wait.add_argument("--timeout", type=float, default=argparse.SUPPRESS, help="s to wait (default 30)")
     _full(wait)
-    _full(sub.add_parser("status", help=STATUS_HELP))
+    _full(sub.add_parser("status", description=STATUS_HELP))
     sub.add_parser("verbs", help="what this hub takes: each command's usage line (`<command> --help`: its summary; --full: the wire rows)").add_argument(
         "--full", action="store_true", help="the hub's whole rows (type, action, lease, args, ...) as the pages read them"
     )
@@ -127,9 +118,9 @@ def parser() -> argparse.ArgumentParser:
         if rest:
             if head not in groups:
                 groups[head] = sub.add_parser(head).add_subparsers(dest="sub", required=True)
-            sp = groups[head].add_parser(rest[0], **about(row))
+            sp = groups[head].add_parser(rest[0], **about(row, full))
         else:
-            sp = sub.add_parser(head, **about(row))
+            sp = sub.add_parser(head, **about(row, full))
         sp.set_defaults(row=row)
         for a in row.args:
             _add(sp, a)
@@ -398,7 +389,7 @@ def _disturb_period(ns: argparse.Namespace, msg: dict) -> tuple[float, bool] | N
 def _label(ns: argparse.Namespace, row) -> str:
     """The verb's name in the document: its command words (`power enable`, `mode`), or the built-in's."""
     if isinstance(row, (verbs.Verb, Route)) and row.cli:
-        return " ".join(words(row.cli))
+        return " ".join(command_words(row.cli))
     return ns.cmd
 
 
@@ -469,7 +460,7 @@ def main(argv=None) -> None:
     heads = {ws[0] for ws, _ in commands()} | {u.split()[0] for u in BUILTIN_USAGE}
     argv = joined(unsplit(sys.argv[1:] if argv is None else list(argv), heads))
     envelope.begin()
-    ap = parser()
+    ap = parser("--full" in argv)
     ns = ap.parse_args(argv)
     row = vars(ns).get("row")  # watch and wait are subcommands without a verb row
     envelope.keep_full(bool(vars(ns).get("full")))
