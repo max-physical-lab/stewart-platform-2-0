@@ -384,6 +384,17 @@ _ROWS: tuple[Verb, ...] = (
         summary="the lamp to level 0-1 (its PWM duty; 0 off), and the level the G474 answers; it moves nothing: any state, the lease like esp send",
     ),
     Verb("light", "get", rigs=BOTH, lease="free", widget="light.get", cli="light get", summary="the lamp's level as the G474 reports it"),
+    # ---- a fault on the hub's TARGET stream, for the bench (host/link/targetgap.py TargetFault): what the G474 does on a bad link, the hub still running ----
+    Verb(
+        "link",
+        "inject",
+        drives=True,
+        power="on",
+        needs_device=True,
+        args=args("mode:enum(host.link.targetgap:FAULTS)@ secs:num[0.05,1] after?:num[0,10]"),
+        cli="link inject drop|delay|repeat --secs S [--after S]",
+        summary="for secs, from `after` s on, the hub's TARGET frames are dropped, delayed (then written together) or each followed by an old one again; Stop and Release are not touched",
+    ),
     *CAL_ROWS,
 )
 
@@ -397,6 +408,7 @@ BENCH_ONLY = frozenset(
         "power.reboot",
         "power.recover",
         "power.inject",
+        "link.inject",
         "fw.log",
         "fw.settle",
         "esp.send",

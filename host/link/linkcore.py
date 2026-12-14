@@ -23,7 +23,7 @@ from .lagwatch import LagWatch, flush
 from .linkwatch import LinkWatch
 from .rtt import Rtt
 from .slowwrite import SlowWrites
-from .targetgap import TargetGap
+from .targetgap import TargetFault, TargetGap
 from .turnjump import TurnJumps
 
 NOT_OPENED = "not opened"  # LinkCore.lost before any connect: the link is down, and nothing has said why yet
@@ -125,7 +125,7 @@ class LinkCore:
             "lag_flushes": 0,  # times the input was thrown away because the reader was not catching up (host/link/lagwatch.py)
             "enables_acked": 0,  # the Enables the G474 has processed (STATUS.ack passed their seq): a client tells its Enable was answered by this rising (#984)
         }  # write stalls past WRITE_STALL_S: counted, never a fault
-        self.gap = TargetGap()  # the largest gap between two TARGETs while on (/api/deploy `loop`); under _stats_lock
+        self.gap, self.inject = TargetGap(), TargetFault()  # the TARGETs while on: their worst gap (/api/deploy `loop`, under _stats_lock), `link inject`
         self.slow = SlowWrites(self.log, self.clock, SLOW_WRITE, SLOW_WRITE_LINE)  # (#495: counted per second, not a line each)
         self.watch = LinkWatch(self.log, self.health, self.stats_snapshot)  # what explains a fault afterwards (host/link/linkwatch.py)
         self.rtt = Rtt()  # X47b: the USB round trip from STATUS.ack of POWER/CONFIG/ORIGIN, probes included (host/link/rtt.py)

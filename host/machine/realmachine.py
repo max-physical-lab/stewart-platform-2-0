@@ -207,8 +207,7 @@ class RealMachine:
             link._count("dropped")  # (a stale status: the host's follow-the-encoders angles are extrapolated from reads that stopped)
             return
         try:
-            link.write(wire.Target(now if t is None else t, q))
-            link._target_sent(now)
+            link.inject.write(wire.Target(now if t is None else t, q), now, msg.status.state == "on", link.write, link._target_sent)
         except LinkBusy:  # not sent: the next tick sends the next target; a holder that overran its budget declares its own loss
             link._count("dropped")
         except LinkClosed as e:

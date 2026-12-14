@@ -147,6 +147,16 @@ def power_verb(live, page, msg: dict) -> None:
         live._out({"type": "power", "action": "motor", "to": page, "id": msg.get("id"), "ok": True, "data": got})
 
 
+def link_inject(live, page, msg: dict) -> None:
+    """link.inject: a fault on the TARGET stream alone for `secs`, starting `after` s from now (host/link/targetgap.py TargetFault, #1118)."""
+    link = live.session.machine.link
+    if link.msg is None or link.msg.status.state != "on":
+        raise ValueError("link inject: the drives are not on: there is no TARGET stream the G474 takes")
+    link.inject.arm(str(msg.get("mode")), link.clock.now(), float(msg.get("after", 0.0)), float(msg["secs"]))
+    link.log.add("link_inject", mode=msg.get("mode"), after=msg.get("after", 0.0), secs=msg["secs"])
+    live._out({"type": "link", "action": "inject", "to": page, "id": msg.get("id"), "ok": True, "data": {"mode": msg.get("mode")}})
+
+
 def fan(live, page, msg: dict) -> None:
     """fan.set / fan.get: the cooling fan on the G474 (host/machine/fan.py); answered to the asking page with the board's state; a refusal is a ValueError."""
     m = live.session.machine
@@ -270,6 +280,7 @@ REAL_HANDLERS = {
     "esp": esp,
     "sense": realsense.sense,
     "fan": fan,
+    "link": link_inject,
     "light": light,
     "sim.timescale": emutime.timescale,  # (the emulated machine's: its row is on sim and emu; sim.pause is acted on at admission)
     "sim.preview": emuworld.preview,

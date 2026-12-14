@@ -79,11 +79,11 @@ DELIBERATE = {
         set(),
     ),  # the cal reads: free; ladder.status; ranges: every kind's (11-30, host/served/realwall.py); vision (11-30)
     ("drives", "real"): (
-        {"calrun", "target", "park"},
+        {"calrun", "target", "park", "link"},
         {"record"},
-    ),  # stream is every kind's; {type: record} is gone (script's record); calrun: writes drive; target: moves Balance's rest point (12-07); park (12-12)
+    ),  # stream is every kind's; {type: record} is gone (script's record); calrun: writes drive; target: moves Balance's rest point (12-07); park (12-12); link: the TARGET fault (#1118)
     ("with_action", "real"): (
-        {"claim", "readiness", "script", "calrun", "fw", "esp", "fan", "light", "cal", "ladder", "rec", "runs", "routines", "hold"},
+        {"claim", "readiness", "script", "calrun", "fw", "esp", "fan", "light", "cal", "ladder", "rec", "runs", "routines", "hold", "link"},
         {"sim"},
     ),  # legs.* is gone: script.pause/resume, calrun: the crank-level rows; fw: the console; esp: the ESP32-C3; ladder
 }
@@ -134,6 +134,7 @@ def test_derived_policy_equals_previous_except_listed():
         "rec",
         "runs",
         "routines",
+        "link",
         "esp",
         "fan",
         "light",

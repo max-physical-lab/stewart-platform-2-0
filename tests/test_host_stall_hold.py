@@ -34,6 +34,7 @@ def test_a_400_ms_stall_in_the_middle_of_a_move_is_a_hold_and_the_move_lands_by_
             m = live.session.machine
             quiet.set()
             await asyncio.sleep(STALL_LINK_S / SCALE)  # wall s: the emulated link runs at SCALE of wall time
+            await until(lambda: realframe.frame(live)["host"]["power"]["quiet"], 60)  # (a loaded machine runs the link clock behind)
             held = m.status()
             assert held.state == "on" and not held.fault, held  # no fault: the drives hold
             assert realframe.frame(live)["host"]["power"]["quiet"] is True  # an agent sees the quiet host live, with no console

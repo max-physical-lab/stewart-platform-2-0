@@ -583,6 +583,30 @@
   "args": {}
  },
  {
+  "verb": "link.inject",
+  "widget": null,
+  "args": {
+   "mode": {
+    "type": "enum",
+    "choices": [
+     "drop",
+     "delay",
+     "repeat"
+    ]
+   },
+   "secs": {
+    "type": "num",
+    "lo": 0.05,
+    "hi": 1.0
+   },
+   "after": {
+    "type": "num",
+    "lo": 0.0,
+    "hi": 10.0
+   }
+  }
+ },
+ {
   "verb": "cal.status",
   "widget": "cal-header",
   "args": {}
