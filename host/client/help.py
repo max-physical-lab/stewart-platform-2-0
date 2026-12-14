@@ -74,7 +74,8 @@ def help_with_generators(sp: argparse.ArgumentParser) -> None:
     sp.format_help = lambda: f"{usage()}\n{generators_help()}\n"
 
 
-SCORED = {  # the verbs whose own result carries a score (type, action), and its fields (host/base/tracking.py): a motion's, or a Balance trial's ball
+# the verbs whose own result carries a score, by (type, action), and its fields (host/base/tracking.py): a motion's, or a Balance trial's ball
+SCORED: dict[tuple[str, str | None], str] = {
     **dict.fromkeys((("move", None), ("stream", None), ("script", None)), tracking.HELP),
     ("mode", None): tracking.BALL_HELP
     + " `recorded.tracking` beside it is the plate's own score (the same name, track_mm, of the plate's distance from its setpoint), not the ball's.",
