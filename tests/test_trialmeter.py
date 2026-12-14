@@ -69,7 +69,7 @@ def s2_run(off, tilt: float = 0.0) -> list[str]:
     return [c.name for c in verdict("S2", m.summary("done", 0.0))[1] if not c.ok]
 
 
-HELD = "ball held at its target, 2nd half only (score.held_s: whole trial)"  # (the name says which hold it is: #667)
+HELD = "ball held, 2nd half only: the pass mark (report score.held_s, the whole trial)"  # (the name says which hold it is: #667)
 
 
 def test_s2_is_judged_by_the_ball_not_the_plate():

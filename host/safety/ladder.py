@@ -128,7 +128,7 @@ def s2_checks(s: Summary) -> list[Check]:
         _c("seen after first sight", s["seen_frac"], ">= 0.80", s["seen_frac"] >= 0.8),
         _c("LOST resets after sight", s["lost_resets"], "0", s["lost_resets"] == 0),
         _c(
-            "ball held at its target, 2nd half only (score.held_s: whole trial)",
+            "ball held, 2nd half only: the pass mark (report score.held_s, the whole trial)",
             s["held_s"],
             f">= {S2_HOLD_S:g} s within {S2_BALL_MM:g} mm, in the second half",
             s["held_s"] >= S2_HOLD_S,
