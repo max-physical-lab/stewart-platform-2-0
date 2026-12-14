@@ -25,7 +25,7 @@ from host.sense.geometry import pnp_pose
 from host.sense.geometry import moved
 from host.sense.marker import pixels, pose_from_pixels
 from hw.camera import Camera
-from vision.target import Target, nominal, placed
+from vision.target import Printed, nominal, placed
 
 from . import NotPlaceable
 from . import lens as LN
@@ -51,7 +51,7 @@ class VisionBoard:
     name = "board"
     robust = True  # one of many noisy observations: the core's loss is robust (host/cal/geomsolve.py); PlateGap is the quadratic one
 
-    def __init__(self, rig: dict, target: Target, lens: Lens, through_cover: bool = True):
+    def __init__(self, rig: dict, target: Printed, lens: Lens, through_cover: bool = True):
         self.target, self.lens0, self.through_cover = target, lens, through_cover
         self.cam0 = Camera(rig)
         self.cam1 = slabs_seen(self.cam0, target, through_cover)

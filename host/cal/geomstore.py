@@ -81,21 +81,32 @@ def board(doc: dict, rig: dict, target=None):
     return vb, p
 
 
-def stickers(doc: dict, rig: dict):
-    """(VisionBoard, its values) of the plate's stickers (vision/stickers.py STICKERS), the board's second target: the board's lens and camera
-    (`board`), the stickers' map as host/cal/stickerfit.py fitted it (`stickers.map`; absent: zero, the layout as printed), no placement (the
-    stickers' corners are already in the plate frame). ValueError: the stored map is for another layout than STICKERS (refit)."""
+def sticker_board(doc: dict, rig: dict):
+    """(VisionBoard, its values) of the plate's stickers (vision/stickers.py STICKERS: ids and size, no layout) before a fit: the board's second
+    target, with the board's lens and camera (`board`), no placement, and the map (each corner's place on the plate) unknown at zero. What
+    host/cal/stickerfit.py fits the map of; nothing else may estimate with it."""
     from host.sense.board import VisionBoard  # lazy: defers cv2/numba
     from vision.stickers import STICKERS  # lazy: defers cv2
 
     vb0, p0 = board(doc, rig)
     vb = VisionBoard(rig, STICKERS, vb0.lens0, vb0.through_cover)
-    p = {**vb.zeros(), "lens": p0["lens"], "camera": p0["camera"]}
+    return vb, {**vb.zeros(), "lens": p0["lens"], "camera": p0["camera"]}
+
+
+def stickers(doc: dict, rig: dict):
+    """(VisionBoard, its values) of the plate's stickers as fitted: `sticker_board` with the stored map (`stickers.map`, host/cal/stickerfit.py).
+    ValueError: no fit stored (the stickers place nothing until the board has measured them), or one for another print than STICKERS (refit)."""
+    from vision.stickers import STICKERS  # lazy: defers cv2
+
     s = doc.get("stickers")
-    if isinstance(s, dict):
-        if s.get("target") != json.loads(json.dumps(target_json(STICKERS))):  # (as the store holds it: a JSON round trip)
-            raise ValueError("stickers.map: fitted for another sticker layout than vision/stickers.py STICKERS (refit: python -m host.cal.stickerfit)")
-        p["map"] = np.array(s["map"], float)
+    if not isinstance(s, dict):
+        raise ValueError("stickers not yet fitted: run the board fit with the board on (python -m host.cal.stickerfit <recording>)")
+    if s.get("target") != json.loads(json.dumps(target_json(STICKERS))):  # (as the store holds it: a JSON round trip)
+        raise ValueError("stickers.map: fitted for other stickers than vision/stickers.py STICKERS (refit: python -m host.cal.stickerfit)")
+    vb, p = sticker_board(doc, rig)
+    p["map"] = np.array(s["map"], float)
+    if len(p["map"]) != 3 * vb.n:
+        raise ValueError(f"stickers.map: {len(p['map'])} entries for {vb.n} corners (refit)")
     return vb, p
 
 

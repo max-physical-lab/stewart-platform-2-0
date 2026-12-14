@@ -1,5 +1,5 @@
-"""vision/target.py `Markers` and vision/stickers.py's six plate stickers: the target's rules, the sticker ids against the board's, the artwork against
-the rendered texture, the stickers' placement against the plate, and the stickers found on rendered views through the rig's camera (vision/boardsynth.py)."""
+"""vision/target.py `Markers` and vision/stickers.py's plate stickers: the target's rules (ids and size, no layout), the sticker ids against the
+board's, the artwork against the rendered texture, and the stickers found on rendered views through the rig's camera (vision/boardsynth.py)."""
 
 from pathlib import Path
 
@@ -15,6 +15,8 @@ from vision import stickers as S
 from vision.boardsynth import render
 from vision.target import MARKER_DICT, Markers, Target, detect, detector, marker_dictionary, nominal
 
+AT = tuple((126.0 * np.cos(np.radians(a)), 126.0 * np.sin(np.radians(a))) for a in (0.0, 24.0, 156.0, 180.0, 240.0, 300.0))
+"""A test world's sticker centres (mm, plate frame): the rim, as the bench stuck them first. The code knows no place; a render needs one."""
 BOARD_IDS = range(162)  # the plate's ChArUco markers (vision/plate.py plate_target: 289 corners, 18 × 18 squares)
 
 
@@ -28,26 +30,26 @@ def _apart(a: int, b: int) -> int:
     return min(int((_bits(a) != np.rot90(_bits(b), k)).sum()) for k in range(4))
 
 
-def sticker_frame(cam: Camera, markers: Markers, pose, seed=0, blur=0.7, noise=2.0):
-    """What the camera sees of the stickers on a plate at `pose` (x, y, z mm, roll, pitch, yaw deg): (the gray frame, the truth pixels of every corner,
-    OpenCV's convention). The texture's origin is the plate-frame corner (−140, −140): the board frame of `render`."""
+def sticker_frame(cam: Camera, markers: Markers, pose, seed=0, blur=0.7, noise=2.0, at=AT):
+    """What the camera sees of the stickers stuck square at `at` on a plate at `pose` (x, y, z mm, roll, pitch, yaw deg): (the gray frame, the truth
+    pixels of every corner, OpenCV's convention). The texture's origin is the plate-frame corner (−140, −140): the board frame of `render`."""
     R = pose_rotation(*pose[3:])
     z = float(nominal(markers, cam.plate_top, cam.plate_t)[0, 2])
     t = cam.center + pose[:3] + R @ np.array([-140.0, -140.0, z]) - cam.eye
     K = np.array([[cam.f, 0, cam.cx - 0.5], [0, cam.f, cam.cy - 0.5], [0, 0, 1.0]])  # OpenCV's pixel i is centred on i: the model's centre is w/2
-    img = render(markers, K, np.zeros(5), R, t, size=(cam.w, cam.h), blur=blur, noise=noise, tex=S.sticker_texture(markers, 20.0), texel=20.0, seed=seed)
-    q = np.column_stack([markers.corners(), np.full(4 * len(markers.ids), z)])
+    img = render(markers, K, np.zeros(5), R, t, size=(cam.w, cam.h), blur=blur, noise=noise, tex=S.sticker_texture(markers, at, 20.0), texel=20.0, seed=seed)
+    q = np.column_stack([S.squares(markers, at), np.full(4 * len(markers.ids), z)])
     v = cam.center + pose[:3] + q @ R.T - cam.eye
     return img, np.column_stack([cam.cx + cam.f * v[:, 0] / v[:, 2], cam.cy + cam.f * v[:, 1] / v[:, 2]]) - 0.5
 
 
-def test_a_marker_set_is_checked_and_lays_its_corners_in_print_order():
-    m = Markers((7, 9), ((10.0, 20.0), (-30.0, 5.0)), 12.0)
-    c = m.design_corners()
-    assert c.shape == (8, 2) and (c[0] == [4.0, 14.0]).all() and (c[2] == [16.0, 26.0]).all()  # corner 0 the top-left (x right, y down), 2 the bottom-right
-    assert (m.corners() == c).all() and m.usable().all() and len(nominal(m, 43.0, 6.0)) == 8
+def test_a_marker_set_is_what_is_printed_and_knows_no_place():
+    m = Markers((7, 9), 12.0)
+    assert (m.corners() == 0).all() and m.corners().shape == (8, 2) and m.usable().all()  # no layout: every corner's place is the fitted map
     assert (nominal(m, 43.0, 6.0)[:, 2] == 37.0).all()  # stuck under the 6 mm plate: its underside
-    for bad in (lambda: Markers((7, 7), ((0, 0), (1, 1)), 12.0), lambda: Markers((7,), ((0, 0), (1, 1)), 12.0), lambda: Markers((7,), ((0, 0),), 0.0)):
+    c = S.squares(m, ((10.0, 20.0), (-30.0, 5.0)))  # (a render's world)
+    assert (c[0] == [4.0, 14.0]).all() and (c[2] == [16.0, 26.0]).all()  # corner 0 the top-left (x right, y down), 2 the bottom-right
+    for bad in (lambda: Markers((7, 7), 12.0), lambda: Markers((), 12.0), lambda: Markers((7,), 0.0)):
         with pytest.raises(ValueError, match="markers"):
             bad()
 
@@ -66,29 +68,27 @@ def test_the_sticker_ids_are_far_from_every_board_id_and_from_each_other():
     )
 
 
-def test_the_stickers_stand_on_the_plate_clear_of_the_brackets_and_the_artwork_is_the_texture():
+def test_the_artwork_is_the_texture_and_reads_at_its_corners():
     m = S.STICKERS
-    assert S.sticker_clear(m)
-    assert not S.sticker_clear(Markers(m.ids, tuple((x * 1.6, y * 1.6) for x, y in m.centers), m.side))  # past the rim and into the brackets
     ink = np.zeros((560, 560), np.uint8)  # the vector artwork as raster, 2 px a mm
-    for x, y, w, h in S.sticker_ink(m):
+    for x, y, w, h in S.sticker_ink(m, AT):
         ink[int(round((y + 140) * 2)) : int(round((y + h + 140) * 2)), int(round((x + 140) * 2)) : int(round((x + w + 140) * 2))] = 255
-    tex = S.sticker_texture(m, 2.0)
+    tex = S.sticker_texture(m, AT, 2.0)
     assert tex.shape == ink.shape and ((tex == 0) == (ink == 255)).all()  # the black is the artwork's, no more, no less
     w = S.sticker_w(m)
     assert w == pytest.approx(m.side * 8 / 6)  # one module of white round a 4 × 4 marker with its border (6 modules)
     # and the texture read by the detector, flat and head on at the camera's scale (4 px/mm: a 12 mm marker is 48 px, its module 8): 24 corners at the design
     ppm = 4.0
-    ids, px = detect(m, S.sticker_texture(m, ppm))
+    ids, px = detect(m, S.sticker_texture(m, AT, ppm))
     assert list(ids) == list(range(24))
-    assert np.abs(px - ((m.corners() + 140.0) * ppm - 0.5)[ids]).max() < 0.6  # (half a texel of the raster's rounding, and the detector's own)
+    assert np.abs(px - ((S.squares(m, AT) + 140.0) * ppm - 0.5)[ids]).max() < 0.6  # (half a texel of the raster's rounding, and the detector's own)
 
 
 def test_a_marker_found_twice_is_kept_once_by_its_larger_quad():
     """At 20 px/mm the module (40 px) is wider than the 33 px threshold window, so a marker's black border thresholds to two contours; the detector
     reports some markers twice (the border's edge, 240 px, and an inner one, 208 px). One marker, one set of four corners: the border's."""
     m = S.STICKERS
-    tex = S.sticker_texture(m, 20.0)
+    tex = S.sticker_texture(m, AT, 20.0)
     raw = detector(m).detectMarkers(tex)[1].ravel().tolist()
     twice = np.array(sorted({int(i) for i in raw if raw.count(i) > 1}), int)
     assert len(twice)  # (the premise: this texture does it)
@@ -151,11 +151,9 @@ def test_a_board_is_no_sticker_and_a_sticker_no_board(cam):
     )
 
 
-def test_the_sheet_and_the_diagram_are_written(tmp_path):
+def test_the_sheet_is_written(tmp_path):
     S.stickers_pdf(S.STICKERS, tmp_path / "s.pdf", 0.975)
     assert (tmp_path / "s.pdf").stat().st_size > 2000
-    d = S.stickers_check_png(S.STICKERS, ppm=3.0)
-    assert d.shape == (870, 870, 3) and (d < 255).any() and cv2.imencode(".png", d)[0]
 
 
 def test_stickers_against_a_bright_surround_are_read_where_the_boards_threshold_loses_them():
@@ -164,6 +162,7 @@ def test_stickers_against_a_bright_surround_are_read_where_the_boards_threshold_
     not, its paper only (the marker grown 1.25 about its centre, inside the white square), the rest a flat gray 200 (the bright ceiling through the
     acrylic, where the loss shows)."""
     img = cv2.imread(str(Path(__file__).parent / "fixtures" / "stickers_bright.png"), cv2.IMREAD_GRAYSCALE)
+    assert img is not None
     ids, _ = detect(S.STICKERS, img)
     assert sorted({int(i) // 4 for i in ids}) == list(range(6))
     params = detector(Target()).getDetectorParameters()  # the board's

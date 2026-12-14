@@ -15,7 +15,7 @@ hw/camera.py, refracts through it: up to ~1.7 mm of shift at the field's edge, s
 stuck below the plate, printed face down, seen through the cover only.
 
 `Markers` is the other kind of target: a handful of single ArUco markers stuck permanently on the plate's underside (stickers), where the board
-cannot stay (it hides the ball). Calibrated once against the board (host/cal/stickerfit.py `fit_markers`: each corner's place on the plate), they give
+cannot stay (it hides the ball). Measured once against the board (host/cal/stickerfit.py: each corner's place on the plate, no layout), they give
 the plate's pose from the camera alone afterwards; the same `nominal`, `detector` and `detect` serve it, a corner is id 4·m + c.
 
 Board coordinates are OpenCV's (x along the printed rows, y down the printed sheet, origin the board's corner); seen from the
@@ -127,38 +127,31 @@ MARKER_DICT = cv2.aruco.DICT_4X4_250  # the stickers' dictionary: the plate's (v
 
 @dataclass(frozen=True)
 class Markers:
-    """Single ArUco markers stuck on the plate (stickers), seen in the plate frame (x right, y down: the camera's view of the print, no mirroring).
-    `centers` are the design (mm); where each corner was measured to be is the VisionBoard's map of the stickers (host/cal/stickerfit.py, stored
-    as `stickers.map`: host/cal/geomstore.py `stickers`). Corner 4·m + c of marker m (`ids[m]`) is OpenCV's corner c: the
-    marker's top-left, top-right, bottom-right, bottom-left as printed. `side`: the marker's black square, mm; the sticker is its white square around
-    it (vision/plate.py)."""
+    """Single ArUco markers stuck on the plate (stickers): what is printed and nothing of where it went. The dictionary, the ids and the printed side
+    (the marker's black square, mm; the sticker is its white square around it, vision/stickers.py). Where each corner sits on the plate (plate frame
+    mm, x right, y down: the camera's view of the print, no mirroring) is measured once with the board on (host/cal/stickerfit.py) and is the
+    stickers' VisionBoard map (`stickers.map`, host/cal/geomstore.py `stickers`): hand-stuck stickers land anywhere, turned any way, so a layout
+    would be a second, wrong source for that one fact (the user, 2026-12-14). Corner 4·m + c of marker m (`ids[m]`) is OpenCV's corner c: the
+    marker's top-left, top-right, bottom-right, bottom-left as printed."""
 
     ids: tuple[int, ...]
-    centers: tuple[tuple[float, float], ...]
     side: float
     surface: str = "under"
     dictionary: int = MARKER_DICT
 
     def __post_init__(self) -> None:
         object.__setattr__(self, "ids", tuple(int(i) for i in self.ids))
-        object.__setattr__(self, "centers", tuple((float(x), float(y)) for x, y in self.centers))
-        if len(self.ids) != len(self.centers) or len(set(self.ids)) != len(self.ids) or not self.ids:
-            raise ValueError(f"markers: {len(self.ids)} ids and {len(self.centers)} centers (one of each per marker, the ids distinct)")
+        if len(set(self.ids)) != len(self.ids) or not self.ids:
+            raise ValueError(f"markers: ids {self.ids!r} (at least one, distinct)")
         if self.side <= 0 or self.surface not in SURFACES:
             raise ValueError(f"markers: side {self.side!r} mm > 0, surface {self.surface!r} one of {SURFACES}")
 
-    def design_corners(self) -> np.ndarray:
-        """(4n, 2) plate-frame mm of the corners as designed."""
-        h = self.side / 2
-        offs = np.array([[-h, -h], [h, -h], [h, h], [-h, h]])
-        return np.concatenate([np.asarray(c, float) + offs for c in self.centers])
-
     def corners(self) -> np.ndarray:
-        """(4n, 2) plate-frame mm: the design (the layout `nominal` places; a VisionBoard's map adds what was measured)."""
-        return self.design_corners()
+        """(4n, 2) zeros: no layout. `nominal` lays every corner at the plate's centre on its surface; the map is each corner's measured place."""
+        return np.zeros((4 * len(self.ids), 2))
 
     def size(self) -> np.ndarray:
-        return np.zeros(2)  # (the corners are already in the plate frame: `nominal` centres nothing)
+        return np.zeros(2)  # (`nominal` centres nothing)
 
     def usable(self) -> np.ndarray:
         return np.ones(4 * len(self.ids), bool)
@@ -202,7 +195,7 @@ def detector(target: Target | Markers) -> cv2.aruco.CharucoDetector | cv2.aruco.
         params.adaptiveThreshConstant = 7
         # a sticker's white square on clear acrylic makes a second, outer quad round the marker's own (the grey beside the white reads as dark to the
         # adaptive threshold): with OpenCV's 0.05 distance rule the bigger one wins the pair and fails to decode, and the marker is lost (bench: 5 to 8 %
-        # of the visible ones, at any size). The stickers stand 60 mm apart: no two candidates are one marker's twins to merge.
+        # of the visible ones, at any size). Stickers stand vision/stickers.py MIN_GAP apart or more: no two candidates are one marker's twins to merge.
         params.minMarkerDistanceRate = 0.0
         return cv2.aruco.ArucoDetector(marker_dictionary(target), params)
     cp = cv2.aruco.CharucoParameters()

@@ -1,16 +1,17 @@
-"""Where the plate's stickers are: fitted once with the board on, then they give the plate's pose from the camera alone.
+"""Where the plate's stickers are: measured once with the board on, then they give the plate's pose from the camera alone.
 
-The board (vision/plate.py) hides the ball and is taken off for play; six small ArUco markers stuck on the plate's underside (`vision.stickers.STICKERS`,
-vision/target.py `Markers`) stay. They are the board's second target (host/sense/board.py VisionBoard; host/cal/geomstore.py `stickers`): the board's
-lens and camera, no placement, and a map (each corner's x, y offset from the printed layout; its height is the plate's underside). The map is made
-exact by the board: each still of a board recording has the board's pose (`VisionBoard.estimate` on the store's board) and the stickers' corners at
-the same instant, and each corner's place is the least squares over the stills of where it must stand to show where it was seen. No hand
-measurement: the print and the sticking are good to a fraction of a millimetre, this makes them exact. The residual says whether the model holds (a
-sticker lifting at an edge, a scale error of the print). Bench, stick-1035 (2026-12-14, #1092): 1.16 px rms against the board's 0.25 (open: the model
-holds the stickers flat), and the pose from the stickers alone within 0.06 mm / 0.05° (p50) of the board's, held out by hold.
+The board (vision/plate.py) hides the ball and is taken off for play; small ArUco markers stuck anywhere on the plate's underside (`vision.stickers.STICKERS`,
+vision/target.py `Markers`: ids and size, no layout) stay. They are the board's second target (host/sense/board.py VisionBoard; host/cal/geomstore.py
+`sticker_board`, `stickers`): the board's lens and camera, no placement, and a map: each corner's x, y on the plate (its height is the plate's
+underside). The board measures it: each still of a board recording has the board's pose (`VisionBoard.estimate` on the store's board) and the
+stickers' corners at the same instant; each corner starts where its first still puts it (`first_sight`) and its place is the least squares over the
+stills of where it must stand to show where it was seen. Nothing is assumed of where a sticker went (hand-stuck: anywhere, turned any way). The
+residual says whether the model holds (a sticker lifting at an edge). Bench, stick-1035 (2026-12-14, #1092): 0.81 px rms over 223 stills against the
+board's 0.25 (open: the model holds the stickers flat), each corner 1σ ≤ 0.03 mm, and the pose from the stickers alone within 0.06 mm / 0.05° (p50)
+of the board's, held out by hold.
 
-After it the stickers place the plate (`geomstore.stickers` → `VisionBoard.estimate`), and host/cal/boardhome.py `legs` reads every crank's whole turn
-from that pose with the board off.
+After it the stickers place the plate (`geomstore.stickers` → `VisionBoard.estimate`; before it they place nothing), and host/cal/boardhome.py `legs`
+reads every crank's whole turn from that pose with the board off.
 
     uv run python -m host.cal.stickerfit REC… [--calib PATH] [--rig PATH] [--write]
 
@@ -29,7 +30,7 @@ import cv2
 import numpy as np
 
 from core.rig import rig_bytes
-from vision.target import detect
+from vision.target import Markers, detect
 
 from host.cal import geomstore as GS
 from host.cal.calstore import CalStore, Conflict
@@ -45,25 +46,20 @@ ITERS = 8
 
 @dataclass
 class StickerFit:
-    map: np.ndarray  # (3·4n,) the stickers' VisionBoard map (mm; z 0: the plate's underside)
+    map: np.ndarray  # (3·4n,) the stickers' VisionBoard map: each corner's place on the plate (mm; z 0: the plate's underside)
     rms: float  # px, over every observation of every corner
     frames: int  # frames used
     seen: np.ndarray  # (4n,) frames each corner was seen in
     sd: np.ndarray  # (4n, 2) 1σ of each corner's x, y (mm)
     side: np.ndarray  # (n,) mean side of each fitted square (mm): the print's scale
-    turn: np.ndarray  # (n,) deg each fitted square is turned in the plate from the printed layout (stuck on by hand: any angle)
-
-    @property
-    def shift(self) -> np.ndarray:
-        """(4n,) mm each corner moved from the printed layout."""
-        return np.linalg.norm(self.map.reshape(-1, 3)[:, :2], axis=1)
+    angle: np.ndarray  # (n,) deg: each marker's printed top edge against the plate's +x (stuck by hand: any angle)
 
     def report(self, ids, side: float) -> str:
         lines = [f"stickers: {self.frames} frames, rms {self.rms:.2f} px; each corner 1σ ≤ {self.sd.max():.3f} mm"]
         for i, mid in enumerate(ids):
             c = self.map.reshape(-1, 4, 3)[i, :, :2].mean(0)
             lines.append(
-                f"  id {mid}: centre moved {np.hypot(*c):.2f} mm ({c[0]:+.2f}, {c[1]:+.2f}), turned {self.turn[i]:+.1f}°, side {self.side[i]:.3f} mm (printed {side:g}),"
+                f"  id {mid}: at ({c[0]:+.2f}, {c[1]:+.2f}) mm (r {np.hypot(*c):.1f}), turned {self.angle[i]:+.1f}°, side {self.side[i]:.3f} mm (printed {side:g}),"
                 f" seen {int(self.seen[4 * i : 4 * i + 4].min())}–{int(self.seen[4 * i : 4 * i + 4].max())} frames"
             )
         return "\n".join(lines)
@@ -100,23 +96,47 @@ def board_poses(vb, p: dict, frames) -> tuple[list[np.ndarray], list[tuple[np.nd
     return poses, obs
 
 
+PROBE = np.array([[-60.0, -60.0], [60.0, -60.0], [60.0, 60.0], [-60.0, 60.0]])  # plate mm: four points that span the underside's middle
+
+
+def first_sight(vb, p: dict, poses, obs) -> np.ndarray:
+    """(4n, 2) mm: each corner where the first frame that saw it puts it. That frame's plane-to-image map is the homography through PROBE as the
+    camera model shows them at the frame's pose (`vb.predict`: the lens's distortion and the cover's refraction only to first order), inverted at
+    the corner's pixel. It starts the least squares near; `fit` makes it exact. A corner no frame saw stays at 0."""
+    n = vb.n
+    out, got = np.zeros((n, 2)), np.zeros(n, bool)
+    slots = np.arange(4)  # (the probes ride on corners 0–3: the base is zero, so a corner's map is its place)
+    for pose, (ids, raw) in zip(poses, obs, strict=True):
+        new = np.flatnonzero(~got[ids])
+        if not new.size:
+            continue
+        mm = np.zeros((n, 3))
+        mm[:4, :2] = PROBE
+        H = cv2.getPerspectiveTransform(vb.predict(pose, {**p, "map": mm.ravel()}, slots).astype(np.float32), PROBE.astype(np.float32))
+        out[ids[new]] = cv2.perspectiveTransform(raw[new].reshape(-1, 1, 2).astype(np.float64), H.astype(np.float64)).reshape(-1, 2)
+        got[ids[new]] = True
+    return out
+
+
 def fit(vb, p: dict, poses, obs, sd_px: float = 0.3, iters: int = ITERS) -> StickerFit:
-    """The stickers' map (`vb`, `p`: geomstore.stickers) from their corners seen at known plate poses (`obs`: (ids, raw px) each). Each corner is
-    its own two unknowns, so the corners are solved together: one Gauss–Newton step per corner from one prediction of every frame and one per axis
-    of a finite step. ValueError: no frame, or a corner seen in too few."""
+    """The stickers' map (`vb`, `p`: geomstore.sticker_board) from their corners seen at known plate poses (`obs`: (ids, raw px) each). Each corner
+    is its own two unknowns, started at `first_sight`, so the corners are solved together: one Gauss–Newton step per corner from one prediction of
+    every frame and one per axis of a finite step. ValueError: no frame, or a corner seen in too few."""
     if not poses:
         raise ValueError("stickerfit: no frame has both the board (a pose within 1 px) and a sticker in view")
     n = vb.n
     seen = np.zeros(n, int)
     for ids, _ in obs:
         np.add.at(seen, ids, 1)
+    if not isinstance(mk := vb.target, Markers):
+        raise TypeError("stickerfit: the stickers' VisionBoard (geomstore.sticker_board), not the board's")
     if (few := np.flatnonzero(seen < MIN_FRAMES)).size:
         c = int(few[0])
         raise ValueError(
-            f"stickerfit: corner {c} (marker id {vb.target.ids[c // 4]}) seen in {seen[c]} frames, {MIN_FRAMES} needed: more poses with the stickers in view"
+            f"stickerfit: corner {c} (marker id {mk.ids[c // 4]}) seen in {seen[c]} frames, {MIN_FRAMES} needed: more poses with the stickers in view"
         )
     m = np.zeros((n, 3))
-    m[:, :2] = np.asarray(p["map"], float).reshape(-1, 3)[:, :2]
+    m[:, :2] = first_sight(vb, p, poses, obs)
 
     def predict(mm):
         q = {**p, "map": mm.ravel()}
@@ -140,12 +160,11 @@ def fit(vb, p: dict, poses, obs, sd_px: float = 0.3, iters: int = ITERS) -> Stic
         np.add.at(r2, ids, (r**2).sum(1))
         np.add.at(k, ids, 2)
     sd = np.sqrt(np.diagonal(np.linalg.inv(jtj), axis1=1, axis2=2)) * np.maximum(sd_px, np.sqrt(r2 / k))[:, None]
-    sq = (vb.base[:, :2] + m[:, :2]).reshape(-1, 4, 2)
+    sq = m[:, :2].reshape(-1, 4, 2)
     side = np.linalg.norm(sq - np.roll(sq, -1, axis=1), axis=-1).mean(-1)
-    d0 = vb.base[:, :2].reshape(-1, 4, 2)
-    e0, e1 = d0 - d0.mean(1, keepdims=True), sq - sq.mean(1, keepdims=True)  # each square's corners about its centre, printed and fitted
-    turn = np.degrees(np.arctan2((e0[..., 0] * e1[..., 1] - e0[..., 1] * e1[..., 0]).sum(1), (e0 * e1).sum((1, 2))))  # (the 2-D Procrustes angle)
-    return StickerFit(m.ravel(), float(np.sqrt(np.mean(np.concatenate(res) ** 2))), len(poses), seen, sd, side, turn)
+    top = sq[:, 1] - sq[:, 0] + sq[:, 2] - sq[:, 3]  # the top and bottom edges, as printed left to right
+    angle = np.degrees(np.arctan2(top[:, 1], top[:, 0]))
+    return StickerFit(m.ravel(), float(np.sqrt(np.mean(np.concatenate(res) ** 2))), len(poses), seen, sd, side, angle)
 
 
 def frames_of(rec: Path, markers) -> list:
@@ -175,12 +194,13 @@ def main() -> None:
     store = CalStore(a.calib)
     doc = store.read()
     vb_b, p_b = GS.board(doc, rig)
-    vb, p = GS.stickers(doc, rig)
-    p["map"] = np.zeros_like(p["map"])  # (from the layout as printed: a refit does not lean on the last one)
-    poses, obs = board_poses(vb_b, p_b, [f for rec in a.recs for f in frames_of(rec, vb.target)])
+    vb, p = GS.sticker_board(doc, rig)  # (a refit leans on nothing stored: every corner from the stills)
+    m = vb.target
+    assert isinstance(m, Markers)  # (sticker_board's)
+    poses, obs = board_poses(vb_b, p_b, [f for rec in a.recs for f in frames_of(rec, m)])
     got = fit(vb, p, poses, obs)
-    print(got.report(vb.target.ids, vb.target.side))
-    sec = got.section(json.loads(json.dumps(GS.target_json(vb.target))), [r.name for r in a.recs], datetime.now(UTC).isoformat(timespec="seconds"))
+    print(got.report(m.ids, m.side))
+    sec = got.section(json.loads(json.dumps(GS.target_json(m))), [r.name for r in a.recs], datetime.now(UTC).isoformat(timespec="seconds"))
     if not a.write:
         print(json.dumps({"stickers": {"before": doc.get("stickers"), "after": sec}}, indent=1))
         return
