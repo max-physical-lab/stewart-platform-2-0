@@ -156,3 +156,19 @@ def test_the_report_names_what_is_not_measured_and_shows_the_change():
 @pytest.mark.parametrize("xs,q,want", [([1.0, 2.0, 3.0, 4.0, 5.0], 0.9, 5.0), ([7.0], 0.9, 7.0), ([1.0, 2.0], 0.5, 1.0)])
 def test_nearest_rank_percentile(xs, q, want):
     assert dr.pct(xs, q) == want
+
+
+def test_the_cards_come_from_the_felix_task_and_none_found_fails_the_report(tmp_path, monkeypatch, capsys):
+    """The cards are felix's files: `jobdesk dailycards` (placed there) prints them as one tagged line; with none the report is not saved and exits 1."""
+    (tmp_path / "card").mkdir()
+    (tmp_path / "card" / "real.json").write_text(_card_doc("r15mm", {"rest8": 9}, ["rest8"]))
+    assert dr.main(["--cards-here", "--state", str(tmp_path)]) == 0
+    line = next(ln for ln in capsys.readouterr().out.splitlines() if ln.startswith(dr.CARDS_TAG))
+    monkeypatch.setattr(dr, "run", lambda *cmd: f"task 1: noise\n{line}\njobdesk: used 0.1 GB\n")
+    got = dr.fetch_cards()
+    assert got is not None and got[0][0] == "real.json"
+    monkeypatch.setattr(dr, "run", lambda *cmd: None)
+    assert dr.fetch_cards() is None
+    empty = tmp_path / "empty"
+    assert dr.main(["--cards-here", "--state", str(empty)]) == 1
+    assert dr.main(["--save", "--state", str(empty)]) == 1 and not (empty / "dailyreport").exists()

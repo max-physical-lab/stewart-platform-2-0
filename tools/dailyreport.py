@@ -1,7 +1,7 @@
 """The daily report: the seven numbers that say whether work is getting smoother (#1028), each read from its own source, each with its change
 from the previous day. A number whose source does not exist yet says so ("not yet measured") and stays in the report.
 
-    uv run python -I tools/dailyreport.py [--save] [--state DIR]
+    uv run python -I tools/dailyreport.py [--save] [--state DIR]      (the cards come from felix through `jobdesk dailycards`; --state DIR reads DIR's)
 
   1 scheduling wait      `jobdesk waits --hours 24`: task-hours waited and the three biggest causes
   2 push retries        `jobdesk land` (not built: not yet measured)
@@ -244,11 +244,22 @@ def card_groups(texts: list[tuple[str, float, str]]) -> dict[str, dict[str, Any]
     return groups
 
 
-def card(root: Path) -> dict[str, Any] | None:
-    """6: the newest card files (`bench.card report -o <state>/card/NAME.json`) of the state dir this report runs against, per ball group the
-    REAL front and each variant's trials. The files live with the Mac that ran the trial (felix); run the report there (`jobdesk run -- uv run
-    python -I tools/dailyreport.py --state ~/sp2-state` is placed on felix by its state path), so it reads them locally, with no ssh (#1052)."""
-    found = local_cards(root)
+CARDS_TAG = "dailyreport-cards "  # the line `--cards-here` prints: the tag, then the JSON of local_cards
+
+
+def fetch_cards() -> list[tuple[str, float, str]] | None:
+    """The cards where they live: felix's state (and its offload disk, which only felix's storage owner knows, #1052). `jobdesk dailycards` is a task
+    that needs felix, so jobdesk places it (the other numbers read oscar's ledgers, which felix does not hold: a whole report on felix loses them)."""
+    for line in reversed((run("jobdesk", "dailycards") or "").splitlines()):
+        if line.startswith(CARDS_TAG):
+            return [(n, float(m), t) for n, m, t in json.loads(line[len(CARDS_TAG) :])]
+    return None
+
+
+def card(root: Path, found: list[tuple[str, float, str]] | None = None) -> dict[str, Any] | None:
+    """6: the newest card files (`bench.card report -o <state>/card/NAME.json`), per ball group the REAL front and each variant's trials: `found`
+    (fetch_cards), else the ones under `root`."""
+    found = local_cards(root) if found is None else found
     groups = card_groups(found)
     if not groups:
         return None
@@ -375,7 +386,7 @@ def render(d: dict[str, Any], prev: dict[str, Any]) -> list[str]:
     return [*head, *_waits(d, prev), *land_block(d, prev), *lint_block(d, prev), *_issues(d, prev), *_size(d, prev), *_card(d, prev), *_bench(d, prev)]
 
 
-def collect(root: Path) -> dict[str, Any]:
+def collect(root: Path, cards: list[tuple[str, float, str]] | None = None) -> dict[str, Any]:
     now = datetime.now(UTC)
     return {
         "date": now.strftime("%Y-%m-%d"),
@@ -385,7 +396,7 @@ def collect(root: Path) -> dict[str, Any]:
         "lint": lint(now.timestamp()),
         "issues": issues(now),
         "size": size(now),
-        "card": card(root),
+        "card": card(root, cards),
         "bench": bench(root),
     }
 
@@ -393,11 +404,24 @@ def collect(root: Path) -> dict[str, Any]:
 def main(argv: list[str]) -> int:
     ap = argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0])
     ap.add_argument("--save", action="store_true", help="write today's numbers to <state>/dailyreport/DATE.json")
-    ap.add_argument("--state", help="the state directory (default $SP2_STATE_DIR or ~/sp2-state)")
+    ap.add_argument("--state", help="the state directory (default $SP2_STATE_DIR or ~/sp2-state); with it the cards are read there too")
+    ap.add_argument(
+        "--cards-here", action="store_true", help="print this Mac's newest card files as one tagged JSON line (the task `jobdesk dailycards` runs on felix)"
+    )
     args = ap.parse_args(argv)
     root = state_dir(args.state)
-    data = collect(root)
+    if args.cards_here:
+        found = local_cards(root)
+        print(CARDS_TAG + json.dumps(found))
+        return 0 if found else 1
+    data = collect(root, local_cards(root) if args.state else fetch_cards() or [])
     print("\n".join(render(data, previous(root, data["date"]))))
+    if not data["card"]:  # a report with a hole is not one to file: it fails and saves nothing, so tomorrow's change column does not compare with it
+        print(
+            f"dailyreport: no REAL card found ({'in ' + str(root) + '/card' if args.state else 'felix did not answer `jobdesk dailycards`, or holds none'}); nothing saved",
+            file=sys.stderr,
+        )
+        return 1
     if args.save:
         (root / "dailyreport").mkdir(parents=True, exist_ok=True)
         (root / "dailyreport" / f"{data['date']}.json").write_text(json.dumps(data, indent=1) + "\n")

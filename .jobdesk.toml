@@ -19,6 +19,10 @@ cmd = "make -s -C firmware/g474 test"
 [task.assets-fresh]     # are this checkout's built products stale for its sources
 cmd = "uv run python -m source.assetsfresh"
 
+[task.dailycards]       # tools/dailyreport.py fetches the REAL cards through it: they are felix's files (its state and offload disk), the report's other numbers are oscar's
+cmd = "uv run python -I tools/dailyreport.py --cards-here"
+needs = ["felix"]
+
 [task.tested]           # only after everything passed: record this checkout's build products as tested
 cmd = "uv run python -m source.affected --stamp"
 
