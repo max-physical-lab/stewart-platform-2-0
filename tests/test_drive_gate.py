@@ -8,12 +8,13 @@ import pytest
 
 from host.base.stallwatch import StallWatch
 from host.cal import zerogate
-from host.calrun import tiltwatch
+from host.calrun import consistency, tiltwatch
+from host.session.host import Hold
 from tests.livestub import live_stub, session_stub
 
 
 def _live(kind: str, *stalls: tuple[float, float, str]):
-    session = session_stub()
+    session = session_stub(host=SimpleNamespace(mode=Hold(label="idle")))
     live = live_stub(session=session, spec=SimpleNamespace(kind=kind), vision=None)
     for ago, ms, who in stalls:
         session.runner.stalls.recent.append((time.perf_counter() - ago, ms, who))
@@ -57,3 +58,40 @@ def test_what_a_refusal_and_the_tilt_watch_say_of_motion_is_so():
     why = zerogate.drive_gate(live)
     assert why is not None and "nothing moves" in why and "moves each leg" not in why
     assert "# moves the platform" in tiltwatch.REMEASURE
+
+
+def _resting(looks: tuple = (), mode=None):
+    """A live whose host holds, with a consistency clock a test moves: (live, now, the asks for a look)."""
+    now, asked = [1000.0], []
+    seen = consistency.Consistency(clock=lambda: now[0])
+    for watch, agreed in looks:
+        seen.look(watch, agreed)
+    session = session_stub(host=SimpleNamespace(mode=Hold(label="idle") if mode is None else mode))
+    live = live_stub(session=session, consistency=seen, tilt=SimpleNamespace(on=True, look_now=lambda: asked.append(1)))
+    return live, now, asked
+
+
+def test_a_motion_from_rest_needs_a_fresh_verdict_and_asks_for_the_look(monkeypatch):
+    monkeypatch.setattr(consistency, "blind", lambda live: None)
+    live, now, asked = _resting(looks=(("imu", True),))
+    assert zerogate.unseen(live) is None and not asked
+    now[0] += consistency.FRESH_S + 1.0
+    why = zerogate.unseen(live)
+    assert why is not None and "31 s old" in why and "again in a moment" in why and asked == [1]
+
+
+def test_nothing_is_refused_where_no_watch_can_look_or_while_something_drives(monkeypatch):
+    live, _now, asked = _resting()
+    monkeypatch.setattr(consistency, "blind", lambda live: "the IMU is not calibrated")
+    assert zerogate.unseen(live) is None and not asked
+    monkeypatch.setattr(consistency, "blind", lambda live: None)
+    driving, _now, asked = _resting(mode=SimpleNamespace())
+    assert zerogate.unseen(driving) is None and not asked
+
+
+def test_a_camera_that_has_been_judging_is_not_blind_and_an_off_tilt_watch_is():
+    live, now, _asked = _resting(looks=(("camera", False),))
+    live.tilt = None
+    assert consistency.blind(live) is None  # (it looked: it can look)
+    now[0] += consistency.FRESH_S + 1.0
+    assert consistency.blind(live) == "the IMU tilt watch is off"

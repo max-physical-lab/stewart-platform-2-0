@@ -38,6 +38,11 @@ class Consistency:
         if agreed:
             self._agreed[watch] = t
 
+    def looked(self, watch: str) -> bool:
+        """`watch` judged a look within FRESH_S, agreeing or not."""
+        got = self._looks.get(watch)
+        return got is not None and self.clock() - got[0] <= FRESH_S
+
     def view(self, machine: Any) -> dict:
         """The frame's `consistency`: {consistent, age_s, fresh, by: {watch: {agreed, age_s}}}. age_s None: no watch has agreed yet."""
         now = self.clock()
@@ -50,6 +55,26 @@ class Consistency:
             "fresh": consistent and age is not None and age <= FRESH_S,
             "by": {w: {"agreed": agreed, "age_s": round(now - t, 1)} for w, (t, agreed) in sorted(looks.items())},
         }
+
+
+def blind(live: Any) -> str | None:
+    """Why no watch can give a look at rest until something changes, so a stale verdict cannot be refreshed (None: one can). The camera: it judged a
+    row within FRESH_S (at rest its rows come at 1 Hz). The IMU: the tilt watch's own preconditions; a move and a stream's tail pass by themselves."""
+    if live.consistency.looked(CAMERA):
+        return None
+    from host.cal import imucal  # lazy: the watches import this module
+    from host.calrun import calreads  # lazy: the watches import this module
+    from host.machine import realesp  # lazy: the watches import this module
+
+    tilt, s = live.tilt, live.session
+    if tilt is None or not tilt.on:
+        return "the IMU tilt watch is off"
+    if realesp.stream_state(s.machine) is None:
+        return "no ESP"
+    store = calreads.store(s)
+    if imucal.of(store.read()).r_mm is None:
+        return "the IMU is not calibrated"
+    return imucal.stale_why(store.history())
 
 
 def kick(live: Any) -> None:

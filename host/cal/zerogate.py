@@ -7,9 +7,11 @@ from __future__ import annotations
 
 import time
 
+from host.calrun import consistency
 from host.link.fwcfg import const
 from host.machine.machine import zeros_refusal
 from host.safety.powerrules import HELD_HINTS, held_code
+from host.session.basicmodes import at_rest
 
 HOST_QUIET_S = const("USB_QUIET")  # s: a host silent this long is one the G474 holds against
 STALL_HOLD_S = 60.0  # s after such a stall of the host before it may start a motion again (38 REAL sessions: they come in bursts, under load)
@@ -32,10 +34,24 @@ def gate(live) -> str | None:
 
 def drive_gate(live) -> str | None:
     """Why a verb that moves the plate is refused now, or None: an Enable hold stands (a whole turn or a calibration write in doubt: the power rules
-    refuse Enable for it in the same words, and a plate already on must not move either), else `gate`. Every driving verb asks here (SC9, #1110)."""
+    refuse Enable for it in the same words, and a plate already on must not move either), a stall, `gate`, or an unchecked state (`unseen`). Every
+    driving verb asks here (SC9, #1110)."""
     if (held := live.session.machine.hold_enable) is not None:
         return f"{held}; {HELD_HINTS[held_code(held)]}"
-    return stalled(live) or gate(live)
+    return stalled(live) or gate(live) or unseen(live)
+
+
+def unseen(live) -> str | None:
+    """SC6 (#1120): from rest, a motion starts only on a fresh consistency verdict; a stale one is asked for again now. While something already drives
+    no host look bounds it (the board does), and where no watch can look nothing could ever refresh it (a re-measure of the IMU itself drives)."""
+    if not at_rest(live.session):
+        return None
+    v = live.consistency.view(live.session.machine)
+    if v["fresh"] or consistency.blind(live) is not None:
+        return None
+    consistency.kick(live)
+    age = "no watch has agreed yet" if v["age_s"] is None else f"the last agreeing look is {v['age_s']:.0f} s old"
+    return f"the encoders, IMU and camera are not freshly checked ({age}, at most {consistency.FRESH_S:.0f} s); a look is asked for: send it again in a moment"
 
 
 def stalled(live) -> str | None:
