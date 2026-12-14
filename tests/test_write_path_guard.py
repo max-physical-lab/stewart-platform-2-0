@@ -100,6 +100,10 @@ EXEMPT = {
     ): "the lens fit's section, written by the fit job's child process (caljobs): a Stop kills the job (caljobs.stop, from the Stop run), and no zero or current is written",
     ("host/calrun/boardcal.py", "main"): "the board fit's CLI (the child process of caljobs): the same as write_lens, killed by a Stop",
     ("host/calrun/skipwatch.py", "main"): "the baseline fit's CLI (the child process of caljobs): writes the model section only; killed by a Stop",
+    (
+        "host/cal/stickerfit.py",
+        "main",
+    ): "the stickers fit's CLI (the child process of caljobs, calrun.fit stickers): writes the stickers section only; killed by a Stop",
     ("host/cal/calib.py", "write_host"): "a test-facing host write (the store write it makes is store_write): no host/ caller, six tests call it",
     ("host/cal/calib.py", "store_write"): "the store write helper: its host/ callers are calwrites' trim write and calcurrent's two, each in a guarded writer",
     ("host/cal/calfile.py", "_write"): "the bringup file's store write (a bring-up tool, not the served machine)",
@@ -184,6 +188,7 @@ PROVEN = {
     ("host/calrun/boardcal.py", "write_lens"): "offline",
     ("host/calrun/boardcal.py", "main"): "offline",
     ("host/calrun/skipwatch.py", "main"): "offline",
+    ("host/cal/stickerfit.py", "main"): "offline",
     ("host/tools/calcli.py", "cmd_restore"): "offline",
     ("host/tools/calcli.py", "cmd_restamp"): "offline",
     ("host/tools/calcli.py", "cmd_trim_discard"): "offline",
