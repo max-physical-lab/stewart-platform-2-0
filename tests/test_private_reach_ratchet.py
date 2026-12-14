@@ -9,6 +9,8 @@ from __future__ import annotations
 import ast
 from pathlib import Path
 
+from tests.scanfacts import scan
+
 ROOT = Path(__file__).resolve().parent.parent
 SELECTED_BY = ("tests/*.py",)  # the AST scan reads every test module (source/affected.py)
 ALLOWED: dict[str, int] = {  # file -> its reaches, exact
@@ -95,36 +97,38 @@ def _on_self(node: ast.expr) -> bool:
     return isinstance(node, ast.Name) and node.id in ("self", "cls")
 
 
-def _reaches(tree: ast.AST) -> int:
-    n = 0
+def _reaches(tree: ast.AST) -> list[int]:
+    """The line of each private-name reach in a module."""
+    out: list[int] = []
     for node in ast.walk(tree):
         if isinstance(node, ast.Attribute) and _private(node.attr) and not _on_self(node.value):
-            n += 1
+            out.append(node.lineno)
         elif isinstance(node, ast.ImportFrom):
-            n += sum(1 for a in node.names if _private(a.name))
+            out += [node.lineno for a in node.names if _private(a.name)]
         elif isinstance(node, ast.Call) and len(node.args) >= 2 and not _on_self(node.args[0]):
             callee = node.func.id if isinstance(node.func, ast.Name) else getattr(node.func, "attr", "")
             name = node.args[1]
             if callee in ("setattr", "delattr") and isinstance(name, ast.Constant) and isinstance(name.value, str) and _private(name.value):
-                n += 1
-    return n
-
-
-def _counts() -> dict[str, int]:
-    out: dict[str, int] = {}
-    for p in sorted((ROOT / "tests").rglob("*.py")):
-        if {".venv", "node_modules", "__pycache__"} & set(p.parts):
-            continue
-        rel = p.relative_to(ROOT).as_posix()
-        n = _reaches(ast.parse(p.read_text(encoding="utf-8"), rel))
-        if n:
-            out[rel] = n
+                out.append(node.lineno)
     return out
+
+
+def _reach_count(rel: str, tree: ast.Module) -> list[int]:
+    return _reaches(tree)  # (a pure function of the module's text: tests/scanfacts.py caches it by content)
+
+
+def _counts() -> dict[str, list[int]]:
+    files = [p.relative_to(ROOT).as_posix() for p in sorted((ROOT / "tests").rglob("*.py")) if not ({".venv", "node_modules", "__pycache__"} & set(p.parts))]
+    return {rel: lines for rel, lines in scan(__file__, files, _reach_count, data=("ALLOWED",)).items() if lines}
 
 
 def test_private_reaches_only_go_down():
     counts = _counts()
-    more = {f: (n, ALLOWED.get(f, 0)) for f, n in counts.items() if n > ALLOWED.get(f, 0)}
-    less = {f: (counts.get(f, 0), n) for f, n in ALLOWED.items() if counts.get(f, 0) < n}
-    assert not more, f"new private-name reach from a test (go through the public surface, or make the name public): {more}"
-    assert not less, f"lower the counts in ALLOWED to the new counts: {less}"
+    more = {
+        f"{f}:{','.join(map(str, lines))}": f"{len(lines)} reaches, allowed {ALLOWED.get(f, 0)}"
+        for f, lines in counts.items()
+        if len(lines) > ALLOWED.get(f, 0)
+    }
+    less = {f: (len(counts.get(f, [])), n) for f, n in ALLOWED.items() if len(counts.get(f, [])) < n}
+    assert not more, f"new private-name reach from a test (call the public surface, or make the name public in its module; do not raise ALLOWED): {more}"
+    assert not less, f"lower the counts in ALLOWED (tests/test_private_reach_ratchet.py) to the new counts, (now, allowed): {less}"

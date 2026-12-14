@@ -5,7 +5,8 @@ from __future__ import annotations
 
 import ast
 
-from tests.test_repo_rules import ROOT, tracked
+from tests.scanfacts import scan
+from tests.test_repo_rules import tracked
 
 
 # The only skips a test may take: a premise of the process itself, not a missing tool (a missing tool or package fails the test with the
@@ -22,25 +23,29 @@ ALLOWED_SKIPS = {
 }
 
 
+def _skips(rel: str, tree: ast.Module) -> list[str]:
+    """The functions of one test module that call pytest.skip (a pure function of its text: tests/scanfacts.py caches it by content)."""
+    out: set[str] = set()
+    for fn in ast.walk(tree):
+        if not isinstance(fn, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            continue
+        for n in ast.walk(fn):
+            if (
+                isinstance(n, ast.Call)
+                and isinstance(n.func, ast.Attribute)
+                and n.func.attr == "skip"
+                and isinstance(n.func.value, ast.Name)
+                and n.func.value.id == "pytest"
+            ):
+                out.add(fn.name)
+    return sorted(out)
+
+
 def test_no_test_skips_on_a_missing_tool() -> None:
     """pytest.skip hides a missing tool exactly as importorskip hides a package: the test passes with nothing checked. Only the
     ALLOWED_SKIPS sites may skip, each keyed by (file, test) with its reason; an entry whose skip is gone is stale and fails too."""
-    found = set()
-    for f in tracked(".py"):
-        if not f.startswith("tests/"):
-            continue
-        for fn in ast.walk(ast.parse((ROOT / f).read_text(), f)):
-            if not isinstance(fn, (ast.FunctionDef, ast.AsyncFunctionDef)):
-                continue
-            for n in ast.walk(fn):
-                if (
-                    isinstance(n, ast.Call)
-                    and isinstance(n.func, ast.Attribute)
-                    and n.func.attr == "skip"
-                    and isinstance(n.func.value, ast.Name)
-                    and n.func.value.id == "pytest"
-                ):
-                    found.add((f, fn.name))
+    files = [f for f in tracked(".py") if f.startswith("tests/")]
+    found = {(f, name) for f, names in scan(__file__, files, _skips, data=("ALLOWED_SKIPS", "ROOT_PREMISE")).items() for name in names}
     assert found == set(ALLOWED_SKIPS), (
         f"pytest.skip outside ALLOWED_SKIPS (fail with an install hint instead): {sorted(found - set(ALLOWED_SKIPS))}; stale: {sorted(set(ALLOWED_SKIPS) - found)}"
     )

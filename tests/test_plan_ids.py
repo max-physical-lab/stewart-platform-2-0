@@ -14,6 +14,7 @@ import tokenize
 from pathlib import Path
 
 from tests import helpers
+from tests.scanfacts import scan
 
 ROOT = Path(__file__).resolve().parent.parent
 SELF = "tests/test_plan_ids.py"
@@ -61,17 +62,18 @@ def comment_lines(path: str, text: str) -> list[tuple[int, str]]:
     return out
 
 
+def _plan_matches(rel: str, text: str) -> list[tuple[int, str]]:
+    """(line, token) of every plan-id match in one file's comments and strings, allowed or not (a pure function of its text: tests/scanfacts.py
+    caches it by content)."""
+    return [(n, m.group(0)) for n, chunk in comment_lines(rel, text) for m in PLAN_ID.finditer(chunk)]
+
+
+def _matches() -> dict[str, list[tuple[int, str]]]:
+    return scan(__file__, tracked(), _plan_matches, text=True, data=("ALLOW_TOKENS", "ALLOW_PAIRS"))
+
+
 def hits() -> list[tuple[str, int, str]]:
-    found = []
-    for f in tracked():
-        text = (ROOT / f).read_text(encoding="utf-8", errors="replace")
-        for n, chunk in comment_lines(f, text):
-            for m in PLAN_ID.finditer(chunk):
-                tok = m.group(0)
-                if tok in ALLOW_TOKENS or (f, tok) in ALLOW_PAIRS:
-                    continue
-                found.append((f, n, tok))
-    return found
+    return [(f, n, tok) for f, ms in _matches().items() for n, tok in ms if tok not in ALLOW_TOKENS and (f, tok) not in ALLOW_PAIRS]
 
 
 def test_no_plan_ids_in_comments_or_messages() -> None:
@@ -83,11 +85,7 @@ def test_no_plan_ids_in_comments_or_messages() -> None:
 
 def _seen() -> set[tuple[str, str]]:
     """(file, token) for every plan-id match in a comment or string, allowed or not."""
-    out: set[tuple[str, str]] = set()
-    for f in tracked():
-        text = (ROOT / f).read_text(encoding="utf-8", errors="replace")
-        out |= {(f, m.group(0)) for _, chunk in comment_lines(f, text) for m in PLAN_ID.finditer(chunk)}
-    return out
+    return {(f, tok) for f, ms in _matches().items() for _, tok in ms}
 
 
 def test_the_allow_lists_are_still_needed() -> None:

@@ -19,6 +19,8 @@ import tokenize
 from collections import defaultdict
 from collections.abc import Iterable
 
+from tests.scanfacts import scan
+
 # A cite: an optional ../ chain, optional directories, a name with a known extension. Not preceded by a path or URL character.
 PATH_CITE = re.compile(
     r"(?<![\w./:@+-])((?:\.\./)*(?:[A-Za-z0-9_.\-]+/)*[A-Za-z0-9_.\-]+\.(?:py|js|mjs|c|h|sh|json|md|html|css|step|"
@@ -51,13 +53,21 @@ def resolves(ref: str, citing: str, index: Index) -> bool:
 
 def stale_in(sources: Iterable[tuple[str, str]], index: Index) -> list[str]:
     """`file:line -> ref` for each cite in the comments of `sources` (file, text) that does not resolve."""
-    bad = []
-    for f, src in sources:
-        for line, text in comments_of(f, src):
-            for m in PATH_CITE.finditer(text):  # the line of the cite itself, also inside a docstring or a block comment
-                if not resolves(m.group(1), f, index):
-                    bad.append(f"{f}:{line + text.count(chr(10), 0, m.start())} -> {m.group(1)}")
-    return bad
+    return [f"{f}:{line} -> {ref}" for f, src in sources for line, ref in cites_of(f, src) if not resolves(ref, f, index)]
+
+
+def cites_of(f: str, src: str) -> list[tuple[int, str]]:
+    """(line, path) of each cite in one file's comments: the line of the cite itself, also inside a docstring or a block comment."""
+    return [(line + text.count("\n", 0, m.start()), m.group(1)) for line, text in comments_of(f, src) for m in PATH_CITE.finditer(text)]
+
+
+def _cites(rel: str, src: str) -> list[tuple[int, str]]:
+    return cites_of(rel, src)
+
+
+def stale_cached(files: Iterable[str], index: Index) -> list[str]:
+    """stale_in over repo files, their cites read from the cache of tests/scanfacts.py (a pure function of a file's text) and resolved here."""
+    return [f"{f}:{line} -> {ref}" for f, cites in scan(__file__, files, _cites, text=True).items() for line, ref in cites if not resolves(ref, f, index)]
 
 
 def comments_of(f: str, src: str) -> list[tuple[int, str]]:

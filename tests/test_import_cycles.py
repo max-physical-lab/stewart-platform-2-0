@@ -11,6 +11,9 @@ broken fails it too until its group is removed from CYCLES, so the list only shr
 import ast
 import tomllib
 from pathlib import Path
+from typing import Any
+
+from tests.scanfacts import scan
 
 ROOT = Path(__file__).resolve().parent.parent
 SELECTED_BY = ("*.py", "pyproject.toml")  # any Python change can add an import; the packages come from pyproject.toml
@@ -52,28 +55,42 @@ def _resolve(name: str, mods: dict[str, Path]) -> str | None:
     return name or None
 
 
+def _import_facts(rel: str, tree: ast.Module) -> dict[str, Any]:
+    """One module's imports as dotted names (before they are resolved against the repo's modules) and its run-time import calls whose target
+    is not a literal: a pure function of its text and path (tests/scanfacts.py caches it by content)."""
+    parts = rel.removesuffix(".py").split("/")
+    pkg = parts[:-1]  # (the package a relative import resolves against: a module's own, a package's own for its __init__)
+    targets: list[str] = []
+    for node in _runtime_nodes(tree):
+        if isinstance(node, ast.Import):
+            targets += [a.name for a in node.names]
+        elif isinstance(node, ast.ImportFrom):
+            if node.level:  # relative: from the module's package, up `level - 1` packages
+                base = pkg[: len(pkg) - (node.level - 1)] if node.level > 1 else pkg
+                full = ".".join(base + ([node.module] if node.module else []))
+            else:
+                full = node.module or ""
+            targets += [full] + [f"{full}.{a.name}" for a in node.names]
+        elif _is_import_call(node) and (name := _literal_name(node)):
+            targets.append(name)
+    dynamic = sum(1 for node in ast.walk(tree) if _is_import_call(node) and _literal_name(node) is None)
+    return {"targets": targets, "dynamic": dynamic}
+
+
+def _facts() -> dict[str, dict[str, Any]]:
+    files = [p.relative_to(ROOT).as_posix() for p in _modules().values()]
+    return scan(__file__, files, _import_facts, data=("CYCLES", "DYNAMIC_IMPORTS"))
+
+
 def import_graph() -> dict[str, set[str]]:
     """module -> the first-party modules it imports anywhere in its source (function-level and relative imports included, and the
     module named by an importlib.import_module / __import__ call with a string literal). A dynamic target is not resolved here: those
     call sites are listed in DYNAMIC_IMPORTS, so a new one is a decision, not a silent hole in the graph."""
     mods = _modules()
+    facts = _facts()
     graph: dict[str, set[str]] = {m: set() for m in mods}
     for m, path in mods.items():
-        pkg = m.split(".") if path.name == "__init__.py" else m.split(".")[:-1]
-        targets: list[str] = []
-        for node in _runtime_nodes(ast.parse(path.read_text(encoding="utf-8"))):
-            if isinstance(node, ast.Import):
-                targets += [a.name for a in node.names]
-            elif isinstance(node, ast.ImportFrom):
-                if node.level:  # relative: from the module's package, up `level - 1` packages
-                    base = pkg[: len(pkg) - (node.level - 1)] if node.level > 1 else pkg
-                    full = ".".join(base + ([node.module] if node.module else []))
-                else:
-                    full = node.module or ""
-                targets += [full] + [f"{full}.{a.name}" for a in node.names]
-            elif _is_import_call(node) and (name := _literal_name(node)):
-                targets.append(name)
-        for t in targets:
+        for t in facts[path.relative_to(ROOT).as_posix()]["targets"]:
             r = _resolve(t, mods)
             if r is not None and r.split(".")[0] in PACKAGES and r != m:
                 graph[m].add(r)
@@ -113,12 +130,7 @@ def _literal_name(node: ast.AST) -> str | None:
 
 def dynamic_imports() -> dict[str, int]:
     """first-party file -> how many import-by-name calls in it name their module at run time (no string literal)."""
-    out: dict[str, int] = {}
-    for path in _modules().values():
-        n = sum(1 for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))) if _is_import_call(node) and _literal_name(node) is None)
-        if n:
-            out[path.relative_to(ROOT).as_posix()] = n
-    return out
+    return {rel: n for rel, f in _facts().items() if (n := f["dynamic"])}
 
 
 # file -> its run-time import calls (the module comes from data, so the graph cannot see the target). Each is a reviewed site: a

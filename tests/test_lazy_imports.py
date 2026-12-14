@@ -9,6 +9,8 @@ import tomllib
 from collections import Counter
 from pathlib import Path
 
+from tests.scanfacts import scan
+
 ROOT = Path(__file__).resolve().parent.parent
 SELECTED_BY = ("*.py", "pyproject.toml")  # any Python change can add or fix a function-level import; the packages come from pyproject.toml
 PACKAGES = tuple(tomllib.loads((ROOT / "pyproject.toml").read_text())["tool"]["importlinter"]["root_packages"])
@@ -29,22 +31,29 @@ def _is_first_party(node):
     return any(a.name.split(".")[0] in PACKAGES for a in node.names)
 
 
+def _unannotated(rel: str, text: str) -> int:
+    """The function-level first-party imports of one module whose first line has no `# lazy:` comment (a pure function of its text:
+    tests/scanfacts.py caches it by content)."""
+    lines = text.splitlines()
+    n = 0
+    todo: list[tuple[ast.AST, bool]] = [(node, False) for node in ast.parse(text).body]
+    while todo:
+        node, in_function = todo.pop()
+        if isinstance(node, (ast.Import, ast.ImportFrom)):
+            n += in_function and _is_first_party(node) and "# lazy:" not in lines[node.lineno - 1]
+            continue
+        inner = in_function or isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))
+        todo.extend((child, inner) for child in ast.iter_child_nodes(node))
+    return n
+
+
 def unannotated_lazy_imports() -> Counter:
     """the function-level first-party imports whose first line has no `# lazy:` comment, counted per package directory"""
+    files = [path.relative_to(ROOT).as_posix() for pkg in PACKAGES for path in sorted((ROOT / pkg).rglob("*.py"))]
     counts = Counter()
-    for pkg in PACKAGES:
-        for path in sorted((ROOT / pkg).rglob("*.py")):
-            text = path.read_text(encoding="utf-8")
-            lines = text.splitlines()
-            todo: list[tuple[ast.AST, bool]] = [(node, False) for node in ast.parse(text).body]
-            while todo:
-                node, in_function = todo.pop()
-                if isinstance(node, (ast.Import, ast.ImportFrom)):
-                    if in_function and _is_first_party(node) and "# lazy:" not in lines[node.lineno - 1]:
-                        counts[str(path.parent.relative_to(ROOT))] += 1
-                    continue
-                inner = in_function or isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))
-                todo.extend((child, inner) for child in ast.iter_child_nodes(node))
+    for rel, n in scan(__file__, files, _unannotated, text=True, data=("BUDGET",), extra=repr(PACKAGES)).items():
+        if n:
+            counts[str(Path(rel).parent)] += n
     return counts
 
 

@@ -299,14 +299,6 @@
   "cc": 19,
   "stmts": 0
  },
- "tests/test_import_cycles.py::import_graph": {
-  "cc": 19,
-  "stmts": 0
- },
- "tests/test_jitcache_guard.py::test_every_cached_kernel_module_calls_fresh_before_its_first_kernel": {
-  "cc": 17,
-  "stmts": 0
- },
  "tests/test_kfkernel.py::_Ref.correct": {
   "cc": 16,
   "stmts": 0
@@ -328,7 +320,7 @@
   "stmts": 0
  },
  "tests/test_repo_rules.py::test_no_new_mixin_classes": {
-  "cc": 21,
+  "cc": 18,
   "stmts": 0
  },
  "tests/test_rezero.py::test_rezero_while_off_and_stopped_moves_nothing_and_saves_the_calibration": {

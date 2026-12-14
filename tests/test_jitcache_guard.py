@@ -9,6 +9,7 @@ import ast
 import subprocess
 
 from source import closure
+from tests.scanfacts import scan
 
 ROOT = closure.ROOT
 SELECTED_BY = ("*.py",)  # every kernel module and its closure: any Python change (source/affected.py)
@@ -29,30 +30,33 @@ def _cached_module(tree) -> bool:
     )  # space/'s njit: cache=True (space/nbjit.py, re-exported by space/ik.py)
 
 
+def _fresh_verdict(rel: str, tree: ast.Module) -> str | None:
+    """None: no cached kernel in this module. "": its fresh(__file__) comes before its first kernel. Else what is wrong (a pure function of the
+    module's text: tests/scanfacts.py caches it by content)."""
+    if not _cached_module(tree):
+        return None
+    defs = [i for i, n in enumerate(tree.body) if isinstance(n, ast.FunctionDef) and n.decorator_list]
+    if not defs:  # no kernel of its own (space/nbjit.py: the decorator)
+        return None
+    calls = [
+        i
+        for i, n in enumerate(tree.body)
+        if isinstance(n, ast.Expr)
+        and isinstance(n.value, ast.Call)
+        and getattr(n.value.func, "id", None) == "fresh"
+        and [getattr(a, "id", None) for a in n.value.args] == ["__file__"]
+    ]
+    if not calls:
+        return f"{rel}: cached kernels without a module-level fresh(__file__)"
+    return "" if calls[0] < defs[0] else f"{rel}: fresh(__file__) after its first decorated def"
+
+
 def test_every_cached_kernel_module_calls_fresh_before_its_first_kernel():
     files = subprocess.run(["git", "ls-files", "*.py"], cwd=ROOT, capture_output=True, text=True, check=True).stdout.split()
-    checked = 0
-    for f in files:
-        if f.startswith(("tests/", "source/")):
-            continue
-        tree = ast.parse((ROOT / f).read_text())
-        if not _cached_module(tree):
-            continue
-        defs = [i for i, n in enumerate(tree.body) if isinstance(n, ast.FunctionDef) and n.decorator_list]
-        if not defs:  # no kernel of its own (space/nbjit.py: the decorator)
-            continue
-        calls = [
-            i
-            for i, n in enumerate(tree.body)
-            if isinstance(n, ast.Expr)
-            and isinstance(n.value, ast.Call)
-            and getattr(n.value.func, "id", None) == "fresh"
-            and [getattr(a, "id", None) for a in n.value.args] == ["__file__"]
-        ]
-        assert calls, f"{f}: cached kernels without a module-level fresh(__file__)"
-        assert calls[0] < defs[0], f"{f}: fresh(__file__) after its first decorated def"
-        checked += 1
-    assert checked >= 18
+    verdicts = scan(__file__, [f for f in files if not f.startswith(("tests/", "source/"))], _fresh_verdict)
+    wrong = [v for v in verdicts.values() if v]
+    assert not wrong, wrong[0]
+    assert sum(v == "" for v in verdicts.values()) >= 18
 
 
 READS = {"open", "read_text", "read_bytes", "load", "loads", "getenv", "fromfile", "loadtxt", "genfromtxt"}

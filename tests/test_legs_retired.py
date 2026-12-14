@@ -6,6 +6,8 @@ import ast
 import re
 from pathlib import Path
 
+from tests.scanfacts import scan
+
 ROOT = Path(__file__).resolve().parent.parent
 LEGSD_CONTROL = {"arrive", "roundtrip", "EASE", "RUN_PEAK", "TH"}  # the daemon's own names (the retired daemon's files)
 CODE_DIRS = ("host", "ident", "vision", "bench", "tools", "web", "tests")
@@ -35,17 +37,24 @@ def test_no_code_names_the_retired_daemon():
     assert not hits, hits
 
 
+def _control_defs(rel: str, tree: ast.Module) -> list[str]:
+    """The legsd control names a module defines at its top level (a local variable named like a verb is not a definition); cached by content."""
+    out = []
+    for node in tree.body:
+        names = [node.name] if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)) else []
+        if isinstance(node, ast.Assign):
+            names = [t.id for t in node.targets if isinstance(t, ast.Name)]
+        out += [n for n in names if n in LEGSD_CONTROL]
+    return out
+
+
 def test_each_legsd_control_name_is_defined_once_or_not_at_all():
     """A module-level definition of a legsd control name exists once in the repo (the one owner): a copy would be a second rule."""
-    defs = {}
-    for f in _code_files({".py"}):
-        for node in ast.parse(f.read_text()).body:  # module level only: a local variable named like a verb is not a definition
-            names = [node.name] if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)) else []
-            if isinstance(node, ast.Assign):
-                names = [t.id for t in node.targets if isinstance(t, ast.Name)]
-            for n in names:
-                if n in LEGSD_CONTROL:
-                    defs.setdefault(n, []).append(str(f.relative_to(ROOT)))
+    defs: dict[str, list[str]] = {}
+    files = [str(f.relative_to(ROOT)) for f in _code_files({".py"})]
+    for rel, names in scan(__file__, files, _control_defs, data=("LEGSD_CONTROL",)).items():
+        for n in names:
+            defs.setdefault(n, []).append(rel)
     copies = {n: where for n, where in defs.items() if len(where) > 1}
     assert not copies, copies
 
@@ -60,15 +69,20 @@ def test_the_retired_port_appears_only_in_the_retirement_note():
     assert not hits, hits
 
 
+def _calls_rezero(rel: str, tree: ast.Module) -> bool:
+    return any(
+        isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) and node.func.attr == "rezero" for node in ast.walk(tree)
+    )  # (cached by content)
+
+
 def test_rezero_has_one_caller_the_calrun_zero_apply_verb():
     """The calibration file is written only through calrun.zero.apply (host/cal/calwrites.zero_apply -> host/calrun/rezero.py). Any other call
     to rezero() in production code is a second writer (tests may call it directly)."""
-    callers = []
-    for d in ("host", "ident", "vision", "bench", "tools"):
-        for f in (ROOT / d).rglob("*.py"):
-            if f.name == "rezero.py" or "fixtures" in f.parts:
-                continue
-            for node in ast.walk(ast.parse(f.read_text())):
-                if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) and node.func.attr == "rezero":
-                    callers.append(str(f.relative_to(ROOT)))
+    files = [
+        str(f.relative_to(ROOT))
+        for d in ("host", "ident", "vision", "bench", "tools")
+        for f in (ROOT / d).rglob("*.py")
+        if f.name != "rezero.py" and "fixtures" not in f.parts
+    ]
+    callers = [rel for rel, hit in scan(__file__, files, _calls_rezero).items() if hit]
     assert sorted(set(callers)) == ["host/calrun/calwrites.py"], callers

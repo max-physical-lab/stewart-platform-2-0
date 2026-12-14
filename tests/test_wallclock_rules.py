@@ -17,7 +17,8 @@ from __future__ import annotations
 import ast
 from typing import NamedTuple
 
-from tests.test_repo_rules import ROOT, tracked
+from tests.scanfacts import scan
+from tests.test_repo_rules import tracked
 
 SELECTED_BY = ("*.py",)  # any Python change can add or move a timing claim
 
@@ -245,16 +246,18 @@ def _sub_second_wall_asserts(tree: ast.Module) -> list[int]:
     return sorted(lines)
 
 
+def _wall_lines(rel: str, tree: ast.Module) -> list[int]:
+    return _sub_second_wall_asserts(tree)  # (a pure function of the module's text: tests/scanfacts.py caches it by content)
+
+
 def test_wall_clock_limits_under_a_second_are_timing_tests() -> None:
     """A check that compares a wall-clock reading with a literal limit under one second is a speed claim: it carries the
     timing marker (pyproject.toml; on the test, its class, or a module pytestmark), or its bound is derived (500 times a named
     structural quantity, a separation from a named constant). A literal sub-second wall limit fails on a loaded machine for no
     real reason (audit-3 tests:2). Async tests count."""
-    bad = []
-    for f in tracked(".py"):
-        if not f.startswith("tests/test_"):
-            continue
-        bad += [f"{f}:{n}" for n in _sub_second_wall_asserts(ast.parse((ROOT / f).read_text()))]
+    files = [f for f in tracked(".py") if f.startswith("tests/test_")]
+    found = scan(__file__, files, _wall_lines)
+    bad = [f"{f}:{n}" for f in files for n in found[f]]
     assert not bad, f"sub-second wall limits (mark the test timing, or derive the bound): {bad}"
 
 

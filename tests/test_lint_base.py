@@ -6,7 +6,7 @@ import shutil
 import subprocess
 from pathlib import Path
 
-SELECTED_BY = ("tools/lint.sh",)
+SELECTED_BY = ("tools/lint.sh", "tools/felix-venv.sh")
 LINT = Path(__file__).resolve().parent.parent / "tools" / "lint.sh"
 
 
@@ -14,6 +14,11 @@ def checkout(tmp_path):
     """(a repo holding only lint.sh, the environment to run it in)."""
     (tmp_path / "tools").mkdir()
     shutil.copy(LINT, tmp_path / "tools" / "lint.sh")
+    (tmp_path / ".gitignore").write_text("node_modules\n")
+    (tmp_path / "node_modules" / ".bin").mkdir(parents=True)  # (the environment check of lint.sh: the node tools it runs through npx are there)
+    for tool in ("tsc", "eslint", "knip", "depcruise"):
+        (tmp_path / "node_modules" / ".bin" / tool).write_text("#!/bin/sh\n")
+        (tmp_path / "node_modules" / ".bin" / tool).chmod(0o755)
     env = {k: v for k, v in os.environ.items() if k != "BASE" and not k.startswith("GIT_")}
     for args in (["init", "-q"], ["add", "-A"], ["-c", "user.name=t", "-c", "user.email=t@local", "commit", "-q", "--no-gpg-sign", "-m", "init"]):
         subprocess.run(["git", "-C", str(tmp_path), *args], env=env, check=True)

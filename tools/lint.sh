@@ -19,22 +19,26 @@
 #   strict JS               tools/strict_gate_js.py: the same ratchet for web/*.js over tsconfig.strict.json's "files" (strict: true). #160
 #   complexity              tools/complexity_gate.py: no new or grown function over CC 16 or 50 statements (baseline shrinks only; #162); host/ and
 #                           tests/ may not grow faster than a daily line budget (net-line budget, #1028)
-#   rules, ratchets, guards, hub-imports, real-imports
+#   rules, hub-imports, real-imports
 #                           the source-scanning repo-rule tests (main went red on them when a push skipped them: private_reach, handler_registry,
-#                           import cycles, the 500-line cap). rules: test_repo_rules (27 s, as long as basedpyright); ratchets: getattr,
-#                           handler_registry, private_reach, session_stub, import_cycles, entrypoints; guards: cli_machine_reads, lazy_imports, skip_rules,
-#                           wallclock_rules, one_implementation, legs_retired, jitcache_guard, plan_ids, vendor_three, emu_child_imports;
-#                           hub-imports and real-imports: a fresh process imports the hub / the real modules and names what got loaded
-#                           (17 s each, so one stage each). They see no built products (SP2_ASSETS_DIR). Left out: test_write_path_guard (85 s), the tests that need built web/assets
+#                           import cycles, the 500-line cap), ONE pytest process: test_repo_rules, the ratchets (getattr, handler_registry,
+#                           private_reach, session_stub, stub_conformance, import_cycles, entrypoints) and the guards (cli_machine_reads,
+#                           lazy_imports, skip_rules, wallclock_rules, one_implementation, legs_retired, jitcache_guard, plan_ids, vendor_three,
+#                           emu_child_imports). Each scan reads its per-file facts from tests/scanfacts.py (cached by the file's content, on this
+#                           machine): a run parses the files that changed, and its verdict is the cold run's. hub-imports and real-imports: a
+#                           fresh process imports the hub / the real modules and names what got loaded (10 s each, so one stage each). They see no
+#                           built products (SP2_ASSETS_DIR). Left out: test_write_path_guard (85 s), the tests that need built web/assets
 #                           (test_imports, test_calib, test_geometry_docs, test_assets_fresh) and every other file, which takes the sim stack.
 #   regen                   tools/regen.py --check: the files the repo derives from its own code (the page's verb rows, the power fixtures, the refusals, the
 #                           firmware test vectors) are what their generators make now; the fix is `sh tools/regen.sh` (one table, #1017)
 #   allowances              tools/allowance_gate.py: the "may only shrink" files (complexity baseline, eslint suppressions, lizard
 #                           whitelist, the ratchets' ALLOWED) against BASE: no new key, no raised count (audit-5)
 #
-# Every step runs (in parallel, see `step` below; the type check after the others, alone: all together they peaked at 2.0–2.7 GB,
-# in turn at 1.6–2.0 GB, ~25 s longer, and a Mac with the apps open could not take 2.7 GB), each is timed, the exit status is
-# 1 if any failed. A new Python hit is fixed, not baselined: only a hit the checker gets wrong goes in as `# pyright: ignore[rule]` / `# noqa: Bxxx`, with why.
+# The steps run in TIERS (see `step`/`settle` below), each tier's steps in parallel: 0 the environment (1 s); 1 the cheap static checks, the formatters,
+# the gates and the two import-isolation tests (~6 s, ≤1.5 GB); 2 the repo-rule tests and the type check, the two likeliest failures and the longest
+# steps (~2 GB together), with vulture. A tier with a failure ends the run (exit 1, that tier's failures printed): the 25 failed runs of 12-14 lost 40-120 s
+# each to stages that could not change the verdict (#1022). SP2_LINT_KEEP_GOING=1 runs every tier (CI). Each is timed. A new Python hit is fixed, not
+# baselined: only a hit the checker gets wrong goes in as `# pyright: ignore[rule]` / `# noqa: Bxxx`, with why.
 set -u
 cd "$(dirname "$0")/.." || exit 2
 
@@ -60,42 +64,74 @@ done
   exit 2
 }
 
-# The stages are independent, so each runs as a background job (the lint takes the longest stage, not the sum). A stage's output and
-# its status line are printed in the order the stages were named, after all of them finished.
+# The stages run as background jobs in TIERS, cheapest first: every stage of a tier runs at once, the tier's outputs print together, and a tier
+# with a failure ends the run there (the later tiers' CPU is not spent on a tree that already fails; the author fixes and runs again, the
+# first tiers cost seconds). SP2_LINT_KEEP_GOING=1 runs every tier anyway (CI: it has no queue to wait in, and wants the full list).
 res=$(mktemp -d) || { echo "lint: no temp dir" >&2; exit 2; }
 trap 'rm -rf "$res"' EXIT
 # The verdict is the commit's: built products (web/assets, gitignored) are not in it, so the tests here see none, as a fresh clone
 # does (a stale set in this checkout failed them until it was rebuilt: stewart #797).
 export SP2_ASSETS_DIR="$res/no-assets"
-names=
+tier= failed=
 step() { # step <name> <command …>
   name=$1; shift
-  names="$names $name"
+  tier="$tier $name"
   ( t0=$(date +%s)
     if "$@" >"$res/$name.out" 2>&1; then r=ok; else r=FAILED; fi
     echo "lint: $name $r ($(($(date +%s) - t0)) s)" >"$res/$name.status" ) &
 }
+settle() { # settle: wait for the stages of this tier, print them in the order named; exit 1 after a tier with a failure (unless KEEP_GOING)
+  wait
+  bad=
+  for name in $tier; do
+    cat "$res/$name.out"
+    cat "$res/$name.status" >&2
+    case $(cat "$res/$name.status") in *" $name ok "*) ;; *) bad="$bad $name" ;; esac  # (a stage that died before its status has not passed: #722)
+  done
+  tier=
+  failed="$failed$bad"
+  [ -z "$bad" ] || [ -n "${SP2_LINT_KEEP_GOING:-}" ] || { echo "lint: failed:$failed (the later tiers did not run: fix these, run again)" >&2; exit 1; }
+}
 
-step ruff uv run ruff check . --output-format concise
-# tsc resolves the pages' "hwc/…" imports through .hwc-web (gitignored), a link to hwc's browser modules (`uv run hwc path web`)
+# Tier 0, the environment (1 s): a checkout without node_modules (a new worktree) failed tsc, depcruise, knip and eslint at 4 s each, 5 of the
+# 25 failed lint runs of 12-14 (#1022). node_modules becomes a copy-on-write CLONE of the keyed copy for this package-lock.json (tools/felix-venv.sh
+# ensure-node: one `npm ci` per lock on this machine): instant, no space, and a later `npm install` here changes this checkout only, never the
+# shared copy or another worktree (a link did: stewart-worktree-setup-traps). A directory that is there but lacks a tool is the checkout's own: it
+# is told to `npm ci`, not replaced; a link a lane made works as it is.
+if [ ! -x node_modules/.bin/tsc ] || [ ! -x node_modules/.bin/eslint ] || [ ! -x node_modules/.bin/knip ] || [ ! -x node_modules/.bin/depcruise ]; then
+  [ ! -e node_modules ] || [ -L node_modules ] || { echo "lint: node_modules here lacks a tool lint runs: run \`npm ci\` in $PWD, then lint again" >&2; exit 2; }
+  echo "lint: node_modules is missing here: cloning the keyed copy for package-lock.json (tools/felix-venv.sh ensure-node)" >&2
+  keyed=$(sh tools/felix-venv.sh ensure-node "$HOME/.cache/sp2-node" | tail -n 1) && [ -d "$keyed/node_modules" ] && {
+    rm -rf node_modules
+    cp -cR "$keyed/node_modules" node_modules 2>/dev/null || cp -R --reflink=auto "$keyed/node_modules" node_modules 2>/dev/null || cp -R "$keyed/node_modules" node_modules
+  } && [ -x node_modules/.bin/tsc ] || {
+    echo "lint: no node_modules for this checkout: run \`npm ci\` in $PWD, then lint again" >&2
+    exit 2
+  }
+fi
+if [ -e .venv ] && ! uv sync --check --frozen >/dev/null 2>&1; then  # (no .venv: `uv run` makes one; a lane copy has UV_PROJECT_ENVIRONMENT)
+  echo "lint: .venv does not match uv.lock: run \`uv sync --frozen\` in $PWD, then lint again" >&2
+  exit 2
+fi
+
+# tsc and the strict JS gate resolve the pages' "hwc/…" imports through .hwc-web (gitignored), a link to hwc's browser modules (`uv run hwc path web`).
 ln -sfn "$(uv run hwc path web)" .hwc-web
-step tsc npx --no-install tsc -p tsconfig.json
+
+# Tier 1, seconds: the checks a small change breaks most (in the 12-14 census: complexity, type errors, formatting) and the cheap whole-repo ones.
+step ruff uv run ruff check . --output-format concise
+step ruff-format uv run ruff format --check .  # the whole repo is formatted (pyproject.toml [tool.ruff] line-length; swept once 2026-12-07, #158)
 step baseline uv run python tools/baseline_guard.py  # empty by rule (tools/baseline_guard.py)
+# function size and complexity: no new or grown function over CC 16 or 50 statements (format-invariant), radon cached per file by content (tools/complexity_gate.py, #162; tools/complexity_baseline.json only shrinks)
+step complexity uv run python -I tools/complexity_gate.py
+# every "only shrinks" allowance file, judged against BASE (not the tree that raised it): no new key, no raised count (tools/allowance_gate.py, audit-5)
+step allowances uv run python -I tools/allowance_gate.py "$base"
+# every type suppression names its rule and states its reason on the same line (tools/suppression_gate.py, #160; PGH003 covers the blanket form)
+step suppression uv run python -I tools/suppression_gate.py
+# every derived fixture is what its generator makes now (tools/regen.py): one line says to run `sh tools/regen.sh`
+step regen uv run python -I tools/regen.py --check
 step imports uv run lint-imports --no-cache  # the package layers (pyproject.toml [tool.importlinter])
 step depcruise npx --no-install depcruise --config .dependency-cruiser.control.cjs --output-type err web/control  # no import cycle under web/control (.dependency-cruiser.control.cjs)
-step knip npx --no-install knip --include exports,types,nsExports --no-progress  # no unused export under web/, tests/, tools/ (knip.json entries; knip 6.45.1, pinned in package.json)
-# web/ function-size gate (#163, ADR-0017, a ratchet: complexity 15 and 80 lines; eslint.config.mjs, eslint-suppressions.json, whose offender list may only shrink)
-step eslint npx --no-install eslint web
-# firmware/g474 core and src function-size gate (#164, a ratchet: CCN 15 and 50 lines; firmware/g474/whitelizard.txt, whose list may only shrink)
-step lizard uvx lizard==1.26.1 -W firmware/g474/whitelizard.txt firmware/g474/core firmware/g474/src -C 15 -L 50 -w
-
-# Python gates on the .py files changed since BASE (committed, staged, unstaged, untracked); never the whole repo.
 pyfiles=$( { git diff --name-only --no-renames --diff-filter=ACMR "$base" -- '*.py'; git ls-files --others --exclude-standard -- '*.py'; } | sort -u | while read -r f; do [ -f "$f" ] && echo "$f"; done)
-# ruff format: the whole repo is formatted (pyproject.toml [tool.ruff] line-length; swept once 2026-12-07, so a one-line edit never
-# reformats its whole file: #158)
-step ruff-format uv run ruff format --check .
-# vulture: dead code at >= 80 % (pyproject [tool.vulture]; the whitelist is tools/vulture_whitelist.py, scanned as code)
-step vulture uv run vulture
 # the JS half (tools/strict_gate_js.py, #160): tsconfig.strict.json's listed web/ modules stay strict-clean and a changed web/ module
 # that passes strict is listed there. The changed web/*.js, as above.
 if [ -n "$all" ]; then
@@ -105,22 +141,20 @@ else
   # shellcheck disable=SC2086 — paths in this repo have no spaces
   step strict-js uv run python -I tools/strict_gate_js.py $jsfiles
 fi
-# function size and complexity: no new or grown function over CC 16 or 50 statements (format-invariant) (tools/complexity_gate.py, #162; tools/complexity_baseline.json only shrinks)
-step complexity uv run python -I tools/complexity_gate.py
-# every "only shrinks" allowance file, judged against BASE (not the tree that raised it): no new key, no raised count (tools/allowance_gate.py, audit-5)
-step allowances uv run python -I tools/allowance_gate.py "$base"
-# every type suppression names its rule and states its reason on the same line (tools/suppression_gate.py, #160; PGH003 covers the blanket form)
-step suppression uv run python -I tools/suppression_gate.py
-# every derived fixture is what its generator makes now (tools/regen.py): one line says to run `sh tools/regen.sh`
-step regen uv run python -I tools/regen.py --check
-# the repo-rule tests (see the header): source scans, run here so a push cannot skip them. One stage per slow file, so the lint takes the longest one.
+step tsc npx --no-install tsc -p tsconfig.json
+step knip npx --no-install knip --include exports,types,nsExports --no-progress  # no unused export under web/, tests/, tools/ (knip.json entries; knip 6.45.1, pinned in package.json)
+# web/ function-size gate (#163, ADR-0017, a ratchet: complexity 15 and 80 lines; eslint.config.mjs, eslint-suppressions.json, whose offender list may only shrink)
+step eslint npx --no-install eslint web
+# firmware/g474 core and src function-size gate (#164, a ratchet: CCN 15 and 50 lines; firmware/g474/whitelizard.txt, whose list may only shrink)
+step lizard uvx lizard==1.26.1 -W firmware/g474/whitelizard.txt firmware/g474/core firmware/g474/src -C 15 -L 50 -w
 pt='env SP2_STAGED=1 uv run pytest -q -p no:cacheprovider'  # (SP2_STAGED: a gate's run is not an estimate sample, tests/conftest.py)
-step rules $pt tests/test_repo_rules.py
-step ratchets $pt tests/test_getattr_ratchet.py tests/test_handler_registry.py tests/test_private_reach_ratchet.py tests/test_session_stub_ratchet.py tests/test_stub_conformance.py tests/test_fake_names.py tests/test_import_cycles.py tests/test_entrypoints.py
-step guards $pt tests/test_lazy_imports.py tests/test_skip_rules.py tests/test_wallclock_rules.py tests/test_one_implementation.py tests/test_legs_retired.py tests/test_jitcache_guard.py tests/test_plan_ids.py tests/test_vendor_three.py tests/test_emu_child_imports.py tests/test_cli_machine_reads.py
+# hub-imports and real-imports: a fresh process imports the hub / the real modules and names what got loaded
 step hub-imports $pt tests/test_hub_startup_heavy_imports.py
 step real-imports $pt tests/test_real_no_sim_imports.py
+settle
 
+# Tier 2, the likely failures (in the 12-14 census: the repo rules 14 of 25, the types 10), which take the longest: the rule tests and the type check at once
+# (~2 GB together), with vulture (one core; a name is dead only if no file uses it, so it has no per-file part; it failed in none of those runs).
 # The Python types (one stage, tools/strict_gate.py: basedpyright's own check and the strict-typing ratchet in one run, #160 #920; the
 # scope is computed in it). The check's scope: the changed files and their
 # importers (tools/pyright_scope.py): a name removed from a module is an error in the files that import it (--no-renames: a moved
@@ -145,14 +179,11 @@ stage_basedpyright() {
   types $pyfiles --scope $scoped || rc=1  # (it runs with nothing changed too: a listed path's closure may have changed under it)
   return $rc
 }
-wait  # basedpyright alone: the biggest step, ~1.4 GB warm and 2.2 cold (the header)
-step basedpyright stage_basedpyright
-
-wait
-failed=
-for name in $names; do
-  cat "$res/$name.out"
-  cat "$res/$name.status" >&2
-  case $(cat "$res/$name.status") in *" $name ok "*) ;; *) failed="$failed $name" ;; esac  # (a stage that died before its status has not passed: #722)
-done
+# the repo-rule tests (see the header): source scans, run here so a push cannot skip them. ONE pytest process for all of them: the scans read
+# each file's facts from the cache of tests/scanfacts.py (a file parsed once per content, ever), so a run parses what changed.
+step rules $pt tests/test_repo_rules.py tests/test_getattr_ratchet.py tests/test_handler_registry.py tests/test_private_reach_ratchet.py tests/test_session_stub_ratchet.py tests/test_stub_conformance.py tests/test_fake_names.py tests/test_import_cycles.py tests/test_entrypoints.py tests/test_lazy_imports.py tests/test_skip_rules.py tests/test_wallclock_rules.py tests/test_one_implementation.py tests/test_legs_retired.py tests/test_jitcache_guard.py tests/test_plan_ids.py tests/test_vendor_three.py tests/test_emu_child_imports.py tests/test_cli_machine_reads.py tests/test_scanfacts.py tests/test_complexity_cache.py
+# vulture: dead code at >= 80 % (pyproject [tool.vulture]; the whitelist is tools/vulture_whitelist.py, scanned as code)
+step vulture uv run vulture
+step basedpyright stage_basedpyright  # (the biggest step, ~1.4 GB warm and 2.2 cold)
+settle
 [ -z "$failed" ] || { echo "lint: failed:$failed" >&2; exit 1; }

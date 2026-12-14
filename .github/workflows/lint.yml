@@ -44,6 +44,7 @@ jobs:
         env:
           # the changed-file scope: a push checks what it pushed (on main, origin/main is that commit, so the merge-base would be empty)
           BASE: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
+          SP2_LINT_KEEP_GOING: "1"  # no queue to wait in: every tier runs, the run lists every failure (tools/lint.sh)
         run: npm run lint
 
       - name: Regression test for each fix commit (#156)

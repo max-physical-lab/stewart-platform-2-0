@@ -9,6 +9,8 @@ from __future__ import annotations
 import ast
 from pathlib import Path
 
+from tests.scanfacts import scan
+
 ROOT = Path(__file__).resolve().parent.parent
 SELECTED_BY = ("*.py",)  # the AST scan reads every production module (source/affected.py)
 PKGS = ("core", "kin", "host", "plant", "control", "evals", "space", "twin", "ident", "bench", "vision", "mech", "tools", "source")
@@ -20,27 +22,30 @@ ALLOWED = {  # file -> the (c) calls it keeps
 }
 
 
-def _counts() -> dict[str, int]:
-    out: dict[str, int] = {}
-    for pkg in PKGS:
-        for p in sorted((ROOT / pkg).rglob("*.py")):
-            rel = p.relative_to(ROOT).as_posix()
-            if {".venv", "node_modules", "tests"} & set(p.parts):
-                continue
-            tree = ast.parse(p.read_text(encoding="utf-8"), rel)
-            n = sum(
-                1
-                for node in ast.walk(tree)
-                if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id == "getattr" and len(node.args) == 3
-            )
-            if n:
-                out[rel] = n
-    return out
+def _getattr_calls(rel: str, tree: ast.Module) -> list[int]:
+    """The lines of the three-argument getattr calls in one module (a pure function of its text: tests/scanfacts.py caches it by content)."""
+    return [
+        node.lineno
+        for node in ast.walk(tree)
+        if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id == "getattr" and len(node.args) == 3
+    ]
+
+
+def _counts() -> dict[str, list[int]]:
+    files = [
+        p.relative_to(ROOT).as_posix() for pkg in PKGS for p in sorted((ROOT / pkg).rglob("*.py")) if not ({".venv", "node_modules", "tests"} & set(p.parts))
+    ]
+    return {rel: lines for rel, lines in scan(__file__, files, _getattr_calls, data=("ALLOWED",)).items() if lines}
 
 
 def test_getattr_defaults_only_go_down():
     counts = _counts()
-    more = {f: (n, ALLOWED.get(f, 0)) for f, n in counts.items() if n > ALLOWED.get(f, 0)}
-    less = {f: (counts.get(f, 0), n) for f, n in ALLOWED.items() if counts.get(f, 0) < n}
-    assert not more, f"new three-argument getattr (set the attribute where the object is built): {more}"
-    assert not less, f"lower the allowance in ALLOWED to the new counts: {less}"
+    more = {
+        f"{f}:{','.join(map(str, lines))}": f"{len(lines)} calls, allowed {ALLOWED.get(f, 0)}" for f, lines in counts.items() if len(lines) > ALLOWED.get(f, 0)
+    }
+    less = {f: (len(counts.get(f, [])), n) for f, n in ALLOWED.items() if len(counts.get(f, [])) < n}
+    assert not more, (
+        f"a new three-argument getattr(obj, name, default) hides a missing attribute: set the attribute where the object is built, or if absence is "
+        f"legitimate add `# (c) why` on the call and raise ALLOWED in tests/test_getattr_ratchet.py: {more}"
+    )
+    assert not less, f"lower the allowance in ALLOWED (tests/test_getattr_ratchet.py) to the new counts, (now, allowed): {less}"

@@ -87,7 +87,10 @@ def test_no_orphan_entrypoints():
     dirs = tuple(reg["dirs"])
     registered = set(reg["modules"]) | set(reg["files"])
     orphans = [p for p in start_able() if p not in registered and not p.startswith(dirs)]
-    assert not orphans, f"entrypoints with no registry entry (add them to deploy/entrypoints.json): {sorted(orphans)}"
+    assert not orphans, (
+        f'programs with an `if __name__ == "__main__"` guard (or __main__.py) and no entry: {sorted(orphans)}. Add each to "files" in deploy/entrypoints.json as '
+        f'{{"role": one of {sorted(ROLES)}, "hardware": true|false, "owner_check": one of {sorted(OWNERS)}}}, or remove the guard'
+    )
 
 
 def test_registry_and_code_agree_on_start_able_programs():
@@ -98,7 +101,7 @@ def test_registry_and_code_agree_on_start_able_programs():
     dirs = tuple(reg["dirs"])
     files = set(reg["files"])
     stale = sorted(p for p in files if p not in starts)
-    assert not stale, f"deploy/entrypoints.json lists files that are no longer programs (drop them): {stale}"
+    assert not stale, f'deploy/entrypoints.json "files" lists {stale}, which have no __main__ guard any more: delete those entries (or restore the guard)'
     contract = " ".join(text(f) for f in ("host/contract/verbtable.py", "host/contract/calrows.py", "host/contract/verbs.py"))
     cited = {
         m.rstrip(".").replace(".", "/") + ".py"
@@ -110,5 +113,7 @@ def test_registry_and_code_agree_on_start_able_programs():
     }
     verb_scripts = {p for p in cited if p in starts}
     missing = sorted(p for p in starts - files - set(reg["modules"]) if not p.startswith(dirs))
-    assert not missing, f"start-able programs with no entry in deploy/entrypoints.json: {missing}"
+    assert not missing, (
+        f'start-able programs with no entry: {missing}. Add each to "files" in deploy/entrypoints.json: {{"role": ..., "hardware": ..., "owner_check": ...}} (see an existing entry)'
+    )
     assert verb_scripts <= files | set(reg["modules"]), f"verb-named scripts with no entry: {sorted(verb_scripts - files - set(reg['modules']))}"

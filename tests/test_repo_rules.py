@@ -17,8 +17,10 @@ import sys
 import tomllib
 from pathlib import Path
 
-from tests.cite_guard import CODE_SUFFIXES, DOC_SUFFIXES, Index, stale_in
+from tests.cite_guard import CODE_SUFFIXES, DOC_SUFFIXES, Index, stale_cached, stale_in
+from tests.classfacts import class_bodies, class_heads
 from tests.helpers import tracked
+from tests.scanfacts import scan
 
 ROOT = Path(__file__).resolve().parent.parent
 MAX_LINES = 500  # was 300 until 2026-11-30: 82 files sat at 250–300 and classes were cut into mixins to fit
@@ -65,30 +67,17 @@ def test_files_are_at_most_500_lines() -> None:
 KNOWN_MIXINS: dict[str, str] = {}
 
 
-def _base_name(node: ast.expr) -> str | None:
-    if isinstance(node, ast.Name):
-        return node.id
-    if isinstance(node, ast.Attribute):
-        return node.attr
-    if isinstance(node, ast.Subscript):
-        return _base_name(node.value)
-    return None
-
-
 def test_no_new_mixin_classes() -> None:
     """A class with two or more first-party bases, or a first-party base named *Mixin, is a mixin: the ratchet fails on a new one
     and on an allow-listed one that is gone."""
-    files = tracked(".py")
-    trees = {f: ast.parse((ROOT / f).read_text(encoding="utf-8"), filename=f) for f in files}
-    defined = {n.name for t in trees.values() for n in ast.walk(t) if isinstance(n, ast.ClassDef)}
+    facts = class_heads(tracked(".py"))
+    defined = {c["name"] for cs in facts.values() for c in cs}
     found: dict[str, str] = {}
-    for f, tree in trees.items():
-        for node in ast.walk(tree):
-            if not isinstance(node, ast.ClassDef):
-                continue
-            first_party = [b for b in map(_base_name, node.bases) if b in defined]  # first-party: defined in this repo (stdlib/third-party bases never are)
+    for f, cs in facts.items():
+        for c in cs:
+            first_party = [b for b in c["bases"] if b in defined]  # first-party: defined in this repo (stdlib/third-party bases never are)
             if len(first_party) >= 2 or any(b.endswith("Mixin") for b in first_party):
-                found[node.name] = f
+                found[c["name"]] = f
     new = {c: f for c, f in found.items() if c not in KNOWN_MIXINS}
     assert not new, f"new mixin classes (compose instead: a collaborator passed in, or one class): {new}"
     gone = sorted(set(KNOWN_MIXINS) - set(found))
@@ -97,52 +86,18 @@ def test_no_new_mixin_classes() -> None:
     assert not moved, f"allow-listed mixin moved (was, now): fix KNOWN_MIXINS: {moved}"
 
 
-def _own_names(cls: ast.ClassDef) -> set[str]:
-    """What a class defines itself: its methods, its class-level names, and the attributes its __init__ sets. A TYPE_CHECKING declaration is
-    not a definition: it reads as one to the type checker, not at run time."""
-    own = set()
-    for node in cls.body:
-        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
-            own.add(node.name)
-            if node.name == "__init__":
-                own |= {
-                    t.attr
-                    for n in ast.walk(node)
-                    if isinstance(n, (ast.Assign, ast.AnnAssign))
-                    for t in _targets(n)
-                    if isinstance(t, ast.Attribute) and isinstance(t.value, ast.Name) and t.value.id == "self"
-                }
-        elif isinstance(node, ast.Assign):
-            own |= {t.id for t in node.targets if isinstance(t, ast.Name)}
-        elif isinstance(node, ast.AnnAssign) and isinstance(node.target, ast.Name):
-            own.add(node.target.id)
-    return own
-
-
-def _targets(n: ast.Assign | ast.AnnAssign) -> list[ast.expr]:
-    return list(n.targets) if isinstance(n, ast.Assign) else [n.target]
-
-
-def _self_reads(cls: ast.ClassDef) -> set[str]:
-    return {
-        n.attr for n in ast.walk(cls) if isinstance(n, ast.Attribute) and isinstance(n.value, ast.Name) and n.value.id == "self" and isinstance(n.ctx, ast.Load)
-    }
-
-
 def test_no_first_party_base_reads_what_its_subclass_owns() -> None:
     """Round 19 #220: a first-party base whose methods read `self.<attr>` that it does not define is a mixin in disguise (the subclass owns
     the field): the session's end was one (realend.SessionEnd read RealLive's fields). Such a base is a collaborator object the owner holds
     (`self.end = SessionEnd(self)`), or the attribute moves onto the base. The allow-list is empty; a name here needs a reason."""
-    trees = {f: ast.parse((ROOT / f).read_text(encoding="utf-8"), filename=f) for f in tracked(".py") if f.startswith("host/")}
-    classes = {n.name: n for t in trees.values() for n in ast.walk(t) if isinstance(n, ast.ClassDef)}
+    classes = {c["name"]: c for f, cs in class_bodies([f for f in tracked(".py") if f.startswith("host/")]).items() for c in cs}
     bad: dict[str, list[str]] = {}
     for name, cls in classes.items():
-        for base in map(_base_name, cls.bases):
+        for base in cls["bases"]:
             if base in classes and base not in KNOWN_SUBCLASS_READERS:
-                base_cls = classes[base]
-                if any(isinstance(n, ast.FunctionDef) and n.name == "__init__" for n in base_cls.body):
+                if classes[base]["has_init"]:
                     continue  # a base that initializes its own state is a base, not a mixin
-                missing = sorted((_self_reads(base_cls) - _own_names(base_cls)) - {"__class__"})
+                missing = sorted(set(classes[base]["reads"]) - set(classes[base]["own"]) - {"__class__"})
                 if missing:
                     bad.setdefault(f"{base} (base of {name})", missing)
     assert not bad, f"first-party bases reading attributes their subclass owns (make a collaborator the owner holds): {bad}"
@@ -363,31 +318,28 @@ def builds_a_process_pool(call: ast.Call) -> bool:
     return isinstance(v, ast.Call) and getattr(v.func, "attr", getattr(v.func, "id", "")) == "get_context"
 
 
+def _pool_lines(rel: str, tree: ast.Module) -> list[int]:
+    return [node.lineno for node in ast.walk(tree) if isinstance(node, ast.Call) and builds_a_process_pool(node)]  # (cached by content: tests/scanfacts.py)
+
+
 def test_process_pools_are_built_only_in_the_owner() -> None:
     """core/procpool.py pool() is the one constructor: it fixes the spawn context and makes workers die with their parent.
     A pool built anywhere else lacks both (the 19 orphans of 2026-10-21)."""
-    built: dict[str, list[int]] = {}
-    for f in tracked(".py"):
-        for node in ast.walk(ast.parse((ROOT / f).read_text(), f)):
-            if isinstance(node, ast.Call) and builds_a_process_pool(node):
-                built.setdefault(f, []).append(node.lineno)
+    built = {f: ls for f, ls in scan(__file__, tracked(".py"), _pool_lines).items() if ls}
     assert POOL_OWNER in built, "the owner constructs no pool: the detector sees nothing"
     elsewhere = {f: ls for f, ls in built.items() if f != POOL_OWNER}
     assert not elsewhere, f"build pools with core.procpool.pool(n, initializer=...): {elsewhere}"
 
 
+def _importorskips(rel: str, tree: ast.Module) -> bool:
+    return any(isinstance(n, ast.Attribute) and n.attr == "importorskip" or isinstance(n, ast.Name) and n.id == "importorskip" for n in ast.walk(tree))
+
+
 def test_no_test_skips_on_a_missing_package() -> None:
     """A test never skips on importorskip: every package pyproject declares is required, and a skip would make the test that
     needs it vanish silently. A missing one fails its tests (test_owner.py imports serial directly)."""
-    hits = [
-        f
-        for f in tracked(".py")
-        if f.startswith("tests/")
-        and any(
-            isinstance(n, ast.Attribute) and n.attr == "importorskip" or isinstance(n, ast.Name) and n.id == "importorskip"
-            for n in ast.walk(ast.parse((ROOT / f).read_text()))
-        )
-    ]
+    found = scan(__file__, [f for f in tracked(".py") if f.startswith("tests/")], _importorskips)
+    hits = [f for f, hit in found.items() if hit]
     assert not hits, f"importorskip hides a missing required package (import it directly): {hits}"
 
 
@@ -465,8 +417,7 @@ def test_comments_and_docs_cite_existing_files() -> None:
     must be the rev uv.lock pins: the check then gives the same answer on every machine."""
     installed, locked = installed_hwc_rev(), locked_hwc_rev()
     assert installed == locked, f"the venv's hwc is {installed or 'unknown'}, uv.lock pins {locked}: run `uv sync`"
-    sources = [(f, (ROOT / f).read_text(encoding="utf-8")) for f in tracked(*CODE_SUFFIXES, *DOC_SUFFIXES)]
-    bad = stale_in(sources, cite_index())
+    bad = stale_cached(tracked(*CODE_SUFFIXES, *DOC_SUFFIXES), cite_index())
     assert not bad, f"comments or docs cite files that do not exist (repoint to the repo path, or drop the path): {bad}"
 
 

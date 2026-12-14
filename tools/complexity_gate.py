@@ -22,10 +22,14 @@ implementation, a test that repeats another) before adding. Nothing is stored: t
 from __future__ import annotations
 
 import ast
+import hashlib
 import json
+import os
 import subprocess
 import sys
 from datetime import UTC, datetime, timedelta
+import tempfile
+from importlib import metadata
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -50,49 +54,41 @@ def tracked_python() -> list[str]:
     return [f for f in out.splitlines() if not f.startswith(NOT_SOURCE)]
 
 
-def measure() -> dict[str, dict[str, int]]:
-    """-> {"file::qualname": {"cc": .., "stmts": ..}} for every function over a limit (0 when that one is under)."""
-    files = tracked_python()
-    proc = subprocess.run(["uv", "run", "radon", "cc", "-j", "-s", *files], cwd=ROOT, capture_output=True, text=True)
-    if proc.returncode != 0 or not proc.stdout.strip():
-        sys.exit(f"complexity: radon failed (exit {proc.returncode}): {proc.stderr[-2000:]}")
-    report = json.loads(proc.stdout)
+def _statements(file: str) -> dict[int, int]:
+    """{line of a def (and of its decorators): statements in it} for one file: nested ones included, its docstring not: a measure ruff format
+    cannot change, unlike physical lines (a call it wraps over three lines is still one statement). pylint's and ruff's max-statements (PLR0915)."""
+    counts: dict[int, int] = {}
+    for node in ast.walk(ast.parse((ROOT / file).read_text(encoding="utf-8"))):
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            body = node.body
+            doc = bool(body) and isinstance(body[0], ast.Expr) and isinstance(body[0].value, ast.Constant) and isinstance(body[0].value.value, str)
+            n = sum(isinstance(x, ast.stmt) for x in ast.walk(node)) - 1 - int(doc)
+            for at in (node.lineno, *(d.lineno for d in node.decorator_list)):
+                counts[at] = n
+    return counts
+
+
+def _offenders(file: str, units: list[dict]) -> dict[str, dict[str, int]]:
+    """{qualname: {"cc", "stmts"}} for each function of one file over a limit (0 when that one is under): a pure function of the file's text."""
     found: dict[str, dict[str, int]] = {}
+    stmts_at = _statements(file)
 
-    trees: dict[str, dict[int, int]] = {}
-
-    def statements(file: str, lineno: int) -> int:
-        """Statements in the function defined at `lineno` (nested ones included, its docstring not): a measure ruff format cannot change,
-        unlike physical lines (a call it wraps over three lines is still one statement). pylint's and ruff's max-statements (PLR0915) count."""
-        if file not in trees:
-            counts: dict[int, int] = {}
-            for node in ast.walk(ast.parse((ROOT / file).read_text(encoding="utf-8"))):
-                if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
-                    body = node.body
-                    doc = bool(body) and isinstance(body[0], ast.Expr) and isinstance(body[0].value, ast.Constant) and isinstance(body[0].value.value, str)
-                    n = sum(isinstance(x, ast.stmt) for x in ast.walk(node)) - 1 - int(doc)
-                    for at in (node.lineno, *(d.lineno for d in node.decorator_list)):
-                        counts[at] = n
-            trees[file] = counts
-        return trees[file].get(lineno, 0)
-
-    def visit(file: str, name: str, unit: dict) -> None:
+    def visit(name: str, unit: dict) -> None:
         cc = int(unit["complexity"])
-        stmts = statements(file, int(unit["lineno"]))
+        stmts = stmts_at.get(int(unit["lineno"]), 0)
         if cc < CC_LIMIT and stmts <= STMT_LIMIT:
             return
-        found[f"{file}::{name}"] = {"cc": cc if cc >= CC_LIMIT else 0, "stmts": stmts if stmts > STMT_LIMIT else 0}
+        found[name] = {"cc": cc if cc >= CC_LIMIT else 0, "stmts": stmts if stmts > STMT_LIMIT else 0}
 
-    for file, units in report.items():
-        for unit in units:
-            if unit["type"] == "class":
-                # radon lists a class's methods as `method` units with `classname`; the class itself only as a container
-                continue
-            owner = unit.get("classname")
-            name = f"{owner}.{unit['name']}" if owner else unit["name"]
-            visit(file, name, unit)
-            for closure in unit.get("closures", []):
-                visit(file, f"{name}.{closure['name']}", closure)
+    for unit in units:
+        if unit["type"] == "class":
+            # radon lists a class's methods as `method` units with `classname`; the class itself only as a container
+            continue
+        owner = unit.get("classname")
+        name = f"{owner}.{unit['name']}" if owner else unit["name"]
+        visit(name, unit)
+        for closure in unit.get("closures", []):
+            visit(f"{name}.{closure['name']}", closure)
     return found
 
 
@@ -166,6 +162,57 @@ def zone_problems() -> list[str]:
         print("complexity: zone budget not judged: no commit old enough in this clone's history (shallow?)", file=sys.stderr)
         return []
     return check_zones(zone_lines(), zone_lines_at(base[0]), f"{base[0][:8]} {base[1]}")
+
+
+def _cache_path() -> Path:
+    """This machine's cache of per-file results, keyed by what a result is a function of: radon's version and this file's code."""
+    key = hashlib.sha256(f"{metadata.version('radon')} {Path(__file__).read_bytes().decode()}".encode()).hexdigest()[:16]
+    return Path(os.environ.get("SP2_COMPLEXITY_CACHE") or Path.home() / ".cache" / "sp2-complexity") / f"{key}.json"
+
+
+def _load(path: Path) -> dict[str, dict[str, dict[str, int]]]:
+    try:
+        return json.loads(path.read_text(encoding="utf-8")) if path.is_file() else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def _store(path: Path, fresh: dict[str, dict[str, dict[str, int]]]) -> None:
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        for old in path.parent.glob("*.json"):  # (another radon or gate code: dead)
+            old.unlink(missing_ok=True)
+        fd, tmp = tempfile.mkstemp(dir=path.parent, suffix=".tmp")
+        with os.fdopen(fd, "w", encoding="utf-8") as fh:
+            json.dump(fresh, fh)
+        os.replace(tmp, path)
+    except OSError:
+        pass  # (a read-only home: the next run is cold)
+
+
+def _radon(todo: list[str]) -> dict[str, list[dict]]:
+    proc = subprocess.run([sys.executable, "-I", "-m", "radon", "cc", "-j", "-s", *todo], cwd=ROOT, capture_output=True, text=True)
+    if proc.returncode != 0 or not proc.stdout.strip():
+        sys.exit(f"complexity: radon failed (exit {proc.returncode}): {proc.stderr[-2000:]}")
+    return json.loads(proc.stdout)
+
+
+def measure() -> dict[str, dict[str, int]]:
+    """-> {"file::qualname": {"cc": .., "stmts": ..}} for every function over a limit (0 when that one is under). Radon and the statement
+    count run only on the files whose bytes were not measured before (a result is a function of one file's text): a one-file change costs
+    one file, and the answer is the cold run's."""
+    files = [f for f in tracked_python() if (ROOT / f).is_file()]  # (a tracked file deleted in the tree has no offender)
+    shas = {f: hashlib.sha256((ROOT / f).read_bytes()).hexdigest()[:20] for f in files}
+    path = _cache_path()
+    cached = _load(path)
+    todo = [f for f in files if shas[f] not in cached]
+    report = _radon(todo) if todo else {}
+    for f in todo:
+        cached[shas[f]] = _offenders(f, report.get(f, []))
+    fresh = {shas[f]: cached[shas[f]] for f in files}  # (a file's old text leaves the cache)
+    if fresh != cached or not path.is_file():
+        _store(path, fresh)
+    return {f"{f}::{name}": v for f in files for name, v in fresh[shas[f]].items()}
 
 
 def write_baseline(current: dict[str, dict[str, int]]) -> int:
