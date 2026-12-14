@@ -182,10 +182,7 @@ def stream_state(machine) -> str | None:
     if flowing(machine):
         return FLOWING
     heard = _heard(machine)
-    if heard is None:  # (not reached: `streaming` answered None for it)
-        return OFF
-    share = heard.share
-    held = share.n > 0 and (share.ours or (share.found and not heard.stopped()))
+    held = heard is not None and heard.share.n > 0 and (heard.share.ours or (heard.share.found and not heard.stopped()))
     return TAIL if on or held else OFF
 
 
