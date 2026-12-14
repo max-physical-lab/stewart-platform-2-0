@@ -31,9 +31,6 @@ def locked(live, why: str | None, stopped: bool, session=None, label: str | None
     if mt is not None:
         mt.close(s.host.t)
     trial_done = tr is not None and tr.over(s.host.t) and why is None
-    moved = realmove.ended(s, m) if isinstance(m, realmove.Go) and not m.park else None
-    if moved is not None:
-        live.idle.moved = moved  # (under the lock the mode changes in: no frame shows the Hold without its verdict)
     s.host.mode, live.started_by = (
         stop_mode(s.host, label),
         None,
@@ -41,6 +38,10 @@ def locked(live, why: str | None, stopped: bool, session=None, label: str | None
     rec, live.recs.recording = live.recs.recording, None
     if rec is not None:
         rec.detach()  # (under the tick's lock: no tick is half through the tap)
+    # After the Hold is in: stopping never waits on the verdict. Still under the lock, so no frame shows the Hold without it.
+    moved = realmove.ended(s, m) if isinstance(m, realmove.Go) and not m.park else None
+    if moved is not None:
+        live.idle.moved = moved
     return done, tr, mt, mark, sig, kind, trial_done, rec, m if isinstance(m, Balance) else None, moved
 
 

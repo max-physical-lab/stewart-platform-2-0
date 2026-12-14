@@ -9,7 +9,7 @@ from typing import Any
 
 import pytest
 
-from host.served import realmodes
+from host.served import realmodes, realmove
 from tests.livestub import CommandEpoch, double_live, session_stub
 from host.rules import streambudget
 from host.session import streamverb
@@ -167,3 +167,13 @@ def test_a_stream_retarget_admitted_before_a_stop_is_voided_even_while_the_strea
     with pytest.raises(ValueError, match="a Stop came"):
         streamverb.stream(live, 1, {"type": "stream", "target": [0.0] * 6})
     assert wall_stream == [], "the target did not reach the running stream"
+
+
+def test_the_hold_is_installed_before_the_moves_verdict_is_worked_out(monkeypatch):
+    """#1117: the verdict was computed first, so a verdict that raised left the move driving after a Stop."""
+    live, _said, msg = _setup(monkeypatch, "go")
+    admit_and_serve(live, msg, 1)
+    monkeypatch.setattr(realmove, "ended", lambda s, go: 1 / 0)
+    with pytest.raises(ZeroDivisionError):
+        live.hold()
+    assert isinstance(live.session.host.mode, Hold)
