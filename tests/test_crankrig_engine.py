@@ -227,7 +227,11 @@ def test_a_blocked_stop_worker_fails_the_waiting_caller_instead_of_hanging_it(mo
     tick(eng, 2)
     assert eng.tails is not None
     stuck = threading.Event()
-    eng.tails.submit(lambda: stuck.wait(5.0))  # (a Stop's I/O that blocks)
+
+    def blocked() -> None:  # (a Stop's I/O that blocks)
+        stuck.wait(5.0)
+
+    eng.tails.submit(blocked)
     try:
         with pytest.raises(TimeoutError, match="did not finish"):
             eng.run_after_lock(lambda: None)
@@ -243,7 +247,11 @@ def test_a_fold_whose_stop_io_never_finishes_ends_stopped_and_says_so(monkeypatc
     tick(eng, 2)
     assert eng.tails is not None
     stuck = threading.Event()
-    eng.tails.submit(lambda: stuck.wait(5.0))  # (the fold's own Stop I/O queues behind it)
+
+    def blocked() -> None:  # (the fold's own Stop I/O queues behind it)
+        stuck.wait(5.0)
+
+    eng.tails.submit(blocked)
     try:
         rigfold.fold_zero(eng, [0])
         rigfold.wait(eng, 2.0)
