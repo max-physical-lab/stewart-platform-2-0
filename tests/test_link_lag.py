@@ -217,7 +217,7 @@ def _blind_machine(blind: bool):
         log=SimpleNamespace(add=lambda kind, **kw: log.append((kind, kw.get("blind")))),
         _next=lambda: 7,
         _mark_waiting=lambda s: None,
-        _set_enable_pending=lambda s: None,
+        set_enable_pending=lambda s: None,
         write=lambda *a, **k: None,
         _await_reply=lambda s: (_ for _ in ()).throw(LinkError("no reply to command 7")),
         ack_note=lambda s: "note",

@@ -17,6 +17,7 @@ from host.session import machsel
 class StubMachine:
     lost = None
     reader_failed = None
+    link = None  # (no link: the runner rests no reader)
 
     def __init__(self):
         self.closed, self.stop_on_close = False, None
