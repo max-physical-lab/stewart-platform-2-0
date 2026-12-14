@@ -69,6 +69,7 @@ def make_tour(seed: int, k: float = TOUR_K, tol: float | None = None) -> Case:
         f"Visit these {N_POSES} plate poses in order, starting from home, holding each for {DWELL:g} s (mm, offsets from home, no tilt): {listing}. "
         f"Make the whole tour (every move and hold) as short as you can while the recorded run's worst plate tracking error stays at most {tol:g} mm. "
         f"Record runs on this machine to find out (at most {TOUR_RUNS} recorded runs are allowed; a run is refused unless the plate is at home). "
+        "Each run must play a saved routine (a compiled table of these poses and times), not hand-made moves: the grader replays the routine's table. "
         "Report the name of your best run, its total length in seconds and its worst tracking error."
     )
     keys = '"run": "<the recorded run\'s name>", "secs": <its total length, s>, "track_mm": <its worst tracking error, as the tool gives it>'
