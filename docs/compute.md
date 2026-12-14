@@ -62,6 +62,7 @@ felix（M3 Air 常駐機，8 核 16 GB，`chenliangyu@100.118.39.104`）跑自�
 - **批次（sbatch 式）**：`jobdesk real --why "…" -- sh <腳本>`：輪到時取持有、以 `SP2_HOLD` 執行腳本（它啟動的一切都是持有者）、腳本結束即放手；退出碼是腳本的。
 - **互動（salloc 式）**：`jobdesk real --id NAME [--for MIN]`：**取得持有的那一刻就回來**，印出 `export SP2_HOLD=NAME`；之後帶這個變數的命令（`SP2_HOLD=NAME uv run python -m host.client --hub real …`，任何一台都行）就是持有者。任務在背景繼續持有，直到 `--for`（預設 45 分）到期、持有者 10 分鐘沒下命令（`holding.IDLE_S`）、或 `jobdesk kill <任務 id>`；用完就 kill，別讓別人等到逾時。還沒輪到時它印等待原因；在輪到前被中斷（Ctrl-C）會取消排隊。
 - `--scope motion`：持有下只准動作、觀測與 routine 動詞（被拒的動詞是回答，不是當機）。
+- 先後：要等部署的，`jobdesk real --after <部署任務 id> …`；要等使用者動手（換球、擺校正板）的，送出後 `jobdesk hold <id>`，使用者做完 `jobdesk release <id>`。
 - 放手後機器停在原地保持；閒置一段時間後 hub 自己 park（`host/served/idlepark.py`）。
 - 大小：1 核、0.6 GB（12-13／14 的 60 次實測：0.23 核、0.36 GB，最大 0.84 核、0.55 GB）；hub 與 camd 是常駐服務，不算在任務裡。實機使用中，felix 為它保留核心與記憶體，別的工作退到背景 QoS（jobdesk README）。
 
