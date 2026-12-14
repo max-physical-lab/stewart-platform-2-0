@@ -36,8 +36,8 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from core import storage
 from host.analysis import linkstall
-from tools import complexity_gate as cg
 from tools import debtreport as dr
+from tools.dailysize import size
 
 NOT_YET = "not yet measured"
 
@@ -196,18 +196,6 @@ def issues(now: datetime) -> dict[str, Any]:
     return {"opened": sum(opened.values()), "closed": sum(closed.values()), "open": open_now}
 
 
-def size(now: datetime) -> dict[str, Any] | None:
-    """5: lines per zone at origin/main, the budget left and the net lines of the last 24 h per zone (the top four)."""
-    base = cg.window_base(now)
-    if base is None:
-        return None
-    ref = "origin/main"
-    lines, old = cg.zone_lines_at(ref), cg.zone_lines_at(base[0])
-    left = {z: old[z] + cg.WINDOW_DAYS * cg.BUDGET_PER_DAY[z] - lines[z] for z in lines}
-    net = {z: a - d for z, (a, d) in dr.net_lines(ref, now - timedelta(hours=24)).items()}
-    return {"lines": lines, "left": left, "net": dict(sorted(net.items(), key=lambda kv: -abs(kv[1]))[:4])}
-
-
 KEEP_FILES = 8  # per machine, newest first
 
 
@@ -361,7 +349,12 @@ def _size(d: dict[str, Any], prev: dict[str, Any]) -> list[str]:
     out = []
     for z in s["lines"]:
         pn = (ps.get("lines") or {}).get(z)
-        out.append(f"5 {z}/: {s['lines'][z]:,} lines{delta(s['lines'][z], pn, '{:+,.0f}')}, budget left {s['left'][z]:,}, net 24 h {s['net'].get(z, 0):+,}")
+        left = (
+            f"{s['left'][z]:,} statements, {s['stmts']:,} statements in all, {s['tests_used']:.0%} of the window's allowance used"
+            if z == "tests"
+            else f"{s['left'][z]:,}"
+        )
+        out.append(f"5 {z}/: {s['lines'][z]:,} lines{delta(s['lines'][z], pn, '{:+,.0f}')}, budget left {left}, net 24 h {s['net'].get(z, 0):+,}")
     return [*out, "    other zones, net 24 h: " + ", ".join(f"{z} {n:+,}" for z, n in s["net"].items() if z not in s["lines"])]
 
 
