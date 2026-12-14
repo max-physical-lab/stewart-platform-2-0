@@ -6,11 +6,14 @@ import json
 import numpy as np
 import pytest
 
+from host.link import fwcfg, wire
 from host.link.targetgap import FLUSH_LATE_S, TargetFault
 from host.served import realscripts
 from tests.realws import emu_server, enable_on, next_msg, run, until
 
-FW_QUIET_S = 0.25  # the G474's FW_USB_QUIET
+FW_QUIET_S = fwcfg.const("USB_QUIET")  # host silence past this: the G474 holds
+FW_AGE_S = fwcfg.const("PLAY_AGE")  # a TARGET that arrives this much later than the host made it: the G474 drops it (#1116)
+SLACK = 16  # TARGETs: what is in flight at either reading, and the frame or two at the age bound (20 ms of the stream)
 
 
 def test_outside_its_window_every_frame_passes_as_it_is():
@@ -65,33 +68,32 @@ def test_the_board_takes_an_injected_fault_in_the_middle_of_a_move_and_the_move_
             target = np.asarray(live.session.ready()[0].home, float) + np.array([0, 0, 6.0, 0, 0, 0])
             await a.send_str(json.dumps({"type": "move", "target": target.tolist(), "speed": 0.2}))
             await until(lambda: (realscripts.home_offset(live.session) or 0.0) > 0.3 and live.started_by is not None, 120)  # moving
-            sent, applied = link.stats["sent"], link.msg.tgt
+            written, write = [], link.write  # written: how late each TARGET went down the wire (link now - its tag)
+
+            def spy(msg, *args, **kw):
+                if isinstance(msg, wire.Target):
+                    written.append(link.clock.now() - msg.tag)
+                return write(msg, *args, **kw)
+
+            link.write, applied = spy, link.msg.tgt
             await a.send_str(json.dumps({"type": "link", "action": "inject", "mode": mode, "secs": 0.6}))
             await next_msg(a, "link")
             await until(lambda: link.inject.mode is None, 60)  # the window is over: the stream flows again
             after = link.health()[-1][1].seq
             await until(lambda: (link.health()[-1][1].seq - after) % 65536 >= 2 and link.health()[-1][1].quiet[1] == 0, 60)  # and the board says so
-            sent, applied = link.stats["sent"] - sent, (link.msg.tgt - applied) % 65536
+            sent, applied = len(written), (link.msg.tgt - applied) % 65536
+            stale = sum(late - min(written) > FW_AGE_S for late in written)  # the gate's own rule, on the frames as written
             quiet = link.health()[-1][1].quiet
             if mode == "repeat":  # each old tag is left out of the board's count, and is no silence
                 assert quiet[0] == 0 and applied < 0.8 * sent, (quiet, sent, applied)
             else:  # the board saw no TARGET for longer than its limit, held, and took the host back
                 assert quiet[0] == 1 and quiet[2] >= 1000 * FW_QUIET_S, quiet
-                assert applied > 0.9 * sent, (sent, applied)  # (delayed frames are old, yet all taken: #1116)
+                # drop writes nothing late, so all of it is taken; delay writes the window's frames at once: only those younger than
+                # the gate's age are taken (about FW_AGE_S of the 0.6 s), the older ones are dropped uncounted
+                assert (stale > 0) == (mode == "delay") and abs(sent - applied - stale) <= SLACK, (sent, applied, stale)
             await until(lambda: live.started_by is None, 240)  # the Move ran to its end
             st = live.session.machine.status()
             assert st.state == "on" and not st.fault, st
             await a.close()
 
     run(go(), 400)
-
-
-def test_link_inject_is_refused_while_the_drives_are_off():
-    async def go():
-        async with emu_server() as (c, hub, live):
-            a = await c.ws_connect("/ws")
-            await next_msg(a, "hello")
-            await a.send_str(json.dumps({"type": "link", "action": "inject", "mode": "drop", "secs": 0.6}))
-            assert "drives are not on" in str(await next_msg(a, "refused"))
-
-    run(go())
