@@ -189,6 +189,11 @@ def _zeros_blocker(snap: Snapshot) -> list[Missing]:
     return [out]
 
 
+def _power_why(snap: Snapshot) -> str:
+    """What leads to `on`: the supply's switch first when it is off (Enable is refused until then)."""
+    return "the motor supply is off: Motor on, then Enable" if snap.motor == "off" else f"the machine is {snap.power}: Enable it first"
+
+
 def zeros_kind_of(unverified: str | None, injected: str | None) -> str | None:
     """The kind of the zeros refusal the machine shows (a real doubt first, as zeros_refusal): DOUBT or INJECTED; None when trusted."""
     return DOUBT if unverified is not None else INJECTED if injected is not None else None
@@ -212,8 +217,7 @@ def missing(snap: Snapshot, mode: str) -> list[Missing]:
         return [_missing("unreadable", snap.unread)]
     out += _zeros_blocker(snap)  # before power: Enable is refused for the zeros whatever the power, so this is the blocker to name first
     if snap.power != "on":
-        off = snap.motor == "off"  # (Enable is refused then: the switch comes first)
-        out.append(_missing("power", "the motor supply is off: Motor on, then Enable" if off else f"the machine is {snap.power}: Enable it first"))
+        out.append(_missing("power", _power_why(snap)))
     if snap.lost:
         out.append(_missing("pose", snap.lost))
     if snap.busy:
