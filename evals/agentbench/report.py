@@ -74,6 +74,16 @@ def _counts(r: dict, task: str | None, machine: str | None) -> bool:
     return r.get("who") == "agent" and bool(r.get("axes")) and not r.get("inconclusive") and task in (None, r["task"]) and machine in (None, r["machine"])
 
 
+def inconclusive_counts(rows: list[dict], task: str | None, machine: str | None) -> dict[tuple, int]:
+    """Agent trials left out as inconclusive, per (task, machine, commit): whether a guard (a stall, a fault that ran out) fires."""
+    out: dict[tuple, int] = {}
+    for r in rows:
+        if r.get("who") == "agent" and r.get("inconclusive") and task in (None, r["task"]) and machine in (None, r["machine"]):
+            key = (r["task"], r["machine"], r.get("commit"))
+            out[key] = out.get(key, 0) + 1
+    return out
+
+
 def summary(rows: list[dict], task: str | None = None, machine: str | None = None, include_late: bool = False) -> dict:
     """{(task, machine, commit): {n, k, late, rate, <cost>: median, <cost>_sd: spread}} over the conclusive agent trials (cost over the successful ones)."""
     groups: dict[tuple, dict] = {}
@@ -87,9 +97,10 @@ def summary(rows: list[dict], task: str | None = None, machine: str | None = Non
             g["k"] += 1
             g["ok"].append(costs(r))
     out = {}
+    inconclusive = inconclusive_counts(rows, task, machine)
     for key, g in sorted(groups.items(), key=str):
         cells = {c: [x[c] for x in g["ok"] if x[c] is not None] for c in COSTS}
-        out[key] = {"n": g["n"], "k": g["k"], "late": g["late"], "rate": round(g["k"] / g["n"], 2) if g["n"] else None}
+        out[key] = {"n": g["n"], "k": g["k"], "late": g["late"], "inconclusive": inconclusive.get(key, 0), "rate": round(g["k"] / g["n"], 2) if g["n"] else None}
         out[key] |= {c: _med(v) for c, v in cells.items()} | {f"{c}_sd": _sd(v) for c, v in cells.items()}
     return out
 
@@ -134,7 +145,7 @@ def main() -> None:
         mdd = f"  detects: success ±{SPREAD_K * rate_sd(g['k'], g['n']):.2f}" + "".join(
             f", {c} ±{SPREAD_K * g[c + '_sd']:.2f}" for c in COSTS if g[f"{c}_sd"] is not None
         )
-        print(f"{task}/{machine}/{commit} success {g['k']}/{g['n']}{f' (+{g["late"]} late, left out)' if g['late'] else ''}  {cost}{mdd}")
+        print(f"{task}/{machine}/{commit} success {g['k']}/{g['n']}{f' (+{g["late"]} late, left out)' if g['late'] else ''}{f' ({g["inconclusive"]} inconclusive, rerun)' if g['inconclusive'] else ''}  {cost}{mdd}")
     print(f"(trials per version for a ±0.2 success-rate difference to exceed {SPREAD_K:g} spreads: {n_for(0.2)}; for ±0.3: {n_for(0.3)})")
 
 

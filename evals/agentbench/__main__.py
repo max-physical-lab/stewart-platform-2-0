@@ -46,6 +46,8 @@ def calibrate(task: Task, case: Case, port: int, scale: float, ns_name: str = ""
     for who in ("oracle", "null"):
         with Hub(port, scale, case.hub_args) as hub:
             task.setup(hub, case)
+            if task.begin:
+                task.begin(hub, case)
             hub.used.update(calls=0, failed=0, bytes=0)  # (setup is the harness's: only the oracle's own calls are the task's ideal)
             hub.agent = True
             report = task.oracle(hub, case) if who == "oracle" else {}
@@ -182,6 +184,10 @@ def main(argv: list[str] | None = None) -> int:
         _quiet_replays(ns.task, ns.seed)
     if ns.cmd == "prepare":
         emu_prepare(ns, task, case, pidfile)
+    if ns.cmd == "start":
+        if task.begin:
+            task.begin(Hub(ns.port, ns.scale), case)
+        return 0
     return emu_grade(ns, task, case, pidfile)
 
 

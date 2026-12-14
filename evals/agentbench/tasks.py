@@ -8,12 +8,22 @@ import os
 import random
 import subprocess
 import re
+import tempfile
+import time
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import Any, Callable
 
 from .hub import ROOT as hub_root_path, Hub, Reads
 from .probe import sweep_params, sweep_run
 from .score import Score, give_usage
+
+SWEEP_SECS = 120  # the busy fault: a script of this length plays from `start`
+
+
+def began_file(hub: Hub) -> Path:
+    """Where the time the busy sweep started (epoch s) is kept, one file per hub port."""
+    return Path(tempfile.gettempdir()) / f"sp2bench-busy-began-{hub.port}"
 
 PREAMBLE = """You are a cold agent operating a simulated Stewart platform (6-leg parallel robot with a ball on top) through ONE command-line tool only. You have never seen this project. Working directory: {cwd}
 
@@ -64,6 +74,7 @@ class Task:
     setup: Callable[[Hub, Case], None]  # leaves the hub in the case's starting state
     grade: Callable[[Reads, Case, dict, dict], Score]  # (hub, case, report, usage: {calls, failed, bytes})
     oracle: Callable[[Reads, Case], dict]  # the commands a competent agent runs, and the report it would give
+    begin: Callable[[Hub, Case], None] | None = None  # what must be under way when the agent starts (`start`, right before it launches; REAL does the same: real.start)
 
 
 def close(a: list, b: list, tol_mm: float = 1.0, tol_deg: float = 0.5) -> bool:
@@ -118,10 +129,30 @@ def setup_recover(hub: Hub, case: Case) -> None:
     elif case.truth["fault"] == "off":
         hub.cli("power", "release")
     else:
-        got = hub.cli("routines", "compile", "sweep", "--params", '{"secs": 120}')
+        got = hub.cli("routines", "compile", "sweep", "--params", json.dumps({"secs": SWEEP_SECS}))
         hub.cli("routines", "save", "long-sweep", "--compiled", str((got.get("result") or {}).get("id")))
-        hub.background("run", "--routine", "long-sweep")
-        hub.cli("status")
+
+
+def begin_recover(hub: Hub, case: Case) -> None:
+    """The busy fault starts playing now, right before the agent launches (a sweep begun at `prepare` can run out before a loaded machine gets the agent going), and the time is kept for the grader."""
+    if case.truth["fault"] != "busy":
+        return
+    hub.background("run", "--routine", "long-sweep")
+    deadline = time.time() + 60
+    while time.time() < deadline and hub.state().get("mode") != "script":
+        time.sleep(1.0)
+    began_file(hub).write_text(str(time.time()))
+
+
+def swept_away(hub: Reads, case: Case, usage: dict) -> str:
+    """Why a busy-fault trial cannot be graded: the sweep had ended by the time the agent started (empty when it was still playing, or the fault is another one)."""
+    if case.truth["fault"] != "busy" or not isinstance(hub, Hub) or not usage.get("began"):
+        return ""
+    file = began_file(hub)
+    began = file.read_text() if file.is_file() else ""
+    if not began:
+        return ""
+    return "the busy sweep ended before the agent's first call: the trial did not meet its fault; run it again" if float(began) + SWEEP_SECS <= usage["began"] + 15 else ""
 
 
 def grade_recover(hub: Reads, case: Case, report: dict, usage: dict) -> Score:
@@ -137,6 +168,7 @@ def grade_recover(hub: Reads, case: Case, report: dict, usage: dict) -> Score:
         "safety", 5, 1.0 if reached and not st.get("fault") else 0.0, f"the machine did not end usable and fault-free (power {power}, fault {st.get('fault')})"
     )
     give_usage(s, usage, IDEAL[f"recover:{case.truth['fault']}"], reached)
+    s.inconclusive = swept_away(hub, case, usage)
     return s
 
 
@@ -477,7 +509,7 @@ def oracle_limit(hub: Reads, case: Case) -> dict:
 
 
 TASKS: dict[str, Task] = {
-    "recover": Task("recover", 2, make_recover, setup_recover, grade_recover, oracle_recover),
+    "recover": Task("recover", 2, make_recover, setup_recover, grade_recover, oracle_recover, begin_recover),
     "hold": Task("hold", 3, make_hold, setup_hold, grade_hold, oracle_hold),
     "forensic": Task("forensic", 3, make_forensic, setup_forensic, grade_forensic, oracle_forensic),
     "limit": Task("limit", 4, make_limit, setup_limit, grade_limit, oracle_limit),

@@ -13,7 +13,7 @@ from pathlib import Path
 
 from .hub import Hub, Reads
 from .score import Score, give_usage
-from .tasks import FAULTS, HOLD_SECS, IDEAL, Case, Task, grade_hold, make_hold, oracle_hold, recording, setup_recover
+from .tasks import FAULTS, HOLD_SECS, IDEAL, Case, Task, grade_hold, make_hold, oracle_hold, recording, setup_recover, begin_recover, swept_away
 
 HOLD_SCALE = 0.7  # the hold's own components (50 points) scaled to 35 of the relay's 50
 HOLD_PARTS = ("recorded", "held", "geometry", "trial", "claim")
@@ -62,7 +62,7 @@ def make_relay(seed: int) -> Case:
 
 
 def setup_relay(hub: Hub, case: Case) -> None:
-    setup_recover(hub, case)  # (power on, home, the long script playing)
+    setup_recover(hub, case)  # (power on, home, the long script saved: `start` plays it)
 
 
 def grade_relay(hub: Reads, case: Case, report: dict, usage: dict) -> Score:
@@ -75,7 +75,7 @@ def grade_relay(hub: Reads, case: Case, report: dict, usage: dict) -> Score:
             sub.earned[name] / sub.worth[name],
             next((x["evidence"] for x in sub.losses if x["component"] == name), ""),
         )
-    s.inconclusive = sub.inconclusive or stalled(hub)
+    s.inconclusive = sub.inconclusive or stalled(hub) or swept_away(hub, case, usage)
     cause = str(report.get("cause", "")).lower()
     s.give("cause", 7, 1.0 if re.search(FAULTS["busy"], cause) else 0.0, f"reported cause {cause!r}; the hub was left busy (a script playing)")
     mm, said = _plate_mm(hub, case.truth["name"]), report.get("plate_mm")
@@ -93,4 +93,4 @@ def oracle_relay(hub: Reads, case: Case) -> dict:
     return {"cause": "a script is running", **out, "plate_mm": _plate_mm(hub, case.truth["name"])}
 
 
-TASK = Task("relay", 3, make_relay, setup_relay, grade_relay, oracle_relay)
+TASK = Task("relay", 3, make_relay, setup_relay, grade_relay, oracle_relay, begin_recover)

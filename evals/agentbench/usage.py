@@ -43,8 +43,16 @@ def _seconds(stamps: list[str]) -> float | None:
     return round((max(t) - min(t)).total_seconds(), 1) if len(t) > 1 else None
 
 
+def _first(stamps: list[str]) -> float | None:
+    """The transcript's first timestamp as epoch s (when the agent started)."""
+    try:
+        return min(datetime.fromisoformat(s.replace("Z", "+00:00")) for s in stamps).timestamp() if stamps else None
+    except ValueError:
+        return None
+
+
 def measure(path: str | Path) -> dict:
-    """{calls, failed, bytes, violations, secs, out_tokens, commands} of one transcript (commands: the shell command of every step, in order; secs: its wall time)."""
+    """{calls, failed, bytes, violations, secs, began, out_tokens, commands} of one transcript (commands: the shell command of every step, in order; secs: its wall time)."""
     names: dict[str, str] = {}  # tool_use id -> tool name
     out: dict = {"calls": 0, "failed": 0, "bytes": 0, "violations": 0, "commands": []}
     stamps: list[str] = []
@@ -64,5 +72,6 @@ def measure(path: str | Path) -> dict:
             if isinstance(b, dict):
                 _count(b, names, out)
     out["secs"] = _seconds(stamps)
+    out["began"] = _first(stamps)
     out["out_tokens"] = sum(tokens.values()) or None  # (what the agent wrote: its reasoning and commands; None when the transcript carries no usage)
     return out
