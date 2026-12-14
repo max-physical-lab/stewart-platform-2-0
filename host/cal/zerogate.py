@@ -27,7 +27,7 @@ def gate(live) -> str | None:
     kick(live)
     if live.vision is None:
         return f"{why}; camd is not running (no camera): start it, the hub then takes the check still itself"
-    return f"{why}; the hub checks them itself (a camera still, or without one the plate IMU, which moves each leg a few degrees)"
+    return f"{why}; the hub takes a camera still itself (the plate IMU can only confirm a doubt, never lift it; nothing moves)"
 
 
 def drive_gate(live) -> str | None:

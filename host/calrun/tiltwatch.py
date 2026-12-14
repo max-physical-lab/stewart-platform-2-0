@@ -41,7 +41,7 @@ CONFIRM_S = 10.0  # s to the next look while the watch holds over the threshold:
 POWERED_POLL_S = consistency.FRESH_S - (zeroswatch.CONFIRM_HOLDS - 1) * CONFIRM_S - zeroswatch.CONFIRM_HOLDS * imuwindow.SECS
 LOG = "tiltwatch.jsonl"
 STALE, SKIPPED = "stale", "skipped"  # the watch's own statuses besides zeroswatch's (ok, suspect, doubt, unclosed)
-REMEASURE = "uv run python -m host.analysis.imurec level NAME"  # a stale IMU calibration judges nothing until measured again
+REMEASURE = "uv run python -m host.analysis.imurec level NAME  # moves the platform (~1 min of stills)"  # until then a stale calibration judges nothing
 
 
 def samples(machine: Any, between: Callable[[], None] | None = None) -> tuple[np.ndarray, np.ndarray]:

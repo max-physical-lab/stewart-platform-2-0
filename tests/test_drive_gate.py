@@ -1,4 +1,4 @@
-"""#1149 (SC9): a driving verb on the real machine is refused for 60 s after the host stalled past the G474's silence limit (the stall watch's record)."""
+"""The one gate of the driving verbs (host/cal/zerogate.py drive_gate): a host stall (#1149), and what its refusals say of motion (#1132)."""
 
 import threading
 import time
@@ -8,6 +8,7 @@ import pytest
 
 from host.base.stallwatch import StallWatch
 from host.cal import zerogate
+from host.calrun import tiltwatch
 from tests.livestub import live_stub, session_stub
 
 
@@ -46,3 +47,13 @@ def test_the_stall_watch_keeps_a_silent_link_reader_and_not_the_tick_thread():
         w.stop()
     assert got is not None and got[2] == "real-link" and got[0] >= zerogate.HOST_QUIET_S * 1e3
     assert not any(who == "host-tick" for _, _, who in w.recent)
+
+
+def test_what_a_refusal_and_the_tilt_watch_say_of_motion_is_so():
+    """#1132: the zeros check moves nothing (host/calrun/zerocheck.py); measuring the level again does."""
+    live = _live("emu")
+    live.vision = SimpleNamespace(check_zeros=lambda: None)
+    live.session.machine.zeros_unverified = "zeros unverified: a test"
+    why = zerogate.drive_gate(live)
+    assert why is not None and "nothing moves" in why and "moves each leg" not in why
+    assert "# moves the platform" in tiltwatch.REMEASURE
