@@ -72,7 +72,6 @@ export const CONFIRM = Object.freeze({
   // a measurement or a diff asked again is the next one: each press is a request (the host's refusal or reply ends it)
   'cal.diff': { by: 'none', timeout: 'ask', rearm: true },
   'cal.vision.measure': { by: 'none', timeout: 'ask', rearm: true },
-  'cal.vision.tau': { by: 'none', timeout: 'ask', rearm: true },
   'sim.preview': { by: 'none', timeout: 'ask', rearm: true }, // the pitcher's aim, previewed each time it settles (web/control/catch/pitcher.js)
 });
 const NONE = Object.freeze({ by: 'none', timeout: 'ask' });

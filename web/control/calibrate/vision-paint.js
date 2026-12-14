@@ -23,17 +23,12 @@ export function paintLast(cells, when, r, limit) {
   stateWord(when, r ? `${new Date(r.at * 1000).toLocaleTimeString()} · rms ${r.ok ? `${num(r.rms_deg, 3)}°` : '–'}` : 'no measurement yet');
 }
 
-// τ: its value ± σ and the rows it came from (or why it is not measured or not stored)
+// τ: its value ± σ, or that it is not measured
 export function paintTau(tauLine, t) {
   if (!t) return;
   const ms = (s) => num(s * 1e3, 1);
-  const lag = t.lag;
-  let text = t.sd_s == null ? 'τ not measured: Live rows are trusted only near rest' : `τ ${ms(t.s)} ± ${ms(t.sd_s)} ms`;
-  if (lag?.ok) text += ` · from ${lag.n} rows`;
-  else if (lag) text += ` · last try: ${lag.why}`;
-  if (t.store_error) text += ` · not stored: ${t.store_error}`;
-  stateWord(tauLine, text);
-  tauLine.dataset.tone = t.store_error || (lag && !lag.ok) ? 'warn' : t.sd_s == null ? '' : 'ok';
+  stateWord(tauLine, t.sd_s == null ? 'τ not measured: Live rows are trusted only near rest' : `τ ${ms(t.s)} ± ${ms(t.sd_s)} ms`);
+  tauLine.dataset.tone = t.sd_s == null ? '' : 'ok';
 }
 
 // the Live row's line: its corners, speed, σ, and whether it is trusted (and why not: the rms or the σ over the limit)

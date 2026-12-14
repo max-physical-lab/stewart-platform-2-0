@@ -28,7 +28,7 @@ function dump(node) {
 const row = (at, extra) => ({ at, ok: true, e_deg: [0.1, -0.7, 0.2, 0, 0.05, -0.01], rms_deg: 0.02, rms_px: 1.1, corners: 24, trusted: true, sigma_deg: 0.01,
   speed_deg_s: 3.2, tau_known: true, ...extra });
 const LIVE = { live: true, busy: false, trust_px: 2, limit_deg: 0.6, rows: [row(100), row(101.5, { e_deg: [0.8, 0.1, 0, 0, 0, 0] }), row(102, { ok: false, why: 'board not detected' })],
-  last: row(102, { ok: false, why: 'board not detected' }), tau: { s: 0.0123, sd_s: 0.0011, lag: { ok: true, n: 5 }, store_error: null },
+  last: row(102, { ok: false, why: 'board not detected' }), tau: { s: 0.0123, sd_s: 0.0011 },
   follow: { on: true, counts: { applied: 2, used: 5 }, events: [{ at: 101, legs: [1, 2], deg: [0.5, -0.7] }] }, stream: { error: null }, progress: null, result: null };
 const OFF = { live: false, busy: true, trust_px: 2, limit_deg: 0.6, rows: [row(103, { e_deg: [0.6, 0, 0, 0, 0, 0] }), row(102.5)],
   last: row(103, { e_deg: [0.6, 0, 0, 0, 0, 0], trusted: false }), tau: null, // 0.6: exactly the limit (hot at >=)

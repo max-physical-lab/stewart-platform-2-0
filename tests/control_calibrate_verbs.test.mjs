@@ -96,8 +96,6 @@ test('the vision card’s messages are the rows’: Live, Follow, Measure, Calib
   assert.deepEqual(noAsk(sent.at(-1)), want('cal', 'vision.measure'));
   byVerb(v.root, 'calrun.vision.follow')[0].dispatchEvent(new Event('click'));
   assert.deepEqual(noAsk(sent.at(-1)), want('calrun', 'vision.follow', { on: true }));
-  byVerb(v.root, 'cal.vision.tau')[0].dispatchEvent(new Event('click'));
-  assert.deepEqual(noAsk(sent.at(-1)), want('cal', 'vision.tau'));
   byVerb(v.root, 'calrun.vision.apply')[0].dispatchEvent(new Event('click'));
   assert.deepEqual(noAsk(sent.at(-1)), want('calrun', 'vision.apply'));
   v.read();

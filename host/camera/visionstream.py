@@ -3,7 +3,7 @@ with the crank angles at ITS exposure, judged, and kept as one row carrying its 
 
 Computes what the judge does not: every detection as a timed row (crank at its τ-shifted exposure, σ from crank speed), streamed.
 
-    t_exp   = t_recv − τ           τ: host/camera/visiondelay.py's estimate (tau_s, tau_sd_s); until one is measured the nominal latency (the row's tau_known)
+    t_exp   = t_recv − τ           τ: the store's camera latency (tau_s, tau_sd_s; ident/camlatency.py lamp); until one is measured the nominal latency (the row's tau_known)
     q, v    = ReadHistory.at(t_exp) the G474's stamped reads around the exposure (host/link/readhist.py); NaN: no trusted pair → not ok
     e       = judge(q, ids, px)     host/camera/visionwork.py in its child: e = true − q (deg), rms_px (the board model's reprojection)
     σ_row   = |v|max · sqrt(τ_sd² + (E/2)²)   the crank's speed times the time's uncertainty; E: the exposure (its bound: 1/fps);
@@ -40,7 +40,6 @@ POLL_WAIT = 0.02  # s: a camd call waits this long for the next detection (the c
 IDLE_WAIT = 0.5  # s: the same while the full rate is not asked (camd detects once a second then): the longest a new need of it waits
 RETRY_S = 0.5  # s: after camd does not answer, the wait before the next try
 PENDING = 64  # judge calls waiting at most (a slow judge: the oldest waiting detection is dropped, counted)
-SAMPLES = 20000  # ok rows kept for estimate_tau (about an hour at camd's 10 Hz)
 
 
 class VisionStream:
@@ -79,8 +78,6 @@ class VisionStream:
         self.sighting: dict | None = None  # {mono, corners}: the latest detection's (None until the camera has made one)
         self._worker = worker  # the judge child: its owner (VisionCal, or the session through realbuild) closes it, never this stream
         self._pending: deque[tuple[dict, Future | None]] = deque()  # (meta, the judge's future; None: already known not judged)
-        self._samples: deque[tuple[float, np.ndarray]] = deque(maxlen=SAMPLES)  # (arrival, the camera's crank angles, rad) of the ok rows
-        self._lock = threading.Lock()  # the samples: written by the rows, read by estimate_tau (the verb's thread)
         self._stop = threading.Event()
         self._thread = threading.Thread(target=self._run, name="vision-stream", daemon=True)
 
@@ -248,9 +245,6 @@ class VisionStream:
         sigma = math.degrees(v_max * math.sqrt(t_sd**2 + (self.exposure / 2) ** 2))
         e = [round(float(x), 4) for x in j["e_deg"]]
         rms_px = float(j["rms_px"])
-        # the camera's crank angle at the exposure (its read plus its error): the offset's sample, whatever τ paired it
-        with self._lock:
-            self._samples.append((meta["mono"], meta["q"] + np.radians(np.asarray(j["e_deg"], float))))
         self._hand_pose(meta, j)
         return {
             "at": meta["at"],
@@ -275,19 +269,3 @@ class VisionStream:
     def _emit(self, row: dict) -> None:
         self.counts["rows"] += 1
         self.on_row(row)
-
-    # ---- the offset (host/camera/visiondelay.py) ----
-    def set_tau(self, tau_s: float, tau_sd_s: float) -> None:
-        """The measured offset, for the rows judged from now on (the rows already out keep theirs)."""
-        self.tau, self.tau_sd = float(tau_s), float(tau_sd_s)
-
-    def estimate_tau(self) -> VD.Lag:
-        """τ from the motion this stream saw: its ok rows' crank angles (at the arrival) against the encoders' history at arrival − τ.
-        Called from the verb's thread: the history is read under the lock the stream feeds it with."""
-        with self._lock:
-            samples = list(self._samples)
-            if len(samples) < VD.MIN_ROWS:
-                return VD.Lag(False, f"{len(samples)} judged rows so far (need {VD.MIN_ROWS}): keep Live on while the cranks move")
-            t = np.array([s[0] for s in samples])
-            theta = np.array([s[1] for s in samples])
-            return VD.estimate(t, theta, self.reads.at)

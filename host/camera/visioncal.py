@@ -66,8 +66,6 @@ class VisionCal:
         self.slip = SlipGuard(live)  # every recorded row judged for a crank slipped past its encoder (#374)
         self.stream: VisionStream | None = None  # Live's rows (set_live)
         self.tau: tuple[float, float] = _stored_tau(self.store_path)  # the camera's offset (s, 1σ): the store's, else nominal and unknown
-        self.lag = None  # the last measure_tau's answer (host/camera/visiondelay.py Lag)
-        self.tau_error: str | None = None  # a measured τ the store did not take (it is used anyway, until the hub restarts)
         self.busy = False  # a measurement is being taken
         self.progress: dict | None = None  # {job, step, k, n} while the thread works (the page's bar), else None
         self.result: dict | None = None  # the last calibrate job's outcome (host/camera/visionzero.py), {at, ok, msg, …}
@@ -195,20 +193,6 @@ class VisionCal:
         if s is not None:
             s.host.camera.set(pose, float(s.clock.at_monotonic(t_mono)))
 
-    def measure_tau(self) -> dict:
-        """The camera's time offset from the motion Live has streamed (host/camera/visiondelay.py); a measured one is used by the rows judged
-        from now on. Refused unless Live is on (its rows and the encoders' history are the estimate's data)."""
-        s = self.stream
-        if s is None or not self.on:
-            raise ValueError("vision.tau: Live is off: turn it on, then move the cranks (an accelerating motion) while it streams")
-        lag = s.estimate_tau()
-        if lag.ok:
-            self.tau = (lag.tau, lag.sd)
-            s.set_tau(lag.tau, lag.sd)
-            self.tau_error = _store_tau(self.store_path, lag)
-        self.lag = lag
-        return lag.as_dict()
-
     def _end_stream(self) -> bool:
         """The stream stopped (and forgotten); False: it still runs, and it stays (its stop is said again by the next call)."""
         if self.stream is None:
@@ -274,8 +258,6 @@ class VisionCal:
             "tau": {
                 "s": self.tau[0],
                 "sd_s": None if math.isnan(self.tau[1]) else self.tau[1],
-                "lag": None if self.lag is None else self.lag.as_dict(),
-                "store_error": self.tau_error,
             },
             "stream": None if (st := self.stream) is None else {"error": st.error or st.reads.error, "counts": dict(st.counts)},
         }
@@ -370,35 +352,6 @@ def _stored_tau(store_path: str) -> tuple[float, float]:
     return (TAU_NOMINAL, math.nan) if lat is None else lat
 
 
-def _store_tau(store_path: str, lag) -> str | None:
-    """A measured τ into the store's `latency` section, the one store of the camera's latency (method "vision"); a latency written before into
-    `camera` (tau_s…) goes with it, the rest of `camera` (the camera step's delta, noise, scale) stays. -> None, or why the store refused it."""
-
-    def fn(doc: dict) -> None:
-        ball = {k: v for k, v in (doc.get("latency") or {}).items() if k == "ball"}  # (the ball head's own measurement stays)
-        doc["latency"] = ball | {
-            "tau": float(lag.tau),
-            "tau_use": float(lag.tau),
-            "sd": float(lag.sd),
-            "n": int(lag.n),
-            "rms_rad": float(lag.rms_rad),
-            "excitation_rad_s": float(lag.excitation),
-            "method": "vision",
-            "at": time.strftime("%Y-%m-%dT%H:%M:%S"),
-        }
-        if isinstance(cam := doc.get("camera"), dict):
-            for k in ("tau_s", "tau_sd_s", "at", "rows", "rms_rad", "excitation_rad_s"):
-                cam.pop(k, None)
-            if not cam:
-                del doc["camera"]
-
-    try:
-        CalStore(Path(store_path)).update("vision:tau", f"τ {lag.tau * 1e3:.1f} ± {lag.sd * 1e3:.1f} ms from {lag.n} rows", fn)
-    except Exception as e:  # noqa: BLE001 (a Conflict, a lock: the τ is used, said, and measured again next time)
-        return f"{type(e).__name__}: {e}"
-    return None
-
-
 def no_still(st: dict) -> str:
     """Why acquire took no still (host/camera/visionacquire.py acquire's {seen, corners, paired})."""
     if not st["seen"]:
@@ -421,8 +374,6 @@ def verb(live, msg: dict) -> dict:
         vc.set_live(bool(msg["on"]))
     elif action == "vision.measure":
         vc.measure()
-    elif action == "vision.tau":
-        vc.measure_tau()
     since = msg.get("since")
     return vc.snapshot(None if since is None else float(since))
 

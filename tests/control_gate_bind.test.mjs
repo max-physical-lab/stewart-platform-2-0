@@ -121,14 +121,14 @@ test('the history\'s Restore is locked while paused the moment its row is drawn 
   apply({});
 });
 
-test('the vision card: Measure, Measure τ, Live, Follow and Calibrate wait for the pause (the reads the host refuses while paused)', async () => {
+test('the vision card: Measure, Live, Follow and Calibrate wait for the pause (the reads the host refuses while paused)', async () => {
   globalThis.ResizeObserver ??= class { observe() {} unobserve() {} disconnect() {} }; // (the vision timeline's charts size themselves with one)
   globalThis.requestAnimationFrame ??= () => 0;
   const { visionCal } = await import('../web/control/calibrate/vision.js');
   apply({ paused: true });
   const card = visionCal({ send: () => {}, onRefuse: () => {}, gate });
   const by = (label) => card.root.querySelectorAll('button').find((b) => b.textContent === label);
-  for (const label of ['Measure', 'Measure τ', 'Calibrate']) assert.equal(locked(by(label)), true, label);
+  for (const label of ['Measure', 'Calibrate']) assert.equal(locked(by(label)), true, label);
   assert.equal(reason(by('Measure')), WHY.paused);
   assert.equal(locked(by('Live')), true, 'Live waits for the pause');
   assert.equal(by('Follow') && locked(by('Follow')), true, 'Follow waits for the pause (the emulator refuses it while paused)');

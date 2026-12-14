@@ -2352,20 +2352,6 @@
         {
          "tag": "button",
          "attrs": {
-          "class": "btn sm",
-          "data-verb": "cal.vision.tau",
-          "data-widget": "cal-vision-tau",
-          "type": "button"
-         },
-         "disabled": false,
-         "title": "the camera's time offset from the motion Live saw: move the cranks (an accelerating motion) while Live is on, then press",
-         "kids": [
-          "Measure τ"
-         ]
-        },
-        {
-         "tag": "button",
-         "attrs": {
           "class": "btn primary",
           "hidden": "",
           "data-verb": "calrun.vision.apply",

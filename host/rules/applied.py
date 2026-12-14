@@ -40,16 +40,12 @@ def ball_latency_of(doc: dict) -> float | None:
 
 
 def latency_of(doc: dict) -> tuple[float, float] | None:
-    """The board stream's camera latency a calibration store holds -> (tau s, its 1σ s; NaN when none is stated), or None: not measured. ONE store: `latency`
-    (written by the lamp, host/calrun/caladopt.py, and by the vision's own measurement, host/camera/visioncal.py, each with its `method`);
-    `tau_use` is the value applied. A store from before (the vision's `camera.tau_s`, tau_sd_s) is read as the same latency (#841)."""
+    """The board stream's camera latency a calibration store holds -> (tau s, its 1σ s; NaN when none is stated), or None: not measured. One store: `latency`,
+    written by the lamp (host/calrun/caladopt.py); `tau_use` is the value applied."""
     lat = doc.get("latency")
     if isinstance(lat, dict) and lat.get("tau_use") is not None:
         sd = lat.get("sd")
         return float(lat["tau_use"]), float(sd) if isinstance(sd, (int, float)) and not isinstance(sd, bool) else math.nan
-    cam = doc.get("camera")
-    if isinstance(cam, dict) and "tau_s" in cam and "tau_sd_s" in cam:
-        return float(cam["tau_s"]), float(cam["tau_sd_s"])
     return None
 
 

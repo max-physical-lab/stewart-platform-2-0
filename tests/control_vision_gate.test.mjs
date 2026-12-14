@@ -1,5 +1,5 @@
 // The Vision card's busy lock composes with the gate (issue #138): a cal.vision reply that says a measurement runs, or that none does, never
-// unlocks Measure, Calibrate or Measure τ while the gate holds them. bindLock (web/control/gate/bind.js) owns the gate's reason; the card's busy
+// unlocks Measure or Calibrate while the gate holds them. bindLock (web/control/gate/bind.js) owns the gate's reason; the card's busy
 // reason is its `also`, asked after the gate's. Also: a Follow press after a frame change asks for the opposite of what the frame showed.
 import assert from 'node:assert/strict';
 import test from 'node:test';
@@ -27,15 +27,15 @@ function card() {
   const sent = [];
   const v = visionCal({ send: (m) => sent.push(m), onRefuse: () => {}, gate });
   const btn = (label) => v.root.querySelectorAll('button').find((b) => b.textContent === label);
-  return { v, sent, measure: btn('Measure'), calib: btn('Calibrate'), tau: btn('Measure τ') };
+  return { v, sent, measure: btn('Measure'), calib: btn('Calibrate') };
 }
 const locked = (b) => b.getAttribute('aria-disabled') === 'true';
 
-test('the gate holds Measure, Calibrate and Measure τ through a reply that says no measurement runs', () => {
+test('the gate holds Measure and Calibrate through a reply that says no measurement runs', () => {
   paused = true;
-  const { v, measure, calib, tau } = card();
+  const { v, measure, calib } = card();
   v.update(IDLE);
-  for (const b of [measure, calib, tau]) assert.equal(locked(b), true, `${b.textContent} is locked by the gate`);
+  for (const b of [measure, calib]) assert.equal(locked(b), true, `${b.textContent} is locked by the gate`);
   assert.equal(measure.getAttribute('title'), WHY.paused, 'the title is the gate\'s reason');
   v.update(IDLE);
   assert.equal(locked(measure), true, 'a second idle reply does not unlock Measure');

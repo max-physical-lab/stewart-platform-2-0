@@ -1,6 +1,7 @@
 """The camera's time offset τ (exposure → host arrival, s), estimated from the motion the camera saw: no flash, no LED.
 
-Production τ: the other estimator of the same offset, from the marker pixels, is ident/latency.py (the two agree on the sim run: tests/test_tau_estimators.py).
+For offline analysis (host/analysis/camtrack.py): the hub's τ is the lamp's (ident/camlatency.py). The other estimator from motion, on the marker
+pixels, is ident/latency.py (the two agree on the sim run: tests/test_tau_estimators.py).
 
 A streamed camera row gives the crank angles at its exposure, θ_cam = q_true(t_recv − τ) + noise, and the encoders give q_read(t) on the
 same host clock (host/link/readhist.py), q_read = q_true + the zero's error (a constant per leg). So for the right τ, θ_cam − q_read(t_recv − τ)

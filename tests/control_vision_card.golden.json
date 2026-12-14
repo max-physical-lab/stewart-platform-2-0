@@ -147,7 +147,7 @@
     },
     "disabled": null,
     "kids": [
-     "τ 12.3 ± 1.1 ms · from 5 rows"
+     "τ 12.3 ± 1.1 ms"
     ]
    },
    {
@@ -168,20 +168,6 @@
       "disabled": false,
       "kids": [
        "Measure"
-      ]
-     },
-     {
-      "tag": "button",
-      "attrs": {
-       "class": "btn sm",
-       "data-verb": "cal.vision.tau",
-       "data-widget": "cal-vision-tau",
-       "type": "button",
-       "title": "the camera's time offset from the motion Live saw: move the cranks (an accelerating motion) while Live is on, then press"
-      },
-      "disabled": false,
-      "kids": [
-       "Measure τ"
       ]
      },
      {
@@ -659,7 +645,7 @@
     },
     "disabled": null,
     "kids": [
-     "τ 12.3 ± 1.1 ms · from 5 rows"
+     "τ 12.3 ± 1.1 ms"
     ]
    },
    {
@@ -681,21 +667,6 @@
       "disabled": false,
       "kids": [
        "Measure"
-      ]
-     },
-     {
-      "tag": "button",
-      "attrs": {
-       "class": "btn sm",
-       "hidden": "",
-       "data-verb": "cal.vision.tau",
-       "data-widget": "cal-vision-tau",
-       "type": "button",
-       "title": "the camera's time offset from the motion Live saw: move the cranks (an accelerating motion) while Live is on, then press"
-      },
-      "disabled": false,
-      "kids": [
-       "Measure τ"
       ]
      },
      {

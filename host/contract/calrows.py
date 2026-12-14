@@ -106,16 +106,6 @@ CAL_ROWS: tuple[Verb, ...] = (
         summary="one still now, not judged: the encoders (rad) and camd's raw corners (ids, px) over N frames at rest (8..48; host/analysis/imurec.py's holds), or why there is none",
     ),
     Verb(
-        "cal",
-        "vision.tau",
-        rigs=BOTH,
-        lease="free",
-        widget="cal-vision-tau",
-        cli="cal vision-tau",
-        summary="the camera's time offset τ from the motion Live streamed (host/camera/visiondelay.py): Live on and the cranks moving with an accelerating "
-        "motion; a measured τ is used by the rows from then on (cal.vision's tau: s, sd_s, lag)",
-    ),
-    Verb(
         "calrun",
         "vision.apply",
         rigs=BOTH,

@@ -41,7 +41,7 @@ def _latency(r: dict, name: str, stamp: str):
     def put(d: dict) -> None:
         got = {"tau": r["tau"], "tau_use": r["tau"], "sd": r["sd"], "n": r["n"], "method": "lamp", "record": name, "at": stamp}
         if profile == "ball":
-            d.setdefault("latency", {})["ball"] = got
+            d["latency"] = {**(d.get("latency") or {}), "ball": got}
         else:  # (the ball head's own measurement stays)
             d["latency"] = got | {k: v for k, v in (d.get("latency") or {}).items() if k == "ball"}
 

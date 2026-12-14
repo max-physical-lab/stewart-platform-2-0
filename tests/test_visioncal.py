@@ -3,6 +3,7 @@ board model, the board not detected, the plate moved, camd down). Live measures 
 the snapshot (the rows after `since`). camd and the judge child are faked (no camera, no mujoco here)."""
 
 import json
+import math
 import threading
 import time
 from types import SimpleNamespace
@@ -13,10 +14,10 @@ import pytest
 from host.base import stopthread
 from host.served import realturn
 from host.calrun import zerocheck
-from host.camera import visioncal, visiondelay, visionwork, visionzero
+from host.camera import visioncal, visionwork, visionzero
 from host.cal.calstore import CalStore
 from host.camera.visioncal import VisionCal
-from host.rules.applied import TAU_NOMINAL, Applied
+from host.rules.applied import TAU_NOMINAL
 from tests.livestub import live_stub
 
 
@@ -126,12 +127,6 @@ class FakeStream:
     def ended(self):
         return self.stopped
 
-    def estimate_tau(self):
-        return visiondelay.Lag(False, "fake stream: no motion seen")
-
-    def set_tau(self, tau_s, tau_sd_s):
-        pass
-
 
 def test_live_streams_rows_and_the_verb(tmp_path, store, monkeypatch):
     monkeypatch.setattr(visioncal, "acquire", lambda live, **kw: STILL)
@@ -164,110 +159,18 @@ def test_live_streams_rows_and_the_verb(tmp_path, store, monkeypatch):
     assert len(logged) >= len(vc.rows) - 1 and logged[0]["ok"]
 
 
-def test_the_offset_is_refused_with_live_off_and_reported_with_it_on(tmp_path, store, monkeypatch):
-    monkeypatch.setattr(visioncal, "VisionStream", FakeStream)
-    vc = VisionCal(_live(), {}, store_path=str(store), log_dir=tmp_path, worker=Judge())
-    with pytest.raises(ValueError, match="Live is off"):
-        visioncal.verb(SimpleNamespace(vision=vc), {"type": "cal", "action": "vision.tau"})
-    vc.set_live(True)
-    try:
-        snap = visioncal.verb(SimpleNamespace(vision=vc), {"type": "cal", "action": "vision.tau"})
-        assert snap["tau"]["lag"]["ok"] is False  # the fake stream judged no motion: not an estimate, and the reason is kept
-        assert snap["tau"]["s"] == TAU_NOMINAL and snap["tau"]["sd_s"] is None  # unmeasured: nominal, and said to be unknown
-    finally:
-        vc.stop()
-
-
 def test_a_machine_without_one_refuses():
     with pytest.raises(ValueError, match="no vision calibration"):
         visioncal.verb(SimpleNamespace(vision=None), {"type": "cal", "action": "vision"})
 
 
-def test_a_measured_offset_is_kept_in_the_store_and_read_by_the_next_hub(tmp_path, store, monkeypatch):
-    """τ is the camera's and the machine's, not the hub process's: measured once, it is the next hub's (a deploy restarts the hub)."""
-    from host.camera.visiondelay import Lag
-
-    class Measured(FakeStream):
-        def estimate_tau(self):
-            return Lag(True, None, tau=0.0412, sd=0.0008, rms_rad=0.002, excitation=0.5, n=180)
-
-        def set_tau(self, tau, sd):
-            self.tau = (tau, sd)
-
-    monkeypatch.setattr(visioncal, "VisionStream", Measured)
-    vc = VisionCal(_live(), {}, store_path=str(store), log_dir=tmp_path, worker=Judge())
-    vc.set_live(True)
-    try:
-        snap = visioncal.verb(SimpleNamespace(vision=vc), {"type": "cal", "action": "vision.tau"})
-    finally:
-        vc.stop()
-    assert snap["tau"]["s"] == 0.0412 and snap["tau"]["store_error"] is None
-    doc = CalStore(store).read()
-    assert doc["latency"]["tau_use"] == 0.0412 and doc["latency"]["n"] == 180 and doc["latency"]["method"] == "vision" and doc["board"]["model"]
-    assert "camera" not in doc  # (the one store of the latency is `latency`)
-    assert VisionCal(_live(), {}, store_path=str(store), log_dir=tmp_path).tau == (0.0412, 0.0008)
-    assert Applied.load(store).tau == 0.0412  # (the sensor's stamp lag and the vision's offset read the same store)
-
-
-def _opened_tau(store, tmp_path):
-    """The τ a hub opening on this store starts with."""
-    return VisionCal(_live(), {}, store_path=str(store), log_dir=tmp_path).tau
-
-
-def _seed_camera(store, cam: dict) -> None:
-    """The file with a `camera` section as an earlier step or an earlier hub left it (no calibration actor may write another's section)."""
+def test_the_hub_opens_on_the_stores_camera_latency_and_says_when_none_is_measured(tmp_path, store):
+    """τ is the camera's and the machine's, not the hub process's: the lamp's measurement (the one writer) is the next hub's."""
+    unmeasured = VisionCal(_live(), {}, store_path=str(store), log_dir=tmp_path)
+    assert unmeasured.tau[0] == TAU_NOMINAL and math.isnan(unmeasured.tau[1])
     doc = json.loads(store.read_text())
-    store.write_text(json.dumps({**doc, "camera": cam}))
-
-
-def _measure(vc):
-    snap = visioncal.verb(SimpleNamespace(vision=vc), {"type": "cal", "action": "vision.tau"})
-    assert snap["tau"]["store_error"] is None
-
-
-def test_measuring_the_latency_keeps_the_camera_steps_values_and_both_readers_agree(tmp_path, store, monkeypatch):
-    """#841: the vision's τ replaced the whole `camera` section (delta, noise_px, f_scale gone: Applied.load raised KeyError 'delta')."""
-    from host.camera.visiondelay import Lag
-
-    class Measured(FakeStream):
-        def estimate_tau(self):
-            return Lag(True, None, tau=0.0412, sd=0.0008, rms_rad=0.002, excitation=0.5, n=180)
-
-    cam = {"delta": [1.0, 0, 0, 0, 0.5, 0, 0.001, 2.0, -1.0], "noise_px": 0.4, "f_scale": 1.01}
-    _seed_camera(store, cam)
-    monkeypatch.setattr(visioncal, "VisionStream", Measured)
-    vc = VisionCal(_live(), {}, store_path=str(store), log_dir=tmp_path, worker=Judge())
-    vc.set_live(True)
-    try:
-        _measure(vc)
-    finally:
-        vc.stop()
-    doc = CalStore(store).read()
-    assert doc["camera"] == cam  # (the camera step's own section stands)
-    assert _opened_tau(store, tmp_path) == (0.0412, 0.0008) and Applied.load(store).tau == 0.0412
-
-
-def test_a_store_from_before_keeps_its_vision_tau_and_moves_it_to_latency_at_the_next_measurement(tmp_path, store, monkeypatch):
-    from host.camera.visiondelay import Lag
-
-    old = {"tau_s": 0.031, "tau_sd_s": 0.0005, "at": 1.0, "rows": 90, "rms_rad": 0.1, "excitation_rad_s": 0.4, "delta": [0.0] * 9}
-    _seed_camera(store, old)
-    assert _opened_tau(store, tmp_path) == (0.031, 0.0005) and Applied.load(store).tau == 0.031  # (read as the same latency)
-
-    class Measured(FakeStream):
-        def estimate_tau(self):
-            return Lag(True, None, tau=0.0412, sd=0.0008, rms_rad=0.002, excitation=0.5, n=180)
-
-    monkeypatch.setattr(visioncal, "VisionStream", Measured)
-    vc = VisionCal(_live(), {}, store_path=str(store), log_dir=tmp_path, worker=Judge())
-    vc.set_live(True)
-    try:
-        _measure(vc)
-    finally:
-        vc.stop()
-    doc = CalStore(store).read()
-    assert doc["camera"] == {"delta": [0.0] * 9} and doc["latency"]["tau_use"] == 0.0412
-    assert _opened_tau(store, tmp_path) == (0.0412, 0.0008)
+    store.write_text(json.dumps(doc | {"latency": {"tau_use": 0.0593, "sd": 0.002, "method": "lamp"}}))
+    assert VisionCal(_live(), {}, store_path=str(store), log_dir=tmp_path).tau == (0.0593, 0.002)
 
 
 class _CountingJudge(Judge):

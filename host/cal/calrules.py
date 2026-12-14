@@ -26,9 +26,6 @@ ACTOR_KEYS: dict[str, frozenset[str] | None] = {
     "boardcal:selfcal": frozenset({"board", "steps"}),
     "skipwatch:baseline": frozenset({"board", "steps"}),
     "import:skip-baseline": frozenset({"lens", "board", "steps"}),
-    "vision:tau": frozenset(
-        {"latency", "camera"}
-    ),  # the camera's latency τ (host/camera/visioncal.py measure_tau): the one `latency` section (method "vision"); `camera` only to drop the tau a store from before kept there
     "ident:geom": frozenset({"sense", "mech", "geomfit"}),  # the geometric identification (the retired fit; geomstore.py): its own sections
     "ident:lamp": frozenset({"latency"}),  # the camera's stamp lag, measured by switching the lamp (ident/camlatency.py lamp): its own section
     "ident:imu": frozenset({"imu"}),  # the plate IMU's identified mount, gains, biases and the base's level (host/cal/imucal.py): its own section

@@ -41,7 +41,6 @@ const CASE = {
   'calrun.job.stop': { values: {} }, // by: 'reply' (the host's answer to the Stop: its job view; panel.js reply)
   'cal.diff': { values: { a: 1, b: 2 } },
   'cal.vision.measure': { values: {} },
-  'cal.vision.tau': { values: {} },
   'sim.preview': { values: { shot: [1, 2] } },
   'routines.compile': { values: { gen: 'sweep', params: {}, req: 1 } }, // by: 'reply' (the host's compiled, superseded or interrupted: web/control/script/compileloop.js message)
   'routines.get': { values: { name: 'wobble' } },

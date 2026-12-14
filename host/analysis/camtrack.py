@@ -3,7 +3,7 @@ recording. The third source of the record's comparison; the IMU against the enco
 
 Every frame is judged as the hub judges a streamed row (host/camera/visionwork.py VisionWork, the record's store): the crank errors e at the
 encoders' reads at its exposure, so each leg's camera angle is θ = q + e. Then, per motion:
-- τ, the camera's offset (exposure → camd's arrival), from this motion (host/camera/visiondelay.py estimate, the hub's estimator);
+- τ, the camera's offset (exposure → camd's arrival), from this motion (host/camera/visiondelay.py estimate);
 - per leg: the constant (the zero as the camera sees it, deg) and the step at each reversal of the crank (deg: where a backlash the
   encoders do not see, or the camera's motion blur, would show), fitted with τ (compare), and the residual's rms after them;
 - per leg and band: gain, phase and coherence of θ against q (scipy.signal csd/welch, as imureport.response), both on a uniform grid at the

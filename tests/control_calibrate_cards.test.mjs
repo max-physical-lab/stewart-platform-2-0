@@ -175,18 +175,14 @@ test('Vision shows when the board is not detected, the per-leg table Off, the ti
   assert.deepEqual(noAsk(sent.at(-1)), { type: 'cal', action: 'vision', since: 101 }, 'the rows after the last one seen');
 });
 
-test('Vision says τ (measured, or not, and why a try failed) and each Live row\'s speed, σ and trust; Measure τ asks the host', () => {
+test('Vision says τ (measured, or not) and each Live row\'s speed, σ and trust', () => {
   const sent = [];
   const v = visionCal({ send: (m) => sent.push(m) });
-  v.update({ live: true, busy: false, last: null, rows: [], trust_px: 2, tau: { s: 0, sd_s: null, lag: null } });
+  v.update({ live: true, busy: false, last: null, rows: [], trust_px: 2, tau: { s: 0, sd_s: null } });
   assert.match(v.root.textContent, /τ not measured/);
-  [...v.root.querySelectorAll("*")].find((n) => n.getAttribute?.('data-verb') === 'cal.vision.tau').dispatchEvent(new Event('click'));
-  assert.deepEqual(noAsk(sent.at(-1)), { type: 'cal', action: 'vision.tau' });
-  v.update({ live: true, busy: false, last: null, rows: [], trust_px: 2, tau: { s: 0, sd_s: null, lag: { ok: false, why: 'constant velocity' } } });
-  assert.match(v.root.textContent, /last try: constant velocity/);
   const moving = row({ at: 102, sigma_deg: 0.4, speed_deg_s: 12, tau_known: true, trusted: false });
-  v.update({ live: true, busy: false, last: moving, rows: [moving], trust_px: 2, tau: { s: 0.0412, sd_s: 0.0008, lag: { ok: true, n: 180 } } });
-  assert.match(v.root.textContent, /τ 41\.2 ± 0\.8 ms · from 180 rows/);
+  v.update({ live: true, busy: false, last: moving, rows: [moving], trust_px: 2, tau: { s: 0.0412, sd_s: 0.0008 } });
+  assert.match(v.root.textContent, /τ 41\.2 ± 0\.8 ms/);
   assert.match(v.root.textContent, /12\.0 °\/s · σ 0\.400° · not trusted: σ 0\.400° > the limit/);
 });
 

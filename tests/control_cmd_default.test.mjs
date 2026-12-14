@@ -81,7 +81,6 @@ const SITES = [
   ['calibrate/vision.js:45', 'calrun', 'vision.follow', { on: true }, 'calibrate'],
   ['calibrate/vision.js:48', 'cal', 'vision.measure', {}, 'calibrate'],
   ['calibrate/vision.js:62', 'calrun', 'vision.apply', {}, 'calibrate'],
-  ['calibrate/vision.js:65', 'cal', 'vision.tau', {}, 'calibrate'],
   ['main.js:92 (ranges)', 'ranges', null, { pose: [0, 0, 0, 0, 0, 0], box: null }, 'target'],
   ['main.js:151 (stream)', 'stream', null, { target: [0, 0, 0, 0, 0, 0] }, 'target'],
   ['calibrate/job.js:23 (fit)', 'calrun', 'fit', { step: 'lens', recs: [] }, 'calibrate'],

@@ -33,7 +33,6 @@ VISION, VISION_LIVE, VISION_MEASURE = (
     ("cal", "vision.live"),
     ("cal", "vision.measure"),
 )  # 11-30: the machines', free (host/camera/visioncal.py)
-VISION_TAU = ("cal", "vision.tau")  # 12-01: the camera's offset from the motion Live streamed (free: it reads the camera and the encoders)
 JOB_STOP = ("calrun", "job.stop")  # 12-02: a Stop of the calibration job or the lens record, every page's (host/calrun/caljobs.py stop)
 REC = (
     ("rec", "start"),
@@ -71,7 +70,6 @@ DELIBERATE = {
             VISION,
             VISION_LIVE,
             VISION_MEASURE,
-            VISION_TAU,
             VISION_STILL,
             JOB_STOP,
             *REC,

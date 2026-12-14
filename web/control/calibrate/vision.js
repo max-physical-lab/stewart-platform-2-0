@@ -6,9 +6,8 @@
 //   Calibrate when a leg is off by the host's limit (limit_deg, the skip rule's) or more: calrun.vision.apply re-zeroes those legs to where
 //             the camera sees them and checks (host/camera/visionzero.py); the bar shows the host's progress (a still's frames, the judge, the
 //             re-zero) while it or a Measure runs, the line under it the job's outcome
-//   τ         the camera's time offset (cal.vision tau: the store's, kept across hub restarts): its value ± σ and the rows it came from,
-//             or that it is not measured (Live rows then trusted only near rest); Measure τ (Live, cal.vision.tau) estimates it from
-//             the motion Live saw; under the timeline the last row's speed, σ and why it is or is not trusted
+//   τ         the camera's time offset (cal.vision tau: the store's, measured by the lamp, ident/camlatency.py): its value ± σ, or that it is
+//             not measured (Live rows then trusted only near rest); under the timeline the last row's speed, σ and why it is or is not trusted
 //   Follow    the host's (calrun.vision.follow, host/camera/visiontrim.py): Live on and its trusted rows trim each leg the camera sees off, as
 //             increments in any state (a move, Stream, Balance, Auto); the line under it says its last increments
 //   Download  every row this page has seen, as JSON or CSV
@@ -76,8 +75,6 @@ export function visionCal({ send, onRefuse, gate = openGate() }) {
   const calib = bindLock(tag(button('Calibrate', () => { pressClear(); cmd.run(send, 'calrun', 'vision.apply', {}, pressRefuse); }, { variant: 'primary', attrs: { hidden: '' },
     title: 're-zero the legs the camera sees off to where it sees them, then measure again (nothing moves; off or stopped)' }), 'calrun.vision.apply', 'cal-vision-apply'), gate, 'calrun.vision.apply', () => busyWhy);
   const tauLine = el('p', { class: 'cal-note' }, 'τ –'); // a state word (form 3)
-  const tauBtn = bindLock(tag(button('Measure τ', () => { pressClear(); cmd.run(send, 'cal', 'vision.tau', {}, pressRefuse); }, { size: 'sm',
-    title: "the camera's time offset from the motion Live saw: move the cranks (an accelerating motion) while Live is on, then press" }), 'cal.vision.tau', 'cal-vision-tau'), gate, 'cal.vision.tau');
   const rowNote = inlineNote(1); // the last row's line (form 1): a result, not announced; a refusal of the stream is the one alert it says
   rowNote.root.classList.add('cal-note');
   const busy = progress();
@@ -91,7 +88,7 @@ export function visionCal({ send, onRefuse, gate = openGate() }) {
   const off = el('section', { class: 'cal-vision-off' }, table, when);
   const live = el('section', { class: 'cal-vision-live cal-charts', hidden: '' }, legs.box, px.box);
   const root = el('section', { class: 'cal-vision' }, el('div', { class: 'cal-row' }, sw.root, follow.root, el('span', { class: 'gap' }), el('b', { class: 'cal-note' }, 'Download'), dl),
-    board, followLine, tauLine, el('div', { class: 'cal-row' }, measure, tauBtn, calib), busy.root, outcome.root, live, rowNote.root, said.root, off);
+    board, followLine, tauLine, el('div', { class: 'cal-row' }, measure, calib), busy.root, outcome.root, live, rowNote.root, said.root, off);
 
   // the reads while the host is busy (its progress), instead of the window's poll
   // (a read the gate holds is not sent: the last reply stands; no row before the hello: quiet, after it the window's own line)
@@ -136,7 +133,7 @@ export function visionCal({ send, onRefuse, gate = openGate() }) {
   }
   function showLive(on) {
     sw.show(on);
-    live.hidden = rowNote.root.hidden = tauBtn.hidden = !on;
+    live.hidden = rowNote.root.hidden = !on;
     off.hidden = !!on;
   }
   // Calibrate shows when the last trusted reading is past the limit on a leg (or a calibrate job runs)
