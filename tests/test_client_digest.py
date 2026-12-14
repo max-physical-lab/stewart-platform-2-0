@@ -9,7 +9,7 @@ import pytest
 from host.base.refused import Refused
 from host.client import cli, envelope
 from host.client.api import Client
-from host.client.digest import STOPPED, digest
+from host.client.digest import PARK_THEN, STOPPED, digest
 from host.safety.boardstate import STATES
 from space.scene import home_pose
 
@@ -181,8 +181,13 @@ def test_the_idle_parks_wait_on_a_pages_lease_is_left_out_and_on_a_bench_hold_is
     """Three agents met `park.waits_for: page #N has control` after their own `sim place` and could not tell whether it blocked them."""
     assert "park" not in digest(_frame(park={"waits_for": "page #4 (a1b2) has control", "after_s": 600}))
     held = {"waits_for": "the bench is held by me (hands on the plate)", "after_s": 600}
-    assert digest(_frame(park=held))["park"] == held
-    assert digest(_frame(park={"in_s": 12, "after_s": 600}))["park"] == {"in_s": 12, "after_s": 600}
+    assert digest(_frame(park=held))["park"] == held | {"then": PARK_THEN}
+    # REAL agentbench 12-14: `waits_for after_s 600` did not say what comes after the 600 s
+    assert "releases the drives" in PARK_THEN
+    counting = {"in_s": 40, "after_s": 600}
+    assert digest(_frame(park=counting))["park"] == counting | {"then": PARK_THEN}
+    pinned = {"why_not": "a Stop left the drives on"}
+    assert digest(_frame(park=pinned))["park"] == pinned  # (nothing is coming: nothing to announce)
 
 
 def test_a_stopped_or_tripped_machine_says_what_that_is_and_the_way_on():

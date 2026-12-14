@@ -14,6 +14,7 @@ from host.safety.boardstate import STATES  # (what each board state means and th
 BALL_REST_MM_S = 1.0  # mm/s across the plate: under it (and under BALL_REST_VZ_MM_S up or down) the ball counts as at rest
 BALL_REST_VZ_MM_S = 5.0  # mm/s: the contact's jitter under a ball lying on a held plate reads up to 2.8 up and down (emulator, 2026-12-14; across 0.007), and 5 mm/s is a 1.3 µm hop
 BALL_REST_HOLD_S = 0.5  # s (frame time) the ball must stay under BALL_REST_MM_S for `wait ball_at_rest`: a bounce's apex is slow for an instant
+PARK_THEN = "after `after_s` s with the machine unused: moves to the park pose, then releases the drives"
 POSE_DIGITS = 3  # mm and deg: the machine's own resolution is far coarser
 SHOWN = ("move", "script", "stream", "limit", "recording", "park")  # the host block's keys an agent sees while they are not null
 
@@ -39,6 +40,8 @@ def _facts(h: dict) -> dict[str, Any]:
     # hold of the bench it stays: that one refuses commands
     if str((out.get("park") or {}).get("waits_for", "")).startswith("page #"):
         del out["park"]
+    if (park := out.get("park")) and "why_not" not in park:  # (a number of seconds alone does not say what they end in)
+        out["park"] = {**park, "then": PARK_THEN}
     if (z := h.get("zeros") or {}).get("unverified"):
         out["zeros"] = z["reason"]
     return out
