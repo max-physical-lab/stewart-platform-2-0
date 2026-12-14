@@ -18,7 +18,7 @@ from tests.livestub import double_live, session_stub
 def test_a_stop_in_a_drives_install_window_holds_the_installed_mode(monkeypatch):
     from host.served import realhold
 
-    monkeypatch.setattr(realhold.realrecord, "save_soon", lambda *a, **k: None)  # the recording's save is not what this test is about
+    monkeypatch.setattr(realhold.runfiles, "save_soon", lambda *a, **k: None)  # the recording's save is not what this test is about
     runner = SimpleNamespace(lock=threading.RLock())
     host = SimpleNamespace(ticks=(), mode=Hold(np.zeros(6)), setpoint=np.zeros(6), trim_frozen=False, trim=None)
     session = session_stub(runner=runner, host=host, machine=None)

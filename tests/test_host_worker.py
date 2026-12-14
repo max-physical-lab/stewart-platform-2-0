@@ -120,7 +120,7 @@ def test_a_queued_call_the_cancel_mark_passes_is_skipped_unless_its_state_keeps_
 
 
 def test_the_run_files_child_keeps_the_calls_that_write_a_runs_files():
-    from host.served.realrecord import RunFiles
+    from host.served.runfiles import RunFiles
 
     assert RunFiles.uncancellable == {"make", "reindex"}
 
@@ -129,7 +129,7 @@ def test_the_run_files_child_makes_a_collects_file_from_the_tape(tmp_path):
     """The hub's calibration collect (#872): the real child, its method and its arguments; the file is the one an in-process read makes."""
     import numpy as np
 
-    from host.served import realrecord
+    from host.served import runfiles
     from host.tapes import tape
     from host.tapes.runlog import Health, RunLog
     from host.tapes.tapeout import write_run
@@ -141,9 +141,9 @@ def test_the_run_files_child_makes_a_collects_file_from_the_tape(tmp_path):
     write_run(path, tape.header("script", channels={}, machine="emu", scale=None, hz=200.0), run, trim=None, loop=None, ended="done")
     RunLog.from_tape(str(path)).save(tmp_path / "here.npz")
     try:
-        got = realrecord.collect_tape(str(path), str(tmp_path / "out" / "there.npz"), False).result(120)
+        got = runfiles.collect_tape(str(path), str(tmp_path / "out" / "there.npz"), False).result(120)
     finally:
-        realrecord.close_runfiles()
+        runfiles.close_runfiles()
     a, b = np.load(got["file"]), np.load(tmp_path / "here.npz")
     assert sorted(a.files) == sorted(b.files) and all(np.array_equal(a[k], b[k], equal_nan=a[k].dtype.kind == "f") for k in a.files)
 

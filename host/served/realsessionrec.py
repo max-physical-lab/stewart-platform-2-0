@@ -5,7 +5,7 @@ tap; its files are the one tape and the one hwc.run/1 export, kind `session`).
 A script's or a trial's own `record` is the same tap for one run; the two never run at once (host/served/realmodes.py refuse_second_tap): the
 session's tape holds the run. A session recording ends at `end`, at the length limit `MAX_S` (`ended: "limit"`) or when the machine's session ends under it (the device goes: `ended:
 "closed"`, written with what it has; at a server's shutdown that is best effort: the process may end before the worker has written). Its files are made in
-the certify worker as a script's are (realrecord.save_soon).
+the certify worker as a script's are (runfiles.save_soon).
 
 The automatic one (#1004): while the drives of a machine in AUTO_MACHINES are on and nothing else records, the watchdog (`watch`) keeps a
 session recording on (meta `auto`, the frame's kind `auto`), the same tap and the same tape. It rolls into its next segment at MAX_S (no tick
@@ -22,7 +22,7 @@ import time
 from host.base.rigdata import PLATFORM
 from host.session import leasing
 
-from . import realrecord, recimu
+from . import realrecord, recimu, runfiles
 
 MAX_S = 120.0  # s: the longest session recording. The tap keeps its rows in memory until the files are made; tests/test_session_rec.py derives it from the
 # measured bytes a tick at the host rate (HOST_HZ × MAX_S × bytes < 150 MB), so a forgotten Stop does not grow without end.
@@ -78,7 +78,7 @@ def start(live, name: str | None, label: str | None, owner: dict | None = None) 
 
 def finish(live, ended: str) -> bool:
     """End the session recording (False: none was on): detached under the tick's lock, its files made in the certify worker; the pages are told
-    when they are written (`recorded`, host/served/realrecord.py save_soon), which also refuses a recording with no sample period (fewer than two
+    when they are written (`recorded`, host/served/runfiles.py save_soon), which also refuses a recording with no sample period (fewer than two
     ticks: a machine whose loop did not run) as it does a script's or a trial's."""
     with live.session.runner.lock:
         taken = _take(live, ended)
@@ -106,7 +106,7 @@ def _take(live, ended: str) -> tuple | None:
 def _save(live, rec, ended: str, failed: list[str]) -> None:
     if failed:
         live._out({"type": "error", "message": f"record {rec.name}: ended with errors ({'; '.join(failed)}); its files hold what was recorded"})
-    realrecord.save_soon(live, rec, ended)
+    runfiles.save_soon(live, rec, ended)
 
 
 @contextlib.contextmanager

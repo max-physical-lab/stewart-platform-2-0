@@ -1,5 +1,5 @@
 """The certify planner's jobs on the served side: Walks is the planner thread's state (its own Safety for one motion space, the
-planner's drive model warm), and its jobs judge a routine and plan the way home (a recording's files: host/served/realrecord.py RunFiles). The planner is started by its
+planner's drive model warm), and its jobs judge a routine and plan the way home (a recording's files: host/served/runfiles.py RunFiles). The planner is started by its
 factory name (host/safety/certify.py planner: "host.served.certjobs:Walks"), so the safety layer never imports this module."""
 
 from __future__ import annotations

@@ -1,4 +1,4 @@
-"""A recording with no sample period is no file, whatever kind it is (a session's, a script's or a trial's): realrecord.save_soon, the one owner
+"""A recording with no sample period is no file, whatever kind it is (a session's, a script's or a trial's): runfiles.save_soon, the one owner
 of saving a recording, says it to the page and writes nothing. No sample period = fewer than two ticks, or two ticks at one host time. Before
 this rule the script's save ran anyway: the tape was written and the export raised `ValueError: cannot convert float NaN to integer` (the
 median of no tick intervals, rounded in tape_export.script_document; #554)."""
@@ -16,7 +16,7 @@ from core import paths
 from host.base.refused import Refused
 from host.cal.calhist import LockBusy, flock
 from host.client.api import Client
-from host.served import realrecord
+from host.served import realrecord, runfiles
 from host.served.livestate import RecordingState
 from tests.livestub import host_stub
 
@@ -85,7 +85,7 @@ def test_a_recording_with_no_sample_period_is_refused_and_nothing_is_written(tmp
     monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path))
     monkeypatch.setattr(realrecord.tape, "calibration_identity", lambda: {"calibration_sha": "x"})
     live = _Live()
-    realrecord.save_soon(live, _recording(ticks), "stopped")
+    runfiles.save_soon(live, _recording(ticks), "stopped")
     _wait_for_output(live)
     assert [m["type"] for m in live.out] == ["error"], live.out
     assert "fewer than two ticks" in live.out[0]["message"] and "nothing written" in live.out[0]["message"], live.out
@@ -99,9 +99,9 @@ def test_a_recording_with_two_ticks_at_distinct_times_is_saved(tmp_path, monkeyp
     monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path))
     monkeypatch.setattr(realrecord.tape, "calibration_identity", lambda: {"calibration_sha": "x"})
     worker = _Worker()
-    monkeypatch.setattr(realrecord, "runfiles_worker", lambda: worker)
+    monkeypatch.setattr(runfiles, "runfiles_worker", lambda: worker)
     live = _Live()
-    realrecord.save_soon(live, _recording([0.5, 0.505]), "stopped")
+    runfiles.save_soon(live, _recording([0.5, 0.505]), "stopped")
     _wait_for_output(live)
     assert worker.calls == ["make", "retire, lock held"]  # the child is gone before the next export may start
     assert worker.meta["rig"] == "platform"  # the hub's rig goes into the tape, not an environment variable read in the child (#861)
@@ -115,10 +115,10 @@ def test_a_save_waits_for_the_export_in_progress(tmp_path, monkeypatch):
     monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path))
     monkeypatch.setattr(realrecord.tape, "calibration_identity", lambda: {"calibration_sha": "x"})
     worker = _Worker()
-    monkeypatch.setattr(realrecord, "runfiles_worker", lambda: worker)
+    monkeypatch.setattr(runfiles, "runfiles_worker", lambda: worker)
     live = _Live()
     with flock(tmp_path / "export.lock", 1.0, "the other hub"):
-        realrecord.save_soon(live, _recording([0.5, 0.505]), "stopped")
+        runfiles.save_soon(live, _recording([0.5, 0.505]), "stopped")
         time.sleep(0.2)
         assert worker.calls == [] and live.recs.saving == {"short554"}
     _wait_for_output(live)
@@ -128,12 +128,12 @@ def test_a_save_waits_for_the_export_in_progress(tmp_path, monkeypatch):
 def test_a_lock_held_too_long_does_not_lose_the_recording(tmp_path, monkeypatch):
     monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path))
     monkeypatch.setattr(realrecord.tape, "calibration_identity", lambda: {"calibration_sha": "x"})
-    monkeypatch.setattr(realrecord, "EXPORT_WAIT_S", 0.05)
+    monkeypatch.setattr(runfiles, "EXPORT_WAIT_S", 0.05)
     worker = _Worker()
-    monkeypatch.setattr(realrecord, "runfiles_worker", lambda: worker)
+    monkeypatch.setattr(runfiles, "runfiles_worker", lambda: worker)
     live = _Live()
     with flock(tmp_path / "export.lock", 1.0, "a stuck export"):
-        realrecord.save_soon(live, _recording([0.5, 0.505]), "stopped")
+        runfiles.save_soon(live, _recording([0.5, 0.505]), "stopped")
         _wait_for_output(live)
         assert worker.calls == ["make", "retire, lock held"] and [m["type"] for m in live.out] == ["recorded"], live.out  # (held by the stuck one)
 
@@ -146,5 +146,5 @@ def test_the_shutdown_waits_for_a_run_export_in_flight():
     done = threading.Event()
     t = threading.Thread(target=lambda: (time.sleep(0.3), done.set()), daemon=True)
     t.start()
-    realrecord.join_saves(SimpleNamespace(recs=RecordingState(savers=[t])))
+    runfiles.join_saves(SimpleNamespace(recs=RecordingState(savers=[t])))
     assert done.is_set()

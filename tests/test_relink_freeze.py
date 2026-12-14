@@ -122,7 +122,7 @@ def _recording(name: str = "r1", *, detach_raises: bool = False) -> SimpleNamesp
 def _demote_with_recording(monkeypatch, rec, *, log_add_raises: bool):
     """A demote with a session recording under way. Returns (saved, page frames, session's trace, live). The session's event log records
     `log.add` into `rec.calls`, and raises when asked; save_soon records the save into `rec.calls` too."""
-    from host.served import realrecord
+    from host.served import runfiles
 
     saved: list = []
 
@@ -130,7 +130,7 @@ def _demote_with_recording(monkeypatch, rec, *, log_add_raises: bool):
         r.calls.append("save")
         saved.append((r.name, ended))
 
-    monkeypatch.setattr(realrecord, "save_soon", save)
+    monkeypatch.setattr(runfiles, "save_soon", save)
 
     def log_add(*a: object, **k: object) -> None:
         rec.calls.append("log.add")

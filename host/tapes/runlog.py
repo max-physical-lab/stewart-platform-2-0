@@ -245,7 +245,7 @@ class RunLog:
 
 class PackedList:
     """A list of arrays (or None) as one flat buffer and the shapes: the form a save's run takes on its way to the run-files child
-    (host/served/realrecord.py RunFiles). Pickled as a list it is an object per frame: 46 ms of the hub's GIL for a 120 s run's 15,000 camera frames; as this,
+    (host/served/runfiles.py RunFiles). Pickled as a list it is an object per frame: 46 ms of the hub's GIL for a 120 s run's 15,000 camera frames; as this,
     two buffers and a list of shape tuples."""
 
     def __init__(self, items: list) -> None:

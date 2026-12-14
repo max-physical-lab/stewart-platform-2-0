@@ -37,6 +37,7 @@ from host.served import (
     realtarget,
     routinerun,
     runbundle,
+    runfiles,
 )
 from host.session import modegate
 from host.contract.modereg import TRIAL_MODES, RUNS
@@ -242,7 +243,7 @@ def record(live, page, msg: dict) -> None:
 
 
 # calrun.record's served entries (host/calrun/calrecord.py Hub): the script path above, the balance trial, the recording's tape path, the collect
-RECORD_HUB = calrecord.Hub(script=record, tape_path=runbundle.tape_file, collect=realrecord.collect_tape)
+RECORD_HUB = calrecord.Hub(script=record, tape_path=runbundle.tape_file, collect=runfiles.collect_tape)
 
 # the verbs that record through camd (a board or lens record, a filmed run): the readers' camera subscription is dropped before they run
 # (host/served/realball.py free_camera): a read never holds control up

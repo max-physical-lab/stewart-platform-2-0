@@ -19,7 +19,7 @@ def verb(live, page, msg: dict) -> None:
 
 
 def delete(live, page, msg: dict) -> None:
-    from . import realrecord  # lazy: the run-files child's worker
+    from . import runfiles  # lazy: the run-files child's worker
 
     name = msg.get("name")
 
@@ -42,7 +42,7 @@ def delete(live, page, msg: dict) -> None:
             live._out({"type": "error", "message": f"runs delete {name}: the replay page's list could not be made again ({type(err).__name__}: {err})"})
 
     try:
-        realrecord.runfiles_worker().call("reindex", str(paths.runs_dir())).add_done_callback(told)
+        runfiles.runfiles_worker().call("reindex", str(paths.runs_dir())).add_done_callback(told)
     except Exception as e:  # noqa: BLE001 told with the run's name; the files have moved
         live._out({**routinebook.message(), "deleted": name})
         live._out({"type": "error", "message": f"runs delete {name}: the replay page's list could not be made again ({type(e).__name__}: {e})"})

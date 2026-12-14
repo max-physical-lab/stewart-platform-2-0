@@ -62,7 +62,7 @@ RECORDABLE: dict[str, Step] = {
 class Hub(NamedTuple):
     """What the served recorders drive on the served machine, passed in by its registry (host/served/realcmd.py): a script with `record`
     (its name, params and the tape it writes), a recording's tape path, and `collect`
-    (tape, dest, holds -> the pending reply): calmarks.collect away from the hub's threads (host/served/realrecord.py collect_tape)."""
+    (tape, dest, holds -> the pending reply): calmarks.collect away from the hub's threads (host/served/runfiles.py collect_tape)."""
 
     script: Callable[[Any, Any, dict], Any]
     tape_path: Callable[[str], Path]

@@ -10,7 +10,7 @@ from host.session.brake import stop_mode
 from host.session.host import Hold
 from host.session.modes import Balance
 from host.session.scriptrun import ScriptRun
-from . import realmodes, realmove, realpark, realrecord, realsessionrec
+from . import realmodes, realmove, realpark, realsessionrec, runfiles
 
 
 def locked(live, why: str | None, stopped: bool, session=None, label: str | None = "idle", spec=None):
@@ -58,7 +58,7 @@ def after(live, end, why: str | None, session=None) -> None:
         seen_mm = None if bal is None else bal.size.other
         realmodes.start_finisher(live, live.end.guarded(lambda: realmodes.finish_trial(live, tr, mt, ended, sig, kind, overrun, seen_mm), "trial-finish"))
     if rec is not None:
-        realrecord.save_soon(live, rec, "done" if done else why or "stopped")
+        runfiles.save_soon(live, rec, "done" if done else why or "stopped")
     if why is not None:
         s.log.add("watchdog_hold", why=why)
         live._out({"type": "error", "message": f"holding: {why}"})
