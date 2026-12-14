@@ -9,7 +9,8 @@ from the previous day. A number whose source does not exist yet says so ("not ye
   4 issue net change     issues opened and closed, read by number (tools/debtreport.py)
   5 program size         lines per zone and its budget left (tools/complexity_gate.py), net lines of the last 24 h per zone
   6 REAL scorecard       the newest `bench.card report -o <state>/card/NAME.json`: per ball, the front and its trials, with the file's date
-  7 agentbench           <state>/agentbench/index.jsonl: the newest graded agent run per task and machine (the index keeps the total only)
+  7 agentbench           <state>/agentbench/index.jsonl: the newest graded agent run per task and machine (the index keeps the total only),
+                         and the graded agent trials on the real machine per day, with the inconclusive ones
 
 `--save` writes today's numbers to <state>/dailyreport/DATE.json; the change column compares with the newest earlier file there. The state
 directory is $SP2_STATE_DIR (default ~/sp2-state). The report is text; the caller sends it, this tool changes nothing else."""
@@ -285,6 +286,27 @@ def bench(root: Path) -> dict[str, Any] | None:
     return latest or None
 
 
+REAL_DAYS = 7  # days of the real-trial count the report shows, today first
+
+
+def real_per_day(root: Path, now: float | None = None) -> dict[str, dict[str, int]] | None:
+    """7: the graded agent trials on the real machine per local calendar day: {day: {trials, inconclusive}}, the last REAL_DAYS days (a day with none: 0).
+    A trial that did not count (no ball on the plate, the bench busy) is not graded, so it has no row; an older row has no `purpose` and is not counted."""
+    index = Path(os.environ.get("AGENTBENCH_KEPT") or root / "agentbench") / "index.jsonl"
+    if not index.exists():
+        return None
+    now = time.time() if now is None else now
+    days = {time.strftime("%Y-%m-%d", time.localtime(now - 86400 * k)): {"trials": 0, "inconclusive": 0} for k in range(REAL_DAYS)}
+    for line in index.read_text().splitlines():
+        r = json.loads(line) if line.strip() else {}
+        if r.get("machine") == "real" and r.get("who") == "agent" and r.get("purpose") == "grade":
+            day = days.get(time.strftime("%Y-%m-%d", time.localtime(r["at"])))
+            if day is not None:
+                day["trials"] += 1
+                day["inconclusive"] += bool(r.get("inconclusive"))
+    return days
+
+
 def delta(now: float | None, before: float | None, fmt: str = "{:+.1f}") -> str:
     return "" if now is None or before is None else f" ({fmt.format(now - before)})"
 
@@ -380,10 +402,28 @@ def _bench(d: dict[str, Any], prev: dict[str, Any]) -> list[str]:
     ]
 
 
+def _real_trials(d: dict[str, Any]) -> list[str]:
+    days = d.get("real_trials")
+    if not days:
+        return ["  real trials per day: " + NOT_YET]
+    shown = ", ".join(f"{day[5:]} {v['trials']}" + (f" ({v['inconclusive']} inconclusive)" if v["inconclusive"] else "") for day, v in days.items())
+    return ["    real trials per day (graded agent runs on the real machine, today first): " + shown]
+
+
 def render(d: dict[str, Any], prev: dict[str, Any]) -> list[str]:
     """One page: a block per number; `(+x)` is the change from the previous day's file."""
     head = [f"Daily report {d['date']} (change vs {prev.get('date', 'no earlier file')})", ""]
-    return [*head, *_waits(d, prev), *land_block(d, prev), *lint_block(d, prev), *_issues(d, prev), *_size(d, prev), *_card(d, prev), *_bench(d, prev)]
+    return [
+        *head,
+        *_waits(d, prev),
+        *land_block(d, prev),
+        *lint_block(d, prev),
+        *_issues(d, prev),
+        *_size(d, prev),
+        *_card(d, prev),
+        *_bench(d, prev),
+        *_real_trials(d),
+    ]
 
 
 def collect(root: Path, cards: list[tuple[str, float, str]] | None = None) -> dict[str, Any]:
@@ -398,6 +438,7 @@ def collect(root: Path, cards: list[tuple[str, float, str]] | None = None) -> di
         "size": size(now),
         "card": card(root, cards),
         "bench": bench(root),
+        "real_trials": real_per_day(root),
     }
 
 

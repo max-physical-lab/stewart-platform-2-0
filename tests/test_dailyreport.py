@@ -3,6 +3,7 @@ from the previous day's file."""
 
 import gzip
 import json
+import time
 
 import pytest
 
@@ -78,6 +79,29 @@ def test_lint_splits_failures_by_tier_and_compares_with_before_the_tiered_lint(t
     assert got["passed"]["median_s"] == 30.0 and got["before"]["median_s"] == 50.0 and got["before_passed"]["median_s"] == 60.0
     monkeypatch.setenv("SP2_JOBDESK_STATE", str(tmp_path / "nowhere"))
     assert dr.lint(now) is None
+
+
+def test_real_trials_per_day_count_graded_agent_runs_on_the_real_machine_by_local_day(tmp_path):
+    now = time.mktime((2026, 12, 14, 12, 0, 0, 0, 0, -1))
+    day = 86400
+    real = {"purpose": "grade", "who": "agent", "machine": "real"}
+    rows = [
+        {**real, "at": now - 3600},
+        {**real, "at": now - 7200, "inconclusive": True},
+        {**real, "at": now - day},
+        {**real, "at": now - 20 * day},  # outside the shown days
+        {**real, "at": now - 100, "who": "oracle"},
+        {**real, "at": now - 100, "purpose": "calibrate"},
+        {"who": "agent", "machine": "real", "at": now - 100},  # an older row: no purpose
+        {**real, "at": now - 100, "machine": "emu"},
+    ]
+    (tmp_path / "agentbench").mkdir()
+    (tmp_path / "agentbench" / "index.jsonl").write_text("\n".join(json.dumps(r) for r in rows) + "\n")
+    got = dr.real_per_day(tmp_path, now)
+    assert got is not None and len(got) == dr.REAL_DAYS
+    assert list(got.values())[:2] == [{"trials": 2, "inconclusive": 1}, {"trials": 1, "inconclusive": 0}]
+    assert sum(v["trials"] for v in got.values()) == 3
+    assert dr.real_per_day(tmp_path / "nowhere", now) is None
 
 
 def test_agentbench_keeps_the_newest_graded_agent_run_per_task_and_machine(tmp_path):
