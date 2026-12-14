@@ -34,7 +34,7 @@
     ]
   },
   "elsewhere": [
-    {"path": "~/.cache/sp2-mjb", "layer": "regenerable", "what": "compiled MuJoCo models", "enforcer": "plant/mjb.py gc (2 days plus a cap, on compile)"},
+    {"path": "~/.cache/sp2-mjb", "layer": "regenerable", "what": "compiled MuJoCo models (on felix's scratch drive while its guard passes: core/storage.py cache_dir)", "scratch": "cache/sp2-mjb", "enforcer": "plant/mjb.py gc (2 days plus a cap, on compile)"},
     {"path": "~/.cache/sp2-venv", "layer": "regenerable", "what": "per-task virtual environments", "enforcer": "tools/felix-venv.sh gc (idle for 2 days, on each felix-run)"},
     {"path": "~/.cache/uv", "layer": "regenerable", "what": "uv package cache", "enforcer": "none yet (uv cache prune by hand)"},
     {"path": "~/.cache/sp2-products", "layer": "regenerable", "what": "built products", "enforcer": "none yet"},

@@ -11,7 +11,7 @@ steps the same from either (tests/test_mjb.py). Where the code's key cannot be k
 the model is compiled into a directory of this process alone and not shared.
 
 A set (<name>.mjb, .json) is written by the compiling process through temporary files and renames, the json last: a set
-without its json, or one that does not load, is compiled again. SP2_MJB_CACHE moves the cache (default ~/.cache/sp2-mjb). A set is
+without its json, or one that does not load, is compiled again. SP2_MJB_CACHE moves the cache (default: core/storage.py cache_dir, the scratch drive while it is there, else ~/.cache/sp2-mjb). A set is
 ~49 MB and every change to the building code's closure names new ones, so each
 compile drops the sets not loaded for GC_DAYS, then the least recently loaded ones past CAP_BYTES (`python -m plant.mjb gc [days]` by hand)."""
 
@@ -34,6 +34,7 @@ from pathlib import Path
 
 import mujoco
 
+from core import storage
 from plant.mjlib import load_binary
 from source.closure import ROOT
 from source.jitcache import key as source_key
@@ -54,7 +55,7 @@ _LOG = logging.getLogger("plant.mjb")
 
 
 def cache_dir() -> Path:
-    return Path(os.environ.get("SP2_MJB_CACHE") or Path.home() / ".cache" / "sp2-mjb")
+    return storage.cache_dir("sp2-mjb", "SP2_MJB_CACHE")
 
 
 @dataclass(frozen=True)

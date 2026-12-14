@@ -15,6 +15,8 @@ from __future__ import annotations
 import gzip
 import json
 import os
+import subprocess
+import threading
 from dataclasses import dataclass
 from fnmatch import fnmatch
 from functools import lru_cache
@@ -155,6 +157,46 @@ UNOWNED_GB = 0.1  # a state-dir folder this big with no row of its own in the po
 
 def policy(path: Path | None = None) -> dict:
     return json.loads((path or POLICY).read_text(encoding="utf-8"))
+
+
+SSD_VOL = Path.home() / "butler/bin/ssd-vol"  # felix's guard of its scratch drive (the butler's SSD notes): identity, mount, mkdir; else the fallback
+ASK_S = 5.0  # the longest a drive question may take: a process macOS has not let onto removable volumes waits on a prompt (jobdesk#80)
+PLACED: dict[str, Path] = {}  # cache name -> where this process put it (asked once, checked at each use)
+
+
+def _within(ask, timeout: float):
+    """`ask()` in a thread the caller does not wait on past `timeout`; None when it did not come back (a held stat never returns)."""
+    answer: list = []
+    t = threading.Thread(target=lambda: answer.append(ask()), daemon=True)
+    t.start()
+    t.join(timeout)
+    return answer[0] if answer else None
+
+
+def cache_dir(name: str, var: str) -> Path:
+    """Where the regenerable cache `name` (a ~/.cache row of the policy) is: $var if set; else, for a row with `scratch`, the scratch drive while
+    its guard passes (felix's SSD-SCRATCH, the tier for regenerable caches: 10 GB of compiled models a day there, 12-14); else ~/.cache/<name>.
+    The drive is asked once a process and checked at each use: one that goes away sends the next write home (a cache refills, nothing is lost),
+    and no question waits past ASK_S."""
+    if raw := os.environ.get(var):
+        return Path(raw)
+    row = next(r for r in policy()["elsewhere"] if r["path"] == f"~/.cache/{name}")
+    home = Path(row["path"]).expanduser()
+    if not (sub := row.get("scratch")):
+        return home
+    if (kept := PLACED.get(name)) is not None and (kept == home or _within(kept.is_dir, ASK_S)):
+        return kept
+    PLACED[name] = _scratch(sub, home)
+    return PLACED[name]
+
+
+def _scratch(sub: str, home: Path) -> Path:
+    """`ssd-vol scratch-dir sub home`: the drive's folder (made), or home when the guard fails, the tool is missing or the answer does not come."""
+    try:
+        said = subprocess.run([str(SSD_VOL), "scratch-dir", sub, str(home)], capture_output=True, text=True, timeout=ASK_S).stdout.strip()
+    except (OSError, subprocess.TimeoutExpired):
+        return home
+    return Path(said) if said and Path(said).is_absolute() else home
 
 
 def row_for(name: str, rows: list[dict]) -> dict:
