@@ -296,7 +296,7 @@ attach_main() {
   for m in felix oscar; do
     case $m in felix) target=$felix ;; oscar) target=$oscar ;; esac
     target_name=$m
-    if ssh_ "$target" "test -d ~/sp2-state/jobs/$id" 2>/dev/null; then found=1; break; fi
+    if ssh_ "$target" "test -d ~/sp2-state/jobs/$id || test -d ~/sp2-state/runs/$id" 2>/dev/null; then found=1; break; fi  # runs/: a job from before #1064
   done
   [ -n "$found" ] || { echo "felix-run: no job $id on felix or oscar (sh tools/felix-run.sh --jobs)" >&2; exit 66; }
   meta=$(mktemp "${TMPDIR:-/tmp}/felix-run-meta.XXXXXX")
@@ -326,7 +326,7 @@ rerun_main() {
   for m in felix oscar; do
     case $m in felix) target=$felix ;; oscar) target=$oscar ;; esac
     target_name=$m
-    if ssh_ "$target" "test -d ~/sp2-state/jobs/$id" 2>/dev/null; then found=1; break; fi
+    if ssh_ "$target" "test -d ~/sp2-state/jobs/$id || test -d ~/sp2-state/runs/$id" 2>/dev/null; then found=1; break; fi  # runs/: a job from before #1064
   done
   [ -n "$found" ] || { echo "felix-run: no job $id on felix or oscar (sh tools/felix-run.sh --jobs)" >&2; exit 66; }
   st=$(rjob status "$id")
@@ -467,5 +467,4 @@ ship_() {
   fi
   ssh_ "$target" "sh -c $(q "$SAVE") sh $(q "$run") \$HOME/$repo $key $have" >&2 || echo "felix-run: could not keep the shipped products on $target_name (the next run ships them again)" >&2
 }
-main "$@"
-exit
+main "$@"; exit  # one line: parsed whole before main runs, so this file edited in place mid-run cannot shift what runs after it

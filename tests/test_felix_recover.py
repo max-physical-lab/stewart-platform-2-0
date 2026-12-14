@@ -11,6 +11,8 @@ import subprocess
 import time
 from pathlib import Path
 
+import pytest
+
 from tests.lane_harness import env as lane_env, reaped  # noqa: F401 — autouse: lanes torn down at the end
 from tests.test_felix_job import FELIX_GC, FELIX_RUN, ROOT, Sandbox, TICKS, mirror_has, meta_run, start_client, until
 
@@ -133,12 +135,13 @@ def test_a_rerun_refuses_when_a_shipped_input_changed_since_the_job_started(tmp_
     assert len(s.records()) == 1, "a refused rerun started a job anyway"
 
 
-def test_attach_to_a_lost_job_exits_nonzero_and_says_it_is_lost_and_how_to_rerun(tmp_path):
+@pytest.mark.parametrize("folder", ["jobs", "runs"])  # runs: a record from a felix-job.sh before #1064, read by a client that moved on
+def test_attach_to_a_lost_job_exits_nonzero_and_says_it_is_lost_and_how_to_rerun(tmp_path, folder):
     """A job the machine lost (no rc, no live group) is not reported as merely `has no rc`: attach exits nonzero, names the loss, and gives the
     rerun command (nothing reruns it by itself; a reboot is not survived)."""
     s = Sandbox(tmp_path)
     jid = "lost0001-1"
-    rec = s.home / "sp2-state" / "jobs" / jid
+    rec = s.home / "sp2-state" / folder / jid
     rec.mkdir(parents=True)
     (rec / "meta.json").write_text(
         json.dumps(
