@@ -37,7 +37,7 @@ def test_an_emulated_machines_stall_is_the_test_computers_load():
 
 def test_the_stall_watch_keeps_a_silent_link_reader_and_not_the_tick_thread():
     quiet = time.perf_counter()
-    w = StallWatch(lambda **kw: None)
+    w = StallWatch(lambda **kw: None, stall_s=60.0)  # (a loaded test computer's own late passes would restart the grace: #1200)
     w.beats = {"real-link": lambda: quiet, "host-tick": lambda: quiet}
     w.start()
     try:
