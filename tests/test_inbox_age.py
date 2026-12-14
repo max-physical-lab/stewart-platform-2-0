@@ -1,10 +1,17 @@
 """#1122 (#1109): a drive command that waited in the hub's inbox with no command running is refused, not run late, and one that waited behind a
-running command (or is urgent) is not."""
+running command (or is urgent) is not; a start a `mode idle` came after (certifying or queued) is not run either."""
 
 from __future__ import annotations
 
+from types import SimpleNamespace
+
+import pytest
+
 from host.contract import verbs
+from host.safety import certify
+from host.served import reallive, realscripts
 from host.served.inboxage import BOUND, Waiting
+from tests.certify_support import Call
 from tests.livestub import double_live
 
 POLICY = verbs.policy_for("real")
@@ -86,3 +93,45 @@ def test_the_command_loop_refuses_a_stale_drive_and_runs_a_fresh_one():
     assert ran == [new]
     refused = [m for m in said if isinstance(m, dict) and m.get("type") == "refused"]
     assert len(refused) == 1 and "not run" in refused[0]["message"], said
+
+
+def test_a_mode_idle_makes_the_starts_before_it_moot_and_not_a_power_action():
+    clock = _Clock()
+    w = Waiting(clock)
+    move, enable, idle = {"type": "move"}, {"type": "power", "action": "enable"}, {"type": "mode", "mode": "idle"}
+    for m in (move, enable):
+        w.queued(m, POLICY)
+    w.queued(idle, POLICY)
+    assert w.refusal(move, POLICY) == "superseded by mode idle: not run"
+    assert w.refusal(enable, POLICY) == "" and w.refusal(idle, POLICY) == ""
+    after = {"type": "move"}
+    w.queued(after, POLICY)  # a start that came after the idle is its own
+    assert w.refusal(after, POLICY) == ""
+
+
+@pytest.mark.parametrize("ending, why", [({"type": "mode", "mode": "idle"}, "mode idle"), ({"type": "power", "action": "release"}, "release")])
+def test_an_ending_command_cancels_the_certification_under_way_and_the_start_behind_it_is_refused(ending, why, monkeypatch):
+    """A move certifying (up to 120 s) when `mode idle` or a Release comes: the Watch is cancelled with the command's words, the start's `ask` refuses with them,
+    and the move queued behind is not run."""
+    monkeypatch.setattr(reallive.realcmd, "admit", lambda live, msg, page: True)  # (the session's own gates are other tests')
+    said: list = []
+    ran: list[dict] = []
+    live = double_live(said.append, body={"run_command": lambda self, page, msg, epoch=None: ran.append(msg)})
+    live.policy = POLICY
+    live.waiting = Waiting(_Clock())
+    watch = live.planning = certify.Watch({"kind": "move"})
+    queued = {"type": "move", "n": 2}
+    live.waiting.queued(queued, POLICY)
+    live.inbox.put(7, queued)
+    assert live.command(ending, 7) is True
+    assert watch.stopped and watch.why == f"superseded by {why}"
+    live.run_queued()
+    assert ran == [ending], (ran, said)
+    refused = [m["message"] for m in said if isinstance(m, dict) and m.get("type") == "refused"]
+    then = {"mode idle": "superseded by mode idle: not run", "release": "dropped: a Release came after it"}  # (urgent: the inbox drops it)
+    assert refused == [then[why]], said
+    done = Call()
+    done.set_result(1)
+    walks = SimpleNamespace(call=lambda name, *a, progress=None: done, cancel=lambda f: None)
+    with pytest.raises(ValueError, match=f"superseded by {why}"):
+        realscripts.ask(walks, "plan_home", watch=watch)

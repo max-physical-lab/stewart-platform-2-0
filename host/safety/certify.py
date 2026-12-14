@@ -66,6 +66,7 @@ class Watch:
     future: CallFuture | None = None
     at: dict[str, object] = field(default_factory=dict)  # the current call's stage and percent (what the frames say)
     stopped: bool = False
+    why: str = "a Stop came while it was certified"  # what `stopped` says (`cancel(why)`: a command that came after it ended the need, #1122)
     _lock: threading.Lock = field(default_factory=threading.Lock, repr=False)
     _gen: int = 0  # the current worker call (`begin`)
     _share: tuple[float, float] = (0.0, 1.0)  # the current call's place in the whole certification
@@ -111,10 +112,11 @@ class Watch:
             self._peak = top if self._peak is None else max(top, self._peak)
             self.at = {**self.at, "percent": self._peak}
 
-    def cancel(self) -> None:
-        """A Stop: the certification's call is cancelled (checked by the walk between samples); what it returns is not installed."""
+    def cancel(self, why: str | None = None) -> None:
+        """A Stop (or `why`: a later command that supersedes it): the certification's call is cancelled (checked by the walk between samples); what
+        it returns is not installed."""
         with self._lock:
-            self.stopped = True
+            self.stopped, self.why = True, why or self.why
             if self.worker is not None and self.future is not None and not self.future.done():
                 self.worker.cancel(self.future)
                 restart_after_grace(self.worker, self.future)

@@ -112,7 +112,7 @@ class RealLive:
         self.idle = idlepark.IdlePark(self)  # the end of work: hold, then park (host/served/idlepark.py)
         self.planning = None  # a Go being certified and planned (host/served/realmove.py: certify.Watch), the frames' `certifying`
         self.policy = verbs.policy_for(spec.kind)  # the rows on this machine's kind (an emulator's include its time: host/emu/emutime.py)
-        self.inbox, self.waiting = Inbox(self.policy), Waiting()  # (waiting: a drive command that waited idle too long is refused, host/served/inboxage.py)
+        self.inbox, self.waiting = Inbox(self.policy), Waiting()  # (inboxage.py)
         self.throws, self.throw = 0, None  # an emulator's drops and throws (host/emu/emuworld.py), as the SIM counts them
         self.joints = None  # the last solvable pose's joints
         self.late_frames = 0  # frames whose slot had already passed when they were made (the schedule restarts from now: none is made up)
@@ -340,7 +340,7 @@ class RealLive:
         if is_stop:
             self._stopped_here.add(key)  # (before it is queued: the command thread must find it marked)
         try:
-            self.waiting.queued(msg)
+            self.waiting.queued(msg, self.policy, self.planning)
             dropped = self.inbox.put(page, msg)  # a Stop drops the drives queued before it
         except Exception as e:
             if not is_stop:
