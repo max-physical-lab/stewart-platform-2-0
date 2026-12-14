@@ -14,6 +14,7 @@ import math
 import time
 
 from host.link.linkio import LinkError
+from host.link.linksup import IDLE_STATES
 
 OFF_WAIT_S = 2.0  # s the release gets to show in STATUS before the rest is waited for (REAL 2026-12-13: flush saw `on` 0.01 s after release and gave up, #951)
 SETTLE_WAIT_S = 12.0  # s the reads get to come to rest after the release (the 2.0's heaviest sag took > 1.3 s, #938)
@@ -42,7 +43,7 @@ def settle(live, release, wait_s: float = SETTLE_WAIT_S) -> dict:
         if keeper is None:
             out["why"] = "no last-pose keeper in this session"
             return out
-        if st.state != "off":  # (off: the drives hold nothing already; a sag still in progress is waited for below)
+        if st.state not in IDLE_STATES or "on" in st.drives:  # (off, or booting with no drive on: nothing holds, and a release would be refused while the wait holds legs; a sag still in progress is waited for below)
             release()
             out["released"] = True
             _until_not_on(s.machine, OFF_WAIT_S)
@@ -51,7 +52,9 @@ def settle(live, release, wait_s: float = SETTLE_WAIT_S) -> dict:
         out["waited_s"] = round(time.monotonic() - t0, 2)
         out["after_deg"] = _deg(s.machine.status())
         out["settled"] = rested
-        if not rested:
+        if not rested and any(math.isnan(x) for x in st.q):
+            out["why"] = "no encoder read yet (drives unpowered or booting): nothing holds the plate and no pose is known; the last-pose file keeps what it has"
+        elif not rested:
             out["why"] = f"the reads were not at rest after {out['waited_s']} s (or the angles are not whole): the reference holds the last pose seen"
     except (LinkError, ValueError) as e:
         out["why"] = f"{type(e).__name__}: {e}"

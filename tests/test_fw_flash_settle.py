@@ -119,11 +119,11 @@ class _Keeper:
         return self.rested
 
 
-def _live(state: str, keeper, lost: Exception | None = None):
+def _live(state: str, keeper, lost: Exception | None = None, drives: tuple = (), q=(0.1, 0.2, 0.3, 0.4, 0.5, 0.6)):
     def status():
         if lost is not None:
             raise lost
-        return SimpleNamespace(state=state, q=[0.1, 0.2, 0.3, 0.4, 0.5, 0.6])
+        return SimpleNamespace(state=state, drives=drives, q=q)
 
     return live_stub(session=SimpleNamespace(keeper=keeper, machine=SimpleNamespace(status=status)))
 
@@ -146,7 +146,7 @@ def test_the_rest_is_waited_for_only_once_status_leaves_on_after_the_release():
 
     def status():
         polls[0] += 1
-        return SimpleNamespace(state="on" if polls[0] <= 4 else "off", q=[0.0] * 6)
+        return SimpleNamespace(state="on" if polls[0] <= 4 else "off", drives=(), q=[0.0] * 6)
 
     live = live_stub(session=SimpleNamespace(keeper=_K(), machine=SimpleNamespace(status=status)))
     got = settle.settle(live, lambda: None)
@@ -168,3 +168,16 @@ def test_no_keeper_and_a_lost_link_are_answers_not_errors():
     assert not settle.settle(_live("on", None), lambda: None)["settled"]
     got = settle.settle(_live("on", _Keeper(True), lost=LinkError("link lost")), lambda: None)
     assert not got["settled"] and "link lost" in got["why"]
+
+
+def test_booting_with_no_drive_on_is_not_released_and_no_encoder_read_says_so():
+    """2026-12-14 REAL flash (#1116): the machine was booting with the drives unpowered (every angle NaN); `fw settle` asked for a release, which was Refused while the wait holds legs."""
+    released = []
+    got = settle.settle(_live("booting", _Keeper(False), drives=("off",) * 6, q=[float("nan")] * 6), lambda: released.append(1))
+    assert not released and not got["released"] and not got["settled"] and "no encoder read" in got["why"]
+
+
+def test_booting_with_a_drive_on_is_released():
+    released = []
+    got = settle.settle(_live("booting", _Keeper(True), drives=("on",) + ("off",) * 5), lambda: released.append(1))
+    assert released == [1] and got["settled"]
