@@ -27,6 +27,8 @@ if TYPE_CHECKING:
 
 STREAM_LIVE_S = 1.0  # s: a sample heard this recently means a stream is running (a recording's or the tilt watch's to leave alone)
 LIVE_S = 0.25  # s: a sample heard this recently means the stream is delivering now (STREAM_LIVE_S: one that was a moment ago, or stalled: its tail)
+STOP_TAIL_S = LIVE_S  # s: samples heard this long after the ESP said `ok imu rate=0` are the stop's tail (in flight); later ones are a stream turned on again
+# whose answer was lost (ANSWER_S): the samples overrule a stale 0 (pre-deploy review of a8996dbda, item 4)
 QUIET = 0.05  # s of silence after a line that ends an answer (the ESP's one-line answer is back within ~1 ms at 1 Mbaud)
 WAIT_MAX = 5.0  # s an answer may be listened for (the verb's `wait`)
 IMU_RATE_MAX = 200  # Hz an `imu <hz>` stream may ask (#333): the G474 forwards each ESP line as its own AUXLINE, and at 1 kHz that raised
@@ -156,14 +158,14 @@ def streaming(machine) -> bool | None:
     heard = _heard(machine)
     if heard is None:
         return None
-    return machine.link.clock.now() - heard.imu_at < STREAM_LIVE_S and heard.rate != 0
+    return machine.link.clock.now() - heard.imu_at < STREAM_LIVE_S and not heard.stopped()
 
 
 def flowing(machine) -> bool:
     """Whether the ESP's IMU stream is delivering now (a sample within LIVE_S, and not stopped: `streaming`): a recording's open stream is. `streaming`
     and not `flowing`: one that stalled within STREAM_LIVE_S, its tail: nothing to listen to, and not yet a stream that is off."""
     heard = _heard(machine)
-    return heard is not None and machine.link.clock.now() - heard.imu_at < LIVE_S and heard.rate != 0
+    return heard is not None and machine.link.clock.now() - heard.imu_at < LIVE_S and not heard.stopped()
 
 
 FLOWING, TAIL, OFF = "flowing", "tail", "off"
@@ -171,8 +173,8 @@ FLOWING, TAIL, OFF = "flowing", "tail", "off"
 
 def stream_state(machine) -> str | None:
     """What a reader of the ESP's IMU stream may do (None: no ESP link). FLOWING: samples are coming: listen, send nothing. TAIL: a stream that is not
-    delivering but is not off: a recording that turned it on holds it (`Share`: the owner's word, not the samples': a stalled owner is still the owner, review of #1065)
-    or it stalled or ended within STREAM_LIVE_S: nothing to listen to and nothing to send over it. OFF: no stream and no hold: the reader may turn one
+    delivering but is not off: a recording holds it (`Share`: the owner's word, not the samples': a stalled owner is still the owner, review of #1065), one that
+    turned it on, or one that found it running until its owner says it is off (`found`, review of a8996dbda item 5), or it stalled or ended within STREAM_LIVE_S: nothing to listen to and nothing to send over it. OFF: no stream and no hold: the reader may turn one
     on and off, under the gate (#541)."""
     on = streaming(machine)
     if on is None:
@@ -180,7 +182,10 @@ def stream_state(machine) -> str | None:
     if flowing(machine):
         return FLOWING
     heard = _heard(machine)
-    held = heard is not None and heard.share.n > 0 and heard.share.ours
+    if heard is None:  # (not reached: `streaming` answered None for it)
+        return OFF
+    share = heard.share
+    held = share.n > 0 and (share.ours or (share.found and not heard.stopped()))
     return TAIL if on or held else OFF
 
 
@@ -211,12 +216,14 @@ def recent(link: LinkCore, n: int) -> list[dict]:
 class Share:
     """The recordings' hold on one ESP's stream (host/served/recimu.py): how many hold it (`n`), whether a recording turned it on (`ours`: the last one out
     turns it off), a stop being sent (`stopping`) and the latest start's thread (`starter`: a stop waits for it, so a start still waiting for a tilt
-    watch's read cannot land after the stop). Read and written under `lock`, never held over a send. The readers of the stream (`stream_state`) read
-    `n` and `ours`: a recording that turned the stream on owns it, flowing or stalled."""
+    watch's read cannot land after the stop). `found`: a recording holds a stream it found running (someone else's: not its to stop, and not a reader's to
+    change while it records it). Read and written under `lock`, never held over a send. The readers of the stream (`stream_state`) read `n`, `ours` and
+    `found`: a recording that turned the stream on owns it, flowing or stalled; one that found it running holds it until it is said to be off. A recording
+    whose start was refused holds nothing (the session's recording runs the whole powered time, #1004: the readers are not blinded for it)."""
 
     def __init__(self) -> None:
         self.lock = threading.Lock()
-        self.n, self.ours, self.stopping = 0, False, False
+        self.n, self.ours, self.stopping, self.found = 0, False, False, False
         self.starter: threading.Thread | None = None
 
 
@@ -273,6 +280,11 @@ class Heard:
         elif f[0] == "pong" and len(f) == 2 and f[1].isdigit():
             self._restarted_if_earlier(int(f[1]))
             self.meter.heard("pong", "esp", int(f[1]) * 1e-6, now, lost=lost)
+
+    def stopped(self) -> bool:
+        """The ESP said it stopped the stream (`ok imu rate=0`) and nothing but its tail (STOP_TAIL_S) has come since: a 0 whose later answer was lost
+        is overruled by the samples that keep coming."""
+        return self.rate == 0 and self.imu_at <= self.rate_at + STOP_TAIL_S
 
     def note_rate(self, text: str, at: float) -> None:
         """An `ok imu rate=N` line (the ESP's answer to `imu N`) heard at link time `at`: the stream's rate as the ESP last said it. Filed by the link's

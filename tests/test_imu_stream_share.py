@@ -323,6 +323,76 @@ def test_a_stream_a_recording_holds_is_never_taken_over_when_its_samples_stall(m
     assert w.sample() == "ok" and esp.sent == [IM.RANGE.command, f"imu {imuwindow.STREAM_HZ}", "imu 0"]
 
 
+def _sends_to(monkeypatch, esp, refuse: str | None = None) -> None:
+    """recimu's sends (realesp.send) go to `esp` as RealMachine.esp's do; `refuse`: a line the G474 has no room for."""
+
+    def send(link, text, wait):
+        if text == refuse:
+            raise realesp.Full("esp: transmit buffer is full")
+        return esp.esp(text, wait)
+
+    monkeypatch.setattr(realesp, "send", send)
+
+
+def test_samples_after_a_stop_overrule_a_stale_rate_of_0(monkeypatch, rig, tmp_path):
+    """Pre-deploy review of a8996dbda (4): the ESP's answer to a later `imu N` was lost (ANSWER_S), so `rate` kept the 0 of the stop before it while
+    samples flowed: the stream read as off, a reader would send `imu cfg`, `imu 100` and `imu 0` over it, and a recording took it for none running and
+    sent `imu 0` at its end, ending someone else's stream. Samples past the stop's tail (realesp.STOP_TAIL_S) are a stream that runs."""
+    q = np.zeros(6)
+    esp = Esp(counts_at(rig, q), stream=False)
+    esp.esp("imu 0")  # a stream stopped, its answer heard
+    esp.run_for(1.0)
+    esp.resume(0.5)  # turned on again by someone whose answer (`ok imu rate=200`) was lost
+    esp.sent.clear()
+    _sends_to(monkeypatch, esp)
+    live, session, *_ = world(monkeypatch, rig, esp, q)
+    assert esp.on_aux.rate == 0  # (the stale answer)
+    assert realesp.streaming(session.machine) is True and realesp.stream_state(session.machine) == realesp.FLOWING
+    w = tiltwatch.TiltWatch(live, tmp_path)
+    assert w.sample() == "ok" and esp.sent == []  # listened to, nothing sent over it
+    rec = recimu.begin(session.machine)
+    assert rec is not None and rec.report["was"] == "on" and rec.starter is None
+    rec.stop()
+    rec.settle()
+    assert esp.sent == [] and esp.stream  # left on: not the recording's to stop
+
+
+def test_a_stream_a_recording_found_running_is_not_taken_over_when_its_samples_stall(monkeypatch, rig, tmp_path):
+    """Pre-deploy review of a8996dbda (5): the hold counted only a recording that turned the stream on (`Share.ours`). One that attached to a stream
+    already running (someone else's) was no hold, so when the samples stalled past STREAM_LIVE_S a reader sent `imu cfg`, `imu 100` and `imu 0`, ending
+    the stream that recording records: #1072 again. It holds until the stream is said to be off or it lets go. A recording whose start was refused holds
+    no stream: the readers are not blinded for its length (the session's recording runs the whole powered time, #1004)."""
+    q = np.zeros(6)
+    esp = Esp(counts_at(rig, q))
+    esp.run_for(0.5)  # a stream someone else turned on
+    _sends_to(monkeypatch, esp)
+    live, session, *_ = world(monkeypatch, rig, esp, q)
+    rec = recimu.begin(session.machine)
+    assert rec is not None and rec.report["was"] == "on" and rec.starter is None
+    esp.stream = False
+    esp.run_for(2 * realesp.STREAM_LIVE_S)  # its samples stall
+    assert realesp.streaming(session.machine) is False and realesp.stream_state(session.machine) == realesp.TAIL
+    w = tiltwatch.TiltWatch(live, tmp_path)
+    assert w.sample() == tiltwatch.SKIPPED and w.last is not None and w.last["skipped"] == "stream"
+    with pytest.raises(Refused, match="holds the stream"):
+        imuwindow.read_texts(session.machine)
+    assert esp.sent == []
+    esp.esp("imu 0")  # its owner stops it: nothing left to hold
+    esp.run_for(2 * realesp.STREAM_LIVE_S)
+    assert realesp.stream_state(session.machine) == realesp.OFF
+    rec.stop()
+    rec.settle()
+    _sends_to(monkeypatch, esp, refuse=f"imu {recimu.IMU_HZ}")
+    esp.sent.clear()
+    bad = recimu.begin(session.machine)  # a recording whose start the G474 has no room for
+    assert bad is not None and bad.starter is not None
+    bad.starter.join(5.0)
+    assert bad.report["started"] is False and realesp.stream_state(session.machine) == realesp.OFF
+    assert w.sample() == "ok" and esp.sent[-2:] == [f"imu {imuwindow.STREAM_HZ}", "imu 0"]  # (the reader's own window)
+    bad.stop()
+    bad.settle()
+
+
 def test_a_refused_window_is_a_skipped_look_with_its_reason_not_an_error(monkeypatch, rig, tmp_path):
     """Review of #1065: `Refused` (a stream in other ranges) came out of the look as the watch's `error`, invisible in the skipped counts."""
     q = np.zeros(6)

@@ -127,8 +127,10 @@ def begin(machine) -> ImuStream | None:
         return ImuStream(machine.link, share, was_on=False, gate=gate, known=known)
     held = gate is not None and gate.acquire(blocking=False)  # (never blocks the tick: a sampler holding it is waited for on the start's thread)
     was_on = on and held
-    if not was_on:
-        with share.lock:
+    with share.lock:
+        if was_on:
+            share.found = True  # (someone else's stream: held while this records it, review of a8996dbda item 5)
+        else:
             share.ours = True
     return ImuStream(machine.link, share, was_on=was_on, gate=gate, held=held, known=known)
 
@@ -138,6 +140,8 @@ def give(share: realesp.Share, send_stop, gate: threading.Lock | None) -> thread
     after the latest start and under the gate (after a tilt watch's read), sent (`send_stop`) only if no hold has been taken since."""
     with share.lock:
         share.n -= 1
+        if share.n == 0:
+            share.found = False
         if share.n > 0 or not share.ours:
             return None
 
