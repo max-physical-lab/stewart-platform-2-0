@@ -76,6 +76,7 @@ WORDS = {  # code -> the static text the pages show for a refusal drawn from the
     "turn_doubt": "a leg's whole turn (22.5° of crank) is in doubt (no reference, or it moved while off): confirm the landing, or calibrate from the board (cal vision-apply)",
     "cal_pending": "a calibration write's outcome is unknown: restart the server (its open reconciles the journal)",
     "no_motor_power": "no encoder read from the drives (the motor supply is off, or they do not answer): the host asks them again by itself",
+    "supply_off": "the motor supply is off: Motor on first (the drives boot by themselves in about 3 s)",
     "drives_off": "legs are disabled: Release, then Enable",
     "qok_bad": "legs have no valid position (STATUS.qok)",
     "moving": "the platform is moving (stop, let it come to rest)",
@@ -141,6 +142,12 @@ def _unreachable_no(action: str, v: View) -> Verdict | None:
     return None
 
 
+def supply_off(v: View) -> bool:
+    """The motor supply is switched off and no drive is held or tripped: the switch is the one way on, and no power verb reaches a drive. (A drive
+    still on or tripped: the G474 takes no supply ON before it is released or cleared, #865, so those verbs keep their own rules.)"""
+    return v.motor == "off" and not {"on", "tripped"} & set(v.drives)
+
+
 def _moving(action: str, v: View) -> bool:
     """The platform moves too fast for the firmware to take Enable, Release or Inject (fw_power.c at_rest); a release out of a fault is taken at any speed."""
     if action not in ("enable", "release", "inject") or (action == "release" and v.state == "fault"):
@@ -156,6 +163,8 @@ def verdict(action: str, v: View, c: Ctx) -> Verdict:
         return Verdict(True, "ok")
     if (no := _unreachable_no(action, v)) is not None:
         return no
+    if supply_off(v) and action in ("enable", "release", "clear", "reboot"):
+        return _no("supply_off", f"{action}: the motor supply is off: `power motor on` first (the drives boot by themselves in about 3 s)")
     if v.state not in STATES[action]:
         return _no("state_not_allowed", f"{action}: not while {v.state}")
     if _moving(action, v):
@@ -239,9 +248,9 @@ def _when(step: str, v: View, c: Ctx) -> str:
 
 def check(action: str, v: View, c: Ctx) -> bool:
     """Raise Refused (a ValueError with `.code`) unless the rules let `action` go. -> True: there is nothing to do and nothing is sent (a release
-    while off is what it asks for already: the verb is idempotent, so a recovery path that releases blind never gets stuck); False: go."""
+    while off, or with the motor supply off, is what it asks for already: the verb is idempotent, so a recovery path that releases blind never gets stuck); False: go."""
     if not (r := verdict(action, v, c)).ok:
-        if action == "release" and r.code == "state_not_allowed" and v.state == "off":
+        if action == "release" and (r.code == "supply_off" or (r.code == "state_not_allowed" and v.state == "off")):
             return True
         raise Refused(r.message, code=r.code)
     return False

@@ -54,6 +54,17 @@ def test_drives_with_no_read_refuse_enable_before_the_position_and_not_the_way_o
     assert code("reboot", v(state="fault", unread=silent), leg=2) == "ok"  # (the way out is not refused)
 
 
+def test_a_supply_switched_off_names_the_switch_for_every_verb_and_a_release_is_nothing_to_do():
+    """SIM 12-14: the page offered Release and Reboot, refused both, and called for an Enable that could not be taken."""
+    dark = v(state="fault", drives=("off",) * 6, qok=0, unread=(0, 1, 2, 3, 4, 5), motor="off")
+    can = R.can_all(dark, Ctx("emu"))
+    assert {can[a]["code"] for a in ("enable", "release", "clear", "reboot")} == {"supply_off"} and can["reboot"]["legs"] == []
+    assert "power motor on" in str(can["enable"]["message"]) and R.next_steps(dark, Ctx("emu")) == ["power motor on"]
+    assert R.check("release", dark, Ctx("emu")) is True
+    assert code("release", v(state="on", motor="off")) == "ok"  # (a drive still held: it is released before the switch goes on)
+    assert code("clear", v(state="fault", drives=("tripped",) + ("off",) * 5, clearable=True, motor="off")) == "ok"
+
+
 def test_release_is_not_guarded_on_the_pose():
     """2.0's 16:1 gearbox holds a released plate by its friction (user, 12-01): a release is taken whatever the pose, known or not, tilted
     or not, on either rig; only the state (and the firmware's at-rest rule, `moving`) refuses it."""

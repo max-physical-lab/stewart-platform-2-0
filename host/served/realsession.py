@@ -232,7 +232,7 @@ class Session:
         if continuity:
             self.keeper = Keeper(self.machine, own_file("last_pose", boot_truth), self.log)
             self.runner.doubt = self.keeper.trip_driven
-        self.supply = SupplyWant(own_file("motor_supply", boot_truth))
+        self.supply = SupplyWant(own_file("motor_supply", boot_truth), unasked="on" if boot_truth else None)
 
     def _finish_open(self, real: bool, ready_timeout: float | None, unpowered_ok: bool, finish: tuple) -> None:
         """What an open does once the tick runs: the reprobe and the wait for every leg's read (a G474 whose drives give no read stays `waiting`
@@ -324,8 +324,8 @@ class Session:
             return False
         # (a reboot without a leg is never let through while waiting: the G474's Status.back is read only for the one leg it could exempt)
         back = self.machine.status().back if self.waiting is not None and action == "reboot" and leg is not None else None
-        realreprobe.refuse_while_waiting(self.waiting, action, leg, back)
         view = powerview.view(self.host, self.machine, failed=self.runner.failed, lock=self.runner.lock)
+        realreprobe.refuse_while_waiting(None if powerrules.supply_off(view) else self.waiting, action, leg, back)  # (switched off: the rules name the switch)
         return powerrules.check(action, view, powerrules.Ctx("real", leg=leg))
 
     def send_power(self, action: str, leg: int | None = None) -> None:

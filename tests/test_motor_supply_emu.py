@@ -260,7 +260,15 @@ def test_a_dark_drive_on_a_bus_another_drive_acknowledges_keeps_no_setting(machi
 
 # ---- over the real link's code: the emulator process, a Session and the hub's power-up companion ----
 @pytest.fixture
-def waiting_session(tmp_path, monkeypatch):
+def waiting_session(fresh_session):
+    assert fresh_session.supply is not None
+    fresh_session.supply.ask("off")  # (these tests switch it themselves)
+    return fresh_session
+
+
+@pytest.fixture
+def fresh_session(tmp_path, monkeypatch):
+    """An emulated machine as the SIM hub finds it after a deploy: its switch off, nothing asked of it yet."""
     monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path / "state"))
     twin = Twin("golf")
     s = Session.open(
@@ -341,6 +349,23 @@ def _verb(s: Session, state: str) -> None:
 
 def _supply(s: Session) -> str | None:
     return s.machine.motor_supply()
+
+
+def test_an_emulated_machine_nobody_asked_anything_of_is_fed_by_the_hub_and_a_deliberate_off_stays(fresh_session):
+    """SIM 12-14: each deploy left the machine dark (a new emulator, its record emptied) until a person pressed Motor on."""
+    s = fresh_session
+    assert s.waiting is not None and _supply(s) == "off"
+    p = Powerup(cast(Any, SimpleNamespace(snapshot=lambda: (s, None))))
+    p.start()
+    try:
+        assert _wait_for(lambda: s.waiting is None, 60), (s.waiting, s.machine.status())
+        assert _supply(s) == "on" and s.machine.status().state == "off" and np.isfinite(s.machine.status().q).all()
+        _verb(s, "off")
+        assert _wait_for(lambda: _supply(s) == "off", 10)
+        assert s.drive_power("release") is None  # (done already: not refused)
+        assert not _wait_for(lambda: _supply(s) == "on", 2 * mpwr.DWELL_S)
+    finally:
+        p.stop()
 
 
 def test_a_g474_reset_under_a_supply_asked_on_is_fed_again_and_one_asked_off_stays_off(waiting_session):

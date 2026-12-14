@@ -16,6 +16,8 @@ from host.link.calmodel import IDENTITY
 from host.link.linkio import Clock, EventLog, Unanswered
 from host.link.wiremsg import Status
 from host.machine.realmachine import RealMachine
+from host.safety import powerview
+from host.safety.powerrules import View
 from host.served import realpowerup, realturn
 from host.served.realpowerup import Powerup
 from host.served.realreprobe import Waiting, power_step
@@ -130,8 +132,29 @@ def test_the_powerup_thread_looks_each_period_and_ends_when_stopped():
     assert not p.is_alive() and realpowerup.PERIOD <= 1.0  # (a look about each second at most: an unanswered reboot costs the G474's 0.5 s)
 
 
-def test_power_verbs_and_driving_are_refused_while_the_drives_give_no_read_but_a_stop_is_not():
-    s = SimpleNamespace(waiting=Waiting(LEGS, "x", FINISH))
+def _waiting_on_view(monkeypatch, motor: str) -> Any:
+    """A waiting session whose reads give a dark machine with its supply's switch `motor`."""
+    view = View("fault", ("off",) * 6, qok=0, unread=tuple(LEGS), motor=motor)
+    monkeypatch.setattr(powerview, "view", lambda *a, **k: view)
+    return SimpleNamespace(
+        waiting=Waiting(LEGS, "x", FINISH),
+        host=None,
+        machine=SimpleNamespace(status=lambda: SimpleNamespace(back=None)),
+        runner=SimpleNamespace(failed=None, lock=None),
+    )
+
+
+def test_with_the_supply_switched_off_a_release_is_done_and_the_other_verbs_name_the_switch(monkeypatch):
+    s = _waiting_on_view(monkeypatch, "off")
+    assert Session.power_rules(s, "release") is True  # (nothing is powered: nothing to send)
+    for action in ("enable", "clear", "reboot"):
+        with pytest.raises(Refused, match="power motor on") as e:
+            Session.power_rules(s, action, leg=0)
+        assert e.value.code == "supply_off"
+
+
+def test_power_verbs_and_driving_are_refused_while_the_drives_give_no_read_but_a_stop_is_not(monkeypatch):
+    s = _waiting_on_view(monkeypatch, "on")
     for action in ("enable", "release", "clear", "reboot"):
         with pytest.raises(Refused, match="no encoder read") as e:
             Session.power_rules(cast(Any, s), action)

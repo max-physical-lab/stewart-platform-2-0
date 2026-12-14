@@ -133,6 +133,8 @@ class ZerosHolderLike(Protocol):
     zeros_unverified: str | None
     zeros_injected: str | None
 
+    def motor_supply(self) -> str | None: ...
+
 
 class SessionLike(Protocol):
     """The live session the readiness reads (host/served/realsession.py): its machine status, machine's zeros, host, runner, ball."""
@@ -151,6 +153,7 @@ class Snapshot:
     kind: str | None = None  # emu | real; None: unknown, every mode is refused
     rig: str = PLATFORM
     power: str = "off"
+    motor: str | None = None  # the motor supply's switch: on | off; None: no switch to tell (host/machine/mpwr.py)
     lost: str | None = None  # the pose's reason it is unknown (host.lost), or None
     busy: bool = False  # a script is running
     steps: dict[str, str] = field(default_factory=dict)  # step -> todo | done | failed | stale
@@ -209,7 +212,8 @@ def missing(snap: Snapshot, mode: str) -> list[Missing]:
         return [_missing("unreadable", snap.unread)]
     out += _zeros_blocker(snap)  # before power: Enable is refused for the zeros whatever the power, so this is the blocker to name first
     if snap.power != "on":
-        out.append(_missing("power", f"the machine is {snap.power}: Enable it first"))
+        off = snap.motor == "off"  # (Enable is refused then: the switch comes first)
+        out.append(_missing("power", "the motor supply is off: Motor on, then Enable" if off else f"the machine is {snap.power}: Enable it first"))
     if snap.lost:
         out.append(_missing("pose", snap.lost))
     if snap.busy:
@@ -297,6 +301,7 @@ def _session_snapshot(snap: Snapshot, s: SessionLike, kind: str) -> Snapshot:
     return replace(
         snap,
         power=s.status().state,
+        motor=s.machine.motor_supply(),
         lost=_pose_lost(s.host),
         busy=_busy(s),
         steps=steps,

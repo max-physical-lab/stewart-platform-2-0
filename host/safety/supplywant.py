@@ -1,6 +1,7 @@
 """The motor supply's wanted state (#912). The G474's switch (PE4, host/machine/mpwr.py) is OFF after every G474 reset, so the hub keeps what it was
 last asked (`power motor on|off`, host/session/powerverb.py) and sends ON again when it finds the supply off while `on` is wanted (restore_supply there,
-called by the power-up companion). A deliberate off stays off; nothing asked yet: nothing is restored."""
+called by the power-up companion). A deliberate off stays off. Nothing asked yet: `unasked`, None (nothing is restored) on the real machine, `on` on an
+emulated one, which is a new machine at every hub start (host/served/realsession.py own_file): it sat dark after each deploy until a person pressed Motor on."""
 
 from __future__ import annotations
 
@@ -19,12 +20,12 @@ _LOG = logging.getLogger("host.safety.supplywant")
 
 
 class SupplyWant:
-    def __init__(self, path: str | Path):
+    def __init__(self, path: str | Path, unasked: str | None = None):
         self.path = Path(path)
         try:
             self.want: str | None = json.loads(self.path.read_text())["want"]
         except (OSError, ValueError, KeyError, TypeError):  # (no file, or one this code did not write: nothing was asked)
-            self.want = None
+            self.want = unasked
         self._off_since: float | None = None
         self._restores: deque[float] = deque(maxlen=RESTORES_MAX)
         self._gave_up = False

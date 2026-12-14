@@ -125,6 +125,11 @@ def test_a_lost_pose_power_off_and_busy_refuse_each_by_its_code():
     assert _codes(snap, "balance") == ["power", "pose", "busy"]
 
 
+def test_a_supply_that_is_off_is_named_before_an_enable_that_cannot_be_taken():
+    why = {m: modegate.missing(_ready(power="fault", motor=m), "balance")[0]["why"] for m in ("off", "on", None)}
+    assert "Motor on" in why["off"] and why["on"] == why[None] == "the machine is fault: Enable it first"
+
+
 def test_a_stalled_camera_refuses_the_camera_modes_and_a_dead_one_says_so():
     assert "camera" in _codes(_ready(camera="stale", stage_max="S2"), "balance")
     assert [x["why"] for x in modegate.missing(_ready(camera="dead", stage_max="S2"), "balance") if x["code"] == "camera"] == ["camera is dead"]

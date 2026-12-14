@@ -30,6 +30,13 @@ def test_what_was_asked_outlives_the_hub(tmp_path):
     assert not _owed(SupplyWant(path), 0.0)
 
 
+def test_a_machine_never_asked_is_fed_only_where_its_session_says_so_and_a_deliberate_off_still_wins(tmp_path):
+    path = tmp_path / "motor_supply.emu.json"
+    assert _owed(SupplyWant(path, unasked="on"), 0.0)  # (an emulated machine, new at each hub start)
+    SupplyWant(path).ask("off")
+    assert not _owed(SupplyWant(path, unasked="on"), 0.0)
+
+
 def test_a_supply_that_keeps_going_off_is_left_off_until_asked_again(tmp_path):
     want = SupplyWant(tmp_path / "motor_supply.json")
     want.ask("on")

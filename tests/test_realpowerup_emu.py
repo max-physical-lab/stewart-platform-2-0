@@ -45,6 +45,8 @@ def waiting_session(tmp_path, monkeypatch):
         continuity=True,
         boot_truth=True,  # (as Session.opened opens an emulator: its reads at the first full qok are the keeper's reference)
     )
+    assert s.supply is not None
+    s.supply.ask("off")  # (the wait is the subject: a machine never asked is fed by the hub itself)
     yield s, twin
     s.close()
     twin.close()
