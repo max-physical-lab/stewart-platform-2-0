@@ -97,7 +97,7 @@ def test_a_statement_is_what_no_formatter_changes(repo):
     wrapped = "f(\n    1,\n    2,\n    3,\n)\n\n\nclass T:\n    '''doc'''\n\n    def m(self):\n        return 1\n"
     js = "// a comment\n\nconst a = 1;\n/* block\n * more\n */\nlet b;\n"
     commit(repo, {"tests/t.py": wrapped, "tests/t.mjs": js, "tests/broken.py": "def (\nx\n\n"}, "2026-12-01T00:00:00+00:00")
-    # t.py: the call, the class, its docstring, `def m`, `return` = 5; t.mjs: two code lines; broken.py is no program: its two code lines
+    # the Python file: the call, the class, its docstring, `def m`, `return` = 5; the JS file: two code lines; the broken one is no program: its two code lines
     assert cg.zone_sizes_at("HEAD")["tests"] == cg.zone_sizes()["tests"] == cg.Size(12 + 7 + 3, 5 + 2 + 2)
 
 
