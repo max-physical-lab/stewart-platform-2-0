@@ -61,6 +61,8 @@ def test_a_supply_switched_off_names_the_switch_for_every_verb_and_a_release_is_
     assert {can[a]["code"] for a in ("enable", "release", "clear", "reboot")} == {"supply_off"} and can["reboot"]["legs"] == []
     assert "power motor on" in str(can["enable"]["message"]) and R.next_steps(dark, Ctx("emu")) == ["power motor on"]
     assert R.check("release", dark, Ctx("emu")) is True
+    fed = v(state="off", drives=("off",) * 6, motor="off", held="turn_doubt: continuity leg 3 k=-1")  # (a board reset, its drives fed past the switch)
+    assert code("enable", fed) == "turn_doubt"
     assert code("release", v(state="on", motor="off")) == "ok"  # (a drive still held: it is released before the switch goes on)
     assert code("clear", v(state="fault", drives=("tripped",) + ("off",) * 5, clearable=True, motor="off")) == "ok"
 
