@@ -1099,8 +1099,7 @@
       "source": [
         "manual",
         "landing",
-        "imu",
-        "slip"
+        "imu"
       ]
     }
   },

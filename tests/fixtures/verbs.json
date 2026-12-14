@@ -822,8 +822,7 @@
     "choices": [
      "manual",
      "landing",
-     "imu",
-     "slip"
+     "imu"
     ]
    },
    "legs": {
