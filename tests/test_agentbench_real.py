@@ -97,7 +97,7 @@ def test_an_attached_hub_carries_the_same_attributes_a_started_one_does():
     assert started <= set(vars(real.RealHub()))
 
 
-def test_a_real_hold_starts_with_the_lamp_off_because_the_camera_misses_a_white_ball_with_it_on():
+def test_a_real_hold_starts_with_the_lamp_the_detector_was_fitted_at():
     seen: list[tuple[str, ...]] = []
 
     class Spy:
@@ -107,7 +107,7 @@ def test_a_real_hold_starts_with_the_lamp_off_because_the_camera_misses_a_white_
 
     case, setup = real.build("hold", 1, SESSION)
     setup(Spy(), case)
-    assert seen[:2] == [("sense",), ("light", "set", "0")] and ("power", "enable") in seen
+    assert seen[:2] == [("sense",), ("light", "set", real.LAMP)] and ("power", "enable") in seen
 
 
 # ---- the REAL suite beyond hold/tour/recover: unknown on the plate, audit read-only, no ball = not a trial ----
@@ -122,6 +122,9 @@ class _Hub:
     def state(self) -> dict:
         return {"pose": [0, 0, 32.5, 0, 0, 0]}
 
+    def background(self, *args: str) -> None:
+        self.calls.append(("background", *args))
+
     def cli(self, *args: str, **_: object) -> dict:
         self.calls.append(args)
         for n in range(len(args), 0, -1):
@@ -131,14 +134,14 @@ class _Hub:
 
 
 def test_a_trial_that_needs_a_ball_is_not_started_without_one():
-    for task in real.NO_HANDS:
+    for task in real.BALL_TASKS:
         _, setup = real.CASES[task]
         case, _ = real.build(task, 1, SESSION)
         with pytest.raises(real.Skip):
             setup(_Hub({("sense",): {"result": {"ball": {"on_plate": False}}}}), case)
         hub = _Hub({("sense",): {"result": {"ball": {"on_plate": True}}}})
         setup(hub, case)
-        assert ("light", "set", "0") in hub.calls
+        assert ("light", "set", real.LAMP) in hub.calls
 
 
 def test_a_real_unknown_has_no_start_no_swap_and_the_goal_says_the_ball_is_already_there():
@@ -192,12 +195,23 @@ def test_a_record_with_no_change_after_its_first_revision_is_not_a_trial():
         setup(_Hub({("cal", "history"): {"result": HISTORY[:1]}}), case)
 
 
-def test_a_versions_batch_is_32_trials_interleaved_so_no_task_takes_the_drift():
-    plan = real.batch_plan()
-    assert len(plan) == sum(real.BATCH.values()) == 32 and len(set(plan)) == 32
-    assert [t for t, _ in plan[:6]] == list(real.BATCH), "the first round is every task once"
-    assert all(t in real.TASKS_REAL and t in real.CASES for t, _ in plan)
-    assert plan[-1] == ("tour", 10) and [t for t, _ in plan[-2:]] == ["tour", "tour"]
+def test_a_versions_batch_is_32_trials_in_two_blocks_each_interleaved():
+    ball, plate = real.batch_plan("ball"), real.batch_plan("plate")
+    assert len(ball) + len(plate) == sum(real.BATCH.values()) == 32 and len(set(ball + plate)) == 32
+    assert [t for t, _ in ball[:4]] == list(real.BLOCKS["ball"]) and [t for t, _ in plate[:2]] == list(real.BLOCKS["plate"]), "a round is every task once"
+    assert {t for t, _ in ball} == set(real.BLOCKS["ball"]) and {t for t, _ in plate} == set(real.PLATE_TASKS)
+    assert all(t in real.TASKS_REAL and t in real.CASES for t, _ in ball + plate) and plate[-1] == ("tour", 10)
+
+
+def test_a_plate_task_does_not_start_with_a_ball_on_the_plate_and_a_ball_task_does_not_start_without_one():
+    for task in real.PLATE_TASKS:
+        _, setup = real.CASES[task]
+        case, _ = real.build(task, 1, SESSION)
+        with pytest.raises(real.Skip):
+            setup(_Hub({("sense",): {"result": {"ball": {"on_plate": True}}}}), case)
+        hub = _Hub({("sense",): {"result": {"ball": {"on_plate": False}}}})
+        setup(hub, case)
+        assert ("light", "set", real.LAMP) in hub.calls and ("power", "enable") in hub.calls
 
 
 def test_a_locate_case_needs_a_ball_and_grades_the_two_reads_against_the_machine_now():
@@ -217,3 +231,11 @@ def test_a_locate_case_needs_a_ball_and_grades_the_two_reads_against_the_machine
     moved = _Hub(table)
     moved.state = lambda: {"pose": [5, 0, 32.5, 0, 0, 0]}
     assert locate.grade_locate(moved, case, said, {}).earned["unmoved"] == 0.0
+
+
+def test_a_window_line_is_one_json_object_in_the_bench_catalogs_shape():
+    import json
+
+    row = json.loads(real.window_line("hold", 2, "20261214T120000Z", "20261214T120300Z", "6791582f4ad6", "ping-pong, lamp 0.15", "84.7", "/k"))
+    assert row["utc"] == "2026-12-14T12:00:00Z/2026-12-14T12:03:00Z" and row["by"] == real.WINDOW_BY and row["raw"] == ["/k"]
+    assert {"window", "utc", "by", "deploy", "ball", "purpose", "result"} <= row.keys()

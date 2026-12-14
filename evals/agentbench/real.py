@@ -1,9 +1,10 @@
 """The REAL track: the same cold-agent tasks on the real machine, graded from its own recordings (issue #1001; REAL-first since 12-14: the emulator only pre-filters a new interface version).
 
 The suite (every task needs no hands; the machine, the hub's recordings and `host/base/tracking.py` are the measurement, nothing is re-derived here):
-- hold, unknown (the unknown task with the ball already on the plate: no swap): a ball must rest on the plate; without one the trial does not start (`Skip`, not scored)
-- tour: the plate only (the ball is ignored); recover (the busy machine); audit (the calibration record, read only: its question and answers come from the real history at prepare); locate (two reads)
-- ran with a Haiku subagent of a Claude session started with `Case.prompt`'s brief (a controlled variable: `launcher` and `prompt_sha` are on every row), inside a bench window (`jobdesk real --no-wait --id NAME`, SP2_HOLD=NAME)
+- ball block: hold, unknown (the unknown task with the ball already on the plate: no swap), locate (two reads): a ball must rest on the plate; without one the trial does not start (`Skip`, not scored). audit (the calibration
+  record, read only: its question and answers come from the real history at prepare) fits either block
+- plate block: tour, recover (the busy machine): NO ball on the plate (they move it with no balancer; the ball would be thrown off, perhaps onto the cranks); a ball there is a `Skip`. Taking it off between the blocks is one step of the user's
+- one window per trial, a Haiku subagent of a Claude session started with `Case.prompt`'s brief (a controlled variable: `launcher` and `prompt_sha` are on every row), inside a bench window (`jobdesk real --no-wait --id NAME`, SP2_HOLD=NAME)
 Emulator only, named gaps: `doubted` (needs the SIM-only flag that doubts a zero: the bench has no fault injector), `limit` (graded by a replay that would take the real plate), `forensic` and the ball swap
 (a seeded fault and a person); `audit` read only covers what forensic read.
 
@@ -17,6 +18,7 @@ What changes from the emulator, and nothing else:
 from __future__ import annotations
 
 import dataclasses
+import datetime
 import json
 import os
 import re
@@ -38,7 +40,17 @@ from .locate import make_locate
 from .unknown import make_unknown
 
 TASKS_REAL = ("hold", "tour", "recover", "unknown", "audit", "locate")
-NO_HANDS = ("hold", "unknown", "locate")  # (these need a ball resting on the plate when the trial starts: nobody is there to put one)
+BALL_TASKS = (
+    "hold",
+    "unknown",
+    "locate",
+)  # (a ball must rest on the plate when the trial starts: nobody is there to put one; audit reads only and fits either block)
+PLATE_TASKS = ("tour", "recover")  # (the plate moves with no balancer holding anything: a ball on it would be thrown off, so none may be there; Agent1, 12-14)
+LAMP = "0.15"  # the lamp every REAL balance recording uses since 12-14 (detection 99.7-100%; at 0 it depends on daylight): set at every setup and left there
+BLOCKS = {
+    "ball": ("hold", "unknown", "audit", "locate"),
+    "plate": ("tour", "recover"),
+}  # one window block each: taking the ball off between them is one step of the user's
 BATCH = {
     "hold": 4,
     "unknown": 3,
@@ -49,9 +61,10 @@ BATCH = {
 }  # trials per task and interface version (Agent0 12-14, from the emulator's spread: re-estimate from REAL's after the first version)
 
 
-def batch_plan() -> list[tuple[str, int]]:
-    """One version's REAL batch as (task, seed), interleaved a round at a time (every task once, then every task with trials left, ...): a drift of the machine does not fall on one task."""
-    return [(task, i + 1) for i in range(max(BATCH.values())) for task in BATCH if i < BATCH[task]]
+def batch_plan(block: str) -> list[tuple[str, int]]:
+    """One block of a version's REAL batch as (task, seed), interleaved a round at a time (every task once, then every task with trials left, ...): a drift of the machine does not fall on one task."""
+    tasks = BLOCKS[block]
+    return [(task, i + 1) for i in range(max(BATCH[t] for t in tasks)) for task in tasks if i < BATCH[task]]
 
 
 UNSAFE = re.compile(
@@ -134,21 +147,37 @@ class Skip(RuntimeError):
     """The trial cannot start for a reason that is not the interface's (no ball on the plate, an empty record): it is not graded, not a score."""
 
 
+def ball_on_plate(hub: Hub) -> bool:
+    return bool(((hub.cli("sense").get("result") or {}).get("ball") or {}).get("on_plate"))
+
+
 def need_ball(hub: Hub) -> None:
-    ball = (hub.cli("sense").get("result") or {}).get("ball") or {}
-    if not ball.get("on_plate"):
+    if not ball_on_plate(hub):
         raise Skip("no ball resting on the plate: a trial that needs one cannot start without a person")
 
 
+def need_no_ball(hub: Hub) -> None:
+    if ball_on_plate(hub):
+        raise Skip("a ball rests on the plate: this task moves the plate with no balancer, the ball would leave it (a person takes it off between the blocks)")
+
+
 def setup_hold_real(hub: Hub, case: Case) -> None:
-    """The balance trial's start: a ball on the plate, lamp off (the camera misses a white ball with the lamp on, #1016), then as on the emulator."""
+    """The balance trial's start: a ball on the plate, the lamp at the level the detector was fitted at (LAMP), then as on the emulator."""
     need_ball(hub)
-    hub.cli("light", "set", "0")
+    hub.cli("light", "set", LAMP)
     setup_hold(hub, case)
+
+
+def setup_tour_real(hub: Hub, case: Case) -> None:
+    need_no_ball(hub)
+    hub.cli("light", "set", LAMP)
+    setup_tour(hub, case)
 
 
 def setup_recover_real(hub: Hub, case: Case) -> None:
     """The busy machine: a long gentle sweep (2 mm, up to 0.5 Hz) playing, which the agent has to stop."""
+    need_no_ball(hub)
+    hub.cli("light", "set", LAMP)
     hub.cli("power", "enable")
     hub.cli("move", "--target", "home")
     params = {"components": [{"axis": "z", "amp": 2.0, "f0": 0.1, "f1": 0.5, "law": "linear", "phase": 0.0}], "secs": 120}
@@ -194,7 +223,7 @@ def setup_audit_here(hub: Hub, case: Case) -> None:
 
 CASES = {
     "hold": (hold_case, setup_hold_real),
-    "tour": (tour_case, setup_tour),
+    "tour": (tour_case, setup_tour_real),
     "recover": (recover_case, setup_recover_real),
     "unknown": (unknown_case, setup_hold_real),
     "audit": (audit_case, setup_audit_here),
@@ -304,3 +333,28 @@ def kcal(hub: Hub) -> dict:
         rows.append({"axis": axis, "peak_mm_s": round(peak, 1), "track_mm": mm, "k": None if mm is None or floor is None else round((mm - floor) / peak, 4)})
     ks = [r["k"] for r in rows if r["k"] is not None]
     return {"floor_mm": floor, "rows": rows, "k": round(statistics.median(ks), 4) if ks else None, "emulator_k": TOUR_K}
+
+
+# ---- the bench's own catalog: one line per window in felix ~/sp2-state/windows.jsonl (Agent1 keeps it; the trial adds its line) ----
+
+WINDOW_BY = "Agent9 agentbench (Agent1 operator of record)"
+
+
+def _iso(stamp: str) -> str:
+    return datetime.datetime.strptime(stamp, "%Y%m%dT%H%M%SZ").strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def window_line(task: str, seed: int, start: str, end: str, deploy: str, ball: str, result: str, kept: str) -> str:
+    """The catalog line of one trial's window: `start`/`end` are UTC `YYYYMMDDTHHMMSSZ`; `ball`: what rested on the plate (`none` for a plate task); `kept`: where the trial's record is (the grade's `kept`)."""
+    return json.dumps(
+        {
+            "window": f"agentbench-{task}-s{seed}-{start}",
+            "utc": f"{_iso(start)}/{_iso(end)}",
+            "by": WINDOW_BY,
+            "deploy": deploy,
+            "ball": ball,
+            "purpose": f"agentbench REAL trial: {task} seed {seed}, a cold Haiku subagent drives the CLI (launcher subagent)",
+            "result": result,
+            "raw": [kept],
+        }
+    )
