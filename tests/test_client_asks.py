@@ -114,6 +114,13 @@ def test_a_trials_reply_names_its_recording_with_the_plates_numbers_and_not_the_
     assert trials.plate_brief({"name": "x", "tracking": None}) == {"name": "x", "tracking": None}
 
 
+def test_a_trials_late_ticks_are_said_of_the_plates_numbers_not_of_the_verdict():
+    """An agent read `no ... run it again` beside a passing `overrun` check: two ceilings, and nothing said which judged the trial."""
+    loop = {"ticks": 1000, "overruns": 3, "valid": False, "why": "0.30 % late: run it again"}
+    got = trials.plate_brief({"name": "b", "tracking": {"track_mm": {"max": 1.0}, "loop": loop}})["tracking"]["counts"]
+    assert got.startswith("of track_mm/track_deg here, not the trial's verdict (`checks`): no (3 of 1000 host ticks late")
+
+
 def test_a_new_emulator_is_waited_for_so_that_the_next_command_finds_it():
     """A cold agent's `sim place` right after `sim kind` met `no emulator in this session`."""
     frames = [{"host": {"power": {"state": "fault", "fault": "no device: a new emulator is starting"}}}, {"host": {"power": {"state": "stopped"}}}]

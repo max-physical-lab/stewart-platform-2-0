@@ -63,7 +63,8 @@ def plate_brief(recorded: dict) -> dict:
         return recorded
     brief = {k: score[k] for k in ("track_mm", "track_deg") if k in score}
     if line := counts_line(score):
-        brief["counts"] = line
+        # (a trial is judged by its `checks`, whose `overrun` has its own ceiling; this line is about the two numbers beside it, #606)
+        brief["counts"] = line if line.startswith("yes") else f"of track_mm/track_deg here, not the trial's verdict (`checks`): {line}"
     if mark := stale_reads(score):
         brief["warning"] = mark
     return {**recorded, "tracking": brief}
