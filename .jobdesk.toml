@@ -96,9 +96,33 @@ needs = []
 yields = "bench"
 
 [[rule]]
+# felix 移出執行池時（`jobdesk node close felix`；使用者 12-15：felix 只跑服務），本質上作用在 felix 身上的工作仍照常經 lane 進 felix 的
+# 佇列與閘（jobdesk `over`；Agent0 12-15：這是逃生口，board 逐筆標 `over felix`，用的要越來越少）。部署的切換與 prepare 在此列；在 felix
+# 上建置（--build-assets，最後手段）是重運算，不在此列：它等 felix 回到池裡，產品照常由 `jobdesk deploy-build` 在有空間的 Mac 建。
+match = 'deploy/deploy-felix\.sh(?!.*--build-assets)'
+needs = []
+over = "felix"
+
+[[rule]]
+# 同上：實機的 run（keeper 持 bench）、燒錄、校準與相機延遲量測要 felix 的板子、USB 與它本機的 camd（127.0.0.1）。camd 上 tailnet、
+# REAL 腳本改在 oscar 跑並取回錄影之後（Agent12、Agent1；Agent0 12-15），這條就拿掉。
+match = 'host\.client\.keeper|tools/fw-flash\.sh|ident/camlatency|tools/calrun'
+needs = []
+over = "felix"
+
+[[rule]]
+# felix 熱壓力 A/B（Agent2；Agent0 12-15 核准的一次性例外，只 SIM）：在 felix 上燒 CPU 比熱等級 2 與 0，本質上作用在 felix。讓給 bench，
+# 不在 REAL 窗口跑；`touch ~/sp2-state/thermal-ab/<run>/STOP` 結束。跑完刪掉這條。
+match = 'sp2-state/thermal-ab/thermal_ab\.py'
+needs = []
+over = "felix"
+yields = "bench"
+cpu = 5   # 它開 8 個忙碌行程；felix 給 bench 留核心，宣告 8 就永遠排不進
+
+[[rule]]
 # rtf.sh around the timing tests is a pass/fail verdict: a rented node taken whole (--alone) judged the tier as felix did (#507). Around anything
 # else it records a number, comparable only on one machine.
-match = 'host/server\.py|vision/camd|ident/camlatency|tools/calrun|tools/rtf\.sh(?!.*\bpytest\b.* -m \S*timing\b)'
+match = 'host/server\.py|vision/camd|ident/camlatency|tools/calrun|tools/fw-flash\.sh|tools/rtf\.sh(?!.*\bpytest\b.* -m \S*timing\b)'
 needs = ["hardware"]
 
 # These write their product into the checkout they run in: sent to another machine it stays there, and this checkout is as stale as before.

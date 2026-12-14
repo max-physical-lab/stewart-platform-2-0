@@ -95,6 +95,26 @@ def test_only_a_deploy_without_a_build_may_use_what_is_kept_for_the_bench(cmd, s
 
 
 @pytest.mark.parametrize(
+    ("cmd", "over"),
+    [
+        ("sh deploy/deploy-felix.sh real abc123", True),  # 切換：felix 不在執行池時照常經 lane 進 felix 的佇列（jobdesk `over`）
+        ("uv run --frozen python -m host.client.keeper -- sh bench/x.sh", True),  # 實機的 run
+        ("sh tools/fw-flash.sh firmware/g474/build/fw.bin", True),
+        ("uv run python ident/camlatency.py --hub real", True),
+        ("uv run python -I ~/sp2-state/thermal-ab/thermal_ab.py ~/sp2-state/thermal-ab/run1", True),
+        ("sh tools/test-one.sh tests/test_fw_flash.py", False),  # 測試燒錄的程式不是燒錄
+        ("uv run python -m bench.ballrun x -o /tmp/y", False),  # sp2-state 的分析取回輸入，不用逃生口
+        ("sh deploy/deploy-felix.sh --prepare-only abc123", True),
+        ("sh deploy/deploy-felix.sh --prepare-only abc123 --build-assets", False),  # 在 felix 上建置是重運算：它等 felix 回到池裡
+        ("sh deploy/deploy-felix.sh --build-assets abc123", False),
+        ("npm run lint", False),
+    ],
+)
+def test_what_acts_on_felix_by_nature_goes_there_out_of_the_pool_but_a_build_or_an_analysis_does_not(cmd, over):
+    assert any(r.get("over") == "felix" for r in RULES if re.search(r["match"], cmd)) is over
+
+
+@pytest.mark.parametrize(
     ("cmd", "reads"),
     [(TASKS["lint"]["cmd"], False), ("npm run lint", False), (TASKS["fw-test"]["cmd"], False)]
     + [("sh tools/lint.sh && sh tools/test-one.sh tests/test_delivery.py", True), ("sh tools/test-one.sh tests/test_delivery.py", True)],
