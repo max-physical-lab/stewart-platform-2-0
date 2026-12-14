@@ -1,9 +1,9 @@
 """The ball detector's scorecard: clips of recordings with where the ball was in each frame (or nowhere), read the way the real sensor reads them.
 
-    uv run python -m bench.detecteval cut NAME --clip pp-lamp0 --at 5 --secs 3 --radius 20 [--gone 1.6 --ignore U,V]    # <state>/board/NAME and its tape
+    uv run python -m bench.detecteval cut NAME --clip pp-lamp0 --at 5 --secs 3 --radius 20 [--gone 1.6 --ignore U,V] [--still U,V]    # <state>/board/NAME and its tape
     uv run python -m bench.detecteval empty SNAP_DIR --clip empty-lamp1 [--ignore U,V]        # camd snaps with no ball to be found
     uv run python -m bench.detecteval sheet -o DIR                                               # each clip's truth drawn, to be looked at
-    uv run python -m bench.detecteval score [--detect FILE.py] [-o OUT.json]                      # every clip; A/B: another detect.py
+    uv run python -m bench.detecteval score [--detect FILE.py] [--base OUT.json] [-o OUT.json]    # every clip, then per ball and scene
 
 Clips live outside the repo (they show the room): SP2_DETECT_EVAL, else ~/sp2-state/fixtures/detect-eval, beside the camera's calibration. A clip
 is <name>.npz: the frames (camd's own JPEGs, byte for byte; a recording's are half size), their times, the ball's model pixel in each (NaN: not
@@ -12,7 +12,9 @@ ball half hidden). The truth is what the live detector tracked, gaps up to GAP_S
 for the ball, so look at the sheet. The gate is the hubs' (the bench ball), whatever ball the clip shows.
 
 Three readings: `search` every SEARCH_EVERY-th frame by itself; `acquire` from every ACQUIRE_STEP_S the search until it answers (how long to the ball, and how often
-something else answers first, which a track would then hold); `sensor` the clip through VisionSensor (search, then track): what balance is told."""
+something else answers first, which a track would then hold); `sensor` the clip through VisionSensor (search, then track): what balance is told.
+A group is the clips that share a name up to its trailing "-N" (one ball in one scene; never averaged across groups). Its rates carry a 95 %
+interval over BLOCK_S blocks of its frames; with --base, the change from that run and the interval of the change, block by block."""
 
 from __future__ import annotations
 
@@ -20,6 +22,7 @@ import argparse
 import importlib.util
 import json
 import os
+import re
 import sys
 from pathlib import Path
 from types import ModuleType
@@ -42,6 +45,9 @@ from vision.source import Grab, Source, Want, always
 GAP_S, JUMP_PX = 0.6, 60.0  # truth: gaps up to this are filled from both sides; a point this far from its neighbors' median is dropped
 ACQUIRE_STEP_S = 0.5
 SEARCH_EVERY = 4  # the search is scored at 30 Hz of a 120 fps recording
+BLOCK_S, DRAWS = 0.5, 2000  # a group's intervals: block bootstrap
+CODE = {"hit": "h", "miss": "m", "false": "f", "quiet": "q", "unknown": "u"}
+RATES = (("search", "miss"), ("search", "false"), ("sensor", "hit"), ("sensor", "false"))
 
 
 class Scene(NamedTuple):
@@ -103,17 +109,16 @@ def truth_of(t: np.ndarray, at: np.ndarray, px: np.ndarray) -> np.ndarray:
     return out
 
 
-def hidden(truth: np.ndarray, gone: np.ndarray, ignore: str | None) -> np.ndarray:
-    """`truth` with the frames where no ball is to be found holding `ignore` (raw px "u,v" of what is left of it; None: nothing)."""
-    at = np.full(2, np.nan) if ignore is None else scene(paths.calibration_path()).to_model([float(x) for x in ignore.split(",")])[0]
-    truth[gone] = at
+def placed(truth: np.ndarray, where: np.ndarray, raw: str | None) -> np.ndarray:
+    """`truth` with the frames `where` holding the hand-given point `raw` (raw full-size px "u,v"; None: not known)."""
+    truth[where] = np.nan if raw is None else scene(paths.calibration_path()).to_model([float(x) for x in raw.split(",")])[0]
     return truth
 
 
-def cut(name: str, clip: str, at: float, secs: float, radius: float, gone_s: float, ignore: str | None) -> None:
+def cut(name: str, clip: str, at: float, secs: float, radius: float, gone_s: float, ignore: str | None, still: str | None) -> None:
     b = br.read_ball(name, scene(paths.calibration_path()).cam, np.asarray(rig_of()["platform"]["center"], float), radius)
     seen = [(x, b.run.frame_px[i][0]) for x, i in zip(b.t, b.keep, strict=True) if b.run.frame_px[i] is not None]
-    video = paths.board_dir() / name
+    video = paths.board_dir() / name  # (with --still the tape still sets the clock)
     mono = np.array([json.loads(x)["mono"] for x in (video / "rows.jsonl").read_text().splitlines()])
     offset = br.clock_offset(mono, b.t)
     lo, hi = (int(i) for i in np.searchsorted(mono - mono[0], [at, at + secs]))
@@ -128,15 +133,18 @@ def cut(name: str, clip: str, at: float, secs: float, radius: float, gone_s: flo
     if not frames:
         raise SystemExit(f"{name}: no frames {at}..{at + secs} s into it (it is {mono[-1] - mono[0]:.0f} s)")
     t = mono[lo : lo + len(frames)] - offset
-    truth = truth_of(t, np.array([x for x, _ in seen]), np.array([p for _, p in seen], float))
+    if still is None:
+        truth = truth_of(t, np.array([x for x, _ in seen]), np.array([p for _, p in seen], float))
+    else:  # (a ball that lies still and that the detector never saw)
+        truth = placed(np.zeros((len(t), 2)), np.ones(len(t), bool), still)
     gone = t - t[0] < gone_s
-    save(clips_dir(), clip, Clip(frames, t - t[0], hidden(truth, gone, ignore), radius, gone))
+    save(clips_dir(), clip, Clip(frames, t - t[0], placed(truth, gone, ignore), radius, gone))
 
 
 def empty(snaps: Path, clip: str, ignore: str | None) -> None:
     good = [np.fromfile(p, np.uint8) for p in sorted(snaps.glob("*.jpg"))]
     gone = np.ones(len(good), bool)
-    save(clips_dir(), clip, Clip(good, np.arange(len(good)) / 30, hidden(np.zeros((len(good), 2)), gone, ignore), BALLS[BENCH].radius * 1000, gone))
+    save(clips_dir(), clip, Clip(good, np.arange(len(good)) / 30, placed(np.zeros((len(good), 2)), gone, ignore), BALLS[BENCH].radius * 1000, gone))
 
 
 class ClipSource(Source):
@@ -237,19 +245,18 @@ def score_clip(clip: Clip, view: Scene, mod: ModuleType) -> dict:
         path.append(f.px if v == "hit" else None)
     waits, wrong, starts = acquisitions(clip.t[::SEARCH_EVERY], search)
     return {
-        "frames": len(told),
-        "search": {k: search.count(k) for k in sorted(set(search))},
+        "search": "".join(CODE[v] for v in search),
         "acquire": {"starts": starts, "right": len(waits), "wrong_first": wrong, "wait_s": waits},
-        "sensor": {k: told.count(k) for k in sorted(set(told))},
+        "sensor": "".join(CODE[v] for v in told),
         "err_px": err,
         "jitter_px": jitter(path),
     }
 
 
 def line(name: str, r: dict) -> str:
-    def rate(c: dict, k: str) -> str:
-        n = sum(v for key, v in c.items() if key != "unknown")
-        return f"{100 * c.get(k, 0) / n:5.1f}" if n else "    -"
+    def rate(verdicts: str, k: str) -> str:
+        n = len(verdicts) - verdicts.count("u")
+        return f"{100 * verdicts.count(CODE[k]) / n:5.1f}" if n else "    -"
 
     def mid(values: list[float]) -> str:
         return f"{np.median(values):5.2f}" if values else "    -"
@@ -263,11 +270,48 @@ def line(name: str, r: dict) -> str:
     )
 
 
-def score(detect: Path | None, out: Path | None) -> None:
+def blocks(results: list[dict], key: str, want: str) -> np.ndarray:
+    """(n, 2) per BLOCK_S of the clips' `key` verdicts: how many are `want`, how many are judged."""
+    per = int(BLOCK_S * 120) // (SEARCH_EVERY if key == "search" else 1)
+    cut_up = [r[key][i : i + per] for r in results for i in range(0, len(r[key]), per)]
+    return np.array([[b.count(CODE[want]), len(b) - b.count("u")] for b in cut_up], float)
+
+
+def share(counts: np.ndarray) -> np.ndarray:
+    total = counts.sum(axis=-2)
+    return 100 * total[..., 0] / np.maximum(total[..., 1], 1)
+
+
+def groups(results: dict[str, dict], base: dict[str, dict] | None) -> list[str]:
+    """One line per ball and scene: miss and false of the search, hit and false of the sensor (%, with intervals), acquisition, error."""
+    rng, out = np.random.default_rng(0), []
+    names: dict[str, list[str]] = {}
+    for clip in sorted(results):
+        names.setdefault(re.sub(r"-\d+$", "", clip), []).append(clip)
+    for name, clips in names.items():
+        cells = []
+        for key, want in RATES:
+            now = blocks([results[c] for c in clips], key, want)
+            draw = rng.integers(0, len(now), (DRAWS, len(now)))
+            was = None if base is None else blocks([base[c] for c in clips], key, want)
+            boot = share(now[draw]) if was is None else share(now[draw]) - share(was[draw])
+            lo, hi = np.percentile(boot, [2.5, 97.5])
+            delta = "" if was is None else f" Δ{share(now) - share(was):+.1f}"
+            cells.append(f"{key} {want} {share(now):5.1f}{delta} [{lo:.1f}, {hi:.1f}]")
+        waits = [w for c in clips for w in results[c]["acquire"]["wait_s"]]
+        err = [e for c in clips for e in results[c]["err_px"]]
+        acq = f"acquire p95 {np.percentile(waits, 95):.2f} s" if waits else "acquire -"
+        wrong = sum(results[c]["acquire"]["wrong_first"] for c in clips)
+        out.append(f"{name:14s} ({len(clips)}) " + " | ".join(cells) + f" | {acq} wrong {wrong} | err {np.median(err) if err else float('nan'):.2f} px")
+    return out
+
+
+def score(detect: Path | None, base: Path | None, out: Path | None) -> None:
     view, mod, results = scene(clips_dir() / "calibration.json"), load_detect(detect), {}
     for path in sorted(clips_dir().glob("*.npz")):
         results[path.stem] = score_clip(load(path), view, mod)
         print(line(path.stem, results[path.stem]), flush=True)
+    print("\n".join(["", *groups(results, None if base is None else json.loads(base.read_text()))]))
     if out is not None:
         out.write_text(json.dumps(results) + "\n")
 
@@ -299,6 +343,7 @@ def main(argv: list[str] | None = None) -> None:
     c.add_argument("--secs", type=float, default=3.0)
     c.add_argument("--radius", type=float, default=BALLS[BENCH].radius * 1000, help="the clip's ball, mm")
     c.add_argument("--gone", type=float, default=0.0, help="s from the clip's start with no ball to be found")
+    c.add_argument("--still", help="raw full-size px u,v of a ball lying still that no tape saw")
     e = sub.add_parser("empty", help="a clip with no ball, from snaps")
     e.add_argument("snaps", type=Path)
     e.add_argument("--clip", required=True)
@@ -306,16 +351,17 @@ def main(argv: list[str] | None = None) -> None:
         p.add_argument("--ignore", help="raw full-size px u,v of what is left of a ball not to be found: a reading there is not judged")
     s = sub.add_parser("score", help="every clip")
     s.add_argument("--detect", type=Path, help="another detect.py to score (A/B)")
+    s.add_argument("--base", type=Path, help="an earlier -o file: each rate's change from it, with the interval of the change")
     s.add_argument("-o", "--out", type=Path)
     h = sub.add_parser("sheet", help="the clips' truth, drawn")
     h.add_argument("-o", "--out", type=Path, required=True)
     a = ap.parse_args(argv)
     if a.verb == "cut":
-        cut(a.name, a.clip, a.at, a.secs, a.radius, a.gone, a.ignore)
+        cut(a.name, a.clip, a.at, a.secs, a.radius, a.gone, a.ignore, a.still)
     elif a.verb == "empty":
         empty(a.snaps, a.clip, a.ignore)
     elif a.verb == "score":
-        score(a.detect, a.out)
+        score(a.detect, a.base, a.out)
     else:
         sheet(a.out)
 
