@@ -151,13 +151,7 @@ def ask(c: Client, msg: dict, timeout: float, opts: dict | None = None) -> objec
         if label != "routines save":
             raise
         return _existing(c, msg, str(e), timeout)
-    shown = _shown(label, got, opts)
-    if label == "sense" and (out := opts.get("out")) and isinstance(shown, dict):
-        return {**shown, "picture": picture(c.url, out, timeout)}
-    if label == "routines compile" and isinstance(got, dict) and isinstance(shown, dict):
-        if (predicted := of_compile(c, msg, got, opts.get("tol"), wait)) is not None:
-            return {**shown, "predicted": predicted}
-    return shown
+    return _added(c, msg, label, got, _shown(label, got, opts), opts, timeout, wait)
 
 
 def picture(url: str, out: str, timeout: float) -> dict:
@@ -178,6 +172,17 @@ def picture(url: str, out: str, timeout: float) -> dict:
     except OSError as e:
         return {"why": f"--out {out}: {e.strerror or e}"}
     return {"written": out, "bytes": len(data)}
+
+
+def _added(c: Client, msg: dict, label: str, got: object, shown: object, opts: dict, timeout: float, wait: float) -> object:
+    """What the command line adds to an answer by asking once more: a compile's prediction, `sense`'s picture."""
+    if not isinstance(shown, dict):
+        return shown
+    if label == "routines compile" and isinstance(got, dict) and (predicted := of_compile(c, msg, got, opts.get("tol"), wait)) is not None:
+        return {**shown, "predicted": predicted}
+    if label == "sense" and (out := opts.get("out")):
+        return {**shown, "picture": picture(c.url, out, timeout)}
+    return shown
 
 
 RUN_NOTE = (

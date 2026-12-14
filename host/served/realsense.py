@@ -40,10 +40,9 @@ def _sample(link) -> tuple[str, float] | None:
     return next(((x, 0.0) for x in reversed(lines) if IM.parse(x) is not None), None)
 
 
-def reading(text: str, ranges: IM.Range, cal: imucal.Cal) -> dict:
-    """An `imu` line in the plate's axes: the specific force (g) and body rate (deg/s; its bias is not stored, so not removed), and the plate's
+def reading(f: np.ndarray, w: np.ndarray, temp: float, cal: imucal.Cal) -> dict:
+    """A sample (IM.parse) in the plate's axes: the specific force (g) and body rate (deg/s; its bias is not stored, so not removed), and the plate's
     roll and pitch against gravity (deg, R = Rz·Ry·Rx; true only while it does not accelerate: |accel_g| near 1)."""
-    f, w, temp, _ = IM.parse(text, ranges)
     accel = cal.A @ cal.specific_force(f)
     up = accel / np.linalg.norm(accel)
     tilt = [np.degrees(np.arctan2(up[1], up[2])), np.degrees(-np.arcsin(np.clip(up[0], -1.0, 1.0)))]
@@ -70,7 +69,10 @@ def imu(session) -> dict:
     heard = link.on_aux
     ranges = IM.parse_cfg(heard.cfg or "") if isinstance(heard, realesp.Heard) else None
     ranges = ranges or imutape.by_gravity([IM.parse(text)])  # (no range answer heard: the two ranges anything sets differ by 2 in |g|)
-    return {"age_ms": round(age * 1000), **reading(text, ranges, imucal.of(store(session).read()))}
+    if (sample := IM.parse(text, ranges)) is None:
+        return {"why": f"not a sample: {text}"}
+    f, w, temp, _stamp = sample
+    return {"age_ms": round(age * 1000), **reading(f, w, temp, imucal.of(store(session).read()))}
 
 
 def camera() -> dict:
