@@ -18,12 +18,23 @@ from host.camera import visioncal, visionwork, visionzero
 from host.cal.calstore import CalStore
 from host.camera.visioncal import VisionCal
 from host.rules.applied import TAU_NOMINAL
-from tests.livestub import host_stub, live_stub
+from tests.livestub import host_stub, live_stub, resting_machine, session_stub
 
 
 def _live() -> SimpleNamespace:
     """The served live as VisionCal reads it: applied_geom takes session.applied.geom (None: the store's board model judges)."""
     return live_stub(session=SimpleNamespace(applied=SimpleNamespace(geom=None)))
+
+
+def _tripping(monkeypatch, store, **fields) -> tuple:
+    """(live, its holds): a served session whose stream trips leg 2 (36°) while something drives (the camera's word stands, no gravity window;
+    host/calrun/slipguard.py)."""
+    monkeypatch.setattr(visioncal, "VisionStream", FakeStream)
+    monkeypatch.setattr(FakeStream, "E", (0.1, 0.0, 36.0, 0.2, 0.0, 0.0))
+    machine = resting_machine(zeros_unverified=None, zeros_injected=None)
+    session = session_stub(applied=SimpleNamespace(geom=None), machine=machine, calib_path=str(store), geom=None, host=host_stub(mode=None), **fields)
+    held: list = []
+    return live_stub(session=session, hold=held.append), held
 
 
 class Judge:
@@ -316,19 +327,7 @@ def test_a_stop_during_the_stills_writes_no_re_zero(store, tmp_path, monkeypatch
 def test_live_off_still_guards_a_slipped_leg_holds_turns_follow_off_and_logs_only_the_trip(tmp_path, store, monkeypatch):
     """#374 review: the page's Live off must not turn the slip guard off (B3), nor may the always-on stream fill the log (B4: 430 B a row,
     10.6 rows/s); a trip turns Follow off, which would trim the loose crank back (B2)."""
-    monkeypatch.setattr(visioncal, "VisionStream", FakeStream)
-    monkeypatch.setattr(FakeStream, "E", (0.1, 0.0, 36.0, 0.2, 0.0, 0.0))
-    held: list = []
-    live = live_stub(
-        session=SimpleNamespace(
-            applied=SimpleNamespace(geom=None),
-            machine=SimpleNamespace(zeros_unverified=None, zeros_injected=None),
-            calib_path=str(store),
-            geom=None,
-            host=host_stub(mode=None),  # (something drives: the camera's word stands, no gravity window; host/calrun/slipguard.py)
-        ),
-        hold=held.append,
-    )
+    live, held = _tripping(monkeypatch, store)
     vc = VisionCal(live, {}, store_path=str(store), log_dir=tmp_path, worker=Judge())
     vc.follow.on = True
     vc.start()
@@ -343,22 +342,33 @@ def test_live_off_still_guards_a_slipped_leg_holds_turns_follow_off_and_logs_onl
         vc.stop()
 
 
+def test_after_a_trip_a_failed_sticker_calibrate_leaves_enable_refused(tmp_path, monkeypatch):
+    """#1183 end to end: the slip guard trips (a leg held, the zeros refused); a Calibrate on the stickers that does not pass (its stills disagree)
+    must not trust the zeros nor clear the trip's refusal: Enable stays refused (the old code trusted them after any Calibrate)."""
+    from host.machine.machine import zeros_refusal
+    from tests.calfixtures import write_cal_file
+
+    store = write_cal_file(tmp_path, monkeypatch)  # (a whole calibration: the trip's marker and a trust are real writes to it)
+    monkeypatch.setattr(visionzero, "calibrate", lambda vc, issuer=None, epoch=None: {"ok": False, "msg": "the two stills disagree by 3.10°", "by": "stickers"})
+    live, held = _tripping(monkeypatch, store, calib=SimpleNamespace(rev=-1))
+    vc, machine = VisionCal(live, {}, store_path=str(store), log_dir=tmp_path, worker=Judge()), live.session.machine
+    vc.start()
+    try:
+        until(lambda: held and machine.zeros_unverified is not None)
+        FakeStream.E = (0.0,) * 6  # (the stream reads healthy again: nothing trips while the Calibrate runs)
+        refusal = machine.zeros_unverified
+        vc.calibrate()
+        until(lambda: vc.check is not None)
+    finally:
+        vc.stop()
+    assert (vc.check or {}).get("ok") is False and machine.zeros_unverified == refusal and zeros_refusal(refusal, machine.zeros_injected)
+    assert CalStore(store).read().get("zeros", {}).get("state") != "trusted"
+
+
 def test_with_live_on_a_trip_row_is_logged_once_and_live_after_stop_makes_no_stream(tmp_path, store, monkeypatch):
     """#374 review r2/r3: the trip's row is kept once when Live keeps rows anyway; Live off or on after the session's stop() builds nothing
     (a stream started then would outlive the session it judges)."""
-    monkeypatch.setattr(visioncal, "VisionStream", FakeStream)
-    monkeypatch.setattr(FakeStream, "E", (0.1, 0.0, 36.0, 0.2, 0.0, 0.0))
-    held: list = []
-    live = live_stub(
-        session=SimpleNamespace(
-            applied=SimpleNamespace(geom=None),
-            machine=SimpleNamespace(zeros_unverified=None, zeros_injected=None),
-            calib_path=str(store),
-            geom=None,
-            host=host_stub(mode=None),  # (something drives: the camera's word stands, no gravity window; host/calrun/slipguard.py)
-        ),
-        hold=held.append,
-    )
+    live, held = _tripping(monkeypatch, store)
     vc = VisionCal(live, {}, store_path=str(store), log_dir=tmp_path, worker=Judge())
     vc.set_live(True)
     until(lambda: held)
