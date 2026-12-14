@@ -46,6 +46,7 @@ def replay(until: float = math.inf) -> tuple[LinkCore, list[tuple[float, wire.St
     clock, pipe = At(), StubPipe()
     core = LinkCore(connect=lambda: pipe, calib=IDENTITY, clock=clock, log=EventLog(clock=clock), link_timeout=0.5)
     core.tp = pipe
+    core.up = True  # (past the handshake: a connected link is the one that checks what each STATUS says)
     seen: list[tuple[float, wire.StatusMsg]] = []
     for t, direction, data in records():
         if direction == DOWN or t > until:
