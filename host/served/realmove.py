@@ -65,6 +65,12 @@ def ended(s, go: Go) -> dict:
     return {"outcome": outcome, "t": round(s.runner.clock.now(), 6)}
 
 
+def pin_unfinished(idle, moved: dict | None) -> None:
+    """A machine that did not do what it was told (`ended`'s verdict) does not move by itself next (#1117): the idle park is pinned."""
+    if moved is not None and moved["outcome"] != "done":
+        idle.pin(f"the last move ended {moved['outcome']}: `park` parks it, `power enable` takes it again")
+
+
 def start(live, page, msg: dict, park: bool = False) -> None:
     """A move's start, refused (ValueError) before anything changes: a pose and a speed, the machine on, nothing running, the way
     certified. Then it is the host's under `page`'s lease, and the page is told {planned: T, Tmin, binding, dry}; with `dry: true`

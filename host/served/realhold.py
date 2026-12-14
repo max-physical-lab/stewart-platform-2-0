@@ -48,8 +48,7 @@ def after(live, end, why: str | None, session=None) -> None:
     """hold's part after the runner's lock: the trial's finish (its own thread), the recording's save, the watchdog's word."""
     s = live.snapshot()[0] if session is None else session
     done, tr, mt, mark, sig, kind, trial_done, rec, bal, moved = end
-    if moved is not None and moved["outcome"] != "done":  # (a machine that did not do what it was told does not move by itself next, #1117)
-        live.idle.pin(f"the last move ended {moved['outcome']}: `park` parks it, `power enable` takes it again")
+    realmove.pin_unfinished(live.idle, moved)
     done = trial_done if tr is not None else done  # a trial's verdict; a script's own end (hold's check) when no trial is under way
     if tr is not None:
         ended = "done" if trial_done else why or "stopped"
