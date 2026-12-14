@@ -216,7 +216,8 @@ def bench(root: Path) -> dict[str, Any] | None:
     for line in index.read_text().splitlines():
         r = json.loads(line) if line.strip() else {}
         if r.get("purpose") == "grade" and r.get("who") == "agent" and r.get("total") is not None:
-            latest[f"{r['task']}/{r['machine']}"] = {"total": r["total"], "date": time.strftime("%m-%d", time.localtime(r["at"]))}
+            ax = {k: v for k, v in (r.get("axes") or {}).items() if k != "backfilled"}
+            latest[f"{r['task']}/{r['machine']}"] = {"total": r["total"], "date": time.strftime("%m-%d", time.localtime(r["at"])), "axes": ax or None}
     return latest or None
 
 
@@ -288,12 +289,31 @@ def _card(d: dict[str, Any], prev: dict[str, Any]) -> list[str]:
     return out
 
 
+AXIS_LABELS = (("correct", "correct"), ("calls_pts", "calls"), ("bytes_pts", "bytes"), ("failed_pts", "failed"))
+
+
+def _axes(ax: dict[str, Any] | None, pax: dict[str, Any] | None) -> str:
+    """The per-axis points of one run (the index row's `axes`), each with its change from the previous day's run of the same task."""
+    if not ax:
+        return "; per axis: not yet measured (an older row without axes)"
+    parts = [f"{label} {ax[key]}{delta(ax[key], (pax or {}).get(key), '{:+.0f}')}" for key, label in AXIS_LABELS if ax.get(key) is not None]
+    return (
+        "; "
+        + ", ".join(parts)
+        + (f", violations {ax['violations']}" if ax.get("violations") else "")
+        + (f", {ax['secs']:.0f} s" if ax.get("secs") is not None else "")
+    )
+
+
 def _bench(d: dict[str, Any], prev: dict[str, Any]) -> list[str]:
     b, pb = d["bench"], prev.get("bench") or {}
     if not b:
         return ["7 agentbench: " + NOT_YET]
-    out = ["7 agentbench: newest graded agent run per task (per-axis scores are not in the index: not yet measured)"]
-    return out + [f"    {k}: {r['total']} ({r['date']}){delta(r['total'], (pb.get(k) or {}).get('total'))}" for k, r in b.items()]
+    head = "7 agentbench: newest graded agent run per task and machine (total, then points per axis)"
+    return [head] + [
+        f"    {k}: {r['total']} ({r['date']}){delta(r['total'], (pb.get(k) or {}).get('total'))}{_axes(r.get('axes'), (pb.get(k) or {}).get('axes'))}"
+        for k, r in b.items()
+    ]
 
 
 def render(d: dict[str, Any], prev: dict[str, Any]) -> list[str]:

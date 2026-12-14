@@ -83,14 +83,14 @@ def test_lint_splits_failures_by_tier_and_compares_with_before_the_tiered_lint(t
 def test_agentbench_keeps_the_newest_graded_agent_run_per_task_and_machine(tmp_path):
     rows = [
         {"at": 100, "purpose": "grade", "who": "agent", "task": "tour", "machine": "real", "total": 40.0},
-        {"at": 200, "purpose": "grade", "who": "agent", "task": "tour", "machine": "real", "total": 52.0},
+        {"at": 200, "purpose": "grade", "who": "agent", "task": "tour", "machine": "real", "total": 52.0, "axes": {"correct": 40, "backfilled": True}},
         {"at": 300, "purpose": "calibrate", "who": "agent", "task": "tour", "machine": "real", "total": 99.0},
         {"at": 300, "purpose": "grade", "who": "oracle", "task": "tour", "machine": "real", "total": 100.0},
     ]
     (tmp_path / "agentbench").mkdir()
     (tmp_path / "agentbench" / "index.jsonl").write_text("\n".join(json.dumps(r) for r in rows) + "\n")
     got = dr.bench(tmp_path)
-    assert got is not None and got["tour/real"]["total"] == 52.0
+    assert got is not None and got["tour/real"]["total"] == 52.0 and got["tour/real"]["axes"] == {"correct": 40}
     assert dr.bench(tmp_path / "nowhere") is None
 
 
@@ -117,12 +117,12 @@ def test_the_report_names_what_is_not_measured_and_shows_the_change():
         "issues": {"opened": 5, "closed": 3, "open": 40},
         "size": None,
         "card": None,
-        "bench": {"tour/real": {"total": 60.0, "date": "12-14"}},
+        "bench": {"tour/real": {"total": 60.0, "date": "12-14", "axes": {"correct": 48, "calls_pts": 9, "bytes_pts": 8, "failed_pts": 10, "secs": 12.0}}},
     }
-    prev = {"date": "2026-12-13", "waits": {"hours": 70.0}, "issues": {"open": 45}, "bench": {"tour/real": {"total": 50.0}}}
+    prev = {"date": "2026-12-13", "waits": {"hours": 70.0}, "issues": {"open": 45}, "bench": {"tour/real": {"total": 50.0, "axes": {"correct": 45}}}}
     text = "\n".join(dr.render(base, prev))
     assert text.count("not yet measured") >= 4  # land, lint, size, card (and the per-axis note)
-    assert "(-20)" in text and "(-5)" in text and "(+10.0)" in text and "net +2" in text
+    assert "correct 48 (+3)" in text and "(-20)" in text and "(-5)" in text and "(+10.0)" in text and "net +2" in text
     assert "no earlier file" in "\n".join(dr.render(base, {}))
 
 
