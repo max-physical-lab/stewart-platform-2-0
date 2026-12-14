@@ -56,6 +56,7 @@
     "tools/colliderproof.py": {"role": "analysis", "hardware": false, "owner_check": "n/a"},
     "twin/display.py": {"role": "build", "hardware": false, "owner_check": "n/a"},
     "core/paths.py": {"role": "tool", "hardware": false, "owner_check": "n/a"},
+    "core/storage.py": {"role": "analysis", "hardware": false, "owner_check": "n/a"},
     "host/shadow/replay.py": {"role": "analysis", "hardware": false, "owner_check": "n/a"},
     "host/served/tape_export.py": {"role": "tool", "hardware": false, "owner_check": "n/a"},
     "host/calrun/boardcal.py": {"role": "analysis", "hardware": false, "owner_check": "n/a"},
