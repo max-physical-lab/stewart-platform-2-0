@@ -131,3 +131,15 @@ def test_relay_is_graded_in_parts_the_cause_the_held_time_and_the_plate_figure()
     wrong = relay.grade_relay(_hub(_relay_doc(case)), case, {**said, "plate_mm": 1.5, "cause": "unknown"}, lean)
     assert (wrong.earned["plate"], wrong.earned["cause"]) == (0.0, 0.0) and wrong.total == 35.0  # (the usage points need the outcome done: no cause, none)
     assert relay.grade_relay(_hub(None), case, {}, {"calls": 0}).total == 0.0
+
+
+def test_a_relay_trial_on_a_hub_whose_loop_stalled_for_seconds_is_inconclusive(tmp_path):
+    from evals.agentbench import relay
+
+    hub = _hub(None)
+    hub.state_dir = tmp_path
+    assert relay.stalled(hub) == ""
+    (tmp_path / "hub.log").write_text(json.dumps({"event": "loop_stall", "fields": {"ms": 1106.0}}) + "\n")
+    assert relay.stalled(hub) == ""  # (a second's stall is the usual load, not a cut trial)
+    (tmp_path / "hub.log").write_text(json.dumps({"event": "loop_stall", "fields": {"ms": 31090.6}}) + "\n")
+    assert "31 s" in relay.stalled(hub)

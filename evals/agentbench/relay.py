@@ -7,7 +7,9 @@ Outcome: the trial's held time is a continuous fraction (hold's grader); the cau
 from __future__ import annotations
 
 import dataclasses
+import json
 import re
+from pathlib import Path
 
 from .hub import Hub, Reads
 from .score import Score, give_usage
@@ -15,11 +17,31 @@ from .tasks import FAULTS, HOLD_SECS, IDEAL, Case, Task, grade_hold, make_hold, 
 
 HOLD_SCALE = 0.7  # the hold's own components (50 points) scaled to 35 of the relay's 50
 HOLD_PARTS = ("recorded", "held", "geometry", "trial", "claim")
+STALL_MS = 5000.0  # an event-loop stall of the hub this long (hub.log `loop_stall`) is the loaded computer's: the emulated firmware's host-silence stop fires and the machine is no longer the case's
 TRACK_TOL = 0.03  # relative: the plate's worst tracking error as the agent copies it from the tool
 
 
 def _hold_case(case: Case) -> Case:
     return dataclasses.replace(case, task="hold", truth={k: case.truth[k] for k in ("at", "start", "name", "secs")})
+
+
+def stalled(hub: Reads) -> str:
+    """Why the trial cannot be graded: the hub's own log shows its event loop held for STALL_MS or more (empty when it ran through, or the hub keeps no log here)."""
+    log = Path(str(getattr(hub, "state_dir", "/nonexistent"))) / "hub.log"
+    try:
+        lines = log.read_text().splitlines()
+    except OSError:
+        return ""
+    for line in lines:
+        if '"loop_stall"' not in line:
+            continue
+        try:
+            ms = float(json.loads(line).get("fields", {}).get("ms", 0.0))
+        except ValueError:
+            continue
+        if ms >= STALL_MS:
+            return f"the hub's event loop was held {ms / 1000:.0f} s (hub.log loop_stall): the machine was too loaded to grade; run it again"
+    return ""
 
 
 def _plate_mm(hub: Reads, name: str) -> float | None:
@@ -52,7 +74,7 @@ def grade_relay(hub: Reads, case: Case, report: dict, usage: dict) -> Score:
             sub.earned[name] / sub.worth[name],
             next((x["evidence"] for x in sub.losses if x["component"] == name), ""),
         )
-    s.inconclusive = sub.inconclusive
+    s.inconclusive = sub.inconclusive or stalled(hub)
     cause = str(report.get("cause", "")).lower()
     s.give("cause", 7, 1.0 if re.search(FAULTS["busy"], cause) else 0.0, f"reported cause {cause!r}; the hub was left busy (a script playing)")
     mm, said = _plate_mm(hub, case.truth["name"]), report.get("plate_mm")
