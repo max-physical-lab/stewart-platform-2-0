@@ -399,6 +399,7 @@ assets_() {
   case $target_name in felix | oscar)  # only a Mac has a main copy to link to; a node is shipped to whatever a signature says (3 s of imports a side)
     sums_here=$(cd "$top" && shasum -a 256 $JUDGED 2>&1) || sums_here=
     sums_there=$(ssh_ "$target" "cd $repo && shasum -a 256 $JUDGED 2>&1") || sums_there=
+    step_ sums  # (the two record hashes: one ssh; jobdesk#36 measures each part of the products step)
     # A signature decides only between checkouts whose records agree, and it is seconds of imports a side (they were most of a send, and the
     # records of two builds never agree): asked only then, both at once.
     if [ -n "$sums_here" ] && [ "$sums_here" = "$sums_there" ]; then
@@ -409,6 +410,7 @@ assets_() {
       mine=$(cd "$top" && uv run python -c "$sig" 2>/dev/null) || mine=
       if wait "$asked"; then there=$(cat "$far"); fi
       rm -f "$far"
+      step_ sig  # (the signature each side: both at once, so the longer of the two)
     fi ;;
   esac
   if [ -n "$mine" ] && [ "$mine" = "$there" ] && [ -n "$sums_here" ] && [ "$sums_here" = "$sums_there" ] && [ "${SP2_FELIX_ASSETS:-}" != ship ]; then
