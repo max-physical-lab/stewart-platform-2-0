@@ -4,6 +4,7 @@ by one thread from a bounded queue; the ring keeps every event; what the file co
 import json
 import threading
 import time
+from typing import Any, cast
 
 import pytest
 
@@ -29,7 +30,7 @@ class _Stalled:
 def test_a_stalled_disk_does_not_hold_add(tmp_path):
     log = EventLog(tmp_path / "events.jsonl")
     stalled = _Stalled()
-    log.file = stalled  # (the writer thread reads the file at each batch)
+    log.file = cast(Any, stalled)  # (the writer thread reads the file at each batch)
     t0 = time.monotonic()
     for i in range(50):
         log.add("tick", i=i)
@@ -44,7 +45,7 @@ def test_lines_the_writer_is_too_far_behind_for_are_counted_not_waited_for(tmp_p
     monkeypatch.setattr(linklog, "EVENT_QUEUE", 3)
     log = EventLog(tmp_path / "events.jsonl")
     stalled = _Stalled()
-    log.file = stalled
+    log.file = cast(Any, stalled)
     log.add("first")  # (taken by the writer, which then blocks in its write)
     deadline = time.monotonic() + 5.0
     while log.q.qsize() and time.monotonic() < deadline:
@@ -75,7 +76,7 @@ def test_a_write_error_closes_the_file_and_counts_the_rest(tmp_path):
         def close(self):
             pass
 
-    log.file = Broken()
+    log.file = cast(Any, Broken())
     log.add("a")
     deadline = time.monotonic() + 5.0
     while log.file is not None and time.monotonic() < deadline:

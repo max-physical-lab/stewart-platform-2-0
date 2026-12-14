@@ -34,7 +34,7 @@ import time
 from collections import deque
 from collections.abc import Callable
 from pathlib import Path
-from typing import TYPE_CHECKING, Iterator
+from typing import IO, TYPE_CHECKING, Iterator
 
 from core import storage
 
@@ -309,7 +309,8 @@ class EventLog:
 
             clock = Clock()
         self.clock, self.ring, self.lock = clock, deque(maxlen=keep), threading.Lock()
-        self.file, self.raw, self.errors, self.failed = None, None, 0, False
+        self.file: IO[str] | None = None  # the event file (its one writer is `_write_loop`); None: none, or it failed
+        self.raw, self.errors, self.failed = None, 0, False
         self.q: queue.Queue[str | None] = queue.Queue(EVENT_QUEUE)  # (the lines the writer thread has yet to write; empty with no file)
         self.thread: threading.Thread | None = None
         self.observer: Callable[[dict], None] | None = (
