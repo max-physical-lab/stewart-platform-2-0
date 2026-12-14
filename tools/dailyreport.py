@@ -1,4 +1,4 @@
-"""The daily report: the seven numbers that say whether work is getting smoother (#1028), each read from its own source, each with its change
+"""The daily report: the eight numbers that say whether work is getting smoother (#1028), each read from its own source, each with its change
 from the previous day. A number whose source does not exist yet says so ("not yet measured") and stays in the report.
 
     uv run python -I tools/dailyreport.py [--save] [--state DIR]      (the cards come from felix through `jobdesk dailycards`; --state DIR reads DIR's)
@@ -11,6 +11,7 @@ from the previous day. A number whose source does not exist yet says so ("not ye
   6 REAL scorecard       the newest `bench.card report -o <state>/card/NAME.json`: per ball, the front and its trials, with the file's date
   7 agentbench           <state>/agentbench/index.jsonl: the newest graded agent run per task and machine (the index keeps the total only),
                          and the graded agent trials on the real machine per day, with the inconclusive ones
+  8 REAL link reader     `host.analysis.linkstall` (the one implementation): silences of the link reader of 250 ms or more, per hub hour, the longest
 
 `--save` writes today's numbers to <state>/dailyreport/DATE.json; the change column compares with the newest earlier file there. The state
 directory is $SP2_STATE_DIR (default ~/sp2-state). The report is text; the caller sends it, this tool changes nothing else."""
@@ -34,6 +35,7 @@ from typing import Any
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from core import storage
+from host.analysis import linkstall
 from tools import complexity_gate as cg
 from tools import debtreport as dr
 
@@ -410,6 +412,20 @@ def _real_trials(d: dict[str, Any]) -> list[str]:
     return ["    real trials per day (graded agent runs on the real machine, today first): " + shown]
 
 
+def link_stall(root: Path) -> dict[str, Any] | None:
+    """8: the REAL link reader's silences of the last 24 h (host/analysis/linkstall.py `daily`, the one implementation); None: its logs could not be read."""
+    try:
+        return linkstall.daily(root)
+    except (OSError, ValueError, KeyError) as e:
+        print(f"dailyreport: link stall not read: {type(e).__name__}: {e}", file=sys.stderr)
+        return None
+
+
+def _link_stall(d: dict[str, Any]) -> list[str]:
+    ls = d.get("link_stall")
+    return ["  link reader (metric 8): " + (NOT_YET if ls is None else linkstall.line(ls))]
+
+
 def render(d: dict[str, Any], prev: dict[str, Any]) -> list[str]:
     """One page: a block per number; `(+x)` is the change from the previous day's file."""
     head = [f"Daily report {d['date']} (change vs {prev.get('date', 'no earlier file')})", ""]
@@ -423,6 +439,7 @@ def render(d: dict[str, Any], prev: dict[str, Any]) -> list[str]:
         *_card(d, prev),
         *_bench(d, prev),
         *_real_trials(d),
+        *_link_stall(d),
     ]
 
 
@@ -439,6 +456,7 @@ def collect(root: Path, cards: list[tuple[str, float, str]] | None = None) -> di
         "card": card(root, cards),
         "bench": bench(root),
         "real_trials": real_per_day(root),
+        "link_stall": link_stall(root),
     }
 
 

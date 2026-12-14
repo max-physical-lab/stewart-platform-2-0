@@ -177,6 +177,23 @@ def test_the_report_names_what_is_not_measured_and_shows_the_change():
     assert "no earlier file" in "\n".join(dr.render(base, {}))
 
 
+def test_the_link_reader_line_is_linkstalls_own_and_an_unreadable_log_leaves_the_number_unmeasured(tmp_path, monkeypatch, capsys):
+    """Metric 8 has one implementation (host/analysis/linkstall.py): the report passes the state dir and prints `line`, it computes nothing."""
+    got = {"sessions": 2, "hours": 5.0, "reader": {"n": 3, "per_hour": 0.6, "max_ms": 8850.0}, "target": {"n": 1, "max_ms": 300.0}, "ticks": None}
+    seen = []
+    monkeypatch.setattr(dr.linkstall, "daily", lambda root: seen.append(root) or got)
+    assert dr.link_stall(tmp_path) == got and seen == [tmp_path]
+    text = "\n".join(dr._link_stall({"link_stall": got}))
+    assert text.endswith(dr.linkstall.line(got)) and "longest 8850 ms" in text
+
+    def broken(_root):
+        raise OSError("the logs are not there")
+
+    monkeypatch.setattr(dr.linkstall, "daily", broken)
+    assert dr.link_stall(tmp_path) is None and "link stall not read" in capsys.readouterr().err
+    assert dr.NOT_YET in "\n".join(dr._link_stall({"link_stall": None}))
+
+
 @pytest.mark.parametrize("xs,q,want", [([1.0, 2.0, 3.0, 4.0, 5.0], 0.9, 5.0), ([7.0], 0.9, 7.0), ([1.0, 2.0], 0.5, 1.0)])
 def test_nearest_rank_percentile(xs, q, want):
     assert dr.pct(xs, q) == want
