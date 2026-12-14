@@ -203,6 +203,7 @@ strict = [
     "tests/test_session_stub_ratchet.py",
     "tests/test_skip_rules.py",
     "tests/test_targetgap.py",
+    "tests/test_timeout_order.py",
     "tests/test_turnjump.py",
     "tests/assets_pull_box.py",
     "tests/fake_g474_proc.py",
