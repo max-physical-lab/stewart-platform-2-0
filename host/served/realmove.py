@@ -68,7 +68,10 @@ def ended(s, go: Go) -> dict:
 def pin_unfinished(idle, moved: dict | None) -> None:
     """A machine that did not do what it was told (`ended`'s verdict) does not move by itself next (#1117): the idle park is pinned."""
     if moved is not None and moved["outcome"] != "done":
-        idle.pin(f"the last move ended {moved['outcome']}: `park` parks it, `power enable` takes it again")
+        idle.pin(
+            f"the last move ended {moved['outcome']}: it does not park by itself; `park` parks it once nothing holds a move back "
+            "(a doubted zero, an Enable hold, a stalled host: it says which), `power enable` takes it again"
+        )
 
 
 def start(live, page, msg: dict, park: bool = False) -> None:
