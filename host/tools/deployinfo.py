@@ -153,7 +153,7 @@ def handler(
         schema=SCHEMA,
         service_env=SERVICE_ENV,
         git=lambda: facts.get()[0],
-        extra_facts=lambda: facts.get()[1] | {"hold": holding.shown()},  # (the hold changes while the hub runs)
+        extra_facts=lambda: facts.get()[1],  # (fixed: hwc builds them once, so what changes while the hub runs is added per request below)
         live_status=lambda: power_info(live()),
         claim_status=lambda: leasing.claim_info(live()),
     )
@@ -189,6 +189,7 @@ def handler(
         resp = await inner(request)
         t1 = time.perf_counter()
         out = json.loads(resp.text or "{}")
+        out["hold"] = holding.shown()  # the bench's hold changes while the hub runs: read now, never from hwc's once-built facts (#1088)
         out["footprint"] = watch.last or await asyncio.get_running_loop().run_in_executor(None, watch.latest)
         if loop := loop_info(live()):
             out["loop"] = loop

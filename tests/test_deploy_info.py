@@ -12,7 +12,7 @@ from aiohttp.test_utils import TestClient, TestServer
 
 from host.tools import deployinfo, footprint
 from source import provenance
-from host.session import machsel
+from host.session import holding, machsel
 from host.server import make_app
 
 
@@ -239,5 +239,23 @@ def test_requests_that_come_first_wait_for_the_one_read(monkeypatch, tmp_path):
             got = await asyncio.gather(*[c.get("/api/deploy") for _ in range(4)])
             assert [r.status for r in got] == [200] * 4
             assert len(reads) == 1
+
+    asyncio.run(go())
+
+
+def test_the_hold_is_read_at_every_request_not_frozen_at_the_first(monkeypatch, tmp_path):
+    """#1088: hwc builds `extra_facts` once, so a `hold` in them stayed what the hub's first request saw: held in the bench, `null` in /api/deploy."""
+    monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path))
+    monkeypatch.setattr(deployinfo, "git_text", lambda: "3ba6e4174bd5")
+    monkeypatch.setattr(deployinfo, "extra_facts", lambda spec, rig=None: {"machine": {"kind": spec.kind}})
+
+    async def go():
+        async with TestClient(TestServer(_deploy_app(warm=False))) as c:
+            assert (await (await c.get("/api/deploy")).json())["hold"] is None  # (the first request: nobody holds)
+            holding.take(holding.record_path(), "a3-smoke", "chenliangyu", "a window")
+            held = (await (await c.get("/api/deploy")).json())["hold"]
+            assert held and held["who"] == "chenliangyu" and "id" not in held  # (the id is not for everybody: Hold.public)
+            holding.release(holding.record_path(), "a3-smoke")
+            assert (await (await c.get("/api/deploy")).json())["hold"] is None
 
     asyncio.run(go())
