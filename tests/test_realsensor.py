@@ -110,6 +110,8 @@ class StubHost:
 
 
 class StubMachine:
+    link = None  # no device (ServedMachine.link)
+
     def __init__(self):
         self.sent = []
 

@@ -7,6 +7,9 @@ schedule restarts from now: no burst of catch-up frames, since the G474 plays fr
 (g474-delivery.md §2) and a crowd of late ones is worse than one skipped. The lateness of every tick against
 its schedule is kept (`jitter`: the host's own, beside host/link/usb.py TICK_JITTER's assumed 30 µs σ).
 
+While the drives are unpowered and nothing is being recorded or enabled (`resting`), nothing can move and the G474 ignores TARGETs (FW_USB_QUIET holds while ON
+only), so the tick, the link reader and the stall watch run slow; an Enable going out wakes them at once (host/link/linkcore.py `wake_tick`).
+
 A guard's trip (host/safety/accel.py GuardTrip: the acceleration cap, the jump check, a leg's turn gone unknown under drive) is a fault, not a death: the drives
 are told `stop`, the host is put in Hold (a script ends, its tape is kept), `tripped` says why, and the loop ticks on (`_trip`; the user 2026-12-07). Anything
 else a tick raises (a mode's bug, a pose with no IK), or a thread that dies of anything else (host/base/threadguard.py), is the host's death: the drives are
@@ -26,7 +29,7 @@ import numpy as np
 
 from host.base import heap
 from host.base.stallctx import Snapshot
-from host.base.stallwatch import StallWatch
+from host.base.stallwatch import PERIOD as WATCH_PERIOD, StallWatch
 from host.base.threadguard import guarded
 from host.machine.machine import ServedMachine
 from ..safety.accel import A_LIM, AccelGuard, GuardTrip
@@ -100,6 +103,13 @@ STEP_NOTE = 0.5  # a guard reading over this share of the cap is logged with its
 
 
 SLICE = 0.05  # wall s: the longest sleep of the tick's wait (a new clock scale or a stop is seen within it)
+IDLE_PERIOD = 0.02  # link s between ticks while resting: 12x inside FW_USB_QUIET (0.25 s), though the G474 asks nothing of a host while off
+IDLE_WATCH = 0.02  # s between the stall watch's looks while resting: still sees a stall of STALL_S
+
+
+def unpowered(st) -> bool:
+    """The drives hold nothing and the G474 takes no TARGET: released ("off"), or a fault with every drive off (the motor supply cut)."""
+    return st.state == "off" or (st.state == "fault" and all(d == "off" for d in st.drives))
 
 
 @runtime_checkable
@@ -131,6 +141,8 @@ class RealRunner:
         self.ticks = self.overruns = self.skipped = 0
         self.late_by: dict[str, int] = dict.fromkeys(LATE_BY, 0)  # the overruns, by what held the tick before (`late_cause`)
         self.late = np.zeros(KEEP)
+        self.idle = False  # the last tick found the machine resting (`resting`): the next one is IDLE_PERIOD away
+        self.wake = threading.Event()  # set by the link as an Enable goes out: the idle wait ends there
         self.period = LoopStats(rate)  # the period between ticks (the one timing model: mark/window for a run, summary for the whole life)
         self.failed: str | None = None
         self.tripped: str | None = None  # the last guard trip's why (`_trip`): kept until the drives are on again
@@ -174,6 +186,8 @@ class RealRunner:
         self.stalls.beats = {"host-tick": lambda: self.beat_at}
         if (link := self.machine.link) is not None:
             self.stalls.beats.update(link.beats())
+            link.wake_tick = self.wake.set
+        self._pace(False)
         self.stalls.start()
 
     def stop(self) -> None:
@@ -181,6 +195,7 @@ class RealRunner:
         self.stalls.stop()
         if self.thread is not None:
             self.thread.join(2.0)
+        self._pace(False)
         heap.powered(False)
 
     def _stalled(self, **fields) -> None:
@@ -205,13 +220,37 @@ class RealRunner:
         c = self.clock
         while (now := c.now()) < t and not self._stop.is_set():
             self.beat_at = time.perf_counter()  # (a paused or held clock is waited out here: still a turn)
-            time.sleep(min(c.wall(t - now), SLICE))
+            if not self.idle:
+                time.sleep(min(c.wall(t - now), SLICE))
+            elif self.wake.wait(min(c.wall(t - now), SLICE)):
+                self.wake.clear()
+                self.next = c.now()  # woken: the tick is due now, at full rate from here
+                return
+
+    def resting(self, st) -> bool:
+        """Nothing can move and nothing is being written down: the drives are unpowered by both words (`st` and the G474's own), no Enable is on its
+        way, no recording takes the ticks, and the host's mode is a Hold (a rig's own host has none, and stays at full rate)."""
+        link, m = self.machine.link, self.machine.msg
+        return (
+            unpowered(st)
+            and (m is None or unpowered(m.status))
+            and (link is None or link.enable_seq is None)
+            and self.sent_log is None
+            and isinstance(self.host.mode, Hold)
+        )
+
+    def _pace(self, idle: bool) -> None:
+        """The tick, the link reader and the stall watch at their resting rates, or all at full."""
+        self.idle = idle
+        self.stalls.period = IDLE_WATCH if idle else WATCH_PERIOD
+        if (link := self.machine.link) is not None:
+            link.idle = idle
 
     def loop(self) -> None:
         """The tick thread's body (start() runs it)."""
         tick_thread_qos()
         tick_thread_time_constraint(1 / self.rate, 0.5 / self.rate, 1 / self.rate)
-        period = 1 / self.rate
+        period = step = 1 / self.rate  # `step`: the interval the coming tick was scheduled by
         prev: float | None = None
         waited = worked = 0.0  # link s the last tick waited for the lock, and ran under it
         while not self._stop.is_set():
@@ -220,7 +259,8 @@ class RealRunner:
                 break
             self.beat_at = time.perf_counter()
             now = self.clock.now()
-            if prev is not None:
+            full = step == period  # (not a resting interval, nor one a wake cut: the period statistics and overruns are of the full rate)
+            if prev is not None and full:
                 self.period.observe(now - prev)
             prev = now
             if (why := self.machine.reader_failed) is not None:  # the link's reader thread died (host/machine/realmachine.py): nothing to tick through
@@ -234,12 +274,12 @@ class RealRunner:
             done = self.clock.now()
             self.late[self.ticks % KEEP] = now - self.next
             self.ticks += 1
-            if now - self.next >= period:  # a whole period late: restart the schedule from now
+            behind = now - self.next >= step  # a whole step late: restart the schedule from now
+            if full and behind:
                 self.overruns += 1
                 self.late_by[self.late_cause(waited, worked, period)] += 1
-                self.next = now + period
-            else:
-                self.next += period
+            step = IDLE_PERIOD if self.idle else period
+            self.next = now + step if behind else self.next + step
             waited, worked = got - now, done - got
 
     def tick(self, t: float) -> None:
@@ -250,6 +290,7 @@ class RealRunner:
             self.skipped += 1
             return
         heap.powered(st.state in ("enabling", "on") or self._said(st) in ("enabling", "on"))  # (either word: a stale link reads `fault` while they follow)
+        self._pace(self.resting(st))
         if (sensor := self.sensor) is not None:
             self._look(sensor)
         self.doubt()

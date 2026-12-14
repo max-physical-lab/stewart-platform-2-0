@@ -36,6 +36,8 @@ class Machine:
 
 
 class Host:
+    mode = None  # no pose mode (the runner's host protocol)
+
     def __init__(self, *outs):
         self.outs, self.rebased = list(outs), 0  # (the real Host counts its rebases: host/session/host.py)
 

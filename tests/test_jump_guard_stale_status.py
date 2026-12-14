@@ -18,6 +18,8 @@ from host.served.realrun import RealRunner
 
 
 class _Machine:
+    link = None  # no device (ServedMachine.link)
+
     def __init__(self):
         self.st = Status(t=np.zeros(6), q=np.zeros(6), state="on")
         self.g474 = "on"  # the state the G474's own latest STATUS says

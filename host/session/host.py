@@ -56,7 +56,7 @@ AGE_MAX = 0.1  # s: a read is carried this far at its rate, no farther (Reading.
 LAG = 0.004  # s: the platform follows its setpoint this far behind (the drives' following lag); belief "lagged" reads it that late
 NO_POSE = "the crank angles have no platform pose"  # the reason a pose is lost, the same words every frame (host.lost; modegate reads it)
 FAR_SEEDS = tuple(np.array(s) for s in FK_SEEDS)  # poses FK also starts from when pose 0 and the last pose fail (host/base/rigdata.py)
-FAR_EVERY = 200  # ticks between those (800 Hz: 4 a second; each failed Newton costs)
+FAR_S = 0.25  # host s between those while no pose is found (each failed Newton costs; by time, not ticks: a resting tick is slow)
 NEAR_STEP = 0.01  # rad: nearest_pose's angle grid
 NEAR_BACKOFF = 0.97  # how far inside the closing fraction it draws
 
@@ -137,7 +137,7 @@ class Host:
         self.cancelled: str | None = None  # the running motion a transition into "on" dropped, and why (`resynced`); cleared by the next motion
         self._cut: tuple[str, str] | None = None  # (the mode's name, the status's fault or state) when the machine last stopped being driven under a motion
         self._near: tuple[bytes, np.ndarray | None] | None = None  # nearest_pose's last answer
-        self.unsolved = 0  # solves in a row that found no pose
+        self.unsolved, self.far_t = 0, -math.inf  # solves in a row that found no pose; the host time of the last far seeding
         self.clocks = Clocks(const("RISE"), const("PLAY_REBASE"))  # the devices' clocks → the host's; "g474": its reads' stamps
         self.sync = self.clocks["g474"]
         self.latency = LatencyMeter(self.clocks)  # each stream's arrival − its stamp mapped (the G474's STATUS here; the ESP's lines: realesp.Heard)
@@ -365,9 +365,9 @@ class Host:
             )
         if self.folded is not None and (got := self.ik.folded(q, (self._fk,))) is not None:  # most likely still
             return self._fold(*got)
-        far = (
-            FAR_SEEDS if self.unsolved % FAR_EVERY == 0 else ()
-        )  # (a machine found far from pose 0, e.g. the cranks up at z 138: Newton from pose 0 does not reach it)
+        far = ()  # (a machine found far from pose 0, e.g. the cranks up at z 138: Newton from pose 0 does not reach it)
+        if self.unsolved == 0 or self.t - self.far_t >= FAR_S:
+            far, self.far_t = FAR_SEEDS, self.t
         if (seen := self.camera.fresh(self.t)) is not None:  # the camera's pose first: the solution nearest it wins (assembly modes)
             return self._solve_seen(q, seen, far)
         why = None

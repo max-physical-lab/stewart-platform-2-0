@@ -24,6 +24,8 @@ RESIDUAL = np.radians(0.0625)  # the drives read this far under the command on l
 class Machine:
     """The status the runner reads: the reads (frozen while not on, else the last command's, minus the residual), the drives' state."""
 
+    link = None  # no device (ServedMachine.link)
+
     def __init__(self) -> None:
         self.sent: list[np.ndarray] = []
         self.reads: list[np.ndarray] = []  # the reads each send was made against

@@ -368,7 +368,7 @@ class RealMachine:
         seq = link._next()
         link._mark_waiting(seq)
         if action == "enable":
-            link._set_enable_pending(seq)  # (until a STATUS acknowledges it: a loss before that stops, whatever the state last said)
+            link.set_enable_pending(seq)  # (until a STATUS acknowledges it: a loss before that stops, whatever the state last said)
         try:
             link.write(wire.PowerCmd(seq, action, leg), resync=action == "stop")
         except LinkBusy as e:  # not sent, and the pipe is not known to have failed

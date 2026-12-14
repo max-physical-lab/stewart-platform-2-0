@@ -30,6 +30,7 @@ class Machine:
     """Its STATUS read is stamped with the clock: when the tick read it."""
 
     reader_failed = None
+    link = None  # no device (ServedMachine.link)
 
     def __init__(self, clock: WallClock):
         self.clock, self.read_at = clock, []
@@ -48,6 +49,7 @@ class Machine:
 
 class Host:
     rebased = 0
+    mode = None  # no pose mode (the runner's host protocol)
 
     def __init__(self):
         self.ticks = []

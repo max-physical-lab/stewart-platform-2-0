@@ -37,6 +37,7 @@ CONFIG_RESEND = 0.2  # s between CONFIGs to a G474 that reset (reports another C
 NO_CONFIG = 0  # the CRC a G474 reports until it is given a config (a dark start, #512)
 CONFIG_STATES = ("off", "booting")  # the G474 takes a CONFIG only here (host/link/wire.py: the CONFIG rule)
 DRAIN = 64  # reads one `pump` takes at most while the pipe still has bytes (a backlog of a stalled host)
+IDLE_GATHER = 0.004  # link s the reader lets STATUS frames pile up while the tick rests (about 3 frames, 280 B; the emulator's pty holds 512)
 DEAF_STALL = 0.04  # link s the G474's applied-TARGET count may stand still while we send before it is deaf
 DEAF_WINDOW = 0.01  # s a TARGET is given to be applied before it counts as sent-and-ignored
 DEAF_FRAMES = 16  # TARGETs written (and old enough) during a stall that make it deaf
@@ -51,6 +52,8 @@ SLOW_WRITE_LINE = 0.02  # s: a slow write over this is also its own `slow_write`
 
 class LinkCore:
     lock_wait = REAL_LOCK_WAIT  # s a write waits for another thread's: the real port's write budget; machsel gives the emulator EMU_LOCK_WAIT
+    idle = False  # the tick rests (host/served/realrun.py): the reader batches
+    wake_tick: Callable[[], None] = staticmethod(lambda: None)  # the runner's, set as it starts: an Enable wakes the resting tick
 
     def __init__(self, connect: Callable[[], Transport], calib: Calib, clock: Clock | None, log: EventLog | None, link_timeout: float):
         self.connect, self.calib = connect, calib
@@ -196,9 +199,10 @@ class LinkCore:
     def _unmark_waiting(self, seq: int) -> None:
         self.waiting.discard(seq)
 
-    def _set_enable_pending(self, seq: int) -> None:
+    def set_enable_pending(self, seq: int) -> None:
         """An `enable` went out: until a STATUS acknowledges it, the state it left is unknown (a loss before that stops)."""
-        self.enable_seq = seq
+        self.enable_seq, self.idle = seq, False  # (first: the woken tick must see it pending)
+        self.wake_tick()
 
     def _target_sent(self, now: float) -> None:
         """A TARGET was written at link time `now`."""
@@ -351,6 +355,8 @@ class LinkCore:
         if tp is None:
             return False
         got = False
+        if self.idle:
+            self.clock.sleep(IDLE_GATHER)
         data = tp.read(timeout)
         for _ in range(DRAIN):
             if not data:

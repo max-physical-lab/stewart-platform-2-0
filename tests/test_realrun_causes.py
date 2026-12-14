@@ -33,7 +33,7 @@ def test_the_loop_counts_an_overrun_under_the_cause_the_tick_before_it_gave(monk
     # (the constructor reads the clock once) tick 1 at t=0: `waited` for the lock, then `worked`; tick 2 starts a whole period + 0.05 after tick 1's slot (an overrun)
     t2 = PERIOD + PERIOD + 0.05
     clock = Scripted([0.0, 0.0, waited, waited + worked, t2, t2, t2])
-    machine: Any = SimpleNamespace(reader_failed=None)
+    machine: Any = SimpleNamespace(reader_failed=None, link=None)  # (link None: no device, ServedMachine.link)
     r = RealRunner(SimpleNamespace(), machine, clock, rate=1 / PERIOD)  # pyright: ignore[reportArgumentType]  # a stub host: the loop only ticks it
     r.next = 0.0
     ticks = []
