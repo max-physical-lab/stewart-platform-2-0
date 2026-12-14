@@ -9,6 +9,8 @@ import pytest
 from host.base.stallwatch import StallWatch
 from host.cal import zerogate
 from host.calrun import consistency, tiltwatch
+from host.link.reads import READ_FRESH
+from host.served import reallive
 from host.session.host import Hold
 from tests.livestub import live_stub, session_stub
 
@@ -135,3 +137,27 @@ def test_the_stall_window_is_served_as_how_long_it_still_runs_and_why():
     assert zerogate.hold_off(_live("real", (61.0, 8850.0, "process"))) is None  # (the window is over)
     assert zerogate.hold_off(_live("real", (5.0, 240.0, "real-link"))) is None  # (under the board's silence limit)
     assert zerogate.hold_off(_live("emu", (1.0, 900.0, "process"))) is None
+
+
+def _read(kind: str, lag: float, quiet: float):
+    """A served machine whose newest STATUS was read `lag` s late and heard `quiet` s ago."""
+    live = _live(kind)
+    live.session.machine.link = SimpleNamespace(lag=lag, rx=100.0, clock=SimpleNamespace(now=lambda: 100.0 + quiet))
+    return live
+
+
+@pytest.mark.parametrize(("lag", "quiet"), [(0.2, 0.0), (0.0, 0.2), (0.1, 0.06)], ids=["read late", "heard long ago", "both"])
+def test_an_old_read_refuses_a_driving_verb_and_its_install(lag, quiet):
+    live = _read("real", lag, quiet)
+    for installing in (False, True):
+        why = zerogate.drive_gate(live, installing=installing)
+        assert why is not None and "newest read of the G474" in why and "send it again" in why, why
+
+
+@pytest.mark.parametrize(("kind", "lag", "quiet"), [("real", 0.13, 0.002), ("emu", 5.0, 5.0)], ids=["within the limit", "emulated"])
+def test_a_read_within_the_limit_or_an_emulated_one_is_not_stale(kind, lag, quiet):
+    assert zerogate.stale(_read(kind, lag, quiet)) is None
+
+
+def test_the_limit_sits_between_the_firmwares_own_two_with_a_watchdog_pass_to_spare():
+    assert READ_FRESH <= zerogate.READ_STALE_S and zerogate.READ_STALE_S + 1 / reallive.WATCH_HZ < zerogate.HOST_QUIET_S

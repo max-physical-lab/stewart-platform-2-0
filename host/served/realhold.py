@@ -5,6 +5,7 @@ over the served machine (`live`), so RealLive stays under the 500-line rule."""
 
 from __future__ import annotations
 
+from host.cal import zerogate
 from host.calrun import calcurrent
 from host.session.brake import stop_mode
 from host.session.host import Hold
@@ -116,15 +117,21 @@ def _new_trip(run) -> str | None:
     return run.tripped or "a runtime guard stopped the drives"
 
 
-def broken(s, trip: str | None, cut: bool) -> str | None:
-    """Why a motion is over before its end: a guard trip (host/served/realrun.py _trip: drives stopped, the host in Hold, #417 review r1), or
-    the machine no longer `on` (a fault, the supply, a reboot: #870). None: neither."""
+def broken(s, trip: str | None, cut: bool, late: str | None) -> str | None:
+    """Why a motion is over before its end: a guard trip (host/served/realrun.py _trip: drives stopped, the host in Hold, #417 review r1),
+    the machine no longer `on` (a fault, the supply, a reboot: #870), or a motion under way on reads too old (`late`: host/cal/zerogate.py stale,
+    SC5, #1119). None: none."""
     if trip is not None:
         return f"guard trip: {trip}"
     if not cut:
-        return None
+        return late
     st = s.machine.status()
     return f"because the machine left `on`: {st.fault or st.state}"
+
+
+def _late(live, m, over: bool) -> str | None:
+    """Why the motion under way (`m`; a hold or an ended run is none) is on reads too old (host/cal/zerogate.py stale, SC5, #1119)."""
+    return None if m is None or isinstance(m, Hold) or over else zerogate.stale(live)
 
 
 def watch(live) -> None:
@@ -136,7 +143,9 @@ def watch(live) -> None:
             by, lost, m, running, over, trial_over, cut = mode_state(live, s.host)
             trip = _new_trip(s.runner)
             lost, trial_over = _level_first(s.host, lost, running, trial_over)
-        if (why := broken(s, trip, cut)) is not None:  # the run, trial and lease end here as any hold ends them, the recording saved and told why
+        if (
+            why := broken(s, trip, cut, _late(live, m, over))
+        ) is not None:  # the run, trial and lease end here as any hold ends them, the recording saved and told why
             live._finishing = None
             live.hold(why)
         elif lost and running and not over:  # a certified move or script ends at rest; held mid-way, its speed drops to 0 in one tick
