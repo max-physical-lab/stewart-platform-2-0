@@ -35,7 +35,8 @@ from .audit import NoHistory, make_audit_real, setup_audit_real
 from .hub import ROOT, Hub
 from .probe import play
 from .score import Score
-from .tasks import HOLD_SECS, Case, Task, make_hold, make_recover, ran, recorded, setup_hold
+from .recover import make_recover
+from .tasks import HOLD_SECS, Case, Task, make_hold, ran, recorded, setup_hold
 from . import tour as tour_mod
 from .tour import SMOOTHSTEP_PEAK, TOUR_K, make_tour, setup_tour
 from .locate import make_locate

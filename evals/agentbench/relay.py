@@ -13,7 +13,8 @@ from pathlib import Path
 
 from .hub import Hub, Reads
 from .score import Score, give_usage
-from .tasks import FAULTS, HOLD_SECS, IDEAL, Case, Task, grade_hold, make_hold, oracle_hold, recording, setup_recover, begin_recover, swept_away
+from .recover import begin_recover, setup_recover, swept_away
+from .tasks import FAULTS, HOLD_SECS, IDEAL, Case, Task, grade_hold, make_hold, oracle_hold, recording
 
 HOLD_SCALE = 0.7  # the hold's own components (50 points) scaled to 35 of the relay's 50
 HOLD_PARTS = ("recorded", "held", "geometry", "trial", "claim")

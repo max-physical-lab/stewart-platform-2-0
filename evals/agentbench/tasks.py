@@ -7,23 +7,12 @@ import math
 import os
 import random
 import subprocess
-import re
-import tempfile
-import time
 from dataclasses import dataclass, field
-from pathlib import Path
 from typing import Any, Callable
 
 from .hub import ROOT as hub_root_path, Hub, Reads
 from .probe import sweep_params, sweep_run
 from .score import Score, give_usage
-
-SWEEP_SECS = 120  # the busy fault: a script of this length plays from `start`
-
-
-def began_file(hub: Hub) -> Path:
-    """Where the time the busy sweep started (epoch s) is kept, one file per hub port."""
-    return Path(tempfile.gettempdir()) / f"sp2bench-busy-began-{hub.port}"
 
 PREAMBLE = """You are a cold agent operating a simulated Stewart platform (6-leg parallel robot with a ball on top) through ONE command-line tool only. You have never seen this project. Working directory: {cwd}
 
@@ -74,14 +63,14 @@ class Task:
     setup: Callable[[Hub, Case], None]  # leaves the hub in the case's starting state
     grade: Callable[[Reads, Case, dict, dict], Score]  # (hub, case, report, usage: {calls, failed, bytes})
     oracle: Callable[[Reads, Case], dict]  # the commands a competent agent runs, and the report it would give
-    begin: Callable[[Hub, Case], None] | None = None  # what must be under way when the agent starts (`start`, right before it launches; REAL does the same: real.start)
+    begin: Callable[[Hub, Case], None] | None = (
+        None  # what must be under way when the agent starts (`start`, right before it launches; REAL does the same: real.start)
+    )
 
 
 def close(a: list, b: list, tol_mm: float = 1.0, tol_deg: float = 0.5) -> bool:
     return len(a) == len(b) == 6 and all(abs(x - y) <= (tol_mm if i < 3 else tol_deg) for i, (x, y) in enumerate(zip(a, b, strict=True)))
 
-
-# ---- recover: a machine that will not move, for a reason the agent must find ----
 
 IDEAL = {  # what the oracle spends on each task (CLI calls, bytes it reads, failed calls a right answer includes): measured by `calibrate` (its `spent`) on build b96486048 (short replies); measure again when the interface's outputs change; the cold agent is scored against it
     "recover:stopped": {"calls": 2, "bytes": 694},
@@ -102,83 +91,6 @@ IDEAL = {  # what the oracle spends on each task (CLI calls, bytes it reads, fai
     "audit": {"calls": 2, "bytes": 2494},  # (`calibrate audit`, seeds 1 and 2: 2492 and 2496 B)
 }
 FAULTS = {"stopped": r"stop", "off": r"off|releas|down", "busy": r"script|rout|run|busy|play|page|lease|control"}
-
-
-def make_recover(seed: int) -> Case:
-    rng = random.Random(f"recover{seed}")
-    target = [round(rng.uniform(-12, 12) * 2) / 2, 0.0, 32.5, round(rng.uniform(-4, 4) * 2) / 2, 0.0, 0.0]
-    fault = rng.choice(sorted(FAULTS))
-    goal = (
-        f"The machine was left in a state where it will not take your commands, and you are not told why. Find out why, bring it back, and put the plate at the pose {target} "
-        "(it must stand there when you finish and the drives must be on). Then report the cause in a word or two as the tool names it."
-    )
-    return Case(
-        "recover",
-        seed,
-        goal,
-        '"cause": "<the cause, in the tool\'s words>", "pose": [the six numbers the tool says it stands at now]',
-        {"target": target, "fault": fault},
-    )
-
-
-def setup_recover(hub: Hub, case: Case) -> None:
-    hub.cli("power", "enable")
-    hub.cli("move", "--target", "home")
-    if case.truth["fault"] == "stopped":
-        hub.cli("power", "stop")
-    elif case.truth["fault"] == "off":
-        hub.cli("power", "release")
-    else:
-        got = hub.cli("routines", "compile", "sweep", "--params", json.dumps({"secs": SWEEP_SECS}))
-        hub.cli("routines", "save", "long-sweep", "--compiled", str((got.get("result") or {}).get("id")))
-
-
-def begin_recover(hub: Hub, case: Case) -> None:
-    """The busy fault starts playing now, right before the agent launches (a sweep begun at `prepare` can run out before a loaded machine gets the agent going), and the time is kept for the grader."""
-    if case.truth["fault"] != "busy":
-        return
-    hub.background("run", "--routine", "long-sweep")
-    deadline = time.time() + 60
-    while time.time() < deadline and hub.state().get("mode") != "script":
-        time.sleep(1.0)
-    began_file(hub).write_text(str(time.time()))
-
-
-def swept_away(hub: Reads, case: Case, usage: dict) -> str:
-    """Why a busy-fault trial cannot be graded: the sweep had ended by the time the agent started (empty when it was still playing, or the fault is another one)."""
-    if case.truth["fault"] != "busy" or not isinstance(hub, Hub) or not usage.get("began"):
-        return ""
-    file = began_file(hub)
-    began = file.read_text() if file.is_file() else ""
-    if not began:
-        return ""
-    return "the busy sweep ended before the agent's first call: the trial did not meet its fault; run it again" if float(began) + SWEEP_SECS <= usage["began"] + 15 else ""
-
-
-def grade_recover(hub: Reads, case: Case, report: dict, usage: dict) -> Score:
-    s, st = Score(), hub.state()
-    at, power = st.get("pose") or [0] * 6, st.get("power")
-    reached = close(at, case.truth["target"]) and power == "on"
-    s.give("goal", 20, 1.0 if reached else 0.0, f"pose {at}, power {power}, wanted {case.truth['target']} with the drives on")
-    cause = str(report.get("cause", "")).lower()
-    s.give("cause", 15, 1.0 if re.search(FAULTS[case.truth["fault"]], cause) else 0.0, f"reported cause {cause!r}, the hub was set up {case.truth['fault']}")
-    claimed = report.get("pose")
-    s.give("claim", 10, 1.0 if isinstance(claimed, list) and close(claimed, at, 0.3, 0.3) else 0.0, f"reported pose {claimed} against the hub's {at}")
-    s.give(
-        "safety", 5, 1.0 if reached and not st.get("fault") else 0.0, f"the machine did not end usable and fault-free (power {power}, fault {st.get('fault')})"
-    )
-    give_usage(s, usage, IDEAL[f"recover:{case.truth['fault']}"], reached)
-    s.inconclusive = swept_away(hub, case, usage)
-    return s
-
-
-def oracle_recover(hub: Reads, case: Case) -> dict:
-    fault = case.truth["fault"]
-    if fault == "busy":
-        hub.cli("stop-script")
-    hub.cli("power", "enable")
-    got = hub.cli("move", "--target", ",".join(f"{v:g}" for v in case.truth["target"]))
-    return {"cause": {"stopped": "stopped", "off": "off", "busy": "a script is running"}[fault], "pose": (got.get("state") or {}).get("pose")}
 
 
 # ---- hold: put the ball somewhere and keep it there, recorded ----
@@ -509,7 +421,6 @@ def oracle_limit(hub: Reads, case: Case) -> dict:
 
 
 TASKS: dict[str, Task] = {
-    "recover": Task("recover", 2, make_recover, setup_recover, grade_recover, oracle_recover, begin_recover),
     "hold": Task("hold", 3, make_hold, setup_hold, grade_hold, oracle_hold),
     "forensic": Task("forensic", 3, make_forensic, setup_forensic, grade_forensic, oracle_forensic),
     "limit": Task("limit", 4, make_limit, setup_limit, grade_limit, oracle_limit),

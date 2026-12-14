@@ -1,12 +1,13 @@
-"""Every task by name: the first four live in tasks.py; later ones in a module of their own (tasks.py is near its line cap)."""
+"""Every task by name: the first three live in tasks.py; later ones in a module of their own (tasks.py is near its line cap)."""
 
 from __future__ import annotations
 
-from . import audit, doubted, locate, relay, tour, unknown
+from . import audit, doubted, locate, recover, relay, tour, unknown
 from .tasks import TASKS as _BASE, Task
 
 TASKS: dict[str, Task] = {
     **_BASE,
+    "recover": recover.TASK,
     "tour": tour.TASK,
     "unknown": unknown.TASK,
     "doubted": doubted.TASK,

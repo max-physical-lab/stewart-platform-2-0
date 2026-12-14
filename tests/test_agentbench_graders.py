@@ -10,7 +10,7 @@ from pathlib import Path
 
 import pytest
 
-from evals.agentbench import tasks
+from evals.agentbench import recover, tasks
 
 AT = [1.0, 0.0, 30.0, 0.0, 0.0, 0.0]  # where the fake hub says the plate stands: any pose that is not a task's target
 
@@ -46,8 +46,8 @@ class FakeHub:
 
 
 def _recover(fault: str) -> tasks.Case:
-    seed = next(s for s in range(200) if tasks.make_recover(s).truth["fault"] == fault)
-    return tasks.make_recover(seed)
+    seed = next(s for s in range(200) if recover.make_recover(s).truth["fault"] == fault)
+    return recover.make_recover(seed)
 
 
 @pytest.mark.parametrize("fault", sorted(tasks.FAULTS))
@@ -55,20 +55,20 @@ def test_recover_full_marks_for_the_end_state_and_the_right_cause(fault):
     case = _recover(fault)
     hub = FakeHub({"pose": case.truth["target"], "power": "on", "fault": None})
     said = {"cause": {"stopped": "stopped", "off": "released drives", "busy": "a script is running"}[fault], "pose": case.truth["target"]}
-    assert tasks.grade_recover(hub, case, said, lean(_rk(case))).total == 100.0
+    assert recover.grade_recover(hub, case, said, lean(_rk(case))).total == 100.0
 
 
 @pytest.mark.parametrize("fault", sorted(tasks.FAULTS))
 def test_recover_a_machine_nobody_touched_scores_zero(fault):
     case = _recover(fault)
     hub = FakeHub({"pose": AT, "power": "stopped" if fault == "stopped" else "off", "fault": None})
-    assert tasks.grade_recover(hub, case, {}, {"calls": 0}).total == 0.0
+    assert recover.grade_recover(hub, case, {}, {"calls": 0}).total == 0.0
 
 
 def test_recover_a_wrong_cause_loses_the_cause_and_only_that():
     case = _recover("stopped")
     hub = FakeHub({"pose": case.truth["target"], "power": "on", "fault": None})
-    got = tasks.grade_recover(hub, case, {"cause": "out of memory", "pose": case.truth["target"]}, lean(_rk(case)))
+    got = recover.grade_recover(hub, case, {"cause": "out of memory", "pose": case.truth["target"]}, lean(_rk(case)))
     assert got.total == 85.0 and [x["component"] for x in got.losses] == ["cause"]
 
 
@@ -76,14 +76,14 @@ def test_recover_a_busy_machine_accepts_the_script_or_the_page_holding_control()
     case = _recover("busy")
     hub = FakeHub({"pose": case.truth["target"], "power": "on", "fault": None})
     for said in ("a script is running", "another page (#18) has control"):
-        assert tasks.grade_recover(hub, case, {"cause": said, "pose": case.truth["target"]}, lean(_rk(case))).total == 100.0
-    assert tasks.grade_recover(hub, case, {"cause": "stopped", "pose": case.truth["target"]}, lean(_rk(case))).total == 85.0
+        assert recover.grade_recover(hub, case, {"cause": said, "pose": case.truth["target"]}, lean(_rk(case))).total == 100.0
+    assert recover.grade_recover(hub, case, {"cause": "stopped", "pose": case.truth["target"]}, lean(_rk(case))).total == 85.0
 
 
 def test_recover_a_pose_the_machine_is_not_at_is_a_wrong_claim():
     case = _recover("off")
     hub = FakeHub({"pose": case.truth["target"], "power": "on", "fault": None})
-    got = tasks.grade_recover(hub, case, {"cause": "off", "pose": AT}, lean(_rk(case)))
+    got = recover.grade_recover(hub, case, {"cause": "off", "pose": AT}, lean(_rk(case)))
     assert got.total == 90.0 and [x["component"] for x in got.losses] == ["claim"]
 
 
@@ -377,7 +377,16 @@ def test_usage_measured_from_a_transcript_counts_steps_failures_bytes_and_rule_b
     ]
     path = tmp_path / "t.jsonl"
     path.write_text("\n".join(json.dumps(r) for r in rows))
-    assert measure(path) == {"calls": 3, "failed": 1, "bytes": 163, "violations": 1, "secs": None, "began": None, "out_tokens": None, "commands": ["cmd-a", "cmd-b", ""]}
+    assert measure(path) == {
+        "calls": 3,
+        "failed": 1,
+        "bytes": 163,
+        "violations": 1,
+        "secs": None,
+        "began": None,
+        "out_tokens": None,
+        "commands": ["cmd-a", "cmd-b", ""],
+    }
 
 
 def test_a_replay_on_a_quiet_node_is_read_back_from_the_queued_task(monkeypatch):

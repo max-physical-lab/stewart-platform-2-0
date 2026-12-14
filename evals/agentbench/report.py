@@ -100,7 +100,13 @@ def summary(rows: list[dict], task: str | None = None, machine: str | None = Non
     inconclusive = inconclusive_counts(rows, task, machine)
     for key, g in sorted(groups.items(), key=str):
         cells = {c: [x[c] for x in g["ok"] if x[c] is not None] for c in COSTS}
-        out[key] = {"n": g["n"], "k": g["k"], "late": g["late"], "inconclusive": inconclusive.get(key, 0), "rate": round(g["k"] / g["n"], 2) if g["n"] else None}
+        out[key] = {
+            "n": g["n"],
+            "k": g["k"],
+            "late": g["late"],
+            "inconclusive": inconclusive.get(key, 0),
+            "rate": round(g["k"] / g["n"], 2) if g["n"] else None,
+        }
         out[key] |= {c: _med(v) for c, v in cells.items()} | {f"{c}_sd": _sd(v) for c, v in cells.items()}
     return out
 
@@ -145,7 +151,9 @@ def main() -> None:
         mdd = f"  detects: success ±{SPREAD_K * rate_sd(g['k'], g['n']):.2f}" + "".join(
             f", {c} ±{SPREAD_K * g[c + '_sd']:.2f}" for c in COSTS if g[f"{c}_sd"] is not None
         )
-        print(f"{task}/{machine}/{commit} success {g['k']}/{g['n']}{f' (+{g["late"]} late, left out)' if g['late'] else ''}{f' ({g["inconclusive"]} inconclusive, rerun)' if g['inconclusive'] else ''}  {cost}{mdd}")
+        print(
+            f"{task}/{machine}/{commit} success {g['k']}/{g['n']}{f' (+{g["late"]} late, left out)' if g['late'] else ''}{f' ({g["inconclusive"]} inconclusive, rerun)' if g['inconclusive'] else ''}  {cost}{mdd}"
+        )
     print(f"(trials per version for a ±0.2 success-rate difference to exceed {SPREAD_K:g} spreads: {n_for(0.2)}; for ±0.3: {n_for(0.3)})")
 
 
