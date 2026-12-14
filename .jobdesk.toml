@@ -151,5 +151,7 @@ from = "~/project/max-physical-lab/hw-console"
 [land]
 setup = "npm ci --no-audit --no-fund"   # prepare 順帶設 core.hooksPath 與 merge.regen.driver
 inputs = ["package.json", "package-lock.json"]
-regen = "sh tools/regen.sh"
+# rebase 後重寫生成檔，並把 Python 排版好：排版是機械性的，像生成檔一樣由佇列寫，不退件
+# （12-14 的 6 小時內 41 次退件中 10 次含 ruff-format（7 次只有它），每次都讓整疊進二分）
+regen = "sh tools/regen.sh && uv run ruff format -q ."
 gate = ["lint"]
