@@ -36,7 +36,7 @@ def test_a_run_is_f_of_the_saved_routine_alone_and_its_params_carry_no_table():
     assert np.array_equal(got.routine.samples, r.samples)  # (the table as it was saved: nothing scales it)
     assert got.params == {"routine": "wobble", "id": rid, "n": 101, "dt_us": 10_000}
     assert "name" not in got.params  # (s.log.add("script", name=name, **params): a `name` key is a TypeError after the drive)
-    assert got.meta == {"routine": {"name": "wobble", "id": rid}}
+    assert got.meta == {"routine": {"name": "wobble", "id": rid}, "recipe": {"gen": "sweep"}}  # (the recipe labels the score only: not in params, not run)
 
 
 def test_a_routine_saved_before_routines_carried_their_conditions_loads_without_a_stamp_and_is_never_run():

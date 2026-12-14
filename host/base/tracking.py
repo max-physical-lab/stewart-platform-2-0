@@ -182,7 +182,8 @@ def score(
 
 HELP = (
     "result.score (host/base/tracking.py): secs = the window from the command to the last sample; track_mm/track_deg = {max, rms} distance of the plate "
-    "from the setpoint it was told each tick (track_mm.at_s = when the worst was, s from the start); final_mm/final_deg = from the target at the end; reach_s = s until first within tol; settle_s = s until within "
+    "from the setpoint it was told each tick (track_mm.at_s = when the worst was, s from the start); "
+    "track_mm_by_segment = the worst in each waypoint's move and dwell, as compile's predicted.segments (a waypoints routine); final_mm/final_deg = from the target at the end; reach_s = s until first within tol; settle_s = s until within "
     "tol for good; planned_s = a move's planned T; late_s = settle_s - planned_s (null: never settled or no plan); read = how old the encoders' reads were (the measured pose is their FK): limit_ms = the firmware's own age past which a read is not where the leg is, "
     "age_ms = {max, p95, at_s} of the oldest leg's read (at_s: when the oldest was, s from the window's start), stale_share = share of samples past the limit; lag_deg = {max, p95} how far the command moved while "
     "that read aged, follow_deg = {max, rms} how far the legs' reads stood from the command at the time they were taken (the age taken out; crank deg): "

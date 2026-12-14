@@ -13,6 +13,7 @@ SCORE_KEEPS = (  # of a tracking score (host/base/tracking.py): the plate's, or 
     "secs",
     "planned_s",
     "track_mm",
+    "track_mm_by_segment",
     "track_deg",
     "final_mm",
     "final_deg",

@@ -81,7 +81,11 @@ def test_a_routine_is_compiled_saved_run_recorded_and_filed_under_one_id(tmp_pat
                 )
                 seen["run_s"] = time.monotonic() - began
                 first = await off_loop(cl.wait_recorded, "lift-a", 180.0)
-                assert first["ended"] == "done"
+                assert (
+                    first["ended"] == "done"
+                    and len(parts := first["tracking"]["track_mm_by_segment"]) == 2
+                    and max(parts) == first["tracking"]["track_mm"]["max"]
+                ), first
                 await off_loop(lambda: cl.command({"type": "script", "name": "routine", "routine": "lift"}))
                 await until(lambda: len(cl.recorded) == 2, 180)  # (the second one, unnamed: filed under <routine>-<stamp>)
             finally:

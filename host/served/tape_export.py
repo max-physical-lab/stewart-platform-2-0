@@ -233,9 +233,29 @@ def _tracking(doc: dict, run, idx: np.ndarray, pose: list, sp: np.ndarray, start
     age = run.read_ages(idx)
     doc["extra"]["read_age"] = [[None if not np.isfinite(a) else round(float(a) * 1000, 1) for a in row] for row in age]
     lag, follow = run.read_cranks(idx)
-    return tracking.score(
+    got = tracking.score(
         doc["t"], pose, sp, start=start, end=end, age=_worst(age), fresh_s=rd.READ_FRESH, lag_deg=_worst(lag), follow_deg=_worst(follow), age_legs=age
     )
+    if start is not None and (spans := _segments(doc["meta"])):
+        parts = (tracking.score(doc["t"], pose, sp, start=start + a, end=start + b, age=_worst(age), fresh_s=rd.READ_FRESH) for a, b in spans)
+        got["track_mm_by_segment"] = [p["track_mm"]["max"] if "track_mm" in p else None for p in parts]
+    return got
+
+
+def _segments(meta: dict) -> list[tuple[float, float]]:
+    """(start, end) s in the script of the generator's segments (a waypoint's move and dwell, `compile`'s predicted.segments); [] when it has none,
+    or they no longer add up to the script's length (the recipe only labels a score: the samples are the routine, host/routines/model.py)."""
+    from host.routines.generators import GENERATORS  # lazy: scipy
+
+    recipe = meta.get("recipe") or {}
+    own = GENERATORS.get(recipe.get("gen", ""))
+    if own is None or not hasattr(own, "segments"):
+        return []
+    try:
+        spans = own.segments(recipe["params"])
+    except (KeyError, TypeError):
+        return []
+    return spans if spans and abs(spans[-1][1] - meta["script_T"]) < 0.05 else []
 
 
 def read_age_s(doc: dict) -> np.ndarray | None:

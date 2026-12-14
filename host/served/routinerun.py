@@ -37,6 +37,7 @@ class Loaded:
     id: str
     routine: Routine
     stamp: dict | None  # its conditions and verdict (host/routines/compiled.py); None: saved before routines carried them
+    recipe: dict | None = None  # the generator and parameters that made it: never read to run it, only to label the score's segments
 
     @property
     def params(self) -> dict:
@@ -45,7 +46,7 @@ class Loaded:
     @property
     def meta(self) -> dict:
         """What the recording's meta adds (the manifest and the tape header read this key)."""
-        return {"routine": {"name": self.name, "id": self.id}}
+        return {"routine": {"name": self.name, "id": self.id}, **({"recipe": self.recipe} if self.recipe else {})}
 
     def script(self) -> Script:
         return self.routine.script(f"Routine {self.name}")
@@ -58,7 +59,7 @@ def resolve(msg: dict) -> Loaded:
         doc, r = store.load(paths.routines_dir(), name)
     except FileNotFoundError as e:
         raise ValueError(str(e)) from e
-    return Loaded(name, doc["id"], r, doc["compiled"])
+    return Loaded(name, doc["id"], r, doc["compiled"], doc.get("recipe"))
 
 
 def refuse(loaded: Loaded) -> None:
