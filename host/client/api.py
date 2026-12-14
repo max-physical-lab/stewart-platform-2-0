@@ -33,7 +33,7 @@ from host.link import reads  # the firmware's age past which a read is not where
 from host.base.refused import Refused  # the one refusal (host/base/refused.py)
 from .powerwait import answered, left_of
 from .digest import RestHold, busy
-from .reasons import saved_as, short_why, stale_reads, written
+from .reasons import outcome_of, saved_as, short_why, stale_reads, written
 
 RENEW = 1.0  # s between claims that keep the lease, when the hello does not say (hello.leaseRenewS)
 TRACE = 4000  # frames kept for scoring (~2 min at the hub's ~30 a second: a motion is certified to take less)
@@ -389,11 +389,11 @@ class Client:
         with self._cv:
             rows, ticks = list(self.trace), list(self.ticks)
         out: dict = {
-            "outcome": "done" if tracking.arrived(mm, deg) else "short",
+            "outcome": outcome_of(f["host"], t_cmd, mm, deg),
             "pose": [round(float(x), 3) for x in pose],
             "score": scored(rows, target, t_cmd, planned_s),
         }
-        if out["outcome"] == "short":
+        if out["outcome"] != "done":
             out["why"] = short_why(f["host"], out["score"], ticks, t_cmd, mm, deg)
         if mark := stale_reads(out["score"]):  # (the numbers rest on the encoders' word, which was late: said beside `done` and `short` alike)
             out["warning"] = mark

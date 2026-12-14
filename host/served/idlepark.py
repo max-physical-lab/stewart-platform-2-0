@@ -7,7 +7,7 @@ on, the host holds with nothing under way and nobody has the machine (no hold on
 starts it anew, and the idle park's own move stops where it is when someone takes the machine.
 
 The hold is pinned (not parked by itself; frame `park.why_not`) after a Stop that left the drives on, after a bench hold ran out with its holder gone (#953: a
-fault), and once a park was refused: until a motion, `power enable` or the drives off. The pin and the bench hold last seen are a file in the hub's state
+fault), once a park was refused, and after a move that did not end done (host/served/realmove.py ended): until a motion, `power enable` or the drives off. The pin and the bench hold last seen are a file in the hub's state
 directory, so a hub restart keeps them; `park --after` does not lift a pin. A simulated machine's hub has a file of
 its own (realsession.own_file), so on one state directory it neither reads nor lifts the real machine's pin. Nothing parks with the pose unknown or a guard tripped. A fault holds power: the
 machine is not `on` then, so nothing is counted."""
@@ -39,6 +39,7 @@ class IdlePark:
         self.since: float | None = None  # when the wait under way began (monotonic); None: in use, or off
         self.after: float | None = None  # `park --after`: this wait's length
         self.pinned: str | None = None  # why this hold is not to be parked by itself
+        self.moved: dict | None = None  # how the last certified move ended (host/served/realmove.py ended): the frames' `moved`
         self.hold_id: str | None = None  # the bench hold last seen live (leasing.watch_hold): one that ends unsaid is a fault, across a restart too
         self.waits_for: str | None = None  # who has the machine, as of the last pass
         self._stops = 0  # the Stop count already answered for: a later one pins the hold

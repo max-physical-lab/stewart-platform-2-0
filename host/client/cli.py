@@ -252,9 +252,10 @@ def _power(x: Ctx) -> object:
 
 
 def _arrived(out: dict, what: str) -> dict:
-    """A motion's end as the command's result: `short` is a failure that still shows what happened (where it stopped and why)."""
+    """A motion's end as the command's result: anything but `done` is a failure that still shows what happened (where it stopped and why)."""
     if out["outcome"] != "done":
-        raise Fail("failed", f"{what} stopped short of its target: {out.get('why') or 'no reason in the frames'}", result=out)
+        how = "stopped short of its target" if out["outcome"] == "short" else "ended on stale reads: where it stands is not known"
+        raise Fail("failed", f"{what} {how}: {out.get('why') or 'no reason in the frames'}", result=out)
     return out
 
 

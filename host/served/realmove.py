@@ -11,13 +11,17 @@ worker still building."""
 
 from __future__ import annotations
 
+import math
+
 import numpy as np
 
+from host.base import tracking
 from host.cal import zerogate
 from ..safety import certify
 from host.base.poseio import as_pose
 from host.base.rigdata import MOVE_SPEED, PLATFORM
 from .realscripts import ask
+from host.link.reads import READ_FRESH
 from host.session.scriptrun import ScriptRun
 
 
@@ -47,6 +51,18 @@ class Go:
         """The frame's `move` (progress 0..1, its length T s)."""
         done = 0.0 if self.t0 is None else (t - self.t0) / self.plan.T if self.plan.T > 0 else 1.0
         return {"progress": min(1.0, max(0.0, done)), "T": self.plan.T}
+
+
+def ended(s, go: Go) -> dict:
+    """How the move `go` ended, the frames' `moved` (#1117): `done` is the plate within the tolerance (host/base/tracking.py) on reads no older than the
+    firmware's own limit; else `short`, or `stale` (where the plate is is not known). `t`: the run clock's, as the frames'. Under the runner's lock."""
+    h = s.host
+    age = float(np.max(h.sync.local(h.t) - h.enc.t)) if h.enc is not None else math.inf
+    if not age <= READ_FRESH:  # (NaN: a leg never read)
+        outcome = "stale"
+    else:
+        outcome = "done" if tracking.arrived(*tracking.residual(h.measured(), go.plan(go.plan.T))) else "short"
+    return {"outcome": outcome, "t": round(s.runner.clock.now(), 6)}
 
 
 def start(live, page, msg: dict, park: bool = False) -> None:

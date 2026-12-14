@@ -2,6 +2,7 @@
 
 import re
 
+from host.base import tracking
 from host.base.refused import Refused
 
 
@@ -18,6 +19,15 @@ def behind(h: dict, since: list) -> str | None:
         f"no fault, loss, cancel or limit, but the host's tick ran late during it: {over} overruns and {skipped} skipped ticks, "
         f"worst {t.get('max_ms', 0.0):.0f} ms late over its last ticks (the host behind real time drops late targets: `fw log`)"
     )
+
+
+def outcome_of(h: dict, t_cmd: float, mm: float, deg: float) -> str:
+    """The hub's verdict on the move this command made (the host block's `moved`: host/served/realmove.py ended); a stream, or a motion the hub did
+    not judge, is judged here by the same rule."""
+    said = h.get("moved")
+    if said and said["t"] >= t_cmd:
+        return said["outcome"]
+    return "done" if tracking.arrived(mm, deg) else "short"
 
 
 def saved_as(refusal: str) -> str | None:

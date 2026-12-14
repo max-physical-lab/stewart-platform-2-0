@@ -31,6 +31,9 @@ def locked(live, why: str | None, stopped: bool, session=None, label: str | None
     if mt is not None:
         mt.close(s.host.t)
     trial_done = tr is not None and tr.over(s.host.t) and why is None
+    moved = realmove.ended(s, m) if isinstance(m, realmove.Go) and not m.park else None
+    if moved is not None:
+        live.idle.moved = moved  # (under the lock the mode changes in: no frame shows the Hold without its verdict)
     s.host.mode, live.started_by = (
         stop_mode(s.host, label),
         None,
@@ -38,13 +41,15 @@ def locked(live, why: str | None, stopped: bool, session=None, label: str | None
     rec, live.recs.recording = live.recs.recording, None
     if rec is not None:
         rec.detach()  # (under the tick's lock: no tick is half through the tap)
-    return done, tr, mt, mark, sig, kind, trial_done, rec, m if isinstance(m, Balance) else None
+    return done, tr, mt, mark, sig, kind, trial_done, rec, m if isinstance(m, Balance) else None, moved
 
 
 def after(live, end, why: str | None, session=None) -> None:
     """hold's part after the runner's lock: the trial's finish (its own thread), the recording's save, the watchdog's word."""
     s = live.snapshot()[0] if session is None else session
-    done, tr, mt, mark, sig, kind, trial_done, rec, bal = end
+    done, tr, mt, mark, sig, kind, trial_done, rec, bal, moved = end
+    if moved is not None and moved["outcome"] != "done":  # (a machine that did not do what it was told does not move by itself next, #1117)
+        live.idle.pin(f"the last move ended {moved['outcome']}: `park` parks it, `power enable` takes it again")
     done = trial_done if tr is not None else done  # a trial's verdict; a script's own end (hold's check) when no trial is under way
     if tr is not None:
         ended = "done" if trial_done else why or "stopped"
