@@ -17,6 +17,7 @@ from host.served.realrun import RealRunner
 from host.session.host import Host
 from host.session.switch import SWITCH_MAX, SourceSwitch
 from host.safety.accel import A_LIM
+from tests.manualclock import ManualClock
 from tests.machinestub import MachineStub
 
 RESIDUAL = np.radians(0.0625)  # the drives read this far under the command on leg 4 (#384's measured residual)
@@ -50,17 +51,12 @@ class Machine(MachineStub):
         pass
 
 
-class Clock:
-    def now(self) -> float:
-        return 0.0
-
-
 def _run(host: Host, script, n: int, moved: dict[int, np.ndarray] | None = None):
     """Ticks n times; script(k) -> (drive state, pose lost). `moved[k]`: the drives' reads are moved by that much at tick k (the plate
     moved, not driven). Returns the machine (its sent angles and states); a runner death propagates."""
     m = Machine()
     m.read = host.ik.solve(np.zeros(6), np.zeros(6))  # the drives read pose 0 before the first tick
-    r = RealRunner(cast(Any, host), cast(Any, m), cast(Any, Clock()))
+    r = RealRunner(cast(Any, host), cast(Any, m), cast(Any, ManualClock()))
     orig = host.solve_fk
     pose = np.zeros(6)  # the last pose FK found (Host starts from pose 0): what a lost pose reports
 

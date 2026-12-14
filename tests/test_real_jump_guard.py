@@ -8,12 +8,8 @@ import numpy as np
 
 from host.link.wiremsg import Status
 from host.served.realrun import RealRunner
+from tests.manualclock import ManualClock
 from tests.machinestub import MachineStub
-
-
-class Clock:
-    def now(self):
-        return 0.0
 
 
 class Machine(MachineStub):
@@ -46,7 +42,7 @@ class Host:
 
 
 def runner(machine, *outs):
-    return RealRunner(cast(Any, Host(*outs)), machine, cast(Any, Clock()))
+    return RealRunner(cast(Any, Host(*outs)), machine, cast(Any, ManualClock()))
 
 
 def test_a_first_tick_with_the_drives_on_that_jumps_from_what_they_read_is_told_to_nothing():

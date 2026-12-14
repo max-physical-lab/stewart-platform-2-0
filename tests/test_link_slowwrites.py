@@ -15,15 +15,8 @@ from host.link.calmodel import IDENTITY
 from host.link.linkcore import SLOW_WRITE, SLOW_WRITE_LINE, LinkCore
 from host.link.linkio import Clock, EventLog
 from host.link.slowwrite import SlowWrites
+from tests.manualclock import ManualClock
 from tests.linkkit import StubPipe
-
-
-class FakeClock:
-    def __init__(self):
-        self.t = 0.0
-
-    def now(self) -> float:
-        return self.t
 
 
 class ListLog:
@@ -53,7 +46,7 @@ def test_the_windows_hold_what_the_per_write_lines_held():
     """Random writes over 40 link seconds (the reader's pump emulated at each window's end): the count, the longest, the sum in exact
     hundredths and the count by message equal the per-write reference; the own lines are exactly the writes over SLOW_WRITE_LINE."""
     rng = random.Random(495)
-    clock = FakeClock()
+    clock = ManualClock()
     sw, log = _slow(clock)
     ref = []  # (ms, msg) of every write over SLOW_WRITE: what the per-write line held
     t = 0.0
@@ -84,7 +77,7 @@ def test_the_windows_hold_what_the_per_write_lines_held():
 
 
 def test_a_window_closes_one_second_after_it_opens_and_a_quiet_link_still_writes_it():
-    clock = FakeClock()
+    clock = ManualClock()
     sw, log = _slow(clock)
     clock.t = 0.0
     sw.note(0.003, "Target", 0.0)
@@ -102,7 +95,7 @@ def test_a_window_closes_one_second_after_it_opens_and_a_quiet_link_still_writes
 
 
 def test_a_write_that_opens_a_new_window_closes_the_old_one_first():
-    clock = FakeClock()
+    clock = ManualClock()
     sw, log = _slow(clock)
     sw.note(0.003, "Target", 0.0)
     sw.note(0.003, "Target", 1.5)  # the old window is over: written, the new one opens at 1.5
@@ -112,7 +105,7 @@ def test_a_write_that_opens_a_new_window_closes_the_old_one_first():
 
 
 def test_flush_writes_the_open_window_at_close_and_an_empty_one_is_not_written():
-    clock = FakeClock()
+    clock = ManualClock()
     sw, log = _slow(clock)
     sw.flush()
     assert log.out == []
@@ -123,7 +116,7 @@ def test_flush_writes_the_open_window_at_close_and_an_empty_one_is_not_written()
 
 
 def test_a_write_at_or_under_the_count_threshold_is_not_counted_and_a_line_is_only_over_the_line_threshold():
-    clock = FakeClock()
+    clock = ManualClock()
     sw, log = _slow(clock)
     sw.note(SLOW_WRITE, "Target", 0.0)
     sw.note(SLOW_WRITE_LINE, "Target", 0.0)  # counted, not its own line
@@ -134,7 +127,7 @@ def test_a_write_at_or_under_the_count_threshold_is_not_counted_and_a_line_is_on
 
 
 def test_writes_from_many_threads_are_all_counted():
-    clock = FakeClock()
+    clock = ManualClock()
     sw, log = _slow(clock)
 
     def writer():

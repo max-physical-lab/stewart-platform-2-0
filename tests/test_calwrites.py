@@ -18,6 +18,7 @@ from host.cranklevel import rigfold
 from host.cranklevel.rigengine import Engine, fold_zero
 from host.cranklevel.stoptail import TailRunner
 from host.served.loopstats import LoopStats
+from tests.manualclock import ManualClock
 from tests import calfixtures
 from tests.calfixtures import GOOD
 from tests.livestub import runner_stub, session_stub
@@ -31,16 +32,6 @@ def _step(eng):
     """One loop iteration (what the runner does at its tick): the status in, the host's angles out."""
     t = eng.clock.now()
     eng.m.send(eng.tick(t, eng.m.status()), t)
-
-
-class Clock:
-    t = 0.0
-
-    def now(self):
-        return self.t
-
-    def sleep(self, s):
-        self.t += s
 
 
 def current(e, ma) -> str:
@@ -103,7 +94,7 @@ def engine(tmp_path, m: Machine, c: calmodel.Calib) -> Engine:
         runner=runner_stub(period=LoopStats(800.0)),
         host=SimpleNamespace(cal=None),
     )
-    e.m, e.clock, e.runs_dir, e.link_log = m, Clock(), str(tmp_path), ""
+    e.m, e.clock, e.runs_dir, e.link_log = m, ManualClock(), str(tmp_path), ""
     e.persist_zero = calwrites.fold_zero_apply  # (Engine.__init__: the hub's zero writer for a whole-turn fold)
     e.lock = e.s.runner.lock  # (Engine.__init__: the runner's lock, which the verbs take between the ticks)
     m.calib = c

@@ -17,6 +17,7 @@ from host.served import realrecord, recimu
 from host.tapes import imutape, tape
 from host.tapes.runlog import Health, RunLog
 from host.tapes.tapeout import SCRIPT_CHANNELS, write_run
+from tests.manualclock import ManualClock
 from tests.livestub import host_stub
 
 REPLY_S = 0.3  # the G474's REPLY for a line the link queued (the send waits this long)
@@ -34,17 +35,9 @@ class _Meter:
         pass
 
 
-class _Clock:
-    def __init__(self) -> None:
-        self.t = 10.0
-
-    def now(self) -> float:
-        return self.t
-
-
 def _esp():
     """An emulated ESP with no stream on: its samples at rest on gravity; the link it is heard through; the machine a recording attaches to."""
-    clock = _Clock()
+    clock = ManualClock(10.0)
     pose = np.zeros(6)
     p = SimpleNamespace(t=clock.t, plant=SimpleNamespace(pose=lambda: pose))
     wire = E.EspWire(SimpleNamespace(world=SimpleNamespace(p=p)), axes=np.eye(3), lever=np.array([10.0, 0.0, 5.0]))

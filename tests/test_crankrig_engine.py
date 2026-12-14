@@ -28,19 +28,10 @@ from host.served.loopstats import LoopStats
 from host.served.realrun import RealRunner
 from host.session.scriptrun import ScriptRun
 from host.tapes import tape
+from tests.manualclock import ManualClock
 from tests.livestub import session_stub
 from host.link.wiremsg import Status
 from tests.machinestub import MachineStub
-
-
-class Clock:
-    scale = 1.0
-
-    def __init__(self):
-        self.t = 0.0
-
-    def now(self) -> float:
-        return self.t
 
 
 class Log:
@@ -93,7 +84,7 @@ def session(machine: Machine, rev: int | None = 3):
     runner = SimpleNamespace(
         stop=lambda: None, lock=_NoLock(), attach=lambda host: None, period=LoopStats(800.0), rate=500.0, failed=None
     )  # (RealRunner.failed)
-    return session_stub(machine=machine, calib=calib, clock=Clock(), log=Log(), runner=runner)
+    return session_stub(machine=machine, calib=calib, clock=ManualClock(), log=Log(), runner=runner)
 
 
 class _NoLock:

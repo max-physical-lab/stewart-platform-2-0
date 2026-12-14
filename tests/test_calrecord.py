@@ -16,6 +16,7 @@ from core import paths
 from host.cal.calfile import STEPS
 from ident.ctx import Ctx
 from ident.step_can import analyse_h5, analyse_can
+from tests.manualclock import ManualClock
 from tests.livestub import live_stub
 from host.link.wiremsg import Status
 from tests.machinestub import MachineStub
@@ -31,17 +32,6 @@ def cal(tmp_path, monkeypatch):
     return tmp_path / "runs"
 
 
-class Clock:
-    def __init__(self):
-        self.t = 0.0
-
-    def now(self):
-        return self.t
-
-    def sleep(self, dt):
-        self.t += dt
-
-
 class FakeMachine(MachineStub):
     def __init__(self, sess):
         super().__init__()
@@ -55,7 +45,7 @@ class FakeSession:
     """Enough of host/served/realsession.py's Session for the recorders: a pose, drives that release and rest, a clock."""
 
     def __init__(self, at_home=True):
-        self.clock = Clock()
+        self.clock = ManualClock()
         self.state = "on"
         self.q = np.radians(np.full(6, 16.0))
         self.landed = np.radians(np.full(6, 16.0 - 2.0))

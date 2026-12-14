@@ -9,14 +9,8 @@ from host.safety import recover
 from host.base.refused import Refused
 from host.cranklevel.rigengine import Engine
 from host.link.wiremsg import Status
+from tests.manualclock import ManualClock
 from tests.machinestub import MachineStub
-
-
-class Clock:
-    t = 0.0
-
-    def now(self):
-        return self.t
 
 
 class Machine(MachineStub):
@@ -51,7 +45,7 @@ class Machine(MachineStub):
 
 def engine(m):
     e = Engine.__new__(Engine)  # the ladder needs the engine's fields, not its session
-    e.m, e.clock, e.note, e.task, e.machine = m, Clock(), "", "idle", "stub"
+    e.m, e.clock, e.note, e.task, e.machine = m, ManualClock(), "", "idle", "stub"
     e.recovering = e.enabling = e.c_deg = e.ramp_deg = e.run = None
     e.zero_deg, e.snap = np.zeros(6), {}
     e.log = lambda *a: None

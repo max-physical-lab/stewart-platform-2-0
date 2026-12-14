@@ -13,6 +13,7 @@ from host.link.linkio import Clock as LinkClock
 from host.served.realrun import RealRunner
 from host.served.realsensor import STALE_S, RealSensor, open_sensor
 from host.link.wiremsg import Status
+from tests.manualclock import ManualClock
 from tests.machinestub import MachineStub
 
 NO_CAM: Any = None  # (the camera model is not what these test)
@@ -38,16 +39,8 @@ class Fake:
         return {"source": "fake"}
 
 
-class Clock:
-    def __init__(self):
-        self.t = 0.0
-
-    def __call__(self):
-        return self.t
-
-
 def test_frames_pass_and_the_last_frame_time_is_kept():
-    clk, f = Clock(), Fake(frames=["a", "b"])
+    clk, f = ManualClock(), Fake(frames=["a", "b"])
     s = RealSensor(f, NO_CAM, clk)
     clk.t = 1.0
     assert s.poll() == ["a", "b"] and s.frames == 2 and s.last == 1.0
@@ -57,7 +50,7 @@ def test_frames_pass_and_the_last_frame_time_is_kept():
 
 
 def test_no_frame_for_stale_s_is_stale_and_a_frame_makes_it_live_again():
-    clk, f = Clock(), Fake()
+    clk, f = ManualClock(), Fake()
     s = RealSensor(f, NO_CAM, clk)
     clk.t = STALE_S + 0.01
     assert s.state == "stale"
@@ -68,7 +61,7 @@ def test_no_frame_for_stale_s_is_stale_and_a_frame_makes_it_live_again():
 
 def test_a_read_that_raises_is_the_fault_kept_and_not_read_again():
     f = Fake(raises=OSError("camera unplugged"))
-    s = RealSensor(f, NO_CAM, Clock())
+    s = RealSensor(f, NO_CAM, ManualClock())
     assert s.poll() == [] and s.state == "dead"
     assert s.fault == "OSError: camera unplugged"
     f.raises = None
@@ -77,7 +70,7 @@ def test_a_read_that_raises_is_the_fault_kept_and_not_read_again():
 
 
 def test_report_is_the_sensors_with_the_state_and_fault():
-    clk = Clock()
+    clk = ManualClock()
     s = RealSensor(Fake(), NO_CAM, clk)
     r = s.report()
     assert r["source"] == "fake" and r["state"] == "live" and r["fault"] is None and r["frames"] == 0  # (since the open)
@@ -87,9 +80,9 @@ def test_report_is_the_sensors_with_the_state_and_fault():
 
 
 def test_open_sensor_none_is_no_camera_and_emu_needs_its_pipe():
-    assert open_sensor("none", {}, Clock()) is None
+    assert open_sensor("none", {}, ManualClock()) is None
     with pytest.raises(ValueError, match="pipe"):
-        open_sensor("emu", {}, Clock())
+        open_sensor("emu", {}, ManualClock())
 
 
 class StubHost:
@@ -143,14 +136,14 @@ def runner(host, sensor):
 
 def test_frames_reach_the_host_before_its_tick():
     host = StubHost(FrameMode())
-    r = runner(host, RealSensor(Fake(frames=["f1", "f2"]), NO_CAM, Clock()))
+    r = runner(host, RealSensor(Fake(frames=["f1", "f2"]), NO_CAM, ManualClock()))
     r.tick(0.0)
     assert host.frames == ["f1", "f2"] and r.sensor_fault is None
 
 
 def test_a_camera_fault_holds_a_frame_mode_keeps_the_loop_and_is_kept():
     host = StubHost(FrameMode())
-    r = runner(host, RealSensor(Fake(raises=OSError("gone")), NO_CAM, Clock()))
+    r = runner(host, RealSensor(Fake(raises=OSError("gone")), NO_CAM, ManualClock()))
     r.tick(0.0)  # no exception: the camera's fault is not the host's death
     assert isinstance(host.mode, Hold) and np.array_equal(host.mode.target, host.setpoint)
     assert r.sensor_fault == "OSError: gone" and r.failed is None
@@ -166,14 +159,14 @@ class NoFrames:
 def test_a_mode_without_frames_is_not_changed_but_the_fault_is_recorded():
     host = StubHost(NoFrames())
     mode = host.mode
-    r = runner(host, RealSensor(Fake(raises=OSError("gone")), NO_CAM, Clock()))
+    r = runner(host, RealSensor(Fake(raises=OSError("gone")), NO_CAM, ManualClock()))
     r.tick(0.0)
     assert host.mode is mode and r.sensor_fault == "OSError: gone"
 
 
 def test_a_host_bug_in_a_frame_is_still_the_host_death():
     host = StubHost(FrameMode())
-    r = runner(host, RealSensor(Fake(frames=["host-bug"]), NO_CAM, Clock()))
+    r = runner(host, RealSensor(Fake(frames=["host-bug"]), NO_CAM, ManualClock()))
     with pytest.raises(ValueError, match="mode's bug"):
         r.tick(0.0)
 
@@ -250,7 +243,7 @@ class SpotSensor:
 
 def test_an_outline_with_no_diameter_is_no_spot_to_tell():
     """A proven-still outline whose frame has no diameter (`d_px` None) is not told to the sensor: a spot is a px and a diameter."""
-    s = RealSensor(SpotSensor(), NO_CAM, Clock())
+    s = RealSensor(SpotSensor(), NO_CAM, ManualClock())
     cast(Any, s).still = SimpleNamespace(look=lambda t, px, R, x: np.array([5.0, 6.0]))  # (everything is proven still: the diameter decides)
 
     frames = [SimpleNamespace(t=0.0, px=(1.0, 1.0), d_px=None), SimpleNamespace(t=0.1, px=(1.0, 1.0), d_px=12.0)]

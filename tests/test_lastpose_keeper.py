@@ -12,13 +12,7 @@ from host.safety import continuity as c
 from host.safety.lastpose import HOUSEKEEP, Keeper
 
 from host.calrun.rezero import TURN  # one crank turn (the single definition, host/calrun/rezero.py)
-
-
-class _Clock:
-    t = 0.0
-
-    def now(self) -> float:
-        return self.t
+from tests.manualclock import ManualClock
 
 
 def _stub(clock):
@@ -34,7 +28,7 @@ def _stub(clock):
 def test_a_steady_crank_keeps_its_reference_current(tmp_path):
     """A crank at 3 deg/s moves 6 deg per write period, more than the 5.6 deg a file-judged write may follow: the file used to freeze there,
     and the stop's write was then refused, so Enable held. Judged against the last sample it follows the crank; the stop writes it."""
-    clock = _Clock()
+    clock = ManualClock()
     m = _stub(clock)
     p = str(tmp_path / "last_pose.json")
     k = Keeper(m, p)
@@ -61,7 +55,7 @@ def _file_q(p, k):
 
 def test_a_stop_write_is_owed_until_the_reads_are_good_again(tmp_path):
     """The stop's write is not forfeited by a pass whose qok is not ALL: it is made at the first good pass the period allows."""
-    clock = _Clock()
+    clock = ManualClock()
     m = _stub(clock)
     p = str(tmp_path / "last_pose.json")
     k = Keeper(m, p)
@@ -82,7 +76,7 @@ def test_a_fast_crank_keeps_its_reference_and_a_relabel_stops_it(tmp_path):
     """A Stream at 2 Hz moved a crank past half a turn between two housekeeping passes (the bench, 2026-11-30): judged sample to sample the
     reference stopped there for the session and the next Enable was held. The link judges every STATUS (`jumps`); the reference follows
     any speed while no relabel came, and stops at the first one."""
-    clock = _Clock()
+    clock = ManualClock()
     m = _stub(clock)
     m.jumps = 0
     p = str(tmp_path / "last_pose.json")
@@ -123,7 +117,7 @@ def _slow_writes(monkeypatch):
 
 def test_enable_is_not_held_behind_a_slow_reference_write(tmp_path, monkeypatch):
     """The reference's fsync can take hundreds of ms (F_FULLFSYNC's tail): Enable's check takes only the state lock, so it returns while a write is in progress."""
-    clock = _Clock()
+    clock = ManualClock()
     m = _stub(clock)
     p = str(tmp_path / "last_pose.json")
     k = Keeper(m, p)
@@ -148,7 +142,7 @@ def test_enable_is_not_held_behind_a_slow_reference_write(tmp_path, monkeypatch)
 
 def test_a_seed_never_lands_inside_a_pass_write(tmp_path, monkeypatch):
     """A rezero seed waits for a pass's write in flight, so the pass cannot overwrite the seeded reference with its older sample."""
-    clock = _Clock()
+    clock = ManualClock()
     m = _stub(clock)
     p = str(tmp_path / "last_pose.json")
     k = Keeper(m, p)

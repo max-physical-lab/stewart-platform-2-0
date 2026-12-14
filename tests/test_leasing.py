@@ -11,19 +11,13 @@ from host.session import leasing
 from host.served import realcmd
 from host.link.linkio import Clock as LinkClock
 from host.contract.verbs import policy_for
+from tests.manualclock import ManualClock
 from tests.livestub import live_stub, snapshot_of
-
-
-class Clock:
-    t = 100.0
-
-    def __call__(self):
-        return self.t
 
 
 def _live(kind: str, paused: bool = False):
     out: list = []
-    lease = Lease(policy_for(kind), clock=Clock())
+    lease = Lease(policy_for(kind), clock=ManualClock(100.0))
     gate = SimpleNamespace(paused=paused, pause=lambda on: None)
     live = live_stub(
         _out=out.append,

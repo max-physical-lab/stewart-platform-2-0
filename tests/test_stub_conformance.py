@@ -7,6 +7,7 @@ a stand-in or a test still sets: that is read from the source. No built assets a
 from __future__ import annotations
 
 import ast
+import re
 from pathlib import Path
 
 from tests import livestub
@@ -173,6 +174,12 @@ def test_a_drifted_signature_is_seen() -> None:
     real = _methods(ast.parse("class R:\n    def power(self, action, leg=None): ...\n").body[0])  # type: ignore[arg-type]  # a class by construction
     src = "class A(MachineStub):\n    def power(self, action): ...\nclass B(MachineStub):\n    def power(self, action, leg, extra): ...\nclass C(MachineStub):\n    def power(self, *a): ...\n"
     assert _drifted(ast.parse(src), real) == ["2 A.power takes no `leg`", "4 B.power requires `leg`", "4 B.power requires `extra`"]
+
+
+def test_no_machine_double_is_written_from_nothing() -> None:
+    classes = (n for p in (ROOT / "tests").glob("*.py") for n in ast.walk(ast.parse(p.read_text(encoding="utf-8"))) if isinstance(n, ast.ClassDef))
+    bare = sorted(n.name for n in classes if re.fullmatch(r"_?(Fake)?Machine\w*", n.name) and not n.bases)
+    assert not bare, f"a machine double subclasses tests/machinestub.py MachineStub (the product's Status and arguments): {bare}"
 
 
 def test_a_removed_name_is_seen() -> None:

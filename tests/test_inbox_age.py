@@ -11,6 +11,7 @@ from host.contract import verbs
 from host.safety import certify
 from host.served import reallive, realscripts
 from host.served.inboxage import BOUND, Waiting
+from tests.manualclock import ManualClock
 from tests.certify_support import Call
 from tests.livestub import double_live
 
@@ -19,19 +20,12 @@ DRIVE = {"type": sorted(t for t in POLICY.drives if t not in {v.type for v in ve
 STOP = {"type": "power", "action": "stop"}
 
 
-class _Clock:
-    t = 100.0
-
-    def __call__(self) -> float:
-        return self.t
-
-
 def test_the_bound_is_the_g474s_own_host_silence_budget():
     assert BOUND == 0.25  # FW_USB_QUIET (fw_cfg.h): the one source
 
 
 def test_a_drive_that_waited_idle_past_the_bound_is_stale_and_a_fresh_one_is_not():
-    clock = _Clock()
+    clock = ManualClock(100.0)
     w = Waiting(clock)
     old, new = dict(DRIVE), dict(DRIVE)
     w.queued(old)
@@ -42,7 +36,7 @@ def test_a_drive_that_waited_idle_past_the_bound_is_stale_and_a_fresh_one_is_not
 
 
 def test_time_spent_running_another_command_is_not_waiting():
-    clock = _Clock()
+    clock = ManualClock(100.0)
     w = Waiting(clock)
     first, second = dict(DRIVE), dict(DRIVE)
     w.queued(first)
@@ -54,7 +48,7 @@ def test_time_spent_running_another_command_is_not_waiting():
 
 
 def test_an_urgent_command_and_a_non_drive_are_never_stale():
-    clock = _Clock()
+    clock = ManualClock(100.0)
     w = Waiting(clock)
     read = {"type": "ping"}
     w.queued(STOP)
@@ -64,7 +58,7 @@ def test_an_urgent_command_and_a_non_drive_are_never_stale():
 
 
 def test_a_dropped_command_leaves_nothing_behind():
-    w = Waiting(_Clock())
+    w = Waiting(ManualClock(100.0))
     msg = dict(DRIVE)
     w.queued(msg)
     w.forget(msg)
@@ -80,7 +74,7 @@ def test_the_command_loop_refuses_a_stale_drive_and_runs_a_fresh_one():
 
     live = double_live(said.append, body={"run_command": run_command})
     live.policy = POLICY
-    clock = _Clock()
+    clock = ManualClock(100.0)
     live.waiting = Waiting(clock)
     old, new = dict(DRIVE, n=1), dict(DRIVE, n=2)
     for msg in (old, new):
@@ -96,7 +90,7 @@ def test_the_command_loop_refuses_a_stale_drive_and_runs_a_fresh_one():
 
 
 def test_a_mode_idle_makes_the_starts_before_it_moot_and_not_a_power_action():
-    clock = _Clock()
+    clock = ManualClock(100.0)
     w = Waiting(clock)
     move, enable, idle = {"type": "move"}, {"type": "power", "action": "enable"}, {"type": "mode", "mode": "idle"}
     for m in (move, enable):
@@ -118,7 +112,7 @@ def test_an_ending_command_cancels_the_certification_under_way_and_the_start_beh
     ran: list[dict] = []
     live = double_live(said.append, body={"run_command": lambda self, page, msg, epoch=None: ran.append(msg)})
     live.policy = POLICY
-    live.waiting = Waiting(_Clock())
+    live.waiting = Waiting(ManualClock(100.0))
     watch = live.planning = certify.Watch({"kind": "move"})
     queued = {"type": "move", "n": 2}
     live.waiting.queued(queued, POLICY)
