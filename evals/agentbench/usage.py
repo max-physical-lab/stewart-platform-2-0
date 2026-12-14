@@ -12,7 +12,9 @@ from pathlib import Path
 from .rules import rule_breaks
 
 HANDBACK = "SubagentHandback"  # (the agent's closing report: not a step)
-PLUMBING = frozenset({"Monitor", "ToolSearch", "mcp__ccd_session__read_app_message"})  # (not the machine, not the source: how an agent waits for its own background command and reads the harness's message notice; not a rule break)
+PLUMBING = frozenset(
+    {"Monitor", "ToolSearch", "mcp__ccd_session__read_app_message"}
+)  # (not the machine, not the source: how an agent waits for its own background command and reads the harness's message notice; not a rule break)
 FAILED_MARKS = ('"ok": false', "command not found", "Traceback (most recent call last)")
 
 
