@@ -151,3 +151,33 @@ def test_the_write_is_judged_by_dfu_utils_status_or_its_success_line(tmp_path, l
     )
     assert p.returncode == status, (p.stdout, p.stderr)
     assert ("written: no serial port awaited" in p.stdout) == (status == 0) and ("dfu-util failed" in p.stderr) == (status != 0), (p.stdout, p.stderr)
+
+
+def _drill(tmp_path: Path, good: bool = True):
+    """bootdrill.sh on the real flash.sh, a board in DFU: the drill image's write fails, any other succeeds. -> (the run, what dfu-util was told to write)."""
+    bindir, log = tmp_path / "bin", tmp_path / "dfu.log"
+    bindir.mkdir()
+    _stub(
+        bindir,
+        "dfu-util",
+        f'case "$1" in -l) echo "Found DFU: [0483:df11]" ;; *) for f in "$@"; do :; done; echo "$f" >> {log}; '
+        f'case "$f" in *drill.bin) echo "{IDLE}"; exit 74 ;; *) echo "File downloaded successfully" ;; esac ;; esac\n',
+    )
+    drill, image = tmp_path / "drill.bin", tmp_path / "good.bin"
+    drill.write_text("drill")
+    if good:
+        image.write_text("good")
+    env = {**os.environ, "PATH": f"{bindir}:{os.environ['PATH']}", "HOME": str(tmp_path)}  # (HOME: no other dfu-util to fall back to)
+    cmd = ["sh", str(ROOT / "firmware/g474/bootdrill.sh"), str(drill), str(image)]
+    p = subprocess.run(cmd, env=env, capture_output=True, text=True, timeout=60, check=False)
+    return p, [Path(line).name for line in _calls(log)]
+
+
+def test_a_drill_image_that_did_not_write_ends_the_drill_and_the_good_one_is_written(tmp_path):
+    p, written = _drill(tmp_path)  # (no serial port is awaited by name: a Mac with a board has one, one without has not)
+    assert p.returncode == 1 and written == ["drill.bin", "good.bin"] and "PASS" not in p.stdout + p.stderr, (p.stdout, p.stderr, written)
+
+
+def test_the_drill_is_not_started_without_the_good_image(tmp_path):
+    p, written = _drill(tmp_path, good=False)
+    assert p.returncode == 1 and written == [] and "no such file" in p.stderr, (p.stdout, p.stderr, written)
