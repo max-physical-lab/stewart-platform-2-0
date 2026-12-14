@@ -23,7 +23,7 @@ LONGER = "a segment over: lengthen its move about in proportion (track_mm_max x 
 # the real machine's hub answers with `allow_mm` (host/routines/predict.py REAL_ALLOW_MM): added to its prediction, in place of MARGIN
 REAL_JUDGED = "`holds` asks track_mm + allow_mm <= tol_mm (95% of 112 recorded real moves read no more; a slower move does not shrink allow_mm)"
 REAL_LONGER = "a segment over: lengthen its move about in proportion (track_mm_max / (tol_mm - allow_mm)), then compile again"
-NEVER = "no move holds a tol_mm at or under allow_mm on the real machine"
+UNJUDGED = "`holds` is null: a tol_mm at or under allow_mm cannot be judged on the real machine (recorded moves read up to allow_mm over the prediction): compare track_mm and record a run"
 
 
 def of_compile(client: Any, msg: dict, got: dict, tol: float | None, timeout: float) -> dict | None:
@@ -66,7 +66,9 @@ def verdict(got: dict, tol: float | None) -> dict:
     if tol is None:
         return out
     add = got.get("allow_mm")
-    factor, judged, longer = (1.0, REAL_JUDGED, REAL_LONGER if tol > add else NEVER) if add else (MARGIN, JUDGED, LONGER)
+    if add and tol <= add:  # (not a verdict on the routine: no routine could pass, a zero-length one included)
+        return out | {"tol_mm": tol, "holds": None, "note": f"{NOTE}. {UNJUDGED}"}
+    factor, judged, longer = (1.0, REAL_JUDGED, REAL_LONGER) if add else (MARGIN, JUDGED, LONGER)
     extra = add or 0.0
     over = [s["n"] for s in got["segments"] if s["track_mm_max"] * factor + extra > tol]
     out |= {"tol_mm": tol, "holds": got["track_mm"]["max"] * factor + extra <= tol, "note": f"{NOTE}. {judged}"}
