@@ -7,7 +7,8 @@ from types import SimpleNamespace
 
 import pytest
 
-from host.client import prediction
+from host.client import asks, prediction
+from host.routines import model
 from host.routines.generators import waypoints
 
 GOT = {"track_mm": {"max": 0.9}, "segments": [{"n": 1, "track_mm_max": 0.4}, {"n": 2, "track_mm_max": 0.9}]}
@@ -72,3 +73,8 @@ def test_a_routine_too_long_to_predict_is_answered_at_once_with_how_long_it_woul
 def test_the_help_gives_no_error_formula_and_the_margin_says_where_it_was_measured():
     assert "1.875" not in waypoints.NOTE and "`predicted`" in waypoints.NOTE  # (the peak speed was read as the error in mm, #1140)
     assert all(x in prediction.JUDGED for x in (f"{prediction.MARGIN:g}", "1.146", "0.946"))
+
+
+def test_the_compile_note_says_peak_has_no_sign():
+    down = model.from_offsets([[0.0] * 6, [0.0, 0.0, -1.5, 0.0, 0.0, 0.0]], 10_000)
+    assert down.peak()[2] == 1.5 and "without sign" in asks.COMPILED_NOTE and "offset from home" not in asks.COMPILED_NOTE  # (#1142: z -1.5 read as +1.5)
