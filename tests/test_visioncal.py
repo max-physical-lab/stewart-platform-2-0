@@ -212,6 +212,31 @@ def test_calibrate_arms_the_issuer_and_epoch_before_the_thread_is_woken(store, t
     assert seen == [(("page-who", "client-7"), 7)]
 
 
+@pytest.mark.parametrize(
+    "out, proof",
+    [
+        ({"ok": False, "msg": "the two stills disagree"}, None),  # (#1183: a failed Calibrate trusted the zeros and cleared the slip guard's refusal)
+        ({"ok": True, "msg": "re-zeroed", "by": "board"}, "board"),
+        ({"ok": True, "msg": "re-zeroed", "by": "stickers"}, "check"),  # (#1030: whole turns only: a new still judges the zeros)
+    ],
+)
+def test_a_calibrate_proves_the_zeros_only_when_it_passed_and_by_the_board(store, tmp_path, monkeypatch, out, proof):
+    seen = []
+    monkeypatch.setattr(visionzero, "calibrate", lambda vc, issuer=None, epoch=None: out)
+    monkeypatch.setattr(visioncal.zerostate, "trust_by_board", lambda vc: seen.append("board") or {"ok": True, "msg": "trusted"})
+    monkeypatch.setattr(zerocheck, "run", lambda vc: seen.append("check") or {"ok": True, "msg": "verified"})
+    vc = VisionCal(_live(), {}, store_path=str(store), log_dir=tmp_path, worker=_CountingJudge())
+    vc.start()
+    try:
+        vc.calibrate()
+        deadline = time.monotonic() + 5
+        while vc.check is None and time.monotonic() < deadline:
+            time.sleep(0.01)
+    finally:
+        vc.stop()
+    assert vc.check is not None and vc.check["ok"] is (proof is not None) and seen == ([] if proof is None else [proof])
+
+
 def test_stop_joins_the_thread_before_its_own_judge_closes(store, tmp_path, monkeypatch):
     entered, hold, seen = threading.Event(), threading.Event(), []
 

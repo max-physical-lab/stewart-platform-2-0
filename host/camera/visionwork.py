@@ -87,6 +87,7 @@ class VisionWork:
             "rms_px": rms,
             "corners": int(len(ids)),
             "sticker_corners": int(len(sids)),
+            "target": model.pick(len(ids), len(sids)),  # (the board, or the stickers when it is off: a still of the stickers decides whole turns only)
             "bad": bad,
             "q_rad": q.tolist(),
             "mono": float(still["mono"]),

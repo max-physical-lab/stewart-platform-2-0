@@ -85,6 +85,23 @@ def test_the_legs_off_are_re_zeroed_to_the_mean_truth_and_checked(monkeypatch, t
     assert vc.steps[:2] == ["still 1 of 2", "still 2 of 2"] and "apply" in vc.steps and "verify" in vc.steps
 
 
+def test_stills_on_the_stickers_write_whole_turns_only_and_keep_each_fraction(monkeypatch, tmp_path):
+    """#1030: the board off, the stickers place the plate; their error against the board is not yet measured, so a Calibrate from them takes
+    the whole turn only (the IMU's blind spot: three alternating legs a tooth off) and leaves a leg a few degrees off to the board."""
+    off = (22.6, 0.3, -22.4, 3.0, 22.5, 0.1)  # (legs 0, 2, 4 a whole turn off; leg 3 past threshold(), not a turn)
+    calls = []
+    monkeypatch.setattr(
+        visionzero.calwrites,
+        "zero_from_truth",
+        lambda s, legs, truth, rev, kf, src, _lt, origin=None, stops=None, epoch=None: calls.append((legs, kf)) or {"rev": 8, "turns": {0: 1, 2: -1, 4: 1}},
+    )
+    stick = {"target": "stickers"}
+    vc = Fake([{**_row(off), **stick}, {**_row(off), **stick}, {**_row((0.1, 0.3, 0.1, 3.0, 0.0, 0.1)), **stick}], tmp_path / "calib.json")
+    r = visionzero.calibrate(vc)
+    assert calls == [([0, 2, 4], True)]  # (the half turn picks the legs; keep_fraction: the encoder's fraction stays)
+    assert r["ok"] and "legs [3] read" in r["msg"] and "the fraction is the board's" in r["msg"]
+
+
 def _writes_between_stills(vc, **change):
     """The calibration as another writer leaves it between the two stills (`change`: the fields it rewrote)."""
     take = vc.one

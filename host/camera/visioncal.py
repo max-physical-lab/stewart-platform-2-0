@@ -274,7 +274,7 @@ class VisionCal:
             try:
                 if job == "calibrate":
                     self.result = {"at": time.time(), **visionzero.calibrate(self, self.issuer, self.epoch)}
-                    self._checked(zerostate.trust_by_board(self))  # the board calibration is the proof of its zeros (no still after it)
+                    self._checked(self._proof(self.result))
                 elif job == "zerocheck":
                     self._checked(zerocheck.run(self))
                 else:
@@ -289,6 +289,13 @@ class VisionCal:
                 )
             finally:
                 self.busy, self.progress = False, None
+
+    def _proof(self, out: dict) -> dict:
+        """What a Calibrate's outcome proves of the zeros (#1183): one on the board that passed is their proof (no still after it); one on the
+        stickers decides whole turns only, so a new still judges them (the zero check); one that did not pass leaves them as they were."""
+        if not out.get("ok"):
+            return {"ok": False, "msg": f"calibrate did not pass, the zeros stay as they were: {out.get('msg', '')}"}
+        return zerocheck.run(self) if out.get("by") == "stickers" else zerostate.trust_by_board(self)
 
     def _checked(self, out: dict) -> None:
         """The zero check's outcome kept (`check`) and said: the zeros' flags tell only whether it passed (#432)."""
@@ -325,6 +332,7 @@ class VisionCal:
             "plate": v.get("plate"),
             "corners": int(v["corners"]),
             "sticker_corners": int(v.get("sticker_corners", 0)),
+            "target": v.get("target", "board"),
             "trusted": float(v["rms_px"]) <= TRUST_PX,
         }
 

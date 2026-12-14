@@ -52,14 +52,22 @@ class GeomModel:
         e, rms, _ = self.judge(q, ids, px_raw, sids, spx)
         return e, rms
 
+    def pick(self, n_board: int, n_stickers: int) -> str | None:
+        """Which target a still of these corner counts is judged on: "board" when MIN_IDS of its corners show, else "stickers" when they are
+        fitted and MIN_IDS of theirs show; None: neither (the one rule: `target` places by it, the rows name it)."""
+        # (a still's minimum: 3 corners place a pose from a guess exactly, and their rms is then 0, never a check)
+        if n_board >= MIN_IDS:
+            return "board"
+        return "stickers" if self.stickers is not None and n_stickers >= MIN_IDS else None
+
     def target(self, ids, px_raw, sids=(), spx=()):
-        """(VisionBoard, its values, BoardObs) the still is judged on: the board's corners when MIN_IDS show, else the stickers'. NotPlaceable: neither."""
+        """(VisionBoard, its values, BoardObs) the still is judged on (`pick`). NotPlaceable: neither."""
         from host.sense.board import BoardObs  # lazy: defers cv2/numba
 
-        # (a still's minimum: 3 corners place a pose from a guess exactly, and their rms is then 0, never a check)
-        if len(ids) >= MIN_IDS:
+        which = self.pick(len(ids), len(sids))
+        if which == "board":
             return self.vb, self.p, BoardObs(np.asarray(ids, int), np.asarray(px_raw, float).reshape(-1, 2))
-        if self.stickers is not None and len(sids) >= MIN_IDS:
+        if which == "stickers" and self.stickers is not None:
             vb, p = self.stickers
             return vb, p, BoardObs(np.asarray(sids, int), np.asarray(spx, float).reshape(-1, 2))
         why = "" if self.stickers is not None else f"; the stickers place nothing: {self.stickers_why}"

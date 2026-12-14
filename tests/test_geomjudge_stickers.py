@@ -95,7 +95,7 @@ def test_the_hubs_judge_takes_the_stickers_corners_of_a_still(rig_json, docs):
     turns = np.radians(TURN_DEG) * np.array([1, 0, 1, 0, 1, 0])
     still = {"q": (ik.reach(pose)[0] - turns).tolist(), "ids": [], "px": [], "sids": sids.tolist(), "spx": spx.tolist(), "mono": 1.0}
     row = VisionWork(rig_json).judge(None, still, doc)
-    assert row["bad"] == [0, 2, 4] and row["sticker_corners"] == len(sids) and row["corners"] == 0
+    assert row["bad"] == [0, 2, 4] and row["sticker_corners"] == len(sids) and row["corners"] == 0 and row["target"] == "stickers"
 
 
 def test_a_still_is_made_of_the_stickers_corners_when_the_board_shows_too_few(rig_json, docs):

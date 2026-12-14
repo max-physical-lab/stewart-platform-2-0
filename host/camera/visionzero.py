@@ -17,6 +17,10 @@ Computes what the judge does not: the two-still agreement, which legs to write, 
                        stills. Nothing moves: the G474 relabels its frame (ORIGIN) and the file takes the new zero/turns.
     verify             one more still: every written leg within LIMIT (the vision judgement's: one still's worst on the baseline recordings,
                        host/cal/visionlimits.py) and every other within the bound, or the job says which are not.
+    stickers           stills judged on the plate's stickers (the board off, #1030) decide whole turns only: the legs a half turn or more off
+                       (zerocheck.SAFE_DEG) take the whole turn the camera sees and keep their encoder's fraction (rezero keep_fraction), and the
+                       verify asks every leg within the half turn. The fraction is the board's to write: the stickers' error is not yet measured
+                       against it, and a whole turn needs only an error under 11.25°.
 
 Enable is not needed (the user's enable → calibrate → release): ORIGIN moves nothing and wants the cranks still, which an `off` machine
 is; and an Enable is refused exactly when this is needed (a whole turn in doubt: host/safety/lastpose.py). Each step is the job's `progress`
@@ -30,7 +34,7 @@ import numpy as np
 
 from host.calrun import calwrites
 from host.calrun.trusted import trusted_still
-from host.calrun.zerocheck import threshold
+from host.calrun.zerocheck import SAFE_DEG, threshold
 from host.cal.calstore import origin_of
 from host.cal.visionlimits import LIMIT
 
@@ -78,8 +82,8 @@ def _frame(calib) -> tuple:
     return tuple(calib.legmap), tuple(calib.sign), tuple(calib.turns), tuple(calib.zero)
 
 
-def _stills(vc, s, epoch: int | None) -> tuple[np.ndarray, np.ndarray] | dict:
-    """Two stills that agree: (each leg's error, the cranks the camera sees: model deg), else the refusal."""
+def _stills(vc, s, epoch: int | None) -> tuple[np.ndarray, np.ndarray, bool] | dict:
+    """Two stills that agree: (each leg's error, the cranks the camera sees: model deg, either judged on the stickers), else the refusal."""
     frame = _frame(s.calib)
     a = trusted_still(vc, "still 1 of 2")
     _voided(vc, epoch)  # (a Stop during the first still: the job ends here, nothing is written)
@@ -93,27 +97,33 @@ def _stills(vc, s, epoch: int | None) -> tuple[np.ndarray, np.ndarray] | dict:
     if _frame(s.calib) != frame:
         return {"ok": False, "msg": "the calibration's zero or turns were rewritten between the stills: measure again"}
     e = (ea + eb) / 2
-    return e, (np.asarray(a["read_deg"]) + np.asarray(b["read_deg"])) / 2 + e  # (model crank deg: the calibrated read plus its error)
+    stickers = "stickers" in (a.get("target"), b.get("target"))
+    return e, (np.asarray(a["read_deg"]) + np.asarray(b["read_deg"])) / 2 + e, stickers  # (model crank deg: the calibrated read plus its error)
 
 
-def _past(e: np.ndarray, bound: float) -> tuple[list[int], str]:
-    """The legs to write (off by `bound` or more), and what to say of those the camera sees off but cannot tell from its own error."""
+def _past(e: np.ndarray, bound: float, stickers: bool = False) -> tuple[list[int], str]:
+    """The legs to write (off by `bound` or more), and what to say of those the camera sees off but cannot tell from its own error (on the
+    stickers: the fraction the board writes)."""
     legs = [i for i in range(6) if abs(e[i]) >= bound]
     kept = [i for i in range(6) if LIMIT <= abs(e[i]) < bound]
-    note = f"; legs {kept} read {LIMIT}–{bound}° off, inside the camera model's own error: not written (identify the model again)" if kept else ""
-    return legs, note
+    if not kept:
+        return legs, ""
+    if stickers:
+        return legs, f"; legs {kept} read {LIMIT}–{bound}° off: the stickers decide whole turns only, the fraction is the board's (put it on, calibrate)"
+    return legs, f"; legs {kept} read {LIMIT}–{bound}° off, inside the camera model's own error: not written (identify the model again)"
 
 
 def _rezero(vc, s, issuer: tuple, epoch: int | None) -> dict:
     if isinstance(got := _stills(vc, s, epoch), dict):
         return got
-    e, truth = got
-    bound = threshold()
-    legs, note = _past(e, bound)
+    e, truth, stickers = got
+    by = "stickers" if stickers else "board"  # (what the stills were judged on: host/camera/visioncal.py _proof reads it)
+    bound = SAFE_DEG if stickers else threshold()
+    legs, note = _past(e, bound, stickers)
     before = [round(float(x), 3) for x in e]
     if not legs:
         s.turns.confirm(range(6))  # (the camera agrees with every read, within what it can tell)
-        return {"ok": True, "msg": f"every leg within {bound}°: nothing to calibrate{note}", "legs": [], "before": before}
+        return {"ok": True, "msg": f"every leg within {bound}°: nothing to calibrate{note}", "legs": [], "before": before, "by": by}
     if vc.stopping():  # a stop that came during the stills: the re-zero is not written
         return {"ok": False, "msg": "stopped before the re-zero: nothing was written"}
     vc.step("apply", 0, 1)
@@ -126,7 +136,7 @@ def _rezero(vc, s, issuer: tuple, epoch: int | None) -> dict:
         legs,
         truth.tolist(),
         s.calib.rev,
-        False,
+        stickers,  # (keep_fraction: the stickers pick the whole turn, the encoder keeps its fraction)
         "vision",
         10.0,
         origin_of("vision", verb="calrun.vision.apply", who=issuer[0], client=issuer[1], model=camera_model(s)),
@@ -134,7 +144,7 @@ def _rezero(vc, s, issuer: tuple, epoch: int | None) -> dict:
         epoch=epoch,
     )
     after = trusted_still(vc, "verify")
-    off = [i for i in range(6) if abs(after["e_deg"][i]) >= (LIMIT if i in legs else bound)]
+    off = [i for i in range(6) if abs(after["e_deg"][i]) >= (LIMIT if i in legs and not stickers else bound)]
     s.turns.confirm([i for i in range(6) if i not in off])  # (the legs the verify still agrees with: any turn doubt the wait holds ends)
     words = f"re-zeroed legs {legs} (rev {out['rev']}, turns {out['turns']})"
     return {
@@ -143,6 +153,7 @@ def _rezero(vc, s, issuer: tuple, epoch: int | None) -> dict:
         "before": before,
         "after": [round(float(x), 3) for x in after["e_deg"]],
         "rev": out["rev"],
+        "by": by,
         "msg": words + (f"; legs {off} still off" if off else f"; each now within {LIMIT}°") + note,
     }
 
