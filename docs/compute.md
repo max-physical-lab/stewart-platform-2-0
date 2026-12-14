@@ -63,6 +63,8 @@ felix（M3 Air 常駐機，8 核 16 GB，`chenliangyu@100.118.39.104`）跑自�
 - **互動（salloc 式）**：`jobdesk real --id NAME [--for MIN]`：**取得持有的那一刻就回來**，印出 `export SP2_HOLD=NAME`；之後帶這個變數的命令（`SP2_HOLD=NAME uv run python -m host.client --hub real …`，任何一台都行）就是持有者。任務在背景繼續持有，直到 `--for`（預設 45 分）到期、持有者 10 分鐘沒下命令（`holding.IDLE_S`）、或 `jobdesk kill <任務 id>`；用完就 kill，別讓別人等到逾時。還沒輪到時它印等待原因；在輪到前被中斷（Ctrl-C）會取消排隊。
 - `--scope motion`：持有下只准動作、觀測與 routine 動詞（被拒的動詞是回答，不是當機）。
 - 先後：要等部署的，`jobdesk real --after <部署任務 id> …`；要等使用者動手（換球、擺校正板）的，送出後 `jobdesk hold <id>`，使用者做完 `jobdesk release <id>`。
+- 背景：`jobdesk real --prio -5 …`（任何負數）只在實機空著時跑，等再久也不會排到一般實機任務前面（jobdesk#90）；不搶正在跑的任務，一般任務最多等它跑完這一次，所以一次只做一件短事（一個試驗約 6 分）。
+- 行程要在 oscar 跑的（冷代理要用 oscar 的 claude 登入）：在 oscar 的任務裡 `eval "$(jobdesk real --prio -5 --id NAME --for 15)"`，取得持有才回來，並 export `SP2_HOLD` 與 `JOBDESK_TASK`；接著在 oscar 執行的命令都是持有者（hub 認的是連線帶的 `SP2_HOLD`，不管哪台）；做完 `jobdesk kill "$JOBDESK_TASK"` 立刻放手，不要等閒置 10 分。
 - 放手後機器停在原地保持；閒置一段時間後 hub 自己 park（`host/served/idlepark.py`）。
 - 大小：1 核、0.6 GB（12-13／14 的 60 次實測：0.23 核、0.36 GB，最大 0.84 核、0.55 GB）；hub 與 camd 是常駐服務，不算在任務裡。實機使用中，felix 為它保留核心與記憶體，別的工作退到背景 QoS（jobdesk README）。
 
