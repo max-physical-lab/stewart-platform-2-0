@@ -68,7 +68,7 @@ class ControlSpec:
     level: float = 10.0  # deg/s, the rate back to level without an estimate
     tilt_max: float = 12.0  # deg, the tilt cap
     target: tuple[float, float] = (0.0, 0.0)  # mm, where the ball should rest
-    rest: float = 0.0  # mm: a ball this close to its target that friction holds is left where it is (at_rest; 0: off)
+    rest: float = 8.0  # mm: a ball this close to its target that is slow under a leaning plate is left where it is (at_rest; 0: off)
     rest_v: float = 30.0  # mm/s: the speed at which `rest` has faded to nothing
     rest_lean: float = 120.0  # mm/s² of tilt: a slow ball under this lean is held (none below half of it: ≈ 0.6°–1.2°; 0: no lean asked)
 
