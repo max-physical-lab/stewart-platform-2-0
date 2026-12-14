@@ -137,7 +137,7 @@ def test_a_ladder_the_host_cannot_read_is_a_refusal_of_its_mode(tmp_path, monkey
     """Finding 2 (the document's side): the mode whose view reads the broken ladder is refused with the read error; the others are not.
     Since #623 no rule of `missing` reads it: the scale view does, once nothing else is missing."""
     (tmp_path / "ladder.json").write_text("{not json")
-    monkeypatch.setattr(modectx, "tilt_cap", lambda plant, spec: (0.2, None))
+    monkeypatch.setattr(modectx, "tilt_cap", lambda plant: (0.2, None))
     session = readiness_session("on", built=True)
     session.runner.sensor = SimpleNamespace(fault=None, state="live")  # the camera is live: Balance is S2
     doc = _rep(_live(session, stage_max="S2"))
