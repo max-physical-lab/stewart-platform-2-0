@@ -356,6 +356,7 @@ source_modules = [
     "host.cal.calib",
     "host.calrun.rezero",
     "host.served.realrecord",
+    "host.served.runfiles",
     "host.cranklevel.rigengine",
     "host.cranklevel.rigverbs",
     "host.calrun.calwrites",
