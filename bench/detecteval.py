@@ -1,7 +1,7 @@
 """The ball detector's scorecard: clips of recordings with where the ball was in each frame (or nowhere), read the way the real sensor reads them.
 
     uv run python -m bench.detecteval cut NAME --clip pp-lamp0 --at 5 --secs 3 --radius 20 [--gone 1.6 --ignore U,V] [--still U,V]    # <state>/board/NAME and its tape
-    uv run python -m bench.detecteval empty SNAP_DIR --clip empty-lamp1 [--ignore U,V]        # camd snaps with no ball to be found
+    uv run python -m bench.detecteval empty DIR --clip empty-lamp1 [--at 5 --secs 3 --ignore U,V]   # camd snaps or video with no ball to be found
     uv run python -m bench.detecteval sheet -o DIR                                               # each clip's truth drawn, to be looked at
     uv run python -m bench.detecteval score [--detect DETECTOR] [--confirm N] [--base SCORES] [-o SCORES]   # then per ball and scene
 
@@ -118,17 +118,23 @@ def placed(truth: np.ndarray, where: np.ndarray, raw: str | None) -> np.ndarray:
     return truth
 
 
+def span(video: Path, at: float, secs: float) -> tuple[list[np.ndarray], np.ndarray]:
+    """`secs` of a camd recording from `at` s into it: the frames' JPEG packets and their host times."""
+    mono = np.array([json.loads(x)["mono"] for x in (video / "rows.jsonl").read_text().splitlines()])
+    lo, hi = (int(i) for i in np.searchsorted(mono - mono[0], [at, at + secs]))
+    frames = packets(str(video / "video.avi"), lo, hi)
+    if not frames:
+        raise SystemExit(f"{video.name}: no frames {at}..{at + secs} s into it (it is {mono[-1] - mono[0]:.0f} s)")
+    return frames, mono[lo : lo + len(frames)]
+
+
 def cut(name: str, clip: str, at: float, secs: float, radius: float, gone_s: float, ignore: str | None, still: str | None) -> None:
     b = br.read_ball(name, scene(paths.calibration_path()).cam, np.asarray(rig_of()["platform"]["center"], float), radius)
     seen = [(x, b.run.frame_px[i][0]) for x, i in zip(b.t, b.keep, strict=True) if b.run.frame_px[i] is not None]
     video = paths.board_dir() / name  # (with --still the tape still sets the clock)
-    mono = np.array([json.loads(x)["mono"] for x in (video / "rows.jsonl").read_text().splitlines()])
-    offset = br.clock_offset(mono, b.t)
-    lo, hi = (int(i) for i in np.searchsorted(mono - mono[0], [at, at + secs]))
-    frames = packets(str(video / "video.avi"), lo, hi)
-    if not frames:
-        raise SystemExit(f"{name}: no frames {at}..{at + secs} s into it (it is {mono[-1] - mono[0]:.0f} s)")
-    t = mono[lo : lo + len(frames)] - offset
+    frames, mono = span(video, at, secs)
+    offset = br.clock_offset(np.array([json.loads(x)["mono"] for x in (video / "rows.jsonl").read_text().splitlines()]), b.t)
+    t = mono - offset
     if still is None:
         truth = truth_of(t, np.array([x for x, _ in seen]), np.array([p for _, p in seen], float))
     else:  # (a ball that lies still and that the detector never saw)
@@ -137,10 +143,16 @@ def cut(name: str, clip: str, at: float, secs: float, radius: float, gone_s: flo
     save(clips_dir(), clip, Clip(frames, t - t[0], placed(truth, gone, ignore), radius, gone))
 
 
-def empty(snaps: Path, clip: str, ignore: str | None) -> None:
-    good = [np.fromfile(p, np.uint8) for p in sorted(snaps.glob("*.jpg"))]
-    gone = np.ones(len(good), bool)
-    save(clips_dir(), clip, Clip(good, np.arange(len(good)) / 30, placed(np.zeros((len(good), 2)), gone, ignore), BALLS[BENCH].radius * 1000, gone))
+def empty(src: Path, clip: str, at: float, secs: float, ignore: str | None) -> None:
+    """A clip with no ball: camd's snaps (a folder of *.jpg, taken as 30 a second), or `secs` of a camd video from `at`."""
+    if (src / "video.avi").is_file():
+        frames, mono = span(src, at, secs)
+        t = mono - mono[0]
+    else:
+        frames = [np.fromfile(p, np.uint8) for p in sorted(src.glob("*.jpg"))]
+        t = np.arange(len(frames)) / 30
+    gone = np.ones(len(frames), bool)
+    save(clips_dir(), clip, Clip(frames, t, placed(np.zeros((len(t), 2)), gone, ignore), BALLS[BENCH].radius * 1000, gone))
 
 
 class ClipSource(Source):
@@ -352,15 +364,15 @@ def main(argv: list[str] | None = None) -> None:
     c = sub.add_parser("cut", help="a clip from a recording and its tape")
     c.add_argument("name")
     c.add_argument("--clip", required=True)
-    c.add_argument("--at", type=float, default=0.0)
-    c.add_argument("--secs", type=float, default=3.0)
     c.add_argument("--radius", type=float, default=BALLS[BENCH].radius * 1000, help="the clip's ball, mm")
     c.add_argument("--gone", type=float, default=0.0, help="s from the clip's start with no ball to be found")
     c.add_argument("--still", help="raw full-size px u,v of a ball lying still that no tape saw")
-    e = sub.add_parser("empty", help="a clip with no ball, from snaps")
-    e.add_argument("snaps", type=Path)
+    e = sub.add_parser("empty", help="a clip with no ball, from snaps or a camd video")
+    e.add_argument("src", type=Path)
     e.add_argument("--clip", required=True)
     for p in (c, e):
+        p.add_argument("--at", type=float, default=0.0, help="s into the recording")
+        p.add_argument("--secs", type=float, default=3.0)
         p.add_argument("--ignore", help="raw full-size px u,v of what is left of a ball not to be found: a reading there is not judged")
     s = sub.add_parser("score", help="every clip")
     s.add_argument("--detect", type=Path, help="another detect.py to score (A/B)")
@@ -373,7 +385,7 @@ def main(argv: list[str] | None = None) -> None:
     if a.verb == "cut":
         cut(a.name, a.clip, a.at, a.secs, a.radius, a.gone, a.ignore, a.still)
     elif a.verb == "empty":
-        empty(a.snaps, a.clip, a.ignore)
+        empty(a.src, a.clip, a.at, a.secs, a.ignore)
     elif a.verb == "score":
         score(a.detect, a.confirm, a.base, a.out)
     else:
