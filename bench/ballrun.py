@@ -6,7 +6,7 @@ from outside, where the host stalled, and (with camd's video of the run) the vid
 
 TAPE: a tape file, a record name of this state dir, or a pattern of record names. Distances are from the target in force (the centre until the
 tape's first `target` line). A push: the ball, having rested inside BALL_REST mm of it, goes past FAR mm with no target move between; it is back
-when it next rests inside BALL_REST. Outside force: the ball accelerated past what the plate's tilt and motion could give it (`outside_force`).
+when it next rests inside BALL_REST. Outside force: the ball's velocity changed by more than the plate's tilt and motion could (`outside_force`).
 Stalls and faults come from the link log of the hub that ran the tape. Figures: bench/ballplots.py. The video's frames are joined to the tape's
 by the one constant between camd's `mono` and the tape's `t_exp`."""
 
@@ -34,7 +34,7 @@ from kin.crank import pose_rotation
 from kin.tilt import lean
 
 BALL_REST, FAR, HOLD = 20.0, 30.0, 0.3  # mm, mm, s (the ball's rest radius: REST is the crank's, rad/s, powerrules.py)
-KICK, KICK_OVER, KICK_SPAN = 1.5, 2.0, 6  # m/s2, times what the plate could give, frames a velocity is taken over
+KICK, KICK_S, RIM_S = 0.05, 0.15, 1.0  # m/s past what the plate could give, s of the line each side, s not counted after the rim
 ROLL = 5 / 7 * G_M  # m/s2 per sin(tilt): the most a rolling ball gets (a solid one; a tennis ball gets 3/5 g)
 
 
@@ -91,25 +91,38 @@ def between(ts: np.ndarray, cuts: list[float]) -> list[tuple[int, int]]:
     return [(a, b) for a, b in zip(edges, edges[1:], strict=False) if b > a]
 
 
-def outside_force(t: np.ndarray, xy: np.ndarray, pose: np.ndarray) -> np.ndarray:
-    """The times the ball accelerated faster than the plate could have driven it: past KICK and KICK_OVER x what the tilt of the last 0.2 s and
-    the plate's own translation give. A detector jump (30 mm in a frame) is no force."""
+def _slopes(x: np.ndarray, y: np.ndarray, lo: np.ndarray, hi: np.ndarray) -> np.ndarray:
+    """The least-squares slope of each column of `y` over `x` within each [lo, hi): by running sums."""
+
+    def span(v: np.ndarray) -> np.ndarray:
+        run = np.concatenate([np.zeros((1, *v.shape[1:])), np.cumsum(v, axis=0)])
+        return run[hi] - run[lo]
+
+    n, sx = (hi - lo)[:, None], span(x)[:, None]
+    return (n * span(x[:, None] * y) - sx * span(y)) / (n * span(x * x)[:, None] - sx * sx)
+
+
+def outside_force(t: np.ndarray, xy: np.ndarray, pose: np.ndarray, reach_mm: float = math.inf) -> np.ndarray:
+    """The times the ball's velocity changed by more than the plate could have changed it: the line fitted to the KICK_S before an instant against
+    the one after it (a detector's few-mm step at one instant is no slope), past what the last 0.2 s' tilt and the plate's own motion give in that
+    time, and KICK. Past `reach_mm` from the centre it hits the rim: those, and the RIM_S after, are not counted. A detector jump (30 mm in a
+    frame) is no force."""
     ok = np.isfinite(xy[:, 0]) & np.isfinite(pose[:, 0])
-    t, p, q, w = t[ok], xy[ok] / 1000.0, pose[ok], KICK_SPAN
-    if len(t) <= 2 * w:
+    t, p, q = t[ok], xy[ok] / 1000.0, pose[ok]
+    if len(t) < 10:
         return np.empty(0)
-
-    def accel(a: np.ndarray) -> np.ndarray:
-        v = (a[w:] - a[:-w]) / (t[w:] - t[:-w])[:, None]
-        tv = (t[w:] + t[:-w]) / 2
-        return np.linalg.norm(v[w:] - v[:-w], axis=1) / (tv[w:] - tv[:-w])
-
-    at, tilt = t[w:-w], _tilt(q)
-    lo, hi = np.searchsorted(t, at - 0.2), np.searchsorted(t, at + 0.05)
-    cap = ROLL * np.sin(np.radians([tilt[a:b].max() for a, b in zip(lo, hi, strict=True)])) + accel(q[:, :2] / 1000.0)
+    x, tilt, plate = t - t[0], _tilt(q), q[:, :2] / 1000.0
+    a, b, i = np.searchsorted(t, t - KICK_S), np.searchsorted(t, t + KICK_S, side="right"), np.arange(len(t))
     jumps = np.r_[0, np.cumsum((np.diff(t) < 0.03) & (np.linalg.norm(np.diff(p, axis=0), axis=1) > 0.03))]
-    ball = accel(p)
-    return at[(ball > KICK) & (ball > KICK_OVER * cap) & (jumps[2 * w :] == jumps[: -2 * w])]
+    i = i[(i - a >= 4) & (b - i >= 5) & (x - x[a] >= 0.6 * KICK_S) & (x[b - 1] - x >= 0.6 * KICK_S) & (jumps[b - 1] == jumps[a])]
+    a, b, run = a[i], b[i], np.r_[0.0, np.cumsum(x)]
+    dt = (run[b] - run[i]) / (b - i) - (run[i + 1] - run[a]) / (i + 1 - a)  # (from the one window's mean time to the other's)
+    steep = np.array([tilt[s:e].max() for s, e in zip(np.searchsorted(t, t[i] - 0.2), b, strict=True)])
+    cap = ROLL * np.sin(np.radians(steep)) * dt + np.linalg.norm(_slopes(x, plate, i, b) - _slopes(x, plate, a, i + 1), axis=1)
+    hit = np.linalg.norm(_slopes(x, p, i, b) - _slopes(x, p, a, i + 1), axis=1) > cap + KICK
+    at = t[i][hit]
+    rim = np.hypot(*(p[i][hit] * 1000.0).T) > reach_mm
+    return at[at - np.maximum.accumulate(np.where(rim, at, -np.inf)) >= RIM_S]
 
 
 def episodes(times: np.ndarray, gap: float = 0.3) -> list[float]:
@@ -379,7 +392,7 @@ def analyse(name: str, cam: Camera, center: np.ndarray, radius_mm: float) -> tup
     ok = np.isfinite(xy[:, 0])
     ts, r = t[ok] - t[0], np.hypot(*off[ok].T)
     doc = {"tape": file.name, **summary(t, off, pose, [m[0] - t[0] for m in marks])}
-    kicks = outside_force(t, xy, pose) - t[0]
+    kicks = outside_force(t, xy, pose, rig_of()["platform"]["radius"] - radius_mm) - t[0]
     kicks = kicks[kicks >= 0.5]  # (at the start the ball may be rolling in and the plate leaving home)
     doc["outside_s"] = episodes(kicks)
     for p in doc["pushes"]:

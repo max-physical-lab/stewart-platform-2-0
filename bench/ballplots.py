@@ -128,15 +128,20 @@ def steps(runs: list[Run], tol_mm: float, path: Path) -> None:
     fig, ax = _sheet()
     colors = _plt().get_cmap("tab10")
     keys: list[tuple[str, dict[str, Any]]] = []
-    for k, run in enumerate(r for r in runs if r.doc.get("steps", {}).get("each")):
-        each = run.doc["steps"]["each"]
-        keys.append((run.label, {"color": colors(k % 10)}))
+    shown = [r for r in runs if r.doc.get("steps", {}).get("each")]
+    many = len(shown) > 6  # (a legend line a run would cover the curves, #1018)
+    if many:
+        keys.append((f"{len(shown)} runs", {"color": colors(0)}))
+    for k, run in enumerate(shown):
+        each, color = run.doc["steps"]["each"], colors(0 if many else k % 10)
+        if not many:
+            keys.append((run.label, {"color": color}))
         for n, step in enumerate(each):
             until = each[n + 1]["t_s"] if n + 1 < len(each) else float(run.ts[-1])
             m = (run.ts >= step["t_s"]) & (run.ts < until)
             x, r = run.ts[m] - step["t_s"], run.r[m]
             hit = np.inf if step["outside_at_s"] is None else step["outside_at_s"]
-            _part(ax, x, r, x <= hit, ls=STYLE_STEPS[n % 3], color=colors(k % 10), lw=1.2, zorder=2)
+            _part(ax, x, r, x <= hit, ls=STYLE_STEPS[n % 3], color=color, lw=1.2, zorder=2)
             _part(ax, x, r, x > hit, ls=STYLE_STEPS[n % 3], color="0.75", lw=0.7, zorder=1)
     ax.axhline(tol_mm, color="0.3", ls="--", lw=1.0)
     ax.set_xlim(left=0)

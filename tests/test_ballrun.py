@@ -51,11 +51,15 @@ def test_a_goal_step_is_no_push_and_distances_are_from_the_target_in_force():
     assert push["peak_mm"] == 80 and 8.0 < push["t_s"] < 8.2 and push["back_s"] is not None
 
 
-def test_only_an_acceleration_the_plate_could_not_give_is_an_outside_force():
+def test_only_a_velocity_change_the_plate_could_not_give_is_an_outside_force():
     t = np.arange(0.0, 2.4, 0.01)
+    flat = np.zeros((len(t), 6))
     finger = np.stack([np.clip(300.0 * (t - 2.0), 0, 90), np.zeros_like(t)], 1)  # (still, then 0.3 m/s at once)
-    hit = outside_force(t, finger, np.zeros((len(t), 6)))
-    assert len(hit) and abs(hit[0] - 2.0) < 0.1
+    hit = outside_force(t, finger, flat)
+    assert len(hit) and abs(hit[0] - 2.0) < 0.15  # (the line after sees it up to KICK_S early)
+    assert not len(outside_force(t, finger, flat, reach_mm=-1.0))  # (at the rim it is the rim)
+    step = np.stack([np.where(t < 1.5, 0.0, 4.0), np.zeros_like(t)], 1)  # (the detector's centre steps 4 mm: nothing rolls)
+    assert not len(outside_force(t, step, flat))
     roll = np.stack([np.where(t < 2.0, 0.0, 400.0 * (t - 2.0) ** 2), np.zeros_like(t)], 1)  # (0.8 m/s2)
     tilted = np.zeros((len(t), 6))
     tilted[:, 3] = 10.0  # deg: enough for 1.2 m/s2
