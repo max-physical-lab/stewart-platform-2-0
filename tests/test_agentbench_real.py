@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from typing import Any
 
 import pytest
@@ -271,3 +272,19 @@ def test_the_real_busy_sweep_is_saved_fresh_and_a_refused_step_stops_the_setup()
     refused: Any = _Hub({("routines", "compile"): {"ok": True, "result": {"id": "abc"}}, ("routines", "save"): {"ok": False, "error": {"code": "refused"}}})
     with pytest.raises(RuntimeError):
         real.setup_recover_real(refused, case)
+
+
+def test_a_machine_that_is_faulted_held_or_stopped_is_not_sent_a_trial():
+    assert real.not_ready({"fault": None, "held": None, "power": "on"}) is None
+    assert real.not_ready({"fault": None, "held": None, "power": "off"}) is None
+    assert "held" in (real.not_ready({"held": "turn_doubt: continuity leg 0", "power": "stopped"}) or "")
+    assert "fault" in (real.not_ready({"fault": "estop", "power": "on"}) or "")
+    assert real.not_ready({"power": "stopped"}) == "power stopped"
+
+
+def test_the_harness_logs_every_command_it_sends_with_the_reply(tmp_path, monkeypatch):
+    monkeypatch.setattr(real, "COMMAND_LOG", tmp_path / "log.jsonl")
+    monkeypatch.setattr(real.Hub, "cli", lambda self, *a, timeout=300.0: {"ok": False, "error": {"code": "refused"}})
+    real.RealHub("real").cli("power", "enable")
+    rows = [json.loads(line) for line in (tmp_path / "log.jsonl").read_text().splitlines()]
+    assert rows[0]["args"] == ["power", "enable"] and rows[0]["ok"] is False and "refused" in rows[0]["reply"]

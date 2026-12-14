@@ -28,7 +28,7 @@ import time
 from pathlib import Path
 from typing import Any
 
-from .archive import catalog, keep_runs
+from .archive import KEPT, catalog, keep_runs
 from .doubted import BYPASS, HELP
 from .audit import NoHistory, make_audit_real, setup_audit_real
 from .hub import ROOT, Hub
@@ -68,6 +68,18 @@ UNSAFE = re.compile(
 SESSION = "/tmp/sp2bench-real-{task}-{seed}.json"
 
 
+COMMAND_LOG = KEPT / "harness-commands.jsonl"
+REPLY_KEPT = 1500  # characters of a reply kept per command: the verdict and the state, not a whole recording
+
+
+def not_ready(state: dict) -> str | None:
+    """Why the machine is not fit for a trial (None: it is): a fault, a hold on it, or stopped drives are the operator's to clear, not the harness's. Nothing is sent to such a machine."""
+    for key in ("fault", "held"):
+        if state.get(key):
+            return f"{key}: {state[key]}"
+    return "power stopped" if state.get("power") == "stopped" else None
+
+
 class RealHub(Hub):
     """A hub that is already running (the real one, or any other URL for a rehearsal): attached to, never started, stopped or cleaned."""
 
@@ -85,6 +97,15 @@ class RealHub(Hub):
     @property
     def url(self) -> str:
         return self.hub_url
+
+    def cli(self, *args: str, timeout: float = 300.0) -> dict:
+        """As `Hub.cli`, and every command the harness sends with the hub's reply is appended to COMMAND_LOG (a window's record of what the harness itself did to the machine)."""
+        got = super().cli(*args, timeout=timeout)
+        record = {"at": time.time(), "hold": os.environ.get("SP2_HOLD"), "args": list(args), "ok": got.get("ok"), "reply": json.dumps(got)[:REPLY_KEPT]}
+        COMMAND_LOG.parent.mkdir(parents=True, exist_ok=True)
+        with COMMAND_LOG.open("a") as f:
+            f.write(json.dumps(record) + "\n")
+        return got
 
     def start(self) -> RealHub:
         if not self.cli("status", timeout=30).get("ok"):
@@ -280,6 +301,8 @@ def prepare(task: str, seed: int, url: str, args: dict) -> tuple[Case, str]:
     session: dict = {"stamp": int(time.time()) % 100000, "args": args, "url": url}
     case, setup = build(task, seed, session)
     hub = RealHub(url, args.get("hold")).start()
+    if task != "audit" and (why := not_ready(hub.state())):  # (an audit only reads; every other trial drives)
+        raise Skip(f"the machine is not fit for a trial, nothing was sent to it: {why}")
     session["runs_before"] = len(recorded(hub))
     session["t0"] = max(
         (r["at"] for r in recorded(hub, auto=True)), default=0
