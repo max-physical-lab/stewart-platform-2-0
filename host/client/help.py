@@ -149,7 +149,8 @@ def about(row, full: bool) -> dict:
         return listed(row, full)
     lines = row.summary.split("\n")  # (a summary with lines keeps them in its own --help; the listing takes the first)
     score = SCORED.get((row.type, row.action))
-    epilog = score if full or not score else SCORE_POINTER
+    pointer = tracking.BALL_SHORT if row.type == "mode" else SCORE_POINTER  # (a ball trial is judged by these: plain --help names them)
+    epilog = score if full or not score else pointer
     about: dict[str, Any] = {**listed(row, full), "description": row.summary}
     if len(lines) > 1:
         about["description"] = "\n".join(textwrap.fill(x, 79, subsequent_indent="  " if x.startswith(("-", " ")) else "") for x in lines)

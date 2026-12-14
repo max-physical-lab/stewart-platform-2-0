@@ -306,6 +306,10 @@ def step_score(t: ArrayLike, xy: ArrayLike, targets: list[tuple[float, float, fl
     return {"tol_mm": tol_mm, "n": len(each), "each": each, **step_totals(each)}
 
 
+BALL_SHORT = (  # (plain `mode --help`; 20 is ladder.S2_BALL_MM, which tests/test_ball_score.py holds it to)
+    "result.score of a ball trial (mm from the goal, whole trial): held_s = longest stretch within 20 mm, settle_s = s until within it for good, "
+    "reach_s = s until first within it, track_mm = {max, rms}, final_mm = at the last sighting. All fields: `--help --full`."
+)
 BALL_HELP = (
     "result.score of `mode balance --secs` (host/base/tracking.py ball_score): the ball as the camera saw it, its distance from where it was to "
     "rest: track_mm = {max, rms, at_s: when the worst was}; reach_s = s until first within tol.mm; settle_s = s until within it to the end; held_s = longest unbroken stretch "

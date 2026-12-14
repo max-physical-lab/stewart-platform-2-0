@@ -176,8 +176,7 @@ _ROWS: tuple[Verb, ...] = (
             f"- --secs under {BALANCE_MIN_S:g} runs but never passes. --record NAME is used up even by a failed trial.\n"
             "- when its time is up the plate goes level, then holds there (mode idle); the stream target is dropped.\n"
             "- --ctl e=1.5,rest=5 sets this trial's balance law (control/balancer.py ControlSpec); its evidence is not kept.\n"
-            "- checks: `value` is the trial meter's over the second half, `score` the ball's over the whole trial, so their hold times differ;\n"
-            f"  `overrun` (late host ticks, <= {BALANCE_OVERRUN_PCT:g} %) fails a trial on a loaded computer.\n"
+            f"- check `overrun` (late host ticks, <= {BALANCE_OVERRUN_PCT:g} %) fails a trial on a loaded computer.\n"
             "idle is taken at any power state."
         ),
     ),

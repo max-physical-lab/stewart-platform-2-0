@@ -8,6 +8,7 @@ from types import SimpleNamespace
 import numpy as np
 
 from host.base import tracking
+from host.safety.ladder import S2_BALL_MM
 from host.safety.trialmeter import Meter, Trial
 from host.session.modes import Balance
 from hw.ball import BALLS
@@ -111,3 +112,7 @@ def test_a_balance_tells_the_meter_of_a_sighting_its_gate_did_not_take(rig_json)
         bal.frame(Frame(i * 0.01, i * 0.01, cam.project(p, R), np.zeros(2), d_px=cam.diameter(p, R, golf.radius_mm)), host)
     bal.frame(Frame(0.33, 0.33, None, np.zeros(2)), host)  # (no ball in the frame: nothing to tell)
     assert [took for _, took in told[-3:]] == [True, False, True] and len(told) == 32
+
+
+def test_the_short_help_states_the_band_the_score_is_judged_in():
+    assert f"within {S2_BALL_MM:g} mm" in tracking.BALL_SHORT
