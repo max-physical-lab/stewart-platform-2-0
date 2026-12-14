@@ -660,11 +660,6 @@
   }
  },
  {
-  "verb": "cal.vision.tau",
-  "widget": "cal-vision-tau",
-  "args": {}
- },
- {
   "verb": "calrun.vision.apply",
   "widget": "cal-vision-apply",
   "args": {}
