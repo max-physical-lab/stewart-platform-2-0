@@ -1,6 +1,6 @@
 """The trial's `overrun` check (host/safety/ladder.py OVERRUN_MAX, #606): its ceiling is the one derivation, and the verb table's words say the same number."""
 
-from host.contract import verbtable
+from host.contract import verbs, verbtable
 from host.safety import ladder
 
 REAL_RUNS = (
@@ -35,4 +35,9 @@ def test_the_ceiling_is_the_floors_mean_plus_three_sd():
 
 
 def test_the_verb_tables_words_name_the_same_ceiling():
-    assert verbtable.BALANCE_OVERRUN_PCT == ladder.OVERRUN_MAX * 100
+    assert verbtable.BALANCE_OVERRUN_PCT == ladder.OVERRUN_MAX * 100 and verbtable.EMU_LATE_PCT == ladder.EMU_LATE_MAX * 100
+
+
+def test_run_help_says_beforehand_when_a_recording_will_not_count():
+    run = next(v for v in verbs.rows() if (v.type, v.action) == ("script", None))
+    assert f"counts is no above {ladder.OVERRUN_MAX * 100:g} %" in run.summary and f"(emulator {ladder.EMU_LATE_MAX * 100:g} %)" in run.summary

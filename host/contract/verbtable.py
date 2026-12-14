@@ -20,6 +20,7 @@ BALANCE_MIN_S = (
     10.0  # s: the shortest trial that can pass (host/safety/ladder.py S1_MIN_SECS: tests/test_verbs.py pins it; ladder is not imported here, it pulls numpy)
 )
 BALANCE_OVERRUN_PCT = 0.75  # %: the trial's overrun ceiling (host/safety/ladder.py OVERRUN_MAX x 100: tests/test_ladder_overrun.py pins it)
+EMU_LATE_PCT = 0.2  # %: the emulator's (EMU_LATE_MAX x 100: the same test pins it)
 BALANCE_TRIAL_S = 20.0  # s: the trial a Balance press asks for (the page fills it; must be >= S1_MIN_SECS, host/safety/ladder.py: tests/test_verbs.py pins it)
 # secs has no row bound: a row bound is inclusive and cannot say (0, TRIAL_MAX_S]; realmodes.parse is the one check for it.
 
@@ -247,7 +248,7 @@ _ROWS: tuple[Verb, ...] = (
         args=args("name?:str@ traj?:traj dt?:num to?:num peak?:num gate?:num cmd_sha1?:str replay_of?:str record?:slug routine?:slug"),
         widget="script.run",
         cli="run [NAME] [--traj FILE --dt S] [--to T] [--peak P] [--gate G] [--record ID] [--routine NAME] [--cmd-sha1 H] [--replay-of H]",
-        summary="run a script: the platform runs a saved routine as it was compiled (`run NAME`, NAME the routine's; no parameters: a different amplitude is a different routine: `routines compile`, then `routines save NAME --compiled ID` (a person: /script.html); the plate must be home, and the routine compiled for this machine, else refused: Move home, or recompile; nothing is walked or planned at the press; always recorded, under `--record ID` or a stamped name: `runs get` takes that recording's name, not the routine's; never slowed), the crank-level rig arrive, roundtrip, or a sampled traj (record: tape it). Crank rig: a stopped machine is enabled first (rigengine.start_run); a run under way refuses at the press (known gap: press-then-refuse)",
+        summary=f"run a script: the platform runs a saved routine as it was compiled (`run NAME`; a different amplitude is a different routine: `routines compile`, then `routines save NAME --compiled ID`; the plate must be home and the routine compiled for this machine, else refused; nothing is planned at the press; always recorded, under `--record ID` or a stamped name (`runs get` takes that name, not the routine's); never slowed; its counts is no above {BALANCE_OVERRUN_PCT:g} % of the host's ticks late (emulator {EMU_LATE_PCT:g} %): a loaded computer, run it again), or on the crank-level rig arrive, roundtrip, or a sampled traj (a stopped machine is enabled first; refused while a run is under way)",
     ),
     Verb(
         "script",
