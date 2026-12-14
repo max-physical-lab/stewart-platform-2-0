@@ -134,10 +134,12 @@ class RealSensor:
         timer.start()
         self._end(old)
 
-    def unlinger(self) -> None:
+    def unlinger(self) -> bool:
+        """The readers' hold let go now: whether there was one and no run holds the camera beside it (camd goes back to its board profile)."""
         with self.lock:
             old, self.lingering = self.lingering, None
         self._end(old)
+        return old is not None and not self.runs
 
     @staticmethod
     def _end(kept: tuple[threading.Timer, Hold] | None) -> None:

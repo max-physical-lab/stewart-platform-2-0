@@ -24,6 +24,7 @@ from . import emuadmit
 from host.machine import fan as fanmod, light as lightmod, realmachine
 from host.machine.absent import AbsentMachine
 from host.served import (
+    realball,
     realsense,
     realmodes,
     realmove,
@@ -242,6 +243,10 @@ def record(live, page, msg: dict) -> None:
 # calrun.record's served entries (host/calrun/calrecord.py Hub): the script path above, the balance trial, the recording's tape path, the collect
 RECORD_HUB = calrecord.Hub(script=record, tape_path=runbundle.tape_file, collect=realrecord.collect_tape)
 
+# the verbs that record through camd (a board or lens record, a filmed run): the readers' camera subscription is dropped before they run
+# (host/served/realball.py free_camera): a read never holds control up
+CAMERA_VERBS = frozenset({("script", None), ("calrun", "record"), ("calrun", "board.record"), ("calrun", "lens.record")})
+
 # the real machine's handlers, one per verb row (or per type, where the type's rows share one): host/verbs.handler_for finds them;
 # a verb with no handler here is refused ("not on the real machine yet"), and tests/test_verbs.py pins that every row has one
 REAL_HANDLERS = {
@@ -285,6 +290,8 @@ def run(live, page, msg: dict) -> None:
     if handler is None:
         raise ValueError(f"{kind}: not on the real machine yet")
     try:
+        if live.policy.key(msg) in CAMERA_VERBS:
+            realball.free_camera(live.session)
         handler(live, page, msg)
     finally:
         realreads.ran(live, page, msg)

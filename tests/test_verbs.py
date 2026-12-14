@@ -65,6 +65,7 @@ DELIBERATE = {
             ("cal", "wiring"),
             ("ladder", "status"),
             ("esp", "lines"),  # the ESP's lines a G474 already passed up: a read (host/machine/realesp.py)
+            ("sense", None),  # the plate IMU, the ball and the camera's health: a read at any time (host/served/realsense.py)
             ("fan", "get"),  # the fan's state as the G474 answers it: a read (host/machine/fan.py)
             ("light", "get"),  # the lamp's level as the G474 answers it: a read (host/machine/light.py)
             VISION,

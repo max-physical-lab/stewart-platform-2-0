@@ -14,7 +14,10 @@ import numpy as np
 import pytest
 
 from core.rig import rig_of
-from host.served import realball, realsensor
+from host.calrun import boardrec
+from host.camera import camproxy
+from host.contract import verbs
+from host.served import realball, realcmd, realsensor
 from host.served.realsensor import RealSensor
 from hw.camera import Camera
 from kin.crank import pose_rotation
@@ -80,7 +83,7 @@ def _ticked(remote: RemoteSensor, cam: Camera) -> Iterator[RealSensor]:
 
 
 @contextmanager
-def _camd(picture: np.ndarray, cam: Camera, tmp_path, monkeypatch) -> Iterator[tuple[RealSensor, RemoteSensor]]:
+def _camd(picture: np.ndarray, cam: Camera, tmp_path, monkeypatch) -> Iterator[tuple[RealSensor, RemoteSensor, camd.Camd]]:
     """camd's real ball head on `picture`, and the session's sensor on it."""
     monkeypatch.setattr(camd, "OUT", tmp_path / "board")
     d = camd.Camd(lambda _p: Still(picture), Target())
@@ -91,7 +94,7 @@ def _camd(picture: np.ndarray, cam: Camera, tmp_path, monkeypatch) -> Iterator[t
     assert isinstance(remote, RemoteSensor)
     try:
         with _ticked(remote, cam) as sensor:
-            yield sensor, remote
+            yield sensor, remote, d
     finally:
         d.src.close()
 
@@ -99,7 +102,7 @@ def _camd(picture: np.ndarray, cam: Camera, tmp_path, monkeypatch) -> Iterator[t
 @pytest.mark.parametrize("xy, radius", [((30.0, -20.0), 20.0), ((-25.0, 35.0), 27.0)])
 def test_sense_reads_the_ball_through_camd(tmp_path, monkeypatch, xy, radius):
     cam = Camera(rig_of())
-    with _camd(_picture(cam, xy, radius), cam, tmp_path, monkeypatch) as (sensor, _):
+    with _camd(_picture(cam, xy, radius), cam, tmp_path, monkeypatch) as (sensor, _, _):
         got = realball.ball(_session(sensor))
     assert got.get("seen") and "why" not in got, got
     assert np.hypot(got["xy_mm"][0] - xy[0], got["xy_mm"][1] - xy[1]) < 1.5, got
@@ -109,7 +112,7 @@ def test_sense_reads_the_ball_through_camd(tmp_path, monkeypatch, xy, radius):
 
 def test_reads_within_the_linger_open_camd_once_and_it_closes_after(tmp_path, monkeypatch):
     cam = Camera(rig_of())
-    with _camd(_picture(cam, (30.0, -20.0), 20.0), cam, tmp_path, monkeypatch) as (sensor, remote):
+    with _camd(_picture(cam, (30.0, -20.0), 20.0), cam, tmp_path, monkeypatch) as (sensor, remote, _):
         reads = [realball.ball(_session(sensor)) for _ in range(5)]
         assert all(r.get("seen") for r in reads), reads
         assert all(b["t"] > a["t"] for a, b in pairwise(reads)), reads  # (each a frame exposed after its own ask)
@@ -117,6 +120,27 @@ def test_reads_within_the_linger_open_camd_once_and_it_closes_after(tmp_path, mo
         monkeypatch.setattr(realsensor, "LINGER_S", 0.2)
         realball.ball(_session(sensor))
         assert holds_within(lambda: remote.phase == "idle")
+
+
+def test_a_record_takes_the_camera_at_once_and_readers_are_told_until_it_ends(tmp_path, monkeypatch):
+    cam = Camera(rig_of())
+    with _camd(_picture(cam, (30.0, -20.0), 20.0), cam, tmp_path, monkeypatch) as (sensor, remote, d):
+        monkeypatch.setattr(camproxy, "health", d.health)  # (what the hub asks camd's HTTP side)
+        session = _session(sensor)
+        assert realball.ball(session).get("seen") and d.health()["profile"] == "ball"
+        live = SimpleNamespace(session=session, policy=verbs.policy_for("real"))
+        ran: list[str] = []
+        monkeypatch.setattr(realcmd.leasing, "leads", lambda *a: True)
+        monkeypatch.setitem(realcmd.REAL_HANDLERS, "calrun.board.record", lambda *_: ran.append(d.health()["profile"]))
+        monkeypatch.setattr(realcmd.realreads, "ran", lambda *a: None)
+        t0 = time.monotonic()
+        realcmd.run(live, 1, {"type": "calrun", "action": "board.record", "name": "a"})
+        assert ran == ["board"] and remote.phase == "idle" and time.monotonic() - t0 < realball.SWITCH_S  # (the linger is gone)
+        assert not [w for w in boardrec.missing(boardrec.CRANK, "off", None, 0.0, d.health(), False) if "camera" in w]
+        d.record("cal", "plate", 20.0)
+        assert "camera in use by the recording 'cal'" in realball.ball(session)["why"] and remote.phase == "idle"
+        d.stop()
+        assert realball.ball(session).get("seen")
 
 
 def test_camd_lost_while_only_readers_look_leaves_the_camera_usable():

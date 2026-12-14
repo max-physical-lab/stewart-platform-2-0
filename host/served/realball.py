@@ -10,13 +10,41 @@ from typing import TYPE_CHECKING
 import numpy as np
 
 from core.rig import rig_of
+from host.camera import camproxy
 
-from .realsensor import measured_plate
+from .realsensor import Holdable, measured_plate
 
 if TYPE_CHECKING:
     from hw.camera import Frame
 
 SEEN_S = 0.5  # s of frames exposed after the ask that are looked through for one with the ball
+SWITCH_S = 5.0  # s waited for camd to be back on its board profile and grabbing, once the readers let go (it reopens the camera)
+
+
+def free_camera(session) -> None:
+    """Control is about to use the camera (a record, a filmed run): the readers' subscription is dropped now, and camd is waited for on its
+    board profile, grabbing again. Without one there is nothing to wait for: a read never holds control up."""
+    sensor = session.runner.sensor
+    if sensor is None or not sensor.unlinger():
+        return
+    end, seen = time.monotonic() + SWITCH_S, None
+    while time.monotonic() < end:
+        got = camproxy.health()
+        if got.get("profile") == "board":
+            if seen is not None and got["frames"] > seen:
+                return
+            seen = got["frames"]
+        elif got.get("camera") != "ok":
+            return  # (no camera to wait for: the control's own check says so)
+        time.sleep(0.05)
+
+
+def _in_use() -> str | None:
+    """Why readers may not open the camera now: camd is recording for someone (a calibration's record, a run's video)."""
+    got = camproxy.health()
+    if rec := got.get("recording") or got.get("video"):
+        return f"camera in use by the recording {rec['name']!r}: read again when it ends"
+    return None
 
 
 def _frame(session, sensor) -> Frame | None:
@@ -43,6 +71,8 @@ def ball(session) -> dict:
     sensor = session.runner.sensor
     if sensor is None:
         return {"why": "this session has no camera"}
+    if isinstance(sensor.sensor, Holdable) and not sensor.runs and (why := _in_use()) is not None:  # (a run's own stream is read as it is)
+        return {"why": why}
     hold = sensor.hold(run=False)
     if (why := sensor.wait_ready()) is not None:
         hold.release()
