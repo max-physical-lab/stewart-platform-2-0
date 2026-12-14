@@ -89,6 +89,13 @@ needs = []
 serves = "bench"
 
 [[rule]]
+# 部署的切換會重啟 hub：啟動那陣 CPU 與 REAL hub 搶核心。REAL 的 run 持有 bench 或在佇列等它時，切換就等（jobdesk `yields`；
+# 12-15 校正板最後一次放置的 REAL job 跑到一半，SIM 在 22:10Z 被部署，Agent0 決定）。prepare 不重啟任何東西，照舊。
+match = 'deploy/deploy-felix\.sh(?!.*--prepare-only)'
+needs = []
+yields = "bench"
+
+[[rule]]
 # rtf.sh around the timing tests is a pass/fail verdict: a rented node taken whole (--alone) judged the tier as felix did (#507). Around anything
 # else it records a number, comparable only on one machine.
 match = 'host/server\.py|vision/camd|ident/camlatency|tools/calrun|tools/rtf\.sh(?!.*\bpytest\b.* -m \S*timing\b)'
