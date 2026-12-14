@@ -398,10 +398,15 @@ assets_() {
   mine= there= sums_here= sums_there=
   case $target_name in felix | oscar)  # only a Mac has a main copy to link to; a node is shipped to whatever a signature says (3 s of imports a side)
     sig='from space.signature import assets_signature as s; print(s())'
+    # Both sides at once, the other Mac's in one ssh session (a signature is seconds of imports: one after the other they were most of a send).
+    # Its first line is its signature (empty: not to be had), the rest its digests; a digest that fails fails the session.
+    far=$(mktemp)
+    ssh_ "$target" "cd $repo && { PATH=\$HOME/.local/bin:/opt/homebrew/bin:\$PATH uv run python -c $(q "$sig") 2>/dev/null || echo; } && shasum -a 256 $JUDGED 2>&1" >"$far" 2>/dev/null &
+    asked=$!
     mine=$(cd "$top" && uv run python -c "$sig" 2>/dev/null) || mine=
-    there=$(ssh_ "$target" "cd $repo && PATH=\$HOME/.local/bin:/opt/homebrew/bin:\$PATH uv run python -c $(q "$sig")" 2>/dev/null) || there=
     sums_here=$(cd "$top" && shasum -a 256 $JUDGED 2>&1) || sums_here=
-    sums_there=$(ssh_ "$target" "cd $repo && shasum -a 256 $JUDGED 2>&1") || sums_there= ;;
+    if wait "$asked"; then there=$(head -n 1 "$far"); sums_there=$(tail -n +2 "$far"); fi
+    rm -f "$far" ;;
   esac
   if [ -n "$mine" ] && [ "$mine" = "$there" ] && [ -n "$sums_here" ] && [ "$sums_here" = "$sums_there" ] && [ "${SP2_FELIX_ASSETS:-}" != ship ]; then
     ssh_ "$target" "mkdir -p $run/web $run/cad && ln -sfn ~/$repo/web/assets $run/web/assets && ln -sfn ~/$repo/cad/out $run/cad/out"  # (-n: a link already there is replaced, never followed: a plain -s made main's web/assets/assets)
