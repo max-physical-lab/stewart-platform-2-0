@@ -138,10 +138,42 @@ def test_relay_is_graded_in_parts_the_cause_the_held_time_and_the_plate_figure()
 def test_a_relay_trial_on_a_hub_whose_loop_stalled_for_seconds_is_inconclusive(tmp_path):
     from evals.agentbench import relay
 
-    hub = _hub(None)
+    from evals.agentbench.hub import Hub
+
+    assert relay.stalled(_hub(None)) == ""  # (not an emulator hub: no log of its own)
+    hub = Hub(9999)
     hub.state_dir = tmp_path
     assert relay.stalled(hub) == ""
     (tmp_path / "hub.log").write_text(json.dumps({"event": "loop_stall", "fields": {"ms": 1106.0}}) + "\n")
     assert relay.stalled(hub) == ""  # (a second's stall is the usual load, not a cut trial)
     (tmp_path / "hub.log").write_text(json.dumps({"event": "loop_stall", "fields": {"ms": 31090.6}}) + "\n")
     assert "31 s" in relay.stalled(hub)
+
+
+def _seeded(seed, at, commit="aaa", correct=50.0, calls=4, tokens=2000, secs=40.0, **extra):
+    return {**_row(correct=correct, calls=calls, tokens=tokens, secs=secs, commit=commit), "seed": seed, "at": at, **extra}
+
+
+def test_paired_compares_each_seed_with_itself_and_pairs_a_version_with_its_own_second_run():
+    from evals.agentbench import paired
+
+    rows = [_seeded(s, s, calls=4 + s) for s in (1, 2, 3)] + [_seeded(s, 10 + s, calls=5 + s) for s in (1, 2, 3)]  # (second runs: one call more on every seed)
+    aa = paired.paired(rows, "hold", "emu", "aaa", "aaa")
+    assert aa["seeds"] == [1, 2, 3] and aa["calls_x"]["k"] == 3 and aa["calls_x"]["median_diff"] > 0 and aa["calls_x"]["mdd"] == 0.0
+    assert aa["calls_x"]["unpaired_mdd"] > 0  # (the seeds differ among themselves, a pairing takes that out)
+    b = [_seeded(s, 20 + s, commit="bbb", calls=4 + s, correct=0.0 if s == 2 else 50.0) for s in (1, 2, 3)]
+    ab = paired.paired(rows + b, "hold", "emu", "aaa", "bbb")
+    assert ab["seeds"] == [1, 2, 3] and ab["only_a"] == 1 and ab["only_b"] == 0 and ab["calls_x"]["k"] == 2
+
+
+def test_a_run_that_stopped_the_script_is_told_from_one_that_waited(tmp_path):
+    from evals.agentbench import paired
+
+    def transcript(name, command):
+        tr = tmp_path / name
+        tr.write_text(_lines(*_call(1, command, "ok", "m1", 5)))
+        return str(tr)
+
+    assert paired.stopped_script({"transcript": transcript("a.jsonl", "sp stop-script")}) is True
+    assert paired.stopped_script({"transcript": transcript("b.jsonl", "sp wait idle")}) is False
+    assert paired.stopped_script({}) is False
