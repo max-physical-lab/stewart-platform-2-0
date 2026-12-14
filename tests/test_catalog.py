@@ -31,9 +31,10 @@ def test_records_are_found_by_commit_machine_and_the_window_that_made_them(tmp_p
     (tmp_path / "agentbench" / "index.jsonl").write_text(json.dumps(index) + "\n")
     links = tmp_path / "links"
     links.mkdir()
-    stamp = time.strftime("%Y%m%d-%H%M%S", time.localtime(now - 100))
+    stamp = time.strftime("%Y%m%d-%H%M%S", time.gmtime(now - 100))  # the hub names its log in UTC
     (links / f"link-{stamp}.jsonl").write_text(json.dumps({"kind": "session", "machine": "real:sn:1"}) + "\n" + '{"kind": "torn')
-    os.link(links / f"link-{stamp}.jsonl", links / f"link-{stamp}.jsonl.pin1.0")
+    for n in (0, 2):  # segment 1 is gone: the row says so
+        (links / f"link-{stamp}.jsonl.raw.{n}.gz").write_bytes(b"z" * 100)
     os.utime(links / f"link-{stamp}.jsonl", (now, now))
     (tmp_path / "tapes" / "torn.tape.mcap").write_bytes(b"not an mcap")
 
@@ -42,9 +43,11 @@ def test_records_are_found_by_commit_machine_and_the_window_that_made_them(tmp_p
         return {r["name"]: r for r in map(json.loads, capsys.readouterr().out.splitlines())}
 
     every = found()
-    assert set(every) == {"real-1", "emu-1", "bench-1", f"link-{stamp}.jsonl", "torn.tape.mcap"}  # the pinned second name is one record
+    assert set(every) == {"real-1", "emu-1", "bench-1", f"link-{stamp}.jsonl", "torn.tape.mcap"}
     assert every["real-1"]["purpose"] == "swap trial" and every["real-1"]["who"] == "bench agent"
     assert every[f"link-{stamp}.jsonl"]["ball"] == "tennis"
+    assert every[f"link-{stamp}.jsonl"]["start"] == int(now - 100)
+    assert (every[f"link-{stamp}.jsonl"]["segments"], every[f"link-{stamp}.jsonl"]["gaps"]) == (2, 1)
     assert "purpose" not in every["emu-1"]  # a REAL window says nothing about a simulator's run
     assert every["bench-1"]["purpose"] == "grade" and every["bench-1"]["ball"] == "rand:3"
     assert every["torn.tape.mcap"]["error"]

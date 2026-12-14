@@ -1,6 +1,7 @@
 """What the link stands on (host/link/linkio.py, host/link/linklog.py): one process on the port, a short write timeout, the raw log."""
 
 import gzip
+import hashlib
 import os
 import threading
 import time
@@ -10,7 +11,7 @@ from typing import cast
 import numpy as np
 import pytest
 
-from host.link import wire
+from host.link import linklog, wire
 from host.link.linkio import WRITE_TIMEOUT, Clock, EventLog, FdTransport, LinkClosed, SerialTransport
 from host.link.linklog import DOWN, UP, RawLog, read_raw, replay, segments
 
@@ -101,18 +102,64 @@ def test_the_raw_log_keeps_every_frame_both_ways_across_rotations_and_replays(tm
 
 def test_a_restarted_log_appends_new_segments_and_a_cut_record_is_skipped(tmp_path):
     clock = Clock()
-    a = RawLog(tmp_path / "r", clock)
+    a = RawLog(tmp_path / "r.raw", clock)
     a.down(b"one")
     a.close()
-    b = RawLog(tmp_path / "r", clock)
+    b = RawLog(tmp_path / "r.raw", clock)
     b.up(b"two")
     b.close()
-    assert [(d, x) for _, d, x in read_raw(tmp_path / "r")] == [(DOWN, b"one"), (UP, b"two")]
-    seg = segments(tmp_path / "r")[-1]
-    plain = seg.with_suffix("")  # a crashed host's last segment: never compressed, its last header cut mid-record
-    plain.write_bytes(gzip.decompress(seg.read_bytes()) + b"\x00" * 5)
+    assert [(d, x) for _, d, x in read_raw(tmp_path / "r.raw")] == [(DOWN, b"one"), (UP, b"two")]
+    seg = segments(tmp_path / "r.raw")[-1]
+    part = seg.with_suffix(".part")  # a crashed host's last segment: never sealed, its last header cut mid-record
+    left = gzip.decompress(seg.read_bytes()) + b"\x00" * 5
+    part.write_bytes(left)
     seg.unlink()
-    assert [x for _, _, x in read_raw(tmp_path / "r")] == [b"one", b"two"]
+    assert [x for _, _, x in read_raw(tmp_path / "r.raw")] == [b"one", b"two"]
+    RawLog(tmp_path / "other.raw", clock).close()  # the next writer in the folder seals it, byte for byte
+    assert not part.exists() and gzip.decompress(seg.read_bytes()) == left
+
+
+def test_an_open_segment_is_a_part_file_that_no_other_writer_seals(tmp_path):
+    clock = Clock()
+    live = RawLog(tmp_path / "a.raw", clock)
+    live.down(b"one")
+    for _ in range(500):
+        if (tmp_path / "a.raw.0.part").stat().st_size:
+            break
+        time.sleep(0.01)
+    RawLog(tmp_path / "b.raw", clock).close()
+    assert (tmp_path / "a.raw.0.part").exists() and not (tmp_path / "a.raw.0.gz").exists()
+    live.close()
+    assert not (tmp_path / "a.raw.0.part").exists() and [x for _, _, x in read_raw(tmp_path / "a.raw")] == [b"one"]
+
+
+def test_a_segment_that_cannot_be_proven_compressed_keeps_its_original(tmp_path, monkeypatch):
+    seg = tmp_path / "a.raw.0.part"
+    seg.write_bytes(b"x" * 1000)
+    monkeypatch.setattr(linklog.gzip, "decompress", lambda data: b"other")
+    linklog.seal(seg)
+    assert seg.read_bytes() == b"x" * 1000 and not (tmp_path / "a.raw.0.gz").exists()
+
+
+def test_segments_are_read_from_the_state_dir_and_the_offload_disk_and_a_lost_one_is_said(tmp_path, monkeypatch):
+    """Retention moves a log's segments one at a time: a reader of one folder replayed a part of the log as if it were all of it."""
+    state, offload = tmp_path / "state", tmp_path / "offload"
+    monkeypatch.setenv("SP2_STATE_DIR", str(state))
+    monkeypatch.setenv("SP2_BACKUP_DEST", str(offload))
+    log = RawLog(state / "links" / "l.raw", Clock(), segment=20)
+    for word in (b"one", b"two", b"six"):
+        log.down(word)
+    log.close()
+    (offload / "links").mkdir(parents=True)
+    first = segments(state / "links" / "l.raw")[0]
+    sha = hashlib.sha256(gzip.decompress(first.read_bytes())).hexdigest()
+    (state / "RETAINED.sha256").write_text(f"{sha}  links/l.raw.0\n")
+    first.rename(offload / "links" / first.name)
+    for base in (state / "links" / "l.raw", offload / "links" / "l.raw"):
+        assert [x for _, _, x in read_raw(base)] == [b"one", b"two", b"six"]
+    (offload / "links" / first.name).unlink()
+    with pytest.raises(FileNotFoundError, match="moved to the offload disk"):
+        list(read_raw(state / "links" / "l.raw"))
 
 
 def test_the_raw_writer_writes_a_backlog_in_batches_and_its_losses_show_in_the_link_stats(tmp_path):

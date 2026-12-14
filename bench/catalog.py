@@ -4,7 +4,7 @@
                                                              [--text S] [--since YYYY-MM-DD] [--json]
 
 One row for each tape (what its header pins: commit, firmware, calibration, rig, machine) and for each link log (the powered periods no tape
-covers, #1004). Why a run was made, by whom and on which ball is joined on where someone wrote it down: the REAL windows noted in
+covers, #1004; `segments` raw segments of it found on either disk, `gaps` numbers missing between them). Why a run was made, by whom and on which ball is joined on where someone wrote it down: the REAL windows noted in
 <root>/windows.jsonl (by time) and agentbench's <root>/agentbench/index.jsonl (by record folder). `--root` adds a copy kept elsewhere (the offload
 drive); without it the state dir is read, then its offload copy when the drive is mounted (`--no-offload` leaves the drive asleep). The first root is
 the state dir and the rest are copies of it: every row says where its record is (`where`: local | offload | both), its `rel` (the id for
@@ -13,6 +13,7 @@ core.storage.resolve, which finds it wherever retention moved it) and its `sha25
 from __future__ import annotations
 
 import argparse
+import calendar
 import itertools
 import json
 import re
@@ -23,10 +24,11 @@ from pathlib import Path
 from typing import Any
 
 from core import paths, storage
+from host.link import linklog
 from host.tapes import tape, tapename
 
 Row = dict[str, Any]
-LINK = re.compile(r"link-(\d{8}-\d{6})\.jsonl(\.pin[\d.]+)?$")
+LINK = re.compile(r"link-(\d{8}-\d{6})\.jsonl$")
 PINS = ("git", "fw", "cfg", "calibration_sha", "rig_sha", "robot_hash", "machine")
 LINK_HEAD = 40  # lines: a link log says what it is (its session and firmware events) before its first health lines fill it
 
@@ -48,6 +50,8 @@ def _json_lines(path: Path) -> Iterator[Row]:
 
 def _tape(path: Path) -> Row:
     head = tape.header_of(str(path))
+    if not head:
+        raise ValueError("no header line: not a tape, or one cut before its first line")
     meta = head.get("meta") or {}
     stem = tapename.stem_of(path)
     manifest: Row = next(_json_lines(path.with_name(f"{stem}.manifest.json")), {})
@@ -73,30 +77,30 @@ def _link(path: Path, stamp: str) -> Row:
             said.update({k: event.get(k) for k in ("machine", "git")})
         elif event.get("kind") == "firmware":
             said["fw"] = event.get("fw")
-    raw = sum(f.stat().st_size for f in path.parent.glob(f"{path.name}.raw.*"))
+    base = Path(f"{path}.raw")
+    raw = linklog.segments(base)
+    last = linklog.number(base, raw[-1].name) if raw else None
     return {
         "kind": "link",
         "name": path.name,
-        "start": time.mktime(time.strptime(stamp, "%Y%m%d-%H%M%S")),  # (the name is local time)
+        "start": calendar.timegm(time.strptime(stamp, "%Y%m%d-%H%M%S")),  # (the name is UTC: deploy/hooks/launch.sh)
         "end": path.stat().st_mtime,
         **{k: said.get(k) for k in PINS},
-        "bytes": path.stat().st_size + raw,
+        "bytes": path.stat().st_size + sum(f.stat().st_size for f in raw),
+        "segments": len(raw),
+        "gaps": 0 if last is None else last + 1 - len(raw),
     }
 
 
 def _records(root: Path) -> Iterator[Row]:
-    seen: set[tuple[int, int]] = set()  # (a pinned link log is a second name of one file)
     for path in sorted(root.rglob("*")):
         link = LINK.match(path.name)
         if not (link or path.name.endswith((tapename.SUFFIX, tapename.OLD_SUFFIX))) or not path.is_file():
             continue
-        at = path.stat()
-        if (at.st_dev, at.st_ino) in seen:
-            continue
-        seen.add((at.st_dev, at.st_ino))
         try:
             row = _link(path, link[1]) if link else _tape(path)
         except Exception as e:  # noqa: BLE001 (a torn or foreign file is listed with what was wrong: a catalogue that stops at it hides the rest)
+            at = path.stat()
             row = {"kind": "link" if link else "tape", "name": path.name, "start": at.st_mtime, "end": at.st_mtime, "error": f"{type(e).__name__}: {e}"}
         yield {**row, "path": str(path), "rel": str(path.relative_to(root))}
 

@@ -34,7 +34,7 @@ class Location:
     path: Path | None  # what to open: the local file, else the offload copy (None: nothing readable now)
     sha256: str | None  # the hash on record (None: no ledger line): of the CONTENT, so it holds for a packed copy too
     offload_online: bool
-    encoding: Literal["gzip"] | None = None  # the offload copy is `<rel>.gz` (core/storepack.py): `read_bytes` decompresses; `path` is the .gz
+    encoding: Literal["gzip"] | None = None  # the offload copy is `<rel>.gz`: `read_bytes` decompresses; `path` is the .gz
 
 
 def offload_root() -> Path | None:
@@ -99,7 +99,7 @@ def locate(rel: str, state: Path | None = None, offload: Path | None = None) -> 
 
 
 def _offload_copy(there: Path) -> tuple[Path, Literal["gzip"] | None] | None:
-    """The drive's copy of one record: the file itself, else its `.gz` (core/storepack.py: same content, smaller encoding)."""
+    """The drive's copy of one record: the file itself, else its `.gz` (same content, smaller encoding)."""
     if there.exists():
         return there, None
     packed = there.with_name(there.name + ".gz")
@@ -123,6 +123,30 @@ def read_bytes(rel: str, state: Path | None = None, offload: Path | None = None)
     loc = locate(rel, state, offload)
     path = resolve(rel, state, offload)
     return gzip.decompress(path.read_bytes()) if loc.encoding == "gzip" else path.read_bytes()
+
+
+def twins(folder: Path, state: Path | None = None, offload: Path | None = None) -> list[Path]:
+    """The same folder on the other disk (state dir <-> offload disk), when it is there: retention moves a folder's files one at a time."""
+    offload = offload if offload is not None else offload_root()
+    if offload is None:
+        return []
+    here, state, offload = folder.resolve(), (state or paths.state_dir()).resolve(), offload.resolve()
+    for root, other in ((state, offload), (offload, state)):
+        if here.is_relative_to(root):
+            there = other / here.relative_to(root)
+            return [there] if there.is_dir() else []
+    return []
+
+
+def moved(folder: Path, state: Path | None = None, offload: Path | None = None) -> set[str]:
+    """Names of the files a ledger says retention moved out of `folder` (empty for a folder outside the state dir and its offload copy)."""
+    offload = offload if offload is not None else offload_root()
+    here, state = folder.resolve(), (state or paths.state_dir()).resolve()
+    root = next((r for r in (state, offload.resolve() if offload else None) if r is not None and here.is_relative_to(r)), None)
+    if root is None:
+        return set()
+    under = here.relative_to(root)
+    return {Path(rel).name for rel in ledger(state, offload) if Path(rel).parent == under}
 
 
 POLICY = paths.ROOT / "deploy" / "storage-policy.json"

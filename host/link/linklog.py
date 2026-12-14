@@ -2,24 +2,29 @@
 
 `EventLog`: what happened on the link, in order: a ring in memory and, with a path, one JSON object a line.
 Thread-safe: `add(kind, **fields)` stamps the event with the link clock. With `raw=True` (and a path) it also owns
-a `RawLog` beside it (`<path>.raw.<n>`), which `close()` closes.
+a `RawLog` beside it (`<path>.raw.<n>...`), which `close()` closes.
 
 `RawLog`: every byte that crossed the wire, with its direction and link time: the TARGETs and POWER/CONFIG frames
 written (`down`, the exact frame) and what was read (`up`, the chunk as the pipe gave it, garbage included). Records
-are  <t f64, dir u8, n u32> + n bytes, appended to segment files of at most `segment` bytes. This log deletes nothing (#1002):
-a closed segment is compressed in place (`<path>.raw.<n>.gz`), and what leaves the disk is decided by the ops backup and
-retention (deploy/ops.json), only after the cold drive holds a copy with the same hash.
+are  <t f64, dir u8, n u32> + n bytes, appended to segment files of at most `segment` bytes. This log deletes nothing (#1002).
+This module is the one compressor of a link log: the segment being written is `<path>.raw.<n>.part` (locked; the backup and
+the retention skip `*.part`, so no disk ever gets a half segment), a closed one is `<path>.raw.<n>.gz`, proven to read back to
+the same bytes before the `.part` goes. A writer that died leaves its `.part`; the next one opened in the folder seals it.
+What leaves the disk is decided by the ops backup and retention (deploy/ops.json), only after the offload disk holds a copy
+with the same hash. `segments`/`read_raw(path)` read both disks: retention moves a log's segments one at a time.
 `read_raw(path)` yields (t, dir, bytes) in order; `replay(path)` decodes them with the wire codec (one decoder a
 direction) into (t, dir, message).
 """
 
 from __future__ import annotations
 
+import fcntl
 import gzip
 import json
 import logging
 import os
 import queue
+import re
 import shutil
 import struct
 import threading
@@ -27,6 +32,8 @@ from collections import deque
 from collections.abc import Callable
 from pathlib import Path
 from typing import TYPE_CHECKING, Iterator
+
+from core import storage
 
 from .. import jsonlog
 from . import wire
@@ -57,16 +64,39 @@ def io_error(owner: str, what: str, e: Exception) -> None:
         pass
 
 
-def _compress(seg: Path) -> None:
-    """A closed segment -> `<segment>.gz` (level 1: 4.6x on a bench segment, 0.4 s of CPU for its 32 MB on felix). A failure keeps the segment as it is."""
-    part = seg.with_name(f"{seg.name}.gz.part")
+def seal(seg: Path, level: int = 1) -> None:
+    """A finished segment (`<n>.part`, or a plain `<n>` an older writer left) -> `<n>.gz` with its mtime. The `.gz` is read back
+    and compared before the original goes; a failure keeps the original. Level 1 on the live host: 4.2x, 0.15 s of CPU for 32 MB."""
+    dst = seg.with_name(f"{seg.name.removesuffix('.part')}.gz")
+    tmp = dst.with_name(f"{dst.name}.part")
     try:
-        with open(seg, "rb") as src, gzip.open(part, "wb", compresslevel=1) as dst:
-            shutil.copyfileobj(src, dst, 1 << 20)
-        os.replace(part, seg.with_name(f"{seg.name}.gz"))
+        data = seg.read_bytes()
+        with open(tmp, "wb") as f:
+            f.write(gzip.compress(data, level))
+            f.flush()
+            os.fsync(f.fileno())
+        if gzip.decompress(tmp.read_bytes()) != data:
+            raise OSError("the compressed copy does not read back to the same bytes")
+        shutil.copystat(seg, tmp)
+        os.replace(tmp, dst)
         seg.unlink()
     except OSError as e:
         io_error("the raw log", f"cannot compress {seg.name}", e)
+
+
+def sweep(directory: Path) -> None:
+    """Seal the segments a dead writer left open in `directory`: a `*.raw.<n>.part` nobody holds the lock of. An empty one stays
+    (a writer that has just created it has not locked it yet, and writes nothing before it does)."""
+    for part in directory.glob("*.raw.*.part"):
+        if not re.search(r"\.raw\.\d+\.part$", part.name):
+            continue
+        try:
+            with open(part, "rb") as held:
+                fcntl.flock(held, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                if os.fstat(held.fileno()).st_size:
+                    seal(part)
+        except OSError:  # a live writer holds it, or it went since it was listed
+            continue
 
 
 class RawLog:
@@ -81,17 +111,19 @@ class RawLog:
         self._count_lock = threading.Lock()  # leaf lock: guards `dropped` and `errors` across producers and writer
         self.dropped = self.errors = 0
         old = segments(self.base)
-        self.n = max((_number(self.base, p) or 0 for p in old), default=-1) + 1  # (a restart appends new segments after the old ones)
+        self.n = max((number(self.base, p.name) or 0 for p in old), default=-1) + 1  # (a restart appends new segments after the old ones)
         self.packers: list[threading.Thread] = []  # the closed segments being compressed, off the writer: the queue holds only ~4 s
         self._rotate()
+        self._pack(sweep, self.base.parent)
         self.q: queue.Queue = queue.Queue(queued)
         self.thread = threading.Thread(target=self._run, name="raw-log", daemon=True)
         self.thread.start()
 
     def _rotate(self) -> None:
         self._seal()
-        self.path = self.base.with_name(f"{self.base.name}.{self.n}")
+        self.path = self.base.with_name(f"{self.base.name}.{self.n}.part")
         self.file, self.size = open(self.path, "wb", buffering=0), 0
+        fcntl.flock(self.file, fcntl.LOCK_EX)  # (held until closed: `sweep` in another process leaves it alone)
         self.n += 1
 
     def _seal(self) -> None:
@@ -99,10 +131,13 @@ class RawLog:
         if self.file is None:
             return
         self.file.close()
-        packer = threading.Thread(target=_compress, args=(self.path,), name="raw-gzip")
+        self._pack(seal, self.path)
+        self.file = None
+
+    def _pack(self, work: Callable[[Path], None], path: Path) -> None:
+        packer = threading.Thread(target=work, args=(path,), name="raw-gzip")
         packer.start()
         self.packers = [p for p in self.packers if p.is_alive()] + [packer]
-        self.file = None
 
     def add(self, direction: int, data: bytes) -> None:
         try:
@@ -185,34 +220,48 @@ class RawLog:
             packer.join(5.0)
 
 
-def _number(base: Path, seg: Path) -> int | None:
-    n = seg.name[len(base.name) + 1 :].removesuffix(".gz")
-    return int(n) if n.isdigit() else None
+def number(base: Path, name: str) -> int | None:
+    """The segment number a file name of the log `base` carries; None: not one of its segments."""
+    n = name[len(base.name) + 1 :].removesuffix(".gz").removesuffix(".part")
+    return int(n) if name.startswith(f"{base.name}.") and n.isdigit() else None
 
 
 def segments(base: str | Path) -> list[Path]:
-    """The raw log's segment files, oldest first: `<base>.<n>` (being written, or a crashed host's last) or `<base>.<n>.gz` (closed).
-    Where both are there the gz is read: it is the whole segment (a mirror's earlier copy of the plain one may be partial)."""
+    """The raw log's segment files, oldest first, wherever retention left each: the folder of `base` and its twin on the other disk
+    (core.storage). Of two copies of one segment the `.gz` is read (it is the whole segment), else the longer plain one."""
     base = Path(base)
-    found = {}
-    for p in sorted(base.parent.glob(f"{base.name}.*"), key=lambda p: p.suffix == ".gz"):
-        n = _number(base, p)
-        if n is not None:
-            found[n] = p
+    found: dict[int, Path] = {}
+    for folder in (base.parent, *storage.twins(base.parent)):
+        for p in folder.glob(f"{base.name}.*"):
+            n = number(base, p.name)
+            if n is not None and (n not in found or _rank(p) > _rank(found[n])):
+                found[n] = p
     return [found[n] for n in sorted(found)]
+
+
+def _rank(seg: Path) -> tuple[bool, int]:
+    try:
+        return seg.suffix == ".gz", seg.stat().st_size
+    except OSError:  # sealed since it was listed
+        return False, -1
 
 
 def _read(seg: Path) -> bytes:
     try:
         data = seg.read_bytes()
-    except FileNotFoundError:  # compressed since it was listed
-        seg = seg.with_name(f"{seg.name}.gz")
+    except FileNotFoundError:  # sealed since it was listed
+        seg = seg.with_name(f"{seg.name.removesuffix('.part')}.gz")
         data = seg.read_bytes()
     return gzip.decompress(data) if seg.suffix == ".gz" else data
 
 
 def read_raw(base: str | Path) -> Iterator[tuple[float, int, bytes]]:
-    for seg in segments(base):
+    base = Path(base)
+    segs = segments(base)
+    moved = {n for name in storage.moved(base.parent) if (n := number(base, name)) is not None}
+    if lost := sorted(moved - {number(base, p.name) for p in segs}):  # (a partial replay would read as a quiet link)
+        raise FileNotFoundError(f"{base}: segments {lost[:5]} were moved to the offload disk and are not readable: mount it, or run on felix")
+    for seg in segs:
         data = _read(seg)
         at = 0
         while at + HEAD.size <= len(data):
