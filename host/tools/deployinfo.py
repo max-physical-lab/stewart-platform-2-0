@@ -100,11 +100,15 @@ def power_info(live) -> dict | None:
 
 
 def loop_info(live) -> dict | None:
-    """How the control loop keeps its deadline: the largest gap between two TARGETs while on, over the last seconds (host/link/targetgap.py).
-    None where there is no link (the simulated machine, or before it is built)."""
+    """How the control loop keeps its deadline: the largest gap between two TARGETs while on, over the last seconds (host/link/targetgap.py),
+    and the tick's counters since the session began (ticks, overruns, skipped: what a trial's `overrun` check is the share of). A reader that
+    keeps two answers has the share between them: jobdesk's bench log, every 5 s of a REAL window. None where there is no link (the simulated
+    machine, or before it is built)."""
     session = _machine_session(live)
-    link = None if session is None else session.machine.link
-    return None if link is None else {"target_gap_ms": link.target_gap_ms()}
+    if session is None or (link := session.machine.link) is None:
+        return None
+    ticks, overruns, skipped, _ = session.runner.mark()
+    return {"target_gap_ms": link.target_gap_ms(), "ticks": ticks, "overruns": overruns, "skipped": skipped}
 
 
 def git_text() -> str | None:
