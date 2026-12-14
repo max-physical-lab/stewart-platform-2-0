@@ -420,7 +420,7 @@
   "stmts": 55
  },
  "vision/sensor.py::VisionSensor._process": {
-  "cc": 18,
+  "cc": 17,
   "stmts": 0
  }
 }
