@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import threading
 
+from host.cal import zerogate
 from host.cranklevel import rigverbs
 from host.contract import verbs
 from host.session.backends import rig_kind_of
@@ -86,6 +87,8 @@ def _pause(live, rig: str, action: str) -> None:
         with live.crank.lock:
             live.crank.note = rigverbs.script_action(live.crank, action)
         return
+    if action == "resume" and (why := zerogate.drive_gate(live)) is not None:
+        raise ValueError(f"script resume: {why}")
     with live.session.runner.lock:  # the platform's run: its one clock (host/session/scriptrun.py Progress)
         run = live.session.host.mode
         if not isinstance(run, ScriptRun):

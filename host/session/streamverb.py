@@ -8,6 +8,7 @@ rad/s, host/rules/streamband.py) sets the filter's bandwidth from this target on
 
 from __future__ import annotations
 
+from host.cal import zerogate
 from host.cranklevel import rigverbs
 from host.contract import verbs
 from host.session.backends import rig_kind_of
@@ -32,6 +33,8 @@ def _platform(live, page, msg: dict) -> None:
     follows only what the walk certified, through the simulation's filter (its budget at the setpoint's own pose, as the simulation's: a
     target past what it holds is stopped short there, never refused whole). A running stream takes the new target; otherwise it is anchored
     where the host rests (outside the wall: refused, as the simulation's) and installed (live.drive)."""
+    if (why := zerogate.drive_gate(live)) is not None:  # (a running stream's next target too)
+        raise ValueError(f"stream: {why}")
     target = as_pose(msg.get("target"))
     omega = None if msg.get("omega") is None else streamband.check(msg["omega"])
     wall, s = live.wall, live.session

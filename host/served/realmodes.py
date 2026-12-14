@@ -19,6 +19,7 @@ from core import paths
 from control.balancer import trial_overrides
 from host.base.policyhooks import Policed, Targets
 from host.base.refused import is_number
+from host.cal import zerogate
 from host.session import leasing
 from host.session import modegate
 from host.session.policy import CERTIFY_S
@@ -150,6 +151,8 @@ def start(live, page, msg: dict) -> None:
     if s.runner.sensor_fault is not None:
         raise ValueError(f"camera: {s.runner.sensor_fault}: Balance is not run without its camera (open the session again)")
     s.require_on(settle=True)
+    if (why := zerogate.drive_gate(live)) is not None:
+        raise ValueError(f"mode {p.request.mode}: {why}")
     assert p.scale is not None  # (a ball mode has a stage, so a rung: plan)
     ctx = modectx.from_real(live, p.scale, trial_overrides(p.request.ctl))  # (refused: ValueError, nothing started)
     hold = s.runner.sensor.hold() if s.runner.sensor is not None else None  # the camera opens now, while the way home is certified (#550: it is closed at rest)

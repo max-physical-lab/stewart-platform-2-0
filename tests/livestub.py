@@ -103,6 +103,11 @@ def host_stub(**fields: Any) -> Any:
     return host
 
 
+def resting_machine(**fields: Any) -> Any:
+    """A machine with nothing wrong: what every machine has and the drive gate reads (no link: no ESP; no hold; the zeros trusted)."""
+    return SimpleNamespace(**{"link": None, "hold_enable": None, "zeros_unverified": None, "zeros_injected": None, **fields})
+
+
 def session_stub(**fields: Any) -> Any:
     """A served Session (host/served/realsession.py), built by its own constructor, so every field the product reads is there, at rest:
     `runner` (runner_stub), `log` (`add`), `machine`, `host`, `calib`, `geom`, `waiting`, `keeper`, `supply` (none), `clock` (the wall's).
@@ -118,7 +123,7 @@ def session_stub(**fields: Any) -> Any:
     log = SimpleNamespace(add=lambda *a, **k: None)
     with mock.patch.object(realsession, "rig_of", lambda: {}), mock.patch.object(realsession, "Host", lambda rig, rate: SimpleNamespace(cal=None)):
         session = cls(SimpleNamespace(), SimpleNamespace(zero_error=np.zeros(6)), cast(Any, clock), cast(Any, log))
-    base = {"runner": runner_stub(), "machine": SimpleNamespace(link=None), "host": None, "calib": None}  # (link: every machine has one; None: no ESP)
+    base = {"runner": runner_stub(), "machine": resting_machine(), "host": None, "calib": None}
     for name, value in {**base, **fields}.items():  # (a test sets its own host, mode or close beside the shape)
         setattr(session, name, value)
     return session

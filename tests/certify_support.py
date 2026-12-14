@@ -100,7 +100,7 @@ def live_of(monkeypatch, frames, worker):
 
     live.stops = stops_for(live)
     monkeypatch.setattr(realscripts.certify, "planner", lambda sig: worker)
-    monkeypatch.setattr(realscripts.zerogate, "gate", lambda live: None)
+    monkeypatch.setattr(realscripts.zerogate, "drive_gate", lambda live: None)
     monkeypatch.setattr(realscripts, "ScriptRun", type("ScriptRun", (), {"__init__": lambda self, *a, **k: None}))
     worker.work = work_of(frames, ref)
     return live, ref

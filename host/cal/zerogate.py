@@ -6,6 +6,7 @@ for from the vision thread; with no camera still it falls back to the plate IMU,
 from __future__ import annotations
 
 from host.machine.machine import zeros_refusal
+from host.safety.powerrules import HELD_HINTS, held_code
 
 
 def gate(live) -> str | None:
@@ -21,6 +22,14 @@ def gate(live) -> str | None:
     if live.vision is None:
         return f"{why}; camd is not running (no camera): start it, the hub then takes the check still itself"
     return f"{why}; the hub checks them itself (a camera still, or without one the plate IMU, which moves each leg a few degrees)"
+
+
+def drive_gate(live) -> str | None:
+    """Why a verb that moves the plate is refused now, or None: an Enable hold stands (a whole turn or a calibration write in doubt: the power rules
+    refuse Enable for it in the same words, and a plate already on must not move either), else `gate`. Every driving verb asks here (SC9, #1110)."""
+    if (held := live.session.machine.hold_enable) is not None:
+        return f"{held}; {HELD_HINTS[held_code(held)]}"
+    return gate(live)
 
 
 def kick(live) -> None:

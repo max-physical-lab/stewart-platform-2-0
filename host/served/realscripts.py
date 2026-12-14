@@ -114,7 +114,7 @@ def start(live, page, loaded: routinerun.Loaded, recording) -> None:
     if isinstance(s.host.mode, ScriptRun):
         raise ValueError("a script is running: Stop it first")
     s.require_on(settle=True)
-    if (why := zerogate.gate(live)) is not None:  # a routine drives: its zeros are checked first (host/calrun/zerocheck.py)
+    if (why := zerogate.drive_gate(live)) is not None:  # a routine drives: its zeros are checked first (host/calrun/zerocheck.py)
         raise ValueError(f"script: {why}")
     if (why := at_home(s)) is not None:
         raise ValueError(f"script: {why}")
