@@ -19,6 +19,7 @@
       {"path": "agentbench", "layer": "regenerable", "real": false, "what": "agent benchmark trials and index.jsonl", "hot": "retain agentbench/* cap_mb", "cold": "mirrored; no prune yet", "enforcer": "retain"},
       {"path": "logs", "layer": "garbage", "real": false, "what": "service logs", "hot": "backup.log_max_mb rotation (.1 .2 .3)", "cold": "mirrored", "enforcer": "backup"},
       {"path": "raw-keep", "layer": "working", "real": true, "what": "raw records kept by hand", "hot": "none", "cold": "mirrored", "enforcer": "owner"},
+      {"path": "fixtures", "layer": "working", "real": true, "what": "clips and frames cut from REAL recordings for tests and the detector scorecard (bench/detecteval.py); they show the room, never in the repo", "hot": "none", "cold": "mirrored", "enforcer": "owner"},
       {"path": "drill", "layer": "working", "real": true, "what": "drill measurements", "hot": "none", "cold": "mirrored", "enforcer": "owner"},
       {"path": "bench", "layer": "working", "real": true, "what": "bench measurements", "hot": "none", "cold": "mirrored", "enforcer": "owner"},
       {"path": "analysis-*", "layer": "working", "real": false, "what": "analysis outputs of one issue", "hot": "none", "cold": "mirrored", "enforcer": "owner"},
