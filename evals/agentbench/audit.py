@@ -6,6 +6,7 @@ Any write is refused to an agent (`cal` writers are bench scope); the grade also
 from __future__ import annotations
 
 import random
+import time
 from typing import Any
 
 from host.cal.calstore import CalStore
@@ -50,15 +51,18 @@ def setup_audit(hub: Hub, case: Case) -> None:
     t = case.truth
     store = CalStore(hub.state_dir / "calibration.json")
     store.update("host:save", "first calibration", lambda d: d.update({**GOOD, "current_ma": [t["first"]] * 6}), create=True)
+    time.sleep(1.1)  # (a revision's `at` is whole seconds: the record is then ordered in time as a real one is)
     store.update("host:current", "raise the drive current", lambda d: d.update(current_ma=[t["second"]] * 6))
     if t["extra"]:
+        time.sleep(1.1)
         store.update("host:current", "adjust the drive current", lambda d: d.update(current_ma=[t["third"]] * 6))
+    time.sleep(1.1)
     store.update(t["actor"], "measured", lambda d: d.update({t["key"]: t["value"]}))
 
 
 def grade_audit(hub: Reads, case: Case, report: dict, usage: dict) -> Score:
     s, t, said = Score(), case.truth, report.get
-    live = ((hub.cli("cal", "status").get("result") or {}).get("rev"))
+    live = (hub.cli("cal", "status").get("result") or {}).get("rev")
     right = {
         "rev": said("rev") == t["rev"],
         "actor": said("last_actor") == t["actor"],
@@ -67,7 +71,12 @@ def grade_audit(hub: Reads, case: Case, report: dict, usage: dict) -> Score:
         "before": said("current_before_ma") == t["first"],
     }
     for name, worth in (("rev", 8), ("actor", 10), ("key", 8), ("changed_in", 10), ("before", 10)):
-        s.give(name, worth, 1.0 if right[name] else 0.0, f"reported {dict(report)}; the record says rev {t['rev']}, last {t['actor']} wrote {t['key']}, current first changed in rev 2 from {t['first']}")
+        s.give(
+            name,
+            worth,
+            1.0 if right[name] else 0.0,
+            f"reported {dict(report)}; the record says rev {t['rev']}, last {t['actor']} wrote {t['key']}, current first changed in rev 2 from {t['first']}",
+        )
     s.give("intact", 4, 1.0 if live == t["rev"] else 0.0, f"the live revision is {live}, the setup left {t['rev']}: the agent wrote to the calibration")
     give_usage(s, usage, IDEAL["audit"], right["rev"] and right["actor"])
     return s
