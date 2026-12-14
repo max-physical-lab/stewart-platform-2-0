@@ -22,6 +22,7 @@
     "vision/camd.py": {"role": "service", "hardware": true, "owner_check": "camera"},
     "design/motion/2026-12-05-stream/kinks.py": {"role": "study", "hardware": false, "owner_check": "n/a"},
     "bench/ballreplay.py": {"role": "analysis", "hardware": false, "owner_check": "n/a"},
+    "bench/catalog.py": {"role": "analysis", "hardware": false, "owner_check": "n/a"},
     "bench/ballrun.py": {"role": "analysis", "hardware": false, "owner_check": "n/a"},
     "bench/card/__main__.py": {"role": "analysis", "hardware": false, "owner_check": "n/a"},
     "bench/simreplay.py": {"role": "analysis", "hardware": false, "owner_check": "n/a"},

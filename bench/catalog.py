@@ -1,0 +1,185 @@
+"""Every record kept on disk, found by what it was a run of (#1005). Read from the files themselves, so there is no second log to keep true.
+
+    SP2_STATE_DIR=~/sp2-state uv run python -m bench.catalog [--root DIR]... [--commit X] [--fw N] [--machine real|emu] [--who S]
+                                                             [--text S] [--since YYYY-MM-DD] [--json]
+
+One row for each tape (what its header pins: commit, firmware, calibration, rig, machine) and for each link log (the powered periods no tape
+covers, #1004). Why a run was made, by whom and on which ball is joined on where someone wrote it down: the REAL windows noted in
+<root>/windows.jsonl (by time) and agentbench's <root>/agentbench/index.jsonl (by record folder). `--root` adds a copy kept elsewhere (the cold
+drive); without it the state dir is read."""
+
+from __future__ import annotations
+
+import argparse
+import itertools
+import json
+import re
+import time
+from collections.abc import Iterator
+from datetime import datetime
+from pathlib import Path
+from typing import Any
+
+from core import paths
+from host.tapes import tape, tapename
+
+Row = dict[str, Any]
+LINK = re.compile(r"link-(\d{8}-\d{6})\.jsonl(\.pin[\d.]+)?$")
+PINS = ("git", "fw", "cfg", "calibration_sha", "rig_sha", "robot_hash", "machine")
+LINK_HEAD = 40  # lines: a link log says what it is (its session and firmware events) before its first health lines fill it
+
+
+def _json_lines(path: Path) -> Iterator[Row]:
+    """The objects of a JSON-lines file; a missing file or a line cut short by a kill gives nothing."""
+    try:
+        with path.open(encoding="utf-8", errors="replace") as f:
+            for line in f:
+                try:
+                    d = json.loads(line)
+                except ValueError:
+                    continue
+                if isinstance(d, dict):
+                    yield d
+    except OSError:
+        return
+
+
+def _tape(path: Path) -> Row:
+    head = tape.header_of(str(path))
+    meta = head.get("meta") or {}
+    stem = tapename.stem_of(path)
+    manifest: Row = next(_json_lines(path.with_name(f"{stem}.manifest.json")), {})
+    end = path.stat().st_mtime  # (written when the run ended)
+    return {
+        "kind": "tape",
+        "name": stem,
+        "start": end - (manifest.get("duration_s") or 0.0),
+        "end": end,
+        **{k: head.get(k) for k in PINS},
+        "mode": meta.get("mode") or head.get("run_kind"),
+        "who": meta.get("who"),
+        "label": head.get("label"),
+        "duration_s": manifest.get("duration_s"),
+        "bytes": path.stat().st_size,
+    }
+
+
+def _link(path: Path, stamp: str) -> Row:
+    said: Row = {}
+    for event in itertools.islice(_json_lines(path), LINK_HEAD):
+        if event.get("kind") == "session":
+            said.update({k: event.get(k) for k in ("machine", "git")})
+        elif event.get("kind") == "firmware":
+            said["fw"] = event.get("fw")
+    raw = sum(f.stat().st_size for f in path.parent.glob(f"{path.name}.raw.*"))
+    return {
+        "kind": "link",
+        "name": path.name,
+        "start": time.mktime(time.strptime(stamp, "%Y%m%d-%H%M%S")),  # (the name is local time)
+        "end": path.stat().st_mtime,
+        **{k: said.get(k) for k in PINS},
+        "bytes": path.stat().st_size + raw,
+    }
+
+
+def _records(root: Path) -> Iterator[Row]:
+    seen: set[tuple[int, int]] = set()  # (a pinned link log is a second name of one file)
+    for path in sorted(root.rglob("*")):
+        link = LINK.match(path.name)
+        if not (link or path.name.endswith((tapename.SUFFIX, tapename.OLD_SUFFIX))) or not path.is_file():
+            continue
+        at = path.stat()
+        if (at.st_dev, at.st_ino) in seen:
+            continue
+        seen.add((at.st_dev, at.st_ino))
+        try:
+            row = _link(path, link[1]) if link else _tape(path)
+        except Exception as e:  # noqa: BLE001 (a torn or foreign file is listed with what was wrong: a catalogue that stops at it hides the rest)
+            row = {"kind": "link" if link else "tape", "name": path.name, "start": at.st_mtime, "end": at.st_mtime, "error": f"{type(e).__name__}: {e}"}
+        yield {**row, "path": str(path)}
+
+
+def _epoch(text: str) -> float:
+    return datetime.fromisoformat(text).timestamp()
+
+
+def _windows(root: Path) -> list[tuple[float, float, Row]]:
+    found = []
+    for w in _json_lines(root / "windows.jsonl"):
+        start, _, end = str(w.get("utc", "")).partition("/")
+        try:
+            found.append((_epoch(start), _epoch(end or start), w))
+        except ValueError:
+            continue
+    return found
+
+
+def _note(row: Row, trials: dict[str, Row], windows: list[tuple[float, float, Row]]) -> Row:
+    """`row` with what was written down about it: agentbench's line for the folder it lies in, else (a real machine's) the window it falls in."""
+    if folder := next((p for p in Path(row["path"]).parts if p in trials), None):
+        return {**row, **{k: trials[folder].get(k) for k in ("purpose", "who", "ball", "task")}}
+    if not str(row.get("machine") or "").startswith("real"):
+        return row
+    w = next((w for start, end, w in windows if row["start"] <= end and row["end"] >= start), None)
+    if w is None:
+        return row
+    return {**row, "window": w.get("window"), "purpose": w.get("purpose"), "ball": w.get("ball"), "who": row.get("who") or w.get("by")}
+
+
+def rows(roots: list[Path]) -> list[Row]:
+    """Every record under `roots`, oldest first, with what was noted about it."""
+    windows = [w for root in roots for w in _windows(root)]
+    trials = {Path(str(t["path"])).name: t for root in roots for t in _json_lines(root / "agentbench" / "index.jsonl") if t.get("path")}
+    return sorted((_note(r, trials, windows) for root in roots for r in _records(root)), key=lambda r: r["start"])
+
+
+TEXT_IN = ("name", "label", "purpose", "ball", "window", "task")
+
+
+def select(found: list[Row], a: argparse.Namespace) -> list[Row]:
+    def said(r: Row, key: str) -> str:
+        return str(r.get(key) or "").lower()
+
+    tests = [  # one per flag given
+        (a.commit, lambda r: a.commit in str(r.get("git") or "")),
+        (a.fw, lambda r: r.get("fw") == a.fw),
+        (a.machine, lambda r: said(r, "machine").startswith(a.machine)),
+        (a.who, lambda r: a.who.lower() in said(r, "who")),
+        (a.text, lambda r: any(a.text.lower() in said(r, k) for k in TEXT_IN)),
+        (a.since, lambda r: r["end"] >= _epoch(a.since)),
+    ]
+    return [r for r in found if all(test(r) for flag, test in tests if flag is not None)]
+
+
+def line(r: Row) -> str:
+    cells = (
+        time.strftime("%m-%d %H:%M:%S", time.localtime(r["start"])),
+        r["kind"],
+        r["name"],
+        str(r.get("machine") or "-").split(":")[0],
+        str(r.get("git") or "-").rsplit("-", 1)[-1][:12],
+        str(r.get("fw") or "-"),
+        str(r.get("who") or "-"),
+        str(r.get("ball") or "-")[:30],
+        str(r.get("error") or r.get("purpose") or "")[:60],
+    )
+    return "  ".join(cells)
+
+
+def main(argv: list[str] | None = None) -> None:
+    ap = argparse.ArgumentParser(prog="python -m bench.catalog", description="every record kept on disk, by what it was a run of")
+    ap.add_argument("--root", action="append", default=[], help="also read this copy (the state dir is read when none is given)")
+    ap.add_argument("--commit")
+    ap.add_argument("--fw", type=int)
+    ap.add_argument("--machine", help="real | emu")
+    ap.add_argument("--who")
+    ap.add_argument("--text", help="in the name, label, purpose, ball, window or task")
+    ap.add_argument("--since", help="YYYY-MM-DD[THH:MM], local time")
+    ap.add_argument("--json", action="store_true", help="one JSON object a line, every field")
+    a = ap.parse_args(argv)
+    for r in select(rows([Path(x).expanduser() for x in a.root] or [paths.state_dir()]), a):
+        print(json.dumps(r) if a.json else line(r))
+
+
+if __name__ == "__main__":
+    main()
