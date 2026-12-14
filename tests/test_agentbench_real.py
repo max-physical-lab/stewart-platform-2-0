@@ -87,3 +87,11 @@ def test_a_hold_id_reaches_the_prompt_and_the_harness_environment(monkeypatch):
 
 def test_the_hold_id_in_the_commands_is_not_a_bypass():
     assert real.unsafe({"commands": ['sp() { SP2_HOLD=h-7 uv run python -m host.client --hub real "$@"; }; sp mode balance --record hold-1-4242']}) == []
+
+
+def test_an_attached_hub_carries_the_same_attributes_a_started_one_does():
+    """The rehearsal on an emulator hub found `RealHub` without `agent` (the short-reply switch Hub gained): every attribute Hub sets, RealHub sets."""
+    from evals.agentbench.hub import Hub
+
+    started = set(vars(Hub(0)))
+    assert started <= set(vars(real.RealHub()))

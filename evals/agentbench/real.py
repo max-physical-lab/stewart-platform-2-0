@@ -46,6 +46,7 @@ class RealHub(Hub):
         self.proc = None
         self.later = []
         self.used = {"calls": 0, "failed": 0, "bytes": 0}
+        self.agent = False  # (as Hub: True while the oracle plays the agent and reads the short replies)
 
     @property
     def url(self) -> str:
@@ -181,7 +182,9 @@ def calibrate(task: Task, seed: int, url: str, args: dict) -> dict:
         case.truth["runs_before"] = before
         setup(hub, case)
         hub.used.update(calls=0, failed=0, bytes=0)  # (setup is the harness's: only the oracle's own calls are the task's ideal)
+        hub.agent = True
         report = task.oracle(hub, case) if who == "oracle" else {}
+        hub.agent = False
         spent = {**hub.used} if who == "oracle" else {}
         if task.id == "tour":
             tour_mod.REPLAYER = own_run_replayer(report)
