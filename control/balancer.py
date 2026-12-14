@@ -73,9 +73,9 @@ class ControlSpec:
     rest_lean: float = 120.0  # mm/s² of tilt: a slow ball under this lean is held (none below half of it: ≈ 0.6°–1.2°; 0: no lean asked)
 
 
-def overrides(text: str) -> dict:
+def overrides(text: str) -> dict[str, float]:
     """'k=v,k=v' (the CLIs' --ctl and --kf) as {k: float}."""
-    out: dict = {}
+    out: dict[str, float] = {}
     for item in (x for x in text.split(",") if x):
         k, sep, v = item.partition("=")
         if not sep:
@@ -87,13 +87,16 @@ def overrides(text: str) -> dict:
 TUNABLE = ("e", "v", "u", "omega", "slew", "level", "rest", "rest_v", "rest_lean")  # what a trial may set (tilt_max is the cap's, target `at`)
 
 
-def trial_overrides(text: str) -> dict:
-    """A trial's `ctl` ('k=v,…') as ControlSpec overrides. ValueError: not a tunable field, or not a positive number (rest and
-    rest_lean may be 0: off)."""
+KF_TUNABLE = ("accel", "bias_walk", "adapt_scale")  # and of the estimator's (control/estimator.py KFSpec): its noise model
+
+
+def trial_overrides(text: str) -> dict[str, float]:
+    """A trial's `ctl` ('k=v,…') as overrides of ControlSpec (TUNABLE) and KFSpec (KF_TUNABLE). ValueError: not one of those,
+    or not a positive number (rest and rest_lean may be 0: off)."""
     out = overrides(text)
     for k, v in out.items():
-        if k not in TUNABLE:
-            raise ValueError(f"ctl {k!r}: one of {', '.join(TUNABLE)}")
+        if k not in TUNABLE + KF_TUNABLE:
+            raise ValueError(f"ctl {k!r}: one of {', '.join(TUNABLE + KF_TUNABLE)}")
         if not (math.isfinite(v) and (v > 0 or (v == 0 and k in ("rest", "rest_lean")))):
             raise ValueError(f"ctl {k}={v!r}: want a positive number")
     return out

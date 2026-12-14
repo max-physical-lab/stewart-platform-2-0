@@ -6,7 +6,7 @@ import numpy as np
 import pytest
 from numpy.typing import NDArray
 
-from control.balancer import Balancer, ControlSpec, at_rest, gains
+from control.balancer import KF_TUNABLE, TUNABLE, Balancer, ControlSpec, at_rest, gains, trial_overrides
 from core.angle import DEG
 from core.units import G_MM
 
@@ -74,3 +74,11 @@ def test_the_rest_zone_takes_the_error_only_from_a_ball_friction_holds(speed: fl
     spec = ControlSpec(rest=8.0, rest_lean=rest_lean)
     e = at_rest(np.array([5.0, 0.0]), np.array([speed, 0.0]), np.array([0.0, lean]), spec)
     assert np.hypot(*e) == pytest.approx(off)
+
+
+def test_a_trial_may_set_the_law_and_the_estimator_and_nothing_else() -> None:
+    assert trial_overrides("rest=0,bias_walk=100") == {"rest": 0.0, "bias_walk": 100.0}
+    assert not set(TUNABLE) & set(KF_TUNABLE)
+    for bad in ("tilt_max=5", "meas_mm=1", "bias_walk=0"):
+        with pytest.raises(ValueError):
+            trial_overrides(bad)

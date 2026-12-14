@@ -53,7 +53,7 @@ def from_real(live, scale: float, ctl: dict | None = None) -> ModeContext:
 
     from hw.ball import BALLS
     from hw.camera import Camera
-    from control.balancer import ControlSpec
+    from control.balancer import KF_TUNABLE, ControlSpec
     from plant.ballbody import pivot
     from host.machine.balllag import ball_lag
 
@@ -61,7 +61,9 @@ def from_real(live, scale: float, ctl: dict | None = None) -> ModeContext:
 
     s = live.session
     plant, _ = s.ready()
-    spec = replace(ControlSpec(), **(ctl or {}))  # (a trial's own settings: control/balancer.py trial_overrides)
+    mine = dict(ctl or {})  # (a trial's own settings: control/balancer.py trial_overrides)
+    filt = {k: mine.pop(k) for k in KF_TUNABLE if k in mine}
+    spec = replace(ControlSpec(), **mine)
     cap, why = tilt_cap(plant, spec)
     if why is not None:
         raise ValueError(f"tilt_cap: {why}")
@@ -75,7 +77,7 @@ def from_real(live, scale: float, ctl: dict | None = None) -> ModeContext:
     except RuntimeError as e:
         raise ValueError(f"ball lag: {e}") from e  # Balance is refused with the reason (nothing started)
     noise = None if applied is None else applied.kf_noise(cam)  # the camera step's measured noise, or None: the nominal filter
-    kf = KF if noise is None else replace(KF, meas_mm=noise.meas_mm)
+    kf = replace(KF if noise is None else replace(KF, meas_mm=noise.meas_mm), **filt)
     return ModeContext(
         kind="real",
         home=plant.home,
