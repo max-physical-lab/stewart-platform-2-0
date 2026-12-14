@@ -13,12 +13,12 @@ import os
 import shutil
 import signal
 import sys
-import time
 from pathlib import Path
 
+from .archive import catalog, keep
 from .hub import ROOT, Hub
 from . import tasks as tasks_mod
-from . import tour
+from . import real, tour
 from .quiet import replay_on_quiet_node, replay_tour_on_quiet_node
 from .registry import TASKS
 from .tasks import Case, Task, replayed
@@ -39,19 +39,6 @@ def _report(path: str | None) -> dict:
         return {}
 
 
-KEPT = Path(os.environ.get("AGENTBENCH_KEPT", "/tmp/agentbench-kept"))
-
-
-def keep(state_dir: Path, name: str) -> str:
-    """A copy of the hub's state directory (hub.log, runs, link logs) that outlives it; its path."""
-    dest = KEPT / f"{name}-{int(time.time())}"
-    try:
-        shutil.copytree(state_dir, dest)
-    except OSError as e:
-        return f"not kept: {e}"
-    return str(dest)
-
-
 def calibrate(task: Task, case: Case, port: int, scale: float, ns_name: str = "") -> int:
     """The oracle's score (must be 100) and the null agent's (must be 0), each on its own fresh hub; one short last line says both and the load."""
     out = {}
@@ -66,10 +53,10 @@ def calibrate(task: Task, case: Case, port: int, scale: float, ns_name: str = ""
             spent = {**hub.used} if who == "oracle" else {}
             out[who] = task.grade(hub, case, report, spent).as_dict()
             out[who]["spent"] = spent
-            if out[who]["inconclusive"]:
-                out[who]["kept"] = keep(
-                    hub.state_dir, f"{ns_name}-{who}"
-                )  # (the hub's logs and runs are deleted at exit: an unmeasurable trial's are the evidence)
+            out[who]["kept"] = keep(
+                hub.state_dir, f"{ns_name}-{who}"
+            )  # (the hub's logs and runs are deleted at exit: kept, an unmeasurable trial's are the evidence)
+            catalog(out[who]["kept"], case, who, "emu", out[who])
     load.append(os.getloadavg()[0])
     brief = {
         w: {
@@ -96,20 +83,50 @@ def _quiet_replays(task: str, seed: int) -> None:
         tour.REPLAYER = lambda hub, points: replay_tour_on_quiet_node(hub, points, seed)
 
 
+def attached(ns: argparse.Namespace, task: Task) -> int:
+    """The REAL track: the same commands against a hub that is already running (real.py); inside the bench owner's window only."""
+    if ns.task not in real.TASKS_REAL:
+        raise SystemExit(f"{ns.task}: not a REAL task (hold, tour, recover)")
+    args = {k: v for k, v in (("k", ns.k), ("tol", ns.tol)) if v is not None}
+    if ns.cmd == "kcal":
+        print("KCAL " + json.dumps(real.kcal(real.RealHub(ns.hub).start())))
+    elif ns.cmd == "calibrate":
+        print("CAL " + json.dumps(real.calibrate(task, ns.seed, ns.hub, args)))
+    elif ns.cmd == "prepare":
+        case, prompt = real.prepare(ns.task, ns.seed, ns.hub, args)
+        print(json.dumps({"prompt": prompt, "truth": case.truth}))
+        sys.stdout.flush()
+        os._exit(0)  # (a background command setup left running stays up for the agent)
+    else:
+        out, kept = real.grade(task, ns.seed, _report(ns.report), _usage(ns.usage))
+        print(json.dumps({**out, "kept": kept}, indent=1))
+        return 3 if out["inconclusive"] else 0
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="evals.agentbench")
-    ap.add_argument("cmd", choices=["prepare", "grade", "calibrate", "replay"])
+    ap.add_argument("cmd", choices=["prepare", "grade", "calibrate", "replay", "kcal"])
     ap.add_argument("task", choices=sorted(TASKS))
     ap.add_argument("--seed", type=int, default=1)
     ap.add_argument("--port", type=int, default=8801)
     ap.add_argument("--scale", type=float, default=0.5)
     ap.add_argument("--f1", type=float)
     ap.add_argument("--points", help="replay tour: the points table, JSON")
+    ap.add_argument(
+        "--hub",
+        default="emu",
+        help="emu: start a hub of its own; real (or any URL): attach to the one running, never start or stop it (inside the bench owner's window)",
+    )
+    ap.add_argument("--k", type=float, help="real tour: this machine's tracking error per mm/s of peak speed (`kcal`)")
+    ap.add_argument("--tol", type=float, help="real tour: the tolerance, mm")
     ap.add_argument("--local-replay", action="store_true", help="grade: replay on this hub, not on a quiet node")
     ap.add_argument("--report")
     ap.add_argument("--usage", default="")
     ns = ap.parse_args(argv)
     task = TASKS[ns.task]
+    if ns.hub != "emu" or ns.cmd == "kcal":
+        return attached(ns, task)
     case = task.make(ns.seed)
     pidfile = Path(f"/tmp/sp2bench-{ns.port}.json")
     if ns.cmd == "calibrate":
@@ -133,8 +150,8 @@ def main(argv: list[str] | None = None) -> int:
     hub = Hub(ns.port, ns.scale)
     saved = json.loads(pidfile.read_text())
     out = task.grade(hub, case, _report(ns.report), _usage(ns.usage)).as_dict()
-    if out["inconclusive"]:
-        out["kept"] = keep(Path(saved.get("state_dir", "")), f"{ns.task}-{ns.port}")
+    out["kept"] = keep(Path(saved.get("state_dir", "")), f"{ns.task}-s{ns.seed}-{ns.port}")
+    catalog(out["kept"], case, "agent", "emu", out, ns.usage if Path(ns.usage).is_file() else "", ns.report or "")
     print(json.dumps(out, indent=1))
     if out["inconclusive"]:
         return 3  # (the hub stays up with its recordings: grade it again when the machine is quiet)

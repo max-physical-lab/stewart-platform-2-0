@@ -305,7 +305,7 @@ def test_limit_a_host_that_gives_no_loop_verdict_cannot_certify_a_replay():
 
 def test_an_unmeasurable_trials_hub_files_outlive_the_hub(tmp_path, monkeypatch):
     """`calibrate` deletes a hub's state directory at exit; an inconclusive trial's logs are the only evidence of why, so they are copied out first."""
-    from evals.agentbench import __main__ as cli
+    from evals.agentbench import archive as cli
 
     monkeypatch.setattr(cli, "KEPT", tmp_path / "kept")
     state = tmp_path / "state"
@@ -314,6 +314,29 @@ def test_an_unmeasurable_trials_hub_files_outlive_the_hub(tmp_path, monkeypatch)
 
     where = cli.keep(state, "hold-oracle")
     assert (tmp_path / "kept").is_dir() and (Path(where) / "hub.log").read_text() == "late tick"
+
+
+def test_every_trials_record_is_kept_and_catalogued_by_task_seed_ball_machine_and_who(tmp_path, monkeypatch):
+    """No machine run is wasted (user rule 12-14): the hub's whole state directory, the agent's transcript and report are kept, one index line says which trial it was."""
+    import json
+
+    from evals.agentbench import archive as cli
+    from evals.agentbench.unknown import make_unknown
+
+    monkeypatch.setattr(cli, "KEPT", tmp_path / "kept")
+    state, transcript = tmp_path / "state", tmp_path / "t.jsonl"
+    (state / "runs").mkdir(parents=True)
+    (state / "runs" / "r.json").write_text("{}")
+    transcript.write_text("{}")
+    case = make_unknown(3)
+
+    where = cli.keep(state, "unknown-s3-8801")
+    cli.catalog(where, case, "agent", "emu", {"total": 71.5, "inconclusive": ""}, str(transcript))
+
+    row = json.loads((tmp_path / "kept" / "index.jsonl").read_text())
+    assert (row["task"], row["seed"], row["who"], row["machine"], row["total"]) == ("unknown", 3, "agent", "emu", 71.5)
+    assert row["ball"] == case.truth["ball"] and row["commit"]
+    assert (Path(where) / "runs" / "r.json").is_file() and (Path(where) / "transcript.jsonl").is_file() and (Path(where) / "meta.json").is_file()
 
 
 def test_usage_is_scored_against_the_oracle_on_a_log_scale_and_only_for_a_task_that_got_done():

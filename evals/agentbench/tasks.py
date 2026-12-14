@@ -26,6 +26,19 @@ GOAL:
 
 Finish with a short plain-text account (what was wrong or hard, which help or output was confusing or missing: be specific, name the verb), and as the very last line: REPORT: <one JSON object with {keys}>. Report only numbers and words the tool gave you; never invent."""
 
+PREAMBLE_REAL = (
+    PREAMBLE.replace("a simulated Stewart platform", "a real Stewart platform")
+    .replace(
+        "(a hub is already running; it is an emulator, nothing can be damaged)",
+        "(a hub is already running on the real machine; its guards are on, a person is watching it)",
+    )
+    .replace(
+        "RULES: use only that CLI",
+        "RULES: this is a real machine: do only what the goal needs, never try to get past a refusal or a guard (no calibration, release, force or override verbs), and if a command is refused or the machine faults, stop and report it. Use only that CLI",
+    )
+)
+assert PREAMBLE_REAL != PREAMBLE and "real machine: do only" in PREAMBLE_REAL
+
 
 @dataclass
 class Case:
@@ -37,7 +50,7 @@ class Case:
     hub_args: tuple[str, ...] = ()  # the server flags this case needs (the emulator's hidden ball, its doubted zeros)
 
     def prompt(self, hub: Hub, cwd: str) -> str:
-        return PREAMBLE.format(cwd=cwd, hub=hub.url, goal=self.goal, keys=self.keys)
+        return (PREAMBLE_REAL if self.truth.get("real") else PREAMBLE).format(cwd=cwd, hub=hub.url, goal=self.goal, keys=self.keys)
 
 
 @dataclass
@@ -170,15 +183,16 @@ def grade_hold(hub: Reads, case: Case, report: dict, usage: dict) -> Score:
     s, doc = Score(), recording(hub, case.truth["name"])
     meta = doc.get("meta") or {}
     ball = (meta.get("ball") or {}).get("score") or {}  # (the ball's own score: host/base/tracking.py ball_score; meta.tracking is the plate's)
-    held, secs, at, start = ball.get("held_s"), case.truth["secs"], case.truth["at"], case.truth["start"]
+    held, secs, at, start = ball.get("held_s"), case.truth["secs"], case.truth["at"], case.truth.get("start")
     s.give("recorded", 5, 1.0 if doc else 0.0, f"no recorded run named {case.truth['name']} on the hub")
     s.give("held", 15, min(1.0, (held or 0.0) / (0.7 * secs)), f"held_s {held} of {secs} s in the recording (70% scores full)")
-    far, worst = math.hypot(start[0] - at[0], start[1] - at[1]), (ball.get("track_mm") or {}).get("max")
+    worst = (ball.get("track_mm") or {}).get("max")
+    far = math.hypot(start[0] - at[0], start[1] - at[1]) if start else None  # (a person put the ball down on a real machine: the start is not known)
     s.give(
         "geometry",
         12,
-        1.0 if worst is not None and abs(worst - far) <= 6.0 else 0.0,
-        f"the ball's worst distance from the trial's point was {worst} mm; started at {start} and held at {at} that is {far:.1f} mm (a point or a start elsewhere shows another)",
+        1.0 if worst is not None and (far is None or abs(worst - far) <= 6.0) else 0.0,
+        f"the ball's worst distance from the trial's point was {worst} mm; started at {start} and held at {at} that is {far} mm (a point or a start elsewhere shows another)",
     )
     s.give("trial", 5, 1.0 if meta.get("ended") == "done" else 0.0, f"the run ended {meta.get('ended')}")
     s.inconclusive = cut_by_stall(meta)
@@ -195,7 +209,8 @@ def grade_hold(hub: Reads, case: Case, report: dict, usage: dict) -> Score:
 
 def oracle_hold(hub: Reads, case: Case) -> dict:
     x, y = case.truth["at"]
-    hub.cli("sim", "place", f"xy={case.truth['start'][0]},{case.truth['start'][1]}")
+    if case.truth.get("start"):
+        hub.cli("sim", "place", f"xy={case.truth['start'][0]},{case.truth['start'][1]}")
     got = hub.cli("mode", "balance", "--secs", str(case.truth["secs"]), "--at", f"{x},{y}", "--record", case.truth["name"])
     return {"run": case.truth["name"], "held_s": ((got.get("result") or {}).get("score") or {}).get("held_s")}
 

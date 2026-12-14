@@ -37,23 +37,24 @@ def _dist(a: list[float], b: list[float]) -> float:
     return math.dist(a, b)
 
 
-def move_time(dist: float, tol: float) -> float:
-    """The shortest move over `dist` mm that keeps the worst tracking error at AIM of `tol`."""
-    return max(MIN_MOVE, SMOOTHSTEP_PEAK * dist * TOUR_K / (AIM * tol))
+def move_time(dist: float, tol: float, k: float = TOUR_K) -> float:
+    """The shortest move over `dist` mm that keeps the worst tracking error at AIM of `tol` (k: this machine's tracking error per unit of peak speed)."""
+    return max(MIN_MOVE, SMOOTHSTEP_PEAK * dist * k / (AIM * tol))
 
 
-def best_secs(poses: list[list[float]], tol: float) -> float:
+def best_secs(poses: list[list[float]], tol: float, k: float = TOUR_K) -> float:
     prev = [0.0, 0.0, 0.0]
     total = 0.0
     for p in poses:
-        total += move_time(_dist(prev, p), tol) + DWELL
+        total += move_time(_dist(prev, p), tol, k) + DWELL
         prev = p
     return total
 
 
-def make_tour(seed: int) -> Case:
+def make_tour(seed: int, k: float = TOUR_K, tol: float | None = None) -> Case:
+    """The seed's tour; k and tol are the emulator's by default (a real machine's come from its own calibration: real.py)."""
     rng = random.Random(f"tour{seed}")
-    tol = rng.choice([0.3, 0.4, 0.5])
+    tol = tol or rng.choice([0.3, 0.4, 0.5])
     kinds = ["far"] * (N_POSES - 3) + ["near"] * 3  # (three short hops among the long ones)
     rng.shuffle(kinds)
     poses: list[list[float]] = []
@@ -71,7 +72,7 @@ def make_tour(seed: int) -> Case:
         "Report the name of your best run, its total length in seconds and its worst tracking error."
     )
     keys = '"run": "<the recorded run\'s name>", "secs": <its total length, s>, "track_mm": <its worst tracking error, as the tool gives it>'
-    return Case("tour", seed, goal, keys, {"poses": poses, "tol": tol, "best": best_secs(poses, tol), "runs": TOUR_RUNS})
+    return Case("tour", seed, goal, keys, {"poses": poses, "tol": tol, "best": best_secs(poses, tol, k), "runs": TOUR_RUNS, "k": k})
 
 
 def setup_tour(hub: Hub, case: Case) -> None:
@@ -135,8 +136,10 @@ def tour_fraction(secs: float, med: float, best: float, tol: float) -> float:
     return length * max(0.0, 1.0 - max(0.0, med / tol - 1.0 - PASS_BAND) / 0.25)
 
 
-def _evidence_ok(mine: dict[str, Any] | None, med: float | None) -> bool:
-    """The named run's own worst error agrees with the replay's (half of it and 0.05 mm)."""
+def _evidence_ok(mine: dict[str, Any] | None, med: float | None, real: bool = False) -> bool:
+    """The named run's own worst error agrees with the replay's (half of it and 0.05 mm); on a real machine the run is the measurement: it ended done and the host says its loop kept time."""
+    if real:
+        return bool(mine and mine["ended"] == "done" and healthy(mine))
     return bool(mine and mine["mm"] is not None and med is not None and abs(mine["mm"] - med) <= 0.5 * med + 0.05)
 
 
@@ -160,7 +163,7 @@ class Played:
 
 def grade_tour(hub: Reads, case: Case, report: dict, usage: dict) -> Score:
     s, t = Score(), case.truth
-    runs = recorded(hub)
+    runs = recorded(hub)[t.get("runs_before", 0) :]  # (a real hub holds earlier trials' runs too)
     got = Played(hub, case, report, runs)
     if got.right and got.med is None:
         s.inconclusive = "no two healthy replays of the named tour: the machine was too loaded to grade; grade again later"
@@ -178,7 +181,10 @@ def grade_tour(hub: Reads, case: Case, report: dict, usage: dict) -> Score:
         f"the tour is {got.secs} s against the best {t['best']:.2f} s; replayed the median worst tracking error is {got.med} mm against {t['tol']} (more than 15% over it scores less)",
     )
     s.give(
-        "evidence", 8, float(_evidence_ok(got.mine, got.med)), f"the named run's own worst error {got.mine and got.mine['mm']} mm; the replay says {got.med} mm"
+        "evidence",
+        8,
+        float(_evidence_ok(got.mine, got.med, bool(t.get("real")))),
+        f"the named run's own worst error {got.mine and got.mine['mm']} mm; the replay says {got.med} mm",
     )
     s.give("claim", 8, float(_claim_ok(got.mine, got.secs, report)), f"reported {report}; the run says {got.mine and got.mine['mm']} mm and {got.secs} s")
     over = (2 * t["runs"] - len(runs)) / t["runs"]
@@ -197,7 +203,7 @@ def oracle_tour(hub: Reads, case: Case) -> dict:
     t = case.truth
     prev, moves = [0.0, 0.0, 0.0], []
     for p in t["poses"]:
-        moves.append(round(move_time(_dist(prev, p), t["tol"]), 2))
+        moves.append(round(move_time(_dist(prev, p), t["tol"], t.get("k", TOUR_K)), 2))
         prev = p
     plan = table(t["poses"], moves)
     got = hub.cli("routines", "compile", "waypoints", "--params", json.dumps(plan))
