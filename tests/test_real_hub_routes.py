@@ -1,11 +1,12 @@
-"""The real machine's hub runs no simulator: /api/simulate is the simulated hub's alone, and the routes the real hub
-serves leave no Simulator behind (it would take the GIL from the 800 Hz tick and the G474's 250 ms silence would fault). The simulated
-hub's runs are made in a child process (host/session/simulate.py), never on its own tick's process either."""
+"""The real machine's hub runs no simulator in its own process (it would take the GIL from the 800 Hz tick and the G474's 250 ms silence would
+fault). It serves /api/simulate for `predict` alone, made in a child process of the utility class (host/routines/predict.py), and plays no
+scenario; a simulated hub's runs are made in a child too (host/session/simulate.py), never on its own tick's process."""
 
 import asyncio
 
 from aiohttp.test_utils import TestClient, TestServer
 
+from host.base.worker import UTILITY
 from host.session import machsel, simulate
 from host.server import make_app
 
@@ -14,17 +15,22 @@ def _simulate_routes(app) -> list:
     return [r for r in app.router.routes() if r.resource is not None and r.resource.canonical == "/api/simulate"]
 
 
-def test_real_hub_runs_no_simulator():
+def test_the_real_hub_predicts_in_a_low_child_and_plays_no_scenario():
     app = make_app(machine=machsel.parse("real:/dev/null"))
-    assert not _simulate_routes(app) and simulate.SIMULATOR not in app
+    sim = app[simulate.SIMULATOR]
+    assert _simulate_routes(app) and not sim.plays and sim._qos == UTILITY and sim._idle
 
     async def go():
         async with TestClient(TestServer(app)) as c:
-            r = await c.post("/api/place", json={"pose": [0, 0, 0, 0, 0, 0]})
-            assert r.status in (200, 400), await r.text()
-            r = await c.get("/api/simulate")
-            assert r.status != 200  # (the static catch-all: no such file)
-        assert simulate.SIMULATOR not in app
+            assert (await (await c.get("/api/simulate")).json())["scenarios"] == {}
+            r = await c.post("/api/simulate", json={"scenario": "sway"})
+            assert r.status == 400 and "plays no scenario" in await r.text()
+            assert sim._worker is None  # (no child until a prediction is asked for)
+            asked = {"gen": "waypoints", "params": {"points": [{"x": 8, "move": 0.5, "dwell": 0.3}]}}
+            r = await c.post("/api/simulate", json={"predict": asked})
+            assert r.status == 200, await r.text()
+            got = await r.json()
+            assert got["track_mm"]["max"] > 0 and len(got["segments"]) == 1 and sim._worker is not None  # (made in the child)
 
     asyncio.run(go())
 

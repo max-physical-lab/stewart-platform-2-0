@@ -128,7 +128,7 @@ IK 只在主機（`space/ik.py`、`space/tracked_platform.py`）。頁面畫機�
 | `POST /api/place {pose, from?}` | 主機 IK → `{ok, joints, failed, why}` | `host/rules/place.py` |
 | `GET /api/robot` | `{id, robot_hash}`：rig 的 hwc.robot/1 id 與雜湊（錄製檔與 hello 帶同一個） | `host/rules/robotjson.py`、`host/server.py` |
 | `GET`／`POST /api/simulate {scenario}` | 腳本清單；在模擬機器上跑腳本，回 60 fps 取樣 `{name, label, T, fps, frames:[{t, pose, joints, setpoint, q, qTarget, qd, load}]}` | `host/session/simulate.py` |
-| `POST /api/simulate {predict: {gen, params}}` | 一支 routine 的預測追蹤誤差：同一台模擬機器跑它，照錄影的算法評分，全程與每段（waypoint 的 move＋dwell）；`routines compile` 的 `predicted` 由此來，實機 hub 不提供 | `host/routines/predict.py` |
+| `POST /api/simulate {predict: {gen, params}}` | 一支 routine 的預測追蹤誤差：同一台模擬機器跑它，照錄影的算法評分，全程與每段（waypoint 的 move＋dwell）；`routines compile` 的 `predicted` 由此來；每一種 hub 都提供，實機 hub 只答 `predict`（子行程 utility QoS、閒置即結束，不放場景、不動機器） | `host/routines/predict.py` |
 
 ## 動作空間的 Python 實作（`space/`）
 

@@ -1,6 +1,6 @@
 """`routines compile`'s `predicted`: the hub's simulated machine run of the routine (POST /api/simulate {predict}, host/routines/predict.py), with
-whether a tolerance holds. Only a simulated hub serves it: never beside the real host's tick. It takes about the routine's own length of
-computing (6-10 s for 4-8 s routines, measured), so past AUTO_S it is made only when a tolerance is asked about."""
+whether a tolerance holds. Every hub serves it, the real machine's too (nothing moves). It takes about the routine's own length of computing
+(6-10 s for 4-8 s routines, measured), so past AUTO_S it is made only when a tolerance is asked about."""
 
 from __future__ import annotations
 
@@ -13,9 +13,10 @@ AUTO_S = 20.0  # s: a routine up to this long is predicted unasked
 # the most a recording's worst has read above its prediction, rounded up: 1.146 mm recorded against 0.946 predicted, the worst of 7 emulator
 # tour routines. `holds` is judged on predicted x MARGIN: a "holds" that then misses costs a recorded run.
 MARGIN = 1.22
+WAIT_S = 90.0  # s waited for it at the least: a first call builds the hub's simulator, and the real hub's runs on the efficiency cores
 NOTE = "the simulated machine's run of this path, scored as a recording is; the real plate differs"
-JUDGED = "`holds` asks track_mm x margin <= tol_mm (recordings have read that much above the prediction)"
-NO_SIM = "this hub runs no simulation (the real machine's never does): compile the same parameters with `--hub sim` to predict them"
+JUDGED = "`holds` asks track_mm x margin <= tol_mm (emulator recordings have read that much above the prediction; the real plate's is not measured)"
+NO_SIM = "this hub serves no prediction (an older build): compile the same parameters with `--hub sim` to predict them"
 LONGER = "a segment over: lengthen its move about in proportion (track_mm_max x margin / tol_mm), then compile again"
 
 
@@ -33,7 +34,7 @@ def predicted(url: str, gen: str, params: dict, tol: float | None, timeout: floa
     body = json.dumps({"predict": {"gen": gen, "params": params}}).encode()
     req = urllib.request.Request(url.rstrip("/") + "/api/simulate", data=body, headers={"Content-Type": "application/json"})
     try:
-        with urllib.request.urlopen(req, timeout=timeout) as resp:
+        with urllib.request.urlopen(req, timeout=max(timeout, WAIT_S)) as resp:
             got = json.load(resp)
     except urllib.error.HTTPError as e:
         if e.code in (404, 405):

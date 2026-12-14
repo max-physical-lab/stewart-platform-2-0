@@ -1,5 +1,5 @@
 """host/tools/routetable.py ROUTES and host/server.py make_app agree (refactor C, finding #10): every route the table names for a server's kind is
-registered on its app, nothing the table does not name is served under /api/ or /runs/, /api/simulate is never beside a real host, and
+registered on its app, nothing the table does not name is served under /api/ or /runs/, /api/simulate is every kind's, and
 every mount factory is named by the table (no orphan) and every name the table gives has a factory."""
 
 from __future__ import annotations
@@ -36,8 +36,8 @@ def test_the_simulated_server_serves_exactly_its_table():
     _check("emu", app)
 
 
-def test_simulate_is_mounted_only_for_the_simulated_kind():
-    assert "simulate" in routetable.mounts("emu") and "simulate" not in routetable.mounts("real")
+def test_simulate_is_mounted_for_every_kind():
+    assert "simulate" in routetable.mounts("emu") and "simulate" in routetable.mounts("real")  # (the real hub's predicts only: test_real_hub_routes)
 
 
 def test_every_mount_name_has_a_factory_and_every_factory_is_named():

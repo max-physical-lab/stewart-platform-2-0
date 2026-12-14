@@ -4,12 +4,14 @@ simulated USB (host/emu/cmachine.py wired: the G474's C firmware), the MuJoCo pl
   GET  /api/simulate               {scenarios: {name: label}}
   POST /api/simulate {scenario}    {name, label, T, k, fps, ratio, frames, ms}   (k: the slow-down the speed cap took; 1: as asked)
 
+The real machine's hub serves it too, for `predict` alone (host/routines/predict.py): it plays no scenario (`plays`).
+
 frames: from the script's start (after the host's certified move home: host/session/homeplan.py home_plan) to its end, FPS a second:
 {t s, pose (the plate's true pose), joints (the machine's joint vector there, 6×6 rad: what the page draws, no IK), setpoint (the
 host's), q, qTarget, qd (rad, rad/s at the cranks: the encoders, the host's command), load (each drive's share of its torque
 ceiling)}. Each run is a new machine, booted and on at pose 0, its draws (magnets, clocks, USB jitter) seeded by the script's name: a
 script's run does not depend on which ran before it. The runs are made in a child process (host/base/worker.py: MuJoCo and the motion
-space hold the GIL, a hub's 800 Hz tick must not wait on them), so any simulated hub serves them; a run is kept (replaying is free)
+space hold the GIL, a hub's 800 Hz tick must not wait on them), so any hub can ask it; a run is kept (replaying is free)
 until the build products change (space/scene.py stamp).
 """
 
@@ -134,17 +136,19 @@ class Runs:
 
 
 class Simulator:
-    def __init__(self, make=None, runs: str = "host.session.simulate:Runs"):
-        """`make(name)`: a run's dict (default: the worker child's); `runs`: the child's class (a Runs with more to ask: host/routines/predict.py)."""
+    def __init__(self, make=None, runs: str = "host.session.simulate:Runs", qos: int | None = None, idle: float | None = None, plays: bool = True):
+        """`make(name)`: a run's dict (default: the worker child's); `runs`: the child's class (a Runs with more to ask: host/routines/predict.py).
+        `qos`: the child's class for its calls (None: host/base/worker.py DEFAULT); `idle`: s without a call after which the child ends (None: it
+        stays); `plays` False: no scenario is run here."""
         self._make = make or self._in_child
-        self._runs_class = runs
+        self._runs_class, self._qos, self._idle, self.plays = runs, qos, idle, plays
         self._worker = None
         self._runs: dict[str, dict] = {}
         self._built = None  # the build products' stamp the runs are of
         self._lock = threading.Lock()
 
     def scenarios(self) -> dict:
-        return {"scenarios": {n: s.label for n, s in SCENARIOS.items()}}
+        return {"scenarios": {n: s.label for n, s in SCENARIOS.items()} if self.plays else {}}
 
     def ask(self, what: str, *args):
         """The child's method `what`, one at a time with the runs."""
@@ -152,6 +156,8 @@ class Simulator:
             return self._child().call(what, *args).result()
 
     def run(self, name: object) -> dict:
+        if not self.plays:
+            raise Refused("this hub plays no scenario (it is the real machine's): it answers `predict` only")
         if not isinstance(name, str) or name not in SCENARIOS:
             raise Refused(f"scenario {name!r}: one of {list(SCENARIOS)}")
         from space.scene import stamp
@@ -170,7 +176,7 @@ class Simulator:
         from host.base.worker import DEFAULT, Worker
 
         if self._worker is None:
-            self._worker = Worker(self._runs_class, qos=DEFAULT)
+            self._worker = Worker(self._runs_class, qos=DEFAULT if self._qos is None else self._qos, idle=self._idle)
         return self._worker
 
     def _in_child(self, name: str) -> dict:

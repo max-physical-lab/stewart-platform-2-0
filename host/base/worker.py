@@ -66,6 +66,7 @@ from hwc.serve.qos import set_class
 from core.procpool import parent_gone
 
 DEFAULT = 0x15  # QOS_CLASS_DEFAULT (macOS macOS's QoS header), below the live threads' 0x21
+UTILITY = 0x11  # QOS_CLASS_UTILITY: below DEFAULT; on Apple silicon it takes the efficiency cores first
 POLL = 0.02  # s between a held child's looks at its gate
 WAIT_VS_HOLD = 60.0  # s of a held child that one second of an operator's wait is worth (idle_after)
 MIN_IDLE_S = 30.0  # s: no child ends sooner than this after its last word (a restart this soon after an end is a thrash, whatever its build costs)

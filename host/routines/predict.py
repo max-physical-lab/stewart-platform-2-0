@@ -2,7 +2,9 @@
 firmware, the USB and the host) scored as a recorded run is (host/base/tracking.score: the plate's pose from the encoders' reads against the
 setpoint), whole and segment by segment. One twin, one score: nothing here models the lag.
 
-  POST /api/simulate {predict: {gen, params}}   -> predict() in the simulator's child process (RUNS)"""
+  POST /api/simulate {predict: {gen, params}}   -> predict() in the simulator's child process (RUNS)
+
+Every hub serves it, the real machine's too: the child assembles its own simulated machine, holds no device and cannot move the plate."""
 
 from __future__ import annotations
 
@@ -10,10 +12,20 @@ import numpy as np
 
 from host.base import tracking
 from host.base.refused import Refused
+from host.base.worker import UTILITY
 from host.routines import generators
 from host.session import simulate
 
 RUNS = "host.routines.predict:Runs"  # the simulator's child, when it predicts too (host/server.py hands it to the mount)
+IDLE_S = 120.0  # s the real hub's child is kept after its last prediction: its memory is back between a compile session's and the next
+
+
+def simulator(real: bool) -> simulate.Simulator:
+    """The hub's simulator. A simulated hub's plays scenarios and predicts. The real machine's predicts only, in a child at the utility class
+    (so the 800 Hz tick keeps the fast cores: #807, #945) that ends when idle."""
+    if not real:
+        return simulate.Simulator(runs=RUNS)
+    return simulate.Simulator(runs=RUNS, qos=UTILITY, idle=IDLE_S, plays=False)
 
 
 class Runs(simulate.Runs):

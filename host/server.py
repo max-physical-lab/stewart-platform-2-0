@@ -103,7 +103,7 @@ Handlers = dict[tuple[str, str], Handler]  # (path, method) -> the handler a mou
 
 
 def _simulate(c: MountCtx) -> Handlers:
-    simulate.add_routes(c.app, simulate.Simulator(runs=predict.RUNS))  # the simulator's state (its child process, host/session/simulate.py)
+    simulate.add_routes(c.app, predict.simulator(c.machine.kind == verbs.REAL))  # the simulator's state (its child process, host/session/simulate.py)
     return {
         ("/api/simulate", "GET"): inspect.handler("simulate", lambda a, _body: a[simulate.SIMULATOR].scenarios()),
         ("/api/simulate", "POST"): inspect.handler("simulate", lambda a, body: predict.post(a[simulate.SIMULATOR], body)),
@@ -151,7 +151,7 @@ MOUNTS: dict[str, Callable[[MountCtx], Handlers]] = {
     "inspect": lambda c: inspect.handlers(c.app),  # the pages' geometry questions (host/tools/inspect.py)
     "tapes": _tapes,  # /tapes/<name>: a run's tape (runs tape NAME --out F)
     "place": _place,  # /api/place: the joints at a pose (host/rules/place.py: the pages run no IK)
-    # /api/simulate: the agent page's runs (host/session/simulate.py: in a child process); the simulated hubs serve it, never the real one
+    # /api/simulate: the agent page's runs and `routines compile`'s prediction, in a child process (host/session/simulate.py); the real hub predicts only
     "simulate": _simulate,
     "camera": lambda c: camproxy.handlers(),  # /api/camera/*: camd's status, snap and stream (host/camera/camproxy.py)
 }
@@ -193,7 +193,7 @@ def make_app(
     runs = paths.runs_dir()  # read when the app is made (SP2_STATE_DIR), not at import
     runs.mkdir(parents=True, exist_ok=True)
     ctx = MountCtx(app=app, machine=machine, rig_kind=machsel.rig_kind(), runs=runs, siblings=tuple(sibs), prewarm=prewarm)
-    for name in routetable.mounts(machine.kind):  # the table's order; never beside the real host's tick
+    for name in routetable.mounts(machine.kind):  # the table's order; what a kind has no business serving is not in its rows
         if name in STATIC_MOUNTS:
             STATIC_MOUNTS[name](ctx)
         else:

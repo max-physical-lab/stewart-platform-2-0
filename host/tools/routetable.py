@@ -13,7 +13,7 @@ from urllib.parse import urlencode
 from collections.abc import Callable
 from dataclasses import dataclass
 
-from host.contract.verbs import ANY_KIND, EMU, Arg, args
+from host.contract.verbs import ANY_KIND, Arg, args
 
 
 @dataclass(frozen=True)
@@ -66,7 +66,6 @@ ROUTES: tuple[Route, ...] = (
     Route(
         "/api/simulate",
         ("GET", "POST"),
-        kinds=frozenset({EMU}),
         cli="simulate [SCENARIO]",
         args=args("scenario?:str@"),
         body=lambda a: None if a.get("scenario") is None else {"scenario": a["scenario"]},
