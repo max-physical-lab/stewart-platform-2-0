@@ -397,16 +397,19 @@ assets_() {
   [ -d "$top/web/assets" ] || { echo "felix-run: this checkout has no web/assets: none shipped (npm run assets builds them)" >&2; return 0; }
   mine= there= sums_here= sums_there=
   case $target_name in felix | oscar)  # only a Mac has a main copy to link to; a node is shipped to whatever a signature says (3 s of imports a side)
-    sig='from space.signature import assets_signature as s; print(s())'
-    # Both sides at once, the other Mac's in one ssh session (a signature is seconds of imports: one after the other they were most of a send).
-    # Its first line is its signature (empty: not to be had), the rest its digests; a digest that fails fails the session.
-    far=$(mktemp)
-    ssh_ "$target" "cd $repo && { PATH=\$HOME/.local/bin:/opt/homebrew/bin:\$PATH uv run python -c $(q "$sig") 2>/dev/null || echo; } && shasum -a 256 $JUDGED 2>&1" >"$far" 2>/dev/null &
-    asked=$!
-    mine=$(cd "$top" && uv run python -c "$sig" 2>/dev/null) || mine=
     sums_here=$(cd "$top" && shasum -a 256 $JUDGED 2>&1) || sums_here=
-    if wait "$asked"; then there=$(head -n 1 "$far"); sums_there=$(tail -n +2 "$far"); fi
-    rm -f "$far" ;;
+    sums_there=$(ssh_ "$target" "cd $repo && shasum -a 256 $JUDGED 2>&1") || sums_there=
+    # A signature decides only between checkouts whose records agree, and it is seconds of imports a side (they were most of a send, and the
+    # records of two builds never agree): asked only then, both at once.
+    if [ -n "$sums_here" ] && [ "$sums_here" = "$sums_there" ]; then
+      sig='from space.signature import assets_signature as s; print(s())'
+      far=$(mktemp)
+      ssh_ "$target" "cd $repo && PATH=\$HOME/.local/bin:/opt/homebrew/bin:\$PATH uv run python -c $(q "$sig")" >"$far" 2>/dev/null &
+      asked=$!
+      mine=$(cd "$top" && uv run python -c "$sig" 2>/dev/null) || mine=
+      if wait "$asked"; then there=$(cat "$far"); fi
+      rm -f "$far"
+    fi ;;
   esac
   if [ -n "$mine" ] && [ "$mine" = "$there" ] && [ -n "$sums_here" ] && [ "$sums_here" = "$sums_there" ] && [ "${SP2_FELIX_ASSETS:-}" != ship ]; then
     ssh_ "$target" "mkdir -p $run/web $run/cad && ln -sfn ~/$repo/web/assets $run/web/assets && ln -sfn ~/$repo/cad/out $run/cad/out"  # (-n: a link already there is replaced, never followed: a plain -s made main's web/assets/assets)
@@ -418,7 +421,7 @@ assets_() {
     case $target_name in
       felix | oscar)
         same=same; [ -n "$sums_here" ] && [ "$sums_here" = "$sums_there" ] || same=differ
-        echo "felix-run: ${have% }: shipped $sent file(s) that differ from felix main's (signature here ${mine:-?}, felix main ${there:-?}; provenance and delivery records $same)" >&2 ;;
+        echo "felix-run: ${have% }: shipped $sent file(s) that differ from felix main's (provenance and delivery records $same${mine:+; signature here $mine, felix main ${there:-?}})" >&2 ;;
       *) echo "felix-run: ${have% }: shipped $sent file(s) $target_name did not hold" >&2 ;;
     esac
   fi
