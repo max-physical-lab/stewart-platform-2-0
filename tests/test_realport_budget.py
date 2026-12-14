@@ -9,7 +9,6 @@ import select
 import threading
 import time
 
-import numpy as np
 import pytest
 
 from host.session import machsel
@@ -98,11 +97,3 @@ def test_the_real_port_budget_is_80_ms_and_a_stall_past_it_is_a_dead_link(real_w
     tp.port.drain_later()  # pyright: ignore[reportAttributeAccessIssue] — the stub port
     with pytest.raises(linkio.LinkClosed, match="write stuck"):
         tp.write(b"\x00")
-
-
-def _buf(n: int = 400, delay: int = 10) -> list:
-    """A run buffer: (t, cmd, read) per tick at 800 Hz; read is cmd `delay` ticks later (so the fit has a delay to find)."""
-    t = np.arange(n) / 800.0
-    cmd = np.stack([np.degrees(0.3 * np.sin(2 * np.pi * 1.0 * t + k)) for k in range(6)], axis=1)
-    read = np.vstack([np.repeat(cmd[:1], delay, axis=0), cmd[:-delay]])
-    return [(float(t[i]), cmd[i].tolist(), read[i].tolist()) for i in range(n)]

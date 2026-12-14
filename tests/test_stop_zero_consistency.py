@@ -62,19 +62,6 @@ def _reads(session, truth_deg, monkeypatch):
     monkeypatch.setattr(rezero, "read_after", read_after)
 
 
-def _consistent(session, cal_path) -> None:
-    doc = CalStore(cal_path).read()
-    assert "pending" not in doc, "the journal is still open"
-    assert session.calib.rev == doc["rev"], "the session's calibration rev does not follow the file"
-    assert session.machine.calib.rev == doc["rev"]
-    host_zero = session.host.cal
-    file_zero = np.asarray(doc["zero"], float)
-    if host_zero is None:
-        assert np.allclose(file_zero, 0.0) or np.allclose(file_zero, session.calib.zero_error), "host.cal is unset while the file holds a zero"
-    else:
-        assert np.allclose(np.asarray(host_zero, float), session.calib.zero_error), "host.cal and the session's zero disagree"
-
-
 def test_a_stop_admitted_during_the_round_discards_the_zero_and_leaves_consistent_state(cal_file, monkeypatch):
     """#230: a Stop admitted after ORIGIN, before the publish, is in the staged phase: the zero is discarded (the file, the session and host.cal
     go back, the journal is closed, the G474's ORIGIN is undone); no stray hold is set; the Stop stands."""

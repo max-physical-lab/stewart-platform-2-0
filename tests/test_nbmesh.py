@@ -12,6 +12,7 @@ from scipy.spatial import ConvexHull
 
 from space import nbmesh, nbobb, nbtree
 from space.tritri import segments
+from tests.coal_oracle import bvh
 
 RNG = np.random.default_rng(7)
 
@@ -26,15 +27,6 @@ def _blob(n: int, seed: int, rough: float = 0.35):
     flip = np.einsum("ij,ij->i", np.cross(p[F[:, 1]] - p[F[:, 0]], p[F[:, 2]] - p[F[:, 0]]), p[F[:, 0]] - p.mean(0)) < 0
     F[flip] = F[flip][:, [0, 2, 1]]
     return p, F
-
-
-def _bvh(V, F):
-    m = coal.BVHModelOBBRSS()
-    m.beginModel(len(F), len(V))
-    m.addVertices(V)
-    m.addTriangles(F)
-    m.endModel()
-    return m
 
 
 def _boxes(T):
@@ -70,7 +62,7 @@ def _coal_within(bi, bk, R, t, margin):
 @pytest.fixture(scope="module")
 def pair():
     A, B = _blob(400, 1), _blob(500, 2)
-    return A, B, _bvh(*A), _bvh(*B), _pack(A, B)
+    return A, B, bvh(*A), bvh(*B), _pack(A, B)
 
 
 def _near(T: nbtree.Packed, R, t, cap=np.inf, early=False):

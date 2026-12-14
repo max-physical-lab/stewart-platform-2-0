@@ -21,6 +21,7 @@ from space.oracle import ball, fib
 from space.tracked_platform import Platform
 from space.scene import load_scene
 from core.rot import rot, rotvec
+from tests.coal_oracle import bvh
 
 
 def _linear_states(e, A, b):
@@ -64,15 +65,6 @@ def _merge(*meshes):
     return np.vstack(V), np.vstack(F)
 
 
-def _bvh(V, F):
-    m = coal.BVHModelOBBRSS()
-    m.beginModel(len(F), len(V))
-    m.addVertices(V)
-    m.addTriangles(F)
-    m.endModel()
-    return m
-
-
 # A U (part i, its hull swallowing k) and a block in its slot, 2 mm off each side
 U = _merge(_box([0, 0, 0], [30, 10, 4]), _box([0, 0, 4], [4, 10, 20]), _box([26, 0, 4], [30, 10, 20]))
 BLOCK = _box([6, 2, 8], [24, 8, 30])
@@ -81,7 +73,7 @@ C = np.array([15.0, 5, 19])  # the block's rotation center
 
 def _ball_distance(e, rho, n=60):
     """The exact distance U × block at samples of the ball (translation |Δ| + ρθ ≤ e about C)."""
-    a, b = _bvh(*U), _bvh(*BLOCK)
+    a, b = bvh(*U), bvh(*BLOCK)
     rng, out = np.random.default_rng(0), []
     moves: list[tuple[np.ndarray, np.ndarray | None, float]] = [(e * u, None, 0.0) for u in fib(n)]
     moves += [(np.zeros(3), w, e / rho) for w in fib(n)]
@@ -105,7 +97,7 @@ def test_two_triangles_closest_points_are_coals():
         n = np.empty(3)
         ok = tri_tri(A, B, n)
         res = coal.DistanceResult()
-        coal.distance(_bvh(A, np.array([[0, 1, 2]])), coal.Transform3s(), _bvh(B, np.array([[0, 1, 2]])), coal.Transform3s(), coal.DistanceRequest(), res)
+        coal.distance(bvh(A, np.array([[0, 1, 2]])), coal.Transform3s(), bvh(B, np.array([[0, 1, 2]])), coal.Transform3s(), coal.DistanceRequest(), res)
         if not ok:
             assert res.min_distance <= 1e-9
             continue

@@ -77,20 +77,6 @@ def test_the_route_answers_and_refuses_as_the_pages_other_questions():
     asyncio.run(go())
 
 
-def _bodies_err(m, d, rig, joints) -> float:
-    """mm: the farthest any leg body of MuJoCo's state is from the forward chain of `joints`."""
-    R, t = Platform(rig).legs.forward(np.asarray(joints, float))
-    err = 0.0
-    for i in range(6):
-        for k, b in enumerate(rig["bodies"]):
-            body = d.body(f"{b}{i}")
-            corners = np.array([[0, 0, 0], [200, 0, 0], [0, 200, 0], [0, 0, 200]], float)  # a body's span, mm
-            mine = corners @ R[i, k].T + t[i, k]
-            theirs = corners @ body.xmat.reshape(3, 3).T + body.xpos / MM
-            err = max(err, float(np.abs(mine - theirs).max()))
-    return err
-
-
 def test_a_recorded_run_carries_the_joints_of_what_the_replay_draws(golf_offset_run):
     rec = golf_offset_run  # evals.record.record('golf', 'offset'): tests/conftest.py
     n = len(rec["t"])
