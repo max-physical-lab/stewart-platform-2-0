@@ -143,17 +143,18 @@ def waiting_view(s) -> dict | None:
     needs = any(st in (Leg.AMBIGUOUS, Leg.UNCONFIRMED, Leg.REFUSED) for st, _ in states_.values())
     out = [CAMERA_NEXT] if needs and camera_crank(s) is None else []
     if not out and s.turns.bad:
-        out = ["cal vision-apply"]  # (a read the camera disagrees with: re-zeroed from the camera)
+        out = [CAMERA_NEXT if camera_crank(s) is None else "cal vision-apply"]  # (a read the camera disagrees with: re-zeroed from the camera, with its pose)
     return {"legs": list(w.legs), "why": w.why, "turns": legs, "next": out}
 
 
 def next_commands(steps: list[str], waiting: dict | None, back: tuple | None) -> list[str]:
-    """The `next` of a frame or a report: the power steps, or, while a session waits (`waiting`: waiting_view), only the steps the wait lets through
-    (the motor supply's switch, which no wait refuses, and a reboot of a leg whose drive is back: host/served/realreprobe.py refuse_while_waiting)
-    and the wait's own ways out."""
+    """The `next` of a frame or a report: the power steps, or, while a session waits (`waiting`: waiting_view), the motor supply's switch (no wait
+    refuses it, and without it no encoder reads), the wait's own ways out, then a reboot of a leg whose drive is back (host/served/realreprobe.py
+    refuse_while_waiting). The reboot comes last: of a leg the G474 names ambiguous it is refused again (#1131)."""
     if waiting is None:
         return steps
-    return [x for x in steps if x == "power motor on" or (x.startswith("power reboot ") and int(x.split()[-1]) in (back or ()))] + waiting["next"]
+    reboots = [x for x in steps if x.startswith("power reboot ") and int(x.split()[-1]) in (back or ())]
+    return [x for x in steps if x == "power motor on"] + waiting["next"] + reboots
 
 
 def camera_crank(s) -> np.ndarray | None:

@@ -110,3 +110,17 @@ def test_a_reason_the_wait_already_says_is_not_said_again_per_leg():
     w = realturn.waiting_view(s)
     assert w is not None and w["turns"] == {"1": "refused: see why", "2": "refused: see why"}
     assert realturn.said(s, s.turns, s.machine.status()) == [f"legs 1, 2: {reason}"]
+
+
+def test_the_waits_way_out_leads_a_reboot_that_would_be_refused_again():
+    """#1131 (REAL drill 12-14): `next[0]` was `power reboot 2` of a leg named ambiguous; it came back the same three times, `cal vision-apply` mended it."""
+    steps = ["power motor on", "power reboot 2"]
+    assert realturn.next_commands(steps, {"next": ["cal vision-apply"]}, (2,)) == ["power motor on", "cal vision-apply", "power reboot 2"]
+
+
+def test_a_rezero_from_the_camera_is_named_only_while_the_camera_has_a_pose():
+    blind, seeing = _session(), _session(camera_age=0.0)
+    for s in (blind, seeing):
+        s.turns.bad.update({2: "leg 2: a whole turn off the camera"})
+    assert cast(dict, realturn.waiting_view(blind))["next"] == [CAM]
+    assert cast(dict, realturn.waiting_view(seeing))["next"] == ["cal vision-apply"]
