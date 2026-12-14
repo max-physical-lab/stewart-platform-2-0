@@ -18,6 +18,7 @@ from mcap.writer import CompressionType, Writer
 
 from core import durable
 from host.tapes import sources as src
+from host.tapes.jsonsafe import json_safe
 from host.tapes.tapename import MCAP
 
 PROFILE = "sp2.tape"  # the container's profile; the tape's schema version rides in the /env message (the header line's `schema`)
@@ -46,8 +47,6 @@ class _Out:
         try:
             data = json.dumps(payload, allow_nan=False).encode()
         except ValueError:  # a NaN or inf: null, as JSON has it (the check costs a pass only for the lines that have one)
-            from host.tapes.tape import json_safe  # lazy: the tape module is heavier than this one
-
             data = json.dumps(json_safe(payload), allow_nan=False).encode()
         ns = self.ns or 0
         self.writer.add_message(self._channel(topic), log_time=ns, publish_time=ns, data=data, sequence=sequence)
@@ -89,8 +88,8 @@ class Stream:
     A chunk reaches the file when it holds `chunk_size` bytes: a process killed before `finish` loses only the chunk it was filling,
     and `lines` reads the rest."""
 
-    def __init__(self, raw: IO[bytes], chunk_size: int | None = None):
-        self.writer = Writer(raw, compression=CompressionType.ZSTD, **({"chunk_size": chunk_size} if chunk_size else {}))
+    def __init__(self, raw: IO[bytes], chunk_size: int = 1024 * 1024):  # (the mcap package's own default)
+        self.writer = Writer(raw, compression=CompressionType.ZSTD, chunk_size=chunk_size)
         self.writer.start(profile=PROFILE, library="sp2 host.tapes.mcaptape")
         self.out = _Out(self.writer)
 

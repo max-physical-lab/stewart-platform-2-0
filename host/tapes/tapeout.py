@@ -13,7 +13,7 @@ import numpy as np
 
 from host.tapes import sources
 from host.tapes.columns import DET
-from host.tapes.tape import json_safe
+from host.tapes.jsonsafe import json_safe
 
 LEGS_CHANNELS = {
     "tick": [

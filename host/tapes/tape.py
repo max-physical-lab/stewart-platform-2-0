@@ -10,7 +10,6 @@ from __future__ import annotations
 import logging
 import hashlib
 import json
-import math
 import os
 import queue
 import re
@@ -19,7 +18,7 @@ import threading
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from functools import cache
-from typing import Any
+from typing import IO, cast
 
 from host import jsonlog
 import numpy as np
@@ -80,7 +79,7 @@ class RunWriter:
         self._stat_given = threading.Event()
         self._thread = threading.Thread(target=self._write, name="run-writer", daemon=True)
         try:
-            self._stream = mcaptape.Stream(_Sink(self), CHUNK)
+            self._stream = mcaptape.Stream(cast(IO[bytes], _Sink(self)), CHUNK)  # (a file-like; the writer uses write, flush, tell)
             self._thread.start()
         except BaseException:  # a run that never started leaves no record: the empty file is ours
             self._fh.close()
@@ -356,19 +355,3 @@ def run_meta(header: dict) -> dict:
     if "meta" in header:
         return dict(header["meta"])
     return {k: header[k] for k in RUN_KEYS_BEFORE_META if k in header}
-
-
-def json_safe(x: Any) -> Any:
-    """`x` for a JSON document: numpy values as Python ones, a NaN or inf number as null, through dicts and lists. A value that is not a
-    number, string, bool, None, dict or list is left as it is (json then refuses it: nothing is dropped)."""
-    if isinstance(x, np.generic):
-        x = x.item()
-    if isinstance(x, np.ndarray):
-        return json_safe(x.tolist())
-    if isinstance(x, float):
-        return x if math.isfinite(x) else None
-    if isinstance(x, dict):
-        return {k: json_safe(v) for k, v in x.items()}
-    if isinstance(x, (list, tuple)):
-        return [json_safe(v) for v in x]
-    return x

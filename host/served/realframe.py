@@ -31,7 +31,7 @@ from . import realroutines, realsessionrec, realturn
 from .realmove import Go
 from host.session.streammode import Stream
 from host.session.scriptrun import ScriptRun
-from ..tapes.tape import json_safe
+from ..tapes.jsonsafe import json_safe
 from host.base.buildid import BUILD
 
 FRAME_HZ = 30  # frames a second (the simulated session's are 60: the real host's tick must not wait on the GIL for them)
