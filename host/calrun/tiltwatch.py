@@ -4,7 +4,7 @@ stays the net for it.
 
 Every POLL_S (CONFIRM_S while it holds over the threshold) the thread takes one still window of the plate IMU's raw reads (imuwindow.SECS) when the
 plate is idle (restwindow.due): a stream a recording keeps open is listened to (#1065), else it is asked for (imuwindow.STREAM_HZ) and stopped after.
-It judges the window as one look on the 200 Hz grid (zeroswatch.look_residual_deg, the crank held at the window's pose, which is still), and steps the
+It judges the window as one look on the 200 Hz grid (zeroswatch.look_residual, the crank held at the window's pose, which is still), and steps the
 watch. CONFIRM_HOLDS looks in a row over THRESHOLD_DEG are a doubt: zerocheck.owe doubts every leg's zeros, so Enable is refused and the file remembers
 it. While the motor is powered the plate holds where it is (fault-holds-power: a doubt never releases the drives). The watch never drives on its own.
 """
@@ -63,12 +63,12 @@ def window(s: Any, st: Any) -> tuple[np.ndarray, np.ndarray, np.ndarray] | str:
     return t, f, q1
 
 
-def look(s: Any, t: np.ndarray, f: np.ndarray, q: np.ndarray) -> float:
-    """The look's residual (deg; inf: no pose closes) for one still window, with the IMU's stored calibration. The crank is held at its pose for every
+def look(s: Any, t: np.ndarray, f: np.ndarray, q: np.ndarray) -> tuple[float, np.ndarray | None]:
+    """The look's residual (deg; inf: no pose closes) and its direction (zeroswatch.look_residual) for one still window, with the IMU's stored calibration. The crank is held at its pose for every
     sample (a still plate has no motion to subtract). `fresh` is True: the caller has checked the calibration against the zeros (imucal.stale). On the
     CAD legs (`host.cad`), as the IMU's fit and THRESHOLD_DEG were measured: the identified ones move a healthy rest from 0.22 to 0.76 deg (#992, #941)."""
     cal = imucal.of(store(s).read())
-    return zeroswatch.look_residual_deg(cal, s.host.cad, t, np.tile(q, (len(t), 1)), f, fresh=True)
+    return zeroswatch.look_residual(cal, s.host.cad, t, np.tile(q, (len(t), 1)), f, fresh=True)
 
 
 class TiltWatch:
@@ -141,13 +141,16 @@ class TiltWatch:
             return self._skip(got)
         t, f, q = got
         try:
-            res = look(s, t, f, q)
+            res, turn = look(s, t, f, q)
         except ValueError as e:  # (no lever arm stored, or too few samples: no judgement this look)
             return self._skip(str(e))
         self.watch, status = zeroswatch.step(self.watch, res)
         self.status = status
         self.last = {"at": time.time(), "residual_deg": None if math.isinf(res) else round(res, 4), "status": status, "streak": self.watch.streak}
-        self._log({**self.last, "state": st.state, "q": q.tolist()})
+        # the residual's direction (deg about the plate's x, y) and whether the drives held the plate (the firmware's state, each drive's, the motor supply): what
+        # decomposes a residual afterwards (#1085: a park look's 1.35° could not be told from a lean without them)
+        turn_row = None if turn is None else [round(float(x), 4) for x in turn]
+        self._log({**self.last, "turn_deg": turn_row, "state": st.state, "drives": list(st.drives), "supply": s.machine.motor_supply(), "q": q.tolist()})
         if status == zeroswatch.DOUBT and s.machine.zeros_unverified is None:  # (already doubted: the zero check owns the clear)
             self._doubt(s, res)
         return status

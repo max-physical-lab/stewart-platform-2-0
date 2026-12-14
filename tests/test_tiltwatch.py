@@ -41,7 +41,7 @@ def watch_of(monkeypatch, rig, tmp_path, q_reported, g_reads, *, mode="idle", fa
     window's reads and may move the crank. The file is stubbed; owe is recorded and sets the flag as the file write would; `held` records the holds.
     `legs`: the host's identified legs (`host.ik`, the control's); the CAD ones stay `host.cad`."""
     ik, cal = rig
-    status = SimpleNamespace(q=np.asarray(q_reported, float), state="stopped", fault=fault)
+    status = SimpleNamespace(q=np.asarray(q_reported, float), state="stopped", drives=("on" if powered else "off",) * 6, fault=fault)
     machine = SimpleNamespace(status=lambda: status, link=None, zeros_unverified=None, zeros_injected=None, motor_supply=lambda: "on" if powered else "off")
     session = SimpleNamespace(
         mode=mode,
@@ -90,6 +90,9 @@ def test_a_still_plate_that_agrees_with_its_encoders_reads_ok_and_doubts_nothing
     assert owed == [] and held == [] and session.machine.zeros_unverified is None
     logged = [json.loads(ln) for ln in (tmp_path / tiltwatch.LOG).read_text().splitlines()]
     assert len(logged) == 4 and logged[0]["q"] == q.tolist() and logged[0]["status"] == "ok"
+    # every look carries its residual's direction and what held the plate (#1085): a still, agreeing plate turns by ~0 about x and y
+    assert all(len(r["turn_deg"]) == 2 and np.hypot(*r["turn_deg"]) <= r["residual_deg"] + 1e-3 for r in logged)
+    assert logged[0]["drives"] == ["off"] * 6 and logged[0]["supply"] == "off"
 
 
 def test_three_looks_in_a_row_over_the_threshold_doubt_the_zeros_once_and_refuse_enable(monkeypatch, rig, tmp_path):
@@ -100,6 +103,8 @@ def test_three_looks_in_a_row_over_the_threshold_doubt_the_zeros_once_and_refuse
     assert zeroswatch.look_residual_deg(cal, ik, t, np.tile(q_enc, (100, 1)), np.tile(g, (100, 1)), fresh=True) > zeroswatch.THRESHOLD_DEG
     w, session, owed, held = watch_of(monkeypatch, rig, tmp_path, q_enc, g)
     assert [w.sample() for _ in range(3)] == ["suspect", "suspect", "doubt"]
+    row = json.loads((tmp_path / tiltwatch.LOG).read_text().splitlines()[0])
+    assert np.hypot(*row["turn_deg"]) == pytest.approx(row["residual_deg"], rel=0.05)  # the direction's size is the residual (small-angle)
     assert len(owed) == 1 and "tilt watch" in owed[0] and "3 looks in a row" in owed[0]
     assert w.doubts == 1 and "next" in w.snapshot()  # (the snapshot names the CLI remedy)
     assert w.sample() == "doubt" and len(owed) == 1  # (already doubted: the zero check owns the clear, no second write)

@@ -123,7 +123,7 @@ def counts_at(rig, q):
 def world(monkeypatch, rig, esp, q_reported, *, mode="idle", fault="", powered=False):
     """A session whose encoders read `q_reported` and whose machine talks to `esp`: (live, session, status, owed, held)."""
     ik, cal = rig
-    status = SimpleNamespace(q=np.asarray(q_reported, float), state="stopped", fault=fault)
+    status = SimpleNamespace(q=np.asarray(q_reported, float), state="stopped", drives=("on" if powered else "off",) * 6, fault=fault)
     machine = SimpleNamespace(
         status=lambda: status, link=esp, esp=esp.esp, zeros_unverified=None, zeros_injected=None, motor_supply=lambda: "on" if powered else "off"
     )

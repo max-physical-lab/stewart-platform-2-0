@@ -114,7 +114,7 @@ def step(w: Watch, residual_deg: float) -> tuple[Watch, str]:
     return replace(w, streak=streak), label(status, w)
 
 
-def look_residual_deg(
+def look_residual(
     cal: imucal.Cal,
     ik: Kinematics,
     t: NDArray[np.float64],
@@ -123,8 +123,10 @@ def look_residual_deg(
     *,
     fresh: bool,
     inject: Injection | None = None,
-) -> float:
-    """One look's tilt residual (deg; inf: the reads close no pose).
+) -> tuple[float, NDArray[np.float64] | None]:
+    """One look's tilt residual (deg; inf: the reads close no pose) and its direction: the small rotation (deg, about the plate's x and y) that
+    takes the vertical the reads' FK predicts onto the one the accelerometer measures (None when no pose closes). The direction is what tells
+    a lean of the plate from a model's error afterwards (#1085: a residual logged without it could not be decomposed).
 
     t (n,) s, increasing, n >= 3; q (n, 6) rad: the crank angles the encoders read; f (n, 3) g: the accelerometer's raw reading in its own
     axes. `fresh` is whether the IMU calibration still stands against the zeros (imucal.stale): a stale calibration is refused, not judged.
@@ -147,7 +149,7 @@ def look_residual_deg(
     try:  # CAD FK: [x, y, z mm, roll, pitch, yaw deg] per grid point, from pose 0 and the far seeds (#1085), the one pose they agree on (#1093)
         grid = np.array([forward_unique(ik, qi, FK_STARTS) for qi in qg])
     except ValueError:
-        return math.inf
+        return math.inf, None
     rot = np.stack([pose_rotation(p[3], p[4], p[5]) for p in grid])  # (n, 3, 3): plate -> base
     place = grid[:, :3] + np.einsum("nij,j->ni", rot, cal.r_mm)  # mm: the IMU in the base frame
     dt = 1.0 / RATE_HZ
@@ -155,7 +157,23 @@ def look_residual_deg(
     predicted = np.einsum("nji,nj->ni", rot, cal.up + accel)  # R^T (up + a/g): what the accelerometer reads, in the plate frame
     measured = cal.specific_force(fg) @ cal.A.T  # the same, from the reading: (A s) in the plate frame
     k = slice(EDGE, -EDGE)
-    return float(_angle_deg(predicted[k].mean(0)[None], measured[k].mean(0)[None])[0])
+    p, m = predicted[k].mean(0), measured[k].mean(0)
+    turn = np.degrees(np.cross(p / np.linalg.norm(p), m / np.linalg.norm(m)))[:2]  # (small angles: the cross product's x, y are the rotation's)
+    return float(_angle_deg(p[None], m[None])[0]), turn
+
+
+def look_residual_deg(
+    cal: imucal.Cal,
+    ik: Kinematics,
+    t: NDArray[np.float64],
+    q: NDArray[np.float64],
+    f: NDArray[np.float64],
+    *,
+    fresh: bool,
+    inject: Injection | None = None,
+) -> float:
+    """`look_residual`'s angle alone (deg; inf: the reads close no pose)."""
+    return look_residual(cal, ik, t, q, f, fresh=fresh, inject=inject)[0]
 
 
 def _on_grid(t: NDArray[np.float64], q: NDArray[np.float64], f: NDArray[np.float64]) -> tuple[NDArray[np.float64], NDArray[np.float64], NDArray[np.float64]]:
