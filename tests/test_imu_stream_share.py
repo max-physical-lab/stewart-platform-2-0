@@ -263,8 +263,8 @@ def test_the_gravity_window_is_had_in_any_mode_with_the_stream_open_as_it_was_be
     assert isinstance(got, tuple) and esp.sent == [] and esp.stream  # (a reader only: the recording's stream is untouched)
 
 
-def test_the_slip_flows_reader_does_not_stop_a_stream_a_recording_owns(monkeypatch, rig):
-    """host/calrun/slipflow.py observe -> imuturn.rest ended with `imu 0`, which would end a recording's stream: it listens now."""
+def test_the_rest_reader_does_not_stop_a_stream_a_recording_owns(monkeypatch, rig):
+    """imuturn.rest ended with `imu 0`, which would end a recording's stream: it listens now."""
     q = np.zeros(6)
     esp = Esp(counts_at(rig, q))
     esp.run_for(0.5)

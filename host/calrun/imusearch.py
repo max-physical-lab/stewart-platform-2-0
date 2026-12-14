@@ -1,4 +1,4 @@
-"""The offset search's FK as one compiled loop (host/calrun/imuturn.py `fits`, host/calrun/slipsolve.py): every choice of one offset per leg of
+"""The offset search's FK as one compiled loop (host/calrun/imuturn.py `fits`): every choice of one offset per leg of
 `legs` from a grid (whole turns: multiples of TURN; a slip: any step) is solved, at each of the P observed poses, for its pose (kin/crankkernel.py
 newton: CrankIK.forward from zeros, the same bits) and the rms tilt against the IMU's vertical at those poses is taken in the kernel.
 Six legs, one pose, the search's 9 whole turns (9**6 choices) cost ~1.6 s here, where the same loop in Python cost ~20 s (37 µs a choice).

@@ -1,7 +1,7 @@
 """The plate IMU's sample lines for one read at rest: one stream, many readers (#1065).
 
 The ESP's IMU stream has one owner at a time. A recording keeps it open for the whole powered time (host/served/recimu.py, #1004); the tilt watch
-(host/calrun/tiltwatch.py), the slip guard's veto and the whole-turn judge (host/calrun/restwindow.py) and the slip flow (host/calrun/slipflow.py)
+(host/calrun/tiltwatch.py), the slip guard's veto and the whole-turn judge (host/calrun/restwindow.py)
 each take a window of it. A stream that is running is listened to and changed in no way (no `imu N`: the rate stays the owner's; no ranges;
 no `imu 0`: its end stays the owner's). With none running the reader asks for one and stops it after (restwindow.still_read holds the gate over that
 changeover, #541). A window is refused, not guessed: a running stream in ranges other than IM.RANGE (the counts would be mis-scaled) is not read."""

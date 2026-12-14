@@ -30,10 +30,9 @@ from host.rules.rigmap import to_crank
 from host.cranklevel.rigengine import Engine
 
 MINJERK_PEAK = min_jerk(0.5)[1]  # 1.875: the min-jerk profile's peak speed (du/dτ at τ = ½): a ramp of `dq` lasts `MINJERK_PEAK·|dq|/peak`
-# calrun.zero.apply's sources: manual; landing (the reads confirmed); imu (host/calrun/imuturn.py: the whole turns by the plate IMU);
-# slip (host/calrun/slipflow.py: the legs that slipped, by how much, from the plate IMU; `legs` is the pool)
+# calrun.zero.apply's sources: manual; landing (the reads confirmed); imu (host/calrun/imuturn.py: the whole turns by the plate IMU)
 # The one table: each source and the machines that take it. (`fold` is the crank rig's own, written by `fold` below, never asked for.)
-SOURCE_ON = {"manual": ("platform", "crank"), "landing": ("platform", "crank"), "imu": ("platform",), "slip": ("platform",)}
+SOURCE_ON = {"manual": ("platform", "crank"), "landing": ("platform", "crank"), "imu": ("platform",)}
 ZERO_SOURCES = tuple(SOURCE_ON)
 
 
@@ -318,7 +317,7 @@ def zero_from_truth(
         raise Refused(f"the machine is {st.state}: zero it off or stopped")
     if s.calib.rev is None:
         raise _no_file()
-    if expect_rev is None and source not in ("landing", "imu", "slip"):
+    if expect_rev is None and source not in ("landing", "imu"):
         raise Refused("zero.apply: expect_rev (the calibration rev the page saw) is needed")
     if expect_rev is not None and expect_rev != s.calib.rev:
         raise Refused(f"calibration rev {s.calib.rev}, the page has {expect_rev}: reload")
@@ -331,13 +330,6 @@ def zero_from_truth(
             imuturn.truth(s, legs, lambda: stops is not None and stops.came_since(epoch)),
             True,
         )  # (the reads, the doubted legs' whole turns the IMU's gravity chose: #311)
-    elif source == "slip":
-        from host.calrun import slipflow  # lazy: scipy
-
-        truth, keep_fraction = (
-            slipflow.truth(s, legs, lambda: stops is not None and stops.came_since(epoch)),
-            False,
-        )  # (the reads, the named legs' slip put back)
     elif truth_deg is None or len(truth_deg) != 6:
         raise Refused("zero.apply: truth_deg (six crank values, deg) is needed for source manual")
     else:
