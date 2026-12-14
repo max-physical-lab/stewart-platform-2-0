@@ -8,14 +8,13 @@ import numpy as np
 
 from host.cal.calibrate import HOME
 
-from tests.realws import emu_server, enable_on, frame_where, next_msg, run, until
-from tests.test_real_scripts import _enabled
+from tests.realws import claimed_ws, emu_server, enable_on, frame_where, next_msg, run, until
 
 
 def test_ranges_answer_and_a_stream_stops_at_the_wall():
     async def go():
         async with emu_server(booted=True) as (c, hub, live):
-            a, me = await _enabled(c, hub)
+            a, me = await claimed_ws(c, hub)
             home = [float(x) for x in HOME]
             await a.send_str(json.dumps({"type": "ranges", "pose": home}))
             r = await next_msg(a, "ranges", timeout=120)

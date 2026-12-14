@@ -13,8 +13,7 @@ from host.served import realpark
 from host.session.host import Hold
 from host.cal.calibrate import HOME
 
-from tests.realws import emu_server, enable_on, frame_where, next_msg, run, until
-from tests.test_real_scripts import _enabled
+from tests.realws import claimed_ws, emu_server, enable_on, frame_where, next_msg, run, until
 from tests.livestub import live_stub
 
 
@@ -25,7 +24,7 @@ def _move(z, **kw):
 def test_move_is_refused_cold_and_out_of_range_then_a_dry_plan_drives_nothing_and_a_go_runs_to_a_hold():
     async def go():
         async with emu_server(booted=True) as (c, hub, live):
-            a, me = await _enabled(c, hub)
+            a, me = await claimed_ws(c, hub)
             z0 = float(HOME[2])
             await a.send_str(json.dumps(_move(z0 + 4)))
             assert "Enable it first" in (await next_msg(a, "refused", re="move"))["message"]
@@ -63,7 +62,7 @@ def test_a_move_whose_page_leaves_runs_to_its_end_and_holds_there():
 
     async def go():
         async with emu_server(booted=True) as (c, hub, live):
-            a, me = await _enabled(c, hub)
+            a, me = await claimed_ws(c, hub)
             z0 = float(HOME[2])
             await enable_on(a, live, 30)
             await a.send_str(json.dumps(_move(z0 + 6, speed=0.3)))
@@ -82,7 +81,7 @@ def test_a_move_whose_page_leaves_runs_to_its_end_and_holds_there():
 def test_park_moves_to_the_park_pose_then_releases_also_when_its_page_has_left():
     async def go():
         async with emu_server(booted=True) as (c, hub, live):
-            a, me = await _enabled(c, hub)
+            a, me = await claimed_ws(c, hub)
             await enable_on(a, live, 30)
             await a.send_str(json.dumps({"type": "park", "speed": 1.0}))
             assert (await next_msg(a, "planned", timeout=90))["T"] > 0
@@ -96,7 +95,7 @@ def test_park_moves_to_the_park_pose_then_releases_also_when_its_page_has_left()
 def test_a_stop_during_park_does_not_release():
     async def go():
         async with emu_server(booted=True) as (c, hub, live):
-            a, me = await _enabled(c, hub)
+            a, me = await claimed_ws(c, hub)
             await enable_on(a, live, 30)
             await a.send_str(json.dumps({"type": "park", "speed": 0.3}))
             p = await next_msg(a, "planned", timeout=90)

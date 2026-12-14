@@ -104,8 +104,17 @@ def host_stub(**fields: Any) -> Any:
 
 
 def resting_machine(**fields: Any) -> Any:
-    """A machine with nothing wrong: what every machine has and the drive gate reads (no link: no ESP; no hold; the zeros trusted)."""
-    return SimpleNamespace(**{"link": None, "hold_enable": None, "zeros_unverified": None, "zeros_injected": None, **fields})
+    """A RealMachine with nothing wrong, built by its own constructor, with no link (no ESP): no hold, the zeros trusted."""
+    from unittest import mock  # lazy: only the stub needs it
+
+    from host.machine import realmachine  # lazy: the link's import is heavy
+
+    cls = type("MachineStub", (realmachine.RealMachine,), {"msg": None})  # (read from the link there: a test's own value stands instead)
+    with mock.patch.object(realmachine, "LinkCore", lambda *a: SimpleNamespace()), mock.patch.object(realmachine, "Supervisor", lambda link: None):
+        machine = cls(cast(Any, None), cast(Any, None))
+    for name, value in {"link": None, **fields}.items():
+        setattr(machine, name, value)
+    return machine
 
 
 def session_stub(**fields: Any) -> Any:

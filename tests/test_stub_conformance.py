@@ -21,6 +21,7 @@ STUBS = {  # builder in tests/livestub.py -> the product file and class it stand
     "session_stub": ("host/served/realsession.py", "Session"),
     "runner_stub": ("host/served/realrun.py", "RealRunner"),
     "host_stub": ("host/session/host.py", "Host"),
+    "resting_machine": ("host/machine/realmachine.py", "RealMachine"),
 }
 OTHERS = {"snapshot_of", "stops_for", "CommandEpoch", "LeaseStub"}  # no product class of this repo behind them (LeaseStub: hwc's Lease)
 RECORDS = {"session_stub": {"started", "sent", "logged"}}  # a test's own records, hung on the stand-in and read back by the test

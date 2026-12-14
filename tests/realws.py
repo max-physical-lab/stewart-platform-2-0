@@ -34,6 +34,15 @@ def loaded(s: float) -> float:
     return s * max(1.0, os.getloadavg()[0] / (os.cpu_count() or 1))
 
 
+async def claimed_ws(c, hub):
+    """(a websocket that holds the lease, its page id)."""
+    ws = await c.ws_connect("/ws")
+    me = (await next_msg(ws, "hello"))["you"]
+    await ws.send_str(json.dumps({"type": "claim"}))
+    await until(lambda: hub.lease.holder == me)
+    return ws, me
+
+
 async def next_msg(ws, kind, timeout=30.0, has=None, **want):
     """The next message of `kind` with these fields (and `has` in its message) on the socket; AssertionError after `timeout` s (aiohttp's own
     receive timeout does not end a wait for a message that never comes: a test must not hang).

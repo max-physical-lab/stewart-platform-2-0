@@ -19,7 +19,7 @@ from host.session.host import Follow, Hold
 from ident.sim import World, stream
 
 from tests.helpers import routine_cmd
-from tests.realws import emu_server, enable_on, frame_where, home_on, next_msg, run, until
+from tests.realws import claimed_ws, emu_server, enable_on, frame_where, home_on, next_msg, run, until
 from tests.test_real_client import client_url, enable_when_allowed, move_home, off_loop
 
 
@@ -37,18 +37,10 @@ def test_excite_is_one_trajectory_and_the_simulated_machine_runs_it_offline():
     assert np.allclose(np.array(doc["extra"]["setpoint"])[0], HOME, atol=1e-3)
 
 
-async def _enabled(c, hub):
-    ws = await c.ws_connect("/ws")
-    me = (await next_msg(ws, "hello"))["you"]
-    await ws.send_str(json.dumps({"type": "claim"}))
-    await until(lambda: hub.lease.holder == me)
-    return ws, me
-
-
 def test_a_routine_is_refused_cold_and_out_of_range_then_runs_to_a_hold_at_home():
     async def go():
         async with emu_server(booted=True) as (c, hub, live):
-            a, me = await _enabled(c, hub)
+            a, me = await claimed_ws(c, hub)
             cmd = routine_cmd(params={"secs": 1.5, "taper": 0.5})
             await a.send_str(json.dumps(cmd))
             assert "Enable it first" in (await next_msg(a, "refused", re="script"))["message"]
@@ -81,7 +73,7 @@ def test_a_routine_started_from_a_setpoint_a_hair_off_home_eases_in_and_runs_to_
 
     async def go():
         async with emu_server(booted=True) as (c, hub, live):
-            a, me = await _enabled(c, hub)
+            a, me = await claimed_ws(c, hub)
             await enable_on(a, live, 30)
             await home_on(a, live)
             await a.send_str(json.dumps({"type": "power", "action": "stop"}))
@@ -100,7 +92,7 @@ def test_a_routine_started_from_a_setpoint_a_hair_off_home_eases_in_and_runs_to_
 def test_a_stop_ends_a_script_in_a_hold_and_a_page_that_leaves_has_it_run_to_its_end_held():
     async def go():
         async with emu_server(booted=True) as (c, hub, live):
-            a, me = await _enabled(c, hub)
+            a, me = await claimed_ws(c, hub)
             await enable_on(a, live, 30)
             await home_on(a, live)
             await a.send_str(json.dumps(routine_cmd()))
@@ -174,7 +166,7 @@ def realrecord_rig() -> dict:
 def test_a_wave_routine_runs_on_the_served_machine_to_a_hold_at_home():
     async def go():
         async with emu_server(booted=True) as (c, hub, live):
-            a, _ = await _enabled(c, hub)
+            a, _ = await claimed_ws(c, hub)
             await enable_on(a, live, 30)
             await home_on(a, live)
             await a.send_str(json.dumps(routine_cmd("wave", {"amp": [2, 2, 4, 1, 1, 1], "hz": 0.5, "secs": 3, "ramp": 1})))

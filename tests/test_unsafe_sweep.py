@@ -3,6 +3,7 @@ nothing moves. The verbs are the verb table's rows that need the machine on, so 
 
 import asyncio
 import json
+from typing import Any, cast
 
 import numpy as np
 import pytest
@@ -10,8 +11,7 @@ import pytest
 from host.contract import verbs
 from host.session.host import Hold
 from tests.helpers import routine_cmd
-from tests.realws import emu_server, enable_on, home_on, next_msg, run, until
-from tests.test_real_scripts import _enabled
+from tests.realws import claimed_ws, emu_server, enable_on, home_on, next_msg, run, until
 from tests.waiting import Budget
 
 # the rows that need power on and move nothing by themselves
@@ -74,7 +74,7 @@ async def answer(ws, cmd: dict) -> str:
 def test_no_verb_moves_the_plate_in_an_unsafe_state(make_unsafe):
     async def go():
         async with emu_server(booted=True) as (c, hub, live):
-            a, _ = await _enabled(c, hub)
+            a, _ = await claimed_ws(c, hub)
             await enable_on(a, live, 30)
             await home_on(a, live)
             z = float(live.session.ready()[0].home[2])
@@ -103,13 +103,13 @@ def test_no_verb_moves_the_plate_in_an_unsafe_state(make_unsafe):
 def test_a_paused_run_is_not_resumed_in_an_unsafe_state(make_unsafe):
     async def go():
         async with emu_server(booted=True) as (c, hub, live):
-            a, _ = await _enabled(c, hub)
+            a, _ = await claimed_ws(c, hub)
             await enable_on(a, live, 30)
             await home_on(a, live)
             await a.send_str(json.dumps(routine_cmd(params={"secs": 6.0, "taper": 1.0})))
             await next_msg(a, "frame", timeout=90, mode="script")
             await a.send_str(json.dumps({"type": "script", "action": "pause"}))
-            await until(lambda: not live.session.host.mode.progress.want, 60)
+            await until(lambda: not cast(Any, live.session.host.mode).progress.want, 60)
             make_unsafe(live)
             said = await answer(a, {"type": "script", "action": "resume"})
             assert MARK in said, said
@@ -121,7 +121,7 @@ def test_a_paused_run_is_not_resumed_in_an_unsafe_state(make_unsafe):
 def test_no_verb_moves_the_plate_in_a_fault():
     async def go():
         async with emu_server(booted=True) as (c, hub, live):
-            a, _ = await _enabled(c, hub)
+            a, _ = await claimed_ws(c, hub)
             await enable_on(a, live, 30)
             await home_on(a, live)
             cases = commands(float(live.session.ready()[0].home[2]))
