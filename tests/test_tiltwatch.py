@@ -5,6 +5,7 @@ nothing; a busy, faulted, streamed, moving or stale one is not read."""
 from __future__ import annotations
 
 import dataclasses
+import asyncio
 import json
 import threading
 from types import SimpleNamespace
@@ -17,8 +18,10 @@ from host.cal import imucal, zerogate
 from host.calrun import tiltwatch
 from host.machine import realesp
 from host.rules import zeroswatch
+from host.session.basicmodes import Hold
 from tests.built import fresh_rig
 from tests.livestub import live_stub
+from tests.realws import emu_server, enable_on, next_msg, pumping, run, until
 
 
 @pytest.fixture
@@ -40,7 +43,12 @@ def watch_of(monkeypatch, rig, tmp_path, q_reported, g_reads, *, mode="idle", fa
     ik, cal = rig
     status = SimpleNamespace(q=np.asarray(q_reported, float), state="stopped", fault=fault)
     machine = SimpleNamespace(status=lambda: status, link=None, zeros_unverified=None, zeros_injected=None, motor_supply=lambda: "on" if powered else "off")
-    session = SimpleNamespace(mode=mode, machine=machine, calib=SimpleNamespace(zero_error=np.zeros(6)), host=SimpleNamespace(ik=legs or ik, cad=ik))
+    session = SimpleNamespace(
+        mode=mode,
+        machine=machine,
+        calib=SimpleNamespace(zero_error=np.zeros(6)),
+        host=SimpleNamespace(ik=legs or ik, cad=ik, mode=SimpleNamespace() if mode == "run" else Hold(label=mode)),
+    )
     held: list[str] = []
     live = live_stub(session=session, hold=held.append)
     monkeypatch.setattr(tiltwatch, "store", lambda s: SimpleNamespace(read=lambda: {}, history=lambda: []))
@@ -199,3 +207,36 @@ def test_the_verb_arms_and_disarms(monkeypatch, rig, tmp_path):
     assert tiltwatch.verb(live, {"on": False})["on"] is False and tiltwatch.verb(live, {"on": True})["on"] is True
     with pytest.raises(ValueError, match="no ESP IMU watcher"):
         tiltwatch.verb(live_stub(tilt=None), {"on": True})
+
+
+@pytest.mark.usefixtures("patient_emulator")
+def test_the_watch_looks_at_the_plate_a_finished_move_holds(monkeypatch, tmp_path):
+    """#1084 (REAL acceptance of 6791582f4): 0 looks in a tour and the 75 s powered still after it, `skipped: busy: move`. A finished move leaves a
+    Hold labelled `move` and holding is how work ends, so the watch looks at it. The hub's own session and host; only the IMU's reads are made here."""
+
+    async def go():
+        async with emu_server(booted=True) as (c, hub, _):
+            pumping(c)
+            a = await c.ws_connect("/ws?role=agent")
+            await next_msg(a, "hello", 120)
+            live = hub.live
+            await a.send_str(json.dumps({"type": "claim"}))
+            await enable_on(a, live)
+            s = live.session
+            await a.send_str(json.dumps({"type": "move", "target": [0, 0, 5, 0, 0, 0], "speed": 1.0}))
+            await until(lambda: s.mode == "move" and type(s.host.mode) is not Hold, 120)
+            await until(lambda: type(s.host.mode) is Hold, 120)
+            assert s.mode == "move"  # (the hold says the run it was left by)
+            cal = dataclasses.replace(imucal.ideal(fresh_rig()), r_mm=np.zeros(3))
+            g = np.linalg.inv(cal.A) @ imucal.plate_vertical(s.host.cad, cal.up, np.asarray(s.machine.status().q, float) + s.calib.zero_error)
+            monkeypatch.setattr(tiltwatch, "store", lambda _: SimpleNamespace(read=lambda: {}, history=lambda: []))
+            monkeypatch.setattr(tiltwatch.imucal, "of", lambda doc: cal)
+            monkeypatch.setattr(tiltwatch.imucal, "stale", lambda history: False)
+            monkeypatch.setattr(realesp, "stream_state", lambda m: realesp.OFF)
+            monkeypatch.setattr(realesp, "stream_gate", lambda m: None)
+            monkeypatch.setattr(tiltwatch, "samples", lambda m, between=None: (np.linspace(0.0, 1.0, 100), np.tile(g, (100, 1))))
+            w = tiltwatch.TiltWatch(live, tmp_path)
+            got = await asyncio.to_thread(w.sample)
+            assert got == "ok", w.last
+
+    run(go(), 240)

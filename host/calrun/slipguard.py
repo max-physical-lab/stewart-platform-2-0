@@ -114,7 +114,7 @@ class SlipGuard:
         if held is None and why == "stream" and self._held is not None:  # the last window still speaks while the stream reads as running
             at, last = self._held
             moved = np.degrees(np.abs(np.asarray(st.q, float) + s.calib.zero_error - last[1])).max()
-            if time.monotonic() - at <= restwindow.REUSE_S and s.mode == "idle" and not st.fault and moved <= restwindow.STILL_DEG:
+            if time.monotonic() - at <= restwindow.REUSE_S and restwindow.at_rest(s) and not st.fault and moved <= restwindow.STILL_DEG:
                 held = last
         if held is None:
             return None
@@ -127,14 +127,14 @@ class SlipGuard:
         plate and its reads had not moved, the machine was off). At rest, with the IMU's still window (restwindow): the reads fit gravity and the claimed pose
         does not (a tilt-blind claim, yaw or height, the IMU cannot deny: it trips as before). While anything drives, or when no hold can be taken, the
         camera's word stands. True: the claim is denied (kept in `denied` for the page), nothing trips."""
-        from host.calrun import slipsolve  # lazy: scipy, numba (the vision thread's module load stays light)
+        from host.calrun import restwindow, slipsolve  # lazy: scipy, numba (the vision thread's module load stays light)
 
         now = time.monotonic()
         with self.lock:
             if (
                 now - self._denied_at < DENY_S and self.denied is not None and self.denied["legs"] == hit
             ):  # (the same claim, still at rest: the last answer holds)
-                return self.live.session.mode == "idle"
+                return restwindow.at_rest(self.live.session)
         try:
             tilts = self.imu_tilts(e)
         except Exception:  # noqa: BLE001 the guard never takes the stream down: an IMU that cannot be read is no denial

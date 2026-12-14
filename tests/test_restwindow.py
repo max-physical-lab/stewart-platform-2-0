@@ -14,6 +14,7 @@ from kin.crank import CrankIK
 from host.cal import imucal
 from host.calrun import restwindow, slipguard as SG, slipsolve
 from host.machine import realesp
+from host.session.basicmodes import Hold
 from host.sense import imumount as IM
 from tests.built import fresh_rig
 from tests.livestub import live_stub
@@ -35,7 +36,12 @@ def plate(monkeypatch, rig, q_reported, g_reads, mode="idle"):
     ik, cal = rig
     status = SimpleNamespace(q=np.asarray(q_reported, float), state="stopped", fault="")
     machine = SimpleNamespace(status=lambda: status, link=None)
-    session = SimpleNamespace(mode=mode, machine=machine, calib=SimpleNamespace(zero_error=np.zeros(6)), host=SimpleNamespace(ik=ik, cad=ik))
+    session = SimpleNamespace(
+        mode=mode,
+        machine=machine,
+        calib=SimpleNamespace(zero_error=np.zeros(6)),
+        host=SimpleNamespace(ik=ik, cad=ik, mode=SimpleNamespace() if mode == "run" else Hold(label=mode)),
+    )
     monkeypatch.setattr(restwindow, "store", lambda s: SimpleNamespace(read=lambda: {}))
     monkeypatch.setattr(restwindow.imucal, "of", lambda doc: cal)
     monkeypatch.setattr(restwindow.imucal, "stale", lambda history: False)
@@ -147,3 +153,17 @@ def test_a_second_claim_is_answered_from_the_window_while_its_stream_still_reads
     status.q = q
     now[0] += restwindow.REUSE_S + 0.1
     assert guard.imu_tilts(claim) is None
+
+
+@pytest.mark.parametrize("label", ["idle", "move", "script", "balance"])
+def test_a_powered_hold_left_by_a_run_is_at_rest_for_the_claims_window(monkeypatch, rig, label):
+    """#1084: every run ends holding, its hold labelled by the run; the claim is judged there as at an idle one: a new window, and the last one
+    reused while the stream reads as running."""
+    q = np.zeros(6)
+    live, status = plate(monkeypatch, rig, q, sensor_g(rig, q), mode=label)
+    status.state = "on"
+    monkeypatch.setattr(SG, "time", SimpleNamespace(monotonic=lambda: 100.0))  # (both asks within REUSE_S)
+    guard, claim = SG.SlipGuard(live), np.array([0, 0, 15.0, 0, 0, 0])
+    assert guard.imu_tilts(claim) is not None, "a new window"
+    monkeypatch.setattr(realesp, "streaming", lambda m: True)
+    assert guard.imu_tilts(claim) is not None, "the last window"

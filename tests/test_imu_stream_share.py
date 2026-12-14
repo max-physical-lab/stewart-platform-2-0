@@ -25,6 +25,7 @@ from host.link import wire
 from host.link.linkcore import LinkCore
 from host.machine import realesp
 from host.served import recimu
+from host.session.basicmodes import Hold
 from host.sense import imumount as IM
 from tests.built import fresh_rig
 from tests.livestub import live_stub
@@ -126,7 +127,12 @@ def world(monkeypatch, rig, esp, q_reported, *, mode="idle", fault="", powered=F
     machine = SimpleNamespace(
         status=lambda: status, link=esp, esp=esp.esp, zeros_unverified=None, zeros_injected=None, motor_supply=lambda: "on" if powered else "off"
     )
-    session = SimpleNamespace(mode=mode, machine=machine, calib=SimpleNamespace(zero_error=np.zeros(6)), host=SimpleNamespace(ik=ik, cad=ik))
+    session = SimpleNamespace(
+        mode=mode,
+        machine=machine,
+        calib=SimpleNamespace(zero_error=np.zeros(6)),
+        host=SimpleNamespace(ik=ik, cad=ik, mode=SimpleNamespace() if mode == "run" else Hold(label=mode)),
+    )
     held: list[str] = []
     live = live_stub(session=session, hold=held.append)
     stored = SimpleNamespace(read=lambda: {}, history=lambda: [])

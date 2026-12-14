@@ -11,6 +11,7 @@ from host.cal.calstore import CalStore
 from host.calrun import slipguard as SG
 from host.calrun import zerocheck
 from host.rules import zeros
+from host.session.basicmodes import Hold
 from tests.calfixtures import GOOD
 from tests.livestub import session_stub
 
@@ -92,10 +93,16 @@ def test_the_zero_checks_clear_takes_the_guards_lock_and_keeps_a_trip_made_meanw
     assert g.clear_if(m, "re-zeroed") and m.zeros_unverified is None
 
 
+def _driven(live, mode):
+    """The session's mode by name, and the host's: a hold, unless a run drives."""
+    live.session.mode = mode
+    live.session.host = SimpleNamespace(mode=SimpleNamespace() if mode == "run" else Hold(label=mode))
+
+
 def _with_imu(monkeypatch, live, tilts, mode="idle"):
     """The plate IMU answers `tilts` (reads, claim) to each claim (None: no hold), counting the asks (SlipGuard.imu_tilts; restwindow's own tests)."""
     asked = []
-    live.session.mode = mode
+    _driven(live, mode)
     monkeypatch.setattr(SG.SlipGuard, "imu_tilts", lambda self, e: (asked.append(e), tilts)[1])
     return asked
 
@@ -115,11 +122,19 @@ def test_a_claim_the_imu_denies_at_rest_trips_nothing_and_is_asked_once_a_minute
     assert len(asked) == 1 and g.denied is not None and g.denied["legs"] == [2] and g.denied["claim_deg"] == 19.76
 
 
+@pytest.mark.parametrize("label", ["move", "script", "balance"])
+def test_a_denial_stays_while_a_finished_run_only_holds(monkeypatch, live, label):
+    """#1084: the hold a run leaves says the run's name; the remembered denial holds there as at idle."""
+    asked = _with_imu(monkeypatch, live, (0.96, 19.76), mode=label)
+    g = SG.SlipGuard(live)
+    assert _rows(g, 2 * SG.K) == [False] * (2 * SG.K) and live.held == [] and len(asked) == 1
+
+
 def test_a_denied_claim_trips_once_the_machine_moves(monkeypatch, live):
     asked = _with_imu(monkeypatch, live, (0.5, 19.8))
     g = SG.SlipGuard(live)
     _rows(g)
-    live.session.mode = "run"
+    _driven(live, "run")
     assert g.consume(_row(SLIP)) and len(live.held) == 1 and len(asked) == 1  # (the camera's word stands while anything drives; no second gravity window)
 
 

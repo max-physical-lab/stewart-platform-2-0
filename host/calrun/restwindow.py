@@ -18,9 +18,16 @@ from host.cal import imucal
 from host.calrun import imuturn, slipsolve
 from host.calrun.calreads import store
 from host.machine import realesp
+from host.session.basicmodes import Hold
 
 STILL_DEG = 0.1  # crank deg: the reads may not move more than this across the window
 REUSE_S = 2 * realesp.STREAM_LIVE_S  # s: one window also answers a claim made just after it at the same reads (REAL 12-13: tripped on it)
+
+
+def at_rest(s: Any) -> bool:
+    """The host drives nothing: it holds. Said by what the host does, not by the mode's name: a finished move's hold keeps the label `move`, and holding
+    is how every piece of work ends (#1084: the tilt watch never looked at a powered plate). A hold still slowing (its Brake) is `still_read`'s to refuse."""
+    return isinstance(s.host.mode, Hold)
 
 
 def due(live: Any, st: Any) -> str | None:
@@ -28,8 +35,10 @@ def due(live: Any, st: Any) -> str | None:
     and it is not delivering, or one ended or stalled within STREAM_LIVE_S: nothing to listen to, nothing to send over it). A stream that is flowing is
     no reason: it is read as it is (#1065: with the recording's open for the whole powered time, the window was refused on it every time)."""
     s = live.session
-    if s.mode != "idle" or st.fault:
-        return f"busy: {s.mode}" if s.mode != "idle" else f"fault: {st.fault}"
+    if not at_rest(s):
+        return f"busy: {s.mode}"
+    if st.fault:
+        return f"fault: {st.fault}"
     state = realesp.stream_state(s.machine)
     if state is None:
         return "no ESP"
