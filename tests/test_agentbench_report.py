@@ -195,6 +195,8 @@ def test_a_busy_trial_whose_sweep_ended_before_the_agent_started_is_inconclusive
         assert recover_task.swept_away(hub, case, {"began": 1e9}) == ""
     finally:
         recover_task.began_file(hub).unlink(missing_ok=True)
+    argv = hub.argv("run", "--routine", "x", who=recover_task.OTHER_CLIENT)  # (the busy script is another client's; the agent's own commands carry no --who)
+    assert argv[argv.index("--who") + 1] == "operator-b" and "--who" not in hub.argv("status")
 
 
 def test_the_summary_counts_the_inconclusive_trials_it_leaves_out():

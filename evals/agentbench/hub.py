@@ -79,8 +79,9 @@ class Hub:
             time.sleep(2)
         raise TimeoutError(f"no answer from the hub within {START_S:g} s: {(self.state_dir / 'hub.log').read_text()[-600:]}")
 
-    def argv(self, *args: str) -> list[str]:
-        return ["uv", "run", "python", "-m", "host.client", "--hub", self.url, *args, *([] if self.agent else ["--full"])]
+    def argv(self, *args: str, who: str | None = None) -> list[str]:
+        """The client command for `args`; `who` names the client (the agent's own is its session id): a script left playing by another client."""
+        return ["uv", "run", "python", "-m", "host.client", "--hub", self.url, *(["--who", who] if who else []), *args, *([] if self.agent else ["--full"])]
 
     def cli(self, *args: str, timeout: float = 300.0) -> dict:
         """The CLI's own closing JSON document ({ok: false, error} when it printed none)."""
@@ -98,9 +99,9 @@ class Hub:
         self.used["failed"] += 0 if got.get("ok") else 1
         return got
 
-    def background(self, *args: str) -> None:
-        """A command left running (a script playing): the machine is busy when the agent arrives."""
-        self.later.append(subprocess.Popen(self.argv(*args), cwd=ROOT, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True))
+    def background(self, *args: str, who: str | None = None) -> None:
+        """A command left running (a script playing): the machine is busy when the agent arrives; `who` makes it another client's."""
+        self.later.append(subprocess.Popen(self.argv(*args, who=who), cwd=ROOT, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True))
 
     def state(self) -> dict:
         return self.cli("status", timeout=30).get("state", {})

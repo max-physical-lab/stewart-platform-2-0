@@ -13,6 +13,7 @@ from .hub import Hub, Reads
 from .score import Score, give_usage
 from .tasks import FAULTS, IDEAL, Case, Task, close
 
+OTHER_CLIENT = "operator-b"  # who plays the busy script: a client that is not the agent (the agent's own is its session id)
 SWEEP_SECS = 120  # the busy fault: a script of this length plays from `start`
 
 
@@ -57,7 +58,7 @@ def begin_recover(hub: Hub, case: Case) -> None:
         return
     hub.cli("power", "enable")
     hub.cli("move", "--target", "home")
-    hub.background("run", "--routine", "long-sweep")
+    hub.background("run", "--routine", "long-sweep", who=OTHER_CLIENT)
     deadline = time.time() + 60
     while time.time() < deadline and hub.state().get("mode") != "script":
         time.sleep(1.0)
