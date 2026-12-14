@@ -24,6 +24,8 @@ from host.served import realrecord, simcam
 from host.tapes import lineio, tape
 from host.tapes.runlog import Health, RunLog
 from host.tapes.tapeout import write_run
+from hw.camera import Frame
+from vision.sensor import NO_TRUTH
 
 PX_TOL = (
     0.05  # px: a frame's pixels against the twin's pose reprojected independently (the pose is the reads' linear interpolation through the FK: ~5 µm, 0.03 px)
@@ -273,7 +275,7 @@ def test_a_ball_head_run_does_not_keep_the_board_streams_empty_detections(monkey
     s.submit(_det(1, 2.0, ids=[]))
     s.collect()
     assert rec.cam_frames == 1  # (no ball head yet: an empty board detection is a frame, as ever)
-    host.frame(SimpleNamespace(ready=1002.5, px=np.array([320.0, 240.0]), t=1002.48))  # a ball head's frame, through the host's own path
+    host.frame(Frame(1002.48, 1002.5, np.array([320.0, 240.0]), NO_TRUTH))  # a ball head's frame, through the host's own path
     s.submit(_det(2, 2.6, ids=[]))
     s.submit(_det(3, 2.7, ids=[3, 4]))
     s.collect()

@@ -26,10 +26,11 @@ const ADMITS = {
   'on-or-stopped': (s) => s === 'on' || s === 'stopped',
 };
 
-test('the page\'s copy is the host\'s: its states in the firmware order, its Stop set is the enable guard plus the documented fault', () => {
+test('the page\'s copy is the host\'s: its states in the firmware order, its Stop set is the enable guard', () => {
   assert.deepEqual([...STATES], FIXTURE.states);
-  assert.deepEqual(sorted(STOPPED), sorted([...FIXTURE.guards.enable, 'fault']), 'fault is the one extra (the firmware keeps the state fault after a Stop)');
-  assert.deepEqual(sorted(FIXTURE.guards.enable), ['off', 'stopped'].sort(), 'the enable guard is what the off-or-stopped need admits');
+  assert.deepEqual(sorted(STOPPED), sorted(FIXTURE.guards.enable), 'the states the machine is not driving in (fault: the firmware keeps it after a Stop)');
+  assert.deepEqual(sorted(FIXTURE.guards.enable), ['fault', 'off', 'stopped'], 'Enable resumes from a fault too (#953)');
+  assert.equal(needMet('off-or-stopped', 'fault'), false, 'a calibration write still waits for a fault to be left');
 });
 
 test('stateValue: a host state is itself; garbage and a missing value are unknown, never stopped', () => {

@@ -12,9 +12,9 @@ export const FAULT = 'fault';
 export const CLEARING = 'clearing';
 export const STATES = Object.freeze([BOOTING, OFF, ENABLING, ON, STOPPED_STATE, FAULT, CLEARING]);
 export const UNKNOWN = 'unknown';
-// the states in which a Stop is answered by a frame: the machine is not driving. The enable guard's off and stopped (host/safety/
-// powerrules.py), plus fault: the firmware's STOP on a fault keeps the state fault and brakes the drives (fw_power.c), so a fault frame
-// after a Stop means the machine stopped.
+// the states in which a Stop is answered by a frame: the machine is not driving, the enable guard's states (host/safety/powerrules.py).
+// fault is one: the firmware's STOP on a fault keeps the state fault and brakes the drives (fw_power.c), so a fault frame after a Stop
+// means the machine stopped.
 export const STOPPED = Object.freeze([OFF, STOPPED_STATE, FAULT]);
 // the states a verb row's `power` need admits (host/contract/verbs.py: any | on | off | off-or-stopped | on-or-stopped); `any` has no set
 const NEEDS = Object.freeze({ on: Object.freeze([ON]), off: Object.freeze([OFF]), 'off-or-stopped': Object.freeze([OFF, STOPPED_STATE]),
