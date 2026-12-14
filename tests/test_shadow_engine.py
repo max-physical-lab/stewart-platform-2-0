@@ -2,6 +2,8 @@
 emulator) whose TARGETs and STATUSes are encoded as the raw log's records; the shadow replays them. Pull convergence, an identical
 machine's residual, the reply barrier, the sign of the zero."""
 
+import warnings
+from dataclasses import replace
 from typing import Any, cast
 
 import numpy as np
@@ -158,3 +160,14 @@ def test_a_later_calibration_applies_at_its_link_time():
     assert not sh.cal.any()
     sh.feed([r for r in recs if r[0] >= mid - 0.1], theta)
     assert np.array_equal(sh.cal, z) and np.array_equal(sh.m.zero, z)
+
+
+def test_a_status_with_no_leg_read_is_taken_quietly():
+    """All six stamps NaN: no read to wait for, and no all-NaN warning (#1080)."""
+    recs, theta, (_, m) = real_run(1.0, hold(np.zeros(6)))
+    blind = wire.StatusMsg(1, replace(m.status(), t=np.full(6, np.nan)))
+    i = len(recs) // 2
+    recs.insert(i, (recs[i][0], UP, wire.encode(blind)))
+    with warnings.catch_warnings():
+        warnings.simplefilter("error", RuntimeWarning)
+        shadow().feed(recs, theta)

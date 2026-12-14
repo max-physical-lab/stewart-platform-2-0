@@ -198,7 +198,7 @@ class Shadow:
     def _score(self, theta: float) -> None:
         while self.statuses:
             s = self.statuses[0]
-            if np.nanmax(s.stamp) - theta > self.t:
+            if (s.stamp - theta > self.t).any():  # a read still ahead of the plant; a NaN stamp (no reading) waits for nothing
                 return
             self.statuses.popleft()
             off = s.state != "on" or self.m.status().state != "on"
