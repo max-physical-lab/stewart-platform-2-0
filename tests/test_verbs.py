@@ -123,6 +123,7 @@ def test_derived_policy_equals_previous_except_listed():
             ("routines", "list"),
             ("routines", "save"),
             ("routines", "delete"),
+            ("sense", None),
         }
         and OLD_TAKEN <= verbs.taken("emu")
     )  # claim: no simulated time; the ladder read; job.stop: a stop takes a paused simulation; the cal reads: files and a snapshot, no sim time (review 12-02; rec.stop: ending a recording needs no sim time)
@@ -141,6 +142,7 @@ def test_derived_policy_equals_previous_except_listed():
         "target",
         "park",
         "hold",
+        "sense",
     }  # (no legs type; no rally or return type; target: Balance's rest point, 12-07)
 
 

@@ -49,7 +49,7 @@ def predicted(url: str, gen: str, params: dict, tol: float | None, timeout: floa
         except (ValueError, KeyError, TypeError):
             return {"why": str(e)}
     except (OSError, ValueError) as e:  # (no answer in time, a connection lost, not JSON)
-        if isinstance(getattr(e, "reason", e), TimeoutError):
+        if isinstance(e.reason if isinstance(e, urllib.error.URLError) else e, TimeoutError):
             late = f"no answer in {wait:.0f} s for this {duration:g} s routine (the hub may still be computing it)"
             return {"why": f"not predicted: {late}: `host.client --timeout S routines compile ...` waits longer, or compile fewer of its points at a time"}
         return {"why": f"not predicted: {e}"}

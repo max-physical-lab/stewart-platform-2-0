@@ -21,7 +21,7 @@ from host.served import realball, realcmd, realsensor
 from host.served.realsensor import RealSensor
 from hw.camera import Camera
 from kin.crank import pose_rotation
-from tests.livestub import runner_stub, session_stub
+from tests.livestub import live_stub, runner_stub, session_stub
 from tests.test_camd import FakeSrc
 from tests.test_camera_hold import Camd as FakeCamd
 from tests.waiting import holds_within
@@ -128,7 +128,7 @@ def test_a_record_takes_the_camera_at_once_and_readers_are_told_until_it_ends(tm
         monkeypatch.setattr(camproxy, "health", d.health)  # (what the hub asks camd's HTTP side)
         session = _session(sensor)
         assert realball.ball(session).get("seen") and d.health()["profile"] == "ball"
-        live = SimpleNamespace(session=session, policy=verbs.policy_for("real"))
+        live = live_stub(session=session, policy=verbs.policy_for("real"))
         ran: list[str] = []
         monkeypatch.setattr(realcmd.leasing, "leads", lambda *a: True)
         monkeypatch.setitem(realcmd.REAL_HANDLERS, "calrun.board.record", lambda *_: ran.append(d.health()["profile"]))
