@@ -29,7 +29,7 @@ live() { held "/tmp/sp2-lock-$2" || pgrep -f "$1(/| |\$)" >/dev/null; }
 # job_busy <id>: the job of a run is going, or it ended (or was lost) and its outputs are not collected yet and its record is under 3 days old
 # (tools/felix-job.sh: a record with no rc and no live group is lost; a collected or cancelled one is done with).
 job_busy() {
-  rec=$HOME/sp2-state/runs/$1
+  rec=$HOME/sp2-state/jobs/$1
   [ -d "$rec" ] && [ ! -f "$rec/collected" ] || return 1
   if [ ! -f "$rec/rc" ]; then
     pg=$(cat "$rec/pgid" 2>/dev/null | tr -d ' \n')
@@ -63,8 +63,9 @@ git for-each-ref --format='%(refname)' refs/runs | while read -r r; do
   say "delete $r"
   do_ git update-ref -d "$r"
 done
-# Job records past 14 days, and not busy: the record is history (tools/felix-job.sh list).
-for rec in $(find -H "$HOME/sp2-state/runs" -mindepth 1 -maxdepth 1 -type d -mmin +20160 2>/dev/null); do
+# Job records 3 days after their folder last changed (the rc at the end, the collected mark), and not busy: the client keeps its own copy of
+# the log (.git/sp2-runs), so this one is history (#1064: 14 days held ~430 MB a day on felix's own disk).
+for rec in $(find -H "$HOME/sp2-state/jobs" -mindepth 1 -maxdepth 1 -type d -mmin +4320 2>/dev/null); do
   job_busy "${rec##*/}" && continue
   say "trim record $rec"
   do_ rm -rf "$rec"

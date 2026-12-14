@@ -10,12 +10,12 @@
 #   collected <id>        the outputs are fetched (or nothing is wanted): the record is done
 #   meta <id>             the record's meta JSON
 #   list                  one line per record: id, state, age, sha, cmd, last log line
-# A record is ~/sp2-state/runs/<id>/: meta JSON (at start), log (the job's stdout and stderr), pgid (its session: setsid makes
+# A record is ~/sp2-state/jobs/<id>/ (its own folder, not the recordings' runs/: #1064): meta JSON (at start), log (the job's stdout and stderr), pgid (its session: setsid makes
 # the job's wrapper the group leader, so the group id is the pid perl ran), rc (the exit status, written atomically when the job
 # ends), collected (marker). The job starts under perl's POSIX::setsid (macOS has no setsid(1)) with stdin from /dev/null and
 # all output into log: the ssh that started it holds nothing of it, so its death or a SIGHUP does not reach the job.
 set -u
-STATE=$HOME/sp2-state/runs
+STATE=$HOME/sp2-state/jobs
 rec() { echo "$STATE/$1"; }
 jesc() { printf '%s' "$1" | perl -0777 -pe 's/\\/\\\\/g; s/"/\\"/g; s/\n/\\n/g; s/\t/\\t/g; s/\r/\\r/g'; }  # a JSON string: newline, tab, CR escaped so jq decodes the exact bytes (the record is what --rerun replays)
 alive() { [ -n "$1" ] && kill -s 0 -- "-$1" 2>/dev/null; }  # (kill -s: dash, Linux's /bin/sh, rejects "kill -0 -- -PID")

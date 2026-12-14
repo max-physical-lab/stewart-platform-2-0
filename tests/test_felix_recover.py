@@ -24,7 +24,7 @@ def run_felix(s: Sandbox, *args: str, timeout: float = 240.0) -> subprocess.Comp
 def test_a_finished_job_with_uncollected_outputs_keeps_its_worktree_through_the_next_run(tmp_path):
     s = Sandbox(tmp_path)
     jid = "deadbeef00-4242"
-    rec = s.home / "sp2-state" / "runs" / jid
+    rec = s.home / "sp2-state" / "jobs" / jid
     rec.mkdir(parents=True)
     (rec / "rc").write_text("0\n")  # ended, outputs not collected, not cancelled
     (rec / "meta.json").write_text("{}\n")
@@ -79,7 +79,7 @@ def test_a_job_lost_to_a_reboot_shows_rerunnable_and_reruns_from_its_start(tmp_p
 def test_felix_gc_keeps_a_job_that_ended_now_though_it_started_days_ago(tmp_path):
     s = Sandbox(tmp_path)
     jid = "cafe0001-777"
-    rec = s.home / "sp2-state" / "runs" / jid
+    rec = s.home / "sp2-state" / "jobs" / jid
     rec.mkdir(parents=True)
     (rec / "meta.json").write_text("{}\n")
     old = time.time() - 5 * 86400  # started five days ago ...
@@ -138,7 +138,7 @@ def test_attach_to_a_lost_job_exits_nonzero_and_says_it_is_lost_and_how_to_rerun
     rerun command (nothing reruns it by itself; a reboot is not survived)."""
     s = Sandbox(tmp_path)
     jid = "lost0001-1"
-    rec = s.home / "sp2-state" / "runs" / jid
+    rec = s.home / "sp2-state" / "jobs" / jid
     rec.mkdir(parents=True)
     (rec / "meta.json").write_text(
         json.dumps(

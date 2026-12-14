@@ -100,7 +100,7 @@ class Sandbox:
         )
 
     def records(self) -> list[Path]:
-        return sorted((self.home / "sp2-state" / "runs").glob("*"))
+        return sorted((self.home / "sp2-state" / "jobs").glob("*"))
 
     def mirror(self) -> Path | None:
         found = sorted((self.client / ".git" / "sp2-runs").glob("*.log"))

@@ -22,7 +22,7 @@
 # checkout's uv.lock (tools/felix-venv.sh); node_modules: the one for its package-lock.json (the same tool, ensure-node: #367).
 # REBOOT: a job does not survive a reboot of its Mac (its group dies with the machine; no rc is written). Its record then reads
 # "lost (rerunnable)" in --jobs; `sh tools/felix-run.sh --rerun <id>` starts it again from the beginning (same commit and command, a new id).
-# DETACHED (2026-12-02): the job starts on felix in its own session (tools/felix-job.sh: record ~/sp2-state/runs/<id>/), so a client that
+# DETACHED (2026-12-02): the job starts on felix in its own session (tools/felix-job.sh: record ~/sp2-state/jobs/<id>/), so a client that
 # goes away (laptop sleep, network blip, closed terminal, kill -9) does not kill it. The client follows its log from a local mirror
 # (<git dir>/sp2-runs/<id>.log, which is also where a reattach starts) until its rc is written, reconnecting with backoff (2 s doubling to
 # 60 s; SP2_ATTACH_GIVEUP_S, default 21600, then exit 75 with the reattach command). Cancelled (INT/TERM): the job's group on felix is killed
@@ -171,7 +171,7 @@ main() {
   rjob start "$id" "$run" "$ref" "$short" "$n" "$gb" "$cmd" "$job" "$ins" "$ins_sha" "$@" >/dev/null || {
     # The start may have run on felix before its reply was lost: a record means the job is there, so it is attached, never cleaned up.
     # Only a definite "no record" (ssh answered) lets the worktree go.
-    if ssh_ "$target" "test ! -d ~/sp2-state/runs/$id"; then echo "felix-run: the job did not start on $target_name" >&2; exit 1; fi
+    if ssh_ "$target" "test ! -d ~/sp2-state/jobs/$id"; then echo "felix-run: the job did not start on $target_name" >&2; exit 1; fi
     echo "felix-run: the start's reply was lost; the job may be running on $target_name. Reattach: sh tools/felix-run.sh --attach $id" >&2
     launched=1
     exit 75
@@ -296,7 +296,7 @@ attach_main() {
   for m in felix oscar; do
     case $m in felix) target=$felix ;; oscar) target=$oscar ;; esac
     target_name=$m
-    if ssh_ "$target" "test -d ~/sp2-state/runs/$id" 2>/dev/null; then found=1; break; fi
+    if ssh_ "$target" "test -d ~/sp2-state/jobs/$id" 2>/dev/null; then found=1; break; fi
   done
   [ -n "$found" ] || { echo "felix-run: no job $id on felix or oscar (sh tools/felix-run.sh --jobs)" >&2; exit 66; }
   meta=$(mktemp "${TMPDIR:-/tmp}/felix-run-meta.XXXXXX")
@@ -326,7 +326,7 @@ rerun_main() {
   for m in felix oscar; do
     case $m in felix) target=$felix ;; oscar) target=$oscar ;; esac
     target_name=$m
-    if ssh_ "$target" "test -d ~/sp2-state/runs/$id" 2>/dev/null; then found=1; break; fi
+    if ssh_ "$target" "test -d ~/sp2-state/jobs/$id" 2>/dev/null; then found=1; break; fi
   done
   [ -n "$found" ] || { echo "felix-run: no job $id on felix or oscar (sh tools/felix-run.sh --jobs)" >&2; exit 66; }
   st=$(rjob status "$id")
