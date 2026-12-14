@@ -178,7 +178,7 @@ def calibrate(task: Task, seed: int, url: str, args: dict) -> dict:
             tour_mod.REPLAYER = own_run_replayer(report)
         res = task.grade(hub, case, report, spent).as_dict()
         kept = keep_runs(hub, [r["name"] for r in recorded(hub)[before:]], f"real-{task.id}-{who}")
-        catalog(kept, case, who, "real" if url.startswith("real") else "rehearsal", res)
+        catalog(kept, case, who, "real" if url.startswith("real") else "rehearsal", res, purpose="calibrate")
         out[who] = {"total": res["total"], "lost": [(x["component"], x["lost"], x["evidence"][:160]) for x in res["losses"]], "spent": spent, "kept": kept}
     return out
 

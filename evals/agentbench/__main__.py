@@ -56,7 +56,7 @@ def calibrate(task: Task, case: Case, port: int, scale: float, ns_name: str = ""
             out[who]["kept"] = keep(
                 hub.state_dir, f"{ns_name}-{who}"
             )  # (the hub's logs and runs are deleted at exit: kept, an unmeasurable trial's are the evidence)
-            catalog(out[who]["kept"], case, who, "emu", out[who])
+            catalog(out[who]["kept"], case, who, "emu", out[who], purpose="calibrate")
     load.append(os.getloadavg()[0])
     brief = {
         w: {
@@ -137,6 +137,7 @@ def main(argv: list[str] | None = None) -> int:
             load = os.getloadavg()[0]
             median = tour.replayed_tour(hub, json.loads(ns.points)) if ns.task == "tour" else replayed(hub, case, ns.f1)
             print("REPLAY " + json.dumps({"median": median, "load1": [round(load, 1), round(os.getloadavg()[0], 1)]}))
+            catalog(keep(hub.state_dir, f"{ns.task}-s{ns.seed}-replay"), case, "replay", "emu", {"total": median}, purpose="replay")
         return 0
     if ns.cmd == "grade" and not ns.local_replay:
         _quiet_replays(ns.task, ns.seed)

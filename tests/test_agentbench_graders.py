@@ -335,7 +335,9 @@ def test_every_trials_record_is_kept_and_catalogued_by_task_seed_ball_machine_an
 
     row = json.loads((tmp_path / "kept" / "index.jsonl").read_text())
     assert (row["task"], row["seed"], row["who"], row["machine"], row["total"]) == ("unknown", 3, "agent", "emu", 71.5)
-    assert row["ball"] == case.truth["ball"] and row["commit"]
+    assert row["ball"] == case.truth["ball"] and row["commit"] and row["purpose"] == "grade" and "owner" in row and row["firmware"] is None
+    meta = json.loads((Path(where) / "meta.json").read_text())
+    assert meta["ball_params"]["name"] == case.truth["ball"] and meta["hub_flags"] == list(case.hub_args) and "rig_sha" in meta and "calibration_sha" in meta
     assert (Path(where) / "runs" / "r.json").is_file() and (Path(where) / "transcript.jsonl").is_file() and (Path(where) / "meta.json").is_file()
 
 

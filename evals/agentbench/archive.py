@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+import dataclasses
+import gzip
+import hashlib
 import json
 import os
 import shutil
@@ -36,19 +39,42 @@ def keep_runs(hub: Reads, names: list[str], name: str) -> str:
     return str(dest)
 
 
+def _git(tree: Path, *args: str) -> str:
+    return subprocess.run(["git", "-C", str(tree), *args], capture_output=True, text=True).stdout.strip()
+
+
 def commit_of(tree: Path) -> str:
-    got = subprocess.run(["git", "-C", str(tree), "rev-parse", "--short", "HEAD"], capture_output=True, text=True)
-    return got.stdout.strip() or "unknown"
+    """The tree's short commit, `+dirty` when it differs from it."""
+    return (_git(tree, "rev-parse", "--short", "HEAD") or "unknown") + ("+dirty" if _git(tree, "status", "--porcelain", "--untracked-files=no") else "")
 
 
-def catalog(dest: str, case: Case, who: str, machine: str, out: dict, transcript: str = "", report: str = "") -> None:
-    """Index the kept record (one line in KEPT/index.jsonl, the same in the record's own meta.json) by commit, task, seed, ball, machine kind and who ran (agent, oracle, null)."""
+def _sha(path: Path) -> str | None:
+    return hashlib.sha256(path.read_bytes()).hexdigest()[:16] if path.is_file() else None
+
+
+def ball_params(spec: object) -> dict | None:
+    """The drawn parameters of an `unknown` case's ball (`rand:<seed>`), not just its id."""
+    if not isinstance(spec, str):
+        return None
+    try:
+        from hw.ballsample import resolve
+
+        return dataclasses.asdict(resolve(spec))
+    except (ValueError, KeyError, ImportError):  # (an unreadable spec stays an id)
+        return None
+
+
+def catalog(dest: str, case: Case, who: str, machine: str, out: dict, transcript: str = "", report: str = "", purpose: str = "grade") -> None:
+    """Index the kept record (one line in KEPT/index.jsonl, the full row in the record's own meta.json) by commit, task, seed, ball, machine kind, who ran (agent, oracle, null) and why (grade, calibrate, replay)."""
     where = Path(dest)
     if not where.is_dir():
         return
     row = {
         "at": int(time.time()),
+        "owner": (os.environ.get("CLAUDE_CODE_SESSION_ID") or "")[:8],
+        "purpose": purpose,
         "commit": commit_of(ROOT),
+        "firmware": None,  # (an emulator has none; a real board's is not read here yet)
         "task": case.task,
         "seed": case.seed,
         "ball": case.truth.get("ball"),
@@ -62,6 +88,18 @@ def catalog(dest: str, case: Case, who: str, machine: str, out: dict, transcript
         if src and Path(src).is_file():
             shutil.copy(src, where / name)
             row[name.split(".")[0]] = str(where / name)
-    (where / "meta.json").write_text(json.dumps(row, indent=1))
+    for big in where.glob("link.jsonl.raw.*"):  # (the biggest file of a copy, text: about a tenth once zipped)
+        with big.open("rb") as f, gzip.open(f"{big}.gz", "wb") as g:
+            shutil.copyfileobj(f, g)
+        big.unlink()
+    meta = {
+        **row,
+        "calibration_sha": _sha(where / "calibration.json"),  # (an emulator hub has no calibration file of its own: null)
+        "rig_sha": _sha(ROOT / "web" / "assets" / "rig.json"),
+        "delivery_sha": _sha(ROOT / "web" / "assets" / "delivery.json"),
+        "hub_flags": list(case.hub_args),
+        "ball_params": ball_params(case.truth.get("ball")),
+    }
+    (where / "meta.json").write_text(json.dumps(meta, indent=1))
     with (KEPT / "index.jsonl").open("a") as f:
         f.write(json.dumps(row) + "\n")
