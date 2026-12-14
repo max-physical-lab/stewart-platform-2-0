@@ -7,7 +7,6 @@ refuse with its ValueError; that wiring waits for p1-7 on main (the hot files)."
 
 from __future__ import annotations
 
-import math
 import threading
 import time
 from dataclasses import dataclass, replace
@@ -19,6 +18,7 @@ from core import paths
 
 from control.balancer import trial_overrides
 from host.base.policyhooks import Policed, Targets
+from host.base.refused import is_number
 from host.session import leasing
 from host.session import modegate
 from host.session.policy import CERTIFY_S
@@ -58,7 +58,7 @@ def at_of(at: object, mode: str) -> tuple[float, float] | None:
     if mode != "balance":
         raise ValueError(f"mode {mode}: at is balance's: it is where the ball rests")
     pair = list(at) if isinstance(at, (list, tuple)) else []
-    if len(pair) != 2 or not all(isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v) for v in pair):
+    if len(pair) != 2 or not all(map(is_number, pair)):
         raise ValueError(f"mode {mode}: at {at!r}: want [x, y], two numbers (mm, plate frame)")
     return float(pair[0]), float(pair[1])
 
@@ -79,7 +79,7 @@ def parse(msg: dict) -> Request:
     if mode not in MODES:
         raise ValueError(f"mode {mode!r}: one of {tuple(MODES)}")
     secs = msg.get("secs")
-    if not isinstance(secs, (int, float)) or isinstance(secs, bool) or not (math.isfinite(secs) and 0 < secs <= TRIAL_MAX_S):
+    if not is_number(secs) or not 0 < secs <= TRIAL_MAX_S:
         raise ValueError(f"mode {mode}: secs {secs!r}: want a number in (0, {TRIAL_MAX_S:g}] (a trial is bounded)")
     scale = scale_ok(msg.get("scale", TOP), TOP, f"mode {mode}")
     record = msg.get("record")

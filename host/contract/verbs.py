@@ -15,11 +15,12 @@ import importlib
 import re
 from collections.abc import Callable
 from dataclasses import dataclass
-from typing import Any, TypeGuard
+from typing import Any
 
 from hwc.serve.inbox import refusal as _hwc_refusal
 from hwc.serve.policy import Policy
 
+from host.base.refused import is_int, is_number
 from host.base.rigdata import CRANK, PLATFORM
 
 EMU, REAL = "emu", "real"
@@ -233,12 +234,8 @@ def check(v: Verb | None, msg: dict) -> None:
             continue
         given = msg[a.name]
         for x in given if isinstance(given, (list, tuple)) else [given]:
-            if isinstance(x, bool) or not isinstance(x, (int, float)) or not a.lo <= x <= a.hi:
+            if not is_number(x) or not a.lo <= x <= a.hi:
                 raise ValueError(f"{v.name}: {a.name} {a.lo:g}..{a.hi:g}, not {x!r}")
-
-
-def _is_int(x: object) -> TypeGuard[int]:
-    return isinstance(x, int) and not isinstance(x, bool)
 
 
 def refusal(msg, message: str, to=None, kind: str = REAL) -> dict:
@@ -261,10 +258,10 @@ def refusal(msg, message: str, to=None, kind: str = REAL) -> dict:
     if isinstance(own[1], str):
         out = {**out, "action": own[1]}
     leg = msg.get("leg") if isinstance(msg, dict) else None
-    if own == ("power", "reboot") and _is_int(leg) and 0 <= leg <= 5:
+    if own == ("power", "reboot") and is_int(leg) and 0 <= leg <= 5:
         out = {**out, "leg": leg}
     ask = msg.get("ask") if isinstance(msg, dict) else None
-    if _is_int(ask) and ask >= 1:
+    if is_int(ask) and ask >= 1:
         out = {**out, "ask": ask}
     return {**out, **({"code": code} if code else {}), **({"widget": v.widget} if v is not None and v.widget else {})}
 

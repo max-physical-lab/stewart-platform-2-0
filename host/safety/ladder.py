@@ -20,6 +20,7 @@ from pathlib import Path
 from typing import Any, TypedDict
 
 from core import durable, fileid
+from host.base.refused import is_number
 from host.cal.calfile import Check
 from host.contract.modereg import MODES
 
@@ -33,7 +34,7 @@ SCHEMA = "sp2.ladder/1"
 def scale_ok(scale: object, allowed: float, what: str, why: str = "") -> float:
     """`scale` as a run's (a number in (0, allowed]): the one check every start makes (a mode, a script, a trial). ValueError says the
     allowance: `what` names the run, `why` follows the allowance (its stage, its rung)."""
-    if not isinstance(scale, (int, float)) or isinstance(scale, bool) or not 0 < scale <= allowed + 1e-12:
+    if not is_number(scale) or not 0 < scale <= allowed + 1e-12:
         raise ValueError(f"{what}: scale {scale!r}: the ladder allows at most {allowed:.3g}{why}")
     return float(scale)
 

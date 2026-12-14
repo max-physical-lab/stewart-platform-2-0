@@ -12,6 +12,11 @@ class Refused(ValueError):
         self.message, self.code, self.re, self.detail = message, code, re, detail
 
 
-def is_number(x) -> TypeGuard[int | float]:
+def is_number(x: object) -> TypeGuard[int | float]:
     """A JSON number a message may carry: int or float, finite, not a bool (what a refusal checks before reading one)."""
     return isinstance(x, (int, float)) and not isinstance(x, bool) and math.isfinite(x)
+
+
+def is_int(x: object) -> TypeGuard[int]:
+    """A JSON integer a message may carry: an int that is not a bool."""
+    return isinstance(x, int) and not isinstance(x, bool)

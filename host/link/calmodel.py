@@ -8,6 +8,7 @@ from dataclasses import dataclass, field
 
 import numpy as np
 
+from host.base.refused import is_int
 from .wire import CURRENT_DEFAULT, CURRENT_MAX, CURRENT_MIN, ConfigCmd
 from .wiremsg import MAX_TURNS, N, RATIO  # MAX_TURNS: fw_cfg.h via fwcfg.const; RATIO: the gearbox (wiremsg owns both)
 
@@ -126,7 +127,7 @@ def _check_meta(meta) -> None:
     fw = meta.get("fw")
     if fw is not None:
         try:
-            ok = isinstance(fw, str) or (isinstance(fw, int) and not isinstance(fw, bool))
+            ok = isinstance(fw, str) or is_int(fw)
             ok = ok and 0 <= (int(fw, 16) if isinstance(fw, str) else fw) <= 0xFFFFFFFF
         except ValueError:
             ok = False

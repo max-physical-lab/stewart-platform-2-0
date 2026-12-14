@@ -20,6 +20,7 @@ from functools import cached_property
 import numpy as np
 from scipy.interpolate import CubicSpline
 
+from host.base.refused import is_int
 from host.routines import compiled
 from host.rules.scriptmath import Script
 
@@ -39,10 +40,6 @@ class RoutineError(ValueError):
     """A routine (or its file) that is not valid, with the reason."""
 
 
-def _is_int(v) -> bool:
-    return isinstance(v, int) and not isinstance(v, bool)
-
-
 @dataclass(frozen=True, eq=False)
 class Routine:
     samples: np.ndarray  # (n, 6) int32 micro-units, read-only
@@ -55,7 +52,7 @@ class Routine:
             raise RoutineError(f"samples: want an (n, 6) little-endian int32 array, not {got}")
         if not 2 <= len(s) <= MAX_N:
             raise RoutineError(f"samples: {len(s)} rows, want 2 … {MAX_N}")
-        if not _is_int(self.dt_us) or not DT_MIN_US <= self.dt_us <= DT_MAX_US:
+        if not is_int(self.dt_us) or not DT_MIN_US <= self.dt_us <= DT_MAX_US:
             raise RoutineError(f"dt_us {self.dt_us!r}: want an integer in {DT_MIN_US} … {DT_MAX_US}")
         if self.duration_us > MAX_DURATION_S * 1e6:
             raise RoutineError(f"a routine of {self.duration:g} s: the longest is {MAX_DURATION_S:g} s")
@@ -155,9 +152,9 @@ def meta_of(name: str, r: Routine, recipe: dict | None, stamp: dict, now: float 
 def _check_fields(doc: dict) -> None:
     """The fields every schema's document has, each of the kind it is read as (RoutineError with the reason)."""
     for key in ("n", "dt_us", "duration_us"):
-        if not _is_int(doc.get(key)):
+        if not is_int(doc.get(key)):
             raise RoutineError(f"{key} {doc.get(key)!r}: want an integer")
-    if not _is_int(doc.get("created")):
+    if not is_int(doc.get("created")):
         raise RoutineError(f"created {doc.get('created')!r}: want an integer (seconds)")
     if not DT_MIN_US <= doc["dt_us"] <= DT_MAX_US:
         raise RoutineError(f"dt_us {doc['dt_us']}: want {DT_MIN_US} … {DT_MAX_US}")

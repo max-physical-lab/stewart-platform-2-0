@@ -131,6 +131,7 @@ strict = [
     "host/base/currents.py",
     "host/base/lowthread.py",
     "host/base/rate.py",
+    "host/base/refused.py",
     "host/base/rigdata.py",
     "host/base/stallctx.py",
     "host/base/stopthread.py",
