@@ -1,6 +1,9 @@
 """`sense`'s ball over the camera path balance uses: camd's real ball head on a rendered picture (a ball of known place and size on a tilted
 plate), the hub's lazy subscription, the frame taken in by a tick-like poll and projected on the plate."""
 
+from collections.abc import Iterator
+from contextlib import contextmanager
+from itertools import pairwise
 import os
 import tempfile
 import threading
@@ -11,12 +14,13 @@ import numpy as np
 import pytest
 
 from core.rig import rig_of
-from host.served import realball
+from host.served import realball, realsensor
 from host.served.realsensor import RealSensor
 from hw.camera import Camera
 from kin.crank import pose_rotation
 from tests.livestub import runner_stub, session_stub
 from tests.test_camd import FakeSrc
+from tests.test_camera_hold import Camd as FakeCamd
 from tests.waiting import holds_within
 from vision import camd, camd_uds, cli, synth
 from vision.detect import DetectorSpec
@@ -55,15 +59,9 @@ def _session(sensor: RealSensor) -> SimpleNamespace:
     return session_stub(runner=runner_stub(sensor=sensor), clock=SimpleNamespace(now=time.monotonic), host=host)
 
 
-def _ask(picture: np.ndarray, cam: Camera, tmp_path, monkeypatch) -> tuple[dict, RemoteSensor]:
-    """`ball` against a camd showing `picture`, the sensor built as the session builds it, polled as the tick polls it."""
-    monkeypatch.setattr(camd, "OUT", tmp_path / "board")
-    d = camd.Camd(lambda _p: Still(picture), Target())
-    path = os.path.join(tempfile.mkdtemp(), "camd.sock")  # short: AF_UNIX paths are capped near 104 bytes
-    threading.Thread(target=camd_uds.UdsServer(d, path).serve, daemon=True).start()
-    assert holds_within(lambda: os.path.exists(path))
-    remote = cli.sensor(f"camd:{path}", cam, lazy=True, **cli.ball_gate(cam, 20.0))
-    assert isinstance(remote, RemoteSensor)
+@contextmanager
+def _ticked(remote: RemoteSensor, cam: Camera) -> Iterator[RealSensor]:
+    """The sensor the session builds on `remote`, polled as the tick polls it."""
     sensor, done = RealSensor(remote, cam, time.monotonic), threading.Event()
 
     def tick() -> None:
@@ -74,23 +72,66 @@ def _ask(picture: np.ndarray, cam: Camera, tmp_path, monkeypatch) -> tuple[dict,
     ticking = threading.Thread(target=tick, daemon=True)
     ticking.start()
     try:
-        return realball.ball(_session(sensor)), remote
+        yield sensor
     finally:
         done.set()
         ticking.join(5.0)
-        remote.stop()
+        sensor.close()
+
+
+@contextmanager
+def _camd(picture: np.ndarray, cam: Camera, tmp_path, monkeypatch) -> Iterator[tuple[RealSensor, RemoteSensor]]:
+    """camd's real ball head on `picture`, and the session's sensor on it."""
+    monkeypatch.setattr(camd, "OUT", tmp_path / "board")
+    d = camd.Camd(lambda _p: Still(picture), Target())
+    path = os.path.join(tempfile.mkdtemp(), "camd.sock")  # short: AF_UNIX paths are capped near 104 bytes
+    threading.Thread(target=camd_uds.UdsServer(d, path).serve, daemon=True).start()
+    assert holds_within(lambda: os.path.exists(path))
+    remote = cli.sensor(f"camd:{path}", cam, lazy=True, **cli.ball_gate(cam, 20.0))
+    assert isinstance(remote, RemoteSensor)
+    try:
+        with _ticked(remote, cam) as sensor:
+            yield sensor, remote
+    finally:
         d.src.close()
 
 
 @pytest.mark.parametrize("xy, radius", [((30.0, -20.0), 20.0), ((-25.0, 35.0), 27.0)])
-def test_sense_reads_the_ball_through_camd_and_leaves_no_subscription(tmp_path, monkeypatch, xy, radius):
+def test_sense_reads_the_ball_through_camd(tmp_path, monkeypatch, xy, radius):
     cam = Camera(rig_of())
-    got, remote = _ask(_picture(cam, xy, radius), cam, tmp_path, monkeypatch)
+    with _camd(_picture(cam, xy, radius), cam, tmp_path, monkeypatch) as (sensor, _):
+        got = realball.ball(_session(sensor))
     assert got.get("seen") and "why" not in got, got
     assert np.hypot(got["xy_mm"][0] - xy[0], got["xy_mm"][1] - xy[1]) < 1.5, got
     assert abs(got["radius_mm"] - radius) < 1.5 and got["on_plate"], got
     assert got["conf"] >= 0.5 and 0 <= got["age_ms"] < 1000 and got["t"] > 0, got
-    assert remote.phase == "idle" and remote.n["opened"] == 1  # (held for the read only: camd is back at the board profile)
+
+
+def test_reads_within_the_linger_open_camd_once_and_it_closes_after(tmp_path, monkeypatch):
+    cam = Camera(rig_of())
+    with _camd(_picture(cam, (30.0, -20.0), 20.0), cam, tmp_path, monkeypatch) as (sensor, remote):
+        reads = [realball.ball(_session(sensor)) for _ in range(5)]
+        assert all(r.get("seen") for r in reads), reads
+        assert all(b["t"] > a["t"] for a, b in pairwise(reads)), reads  # (each a frame exposed after its own ask)
+        assert remote.phase == "live" and remote.n["opened"] == 1 and remote.wants == 1
+        monkeypatch.setattr(realsensor, "LINGER_S", 0.2)
+        realball.ball(_session(sensor))
+        assert holds_within(lambda: remote.phase == "idle")
+
+
+def test_camd_lost_while_only_readers_look_leaves_the_camera_usable():
+    fake = FakeCamd()
+    remote = RemoteSensor(fake.path, DetectorSpec(), 650.0, 1280, 960, lazy=True)
+    with _ticked(remote, Camera(rig_of())) as sensor:
+        assert realball.ball(_session(sensor)).get("seen")
+        fake.drop()
+        assert holds_within(lambda: remote.phase == "idle")
+        assert sensor.fault is None
+        assert realball.ball(_session(sensor)).get("seen") and remote.n["opened"] == 2
+        run = sensor.hold()  # (a run's hold: the same loss is now the camera's fault, as ever)
+        fake.drop()
+        assert holds_within(lambda: sensor.fault is not None)
+        run.release()
 
 
 def test_sense_says_why_there_is_no_ball():

@@ -37,6 +37,7 @@ class Camd:
         self.srv.bind(self.path)
         self.srv.listen(8)
         self.delay, self.opened, self.left, self.lock = delay, 0, 0, threading.Lock()
+        self.conns: list[socket.socket] = []
         threading.Thread(target=self._accept, daemon=True).start()
 
     def _accept(self) -> None:
@@ -52,6 +53,7 @@ class Camd:
             conn.makefile("rb").readline()  # the subscription
             with self.lock:
                 self.opened += 1
+                self.conns.append(conn)
             time.sleep(self.delay)
             try:
                 conn.sendall(json.dumps({"op": "ok", "info": {"size": [1280, 960]}, "clock": "monotonic"}).encode() + b"\n")
@@ -66,6 +68,16 @@ class Camd:
                 pass
         with self.lock:
             self.left += 1
+
+    def drop(self) -> None:
+        """Every subscriber's socket closed, as a camd that exits (and is started again) leaves them; the next one is answered."""
+        with self.lock:
+            conns, self.conns = self.conns, []
+        for conn in conns:
+            try:
+                conn.shutdown(socket.SHUT_RDWR)
+            except OSError:
+                pass  # (that subscriber left already)
 
 
 def until(pred, timeout: float = WAIT_S) -> bool:

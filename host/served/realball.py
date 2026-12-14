@@ -1,5 +1,5 @@
 """Where the ball is, on demand (`sense`): a frame of the session's own camera sensor, the one balance reads (camd's detector, prior and spot
-filter; the subscription held just long enough, #550: none at rest), projected as balance projects it. The tick takes the frames in; this only
+filter), projected as balance projects it. The subscription lingers after a read (realsensor.LINGER_S). The tick takes the frames in; this only
 looks at the newest. The radius is measured from the apparent size, so any ball answers; it takes the ball to rest on the plate."""
 
 from __future__ import annotations
@@ -43,13 +43,12 @@ def ball(session) -> dict:
     sensor = session.runner.sensor
     if sensor is None:
         return {"why": "this session has no camera"}
-    hold = sensor.hold()
-    try:
-        if (why := sensor.wait_ready()) is not None:
-            return {"why": why}
-        f = _frame(session, sensor)
-    finally:
+    hold = sensor.hold(run=False)
+    if (why := sensor.wait_ready()) is not None:
         hold.release()
+        return {"why": why}
+    sensor.linger(hold)
+    f = _frame(session, sensor)
     if f is None:
         return {"why": f"no frame exposed within {SEEN_S:g} s of the ask"}
     reply: dict = {"t": round(float(f.t), 4), "age_ms": round((session.clock.now() - f.t) * 1e3), "seen": f.px is not None}

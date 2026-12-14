@@ -29,6 +29,9 @@ BALL_MM = 20.0  # the ball radius a sighting is judged to ride at (vision/still.
 # s: a held camera's first frame: camd answers the subscription within vision/remote.py SUBSCRIBE_S (5 s), then a frame within DEAD_AFTER_S
 # (0.5 s) or the line is called dead; tests/test_remote_sensor.py pins this to those two
 READY_S = 6.0
+# wall s a reader's subscription outlives its last read: reopening camd's ball profile costs seconds, so reads closer than this take the
+# stream that is there; while held it costs felix ~0.77 core (#550)
+LINGER_S = 30.0
 READ_OLD_S = 0.1  # s: a drive's read older than this says nothing about where the plate is now
 
 
@@ -68,8 +71,8 @@ class Holdable(Protocol):
 class Hold:
     """One holder of a sensor's frames (RealSensor.hold): `release` is idempotent, so a failed start and the hold that ends the run may both call it."""
 
-    def __init__(self, sensor) -> None:
-        self.sensor, self.lock, self.done = sensor, threading.Lock(), False
+    def __init__(self, sensor, ended: Callable[[], None] | None = None) -> None:
+        self.sensor, self.ended, self.lock, self.done = sensor, ended, threading.Lock(), False
 
     def release(self) -> None:
         with self.lock:
@@ -77,6 +80,8 @@ class Hold:
                 self.done = True
                 return
             self.done = True
+        if self.ended is not None:
+            self.ended()
         self.sensor.release()
 
 
@@ -88,6 +93,8 @@ class RealSensor:
         self.radius = radius_mm
         self.fault: str | None = None  # the first error (kept)
         self.frames = 0
+        self.lock, self.runs = threading.Lock(), 0  # the holds of runs: with none, only readers look and nobody drives on this view
+        self.lingering: tuple[threading.Timer, Hold] | None = None  # the newest reader's hold, until its timer lets it go
         self.newest: Frame | None = None  # the newest frame the tick took in, for a reader (`poll` itself is the tick's alone)
         self.last: float = clock()  # host time of the last frame (or of the open, before the first)
 
@@ -99,8 +106,8 @@ class RealSensor:
             return phase  # idle | opening: a camera nobody holds, or holds and has no frame from yet
         return "stale" if self.age(self.clock()) > STALE_S else "live"
 
-    def hold(self) -> Hold:
-        """One run's hold on the camera's frames: the subscription opens (on its own thread: the tick never waits for it), and closes when the
+    def hold(self, run: bool = True) -> Hold:
+        """One run's (or, `run` False, one reader's) hold on the camera's frames: the subscription opens (on its own thread: the tick never waits for it), and closes when the
         last hold is released. A sensor that is always open (usb, video, the emulator's) has nothing to open: the hold is a no-op."""
         sensor = self.sensor
         if not isinstance(sensor, Holdable):
@@ -109,7 +116,34 @@ class RealSensor:
             self.still = None  # a new subscription is camd's new detector: it knows no spot yet
             self.last = self.clock()
         sensor.acquire()
-        return Hold(sensor)
+        if not run:
+            return Hold(sensor)
+        self._count(1)
+        return Hold(sensor, lambda: self._count(-1))
+
+    def _count(self, n: int) -> None:
+        with self.lock:
+            self.runs += n
+
+    def linger(self, hold: Hold) -> None:
+        """A reader is done with `hold`: let go LINGER_S from now, not at once. Only the newest reader's is kept."""
+        timer = threading.Timer(LINGER_S, hold.release)
+        timer.daemon = True
+        with self.lock:
+            old, self.lingering = self.lingering, (timer, hold)
+        timer.start()
+        self._end(old)
+
+    def unlinger(self) -> None:
+        with self.lock:
+            old, self.lingering = self.lingering, None
+        self._end(old)
+
+    @staticmethod
+    def _end(kept: tuple[threading.Timer, Hold] | None) -> None:
+        if kept is not None:
+            kept[0].cancel()
+            kept[1].release()
 
     def wait_ready(self, timeout: float = READY_S) -> str | None:
         """Until the held camera has sent a frame the tick took in (state live): None; else why not (its open failed, it died, `timeout` link s)."""
@@ -135,6 +169,9 @@ class RealSensor:
         try:
             frames = self.sensor.update()
         except Exception as e:  # noqa: BLE001 the camera's fault, not the host's: surfaced as `fault`, the tick goes on
+            if isinstance(self.sensor, Holdable) and not self.runs:  # (only readers: let go, so the next read opens anew; no run lost a view)
+                self.unlinger()
+                return []
             self.fault = f"{type(e).__name__}: {e}"
             return []
         if frames:
@@ -164,6 +201,7 @@ class RealSensor:
         return {**inner, "state": self.state, "fault": self.fault, "frames": self.frames, "age_s": round(self.age(self.clock()), 3)}
 
     def close(self) -> None:
+        self.unlinger()
         self.sensor.stop()
 
 
