@@ -1,7 +1,8 @@
 """`sense`: what the machine's sensors say now, for anyone, at any time (a read: no lease, off the command thread, host/served/realreads.py).
 The plate IMU: a running stream's newest sample, else one asked of the ESP (readers share it, so N of them cost at most one line per FRESH_S);
-read through its stored calibration (host/cal/imucal.py). The camera: camd's health (the picture itself is the hub's /api/camera/snap, which
-`sense --out FILE` saves). A sensor that says nothing answers {why}."""
+read through its stored calibration (host/cal/imucal.py). The ball: a frame of the camera sensor balance reads (host/served/realball.py).
+The camera: camd's health (the picture itself is the hub's /api/camera/snap, which `sense --out FILE` saves). A sensor that says nothing
+answers {why}."""
 
 from __future__ import annotations
 
@@ -14,6 +15,7 @@ from host.calrun.calreads import store
 from host.camera import camproxy
 from host.machine import realesp
 from host.sense import imumount as IM
+from host.served import realball
 from host.tapes import imutape
 
 FRESH_S = 0.1  # s: a sample heard this recently answers a read as it is
@@ -81,4 +83,12 @@ def camera() -> dict:
 
 
 def sense(live, page, msg: dict) -> None:
-    live._out({"type": "sense", "to": page, "id": msg.get("id"), "ok": True, "data": {"imu": imu(live.session), "camera": camera()}})
+    live._out(
+        {
+            "type": "sense",
+            "to": page,
+            "id": msg.get("id"),
+            "ok": True,
+            "data": {"imu": imu(live.session), "ball": realball.ball(live.session), "camera": camera()},
+        }
+    )

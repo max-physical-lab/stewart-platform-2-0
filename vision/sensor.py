@@ -210,7 +210,8 @@ class VisionSensor:
         ready = g.t_recv + self.offset if self.source.virtual else self._now()
         t = min(max(t, self.last_t), ready)  # exposure order, and never after the arrival (host/session/host.py clamps it too)
         self.last_t = t
-        f = Frame(t, ready, None if det is None else det.px, NO_TRUTH, d_px=None if det is None else det.d_px)
+        px, d_px, conf = (None, None, None) if det is None else (det.px, det.d_px, det.conf)
+        f = Frame(t, ready, px, NO_TRUTH, d_px=d_px, conf=conf)
         if self.probe is not None:
             self.probe(gray, f, g)
         if det is not None:

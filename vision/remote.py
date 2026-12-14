@@ -215,7 +215,7 @@ class RemoteSensor:
         px = None if msg.get("px") is None else np.asarray(msg["px"], float)
         if px is not None and self.px_map is not None:
             px = self.px_map(px)
-        f = Frame(t, ready, px, NO_TRUTH, d_px=msg.get("d_px"))
+        f = Frame(t, ready, px, NO_TRUTH, d_px=msg.get("d_px"), conf=msg.get("conf"))
         with self.lock:
             if gen != self.gen:
                 return

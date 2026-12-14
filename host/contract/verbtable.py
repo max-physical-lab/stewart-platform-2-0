@@ -101,7 +101,7 @@ _ROWS: tuple[Verb, ...] = (
         paused_ok=True,
         client_opts=(ClientOpt("out", "str", "save the camera's picture now (JPEG) to FILE", "FILE"),),
         cli="sense [--out FILE]",
-        summary="what the sensors say now, any time, whoever drives the machine: `imu` (the plate's roll and pitch against gravity `tilt_deg`, `accel_g`, `gyro_dps` in the plate's axes, `age_ms`; a running stream's newest sample, else one asked for) and `camera` (camd's health); a sensor that says nothing answers {why}. --out: the picture too",
+        summary="what the sensors say now, any time, whoever drives the machine: `imu` (the plate's roll and pitch against gravity `tilt_deg`, `accel_g`, `gyro_dps` in the plate's axes, `age_ms`; a running stream's newest sample, else one asked for), `ball` (idle or driven, by balance's own detector on a frame exposed now: `seen`, `xy_mm` on the plate, `radius_mm` measured from its size, `conf`, `t` and `age_ms` of the exposure) and `camera` (camd's health); a sensor that says nothing answers {why}. --out: the picture too",
     ),
     # ---- power ----
     _power("enable", summary="the drives on, holding where they stand (also resumes a `stopped` machine)"),

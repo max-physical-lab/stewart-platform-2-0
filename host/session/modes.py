@@ -146,14 +146,8 @@ class Balance:
             self.frames.append(f)
 
     def resting_radius(self, f, R: np.ndarray, x: np.ndarray) -> float | None:
-        """The radius (mm) a ball resting on the plate posed R, x would have to show as the sighting does (its distance
-        along the ray grows with its radius: the one that puts it that far above the top); None without a diameter."""
-        d = f.d_px
-        if d is None or not d > 0:
-            return None
-        eye = self.cam.point(f.px, d, 0.0, R)
-        per_mm, n = self.cam.point(f.px, d, 1.0, R) - eye, R[:, 2]
-        return float((self.cam.plate_top - n @ (eye - x)) / (n @ per_mm - 1.0))
+        """hw/camera.py Camera.resting_radius of a frame's sighting."""
+        return self.cam.resting_radius(f.px, f.d_px, R, x)
 
     def height(self, f, R: np.ndarray, x: np.ndarray, radius: float) -> float | None:
         """How far above a resting ball's center (mm) the sighting is, on the plate posed R, x, from its apparent

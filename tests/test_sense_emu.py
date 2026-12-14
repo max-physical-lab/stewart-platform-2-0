@@ -5,6 +5,7 @@ import asyncio
 import json
 import time
 
+from host.camera import camproxy
 from host.client.api import Client
 from host.machine import realesp
 from tests.realws import emu_server, run
@@ -12,7 +13,9 @@ from tests.realws import emu_server, run
 TILT = [0.0, 0.0, 36.0, 5.0, -3.0, 0.0]  # x y z mm, roll pitch yaw deg
 
 
-def test_sense_reads_the_tilt_while_another_client_drives_and_starts_no_stream(tmp_path):
+def test_sense_reads_the_tilt_while_another_client_drives_and_starts_no_stream(monkeypatch):
+    monkeypatch.setattr(camproxy, "CAMD", "http://127.0.0.1:1")  # (no camera: a camd on this machine is not the emulator's)
+
     def session(url: str, machine) -> tuple:
         with Client(url, who="driver") as a, Client(url, who="watcher") as b:
             a.claim()
@@ -26,7 +29,7 @@ def test_sense_reads_the_tilt_while_another_client_drives_and_starts_no_stream(t
             return got, realesp.streaming(machine)
 
     async def body() -> tuple:
-        async with emu_server(booted=True, scale=1.0) as (c, _hub, live):
+        async with emu_server(booted=True, scale=1.0, camera="emu") as (c, _hub, live):
             return await asyncio.to_thread(session, f"http://127.0.0.1:{c.port}", live.session.machine)
 
     got, streaming = run(body(), timeout=300)
@@ -37,4 +40,6 @@ def test_sense_reads_the_tilt_while_another_client_drives_and_starts_no_stream(t
         assert abs(roll - 5.0) < 0.5 and abs(pitch + 3.0) < 0.5, json.dumps(imu)
         assert abs(sum(v * v for v in imu["accel_g"]) ** 0.5 - 1.0) < 0.02
         assert imu["age_ms"] < 200 and one["camera"]["camera"] == "down"
+        ball = one["ball"]  # (the emulator's camera: its frames come through the tick as camd's do)
+        assert "why" not in ball and 0 <= ball["age_ms"] < 500, json.dumps(ball)
     assert streaming is False

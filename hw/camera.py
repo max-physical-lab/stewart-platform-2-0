@@ -128,6 +128,15 @@ class Camera:
             np.empty(3),
         )
 
+    def resting_radius(self, px: np.ndarray, d_px: float | None, R: np.ndarray, x: np.ndarray) -> float | None:
+        """The radius (mm) a ball resting on the plate posed R, x would have to show at px with diameter d_px (its distance
+        along the ray grows with its radius: the one that puts it that far above the top); None without a diameter."""
+        if d_px is None or not d_px > 0:
+            return None
+        eye = self.point(px, d_px, 0.0, R)
+        per_mm, n = self.point(px, d_px, 1.0, R) - eye, R[:, 2]
+        return float((self.plate_top - n @ (eye - x)) / (n @ per_mm - 1.0))
+
     def diameter(self, p: np.ndarray, R: np.ndarray, radius: float, px: np.ndarray | None = None) -> float:
         """Apparent diameter (px, the outline's minor axis) of a ball of `radius` mm centered at p.
         `px`: the pixel `project(p, R)` already gave, if the caller has it (else projected here). In numba
@@ -224,3 +233,4 @@ class Frame:
     truth: np.ndarray  # where the ball really was (plate frame, mm): for logs, not for the host
     xy: np.ndarray | None = None  # the host's reading of px: ball center, plate frame, mm
     d_px: float | None = None  # the ball's apparent diameter, px (its distance: hw/camera.py)
+    conf: float | None = None  # the detector's confidence in px (a real camera's; None: a simulated one has no detector)

@@ -88,6 +88,7 @@ class RealSensor:
         self.radius = radius_mm
         self.fault: str | None = None  # the first error (kept)
         self.frames = 0
+        self.newest: Frame | None = None  # the newest frame the tick took in, for a reader (`poll` itself is the tick's alone)
         self.last: float = clock()  # host time of the last frame (or of the open, before the first)
 
     @property
@@ -139,6 +140,7 @@ class RealSensor:
         if frames:
             self.last = self.clock()
             self.frames += len(frames)
+            self.newest = frames[-1]
         return frames
 
     def look(self, frames: list[Frame], plate: Callable[[], tuple | None]) -> None:
