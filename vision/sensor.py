@@ -235,14 +235,16 @@ class VisionSensor:
         dec = self.decoys(t) if self.decoys is not None else None
         prior = self._prior(t)
         det = self.detector.detect(gray, prior, dec, self.spots)
+        took = (time.perf_counter() - t0) * 1e3
         with self.lock:
-            self.ms.append((time.perf_counter() - t0) * 1e3)
+            self.ms.append(took)
         ready = g.t_recv + self.offset if self.source.virtual else self._now()
         t = min(max(t, self.last_t), ready)  # exposure order, and never after the arrival (host/session/host.py clamps it too)
         self.last_t = t
         told = self._told(t, det, prior)
         px, d_px, conf = (None, None, None) if told is None else (told.px, told.d_px, told.conf)
-        f = Frame(t, ready, px, NO_TRUTH, d_px=d_px, conf=conf, det={"lum": float(gray[::8, ::8].mean())})  # (lum: the picture's mean, #995)
+        said = {"lum": float(gray[::8, ::8].mean()), "det_ms": took}  # (lum: the picture's mean, #995; det_ms: this frame's detector time, #1008)
+        f = Frame(t, ready, px, NO_TRUTH, d_px=d_px, conf=conf, det=said)
         if self.probe is not None:
             self.probe(gray, f, g)
         self._forget_gone(t_src, gray, dec)

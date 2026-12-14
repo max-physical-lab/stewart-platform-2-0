@@ -65,14 +65,23 @@ class _Ragged(Sequence):
         return self.flat[at : at + n * self.width].reshape(n, self.width).copy()
 
 
-DET = ("d_px", "conf", "acquire", "drop_q", "drop_drv", "drop_tap")  # a frame's detection columns, NaN: not said (`mode` is kept as acquire 1 / track 0)
+DET = (
+    "d_px",
+    "conf",
+    "acquire",
+    "drop_q",
+    "drop_drv",
+    "drop_tap",
+    "det_ms",
+)  # a frame's detection columns, NaN: not said (`mode` is kept as acquire 1 / track 0)
 _NO_DET = (math.nan,) * len(DET)
 
 
 def det_row(d_px: float | None, conf: float | None, det: dict | None) -> tuple[float, ...]:
     said = det or {}
     mode = said.get("mode")
-    values = (d_px, conf, None if mode is None else mode == "acquire", said.get("drop_q"), said.get("drop_drv"), said.get("drop_tap"))
+    counts = (said.get(k) for k in ("drop_q", "drop_drv", "drop_tap", "det_ms"))
+    values = (d_px, conf, None if mode is None else mode == "acquire", *counts)
     return tuple(math.nan if v is None else float(v) for v in values)
 
 
