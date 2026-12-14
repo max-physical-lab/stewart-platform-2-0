@@ -7,6 +7,8 @@ import threading
 from types import SimpleNamespace
 from typing import Any, cast
 
+import pytest
+
 from host.served import realmodes, realmove, reallive
 from tests.livestub import real_live, session_stub
 
@@ -27,9 +29,10 @@ def _live(monkeypatch, log: list):
     return live
 
 
-def test_an_unreadable_move_verdict_does_not_skip_the_rest_of_the_hold(monkeypatch):
+@pytest.mark.parametrize("error", [ValueError, RuntimeError, OSError, AssertionError], ids=lambda e: e.__name__)
+def test_an_unreadable_move_verdict_does_not_skip_the_rest_of_the_hold(monkeypatch, error):
     def unread(s, go):
-        raise ValueError("the encoder's age is not a number")
+        raise error("the verdict could not be read")
 
     monkeypatch.setattr(realmove, "ended", unread)
     finished: list[int] = []
