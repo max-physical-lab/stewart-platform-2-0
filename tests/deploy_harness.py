@@ -139,6 +139,7 @@ def felix_deploy(
     stray = 'echo stray > "$PWD/stray.txt"' if dirty else ":"  # an untracked file in the staged checkout: git status is not clean
     uv = (
         f'case "$1" in sync) {stray}; mkdir -p "$UV_PROJECT_ENVIRONMENT/bin"; : > "$UV_PROJECT_ENVIRONMENT/bin/python"; chmod +x "$UV_PROJECT_ENVIRONMENT/bin/python"; exit 0;; esac\n'
+        f'case "$*" in *"hwc path ops"*) echo "{ops_sh()}"; exit 0;; esac\n'  # the environment's hwc names its shell tools: the release gets a copy
         f"case \"$*\" in *assetsfresh*--repair*) [ ! -f web/assets/repairable ] || [ {repair_rc} -ne 0 ] || : > repaired.marker; echo '{repair_msg}' >&2; exit {repair_rc};; esac\n"
         'case "$*" in *assetsfresh*) [ ! -f built.marker ] || exit 0; [ ! -f repaired.marker ] || exit 0;; esac\n'  # a tree the build or a repair ran in judges fresh
         f"case \"$*\" in *assetsfresh*) echo '{fresh_msg}' >&2; exit {fresh_rc};; esac\n"
