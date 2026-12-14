@@ -25,7 +25,9 @@ def readiness_session(power: str = "on", lost: str | None = None, camera: dict |
         ball="golf",
         _twin=(object(),) if built else None,
         status=lambda: SimpleNamespace(state=power),
-        machine=SimpleNamespace(zeros_unverified=None, zeros_injected=None),  # (the zeros refusal Enable reads: none, the zeros trusted)
+        machine=SimpleNamespace(
+            zeros_unverified=None, zeros_injected=None, motor_supply=lambda: "on"
+        ),  # (the zeros refusal Enable reads: none, the zeros trusted)
     )
 
 

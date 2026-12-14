@@ -67,7 +67,7 @@ def _platform(monkeypatch, events, after_check=None, after_view=None):
         events.append(("view",))
         if after_view is not None:
             after_view()
-        return None
+        return powerview.View("off")
 
     monkeypatch.setattr(powerview, "view", view)
     live = real_live(session, lambda m: None, lease=LeaseStub(holder=1))

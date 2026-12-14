@@ -55,7 +55,7 @@ def test_a_platform_enable_dequeued_before_a_stop_never_reaches_the_g474_on_the_
         setattr(session, name, MethodType(getattr(Session, name), session))
     monkeypatch.setattr(powerverb, "rig_kind_of", lambda live_: "platform")
     monkeypatch.setattr(
-        powerview, "view", lambda host, machine, failed=None, lock=None: (lock.acquire(), lock.release()) and None if lock is not None else None
+        powerview, "view", lambda host, machine, failed=None, lock=None: (lock is None or (lock.acquire(), lock.release())) and powerview.View("off")
     )
     monkeypatch.setattr(powerrules, "check", lambda *a, **k: None)
     monkeypatch.setattr(zerogate, "gate", lambda live_: None)
@@ -113,7 +113,7 @@ def test_the_h5_enable_admitted_before_a_stop_never_reaches_the_g474(monkeypatch
     session.runner.lock = lock
     for name in ("drive_power", "power_rules", "send_power"):  # (the energizing verbs call the halves)
         setattr(session, name, MethodType(getattr(Session, name), session))
-    monkeypatch.setattr(powerview, "view", lambda host, machine, failed=None, lock=None: None)
+    monkeypatch.setattr(powerview, "view", lambda host, machine, failed=None, lock=None: powerview.View("off"))
     monkeypatch.setattr(powerrules, "check", lambda *a, **k: None)
     monkeypatch.setattr(zerogate, "gate", lambda live_: None)
     live = real_live(session, lambda m: None, lease=LeaseStub(holder=1))
