@@ -13,14 +13,9 @@ from host.cal import calibrate as C
 from host.rules.applied import Applied
 from ident.sim import world_of
 from host.cal.calfile import STEPS, CalFile, Check, NeedsData, Outcome
+from tests.calkit import ok
 from ident.ctx import Ctx
 from host.tapes.runlog import Health, RunLog
-
-
-def ok(**kw) -> Outcome:
-    o = Outcome(**kw)
-    o.check("x", 1, "== 1", True)
-    return o
 
 
 def bad() -> Outcome:

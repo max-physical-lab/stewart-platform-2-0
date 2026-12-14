@@ -12,26 +12,14 @@ from host.link.calmodel import IDENTITY, Calib
 from host.link.linkio import WRITE_TIMEOUT, Clock, EventLog, LinkError
 from host.link.wiremsg import Status
 from host.machine.realmachine import RealMachine
-from tests.fake_g474 import FakeG474
-from tests.linkkit import IDENTITY_CRC, StubPipe, machine
+from tests.linkkit import IDENTITY_CRC, machine, make_fixture, StubPipe
 from tests.waiting import holds_within
 
 
 PATIENT = 0.05  # link s per wall s, for the tests that wait for the G474's answer and not for a speed (#378)
 
 
-@pytest.fixture
-def make():
-    made = []
-
-    def make(**kw):
-        g = FakeG474(**kw)
-        made.append(g)
-        return g
-
-    yield make
-    for g in made:
-        g.close()
+make = pytest.fixture(name="make")(make_fixture)
 
 
 def primed(state="on", cfg=None, pipe=None, link_timeout=0.05):

@@ -12,9 +12,7 @@ from host.link import wire
 from host.link.linkcore import LinkCore
 from host.link.linkio import LinkError
 from host.machine import fan
-from host.served.realsession import Session
-from host.session import machsel
-from tests.emufix import powered
+from tests.emufix import cold_fixture
 
 SCALE = float(os.environ.get("SP2_EMU_SCALE", "0.25"))
 
@@ -84,11 +82,7 @@ def test_the_verb_rows_are_a_set_and_a_free_read_with_no_power_need():
     assert verbs.allowed(s, "real") is None and verbs.allowed(s, "emu") is None  # (the same on the simulated machine and the real one)
 
 
-@pytest.fixture(scope="module")
-def emu():
-    s = Session.open(machsel.parse("emu"), scale=SCALE, prepare=False, emu=powered({}))
-    yield s
-    s.close()
+emu = cold_fixture("emu")
 
 
 def test_the_emulated_g474_answers_the_fan_through_the_whole_path(emu):

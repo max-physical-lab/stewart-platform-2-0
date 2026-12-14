@@ -15,23 +15,11 @@ from host.link.calmodel import IDENTITY
 from host.link.linkio import Clock, EventLog, FdTransport, LinkError, Unanswered
 from host.link.linklog import DOWN, UP, replay
 from host.machine.realmachine import LINK_TIMEOUT, RealMachine
-from tests.fake_g474 import FakeG474
-from tests.linkkit import Sender, machine
+from tests.linkkit import machine, make_fixture, Sender
 from tests.waiting import holds_within
 
 
-@pytest.fixture
-def make():
-    made = []
-
-    def make(**kw):
-        g = FakeG474(**kw)
-        made.append(g)
-        return g
-
-    yield make
-    for g in made:
-        g.close()
+make = pytest.fixture(name="make")(make_fixture)
 
 
 def test_the_production_timeout_is_50_ms_and_a_g474_at_800_hz_streams(make):

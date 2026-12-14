@@ -10,16 +10,12 @@ from host.link.fwdiag import parse_log
 from host.machine.realmachine import DiagRefused
 from host.served.realsession import Session
 from tests.realws import on_again
-from tests.emufix import powered
+from tests.emufix import cold_fixture, powered
 
 SCALE = float(os.environ.get("SP2_EMU_SCALE", "0.25"))
 
 
-@pytest.fixture(scope="module")
-def cold():
-    s = Session.open(machsel.parse("emu"), scale=SCALE, prepare=False, emu=powered({}))
-    yield s
-    s.close()
+cold = cold_fixture("cold")
 
 
 @pytest.fixture(scope="module")

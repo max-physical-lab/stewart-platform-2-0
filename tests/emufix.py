@@ -5,6 +5,7 @@ One owner for the `Session.open` arguments, so a test module keeps only the fixt
 import os
 
 import numpy as np
+import pytest
 
 from host.link.calmodel import TURN
 from host.safety.lastpose import Keeper
@@ -23,6 +24,17 @@ def powered(emu: dict) -> dict:
 def crude_session() -> Session:
     """A cold emulator with the crude plant at scale 0.25, powered, not prepared: the caller closes it."""
     return Session.open(machsel.parse("emu"), scale=0.25, emu=powered({"plant": "crude", "seed": 3}), prepare=False)
+
+
+def cold_fixture(name: str):
+    """`cold = cold_fixture("cold")`: a module-scoped fixture, a cold emulator (off, unbooted, powered, not prepared, at SCALE) closed after the module."""
+
+    def body():
+        s = Session.open(machsel.parse("emu"), scale=SCALE, prepare=False, emu=powered({}))
+        yield s
+        s.close()
+
+    return pytest.fixture(scope="module", name=name)(body)
 
 
 def wait_booted(session: Session, timeout: float = 15.0) -> None:

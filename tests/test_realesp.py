@@ -13,9 +13,7 @@ from host.link import wire
 from host.link.linkcore import LinkCore
 from host.link.wiremsg import aux_lost
 from host.machine import realesp
-from host.served.realsession import Session
-from host.session import machsel
-from tests.emufix import powered
+from tests.emufix import cold_fixture
 
 SCALE = float(os.environ.get("SP2_EMU_SCALE", "0.25"))
 
@@ -84,11 +82,7 @@ def test_an_imu_stream_above_what_the_g474_carries_is_refused_before_anything_is
         realesp.send(None, f"imu {realesp.IMU_RATE_MAX}", 0.5)  # type: ignore[arg-type]  (a link the cap is reached before)
 
 
-@pytest.fixture(scope="module")
-def emu():
-    s = Session.open(machsel.parse("emu"), scale=SCALE, prepare=False, emu=powered({}))
-    yield s
-    s.close()
+emu = cold_fixture("emu")
 
 
 def test_the_emulated_esp_answers_through_the_whole_path(emu):

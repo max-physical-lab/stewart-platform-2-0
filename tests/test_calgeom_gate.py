@@ -13,7 +13,8 @@ from host.calrun import rezero
 from host.session import machsel
 from host.cal.calstore import CalStore
 from host.served.realsession import Session
-from host.cal.calfile import CalFile, Outcome
+from host.cal.calfile import CalFile
+from tests.calkit import ok
 from tests.emufix import powered
 from core.rig import rig_of
 
@@ -29,12 +30,6 @@ FELIX = {
     "current_ma": [3000] * 6,
     "meta": {"measured": False, "note": "sign NOT measured (+1 assumed)"},
 }
-
-
-def ok(**kw) -> Outcome:
-    o = Outcome(**kw)
-    o.check("x", 1, "== 1", True)
-    return o
 
 
 def measured(tmp_path) -> CalFile:

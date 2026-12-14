@@ -14,7 +14,8 @@ from hw.camera import Camera
 from host.rules.applied import TAU_NOMINAL, Applied
 from host.cal import boardstore as BS
 from host.cal.boardfit import BoardCal
-from host.cal.calfile import STEPS, CalFile, Outcome
+from host.cal.calfile import STEPS, CalFile
+from tests.calkit import ok
 from vision.intrinsics import Intrinsics, to_model
 from host.sense.marker import BOARD
 from vision.target import Target
@@ -26,12 +27,6 @@ SECTIONS = {
     "latency": {"latency": {"tau": 0.024, "tau_use": 0.023}},
     "camera": {"camera": {"delta": [1.0, 0, 0, 0, 0.5, 0, 0.001, 2.0, -1.0], "noise_px": 0.4}},
 }
-
-
-def ok(**kw) -> Outcome:
-    o = Outcome(**kw)
-    o.check("x", 1, "== 1", True)
-    return o
 
 
 def make(tmp_path, upto: str, name: str | None = None) -> Path:

@@ -13,13 +13,8 @@ from host.session import machsel
 from host.cal.calstore import CalStore, Conflict
 from ident import bringup
 from host.cal.calfile import STEPS, CalFile, Outcome
+from tests.calkit import ok
 from ident.ctx import Ctx
-
-
-def ok(**kw) -> Outcome:
-    o = Outcome(**kw)
-    o.check("x", 1, "== 1", True)
-    return o
 
 
 PERM, SIGN = [2, 0, 1, 5, 3, 4], [1, -1, 1, 1, -1, -1]  # address a drives leg PERM[a], +q turns it by SIGN[a]

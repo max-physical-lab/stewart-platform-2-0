@@ -14,16 +14,11 @@ import pytest
 
 from host.base.rate import HOST_HZ
 from host.session import machsel
-from host.served.realsession import Session
-from tests.emufix import SCALE, booted_session, powered
+from tests.emufix import SCALE, booted_session, cold_fixture, powered
 from tests.realws import enable_at_rest
 
 
-@pytest.fixture(scope="module")
-def cold():
-    s = Session.open(machsel.parse("emu"), scale=SCALE, prepare=False, emu=powered({}))
-    yield s
-    s.close()
+cold = cold_fixture("cold")
 
 
 @pytest.fixture(scope="module")

@@ -9,7 +9,7 @@ import numpy as np
 import pytest
 
 from host.session import machsel
-from tests.emufix import powered
+from tests.emufix import cold_fixture, powered
 from host.served import realsession
 from host.link.linkio import LinkError
 from host.served.realsession import Session
@@ -107,11 +107,7 @@ class Refusing:
         return self.m.power(action, *args)
 
 
-@pytest.fixture(scope="module")
-def cold():
-    s = Session.open(machsel.parse("emu"), scale=SCALE, prepare=False, emu=powered({}))
-    yield s
-    s.close()
+cold = cold_fixture("cold")
 
 
 @pytest.fixture

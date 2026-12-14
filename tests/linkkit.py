@@ -9,8 +9,24 @@ from host.link import wire
 from host.link.calmodel import IDENTITY
 from host.link.linkio import Clock, EventLog, LinkClosed
 from host.machine.realmachine import RealMachine
+from tests.fake_g474 import FakeG474
 
 IDENTITY_CRC = IDENTITY.config().crc
+
+
+def make_fixture():
+    """The body of the `make` fixture: `make(**kw)` is a scripted G474 (tests/fake_g474.py), closed when the test ends. A test file takes it with
+    `make = pytest.fixture(make_fixture)` (the name is the fixture's)."""
+    made = []
+
+    def make(**kw):
+        g = FakeG474(**kw)
+        made.append(g)
+        return g
+
+    yield make
+    for g in made:
+        g.close()
 
 
 def machine(fake, calib=IDENTITY, link_timeout=0.5, log=None, scale=1.0, **kw):
