@@ -5,8 +5,14 @@ for from the vision thread; with no camera still it falls back to the plate IMU,
 
 from __future__ import annotations
 
+import time
+
+from host.link.fwcfg import const
 from host.machine.machine import zeros_refusal
 from host.safety.powerrules import HELD_HINTS, held_code
+
+HOST_QUIET_S = const("USB_QUIET")  # s: a host silent this long is one the G474 holds against
+STALL_HOLD_S = 60.0  # s after such a stall of the host before it may start a motion again (38 REAL sessions: they come in bursts, under load)
 
 
 def gate(live) -> str | None:
@@ -29,7 +35,20 @@ def drive_gate(live) -> str | None:
     refuse Enable for it in the same words, and a plate already on must not move either), else `gate`. Every driving verb asks here (SC9, #1110)."""
     if (held := live.session.machine.hold_enable) is not None:
         return f"{held}; {HELD_HINTS[held_code(held)]}"
-    return gate(live)
+    return stalled(live) or gate(live)
+
+
+def stalled(live) -> str | None:
+    """Why the host is in no state to drive the real machine: it stalled past the G474's silence limit in the last STALL_HOLD_S (the stall watch's
+    record, host/base/stallwatch.py). An emulated machine's stall is the test computer's load: nothing moves."""
+    if live.spec.kind != "real" or (got := live.session.runner.stalls.over(HOST_QUIET_S, STALL_HOLD_S)) is None:
+        return None
+    ms, ago, who = got
+    at = time.strftime("%H:%M:%S", time.localtime(time.time() - ago))
+    return (
+        f"the host stalled {ms:.0f} ms ({who}) at {at}, {ago:.0f} s ago: the G474 holds past {HOST_QUIET_S * 1e3:.0f} ms of host silence, "
+        f"so nothing is started until {STALL_HOLD_S - ago:.0f} s from now (computer load: `jobdesk board`)"
+    )
 
 
 def kick(live) -> None:

@@ -43,6 +43,8 @@ SNAPSHOT_S = 0.15  # s a process stall asks for the machine's picture: over half
 FRAMES = 4  # innermost frames kept per thread
 LOOP_BEAT = 0.1  # s between the event loop's beats
 LOOP_STALL_S = 0.5  # s late: half of the 1 s a reader of /api/deploy allowed (set for lanewatch, retired 2026-12-14)
+FEEDS = ("process", "real-link", "target")  # whose stall starves the G474 or its reader: the whole process, the link reader, the TARGET stream
+KEPT = 256  # stalls of THREAD_STALL_S or more remembered for `over`
 
 
 def stacks(skip: int) -> dict:
@@ -143,6 +145,7 @@ class StallWatch:
         self.report, self.period, self.stall_s, self.snapshot = report, period, stall_s, snapshot
         self.usage = Usage()
         self.n, self.max_ms = 0, 0.0
+        self.recent: collections.deque = collections.deque(maxlen=KEPT)  # (perf_counter of its report, ms, whose)
         self._stop = threading.Event()
         self.thread: threading.Thread | None = None
         self.gc = GcTimes()
@@ -174,6 +177,7 @@ class StallWatch:
             late = now - last - self.period
             if late >= self.stall_s:
                 self.n, self.max_ms = self.n + 1, max(self.max_ms, late * 1e3)
+                self._keep(late, "process")
                 gc_ms, gc_gens = self.gc.within(last, now)
                 try:
                     self.report(
@@ -217,5 +221,18 @@ class StallWatch:
             except Exception:  # noqa: BLE001 as above
                 pass
 
+    def _keep(self, secs: float, who: str) -> None:
+        if secs >= THREAD_STALL_S and who in FEEDS:
+            self.recent.append((time.perf_counter(), secs * 1e3, who))
+
+    def over(self, secs: float, within: float) -> tuple[float, float, str] | None:
+        """The latest stall of at least `secs` s reported within the last `within` s: (ms, s ago, whose); None: none."""
+        now = time.perf_counter()
+        for at, ms, who in reversed(tuple(self.recent)):
+            if now - at < within and ms >= secs * 1e3:
+                return ms, now - at, who
+        return None
+
     def _silence(self, name: str, held: tuple[float, dict], secs: float, **more) -> None:
+        self._keep(secs, name)
         self.report(thread=name, ms=round(secs * 1e3, 1), load1=round(os.getloadavg()[0], 2), stacks=held[1], **more, **self.usage.since(held[0]))
