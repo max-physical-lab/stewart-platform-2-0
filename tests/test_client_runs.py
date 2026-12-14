@@ -9,42 +9,12 @@ import pytest
 from host.client import cli, trials
 from host.client.api import Client
 from host.client.envelope import Fail
-
-
-from tests.client_box import ended_with, install, refused
+from tests.client_box import Runner, ended_with, install, refused
 
 
 @pytest.fixture
 def fake(monkeypatch):
     return install(monkeypatch)
-
-
-class Runner:
-    """A client of a hub that runs a routine for two frames and writes its recording after the script has ended (the file's export is later than the run)."""
-
-    def __init__(self, recording):
-        host = {"recording": recording, "power": {"state": "on", "fault": ""}}
-        at = [{"host": {**host, "script": script}} for script in ({"elapsed": 0.0}, {"elapsed": 1.0}, None)]
-        self.cur, self.frames = at[0], iter(at[1:])
-        self.waited = []
-        self.let = None  # what had been waited for when the lease was let go
-
-    def command(self, msg, until=None, timeout=5.0):
-        pass
-
-    def let_go(self):
-        self.let = list(self.waited)
-
-    def frame(self, fresh=False, timeout=5.0):
-        self.cur = next(self.frames, self.cur)
-        return self.cur
-
-    def wait_for(self, pred, timeout=20.0):
-        return pred(self.cur)
-
-    def wait_recorded(self, name, timeout=60.0):
-        self.waited.append(name)
-        return {"name": name, "samples": 7}
 
 
 def test_a_routine_run_waits_for_its_recording_and_prints_the_name_the_host_gave_it(capsys):

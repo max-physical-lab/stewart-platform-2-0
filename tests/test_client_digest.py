@@ -6,8 +6,8 @@ from typing import cast
 
 import pytest
 
-from host.client import cli, envelope
 from host.base.refused import Refused
+from host.client import cli, envelope
 from host.client.api import Client
 from host.client.digest import STOPPED, digest
 from host.safety.boardstate import STATES
@@ -355,7 +355,7 @@ def test_a_run_whose_score_rests_on_old_reads_is_marked():
 
     from host.client import trials
     from host.client.api import Client
-    from tests.test_client_hub import Runner
+    from tests.client_box import Runner
 
     class Stale(Runner):
         def wait_recorded(self, name, timeout=60.0):

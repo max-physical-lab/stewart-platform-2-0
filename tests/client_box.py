@@ -81,3 +81,31 @@ def ended_with(capsys, argv: list[str], code: int) -> dict:
         cli.main(argv)
     assert e.value.code == code
     return json.loads(capsys.readouterr().out.splitlines()[-1])
+
+
+class Runner:
+    """A client of a hub that runs a routine for two frames and writes its recording after the script has ended (the file's export is later than the run)."""
+
+    def __init__(self, recording):
+        host = {"recording": recording, "power": {"state": "on", "fault": ""}}
+        at = [{"host": {**host, "script": script}} for script in ({"elapsed": 0.0}, {"elapsed": 1.0}, None)]
+        self.cur, self.frames = at[0], iter(at[1:])
+        self.waited = []
+        self.let = None  # what had been waited for when the lease was let go
+
+    def command(self, msg, until=None, timeout=5.0):
+        pass
+
+    def let_go(self):
+        self.let = list(self.waited)
+
+    def frame(self, fresh=False, timeout=5.0):
+        self.cur = next(self.frames, self.cur)
+        return self.cur
+
+    def wait_for(self, pred, timeout=20.0):
+        return pred(self.cur)
+
+    def wait_recorded(self, name, timeout=60.0):
+        self.waited.append(name)
+        return {"name": name, "samples": 7}
