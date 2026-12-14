@@ -309,7 +309,7 @@ class RealMachine:
             raise LinkError(f"origin not sent: {e}") from e
         except LinkError as e:
             if link.lost is None:
-                note = link._ack_note(seq)
+                note = link.ack_note(seq)
                 self.supervisor.lose(f"no reply to origin: {note}")
                 raise Unanswered(f"origin: {e}: {note}") from e
             raise LinkError(f"origin: {e}") from e
@@ -344,7 +344,7 @@ class RealMachine:
             raise LinkError(f"link lost: {e}") from e
         except LinkError as e:
             if link.lost is None:
-                note = link._ack_note(seq)
+                note = link.ack_note(seq)
                 raise Unanswered(f"config q_ref: {e}: {note}") from e
             raise LinkError(f"config q_ref: {e}") from e
         link.log.add("reply", action="config", seq=seq, ok=rep.ok, text=rep.text)
@@ -388,7 +388,7 @@ class RealMachine:
             rep = link._await_reply(seq)
         except LinkError as e:
             if link.lost is None:  # the link looks alive (STATUS flows) and the command was not answered
-                note = link._ack_note(seq)
+                note = link.ack_note(seq)
                 if action != "reboot":  # (a reboot acts on one disabled leg and nothing is driving: an unanswered one is no reason to drop the link, the
                     # host asks again each period while the drives give no read: host/served/realpowerup.py; the others: the G474 does not hear us)
                     link.log.add("no_reply", action=action, seq=seq, note=note)

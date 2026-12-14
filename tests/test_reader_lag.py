@@ -82,7 +82,7 @@ def test_motion_across_lost_status_is_no_turn_jump():
 @pytest.mark.xfail(strict=True, reason="#1115: the `ack` it judges by is 13 s old, and it says the G474 never processed the stop")
 def test_a_stop_is_not_called_unheard_while_the_reads_are_behind():
     core, _ = replay(until=UNANSWERED)
-    note = core._ack_note(STOP_SEQ)
+    note = core.ack_note(STOP_SEQ)
     assert "never processed" not in note, note  # (the G474 had processed it: the first STATUS after the reconnect said ack 196)
 
 

@@ -483,7 +483,7 @@ class LinkCore:
             with self._stats_lock:
                 self.stats.update(fields)
 
-    def _ack_note(self, seq: int) -> str:
+    def ack_note(self, seq: int) -> str:
         """Why a command got no REPLY, from the G474's own `ack`: it processed it (the answer was lost) or it did not hear it."""
         msg = self.msg
         if msg is not None and msg.ack == seq:
