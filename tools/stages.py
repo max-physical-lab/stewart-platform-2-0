@@ -41,14 +41,16 @@ OUT = Path(os.environ.get("SP2_STAGES_DIR") or ROOT / "design" / "out" / "stages
 STALLED_RC = 124
 LOG_RC = 74  # EX_IOERR: the job ran, its log could not be written
 DUP_RC = 17
-PUMP_JOIN_S = 5  # how long the pumps are waited for once the stage's group is dead; a pump still reading after it is held open by a detached process
 
-from core.proc import group_alive, kill_group, leader_start
+from core.proc import kill_group, leader_start
 from jobreg import _now, duplicates, jobs_table, register, same_tree  # beside this file: tools/ is not a package
-from stage_status import Status, _slug, _write_status  # the status file (tools/stage_status.py)
+from stage_status import Status, _slug  # the status file (tools/stage_status.py)
+from stage_pump import drain, kill, pump_stream, reap_orphans, same_open_file, std_fds_valid  # the process side (tools/stage_pump.py)
 import jobrec
 import estimate
 import estimate_history
+
+PUMP_JOIN_S = 5  # how long the pumps are waited for once the stage's group is dead; a pump still reading after it is held open by a detached process
 
 SPACE = [  # the motion space and what is derived from it (was `npm run space`, one && chain)
     "npm run limits",
@@ -116,10 +118,10 @@ def run_stage(st: Status, s: dict, out: Path, tick: float, stall: float, cwd: Pa
     s.update(state="running", started=_now(), bytes=0, cpu_s=0.0, silent_s=0.0)
     interrupted: list[int] = []
     log_errors: list[str] = []  # (the log's write, close and pipe errors: the job is still drained, and the stage fails)
-    _std_fds_valid()
+    std_fds_valid()
     fh = open(log, "wb")
     try:
-        merged = _same_open_file(1, 2)  # the caller ran 2>&1 (or both are one terminal): one pipe keeps the job's own order
+        merged = same_open_file(1, 2)  # the caller ran 2>&1 (or both are one terminal): one pipe keeps the job's own order
         proc = subprocess.Popen(
             ["sh", "-c", s["cmd"]],
             cwd=cwd,
@@ -135,13 +137,13 @@ def run_stage(st: Status, s: dict, out: Path, tick: float, stall: float, cwd: Pa
         counted = [0]  # bytes through the pumps: the job's output, whether or not the log took it (so a busy job is not a stalled one)
         lock = threading.Lock()  # (the pumps share the log and the count)
         streams = [(proc.stdout, 1)] if merged else [(proc.stdout, 1), (proc.stderr, 2)]
-        pumps = [threading.Thread(target=_pump, args=(src, fd, fh, counted, lock, log_errors), daemon=True) for src, fd in streams]
+        pumps = [threading.Thread(target=pump_stream, args=(src, fd, fh, counted, lock, log_errors), daemon=True) for src, fd in streams]
         for pump in pumps:
             pump.start()
 
         def stop(sig, _frame):
             interrupted.append(sig)
-            _kill(proc)
+            kill(proc)
 
         old = {sg: signal.signal(sg, stop) for sg in (signal.SIGTERM, signal.SIGINT)}
         last_size, last_cpu, last_progress = 0, 0.0, t0
@@ -168,7 +170,7 @@ def run_stage(st: Status, s: dict, out: Path, tick: float, stall: float, cwd: Pa
                 )
                 if silent >= stall:
                     s["state"] = "stalled"
-                    _kill(proc)
+                    kill(proc)
                     proc.wait()
                     for pump in pumps:
                         pump.join(PUMP_JOIN_S)
@@ -179,7 +181,7 @@ def run_stage(st: Status, s: dict, out: Path, tick: float, stall: float, cwd: Pa
             for sg, h in old.items():
                 signal.signal(sg, h)
             kill_group(proc.pid, proc)  # (this runner never leaves its stage's group behind: nor a grandchild it started)
-        _drain(pumps, lock, log_errors)
+        drain(pumps, lock, log_errors, PUMP_JOIN_S)
     finally:
         try:
             fh.close()
@@ -201,107 +203,6 @@ def say(msg: str) -> None:
     print(msg, file=sys.stderr, flush=True)
 
 
-def _std_fds_valid() -> None:
-    """Fds 0-2 valid before the log is opened: a closed one is pointed at /dev/null. Otherwise the log, the lowest free fd, becomes fd 1 or 2,
-    and each chunk reaches it twice (through the pump, and again through the stream itself)."""
-    dev = None
-    for n in (0, 1, 2):
-        try:
-            os.fstat(n)
-        except OSError:
-            dev = os.open(os.devnull, os.O_RDWR) if dev is None else dev
-            os.dup2(dev, n)
-    if dev is not None and dev > 2:
-        os.close(dev)
-
-
-def _drain(pumps: list, lock: threading.Lock, log_errors: list[str]) -> None:
-    """After the stage's group is dead, wait for its pumps. One still reading after PUMP_JOIN_S is held open by a detached process (a setsid'd
-    descendant kept the pipe): the log cannot take the rest of that stream, so the log is marked incomplete (the stage fails) and no later chunk is
-    written to it. The stream is still read and passed on, so the job never blocks."""
-    for pump in pumps:
-        pump.join(PUMP_JOIN_S)
-    if any(pump.is_alive() for pump in pumps):
-        with lock:  # (the pumps check log_errors under this lock before each write: nothing reaches the log after this)
-            log_errors.append("output pipe still held open by a detached process: the log has no output after this point")
-
-
-def _same_open_file(a: int, b: int) -> bool:
-    """Whether fds a and b are one open file or pipe (the caller merged them)."""
-    try:
-        return os.path.samestat(os.fstat(a), os.fstat(b))
-    except OSError:
-        return False
-
-
-def _pump(src, fd: int, fh, counted: list, lock: threading.Lock, log_errors: list[str]) -> None:
-    """One of the job's streams, to the log and to our own fd (1 or 2) as the bytes come. A log write that fails is recorded once and
-    the log takes no more bytes, but the stream is still read and passed on, so the job never blocks on a full pipe."""
-    while chunk := src.read1(65536):
-        with lock:
-            counted[0] += len(chunk)
-            if not log_errors:
-                try:
-                    fh.write(chunk)
-                    fh.flush()
-                except (OSError, ValueError) as e:  # (a full disk or a quota: the stage fails with this, and the job still runs to its end)
-                    log_errors.append(f"writing the log: {e}")
-        try:
-            os.write(fd, chunk)
-        except OSError:  # (the reader of our stdout went away: the log still has it all)
-            pass
-
-
-def _kill(proc: subprocess.Popen) -> None:
-    kill_group(proc.pid, proc)
-
-
-def _alive(pid) -> bool:
-    if not isinstance(pid, int):
-        return False
-    try:
-        os.kill(pid, 0)
-    except ProcessLookupError:
-        return False
-    except PermissionError:  # (another user's process: it exists)
-        pass
-    return True
-
-
-def reap_orphans() -> list[str]:
-    """Kill the stage groups that a dead runner left running (its status still says `running`), and mark those stages `reaped`. A
-    group is killed only when its leader is the recorded process (same pid and start time); a group whose leader is gone is left alone
-    (the pid may be reused). Returns one line per record it touched."""
-    msgs = []
-    for f in sorted(OUT.glob("**/status.json")) if OUT.is_dir() else []:
-        try:
-            d = json.loads(f.read_text())
-        except (OSError, ValueError):
-            continue
-        if _alive(d.get("pid")):  # (a live runner owns its stages)
-            continue
-        changed = False
-        for s in d.get("stages", []):
-            pgid = s.get("pgid")
-            if s.get("state") != "running" or not pgid:
-                continue
-            if not group_alive(pgid):
-                note = "already gone"
-            elif s.get("leader_started") and leader_start(pgid) == s["leader_started"]:
-                kill_group(pgid)
-                note = "killed"
-            else:
-                msgs.append(f"{f}: stage {s.get('n')} group {pgid} left alone: its leader is not the recorded process")
-                continue
-            s.update(state="reaped", ended=_now())
-            changed = True
-            msgs.append(f"{f}: stage {s.get('n')} of the dead runner {d.get('pid')} reaped ({note}): {s.get('cmd')}")
-        if changed:
-            d.update(state="interrupted", ended=_now())
-            _write_status(f, d)
-    return msgs
-
-
 def run(
     name: str,
     cmds: list[str],
@@ -319,7 +220,7 @@ def run(
     """Run `cmds` as the pipeline `name` from stage `first`; 0 when all pass, else the failing stage's code. `ident` names the job in the
     registry (default `pipeline:name`): the same ident already running on this machine is refused (DUP_RC) on the same tree (this folder,
     or the same commit with both trees clean) and reported otherwise, unless `allow_dup`. First reaps what dead runners left running (reap_orphans)."""
-    for msg in reap_orphans():
+    for msg in reap_orphans(OUT):
         say(f"[{name}] {msg}")
     out.mkdir(parents=True, exist_ok=True)
     st = Status(name, cmds, out, cwd)
