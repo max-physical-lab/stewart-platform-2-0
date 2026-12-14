@@ -7,7 +7,7 @@ import threading
 from types import SimpleNamespace
 
 from host.served.realend import SessionEnd
-from host.served.realrun import LoopStats
+from host.served.loopstats import LoopStats
 
 
 def test_loopstats_concurrent_observe_window_summary_and_mark_never_asserts():

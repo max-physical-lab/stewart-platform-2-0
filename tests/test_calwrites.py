@@ -17,7 +17,7 @@ from host.base.refused import Refused
 from host.cranklevel import rigfold
 from host.cranklevel.rigengine import Engine, fold_zero
 from host.cranklevel.stoptail import TailRunner
-from host.served.realrun import LoopStats
+from host.served.loopstats import LoopStats
 from tests import calfixtures
 from tests.calfixtures import GOOD
 from tests.livestub import runner_stub, session_stub

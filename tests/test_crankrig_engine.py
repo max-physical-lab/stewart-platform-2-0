@@ -23,7 +23,8 @@ from host.link.calmodel import IDENTITY
 from host.machine.absent import AbsentMachine
 from host.machine.machine import MachineView
 from host.machine.realmachine import RealMachine
-from host.served.realrun import LoopStats, RealRunner
+from host.served.loopstats import LoopStats
+from host.served.realrun import RealRunner
 from host.session.scriptrun import ScriptRun
 from host.tapes import tape
 from tests.livestub import session_stub
