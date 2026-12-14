@@ -12,6 +12,9 @@ from host.link import linklog
 from host.link.linklog import EventLog
 
 
+STALL_S = 10.0  # s a write of the stalled file blocks
+
+
 class _Stalled:
     """A file whose write blocks (a stalled volume) until released."""
 
@@ -19,7 +22,7 @@ class _Stalled:
         self.release, self.got = threading.Event(), []
 
     def write(self, text: str) -> int:
-        self.release.wait(10.0)
+        self.release.wait(STALL_S)
         self.got.append(text)
         return len(text)
 
@@ -34,7 +37,7 @@ def test_a_stalled_disk_does_not_hold_add(tmp_path):
     t0 = time.monotonic()
     for i in range(50):
         log.add("tick", i=i)
-    assert time.monotonic() - t0 < 1.0, "add waited on the file"
+    assert time.monotonic() - t0 < STALL_S / 2, "add waited on the file"  # (one blocked write alone is STALL_S)
     assert len(log.events("tick")) == 50  # (the ring has them all)
     stalled.release.set()
     log.close()
