@@ -36,7 +36,6 @@ sl_fw *sl_fw_new(const double *c, double now) {
     fw_init(&s->fw, &cfg, &p, now);
     return s;
 }
-void sl_fw_free(sl_fw *s) { free(s->ring); free(s); }
 void sl_fw_set_cal(sl_fw *s, const double *a, const double *l) { fw_set_cal(&s->fw, a, l); }
 void sl_fw_force_state(sl_fw *s, int state) { s->fw.state = (fw_state)state; } /* tests only: the state a command meets (tests/test_powerrules.py) */
 void sl_fw_run(sl_fw *s, double now) { fw_run(&s->fw, now); }
@@ -47,7 +46,6 @@ void sl_fw_can_rx(sl_fw *s, double now, int leg, const uint8_t *d, int dlc, doub
 }
 void sl_fw_tx_done(sl_fw *s, int bus, double t_end) { fw_tx_done(&s->fw, bus, t_end); }
 void sl_fw_bus_busy(sl_fw *s, int bus, double until) { fw_bus_busy(&s->fw, bus, until); }
-void sl_fw_bus_off(sl_fw *s, double now, int bus) { fw_bus_off(&s->fw, now, bus); }
 double sl_fw_next_wake(sl_fw *s) { return fw_next_wake(&s->fw); }
 const char *sl_fw_err(sl_fw *s) { return s->fw.err; }
 int sl_fw_reports(sl_fw *s) { return s->reports; }

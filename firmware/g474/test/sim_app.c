@@ -211,7 +211,6 @@ sa *sa_new(const double *c, double now, int reset) {
     fw_app_init(&s->app, &cfg, &io, (fw_reset)reset, now);
     return s;
 }
-void sa_free(sa *s) { free(s->ring); free(s->up); free(s); }
 /* The whole state as bytes (the emulator keeps it picklable as bytes, host/emu/applib.py AppC): the struct, its CAN ring, its uplink buffer. sa_load
  * puts them into an object sa_new made with the same cfg, keeping that object's own pointers (the port's and the app's ctx and
  * functions, the ring, the buffer, the LOG! word's text): a library loaded at another address since. Same build only (its layout). */

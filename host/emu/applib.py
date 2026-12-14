@@ -102,7 +102,6 @@ _SIG = {
     "sw_origin": (C.c_size_t, [u8p, C.c_int, C.POINTER(C.c_int16)]),
     "sw_decode": (C.c_int, [u8p, C.c_size_t, C.POINTER(Msg), C.c_int, C.POINTER(C.c_uint32), C.POINTER(C.c_uint32)]),
     "sa_new": (vp, [dp, C.c_double, C.c_int]),
-    "sa_free": (None, [vp]),
     "sa_set_cal": (None, [vp, dp, dp]),
     "sa_rx": (None, [vp, C.c_double, u8p, C.c_size_t]),
     "sa_run": (None, [vp, C.c_double]),

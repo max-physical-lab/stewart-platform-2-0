@@ -45,7 +45,6 @@ def _load() -> C.CDLL:
     dp, vp = C.POINTER(C.c_double), C.c_void_p
     sig = {
         "sl_fw_new": (vp, [dp, C.c_double]),
-        "sl_fw_free": (None, [vp]),
         "sl_fw_set_cal": (None, [vp, dp, dp]),
         "sl_fw_force_state": (None, [vp, C.c_int]),
         "sl_fw_run": (None, [vp, C.c_double]),
@@ -53,7 +52,6 @@ def _load() -> C.CDLL:
         "sl_fw_power": (C.c_int, [vp, C.c_double, C.c_int]),
         "sl_fw_can_rx": (None, [vp, C.c_double, C.c_int, C.c_char_p, C.c_int, C.c_double]),
         "sl_fw_tx_done": (None, [vp, C.c_int, C.c_double]),
-        "sl_fw_bus_off": (None, [vp, C.c_double, C.c_int]),
         "sl_fw_bus_busy": (None, [vp, C.c_int, C.c_double]),
         "sl_fw_next_wake": (C.c_double, [vp]),
         "sl_fw_err": (C.c_char_p, [vp]),
