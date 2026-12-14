@@ -152,4 +152,6 @@ def render_felix(d: dict[str, Any] | None) -> list[str]:
 def render_labels(d: dict[str, list[int]] | None) -> list[str]:
     if not d:
         return ["    issues by label: none opened or closed in 24 h"]
-    return ["    issues by label, 24 h (opened/closed/net, open now): " + "; ".join(f"{n} {o}/{c}/{o - c:+d} ({k})" for n, (o, c, k) in list(d.items())[:10])]
+    return [
+        "    issues by label, 24 h (opened/closed/net, open now): " + "; ".join(f"{n} {o}/{c}/{o - c:+d} (open {k})" for n, (o, c, k) in list(d.items())[:10])
+    ]

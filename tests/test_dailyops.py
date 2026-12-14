@@ -96,5 +96,5 @@ def test_issues_are_netted_per_label_over_the_last_day(labels):
     ]
     got = ops.by_label(issues, since)
     assert got["severity:high"] == [1, 1, 1] and got["audit-3"] == [1, 1, 1] and got["(no label)"] == [1, 0, 1] and "old" not in got
-    assert "severity:high 1/1/+0 (1 open)" in ops.render_labels(got)[0]
+    assert "severity:high 1/1/+0 (open 1)" in ops.render_labels(got)[0]
     assert "none opened" in ops.render_labels({})[0]
