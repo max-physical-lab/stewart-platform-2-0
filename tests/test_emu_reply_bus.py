@@ -6,6 +6,7 @@ must leave the core's tick where an on-time delivery does."""
 import numpy as np
 
 from hw import can
+from host.emu.lib import FwC
 from host.emu.world import World
 from tests.conftest import cold_clocks
 from tests.g474c.world import cal_and_start
@@ -18,7 +19,7 @@ def _world(seed: int = 3) -> World:
     rng = np.random.default_rng(seed)
     clocks = cold_clocks(seed)
     abs0, cal, theta0 = cal_and_start(clocks, rng)
-    return World(abs0, cal, theta0, clocks)
+    return World(abs0, cal, theta0, clocks, fw=FwC(0.0))
 
 
 def reply(w: World) -> float:

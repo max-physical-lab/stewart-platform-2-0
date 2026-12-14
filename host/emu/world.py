@@ -74,7 +74,7 @@ class World:
         cal,
         theta0,
         clocks,
-        fw=None,
+        fw,
         addr=None,
         believed=None,
         plant: Callable[[Record], Plant] | None = None,
@@ -83,7 +83,7 @@ class World:
         seed: int = 0,
         keep: int | None = None,
     ):
-        """fw: the firmware object (default: the bare core; tests/g474c/appworld.py gives the whole app over USB bytes);
+        """fw: the firmware object, always the caller's (the whole app, host/emu/applib.py; the bare core c.FwC is the tests' reference);
         addr: each leg's drive address (default leg + 1): the bus is (address - 1) // 3; plant: its adapter, built on the
         world's drive log (`log`: one the caller already gave the plant; default: the crude shaft). believed: the legmap the firmware's CONFIG
         holds (the ID it takes each leg to be; default: addr, a correctly wired machine). jitter: (sigma s, tail share) of a drive's reply
@@ -97,7 +97,7 @@ class World:
         self.addr = list(addr) if addr else list(range(1, N + 1))
         self.believed = list(believed) if believed else list(self.addr)
         self.sent: Record = record(keep)  # (bus, address, command byte) of every frame the firmware sent
-        self.fw = fw or c.FwC(0.0)
+        self.fw = fw
         if cal is not None:
             self.fw.set_cal(cal.abs_zero, cal.land)
         self.now = 0.0

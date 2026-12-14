@@ -50,8 +50,11 @@ def run(events, seconds, seed=3, every=25, pattern=None, wire=False, c_world=Non
     rng = np.random.default_rng(seed)
     clocks = cold_clocks(seed)
     abs0, cal, theta0 = cal_and_start(clocks, rng)
-    fw = None if pattern is None else c.FwC(0.0, pattern=pattern[0], f5n=pattern[1])
-    w = (c_world or CWorld)(abs0, cal, theta0, clocks, fw=fw) if fw is not None else (c_world or CWorld)(abs0, cal, theta0, clocks)
+    w = (
+        c_world(abs0, cal, theta0, clocks)
+        if c_world
+        else CWorld(abs0, cal, theta0, clocks, fw=c.FwC(0.0) if pattern is None else c.FwC(0.0, pattern=pattern[0], f5n=pattern[1]))
+    )
     p: Any = w.p  # (a CrudePlant: its drives, and lo / hi, its stops)
     dt, amp = w.p.dt, 0.05
     events, stream, silent, k, frames = sorted(events, key=lambda e: e[0]), False, False, 0, []
