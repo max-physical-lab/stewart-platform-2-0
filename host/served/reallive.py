@@ -451,6 +451,8 @@ class RealLive:
                     raise ValueError("not run: the lease moved on while it was certified")
                 if page is None and not isinstance(h.mode, Hold):  # (the idle park gives way to whatever was started meanwhile)
                     raise ValueError("not run: something else was started while it was certified")
+                if page is None and (has := leasing.holder(self)) is not None:  # (and to whoever took the machine)
+                    raise ValueError(f"not run: {has}")
                 if isinstance(h.mode, ScriptRun) or not np.allclose(h.setpoint, since):
                     raise ValueError("not run: the machine moved while it was certified")
             realmodes.refuse_second_tap(self, recording)

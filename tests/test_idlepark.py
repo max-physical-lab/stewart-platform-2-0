@@ -5,23 +5,30 @@ fault during the wait holds."""
 import asyncio
 import json
 import threading
+import time
 from types import SimpleNamespace as NS
 
 import pytest
+from hwc.serve.lease import LEASE, Lease
 
 from host.base.rigdata import PLATFORM
-from host.served import idlepark, realpark
-from host.session import holding
+from host.served import idlepark, realmove, realpark
+from host.session import holding, leasing
 from host.session.host import Hold
 
 from tests.realws import emu_server, enable_on, next_msg, pumping, run, until
+
+
+@pytest.fixture(autouse=True)
+def _own_state(tmp_path, monkeypatch):
+    monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path))  # (the hold record and the park record are files of a hub's state directory)
 
 
 class Fake:
     """What IdlePark reads of a RealLive, all of it idle and on."""
 
     def __init__(self, monkeypatch):
-        self.t, self.parked = 100.0, []
+        self.t, self.parked, self.held_still = 100.0, [], []
         monkeypatch.setattr(idlepark.time, "monotonic", lambda: self.t)
         monkeypatch.setattr(realpark, "start", lambda live, page, msg: self.parked.append((page, msg)))
         self.fault: str | None = None
@@ -38,10 +45,17 @@ class Fake:
             trials=NS(trial=None),
             recs=NS(recording=None),
             stops=NS(epoch=0),
+            started_by=None,
+            hold=lambda why=None: self.held_still.append(why),
             end=NS(guarded=lambda fn, name: fn),
             snapshot=lambda: (self.s, None),
         )
-        self.idle = idlepark.IdlePark(self.live)
+        self.restart()
+
+    def restart(self) -> None:
+        """A new hub process on the same state directory: the Stop count is its own again."""
+        self.live.stops.epoch, self.live.lease = 0, Lease(clock=lambda: self.t)
+        self.idle = self.live.idle = idlepark.IdlePark(self.live)
 
     def said(self) -> dict:
         """The frame's `park` ({}: none)."""
@@ -124,6 +138,7 @@ def test_a_stop_pins_the_hold_until_the_machine_is_off_and_on_again_or_works(mon
     f.s.host.power = "stopped"
     f.idle.watch()
     f.s.host.power = "on"  # `power stop`, `power enable`: taken again by hand
+    f.idle.taken(1)
     assert len(f.after(idlepark.PARK_AFTER)) == 1
 
 
@@ -133,6 +148,90 @@ def test_power_enable_takes_the_machine_again_even_when_no_pass_saw_it_off(monke
     f.live.stops.epoch = 1  # `power stop`, `power enable`, both between two passes
     f.idle.taken(1)
     assert len(f.after(idlepark.PARK_AFTER)) == 1
+
+
+def test_nothing_parks_while_the_bench_is_held(monkeypatch):
+    f = Fake(monkeypatch)
+    holding.take(holding.record_path(), "h1", "me", "hands on the plate")
+    f.idle.say(1)
+    assert f.after(idlepark.PARK_AFTER * 2) == [] and "held by me" in f.said()["waits_for"]
+    holding.release(holding.record_path(), "h1")
+    assert len(f.after(1)) == 1
+
+
+def test_nothing_parks_while_a_page_leads_and_the_wait_starts_when_it_stops(monkeypatch):
+    f = Fake(monkeypatch)
+    f.idle.watch()
+    f.t += idlepark.PARK_AFTER * 2
+    f.live.lease.hand(3)  # just heard from
+    f.idle.watch()
+    assert f.parked == [] and "page #3" in f.said()["waits_for"]
+    f.t += LEASE + 1  # silent: its lease lapsed
+    assert f.after(idlepark.PARK_AFTER - 1) == [] and len(f.after(1)) == 1
+
+
+def test_a_holder_come_during_the_certification_pins_nothing(monkeypatch):
+    f = Fake(monkeypatch)
+
+    def refused(live, page, msg):
+        holding.take(holding.record_path(), "h1", "me", "just now")
+        raise ValueError("not run")
+
+    monkeypatch.setattr(realpark, "start", refused)
+    f.after(idlepark.PARK_AFTER)
+    assert f.idle.pinned is None
+
+
+def test_the_idle_parks_own_move_gives_way_to_whoever_takes_the_machine(monkeypatch):
+    f = Fake(monkeypatch)
+    f.s.host.mode = go = realmove.Go.__new__(realmove.Go)
+    go.park = True
+    f.idle.watch()
+    assert f.held_still == []
+    holding.take(holding.record_path(), "h1", "me", "mine now")
+    f.idle.watch()
+    assert len(f.held_still) == 1
+    f.live.started_by = 3  # a page's own `park`: not the idle timer's
+    f.idle.watch()
+    assert len(f.held_still) == 1
+
+
+@pytest.mark.parametrize("pin", [lambda f: setattr(f.live.stops, "epoch", 1), lambda f: f.idle.pin("a hold ran out")])
+def test_what_pins_a_hold_outlives_the_hub(monkeypatch, pin):
+    f = Fake(monkeypatch)
+    f.idle.watch()
+    pin(f)
+    f.idle.watch()
+    f.restart()
+    f.s.host.power = "unknown"  # (before the first STATUS)
+    f.idle.watch()
+    f.s.host.power = "on"
+    assert f.after(idlepark.PARK_AFTER * 2) == [] and f.said()["why_not"]
+    f.s.host.power = "off"  # released: nothing is held to pin
+    f.idle.watch()
+    f.restart()
+    f.s.host.power = "on"
+    assert len(f.after(idlepark.PARK_AFTER)) == 1
+
+
+def test_a_holder_gone_while_the_hub_was_down_is_still_a_fault(monkeypatch):
+    f = Fake(monkeypatch)
+    holding.take(holding.record_path(), "h1", "me", "a window")
+    leasing.watch_hold(f.live)
+    f.restart()
+    holding.take(holding.record_path(), "h1", "me", "a window", now=time.time() - 100)  # (ran out: the record stays)
+    leasing.watch_hold(f.live)
+    assert "ran out" in (f.idle.pinned or "") and "ran out" in f.held_still[0]
+
+
+@pytest.mark.parametrize("pin", [lambda f: setattr(f.live.stops, "epoch", 1), lambda f: f.idle.pin("a hold ran out")])
+def test_park_after_does_not_undo_what_pins_the_hold(monkeypatch, pin):
+    f = Fake(monkeypatch)
+    f.idle.watch()
+    pin(f)
+    f.idle.watch()
+    f.idle.say(1)
+    assert f.after(idlepark.PARK_AFTER * 2) == [] and f.said()["why_not"]
 
 
 def test_after_takes_no_speed(monkeypatch):

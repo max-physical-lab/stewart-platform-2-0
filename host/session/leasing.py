@@ -38,7 +38,6 @@ _LAST_WHO: weakref.WeakKeyDictionary = (
     weakref.WeakKeyDictionary()
 )  # Lease -> the `who` of its latest claim: it outlives its page (a flow of one connection per step)
 _USED: weakref.WeakKeyDictionary = weakref.WeakKeyDictionary()  # Lease -> (hold id, when its holder last sent a command)
-_HELD: weakref.WeakKeyDictionary = weakref.WeakKeyDictionary()  # Lease -> the hold id the watchdog last saw live
 _LETGO: weakref.WeakKeyDictionary = weakref.WeakKeyDictionary()  # Lease -> the hold id its holder let go on purpose (`hold.release`)
 CLAIM_HOLD_S = 120.0  # s after the last taken command during which the deploy gate holds a real restart (hw-console#14): a multi-step flow has gaps
 
@@ -115,7 +114,7 @@ def admit_claim(live, msg: dict, page) -> str:
         _LAST_WHO[lease] = w[:WHO_MAX]
     if msg.get("action") == "take" and lease is not None:
         holding.release(holding.record_path())  # a person takes over: the hold is over, and the drives are the person's as they stand
-        _HELD.pop(lease, None)
+        live.idle.saw_hold(None)
         lease.hand(page)
     return "claimed"
 
@@ -181,6 +180,21 @@ def admit_hold(live, msg: dict, page) -> str | None:
     return None
 
 
+def holder(live) -> str | None:
+    """Who has the machine now: the bench hold's holder, else the page whose lease is live (it lapses LEASE s after its last command); None: nobody."""
+    try:
+        hold = holding.read(holding.record_path())
+    except (OSError, ValueError, TypeError) as e:
+        return f"the hold record cannot be read ({type(e).__name__}): an unknown holder is not a free bench"
+    if hold:
+        return f"the bench is held by {hold.who} ({hold.why})"
+    lease = live.lease
+    if lease is None or lease.holder is None or lease.clock() - lease.last > LEASE:
+        return None
+    name = who(live, lease.holder)
+    return f"page #{lease.holder}{f' ({name})' if name else ''} has control"
+
+
 def watch_hold(live) -> None:
     """One pass of the watchdog: a hold on the bench that ends stops the running motion, and the drives hold where they stand; none is released here. Let go on
     purpose, it is the end of work and the idle park takes it from there (host/served/idlepark.py); run out with its holder gone or silent it is a fault (#953),
@@ -191,11 +205,8 @@ def watch_hold(live) -> None:
     try:
         hold = holding.read(holding.record_path())
         now = hold.id if hold else None
-        before = _HELD.get(lease)
-        if now is None:
-            _HELD.pop(lease, None)
-        else:
-            _HELD[lease] = now
+        before = live.idle.hold_id  # (kept on disk: a holder that vanished while the hub was down is seen as one)
+        live.idle.saw_hold(now)
         if before is None or before == now:
             return
         if _LETGO.pop(lease, None) == before:
