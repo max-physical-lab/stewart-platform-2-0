@@ -12,6 +12,8 @@ import subprocess
 import time
 from pathlib import Path
 
+from hw.ballsample import resolve
+
 from .hub import ROOT, Reads
 from .tasks import Case
 
@@ -57,8 +59,6 @@ def ball_params(spec: object) -> dict | None:
     if not isinstance(spec, str):
         return None
     try:
-        from hw.ballsample import resolve
-
         return dataclasses.asdict(resolve(spec))
     except (ValueError, KeyError, ImportError):  # (an unreadable spec stays an id)
         return None
