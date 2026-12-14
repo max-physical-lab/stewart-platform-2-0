@@ -16,7 +16,8 @@
 # all output into log: the ssh that started it holds nothing of it, so its death or a SIGHUP does not reach the job.
 set -u
 STATE=$HOME/sp2-state/jobs
-rec() { echo "$STATE/$1"; }
+OLD=$HOME/sp2-state/runs  # a job started by a felix-job.sh from before #1064 keeps its record here, also when its client's checkout moves on mid-job
+rec() { if [ ! -d "$STATE/$1" ] && [ -d "$OLD/$1" ]; then echo "$OLD/$1"; else echo "$STATE/$1"; fi; }
 jesc() { printf '%s' "$1" | perl -0777 -pe 's/\\/\\\\/g; s/"/\\"/g; s/\n/\\n/g; s/\t/\\t/g; s/\r/\\r/g'; }  # a JSON string: newline, tab, CR escaped so jq decodes the exact bytes (the record is what --rerun replays)
 alive() { [ -n "$1" ] && kill -s 0 -- "-$1" 2>/dev/null; }  # (kill -s: dash, Linux's /bin/sh, rejects "kill -0 -- -PID")
 pgid_of() { cat "$(rec "$1")/pgid" 2>/dev/null | tr -d ' \n'; }
