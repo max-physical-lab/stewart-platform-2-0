@@ -58,9 +58,11 @@ def _tick(run, i: int) -> dict:
 def detection(row) -> dict:
     """The frame line's detection keys that were said (host/tapes/columns.py DET)."""
     said = {k: float(v) for k, v in zip(DET, row, strict=True) if not math.isnan(v)}
-    if "acquire" in said:
-        said["mode"] = "acquire" if said.pop("acquire") else "track"
-    return {k: int(v) if k.startswith("drop_") else v for k, v in said.items()}
+    acquire = said.pop("acquire", None)
+    out: dict = {k: int(v) if k.startswith("drop_") else v for k, v in said.items()}
+    if acquire is not None:
+        out["mode"] = "acquire" if acquire else "track"
+    return out
 
 
 def _frames(run) -> Iterator[dict]:
