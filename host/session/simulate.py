@@ -141,11 +141,16 @@ class Simulator:
         `qos`: the child's class for its calls (None: host/base/worker.py DEFAULT); `idle`: s without a call after which the child ends (None: it
         stays); `plays` False: no scenario is run here."""
         self._make = make or self._in_child
-        self._runs_class, self._qos, self._idle, self.plays = runs, qos, idle, plays
+        self._runs_class, self.qos, self.idle, self.plays = runs, qos, idle, plays
         self._worker = None
         self._runs: dict[str, dict] = {}
         self._built = None  # the build products' stamp the runs are of
         self._lock = threading.Lock()
+
+    @property
+    def has_child(self) -> bool:
+        """A worker was made for the runs (none before the first is asked for)."""
+        return self._worker is not None
 
     def scenarios(self) -> dict:
         return {"scenarios": {n: s.label for n, s in SCENARIOS.items()} if self.plays else {}}
@@ -176,7 +181,7 @@ class Simulator:
         from host.base.worker import DEFAULT, Worker
 
         if self._worker is None:
-            self._worker = Worker(self._runs_class, qos=DEFAULT if self._qos is None else self._qos, idle=self._idle)
+            self._worker = Worker(self._runs_class, qos=DEFAULT if self.qos is None else self.qos, idle=self.idle)
         return self._worker
 
     def _in_child(self, name: str) -> dict:
