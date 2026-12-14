@@ -12,6 +12,8 @@ from host.base.worker import CallFuture
 from host.rules.excite import home as stream_home
 from host.served import realmodes, realscripts
 from tests.livestub import session_stub
+from host.session.modegate import Snapshot
+from host.served.realmodes import Plan, Request
 
 CTX = SimpleNamespace(level=np.zeros(6))  # (the mode context these paths read: host/session/modectx.py)
 
@@ -115,14 +117,14 @@ def balance_live(monkeypatch, frames: list):
     s.ready = lambda: (SimpleNamespace(home=stream_home(), signature="sig", rig=TWIN_RIG), None)
     s.require_on = lambda *a, **k: None
     s.host.mode = None
-    p = SimpleNamespace(request=SimpleNamespace(mode="balance", record=None, secs=20.0, at=None), stage="s", scale=1.0)
-    monkeypatch.setattr(realmodes.modegate, "snapshot", lambda live: SimpleNamespace(sig="sig"))
+    p = Plan(Request("balance", 20.0, 1.0, None, "home"), "s", 1.0)
+    monkeypatch.setattr(realmodes.modegate, "snapshot", lambda live: Snapshot(kind="emu", sig="sig"))
     monkeypatch.setattr(realmodes, "plan", lambda snap, msg: p)
     monkeypatch.setattr(realmodes, "TRIAL_MODES", ("balance",))
     import host.session.modectx as modectx
     import host.session.automodes as automodes
 
-    monkeypatch.setattr(modectx, "from_real", lambda live, scale: CTX)
+    monkeypatch.setattr(modectx, "from_real", lambda live, scale, ctl=None: CTX)
     monkeypatch.setattr(automodes, "build", lambda ctx, mode, way: ("built", way))
     monkeypatch.setattr(automodes, "rebase", lambda mode, t: None)
     live.start_trial = lambda *a, **k: None

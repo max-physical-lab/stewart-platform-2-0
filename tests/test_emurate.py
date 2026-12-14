@@ -9,12 +9,13 @@ import pytest
 from host.link.linkio import Clock
 from host.served import emurate
 from host.served.emurate import RateGovernor
+from tests.livestub import LeaseStub
 
 
 def _live(clock: Clock, **over):
     st = SimpleNamespace(state="off", drives=("off",) * 6)
     session = SimpleNamespace(clock=clock, emulator=object(), waiting=None, mode="idle", status=lambda: st, st=st)
-    live = live_stub(session=session, lease=SimpleNamespace(holder=None), started_by=None)
+    live = live_stub(session=session, lease=LeaseStub(holder=None), started_by=None)
     for k, v in over.items():
         setattr(live, k, v)
     return live

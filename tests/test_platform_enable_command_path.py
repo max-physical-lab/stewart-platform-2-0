@@ -14,6 +14,7 @@ from host.session import powerverb
 from host.cal import zerogate
 from tests.livestub import real_live, session_stub
 from tests.waiting import wait_until
+from tests.livestub import LeaseStub
 
 
 class _Machine:
@@ -62,7 +63,7 @@ def test_a_platform_enable_dequeued_before_a_stop_never_reaches_the_g474_on_the_
     entered, finished = threading.Event(), threading.Event()
     monkeypatch.setattr(powerverb, "power", _marking(powerverb.power, action, entered, finished))
     answers: list = []
-    live = real_live(session, answers.append, lease=SimpleNamespace(holder=1))
+    live = real_live(session, answers.append, lease=LeaseStub(holder=1))
     live.vision = None
     live.hold_locked = lambda *a, **k: None
     live.hold_after = lambda *a, **k: None
@@ -115,7 +116,7 @@ def test_the_h5_enable_admitted_before_a_stop_never_reaches_the_g474(monkeypatch
     monkeypatch.setattr(powerview, "view", lambda host, machine, failed=None, lock=None: None)
     monkeypatch.setattr(powerrules, "check", lambda *a, **k: None)
     monkeypatch.setattr(zerogate, "gate", lambda live_: None)
-    live = real_live(session, lambda m: None, lease=SimpleNamespace(holder=1))
+    live = real_live(session, lambda m: None, lease=LeaseStub(holder=1))
     live.vision = None
     live.stops = stops_for(live)
     epoch = live.stops.epoch  # the H5 command is admitted here

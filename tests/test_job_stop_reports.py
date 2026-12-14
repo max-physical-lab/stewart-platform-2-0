@@ -4,11 +4,11 @@ Stop's cancel for a stop the verb did not make. Through the real command path: l
 
 import threading
 import time
-from types import SimpleNamespace
 
 from host.calrun import caljobs
 from host.served import realcmd
 from tests.livestub import real_live, session_stub
+from tests.livestub import LeaseStub
 
 REPORT = caljobs.stop_report("cal-13", "lens fit", 0.42, True, 7, 8, "calibration job cal-13 stopped at lens fit 42%: rev 7 -> 8")
 JOB_STOP = {"type": "calrun", "action": "job.stop"}
@@ -25,7 +25,7 @@ def _live(monkeypatch, report=REPORT):
 
     monkeypatch.setattr(caljobs.JOBS, "stop", stop)
     monkeypatch.setattr(caljobs, "job_view", lambda: {"state": "stopped", "stage": "lens fit"})
-    live = real_live(session_stub(), emitted.append, lease=SimpleNamespace(holder=1))
+    live = real_live(session_stub(), emitted.append, lease=LeaseStub(holder=1))
     live.vision = None
     return live, emitted
 

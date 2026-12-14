@@ -13,6 +13,7 @@ from host.safety import lastpose
 from host.safety.lastpose import HOUSEKEEP, Keeper
 from host.session import powerverb
 from tests.livestub import live_stub, session_stub, stops_for
+from tests.livestub import LeaseStub
 
 SAG = math.radians(-10.0)  # leg 0, after the release: still for STILL, then to rest by REST
 STILL, REST = 0.3, 1.0
@@ -86,7 +87,7 @@ def motor_off(b: Bench) -> float:
 
     machine = SimpleNamespace(motor_power=motor_power)
     session = session_stub(machine=machine, mode="idle", keeper=b.keeper)
-    live = live_stub(rig_kind="platform", crank=None, session=session, hold=lambda: None, lease=SimpleNamespace(holder="t"))
+    live = live_stub(rig_kind="platform", crank=None, session=session, hold=lambda: None, lease=LeaseStub(holder="t"))
     live.stops = stops_for(live)
     powerverb.power(live, {"type": "power", "action": "motor", "state": "off"})
     return at_cut[0]

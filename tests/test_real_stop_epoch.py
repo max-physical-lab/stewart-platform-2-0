@@ -23,6 +23,9 @@ from tests.helpers import routine_cmd
 from tests.livestub import live_stub, CommandEpoch, double_live, runner_stub, session_stub
 from host.session.policy import CERTIFY_S  # noqa: F401 (the wording's bound)
 from host.rules.excite import home as stream_home
+from host.served.realmodes import Plan, Request
+from tests.livestub import LeaseStub
+from host.session.modegate import Snapshot
 
 STOP = {"type": "stopScript"}
 GO = {"type": "move", "target": [0.0] * 6, "speed": 0.5}
@@ -68,7 +71,7 @@ def make_live(monkeypatch, build_hook, cmd=None):
     # Stop counts and events: none can lag the class)
     live.policy = verbs.policy_for("real")
     live.inbox = reallive.Inbox(live.policy)
-    live.session, live.lease = _session(), SimpleNamespace(holder=1, clock=lambda: 0.0, last=0.0)
+    live.session, live.lease = _session(), LeaseStub(holder=1, clock=lambda: 0.0, last=0.0)
     live.crank, live.planning, live.rig_kind = None, None, "platform"
     live.started_by, live.recs.recording, live.wall = None, None, SimpleNamespace(anchor=lambda *a: None, stream=lambda t: None)
     live.trials.trial, live.trials.meter, live.trials.mark, live.trials.sig = None, None, None, "none"
@@ -136,8 +139,8 @@ def test_a_stop_admitted_in_the_window_before_a_start_takes_its_snapshot_refuses
 
 
 def balance_fakes(monkeypatch, live):
-    p = SimpleNamespace(request=SimpleNamespace(mode="balance", record=None, secs=1.0, at=None), stage="s", scale=0.25)
-    monkeypatch.setattr(realmodes.modegate, "snapshot", lambda live_: SimpleNamespace(sig="sig"))
+    p = Plan(Request("balance", 1.0, 0.25, None, "home"), "s", 0.25)
+    monkeypatch.setattr(realmodes.modegate, "snapshot", lambda live_: Snapshot(kind="emu", sig="sig"))
     monkeypatch.setattr(realmodes, "plan", lambda snap, msg: p)
     monkeypatch.setattr(realmodes, "TRIAL_MODES", ("balance",))
     from host.safety import certify
@@ -148,7 +151,7 @@ def balance_fakes(monkeypatch, live):
     import host.session.automodes as automodes
     import host.session.modectx as modectx
 
-    monkeypatch.setattr(modectx, "from_real", lambda live_, scale: SimpleNamespace(level=np.zeros(6)))
+    monkeypatch.setattr(modectx, "from_real", lambda live_, scale, ctl=None: SimpleNamespace(level=np.zeros(6)))
     monkeypatch.setattr(automodes, "build", lambda ctx, mode, way: SimpleNamespace(label="balance"))
     monkeypatch.setattr(automodes, "rebase", lambda mode, t: None)
 
@@ -265,7 +268,6 @@ def test_a_stop_between_the_two_checks_refuses_start_trial_and_installs_no_trial
     """Realmodes checks under the runner lock, then installs the mode, then start_trial checks again under the same lock. The Stop
     count is bumped outside that lock, so a Stop can land between the two: start_trial must refuse (ValueError) and install no trial,
     and realmodes' except holds the installed Balance. Pinned here, deterministic: the stale epoch is what the second check sees."""
-    from types import SimpleNamespace
     from typing import Any, cast
 
     from host.served import reallive
@@ -285,7 +287,7 @@ def test_a_stop_between_the_two_checks_refuses_start_trial_and_installs_no_trial
         reallive.RealLive.start_trial(
             cast(Any, stub),
             "page",
-            SimpleNamespace(request=SimpleNamespace(mode="balance", secs=1.0, record=None, at=None), stage="s", scale=1.0),
+            Plan(Request("balance", 1.0, 1.0, None, "home"), "s", 1.0),
             None,
             "sig",
             epoch,

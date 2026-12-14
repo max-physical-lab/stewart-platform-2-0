@@ -6,6 +6,7 @@ from types import SimpleNamespace
 from host.served import realmove
 from host.served.realmove import Go
 from tests.livestub import real_live, session_stub, stops_for
+from tests.livestub import LeaseStub
 
 
 def test_the_modes_that_run_carry_their_own_label():
@@ -24,7 +25,7 @@ def test_move_installs_a_mode_that_says_move_and_writes_no_label_after_the_drive
     s.ready = lambda: [p]
     s.plan_start = lambda: [0.0]
     s.runner.rate = 1.0
-    live = real_live(s, lambda m: None, lease=SimpleNamespace(holder=1))
+    live = real_live(s, lambda m: None, lease=LeaseStub(holder=1))
     live.vision = None
     live.stops = stops_for(live)
     live.session = s

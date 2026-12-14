@@ -6,13 +6,14 @@ from types import SimpleNamespace
 
 from host.served import realcmd
 from tests.livestub import real_live, session_stub, stops_for
+from tests.livestub import LeaseStub
 
 
 def test_an_enable_admitted_before_a_stop_is_refused_at_dequeue_and_never_runs(monkeypatch):
     monkeypatch.setattr(realcmd, "admit", lambda live, msg, page: True)  # admission's lease and device checks: not under test here
     session = session_stub(host=SimpleNamespace(trim_frozen=False), machine=SimpleNamespace(status=lambda: SimpleNamespace(state="stopped")))
     answers: list = []  # the answers the page is sent (the emit of real_live)
-    live = real_live(session, lambda m: answers.append(m), lease=SimpleNamespace(holder=1))
+    live = real_live(session, lambda m: answers.append(m), lease=LeaseStub(holder=1))
     live.vision = None
     order: list = []
     live.stops = stops_for(live, run=lambda msg: order.append("stop applied") or None, start=lambda fn: fn())

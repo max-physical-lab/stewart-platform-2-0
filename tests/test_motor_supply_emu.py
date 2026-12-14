@@ -26,6 +26,7 @@ from host.served.realtwin import Twin
 from host.session import machsel, powerverb
 from tests.emufix import SCALE
 from tests.realws import enable_at_rest
+from tests.livestub import LeaseStub
 
 UP_MAX = 3.5  # s after the switch-on by which every leg has its origin: a literal, not the firmware's own wait (#523: FW_UP_READY grown to 3.0 passed
 # a bound derived from it). Bench 12-11: 3.12-3.23 s after the command (drives enabled to 1.04 s, FW_UP_READY 2.0 more, the boot); 3.5 leaves the margin
@@ -333,7 +334,7 @@ def test_power_motor_on_makes_a_waiting_session_drivable_and_the_host_sends_no_p
 
 def _verb(s: Session, state: str) -> None:
     """`power motor <state>`, the verb a client sends (it records what was asked)."""
-    live = SimpleNamespace(session=s, hold=lambda: None, lease=SimpleNamespace(holder=None))
+    live = SimpleNamespace(session=s, hold=lambda: None, lease=LeaseStub(holder=None))
     powerverb.motor(cast(Any, live), {"type": "power", "action": "motor", "state": state})
 
 

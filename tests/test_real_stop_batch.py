@@ -17,6 +17,7 @@ from host.link.linkcore import REPLY_TIMEOUT
 from host.served import reallive
 from host.session import powerverb
 from host.served.realstops import StopQueue
+from tests.livestub import LeaseStub
 
 HANG_GUARD_S = 60 * REPLY_TIMEOUT  # a stuck queue, not a speed claim: 30 s of awake wall time (tests/waiting.py), 15 times the two silent runs the batch needs
 STOP_SCRIPT = {"type": "stopScript"}
@@ -48,7 +49,7 @@ def _live(monkeypatch, refuse: dict | None = None, silent: float = 0.0, gate: th
     live: Any = double_live(said.append, body={"_guarded": lambda self, fn, name: fn})  # (the constructor's own queue, Stop counts and events)
     live.policy = verbs.policy_for("real")
     live.inbox = reallive.Inbox(live.policy)
-    live.lease = SimpleNamespace(holder=None, clock=lambda: 0.0, last=0.0)
+    live.lease = LeaseStub(holder=None, clock=lambda: 0.0, last=0.0)
     live.crank = None
     return live, ran, said
 
@@ -311,7 +312,7 @@ def test_a_stop_does_not_wait_behind_a_motor_off_that_is_writing_the_last_pose(m
     )
     live.policy = verbs.policy_for("real")
     live.inbox = reallive.Inbox(live.policy)
-    live.lease = SimpleNamespace(holder=None, clock=lambda: 0.0, last=0.0)
+    live.lease = LeaseStub(holder=None, clock=lambda: 0.0, last=0.0)
     live.crank = None
     monkeypatch.setattr(reallive.realcmd, "admit", lambda live, msg, page: True)
     monkeypatch.setattr(reallive.realcmd, "run", lambda live, page, msg: powerverb.power(live, msg) if msg["type"] == "power" else sent.append(msg["type"]))

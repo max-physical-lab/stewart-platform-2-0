@@ -13,6 +13,7 @@ import pytest
 
 from host.served import realmodes, reallive, seenball
 from tests.livestub import real_live, session_stub
+from tests.livestub import LeaseStub
 
 
 def _live(emitted: list, since=None) -> Any:
@@ -24,7 +25,7 @@ def _live(emitted: list, since=None) -> Any:
     live.trials.meter, live.trials.mark, live.trials.sig = None, 0, "sig"
     live.recs.recording, live.started_by = None, None
     live.spec = SimpleNamespace(kind="real")
-    live.lease = SimpleNamespace(holder=None)
+    live.lease = LeaseStub(holder=None)
     return live
 
 

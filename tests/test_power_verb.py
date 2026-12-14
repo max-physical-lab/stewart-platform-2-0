@@ -10,6 +10,7 @@ from host.link import wire
 from host.served import realcmd
 from host.session import powerverb
 from tests.livestub import live_stub, session_stub, stops_for
+from tests.livestub import LeaseStub
 
 
 def platform_live(calls):
@@ -71,7 +72,7 @@ def motor_live(*, drives, supply, mode="idle", **fields):
 
     machine = SimpleNamespace(motor_power=motor_power, motor_supply=lambda: supply)
     session = session_stub(machine=machine, mode=mode, status=lambda: SimpleNamespace(drives=drives))
-    live = live_stub(rig_kind="platform", crank=None, session=session, hold=lambda: None, lease=SimpleNamespace(holder="t"), **fields)
+    live = live_stub(rig_kind="platform", crank=None, session=session, hold=lambda: None, lease=LeaseStub(holder="t"), **fields)
     live.stops = stops_for(live)
     return live, sent
 

@@ -16,6 +16,8 @@ from host.safety import certify
 from host.served import realmodes, realscripts, routinerun
 from tests.certify_support import CTX, Call, FakeWorker, live_of, work_of
 from tests.helpers import routine_cmd
+from host.served.realmodes import Plan, Request
+from host.session.modegate import Snapshot
 
 
 def _loaded() -> routinerun.Loaded:
@@ -175,13 +177,13 @@ def test_a_balance_way_home_not_certified_in_time_is_refused_and_nothing_is_inst
     s.runner.sensor_fault = None
     s.require_on = lambda *a, **k: None
     s.host.mode = None
-    p = SimpleNamespace(request=SimpleNamespace(mode="balance", record=None, secs=20.0, at=None), stage="s", scale=1.0)
-    monkeypatch.setattr(realmodes.modegate, "snapshot", lambda live: SimpleNamespace(sig="sig"))
+    p = Plan(Request("balance", 20.0, 1.0, None, "home"), "s", 1.0)
+    monkeypatch.setattr(realmodes.modegate, "snapshot", lambda live: Snapshot(kind="emu", sig="sig"))
     monkeypatch.setattr(realmodes, "plan", lambda snap, msg: p)
     monkeypatch.setattr(realmodes, "TRIAL_MODES", ("balance",))
     import host.session.modectx as modectx
 
-    monkeypatch.setattr(modectx, "from_real", lambda live, scale: CTX)
+    monkeypatch.setattr(modectx, "from_real", lambda live, scale, ctl=None: CTX)
     monkeypatch.setattr(realscripts, "LIMIT", 0.05)
     monkeypatch.setattr(certify, "GRACE", 0.05)
     with pytest.raises(ValueError, match="not certified: .* not run"):
@@ -219,13 +221,13 @@ def test_a_balance_start_that_fails_before_its_try_leaves_no_planning_watch(monk
         raise RuntimeError("ready gate broke")
 
     s.ready = boom
-    p = SimpleNamespace(request=SimpleNamespace(mode="balance", record=None, secs=20.0, at=None), stage="s", scale=1.0)
-    monkeypatch.setattr(realmodes.modegate, "snapshot", lambda live: SimpleNamespace(sig="sig"))
+    p = Plan(Request("balance", 20.0, 1.0, None, "home"), "s", 1.0)
+    monkeypatch.setattr(realmodes.modegate, "snapshot", lambda live: Snapshot(kind="emu", sig="sig"))
     monkeypatch.setattr(realmodes, "plan", lambda snap, msg: p)
     monkeypatch.setattr(realmodes, "TRIAL_MODES", ("balance",))
     import host.session.modectx as modectx
 
-    monkeypatch.setattr(modectx, "from_real", lambda live, scale: CTX)
+    monkeypatch.setattr(modectx, "from_real", lambda live, scale, ctl=None: CTX)
     s.runner.lock = threading.Lock()
     with pytest.raises(RuntimeError):
         realmodes.start(live, "page", {"type": "mode", "mode": "balance"})

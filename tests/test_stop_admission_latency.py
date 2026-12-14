@@ -13,6 +13,7 @@ import pytest
 
 from host.session import powerverb
 from tests.livestub import power_live, runner_stub, session_stub
+from host.served.realmodes import Plan, Request
 
 
 class _Machine:
@@ -143,7 +144,7 @@ def test_a_stop_admitted_while_a_start_is_building_keeps_the_freeze(monkeypatch)
 
     live = make_live(cast(Any, h), ready=ready)
     holder["live"] = live
-    p = SimpleNamespace(request=SimpleNamespace(mode="balance", secs=1.0, record=None, at=None), stage="S1", scale=1.0)
+    p = Plan(Request("balance", 1.0, 1.0, None, "home"), "S1", 1.0)
     reallive.RealLive.start_trial(cast(Any, live), "page", p, None, "sig", None)
     assert live.trials.trial is not None, "the trial did not start"
     assert h.trim_frozen is True, "a start that began before a Stop thawed the Stop's freeze"

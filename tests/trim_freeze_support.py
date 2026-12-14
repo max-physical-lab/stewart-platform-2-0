@@ -9,6 +9,7 @@ import numpy as np
 
 from host.session.host import Host
 from tests.livestub import live_stub, session_stub, snapshot_of, stops_for
+from tests.livestub import LeaseStub
 
 
 def run(host, n, mode) -> list:
@@ -42,7 +43,7 @@ def make_live(h, *, ready=None, epoch: int = 0):
         started_by=None,
         _out=lambda m: None,
         admitted_epoch=lambda: epoch,
-        lease=SimpleNamespace(holder=None),
+        lease=LeaseStub(holder=None),
         spec=SimpleNamespace(kind="emu"),
     )
     live.stops = stops_for(live)

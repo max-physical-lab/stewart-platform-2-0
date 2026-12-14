@@ -16,6 +16,7 @@ from core import paths
 from host.calrun import caltrim
 from host.link.wiremsg import Status
 from host.session.host import Hold, Host
+from host.served.realmodes import Plan, Request
 
 RIG = json.loads(paths.rig_json().read_text())
 
@@ -157,7 +158,7 @@ def test_a_start_trial_that_fails_keeps_the_freeze_it_had_and_creates_none(rig_j
         h, _ = drive_host(rig_json, 0.05)
         h.trim_frozen = before
         live = _real(h)  # its ready gate raises
-        p = SimpleNamespace(request=SimpleNamespace(mode="balance", secs=1.0, record=None, at=None), stage="S1", scale=1.0)
+        p = Plan(Request("balance", 1.0, 1.0, None, "home"), "S1", 1.0)
         with pytest.raises(RuntimeError):
             reallive.RealLive.start_trial(cast(Any, live), "page", p, None, "sig", None)
         assert h.trim_frozen is before, f"a failed start changed the freeze (it was {before})"

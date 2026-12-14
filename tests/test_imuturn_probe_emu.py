@@ -56,7 +56,7 @@ def mislabelled(tmp_path, monkeypatch):
 
         monkeypatch.setattr(s.machine, "esp", esp, raising=False)
         s.machine.hold_enable = HELD
-        s.keeper = cast(Any, SimpleNamespace(held=HELD, stop=lambda: None))  # (the continuity's hold: the one the probe may lift)
+        s.keeper = cast(Any, SimpleNamespace(held=HELD, stop=lambda: None, flush=lambda: None))  # (the continuity's hold: the one the probe may lift)
         yield s, legs, q
     finally:
         s.close()

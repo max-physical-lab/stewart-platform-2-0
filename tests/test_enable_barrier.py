@@ -21,6 +21,7 @@ from host.served.realsession import Session
 from host.session import powerverb
 from host.cal import zerogate
 from tests.livestub import real_live, session_stub, stops_for
+from tests.livestub import LeaseStub
 
 STOP = {"type": "power", "action": "stop"}
 ENABLE = {"type": "power", "action": "enable"}
@@ -69,7 +70,7 @@ def _platform(monkeypatch, events, after_check=None, after_view=None):
         return None
 
     monkeypatch.setattr(powerview, "view", view)
-    live = real_live(session, lambda m: None, lease=SimpleNamespace(holder=1))
+    live = real_live(session, lambda m: None, lease=LeaseStub(holder=1))
     live.vision = None
     live.hold_locked = lambda *a, **k: None
     live.hold_after = lambda *a, **k: None
