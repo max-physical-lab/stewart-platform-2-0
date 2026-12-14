@@ -13,7 +13,6 @@ ACTOR_KEYS: dict[str, frozenset[str] | None] = {
     "host:reconcile": frozenset({"turns", "zero", "pending", "last_abort", "trim_pending", "zeros"}),  # (trim_pending: commit folds it, as rezero does)
     "host:zerocheck": frozenset({"zeros"}),  # the still that verifies a re-zero (host/calrun/zerocheck.py): its own key, no other
     "host:zeros": frozenset({"zeros"}),  # the trusted state the verified board calibration writes (host/calrun/zerocheck.py _mark): its own key
-    "cal:migrate": frozenset({"zeros"}),  # the one-shot rewrite of the legacy marker (host/tools/zerosmigrate.py): its own key
     "host:trim": frozenset({"zero", "trim_pending"}),
     "host:current": frozenset({"current_ma"}),
     "bringup:": None,

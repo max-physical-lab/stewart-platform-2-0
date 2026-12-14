@@ -1,12 +1,6 @@
 # Sourced by hwc's service-host.sh (hwc/ops/sh/service-host.sh) with $svc, $ip, $port and $state set and the service's environment loaded:
 # what runs. Sets `module` (run as `uv run --frozen python -m $module`) and the arguments with `set --`.
 machine=${SP2_MACHINE:-emu}
-# The zeros migration (calcli migrate-zeros, the calibration rewrite): a legacy calibration marker becomes the zeros state. Idempotent: a store that
-# names a state already, or has no file yet, is left alone, so every hub start runs it and the first start after the deploy does the work. A failure
-# stops the hub from starting (its zeros would be read with the old rules): the hub's wrapper exits 75 and the service does not come up.
-if [ "$svc" != camd ]; then
-  uv run --frozen python -m host.tools.calcli migrate-zeros || { echo "launch: the zeros migration failed; $svc does not start" >&2; exit 75; }
-fi
 if [ "$svc" = camd ]; then
   set -- --bind "$ip" --port "$port"
   module=vision.camd

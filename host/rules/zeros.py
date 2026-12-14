@@ -4,7 +4,7 @@
 `doubted(reason, legs)`: the zeros may be wrong, or were never verified. The state is the machine's, not a leg's, because the one remedy
 recalibrates every leg: place the board and run the board calibration. Doubted refuses Enable and names that remedy. A zero with no writer
 is not a zero: a trusted state always names its source and rev. A store block with no state is doubted, never trusted: there is no legacy
-reader (`cal migrate-zeros`, host/tools/zerosmigrate.py, rewrites the old marker once)."""
+reader: the one-shot migration of the old marker is retired (#1038, every store a hub opens names a state)."""
 
 from __future__ import annotations
 
@@ -17,7 +17,7 @@ VISION = "vision"  # the camera still that verifies the board calibration's zero
 SOURCES = (VISION,)
 
 NO_ZEROS = "no zeros written yet: the board calibration has not run"
-STATE_MISSING = "the zeros block has no state: the store predates the zeros state (cal migrate-zeros rewrites it)"
+STATE_MISSING = "the zeros block has no state: the store predates the zeros state (calibrate from the board)"
 MIGRATED_UNVERIFIED = "migrated: the zeros were not verified by a camera still after their last zero write"
 # The kinds of doubt, and the one table of what each names as its remedy: the words the refusal and readiness show, and the host.client command
 # that resolves it. A real doubt is lifted by a camera still or the board's vision calibration; an injected one (a live test's, calrun.zeros.inject)

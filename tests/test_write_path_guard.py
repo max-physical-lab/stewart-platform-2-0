@@ -101,10 +101,6 @@ EXEMPT = {
         "trust_by_board",
     ): "the board calibration's trust, on the vision thread after the calibrate job (visioncal._run): its one store write is the zeros state (trusted, rev-guarded by Conflict); no leg moves and no zero or current is written, so a Stop has nothing to void",
     (
-        "host/tools/zerosmigrate.py",
-        "migrate",
-    ): "the one-shot migration of the legacy zeros marker (calcli migrate-zeros, run once by deploy): writes only the zeros block, rev-guarded (expect_rev); no zero, current or trim moves, and no served machine runs in this process",
-    (
         "host/calrun/boardcal.py",
         "write_lens",
     ): "the lens fit's section, written by the fit job's child process (caljobs): a Stop kills the job (caljobs.stop, from the Stop run), and no zero or current is written",
@@ -200,7 +196,6 @@ PROVEN = {
     ("host/tools/calcli.py", "cmd_restore"): "offline",
     ("host/tools/calcli.py", "cmd_restamp"): "offline",
     ("host/tools/calcli.py", "cmd_trim_discard"): "offline",
-    ("host/tools/zerosmigrate.py", "migrate"): "offline",
 }
 PENDING = {  # key: (reason, ((path, unit, token), ...)). The test below confirms each cited unit (a def, or a module constant) exists in its file
     # and contains its token (the call or name the reason relies on); the reason itself is not proven by an AST fact. Units, not line numbers:

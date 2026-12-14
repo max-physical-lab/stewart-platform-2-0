@@ -22,9 +22,7 @@ def shims(tmp: Path, **scripts: str) -> dict:
     b.mkdir(exist_ok=True)
     for name, body in scripts.items():
         f = b / name
-        # a uv stand-in is the hub: the launch hook's one-off store migration goes through uv too (deploy/hooks/launch.sh) and is not the hub
-        skip = 'case "$*" in *"calcli migrate-zeros"*) exit 0 ;; esac\n' if name == "uv" else ""
-        f.write_text(f'#!/bin/sh\necho "{name} $*" >> {tmp}/calls\n{skip}{body}\n')
+        f.write_text(f'#!/bin/sh\necho "{name} $*" >> {tmp}/calls\n{body}\n')
         f.chmod(0o755)
         parsed = subprocess.run(["sh", "-n", str(f)], capture_output=True, text=True)  # a stub that does not parse fails here, not as a deploy's exit code
         if parsed.returncode != 0:
