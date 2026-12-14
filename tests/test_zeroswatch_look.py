@@ -43,8 +43,8 @@ def _tile(q, f):
     return np.tile(q, (len(T), 1)), np.tile(f, (len(T), 1))
 
 
-def test_the_threshold_is_the_measured_2p0_deg_and_the_watch_defaults_to_it():
-    assert zeroswatch.THRESHOLD_DEG == 2.0
+def test_the_threshold_is_the_measured_1p5_deg_and_the_watch_defaults_to_it():
+    assert zeroswatch.THRESHOLD_DEG == 1.5
     assert zeroswatch.Watch().threshold_deg == zeroswatch.THRESHOLD_DEG
 
 

@@ -5,14 +5,16 @@ One look is a window of reads: each read's crank angles (the encoders) and the a
 frame. The look is judged on a uniform RATE_HZ grid, and the grid's EDGE points at each end are cut (the second difference's one-sided ends).
 The prediction uses the CAD FK (the rig's geometry, never the zeros) and subtracts the IMU's own acceleration (the second difference of its
 place along the FK), so a moving plate does not read as tilt. A residual over the threshold is a hold over; CONFIRM_HOLDS holds in a row is a doubt. A slip is a doubt
-after 3 consecutive looks over 2.0 deg, and one look at or under 2.0 resets the streak. At rare extreme poses a 10 deg one-leg error reads under
-2.0 and is not seen until the pose changes (#992: 3 of 36000 pose/leg/sign samples; the smallest reading 1.61 with noise).
+after 3 consecutive looks over 1.5 deg, and one look at or under 1.5 resets the streak. A 10 deg one-leg error reads at least 1.61 deg at every
+sampled pose (#992: the smallest of 36000 pose/leg/sign samples, with noise), so it is over the threshold wherever the sweep reached.
 The watch never gates or drives: the machine's zeros state (host/rules/zeros.py) is what it feeds. A look where the reads close no pose says
 nothing about gravity: it is `unclosed`, and it neither counts as clean nor resets.
 
 The mean is taken over vectors, not over per-sample angles (#994): on a vibrating plate the per-sample angle is always positive and would
-never average out; the vectors do. THRESHOLD_DEG is measured on recorded REAL tapes (#992): at 2.0 deg the healthy looks keep 0.77 deg of
-headroom, and a 10 deg one-leg slip is missed in 0 of 20000 samples with 3 looks in a row; at 1.5 the headroom was only 0.27 deg. Without the
+never average out; the vectors do. THRESHOLD_DEG is measured on recorded REAL tapes (#992; 2821 healthy looks, 0.78 h, ONE IMU reference): the
+highest 3-in-a-row residual of a healthy look is 0.80 deg (a single look reaches 1.31), so at 1.5 the streak headroom is 0.70 deg. CONFIRM_HOLDS
+counts 3 in a row, so single-look headroom is not the margin that counts. At 1.5 every whole-turn slip (22.5/45 deg, 1-2 legs) that closes a pose
+is flagged; at 2.0 the L2-22.5 + L3-22.5 slip never is. Re-measure on a second IMU before trusting that margin. Without the
 motion term the sweeps reach 4.85 deg, so the term is part of the measurement, not an option. An unset threshold makes the watch refuse to
 judge."""
 
@@ -34,7 +36,7 @@ SUSPECT = "suspect"  # over the threshold, not yet confirmed
 DOUBT = "doubt"  # CONFIRM_HOLDS holds over the threshold in a row
 UNCLOSED = "unclosed"  # the reads close no pose: no judgement about gravity
 
-THRESHOLD_DEG = 2.0  # deg: the residual a clean look may show (#992, measured on REAL tapes: healthy headroom 0.77 deg at 2.0; 1.5 had 0.27)
+THRESHOLD_DEG = 1.5  # deg: the residual a clean look may show (#992: healthy 3-in-a-row max 0.80 deg over 2821 looks, one IMU; 2.0 misses L2-22.5+L3-22.5)
 CONFIRM_HOLDS = 3  # holds in a row over the threshold that make a doubt (the slip sentinel's K, kept)
 RATE_HZ = 200.0  # Hz: the uniform grid a look is judged on (#992's table is 200 Hz; the reads arrive at uneven times)
 EDGE = 8  # grid points cut at each end of a look (40 ms at 200 Hz): the one-sided ends of the second difference (#994)
