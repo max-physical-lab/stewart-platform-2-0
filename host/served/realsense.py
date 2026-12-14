@@ -14,12 +14,13 @@ import numpy as np
 from host.cal import imucal
 from host.calrun.calreads import store
 from host.camera import camproxy
+from host.link.fwcfg import const
 from host.machine import realesp
 from host.sense import imumount as IM
 from host.served import realball
 from host.tapes import imutape
 
-FRESH_S = 0.1  # s: a sample heard this recently answers a read as it is
+FRESH_S = const("READ_FRESH")  # s: a sample heard this recently answers a read as it is: the age the G474 trusts a read at (fw_cfg.h)
 WAIT_S = 0.3  # s an asked sample is listened for (the ESP answers in about 1 ms; the rest is the link)
 _ASKING = threading.Lock()
 
