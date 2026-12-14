@@ -21,6 +21,8 @@ from host.served.loopstats import LoopStats
 from tests import calfixtures
 from tests.calfixtures import GOOD
 from tests.livestub import runner_stub, session_stub
+from host.link.wiremsg import Status
+from tests.machinestub import MachineStub
 
 cal_file = calfixtures.cal_file  # the shared calibration-file fixture (tests/calfixtures.py)
 
@@ -63,10 +65,11 @@ def trim_deg(e, leg: int, deg: float) -> bool:
 CUR_LEG0 = [1500.0, 1000.0, 1000.0, 1000.0, 1000.0, 1000.0]
 
 
-class Machine:
+class Machine(MachineStub):
     """A G474 that is on until a stop, then stopped; enable turns it on again. `calib` is what the session holds (the store's copy)."""
 
     def __init__(self, state="on", q=None):
+        super().__init__()
         self.state, self.q, self.calls, self.msg = state, np.zeros(6) if q is None else q, [], None
         self.calib: calmodel.Calib | None = None
         self.expect, self.cfg_sent = 0, 0.0
@@ -74,7 +77,7 @@ class Machine:
 
     def status(self):
         drives = ("on",) * 6 if self.state == "on" else ("off",) * 6
-        return SimpleNamespace(state=self.state, drives=drives, fault="", q=self.q.copy())
+        return Status(np.zeros(6), self.q.copy(), self.state, drives, "")
 
     def power(self, action, leg=None):
         self.calls.append(action)

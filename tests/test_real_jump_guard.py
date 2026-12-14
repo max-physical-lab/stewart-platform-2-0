@@ -8,6 +8,7 @@ import numpy as np
 
 from host.link.wiremsg import Status
 from host.served.realrun import RealRunner
+from tests.machinestub import MachineStub
 
 
 class Clock:
@@ -15,10 +16,9 @@ class Clock:
         return 0.0
 
 
-class Machine:
-    link = None  # no device (ServedMachine.link)
-
+class Machine(MachineStub):
     def __init__(self, state="on"):
+        super().__init__()
         self.read, self.state, self.sent, self.stopped = np.zeros(6), state, [], False
 
     def status(self):
@@ -28,10 +28,10 @@ class Machine:
     def msg(self):  # (the G474's own latest STATUS: here the same state, ServedMachine.msg)
         return SimpleNamespace(status=self.status())
 
-    def send(self, q, t):
+    def send(self, q, t=None):
         self.sent.append(np.array(q))
 
-    def power(self, action):
+    def power(self, action, leg=None):
         self.stopped = action == "stop"
 
 

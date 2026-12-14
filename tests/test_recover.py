@@ -1,8 +1,6 @@
 """host/safety/recover.py on a stub machine (no emulator, no link): the ladder releases (a driven leg too: release is safe at any pose, #747),
 reboots only the legs without an angle, and says why when a leg stays silent (the drive supply is absent)."""
 
-from types import SimpleNamespace
-
 import numpy as np
 import pytest
 
@@ -10,6 +8,8 @@ from host.link import wire
 from host.safety import recover
 from host.base.refused import Refused
 from host.cranklevel.rigengine import Engine
+from host.link.wiremsg import Status
+from tests.machinestub import MachineStub
 
 
 class Clock:
@@ -19,19 +19,21 @@ class Clock:
         return self.t
 
 
-class Machine:
+class Machine(MachineStub):
     """A G474 whose drive supply just came back: fault, no angle; `reboot <leg>` gives that leg its angle (unless `silent`; refused while its drive
     holds), release lets every drive go and ends in off."""
 
     def __init__(self, qok=0, drives=("off",) * 6, state="fault", silent=()):
+        super().__init__()
         self.qok, self.drives, self.state, self.silent, self.calls = qok, drives, state, set(silent), []
 
     def status(self):
-        return SimpleNamespace(state=self.state, drives=self.drives, fault="legs [3]: no reply 3× 150 ms", q=np.zeros(6))
+        return Status(np.zeros(6), np.zeros(6), self.state, self.drives, "legs [3]: no reply 3× 150 ms")
 
-    def power(self, action, leg=0):
+    def power(self, action, leg: int | None = 0):
         self.calls.append((action, leg))
         if action == "reboot":
+            assert leg is not None
             if self.drives[leg] != "off":
                 raise ValueError("the drive is enabled")
             if self.qok >> leg & 1:

@@ -10,6 +10,7 @@ import time
 from typing import Any, cast
 from types import MethodType, SimpleNamespace
 
+import numpy as np
 import pytest
 
 from host.cranklevel import rigverbs
@@ -22,17 +23,18 @@ from host.session import powerverb
 from host.cal import zerogate
 from tests.livestub import live_stub, real_live, session_stub, stops_for
 from tests.livestub import LeaseStub
+from host.link.wiremsg import Status
+from tests.machinestub import MachineStub
 
 STOP = {"type": "power", "action": "stop"}
 ENABLE = {"type": "power", "action": "enable"}
 
 
-class Machine:
+class Machine(MachineStub):
     """The G474 double: every write is an event, with the function that issued it. `hook(action)` runs after a write (the barrier)."""
 
-    zeros_unverified = None
-
     def __init__(self, events, hook=None):
+        super().__init__()
         self.events, self.hook, self.state = events, hook, "stopped"
 
     on_stop: Callable[[], None] | None = None  # a callable run after each stop write (a test's event)
@@ -47,7 +49,7 @@ class Machine:
             self.hook(action)
 
     def status(self):
-        return SimpleNamespace(state=self.state, q=None, now=0.0, drives=["off"] * 6)
+        return Status(np.zeros(6), np.zeros(6), self.state, ("off",) * 6, now=0.0)
 
 
 def _platform(monkeypatch, events, after_check=None, after_view=None):

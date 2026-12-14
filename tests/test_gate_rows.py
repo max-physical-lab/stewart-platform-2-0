@@ -23,6 +23,7 @@ from host.cranklevel import rigengine
 from host.contract import verbs
 from host.link.wiremsg import Status
 from host.served import realcmd, realsession
+from tests.machinestub import MachineStub
 
 STATES = ("on", "off", "stopped", "fault")
 
@@ -148,14 +149,15 @@ def _probe_idle(monkeypatch, tmp_path=None):
     return fn
 
 
-class _Machine:
+class _Machine(MachineStub):
     """The machine's status as the engine's tick reads it (the state, the pose); the only thing a test sets by hand."""
 
     def __init__(self) -> None:
+        super().__init__()
         self.state, self.q, self.fault = "off", np.zeros(6), None
 
     def status(self):
-        return SimpleNamespace(state=self.state, q=self.q, fault=self.fault)
+        return Status(np.zeros(6), self.q, self.state, fault=self.fault)
 
 
 def _real_engine(monkeypatch, tmp_path, make_run=None):

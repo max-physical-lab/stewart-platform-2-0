@@ -13,10 +13,12 @@ from host.safety import powerrules
 from host.base.refused import Refused
 from tests.livestub import power_live, session_stub, stops_for
 from tests.waiting import wait_until
+from tests.machinestub import MachineStub
 
 
-class _Machine:
+class _Machine(MachineStub):
     def __init__(self):
+        super().__init__()
         self.sent: list[tuple[str, object]] = []
 
     def power(self, action, leg=None):

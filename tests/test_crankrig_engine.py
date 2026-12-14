@@ -20,7 +20,6 @@ from host.cranklevel import rigfold, stoptail
 from host.cranklevel import rigverbs as crank
 from host.base.refused import Refused
 from host.cranklevel.rigengine import Engine
-from host.link import wire
 from host.link.calmodel import IDENTITY
 from host.machine.absent import AbsentMachine
 from host.machine.machine import MachineView
@@ -30,6 +29,8 @@ from host.served.realrun import RealRunner
 from host.session.scriptrun import ScriptRun
 from host.tapes import tape
 from tests.livestub import session_stub
+from host.link.wiremsg import Status
+from tests.machinestub import MachineStub
 
 
 class Clock:
@@ -51,25 +52,13 @@ class Log:
         return fields
 
 
-class Machine:
+class Machine(MachineStub):
     """The G474 as the engine sees it: `state`, `q` (rad, what it reads), `send` (what the host commands), `power` (recorded). `follow`
-    False: the legs do not move whatever is sent (a leg that cannot follow). Besides MachineView (host/machine/machine.py), it carries
-    the served link facts the crank rig and its runner read (`msg`, `holds`, `reader_failed`), as a live link with every reading
-    valid (qok all, nothing lost: what RealMachine says while its link is up) that holds no STATUS message and no reader failure;
-    test_the_stub_has_what_the_rig_reads pins the names against the real served machines."""
-
-    msg = None  # the newest STATUS message: none kept (the engine reads q, not the message)
-    link = None  # no device (ServedMachine.link: the runner's stall watch reads it)
-    qok = wire.QOK_ALL
-    lost = None
-    hold_enable = None
-    has_firmware = False
-    reader_failed = None
-
-    def host_silence(self):
-        return None  # no HEALTH tail: nothing said about the host's silence
+    False: the legs do not move whatever is sent (a leg that cannot follow). The link facts the rig and its runner read are MachineStub's: every
+    reading valid, nothing lost, no STATUS message kept; test_the_stub_has_what_the_rig_reads pins the names against the real served machines."""
 
     def __init__(self, state: str = "on", follow: bool = True):
+        super().__init__()
         self.state, self.follow = state, follow
         self.q = np.zeros(6)
         self.t = np.zeros(6)
@@ -80,16 +69,10 @@ class Machine:
         self.calib = None
         self.expect = 0
 
-    def holds(self, cfg: int) -> bool:
-        return False
-
-    def health(self) -> list:
-        return []
-
     def status(self):
-        return SimpleNamespace(state=self.state, drives=list(self.drives), fault=self.fault, q=self.q.copy(), t=self.t.copy(), clearable=False)
+        return Status(self.t.copy(), self.q.copy(), self.state, tuple(self.drives), self.fault)
 
-    def send(self, q, t: float) -> None:
+    def send(self, q, t: float | None = None) -> None:
         self.sent.append(np.asarray(q, float).copy())
         if self.follow:
             self.q = np.asarray(q, float).copy()
@@ -103,9 +86,6 @@ class Machine:
 
     def motor_power(self, level: int):  # the crank rig never switches the motor supply (the power motor verb does): a call is a bug
         raise AssertionError("the crank-level rig does not switch the motor supply")
-
-    def motor_supply(self) -> None:  # no switch on the stub: None, as AbsentMachine answers
-        return None
 
 
 def session(machine: Machine, rev: int | None = 3):

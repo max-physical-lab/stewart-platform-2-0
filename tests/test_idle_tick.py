@@ -18,6 +18,7 @@ from host.link.wiremsg import Status
 from host.served import realrun
 from host.served.realrun import IDLE_PERIOD, RealRunner
 from host.session.basicmodes import Hold
+from tests.machinestub import MachineStub
 
 PERIOD = 1 / 800
 
@@ -57,10 +58,9 @@ class World:
         return self.flag
 
 
-class Machine:
-    reader_failed = None
-
+class Machine(MachineStub):
     def __init__(self, world: World, until: float):
+        super().__init__()
         self.world, self.until, self.state = world, until, "off"
         self.drives: tuple[str, ...] = ("off",) * 6
         self.link = SimpleNamespace(enable_seq=None, idle=False, wake_tick=lambda: None, beats=dict)
@@ -74,13 +74,14 @@ class Machine:
     def msg(self):
         return SimpleNamespace(status=self.status())
 
-    def send(self, q, t) -> None:
+    def send(self, q, t=None) -> None:
+        assert t is not None  # (the engine's tick stamps every setpoint)
         self.sent.append((t, self.link.idle))
         if t >= self.until:
             assert self.runner is not None
             self.runner.stop()
 
-    def power(self, action) -> None:
+    def power(self, action, leg=None) -> None:
         pass
 
 

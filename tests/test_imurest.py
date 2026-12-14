@@ -5,6 +5,7 @@ import pytest
 
 from host.base.refused import Refused
 from host.calrun import imuturn, imuwindow
+from tests.machinestub import MachineStub
 
 
 def test_mean_gravity_needs_samples():
@@ -20,9 +21,7 @@ def test_gravity_reads_again_until_enough_samples(per_read, reads, ok):
     """REAL 12-07: one 1 s read with the drives on gave 45 samples; reads are added up to WINDOWS until MIN_SAMPLES."""
     sent = []
 
-    class Machine:
-        link = None  # (no ESP link: no stream to listen to; the window is asked for)
-
+    class Machine(MachineStub):
         def esp(self, text, wait=0.5):
             sent.append(text)
             if text != f"imu {imuwindow.STREAM_HZ}":

@@ -15,13 +15,16 @@ from host.cal.calstore import CalStore
 from host.served.stopadmission import StopAdmission, TrimFreeze
 from tests.livestub import live_stub, session_stub
 from tests.calfixtures import cal_file as _cal_file_fixture
+from host.link.wiremsg import Status
+from tests.machinestub import MachineStub
 
 cal_file = _cal_file_fixture
 STOP = {"type": "power", "action": "stop"}
 
 
-class _Machine:
+class _Machine(MachineStub):
     def __init__(self, calib_):
+        super().__init__()
         self.calib = calib_
         self.hold_enable = None
         self.zeros_unverified = None
@@ -30,7 +33,7 @@ class _Machine:
         self.on_origin = None
 
     def status(self):
-        return SimpleNamespace(state="off", q=self.q.copy(), now=0.0)
+        return Status(np.zeros(6), self.q.copy(), state="off", now=0.0)
 
     def origin(self, k_of, origin=None):
         self.origins.append(dict(k_of))

@@ -12,14 +12,12 @@ from host.link.wiremsg import Status
 from host.served import realsession, realtwin
 from host.served.realsession import Session
 from host.session import machsel
+from tests.machinestub import MachineStub
 
 
-class StubMachine:
-    lost = None
-    reader_failed = None
-    link = None  # (no link: the runner rests no reader)
-
+class StubMachine(MachineStub):
     def __init__(self):
+        super().__init__()
         self.closed, self.stop_on_close = False, None
 
     def status(self):
@@ -27,9 +25,6 @@ class StubMachine:
 
     def close(self, stop=True):
         self.closed, self.stop_on_close = True, stop
-
-    def hear(self, latency):  # (a RealMachine's: the host's latency table hears its ESP pongs; the stub has none)
-        pass
 
 
 class RaisingSensor:

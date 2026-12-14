@@ -9,16 +9,16 @@ import pytest
 from host.link.linkio import Clock
 from host.served import realrun
 from host.served.realrun import RealRunner
+from tests.machinestub import MachineStub
 
 
 class Boom(BaseException):
     """Not an Exception: the guard must catch it too."""
 
 
-class StubMachine:
-    link = None  # no device (ServedMachine.link)
-
+class StubMachine(MachineStub):
     def __init__(self):
+        super().__init__()
         self.powered: list[str] = []
         self.reader_failed: str | None = None
 

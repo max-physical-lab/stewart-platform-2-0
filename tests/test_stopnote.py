@@ -3,12 +3,14 @@
 from host.link import stopnote
 from tests.realws import emu_server, run
 from tests.test_fault_matrix_emu import client, settled, status
+from tests.machinestub import MachineStub
 
 STOPPED = {"state": "stopped", "why": None, "legs": []}
 
 
-class Machine:
+class Machine(MachineStub):
     def __init__(self, last):
+        super().__init__()
         self.link = type("Link", (), {"stopped": last})()
 
 

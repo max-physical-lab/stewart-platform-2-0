@@ -15,12 +15,12 @@ import pytest
 from host.link.linkio import Clock
 from host.link.wiremsg import Status
 from host.served.realrun import RealRunner
+from tests.machinestub import MachineStub
 
 
-class _Machine:
-    link = None  # no device (ServedMachine.link)
-
+class _Machine(MachineStub):
     def __init__(self):
+        super().__init__()
         self.st = Status(t=np.zeros(6), q=np.zeros(6), state="on")
         self.g474 = "on"  # the state the G474's own latest STATUS says
         self.sent: list = []
@@ -33,7 +33,7 @@ class _Machine:
     def status(self):
         return self.st
 
-    def send(self, q, t):
+    def send(self, q, t=None):
         self.sent.append((t, np.array(q)))
 
 

@@ -3,6 +3,7 @@ Used by tests/test_r_hold_all_writers.py and tests/test_r_hold_stop_writers.py."
 
 from __future__ import annotations
 
+from dataclasses import replace
 import math
 import os
 import threading
@@ -81,9 +82,7 @@ class CrankMachine(Machine):
     def status(self):
         assert self.clock is not None, "crank_engine sets the engine's clock before the first status"
         self.clock.sleep(0.01)  # the G474's clock moves with each status it sends (rezero.read_after judges a reading by it)
-        st = super().status()
-        st.now = self.clock.now()
-        return st
+        return replace(super().status(), now=self.clock.now())
 
 
 def crank_engine(tmp_path, monkeypatch, machine_state: str):

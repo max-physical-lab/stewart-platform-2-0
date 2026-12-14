@@ -18,13 +18,15 @@ from host.session.host import Hold
 from host.cranklevel.rigengine import Engine
 from host.link.calmodel import IDENTITY
 from host.link.linkio import Clock, EventLog
-from host.link.wiremsg import QOK_ALL
+from host.link.wiremsg import QOK_ALL, Status
 from tests.livestub import session_stub
+from tests.machinestub import MachineStub
 
 
-class Machine:
+class Machine(MachineStub):
     def __init__(self, state="off", qok=QOK_ALL):
-        self.st = SimpleNamespace(state=state, drives=("off",) * 6, clearable=False, q=np.zeros(6), t=np.zeros(6))
+        super().__init__()
+        self.st = Status(np.zeros(6), np.zeros(6), state, ("off",) * 6)
         self.qok, self.lost, self.hold_enable, self.calls = qok, None, None, []
 
     def status(self):

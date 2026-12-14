@@ -3,23 +3,19 @@ hold), and no code sets the two by hand (`s.calib = m.calib = new` was six place
 
 import ast
 from pathlib import Path
-from typing import Any, cast
 
 from host.link.calmodel import IDENTITY
 from host.served.realsession import Session
 from host.link.linkio import Clock as LinkClock, EventLog
+from tests.machinestub import MachineStub
 
 ROOT = Path(__file__).resolve().parents[1]
-
-
-class _Machine:
-    pass
 
 
 def test_the_sessions_calibration_is_the_machines():
     from dataclasses import replace
 
-    s = Session(cast(Any, _Machine()), IDENTITY, LinkClock(), EventLog())
+    s = Session(MachineStub(), IDENTITY, LinkClock(), EventLog())
     assert s.calib is s.machine.calib is IDENTITY
     new = replace(IDENTITY, rev=7)
     s.calib = new
@@ -33,7 +29,7 @@ def test_the_link_log_names_each_rev_the_session_takes():
     """#1063: a shadow replay switches its zeros where the log says the host did."""
     from dataclasses import replace
 
-    s = Session(cast(Any, _Machine()), IDENTITY, LinkClock(), EventLog())
+    s = Session(MachineStub(), IDENTITY, LinkClock(), EventLog())
     for rev in (7, 7, 8):
         s.calib = replace(IDENTITY, rev=rev)
     assert [e["rev"] for e in s.log.events("calibration")] == [7, 8]

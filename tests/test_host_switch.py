@@ -17,16 +17,16 @@ from host.served.realrun import RealRunner
 from host.session.host import Host
 from host.session.switch import SWITCH_MAX, SourceSwitch
 from host.safety.accel import A_LIM
+from tests.machinestub import MachineStub
 
 RESIDUAL = np.radians(0.0625)  # the drives read this far under the command on leg 4 (#384's measured residual)
 
 
-class Machine:
+class Machine(MachineStub):
     """The status the runner reads: the reads (frozen while not on, else the last command's, minus the residual), the drives' state."""
 
-    link = None  # no device (ServedMachine.link)
-
     def __init__(self) -> None:
+        super().__init__()
         self.sent: list[np.ndarray] = []
         self.reads: list[np.ndarray] = []  # the reads each send was made against
         self.states: list[str] = []
@@ -41,12 +41,12 @@ class Machine:
     def msg(self) -> SimpleNamespace:
         return SimpleNamespace(status=self.status())
 
-    def send(self, q, t) -> None:
+    def send(self, q, t=None) -> None:
         self.sent.append(np.array(q, float))
         self.reads.append(np.array(self.read, float))
         self.states.append(self.state)
 
-    def power(self, action) -> None:
+    def power(self, action, leg=None) -> None:
         pass
 
 

@@ -5,6 +5,7 @@ enable after the stop, and the final state is stopped. No re-stop from the comma
 import threading
 from types import MethodType, SimpleNamespace
 
+import numpy as np
 import pytest
 
 from host.safety import powerrules, powerview
@@ -15,19 +16,20 @@ from host.cal import zerogate
 from tests.livestub import real_live, session_stub
 from tests.waiting import wait_until
 from tests.livestub import LeaseStub
+from host.link.wiremsg import Status
+from tests.machinestub import MachineStub
 
 
-class _Machine:
-    zeros_unverified = None
-
+class _Machine(MachineStub):
     def __init__(self):
+        super().__init__()
         self.sent: list[tuple[str, object]] = []
 
     def power(self, action, leg=None):
         self.sent.append((action, leg))
 
     def status(self):
-        return SimpleNamespace(state="stopped" if not self.sent or self.sent[-1][0] != "enable" else "on", q=None, now=0.0)
+        return Status(np.zeros(6), np.zeros(6), "stopped" if not self.sent or self.sent[-1][0] != "enable" else "on", now=0.0)
 
 
 def _marking(real_power, action: str, entered: threading.Event, finished: threading.Event):

@@ -23,6 +23,7 @@ from host.served import relink as relink_mod
 from host.served.reallive import RealLive
 from host.served.realsession import Session
 from tests.calfixtures import seed_cal
+from tests.machinestub import MachineStub
 
 GOOD = {
     "version": 1,
@@ -42,8 +43,9 @@ def state(tmp_path, monkeypatch):
     monkeypatch.setenv("SP2_CALIBRATION", str(tmp_path / "cal.json"))
 
 
-class FakeMachine:
+class FakeMachine(MachineStub):
     def __init__(self, lost=None):
+        super().__init__()
         self.lost = lost
         self.closed = []
 

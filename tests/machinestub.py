@@ -20,21 +20,21 @@ from host.machine import realmachine
 
 
 class MachineStub(realmachine.RealMachine):
-    link = None  # no device (ServedMachine.link)
-    msg = None  # no STATUS message kept
-    lost = None
-    qok = wire.QOK_ALL
-    has_firmware = False
+    link: Any = None  # no device (ServedMachine.link)
+    msg: Any = None  # no STATUS message kept
+    lost: Any = None
+    qok: Any = wire.QOK_ALL
+    has_firmware: Any = False
     stats: Any = {}
-    expect = 0
+    expect: Any = 0
     clock: Any = SimpleNamespace(now=time.monotonic, sleep=time.sleep)
     log: Any = SimpleNamespace(add=lambda *a, **k: None)
-    jumps = 0
-    driven_jumps = ()
-    rx = 0.0
+    jumps: Any = 0
+    driven_jumps: Any = ()
+    rx: Any = 0.0
     calib: Any = None
     adoptable: Any = frozenset()
-    lock_wait = 0.0
+    lock_wait: Any = 0.0
 
     def __init__(self) -> None:
         with mock.patch.object(realmachine, "LinkCore", lambda *a: SimpleNamespace()), mock.patch.object(realmachine, "Supervisor", lambda link: None):

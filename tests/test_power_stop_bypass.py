@@ -9,6 +9,7 @@ import time
 import pytest
 from tests.livestub import power_live
 from host.session import powerverb
+from tests.machinestub import MachineStub
 
 
 @pytest.mark.timing  # a latency claim: the Stop is not held behind the zero's lock (a speed; oscar's clock)
@@ -17,11 +18,12 @@ def test_a_power_stop_during_a_zero_is_sent_without_waiting_for_the_engine_lock(
     release = threading.Event()
     lock = threading.RLock()
 
-    class _Machine:
+    class _Machine(MachineStub):
         def __init__(self):
+            super().__init__()
             self.sent = sent
 
-        def power(self, action: str):
+        def power(self, action: str, leg: int | None = None):
             sent.append((action, time.monotonic()))
 
     from typing import Any

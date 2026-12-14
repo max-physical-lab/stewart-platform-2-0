@@ -6,23 +6,18 @@ import pytest
 
 from host.link.calmodel import IDENTITY
 from host.link.linkio import Clock, EventLog
-from host.link.wiremsg import QOK_ALL, Status
+from host.link.wiremsg import Status
 from host.served.realsession import Session
+from tests.machinestub import MachineStub
 
 
-class StubMachine:
-    lost = None
-    qok = QOK_ALL
-    hold_enable = None
-
+class StubMachine(MachineStub):
     def __init__(self):
+        super().__init__()
         self.powered, self.closed, self.stop_on_close, self.state = [], False, None, "on"
 
     def status(self):
         return Status(np.zeros(6), np.zeros(6), self.state, ("on",) * 6, None, False, 0.0, 0.0)
-
-    def motor_supply(self):  # no switch on the stub, as AbsentMachine answers
-        return None
 
     def power(self, action, leg=None):
         self.powered.append(action if leg is None else (action, leg))

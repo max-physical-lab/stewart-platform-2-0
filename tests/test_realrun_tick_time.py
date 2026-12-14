@@ -14,6 +14,7 @@ import numpy as np
 from host.link.wiremsg import Status
 from host.served import realrun
 from host.served.realrun import RealRunner
+from tests.machinestub import MachineStub
 
 HOLD = 0.06  # wall s another thread holds the lock while a tick is due
 
@@ -26,13 +27,11 @@ class WallClock:
         return dt
 
 
-class Machine:
+class Machine(MachineStub):
     """Its STATUS read is stamped with the clock: when the tick read it."""
 
-    reader_failed = None
-    link = None  # no device (ServedMachine.link)
-
     def __init__(self, clock: WallClock):
+        super().__init__()
         self.clock, self.read_at = clock, []
 
     def status(self):
@@ -43,7 +42,7 @@ class Machine:
     def msg(self):
         return SimpleNamespace(status=Status(np.zeros(6), np.zeros(6), state="off"))
 
-    def send(self, q, t):
+    def send(self, q, t=None):
         pass
 
 

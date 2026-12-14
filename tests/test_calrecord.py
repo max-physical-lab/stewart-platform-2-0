@@ -17,6 +17,8 @@ from host.cal.calfile import STEPS
 from ident.ctx import Ctx
 from ident.step_can import analyse_h5, analyse_can
 from tests.livestub import live_stub
+from host.link.wiremsg import Status
+from tests.machinestub import MachineStub
 
 
 def _unused(*_a):
@@ -40,14 +42,13 @@ class Clock:
         self.t += dt
 
 
-class FakeMachine:
-    has_firmware = False  # (no HEALTH frames: the simulated poll reads the CAN counters from the app only)
-
+class FakeMachine(MachineStub):
     def __init__(self, sess):
+        super().__init__()
         self.sess = sess
 
     def status(self):
-        return SimpleNamespace(t=np.full(6, 1.0), q=self.sess.q, state=self.sess.state, drives=["on"] * 6, fault=None)
+        return Status(np.full(6, 1.0), self.sess.q, self.sess.state, ("on",) * 6)
 
 
 class FakeSession:

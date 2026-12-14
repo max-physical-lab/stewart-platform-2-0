@@ -11,6 +11,8 @@ import pytest
 from host.calrun import rezero
 from host.link.calmodel import Calib
 from host.cal.camnoise import STILL
+from host.link.wiremsg import Status
+from tests.machinestub import MachineStub
 
 
 class _Clock:
@@ -21,13 +23,14 @@ class _Clock:
         self.slept += seconds
 
 
-class _Machine:
+class _Machine(MachineStub):
     def __init__(self, reads, state="off"):
+        super().__init__()
         self._reads, self.state = list(reads), state
 
     def status(self):
         q = self._reads.pop(0) if len(self._reads) > 1 else self._reads[0]
-        return SimpleNamespace(q=np.asarray(q, float), state=self.state)
+        return Status(np.zeros(6), np.asarray(q, float), state=self.state)
 
 
 def _session(reads, state="off"):

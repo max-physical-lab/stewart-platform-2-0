@@ -12,6 +12,8 @@ from host.session.host import Hold
 from host.link.linkio import Clock as LinkClock
 from host.served.realrun import RealRunner
 from host.served.realsensor import STALE_S, RealSensor, open_sensor
+from host.link.wiremsg import Status
+from tests.machinestub import MachineStub
 
 NO_CAM: Any = None  # (the camera model is not what these test)
 
@@ -109,20 +111,19 @@ class StubHost:
         self.frames.append(f)
 
 
-class StubMachine:
-    link = None  # no device (ServedMachine.link)
-
+class StubMachine(MachineStub):
     def __init__(self):
+        super().__init__()
         self.sent = []
 
     def status(self):
-        return SimpleNamespace(state="off", q=np.zeros(6))
+        return Status(np.zeros(6), np.zeros(6), state="off")
 
     @property
     def msg(self):  # (the G474's own latest STATUS: ServedMachine.msg)
         return SimpleNamespace(status=self.status())
 
-    def send(self, q, t):
+    def send(self, q, t=None):
         self.sent.append(t)
 
 

@@ -14,13 +14,15 @@ import pytest
 from host.session import powerverb
 from tests.livestub import live_stub, power_live, runner_stub, session_stub
 from host.served.realmodes import Plan, Request
+from tests.machinestub import MachineStub
 
 
-class _Machine:
+class _Machine(MachineStub):
     def __init__(self, sent: list):
+        super().__init__()
         self.sent = sent
 
-    def power(self, action: str):
+    def power(self, action: str, leg: int | None = None):
         self.sent.append((action, time.monotonic()))
 
 
