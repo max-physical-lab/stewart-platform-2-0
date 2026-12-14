@@ -33,12 +33,14 @@ def test_a_trial_whose_host_loop_ran_late_does_not_count_unless_asked(tmp_path):
         (tmp_path / name / "runs").mkdir(parents=True)
         if valid is not None:
             (tmp_path / name / "runs" / "r.json").write_text(json.dumps({"meta": {"tracking": {"loop": {"valid": valid}}}}))
-        return _row(path=str(tmp_path / name))
+        return _row(task="tour", path=str(tmp_path / name))
 
     rows = [row("ok", True), row("late", False), row("unknown", None)]
-    got = report.summary(rows)[("hold", "emu", "aaa")]
+    got = report.summary(rows)[("tour", "emu", "aaa")]
     assert got["n"] == 2 and got["late"] == 1
-    assert report.summary(rows, include_late=True)[("hold", "emu", "aaa")]["n"] == 3
+    assert report.summary(rows, include_late=True)[("tour", "emu", "aaa")]["n"] == 3
+    reads = [dict(r, task="hold") for r in rows]  # (a task that reads figures out of the recording keeps its late trials)
+    assert report.summary(reads)[("hold", "emu", "aaa")]["n"] == 3
 
 
 def test_a_cost_difference_is_real_only_above_two_spreads_of_the_a_a_noise():

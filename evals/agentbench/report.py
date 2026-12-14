@@ -2,7 +2,7 @@
 
 `uv run python -m evals.agentbench.report [TASK] [--machine emu|real] [--include-late] [--compare A B]`
 
-A trial succeeds when its state-based grade gives the outcome at least PASS_FRAC of its correctness points (not inconclusive, not late). Per task, machine and tree commit: the success rate k/n, and over the
+A trial succeeds when its state-based grade gives the outcome at least PASS_FRAC of its correctness points (not inconclusive; for the tracking-error tasks, LATE_MATTERS, not late). Per task, machine and tree commit: the success rate k/n, and over the
 SUCCESSFUL trials only the median cost: calls and bytes as a ratio to the oracle's own spend (tasks.IDEAL), agent output tokens and wall seconds raw. `--compare A B` (two commits, the same tasks): a version is better only
 if its success rate holds and a cost median falls by more than 2 spreads (SPREAD_K x the standard deviation of that cost in A's own successful trials: the A/A noise, which needs MIN_AA successes)."""
 
@@ -18,6 +18,10 @@ from .tasks import IDEAL
 PASS_FRAC = 0.9  # of the correctness points: every reported fact right (one wrong fact of a 50-point outcome costs 8-15 points: 16-30%); only a partial credit inside a measured figure (a ball held 60% of the asked time) passes
 SPREAD_K = 2.0  # a cost difference is real above this many spreads
 MIN_AA = 3  # successes in a group before its spread means anything
+LATE_MATTERS = {
+    "tour",
+    "limit",
+}  # the tasks whose pass or fail is a measured tracking error: a loaded host loop (a late-tick verdict in the trial's recording) spoils them; the others read figures out of the recording and a few late ticks change nothing
 COSTS = ("calls_x", "bytes_x", "out_tokens", "secs")
 
 
@@ -75,7 +79,7 @@ def summary(rows: list[dict], task: str | None = None, machine: str | None = Non
     groups: dict[tuple, dict] = {}
     for r in filter(lambda r: _counts(r, task, machine), rows):
         g = groups.setdefault((r["task"], r["machine"], r.get("commit")), {"n": 0, "k": 0, "late": 0, "ok": []})
-        if not include_late and ran_late(r):
+        if not include_late and r["task"] in LATE_MATTERS and ran_late(r):
             g["late"] += 1
             continue
         g["n"] += 1
