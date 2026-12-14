@@ -28,7 +28,10 @@ ACTOR_KEYS: dict[str, frozenset[str] | None] = {
     "import:skip-baseline": frozenset({"lens", "board", "steps"}),
     "ident:geom": frozenset({"sense", "mech", "geomfit"}),  # the geometric identification (the retired fit; geomstore.py): its own sections
     "ident:lamp": frozenset({"latency"}),  # the camera's stamp lag, measured by switching the lamp (ident/camlatency.py lamp): its own section
-    "ident:imu": frozenset({"imu"}),  # the plate IMU's identified mount, gains, biases and the base's level (host/cal/imucal.py): its own section
+    "ident:imu": frozenset({"imu"}),
+    "vision:stickers": frozenset(
+        {"stickers"}
+    ),  # where the plate's stickers are (host/cal/stickerfit.py; geomstore.py stickers): its own section  # the plate IMU's identified mount, gains, biases and the base's level (host/cal/imucal.py): its own section
 }
 _DENY = {"bringup:": frozenset({"pending", "trim_pending"})}  # bring-up writes its own sections, host keys and meta only
 PARTIAL_OK = (

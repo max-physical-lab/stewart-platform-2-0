@@ -1,6 +1,8 @@
 """vision/target.py `Markers` and vision/stickers.py's six plate stickers: the target's rules, the sticker ids against the board's, the artwork against
 the rendered texture, the stickers' placement against the plate, and the stickers found on rendered views through the rig's camera (vision/boardsynth.py)."""
 
+from pathlib import Path
+
 import cv2
 import numpy as np
 import pytest
@@ -45,13 +47,9 @@ def test_a_marker_set_is_checked_and_lays_its_corners_in_print_order():
     assert c.shape == (8, 2) and (c[0] == [4.0, 14.0]).all() and (c[2] == [16.0, 26.0]).all()  # corner 0 the top-left (x right, y down), 2 the bottom-right
     assert (m.corners() == c).all() and m.usable().all() and len(nominal(m, 43.0, 6.0)) == 8
     assert (nominal(m, 43.0, 6.0)[:, 2] == 37.0).all()  # stuck under the 6 mm plate: its underside
-    assert (m.with_fitted(c + 0.5).corners() == c + 0.5).all() and (m.corners() == c).all()  # fitting returns a new target: the design is kept
     for bad in (lambda: Markers((7, 7), ((0, 0), (1, 1)), 12.0), lambda: Markers((7,), ((0, 0), (1, 1)), 12.0), lambda: Markers((7,), ((0, 0),), 0.0)):
         with pytest.raises(ValueError, match="markers"):
             bad()
-    with pytest.raises(ValueError, match="corners for"):
-        m.with_fitted(c[:6])
-    assert Markers(m.ids, m.centers, m.side, fitted=tuple(map(tuple, c))) == m.with_fitted(c)  # frozen, comparable: a store round trip
 
 
 def test_the_sticker_ids_are_far_from_every_board_id_and_from_each_other():
@@ -158,3 +156,17 @@ def test_the_sheet_and_the_diagram_are_written(tmp_path):
     assert (tmp_path / "s.pdf").stat().st_size > 2000
     d = S.stickers_check_png(S.STICKERS, ppm=3.0)
     assert d.shape == (870, 870, 3) and (d < 255).any() and cv2.imencode(".png", d)[0]
+
+
+def test_stickers_against_a_bright_surround_are_read_where_the_boards_threshold_loses_them():
+    """#1081: the board's single threshold window (33 px, constant 2) lost half the stickers on the bench (felix's 13 live frames, 12-14: 31 read
+    against 62). The fixture is the bench's own: one sticker of each id from felix's camera that the stickers' detector reads and the board's does
+    not, its paper only (the marker grown 1.25 about its centre, inside the white square), the rest a flat gray 200 (the bright ceiling through the
+    acrylic, where the loss shows)."""
+    img = cv2.imread(str(Path(__file__).parent / "fixtures" / "stickers_bright.png"), cv2.IMREAD_GRAYSCALE)
+    ids, _ = detect(S.STICKERS, img)
+    assert sorted({int(i) // 4 for i in ids}) == list(range(6))
+    params = detector(Target()).getDetectorParameters()  # the board's
+    params.minMarkerDistanceRate = 0.0  # (as the stickers' detector: only the threshold differs)
+    board = cv2.aruco.ArucoDetector(marker_dictionary(S.STICKERS), params)
+    assert board.detectMarkers(img)[1] is None  # (the premise: with the board's threshold, not one of the six)

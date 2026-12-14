@@ -14,6 +14,7 @@ Where there is no sense.board yet, the start is the store's `lens` (the hand-hel
 
 from __future__ import annotations
 
+import json
 from dataclasses import asdict
 
 import numpy as np
@@ -77,6 +78,24 @@ def board(doc: dict, rig: dict, target=None):
             raise ValueError(f"sense.board.map: {len(p['map'])} entries for a target of {vb.n} corners (the target changed: refit)")
     elif isinstance(m := doc.get("board", {}).get("model"), dict):
         p["camera"], p["place"] = np.array(m["cam"], float), np.array(m["board"][:3], float)
+    return vb, p
+
+
+def stickers(doc: dict, rig: dict):
+    """(VisionBoard, its values) of the plate's stickers (vision/stickers.py STICKERS), the board's second target: the board's lens and camera
+    (`board`), the stickers' map as host/cal/stickerfit.py fitted it (`stickers.map`; absent: zero, the layout as printed), no placement (the
+    stickers' corners are already in the plate frame). ValueError: the stored map is for another layout than STICKERS (refit)."""
+    from host.sense.board import VisionBoard  # lazy: defers cv2/numba
+    from vision.stickers import STICKERS  # lazy: defers cv2
+
+    vb0, p0 = board(doc, rig)
+    vb = VisionBoard(rig, STICKERS, vb0.lens0, vb0.through_cover)
+    p = {**vb.zeros(), "lens": p0["lens"], "camera": p0["camera"]}
+    s = doc.get("stickers")
+    if isinstance(s, dict):
+        if s.get("target") != json.loads(json.dumps(target_json(STICKERS))):  # (as the store holds it: a JSON round trip)
+            raise ValueError("stickers.map: fitted for another sticker layout than vision/stickers.py STICKERS (refit: python -m host.cal.stickerfit)")
+        p["map"] = np.array(s["map"], float)
     return vb, p
 
 

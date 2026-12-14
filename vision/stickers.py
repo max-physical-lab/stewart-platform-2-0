@@ -5,7 +5,7 @@
 
 **The stickers** (the plate tilted past the board's view; `Markers` in vision/target.py): six single ArUco markers on the moving plate's
 underside, found when the board is not whole in the frame, their corners fitted once with the board on (host/cal/stickerfit.py). Chosen by a
-synthetic bench (the rig's pinhole camera through the 6 mm acrylic, render → detect → the fitted corners → `boardhome.plate_pose` → legs; PSF σ 0.7 px, noise 2;
+synthetic bench (the rig's pinhole camera through the 6 mm acrylic, render → detect → the fitted corners → the plate's pose (host/sense/board.py VisionBoard) → legs; PSF σ 0.7 px, noise 2;
 50 poses per slip set and 50 in the operating envelope; the fit from the 24 CAM_POSES board frames; the truth corners 0.5 mm shifted and 0.2 % scaled from the design):
   * size: 12 mm marker (16 mm sticker). Corner error p50/p95 0.28/0.47 px at 12 mm, 0.49/1.38 at 6 mm; at σ 1.6 px, noise 8 the 12 mm marker loses 0–3 of ~200
     visible, 8 mm 6–17 %. The detector is made with `minMarkerDistanceRate` 0 (the white square on clear acrylic makes twin quads; the default dropped 5–8 %).

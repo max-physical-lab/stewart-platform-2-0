@@ -128,8 +128,8 @@ MARKER_DICT = cv2.aruco.DICT_4X4_250  # the stickers' dictionary: the plate's (v
 @dataclass(frozen=True)
 class Markers:
     """Single ArUco markers stuck on the plate (stickers), seen in the plate frame (x right, y down: the camera's view of the print, no mirroring).
-    `centers` are the design (mm); `fitted` (4n, 2), when set, is where each corner was measured to be (host/cal/stickerfit.py `fit_markers`): the
-    print and the sticking are good to a fraction of a mm, the fit makes them exact. Corner 4·m + c of marker m (`ids[m]`) is OpenCV's corner c: the
+    `centers` are the design (mm); where each corner was measured to be is the VisionBoard's map of the stickers (host/cal/stickerfit.py, stored
+    as `stickers.map`: host/cal/geomstore.py `stickers`). Corner 4·m + c of marker m (`ids[m]`) is OpenCV's corner c: the
     marker's top-left, top-right, bottom-right, bottom-left as printed. `side`: the marker's black square, mm; the sticker is its white square around
     it (vision/plate.py)."""
 
@@ -138,15 +138,10 @@ class Markers:
     side: float
     surface: str = "under"
     dictionary: int = MARKER_DICT
-    fitted: tuple[tuple[float, float], ...] | None = None
 
     def __post_init__(self) -> None:
         object.__setattr__(self, "ids", tuple(int(i) for i in self.ids))
         object.__setattr__(self, "centers", tuple((float(x), float(y)) for x, y in self.centers))
-        if self.fitted is not None:
-            object.__setattr__(self, "fitted", tuple((float(x), float(y)) for x, y in self.fitted))
-            if len(self.fitted) != 4 * len(self.ids):
-                raise ValueError(f"fitted: {len(self.fitted)} corners for {len(self.ids)} markers (4 each)")
         if len(self.ids) != len(self.centers) or len(set(self.ids)) != len(self.ids) or not self.ids:
             raise ValueError(f"markers: {len(self.ids)} ids and {len(self.centers)} centers (one of each per marker, the ids distinct)")
         if self.side <= 0 or self.surface not in SURFACES:
@@ -159,17 +154,14 @@ class Markers:
         return np.concatenate([np.asarray(c, float) + offs for c in self.centers])
 
     def corners(self) -> np.ndarray:
-        """(4n, 2) plate-frame mm: the measured corners when fitted, else the design (the layout `nominal` places)."""
-        return self.design_corners() if self.fitted is None else np.asarray(self.fitted, float)
+        """(4n, 2) plate-frame mm: the design (the layout `nominal` places; a VisionBoard's map adds what was measured)."""
+        return self.design_corners()
 
     def size(self) -> np.ndarray:
         return np.zeros(2)  # (the corners are already in the plate frame: `nominal` centres nothing)
 
     def usable(self) -> np.ndarray:
         return np.ones(4 * len(self.ids), bool)
-
-    def with_fitted(self, xy) -> Markers:
-        return replace(self, fitted=tuple(map(tuple, np.asarray(xy, float))))
 
 
 Printed = Target | Markers  # what is printed on or under the plate: the ChArUco board, or single markers (the stickers)
@@ -201,6 +193,13 @@ def detector(target: Markers) -> cv2.aruco.ArucoDetector: ...
 def detector(target: Target | Markers) -> cv2.aruco.CharucoDetector | cv2.aruco.ArucoDetector:
     params = _params()
     if isinstance(target, Markers):
+        # threshold windows 13, 23, 33 at OpenCV's constant 7, not the board's single window 33 at constant 2: a sticker is a lone ~50 px marker
+        # whose white square is a few px wide against whatever the acrylic shows behind it, and against a bright surround the board's threshold
+        # merges the marker's border with it (#1081). Board recording stick-1035, 78 stills: 4.76 stickers a still against 2.79, the corners
+        # fitting at 1.22 px rms against 15.5; felix's 13 live frames 62 stickers against 31. Not OpenCV's own windows (3, 13, 23): as many on
+        # the bench, but its 3 px window takes the white square's outer quad for the marker on renders (a 3.6 px corner at home).
+        params.adaptiveThreshWinSizeMin, params.adaptiveThreshWinSizeMax, params.adaptiveThreshWinSizeStep = 13, 33, 10
+        params.adaptiveThreshConstant = 7
         # a sticker's white square on clear acrylic makes a second, outer quad round the marker's own (the grey beside the white reads as dark to the
         # adaptive threshold): with OpenCV's 0.05 distance rule the bigger one wins the pair and fails to decode, and the marker is lost (bench: 5 to 8 %
         # of the visible ones, at any size). The stickers stand 60 mm apart: no two candidates are one marker's twins to merge.
