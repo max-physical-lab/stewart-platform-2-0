@@ -11,7 +11,7 @@ from typing import Any, cast
 
 import pytest
 
-from host.served import realmodes, reallive
+from host.served import realmodes, reallive, seenball
 from tests.livestub import real_live, session_stub
 
 
@@ -76,6 +76,14 @@ def test_a_finish_still_running_at_the_shutdown_is_joined_within_the_bound(monke
     t.start()
     realmodes.join_finishers([t])
     assert done.is_set() and not t.is_alive(), "the shutdown did not wait for the trial's finish"
+
+
+def test_the_ball_size_seen_is_there_for_the_next_trial(monkeypatch, tmp_path):
+    monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path))
+    assert seenball.load("real") is None
+    tr = SimpleNamespace(stage="S1", mode="balance", record=None, ctl="")
+    realmodes.finish_trial(_live([]), tr, None, "stopped", "sig", "real", 0.0, 42.4)
+    assert seenball.load("real") == 42.4 and seenball.load("emu") is None  # (the emulator's ball is not the machine's)
 
 
 @pytest.fixture(autouse=True)

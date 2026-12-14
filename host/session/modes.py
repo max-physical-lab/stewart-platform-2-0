@@ -71,6 +71,7 @@ class Balance:
         self.frames = []  # every frame that reached the host, with its reading (if log)
         self.ball: tuple[float, np.ndarray] | None = None  # the last sighting the gate took: (exposure s, [x, y] mm on the plate)
         self.seen = None  # the last of them
+        self.read_mm: float | None = None  # the ball radius the last one taken was read with
         # a trial's meter: each frame that saw a ball, as (exposure s, its offset; None: the gate did not take it)
         self.on_sight: Callable[[float, np.ndarray | None], None] | None = None
 
@@ -134,7 +135,7 @@ class Balance:
                 self.est.restart()
             took = seen in ("track", "new")
             if took:
-                self.ball = (f.t, np.asarray(xy, float))
+                self.ball, self.read_mm = (f.t, np.asarray(xy, float)), radius
             if self.on_sight is not None:
                 self.on_sight(f.t, self._off(f.t) if took else None)
             if took:

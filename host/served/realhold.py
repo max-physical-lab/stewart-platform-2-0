@@ -38,23 +38,25 @@ def locked(live, why: str | None, stopped: bool, session=None, label: str | None
     rec, live.recs.recording = live.recs.recording, None
     if rec is not None:
         rec.detach()  # (under the tick's lock: no tick is half through the tap)
-    return done, tr, mt, mark, sig, kind, trial_done, rec
+    return done, tr, mt, mark, sig, kind, trial_done, rec, m if isinstance(m, Balance) else None
 
 
 def after(live, end, why: str | None, session=None) -> None:
     """hold's part after the runner's lock: the trial's finish (its own thread), the recording's save, the watchdog's word."""
     s = live.snapshot()[0] if session is None else session
-    done, tr, mt, mark, sig, kind, trial_done, rec = end
+    done, tr, mt, mark, sig, kind, trial_done, rec, bal = end
     done = trial_done if tr is not None else done  # a trial's verdict; a script's own end (hold's check) when no trial is under way
     if tr is not None:
         ended = "done" if trial_done else why or "stopped"
         loop = s.runner.since(mark)
         overrun = loop["overruns"] / max(1, loop["ticks"])
         if rec is not None and mt is not None:
-            rec.meta["ball"] = mt.ball()  # (before save_soon below: in the tape's header and the document's meta)
+            read = {} if bal is None or bal.read_mm is None else {"radius_mm": round(bal.read_mm, 2)}
+            rec.meta["ball"] = {**mt.ball(), **read}  # (before save_soon below: in the tape's header and the document's meta)
         # The finish (judge, the Ladder's F_FULLFSYNC: up to ~260 ms measured) runs on its own thread, so a Stop that
         # called hold (on the StopQueue thread) is not delayed by it. Its evidence message follows when it is written.
-        realmodes.start_finisher(live, live.end.guarded(lambda: realmodes.finish_trial(live, tr, mt, ended, sig, kind, overrun), "trial-finish"))
+        seen_mm = None if bal is None else bal.size.other
+        realmodes.start_finisher(live, live.end.guarded(lambda: realmodes.finish_trial(live, tr, mt, ended, sig, kind, overrun, seen_mm), "trial-finish"))
     if rec is not None:
         realrecord.save_soon(live, rec, "done" if done else why or "stopped")
     if why is not None:

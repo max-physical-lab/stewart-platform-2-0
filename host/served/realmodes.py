@@ -26,7 +26,7 @@ from host.contract.modereg import MODES, TRIAL_MODES
 from ..safety.trialmeter import TRIAL_MAX_S, Meter, Trial, judge
 from host.session import automodes, modectx
 from host.session.modes import Balance
-from . import realrecord
+from . import realrecord, seenball
 from .realtarget import check_reach
 from ..safety import certify
 from .realscripts import CertifyTimeout, ask
@@ -176,6 +176,9 @@ def _start(live, page, p, rec, snap, ctx, hold) -> None:
                 f"mode {p.request.mode}: its way home was not certified: the certify worker said nothing for {CERTIFY_S:g} s (stuck): not run"
             ) from e
         mode = automodes.build(ctx, p.request.mode, way)
+        known = seenball.load(snap.kind)
+        if isinstance(mode, Balance):
+            mode.size.recall(known)
         if hold is not None and (why := s.runner.sensor.wait_ready()) is not None:
             raise ValueError(f"mode {p.request.mode}: camera: {why}: the trial is not run (its camera did not open)")
         with s.runner.lock:  # one section: the check, the install and the trial's bookkeeping (no Stop lands between them)
@@ -195,7 +198,9 @@ def _start(live, page, p, rec, snap, ctx, hold) -> None:
             except Exception:  # the Balance is installed: it never drives without its trial (its watchdog only holds a started one)
                 live.hold()
                 raise
-        s.log.add("mode", mode=p.request.mode, stage=p.stage, scale=p.scale, level=ctx.level[3:5].tolist(), level_why=level_why, ctl=p.request.ctl)
+        s.log.add(
+            "mode", mode=p.request.mode, stage=p.stage, scale=p.scale, level=ctx.level[3:5].tolist(), level_why=level_why, ctl=p.request.ctl, seen_mm=known
+        )
         if p.request.at is not None:  # (as realtarget.target logs it: bench/ballrun.py reads the returns from these)
             s.log.add("target", x=p.request.at[0], y=p.request.at[1])
     finally:
@@ -249,9 +254,14 @@ def join_finishers(threads) -> None:
         t.join(max(0.0, end - time.monotonic()))
 
 
-def finish_trial(live, tr, mt, ended: str, sig: str, kind: str, overrun: float) -> None:
+def finish_trial(live, tr, mt, ended: str, sig: str, kind: str, overrun: float, seen_mm: float | None = None) -> None:
     """(reallive.hold's finish thread) A finished trial's evidence (realmodes.finish: the judge and the ladder's write) and its message: on the
-    trial-finish thread (hold), never under the runner's lock."""
+    trial-finish thread (hold), never under the runner's lock. `seen_mm`: the other ball the trial saw, for the next one."""
+    if seen_mm is not None:
+        try:
+            seenball.keep(kind, seen_mm)
+        except OSError as e:
+            live._out({"type": "error", "message": f"the ball size seen was not saved ({type(e).__name__}: {e})"})
     try:
         ev = finish(tr, mt, ended, sig, kind, None if tr.ctl else store_path(kind), overrun)  # (another law than the deploy's: not kept)
     except Exception as e:  # noqa: BLE001 an evidence that is not saved (a full disk) is said to the page, never lost in silence (round 7)

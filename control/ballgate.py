@@ -6,6 +6,7 @@ far disc, so a sighting is read as the radius a ball resting on the plate would 
 configured is a ball's once such sightings stay alike and move — a round thing of the room does not (the camera is fixed).
 A ball at rest does not move by itself, and with no ball tracked nothing moves the plate (REAL and SIM: it was never seen), so
 (Nudge) the plate goes sideways and back under an outline that stays still: a ball rides along, a thing of the room does not.
+The other ball an earlier trial saw is read with from the first sighting (recall).
 
 The validation gate of a tracker, with the ball's own physics as the bound:
 
@@ -49,6 +50,11 @@ class BallSize:
     def __init__(self, radius_mm: float):
         self.prior = self.other = float(radius_mm)  # the configured ball, and the last other one that showed itself
         self._run: list | None = None  # sightings alike: [first t, last t, first u, v, mean radius, count, moved]
+
+    def recall(self, radius_mm: float | None) -> None:
+        """The other ball an earlier trial saw (host/served/seenball.py): known from the first sighting, learned over as any other."""
+        if radius_mm is not None and R_MM[0] <= radius_mm <= R_MM[1]:
+            self.other = float(radius_mm)
 
     def radius(self, t: float, px, rest: float | None) -> float:
         """The radius (mm) to read the sighting at pixel `px` with: of the two balls known, the one it looks more like.
