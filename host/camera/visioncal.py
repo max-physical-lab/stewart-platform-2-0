@@ -375,7 +375,8 @@ def _store_tau(store_path: str, lag) -> str | None:
     `camera` (tau_s…) goes with it, the rest of `camera` (the camera step's delta, noise, scale) stays. -> None, or why the store refused it."""
 
     def fn(doc: dict) -> None:
-        doc["latency"] = {
+        ball = {k: v for k, v in (doc.get("latency") or {}).items() if k == "ball"}  # (the ball head's own measurement stays)
+        doc["latency"] = ball | {
             "tau": float(lag.tau),
             "tau_use": float(lag.tau),
             "sd": float(lag.sd),

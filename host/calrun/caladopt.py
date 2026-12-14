@@ -35,10 +35,15 @@ def _record(p: Path) -> dict:
 def _latency(r: dict, name: str, stamp: str):
     if r["verdict"].startswith("STOP"):
         raise ValueError(f"the measurement said {r['verdict']}")
-    said = f"stamp lag {r['tau'] * 1e3:.1f} +- {r['sd'] * 1e3:.1f} ms (lamp, {name}); the camera applies it at its next open"
+    profile = r.get("profile", "board")
+    said = f"{profile} stamp lag {r['tau'] * 1e3:.1f} +- {r['sd'] * 1e3:.1f} ms (lamp, {name}); the camera applies it at its next open"
 
     def put(d: dict) -> None:
-        d["latency"] = {"tau": r["tau"], "tau_use": r["tau"], "sd": r["sd"], "n": r["n"], "method": "lamp", "record": name, "at": stamp}
+        got = {"tau": r["tau"], "tau_use": r["tau"], "sd": r["sd"], "n": r["n"], "method": "lamp", "record": name, "at": stamp}
+        if profile == "ball":
+            d.setdefault("latency", {})["ball"] = got
+        else:  # (the ball head's own measurement stays)
+            d["latency"] = got | {k: v for k, v in (d.get("latency") or {}).items() if k == "ball"}
 
     return "ident:lamp", said, put
 

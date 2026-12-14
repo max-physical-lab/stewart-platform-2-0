@@ -268,7 +268,7 @@ def open_sensor(
             to_model = applied.pixel_map(cam)
             px_map = lambda px: to_model(px).reshape(-1)  # (one pixel in, one out)
     gate = {} if ball_radius_mm is None else cli.ball_gate(cam, ball_radius_mm)
-    lag = (Applied() if applied is None else applied).latency  # exposure -> the frame at the host (#783, #816)
+    lag = (Applied() if applied is None else applied).ball_latency  # exposure -> the frame at the host, at the ball profile (#783, #1056)
     lazy = cli.parse(spec)[0] == "camd"  # (camd keeps its camera at 120 fps for as long as the host is subscribed: only a ball run subscribes, #550)
     sensor = cli.sensor(spec, cam, clock=clock, px_map=px_map, lazy=lazy, **{**gate, "stamp_lag": lag, **(options or {})})
     return RealSensor(sensor, cam, clock, ball_radius_mm or BALL_MM)

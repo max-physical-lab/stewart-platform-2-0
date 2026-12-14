@@ -41,6 +41,11 @@ def test_a_passed_record_is_stored_and_a_failed_one_refused(tmp_path, monkeypatc
     doc = store.read()
     assert np.allclose(np.degrees(doc[imucal.KEY]["level_rad"]), LEVEL["level_deg"]) and doc[imucal.KEY]["A"] == np.eye(3).tolist()
     assert doc["latency"]["tau_use"] == 0.02
+    _write(paths.board_dir() / "lb" / "latency.json", {"verdict": "PASS", "tau": 0.012, "sd": 0.001, "n": 40, "profile": "ball"})
+    assert "ball stamp lag 12.0" in caladopt.adopt(store, "latency", "lb", None, "test")
+    caladopt.adopt(store, "latency", "lp", None, "test")  # a board measurement leaves the ball's
+    doc = store.read()
+    assert doc["latency"]["tau_use"] == 0.02 and doc["latency"]["ball"]["tau_use"] == 0.012
     _write(paths.imu_dir("bad") / "level.json", LEVEL | {"why": ["the two halves' levels differ"]})
     for kind, name in (("level", "bad"), ("latency", "nowhere")):
         with pytest.raises(ValueError):

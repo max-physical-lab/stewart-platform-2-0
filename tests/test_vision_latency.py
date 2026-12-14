@@ -2,13 +2,20 @@
 gate that stops at 30 ms. The wall-paced end to end (a software LED and camera) is `python -m ident.camlatency flash --selftest`."""
 
 import json
+import threading
+import time
+from http.server import ThreadingHTTPServer
 
 import cv2
 import numpy as np
 import pytest
 
+from core import paths
 from ident import camlatency as latency
-from vision.fakes import DARK, LIT, FlashRig
+from vision import camd
+from vision.camd_http import make_handler
+from vision.fakes import DARK, LIT, FlashRig, LedSource
+from vision.target import Target
 
 TF = 1 / 120
 
@@ -104,3 +111,45 @@ def test_the_lamps_recording_gives_the_stamp_lag(tmp_path):
     (tmp_path / "rows.jsonl").write_text("".join(json.dumps({"mono": e + lag}) + "\n" for e in exposure))
     res = latency.of_video(tmp_path, [(float(t), float(t) + rtt) for t in t_cmd])
     assert res.n == 30 and abs(res.tau_stamp - lag) < 0.0015 and res.verdict == "PASS"
+
+
+def test_the_lamp_measures_the_profile_asked_for_and_leaves_camd_where_it_was(tmp_path, monkeypatch):
+    """`lamp` end to end through camd's own HTTP face, a software camera (tau 50 ms) and a hub whose `light set` switches its LED."""
+    monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path))
+    monkeypatch.setattr(camd, "OUT", tmp_path / "board")  # (read at import)
+    rig, profiles, asked = FlashRig(), [], []
+
+    def source(profile):
+        profiles.append(profile)
+        return LedSource(rig, fps=30.0 if profile == "board" else 100.0, tau=0.05, driver_stamps=False)
+
+    class Hub:
+        def __init__(self, url):
+            self.level = 0.0
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *exc):
+            return None
+
+        def ask(self, msg, timeout=10.0):
+            if msg["action"] == "set":
+                self.level = msg["level"]
+                rig.edges.append((time.monotonic(), self.level > 0.5))
+            asked.append(msg["action"])
+            return {"level": self.level}
+
+    d = camd.Camd(source, Target())
+    server = ThreadingHTTPServer(("127.0.0.1", 0), make_handler(d, threading.Semaphore(1)))
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    monkeypatch.setattr(paths, "url", lambda name: f"http://127.0.0.1:{server.server_address[1]}")
+    monkeypatch.setattr("host.client.api.Client", Hub)
+    try:
+        res = latency.lamp("real", 12, save=False, profile="ball")
+    finally:
+        server.shutdown()
+    record = json.loads(next(paths.board_dir().glob("lamp-*/latency.json")).read_text())
+    assert record["profile"] == "ball" and record["frame_s"] == pytest.approx(0.01, abs=0.002)
+    assert res.tau_stamp == pytest.approx(0.05, abs=0.012)
+    assert profiles == ["board", "ball", "board"] and d.profile == "board" and "adopt" not in asked

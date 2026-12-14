@@ -32,8 +32,15 @@ APPLY_NEXT = (
 )
 
 
+def ball_latency_of(doc: dict) -> float | None:
+    """The ball head's stamp lag (s) a calibration store holds (`latency.ball`, the lamp at the ball profile), or None: not measured.
+    The board stream's (`latency_of`) is another camera mode's measurement and is never used for it (#1056)."""
+    ball = (doc.get("latency") or {}).get("ball") or {}
+    return None if ball.get("tau_use") is None else float(ball["tau_use"])
+
+
 def latency_of(doc: dict) -> tuple[float, float] | None:
-    """The camera latency a calibration store holds -> (tau s, its 1σ s; NaN when none is stated), or None: not measured. ONE store: `latency`
+    """The board stream's camera latency a calibration store holds -> (tau s, its 1σ s; NaN when none is stated), or None: not measured. ONE store: `latency`
     (written by the lamp, host/calrun/caladopt.py, and by the vision's own measurement, host/camera/visioncal.py, each with its `method`);
     `tau_use` is the value applied. A store from before (the vision's `camera.tau_s`, tau_sd_s) is read as the same latency (#841)."""
     lat = doc.get("latency")
@@ -67,7 +74,8 @@ PLACEHOLDERS = {
 class Applied:
     zero: np.ndarray | None = None  # crank rad: the host's trim (the `zero` step: the vision zero)
     cam_delta: np.ndarray | None = None  # (9,) eye mm, turn deg, focal scale, principal point px (the camera step)
-    tau: float | None = None  # s: the latency the host stamps frames with (the latency step's tau_use)
+    tau: float | None = None  # s: the latency the host stamps board frames with (the latency step's tau_use)
+    ball_tau: float | None = None  # s: the ball head's stamp lag (`latency.ball`)
     noise_px: float | None = None  # px: the camera step's measured noise
     servo: dict | None = None  # {"kp", "kv", "td"} absolute, the plant's
     j0: float | None = None
@@ -123,6 +131,7 @@ class Applied:
             model=model if ok else None,
             lens=lens if ok else None,
             tau=None if lat is None else lat[0],
+            ball_tau=ball_latency_of(doc),
             done=("zero",) if has_zero else (),
             rev=doc.get("rev"),
         )
@@ -141,18 +150,19 @@ class Applied:
         base = (d.get("steps") or {}).get("baseline", {}).get("status") == "done"
         model_ok = base and isinstance(bm, dict) and not bm.get("stale") and not bm.get("twin_suspect")
         return cls(
-            None if z is None else np.asarray(z, float),
-            None if cam is None else np.asarray(cam["delta"], float),
-            None if lat is None else lat["tau_use"],
-            None if cam is None else cam["noise_px"],
-            None if sv is None else {k: sv[k] for k in ("kp", "kv", "td")},
-            None if sv is None else sv["j0"],
-            balls or None,
-            None if rally is None else rally["wall"],
-            bm if model_ok else None,
-            d.get("lens") if model_ok else None,
-            geom,
-            tuple(sorted(ok)),
+            zero=None if z is None else np.asarray(z, float),
+            cam_delta=None if cam is None else np.asarray(cam["delta"], float),
+            tau=None if lat is None else lat["tau_use"],
+            ball_tau=ball_latency_of(d),
+            noise_px=None if cam is None else cam["noise_px"],
+            servo=None if sv is None else {k: sv[k] for k in ("kp", "kv", "td")},
+            j0=None if sv is None else sv["j0"],
+            balls=balls or None,
+            wall=None if rally is None else rally["wall"],
+            model=bm if model_ok else None,
+            lens=d.get("lens") if model_ok else None,
+            geom=geom,
+            done=tuple(sorted(ok)),
             rev=d.get("rev"),
         )
 
@@ -204,6 +214,11 @@ class Applied:
     def latency(self) -> float:
         """s: what the host takes the camera's latency to be: the measured one, else TAU_NOMINAL. REAL and SIM read it here (#816)."""
         return TAU_NOMINAL if self.tau is None else self.tau
+
+    @property
+    def ball_latency(self) -> float:
+        """s: the ball head's stamp lag: the measured one, else TAU_NOMINAL."""
+        return TAU_NOMINAL if self.ball_tau is None else self.ball_tau
 
     def stamp(self, true_latency: float) -> float:
         """The exposure stamps are off by this much (s): the camera's true latency less what the host takes it to be."""

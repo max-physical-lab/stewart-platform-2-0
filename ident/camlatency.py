@@ -5,7 +5,7 @@ lab: a second camera opener. It runs only while camd is stopped: usb: is refused
     uv run python -m ident.camlatency flash --camera usb:0 --serial <device> [--n 40]
     uv run python -m ident.camlatency flash --selftest [--tau-ms 24]       # a software camera and LED of known latency
     uv run python -m ident.camlatency shake DIR [DIR …]                    # the §4 method on recorded dossiers (ident/dossier.py)
-    uv run python -m ident.camlatency lamp [--hub real] [--n 40] [--save]  # on the camera's machine, camd and the hub running
+    uv run python -m ident.camlatency lamp [--hub real] [--profile ball] [--n 40] [--save]  # on the camera's machine, camd and the hub running
 
 **flash**: an LED in the camera's view is switched on, `n` times at random times (never aligned with the frame clock), and the
 host clock says when it was commanded (`Flasher.set` returns it; the LED's own delay after the command, `delay` ± `delay_sd`,
@@ -21,8 +21,8 @@ the gate) and the headless OpenCV has no window; use an LED on a GPIO (the G474'
 prediction); several dossiers give the spread of repeats.
 
 **lamp**: flash's estimate on the served pipeline, the machine's own lamp (`light set`) as the LED and camd's video as the
-frames (their `mono` is the stamp the hub's ball head gets). `--save` writes the calibration's `latency` section, which the hub
-gives the ball head as its stamp lag at its next start (host/rules/applied.py `tau`).
+frames (their `mono` is the stamp the hub's ball head gets). The camera's two modes (`--profile`) are stored apart: `--save` writes
+the calibration's `latency` (board) or `latency.ball`, which the hub gives the ball head as its stamp lag at its next start.
 
 Verdict against the 30 ms Return needs (H7): τ̂ above it: **STOP** (exit 2), reported, nothing compensated; τ̂ + 2σ above:
 MARGINAL (3); else PASS (0). Only `lamp --save` writes a latency, and never one that says STOP.
@@ -207,8 +207,8 @@ def of_video(d: Path, marks: list[tuple[float, float]]) -> Result:
     return estimate(t_on, mono, mono, lv, b0, b1, float(np.median(np.diff(mono))), rtt / 2, 0.001)
 
 
-def lamp(hub: str, n: int, save: bool, dim: float = 0.2) -> Result:
-    """`of_video` with the machine's lamp switched `dim` -> full `n` times while camd records (the module docstring)."""
+def lamp(hub: str, n: int, save: bool, dim: float = 0.2, profile: str = "board") -> Result:
+    """`of_video` with the machine's lamp switched `dim` -> full `n` times while camd records at `profile` (the module docstring)."""
     from host.client.api import Client  # lazy: defers aiohttp
 
     def camd(query: str) -> None:
@@ -223,9 +223,17 @@ def lamp(hub: str, n: int, save: bool, dim: float = 0.2) -> Result:
             c.ask({"type": "light", "action": "set", "level": level})
             return t0, time.monotonic()
 
+        with urllib.request.urlopen(paths.url("camd") + "/status", timeout=10) as r:
+            status = json.load(r)
+        before = status["profile"]
+        if before != profile and status["subscribers"]:
+            raise RuntimeError(f"camd is at the {before} profile with a subscriber: not switched under it")
         was = cast("dict[str, float]", c.ask({"type": "light", "action": "get"}))["level"]
-        camd(f"/record?name={name}&mode=video&seconds={min(n * 0.7 + 5, 120)}")
         try:
+            if before != profile:
+                camd(f"/profile?name={profile}")
+                time.sleep(3.0)  # (the camera reopens)
+            camd(f"/record?name={name}&mode=video&seconds={min(n * 0.7 + 5, 120)}")
             time.sleep(1.0)
             for _ in range(n):
                 light(dim)
@@ -235,9 +243,12 @@ def lamp(hub: str, n: int, save: bool, dim: float = 0.2) -> Result:
         finally:
             light(was)
             camd("/stop?mode=video")
+            if before != profile:
+                camd(f"/profile?name={before}")
         d = paths.board_dir() / name
         res = of_video(d, marks)
-        (d / "latency.json").write_text(json.dumps({"verdict": res.verdict, "tau": res.tau_stamp, "sd": res.se, "n": res.n}, indent=1))
+        record = {"verdict": res.verdict, "tau": res.tau_stamp, "sd": res.se, "n": res.n, "profile": profile, "frame_s": res.tf}
+        (d / "latency.json").write_text(json.dumps(record, indent=1))
         if save and not res.verdict.startswith("STOP"):  # (the hub holds the calibration: it stores the record, host/calrun/caladopt.py)
             print(c.ask({"type": "calrun", "action": "adopt", "kind": "latency", "name": name}, timeout=30.0))
     return res
@@ -280,6 +291,7 @@ def _args() -> argparse.Namespace:
     lp.add_argument("--hub", default="real")
     lp.add_argument("--n", type=int, default=40)
     lp.add_argument("--save", action="store_true")
+    lp.add_argument("--profile", choices=("board", "ball"), default="board", help="camd's camera mode to measure (the two are stored apart)")
     s = sub.add_parser("shake")
     s.add_argument("dirs", nargs="+", type=Path)
     return ap.parse_args()
@@ -291,7 +303,7 @@ def main() -> int:
 
     a = _args()
     if a.cmd == "lamp":
-        res = lamp(a.hub, a.n, a.save)
+        res = lamp(a.hub, a.n, a.save, profile=a.profile)
         print("\n".join(res.lines()))
         return _code(res.verdict)
     if a.cmd == "shake":

@@ -167,10 +167,14 @@ def test_a_flat_calibration_applies_its_boards_camera_and_lens(tmp_path, rig_jso
 
 
 def test_a_flat_store_gives_the_cameras_stamp_lag(tmp_path):
-    """The hubs' store (no bring-up steps): the lag `ident.camlatency lamp --save` wrote is the ball head's (#783)."""
+    """The hubs' store (no bring-up steps): the board stream's lag and the ball head's are two measurements, neither stands in for the other (#1056)."""
     path = tmp_path / "calibration.json"
-    path.write_text(json.dumps({"latency": {"tau": 0.021, "tau_use": 0.021, "method": "lamp"}}))
-    assert Applied.load(path).tau == 0.021
+    path.write_text(json.dumps({"latency": {"tau": 0.062, "tau_use": 0.062, "method": "vision"}}))
+    ap = Applied.load(path)
+    assert ap.tau == 0.062 and ap.ball_tau is None and ap.ball_latency == TAU_NOMINAL
+    path.write_text(json.dumps({"latency": {"ball": {"tau": 0.021, "tau_use": 0.021, "method": "lamp"}}}))
+    ap = Applied.load(path)
+    assert ap.tau is None and ap.ball_latency == 0.021
     path.write_text("{}")
     assert Applied.load(path).tau is None
 
