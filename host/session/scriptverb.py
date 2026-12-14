@@ -28,6 +28,8 @@ def script(live, page, msg: dict) -> None:
     epoch = live.admitted_epoch()  # (a Stop admitted after this command voids the run, even when it waited on the lock: check_stop)
     with live.crank.lock:
         live.stops.check(epoch)
+        if (why := zerogate.drive_gate(live)) is not None:  # (the platform's gate: SC9, #1110)
+            raise ValueError(f"script: {why}")
         live.crank.note = rigverbs.script(live.crank, msg, epoch)
 
 
@@ -84,11 +86,15 @@ def _stop_script_later(live) -> None:
 
 def _pause(live, rig: str, action: str) -> None:
     if rig == verbs.CRANK:
+        if action == "resume" and (why := zerogate.drive_gate(live)) is not None:
+            raise ValueError(f"script resume: {why}")
         with live.crank.lock:
             live.crank.note = rigverbs.script_action(live.crank, action)
         return
-    if action == "resume" and (why := zerogate.drive_gate(live)) is not None:
-        raise ValueError(f"script resume: {why}")
+    if action == "resume":
+        if (why := zerogate.drive_gate(live)) is not None:
+            raise ValueError(f"script resume: {why}")
+        live.session.require_on()  # (a resume drives: the machine on and the pose known, as every verb that moves it asks)
     with live.session.runner.lock:  # the platform's run: its one clock (host/session/scriptrun.py Progress)
         run = live.session.host.mode
         if not isinstance(run, ScriptRun):

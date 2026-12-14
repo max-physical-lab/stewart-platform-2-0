@@ -22,6 +22,8 @@ def stream(live, page, msg: dict) -> None:
         epoch = live.admitted_epoch()  # (a Stop admitted after this command voids the stream, even when it waited on the lock: check_stop)
         with live.crank.lock:
             live.stops.check(epoch)
+            if (why := zerogate.drive_gate(live)) is not None:  # (the platform's gate: SC9, #1110)
+                raise ValueError(f"stream: {why}")
             live.crank.note = rigverbs.stream(live.crank, msg, epoch)
     else:
         _platform(live, page, msg)
@@ -49,6 +51,7 @@ def _platform(live, page, msg: dict) -> None:
         running = isinstance(s.host.mode, Stream) and s.host.mode is wall.mode
         if running:
             live.stops.check(epoch)
+            s.require_on()  # (a re-target drives too: not on a machine that left `on` or whose pose is lost; under the lock, so no settling)
             wall.stream(target)
             if omega is not None:  # (after the walk took the target: a refused one changes nothing; the tick reads it under this lock)
                 s.host.mode.filter.omega = omega

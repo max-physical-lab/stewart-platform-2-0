@@ -15,6 +15,7 @@ import base64
 import binascii
 
 from host.base.poseio import as_pose
+from host.cal import zerogate
 from host.calrun import calhandlers, calrecord
 from host.emu import emureset, emutime, emuworld
 from host.session import leasing, powerverb, scriptverb, settle, streamverb
@@ -207,6 +208,8 @@ def move(live, page, msg: dict) -> None:
         with live.crank.lock:
             if msg.get("dry") is not True:
                 live.stops.check(epoch)
+                if (why := zerogate.drive_gate(live)) is not None:  # (the platform's gate: SC9, #1110)
+                    raise ValueError(f"move: {why}")
             live.crank.note = rigverbs.move(live.crank, msg, epoch)
     else:
         realmove.start(live, page, msg)

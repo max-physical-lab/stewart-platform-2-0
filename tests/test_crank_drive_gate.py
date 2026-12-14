@@ -9,6 +9,7 @@ from typing import Any
 import pytest
 
 from host.served import realcmd
+from host.session.scriptrun import ScriptRun
 from host.session import scriptverb, streamverb
 from tests.livestub import live_stub, session_stub
 from tests.test_crankrig_engine import Machine, engine, tick
@@ -22,6 +23,7 @@ def _live(machine_fields: dict):
     for name, value in {"zeros_unverified": None, "zeros_injected": None, **machine_fields}.items():
         setattr(m, name, value)
     eng = engine(m)
+    eng.make_run = ScriptRun.for_start
     tick(eng, 2)
     live = live_stub(crank=eng, session=session_stub(machine=m), spec=SimpleNamespace(kind="emu"))
     return live, eng
@@ -34,7 +36,7 @@ UNSAFE = {
 COMMANDS = {
     "move": lambda live: realcmd.move(live, 1, {"type": "move", "target": 30.0}),
     "stream": lambda live: streamverb.stream(live, 1, {"type": "stream", "target": 30.0}),
-    "script": lambda live: scriptverb.script(live, 1, {"type": "script", "name": "arrive", "to": 30.0}),
+    "script": lambda live: scriptverb.script(live, 1, {"type": "script", "name": "arrive", "to": 30.0, "peak": 5.0}),
 }
 
 
@@ -59,9 +61,11 @@ def test_a_dry_move_is_planned_in_an_unsafe_state():
     assert "planned" in live.crank.note
 
 
-def test_a_paused_crank_run_is_not_resumed_in_an_unsafe_state():
+def test_a_paused_crank_run_is_not_resumed_in_an_unsafe_state(tmp_path):
     live, eng = _live({})
-    scriptverb.script(live, 1, {"type": "script", "name": "arrive", "to": 30.0})
+    eng.runs_dir = str(tmp_path)
+    scriptverb.script(live, 1, {"type": "script", "name": "arrive", "to": 30.0, "peak": 5.0})
+    tick(eng, 3)
     scriptverb.script(live, 1, {"type": "script", "action": "pause"})
     assert eng.run is not None and eng.run.want is False
     live.session.machine.hold_enable = f"turn_doubt: {MARK}"
