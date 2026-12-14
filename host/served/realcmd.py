@@ -162,7 +162,7 @@ def light(live, page, msg: dict) -> None:
 
 
 def ladder(live, page, msg: dict) -> None:
-    live._out({"type": "ladder", "to": page, "ok": True, "data": realmodes.ladder_status(live)})
+    live._out({"type": "ladder", "to": page, "id": msg.get("id"), "ok": True, "data": realmodes.ladder_status(live)})
 
 
 def readiness(live, page, msg: dict) -> None:

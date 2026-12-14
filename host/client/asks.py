@@ -24,6 +24,7 @@ ESP_FLASH_S = 120.0  # s an `esp flash` may take (espflash.flash: ~15 s to send,
 QUICK = frozenset(
     {
         ("sense", None),
+        ("ladder", "status"),
         ("runs", "list"),
         ("runs", "delete"),
         ("routines", "list"),
