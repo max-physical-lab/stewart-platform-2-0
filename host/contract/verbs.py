@@ -34,6 +34,10 @@ def rig_of_hello(hello: dict) -> str:
 
 
 POWER_STATES = ("any", "on", "off", "off-or-stopped", "on-or-stopped")  # a row's machine-state need (Verb.power)
+SCOPES = (
+    "bench",
+    "motion",
+)  # what a hold admits, widest first (holding.Hold.scope): `bench` all, `motion` the rows whose scope is `motion` (the motion, observe and routine verbs)
 ARG_TYPES = (
     "num",
     "int",
@@ -131,9 +135,11 @@ class Verb:
     open_args: bool = (
         False  # the message's fields beyond its declared args are the world's (a sim kind's fields, host/world/kinds.py): the page passes them as given
     )
+    scope: str = "motion"  # the narrowest hold scope that admits it (SCOPES): `bench` for what powers down, flashes, calibrates, zeroes, restores or injects (verbtable.BENCH_ONLY)
     summary: str = ""
 
     def __post_init__(self) -> None:
+        assert self.scope in SCOPES, f"{self.name}: scope {self.scope!r}"
         for p in (self.power, self.crank_power):
             assert p is None or p in POWER_STATES, f"{self.type}.{self.action}: power {p!r}"
         assert not self.stop or (self.lease == "free" and self.paused_ok), f"{self.type}.{self.action}: a stop is free and taken paused"
@@ -199,6 +205,11 @@ def handler_for(table: dict[str, Handler], msg) -> Handler | None:
         return table[v.name]
     kind = msg.get("type") if isinstance(msg, dict) else None
     return table.get(kind) if isinstance(kind, str) else None
+
+
+def admits(scope: str, v: Verb | None) -> bool:
+    """Whether a hold of this scope admits the row (the one place that decides it: the row's own `scope`); a verb with no row is not its business."""
+    return v is None or SCOPES.index(scope) <= SCOPES.index(v.scope)
 
 
 def allowed(v: Verb | None, kind: str, rig: str = PLATFORM) -> str | None:

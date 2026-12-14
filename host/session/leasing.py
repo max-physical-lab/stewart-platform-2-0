@@ -12,7 +12,10 @@ Allow.own: the playground switches hubs without loading again; a browser always 
 `who` (≤ 40 chars) is what a claim calls itself: shown, never trusted.
 Above the lease is the hold (host/session/holding.py), who has the bench for a whole window: while one is live, only connections that name it
 (`?hold=<id>`) send what the lease governs; free verbs stay everybody's and a person's `claim.take` ends it. `hold` takes it, `hold.renew`
-carries it on, `hold.release` or running out ends it, and the drives are then released (`watch_hold`). No hold: nothing changes."""
+carries it on, `hold.release` or running out ends it, and the drives are then released unless the machine is faulted (`watch_hold`). A hold has a scope
+(`hold` with `scope`, holding.Hold.scope): a `motion` one admits its connections the verbs of that scope only (the verb table's `scope`: the motion, observe and
+routine verbs; not power off, flash, calibration, zero, restore, inject) and refuses the rest in the verb's own refusal shape, so a trial's refused verb is a
+result. No hold: nothing changes."""
 
 from __future__ import annotations
 
@@ -122,19 +125,28 @@ def leads(live, msg: dict, page, policy, strict: bool | None = None) -> bool:
 
 
 def held_refusal(live, msg: dict, page, policy) -> str | None:
-    """Why `page` may not send this because somebody else holds the bench, or None. The holder's own command is noted as its latest use."""
-    if policy.key(msg) in policy.free or live.lease is None:
+    """Why `page` may not send this because somebody else holds the bench, or the hold it names is narrower than the verb (its scope), or None.
+    The holder's own command is noted as its latest use."""
+    free = policy.key(msg) in policy.free
+    if live.lease is None or (free and not _info(live.lease, page).get("hold")):
         return None
     now = time.time()
     try:
         hold = holding.read(holding.record_path(), now)
     except (OSError, ValueError, TypeError) as e:
+        if free:
+            return None
         return f"{msg.get('type')}: the hold record cannot be read ({type(e).__name__}: {e}): nobody is let in past an unknown holder"
     if hold is None:
         return None
     if _info(live.lease, page).get("hold") != hold.id:
-        return f"{msg.get('type')}: {holding.refusal(hold, now)}"
-    _USED[live.lease] = (hold.id, now)
+        return None if free else f"{msg.get('type')}: {holding.refusal(hold, now)}"
+    if why := holding.scope_refusal(
+        hold, verbs.find(msg)
+    ):  # (a refusal is an answer: the holder's trial goes on, with what it was told; `outside_scope` is its code)
+        return why
+    if not free:  # (a read or a stop is not the holder using the bench: only its commands keep an idle hold alive)
+        _USED[live.lease] = (hold.id, now)
     return None
 
 
@@ -155,7 +167,7 @@ def admit_hold(live, msg: dict, page) -> str | None:
             data = holding.renew(path, hid, ttl_s=ttl, used=used[1] if used and used[0] == hid else None)
         else:
             name = str(msg.get("who") or who(live, page) or "agent")[:WHO_MAX]
-            data = holding.take(path, hid, name, str(msg["why"])[:WHY_MAX], ttl_s=ttl)
+            data = holding.take(path, hid, name, str(msg["why"])[:WHY_MAX], ttl_s=ttl, scope=str(msg.get("scope") or holding.FULL))
     except (holding.Held, OSError, ValueError, TypeError) as e:
         return f"hold: {e}"
     shown = data.public(time.time()) if data else None
@@ -183,6 +195,13 @@ def watch_hold(live) -> None:
 
         if _LETGO.pop(lease, None) != before:
             live.hold("the hold on the bench ran out with its holder gone or silent: the drives stay enabled where they stand until someone releases them")
+            return
+        if (
+            fault := live.snapshot()[0].machine.status().fault
+        ):  # a fault holds power where it stands, whoever lets the bench go (#998): only a `power release` lets them go
+            live.hold(
+                f"the hold on the bench ended while the machine is faulted ({fault}): the drives stay enabled where they stand until someone releases them"
+            )
             return
         live.hold("the hold on the bench ended: releasing the drives")
         powerverb.power(live, {"type": "power", "action": "release"})

@@ -22,13 +22,15 @@ from urllib.parse import quote
 
 from core import durable, paths
 from host.cal.calhist import flock
+from host.contract.verbs import SCOPES, admits
 
 FILE = "hold.json"
 TTL_S = 15.0  # s a renewal carries a hold: a holder that died lets go this soon
 IDLE_S = 600.0  # s without the holder's command after which the hold ends (an analysis between two trials is often over 5 min)
 LOCK_WAIT_S = 2.0
 ENV = "SP2_HOLD"  # the holder's id, in the environment of what it runs
-REFUSED = 3  # `check`: somebody else has the bench
+REFUSED = 3  # `check`: somebody else has the bench, or the caller holds it with a narrower scope than the tool needs
+FULL = SCOPES[0]  # a hold's scope unless it says narrower (host/contract/verbs.py SCOPES): every verb
 
 
 @dataclass(frozen=True)
@@ -40,6 +42,7 @@ class Hold:
     expires: float
     used: float  # the holder's last command
     idle_s: float = IDLE_S
+    scope: str = FULL  # which verbs the holder's connections may send (verbs.admits): a record without one is a full hold
 
     def live(self, now: float) -> bool:
         return now < self.expires and now - self.used < self.idle_s
@@ -66,6 +69,16 @@ def refusal(hold: Hold, now: float) -> str:
     )
 
 
+def scope_refusal(hold: Hold, v) -> str | None:
+    """Why the hold's own connections may not send this row: "outside_scope: …" naming the scope, the row and what to do; None: admitted."""
+    if admits(hold.scope, v):
+        return None
+    return (
+        f"outside_scope: {v.name} is outside this hold's scope `{hold.scope}` (it admits the verbs of scope `{hold.scope}`: the motion, observe and routine verbs); "
+        f"it needs a hold of scope `{FULL}` (`jobdesk real` without --scope)"
+    )
+
+
 def read(path: Path, now: float | None = None) -> Hold | None:
     """The live hold, or None (none, or it ran out). An unreadable record raises: an unknown holder is not a free bench."""
     try:
@@ -86,15 +99,20 @@ def _locked(path: Path, tag: str):
     return flock(path.with_name(path.name + ".lock"), LOCK_WAIT_S, f"{os.getpid()} {tag}")
 
 
-def take(path: Path, hold_id: str, who: str, why: str, *, ttl_s: float = TTL_S, idle_s: float = IDLE_S, now: float | None = None) -> Hold:
-    """The bench for `hold_id`; Held when it is another's. Taking one's own hold again renews it."""
+def take(path: Path, hold_id: str, who: str, why: str, *, ttl_s: float = TTL_S, idle_s: float = IDLE_S, now: float | None = None, scope: str = FULL) -> Hold:
+    """The bench for `hold_id`; Held when it is another's. Taking one's own hold again renews it, with the scope it was taken with: a narrower hold is never
+    widened by the connections it admits (they share its id), a window that needs the wider one lets it go and takes a new one."""
+    if scope not in SCOPES:
+        raise ValueError(f"hold: scope {scope!r}: one of {SCOPES}")
     with _locked(path, "take"):
         now = time.time() if now is None else now
         old = read(path, now)
         if old and old.id != hold_id:
             raise Held(refusal(old, now))
+        if old and old.scope != scope:
+            raise Held(f"the hold's scope is {old.scope}, it cannot become {scope}: let it go and take a new one")
         since = old.since if old else now
-        return _write(path, Hold(hold_id, who, why, since, now + ttl_s, now, idle_s))
+        return _write(path, Hold(hold_id, who, why, since, now + ttl_s, now, idle_s, scope))
 
 
 def renew(path: Path, hold_id: str, *, ttl_s: float = TTL_S, used: float | None = None, now: float | None = None) -> Hold:
@@ -135,7 +153,7 @@ def ws_url(base: str) -> str:
 
 
 def main(argv: list[str] | None = None) -> int:
-    """`check`: 0 when nobody holds the bench or the caller does (SP2_HOLD), else why and REFUSED. For what works with the hub stopped."""
+    """`check`: 0 when nobody holds the bench or the caller does (SP2_HOLD) with a full scope, else why and REFUSED. For what works with the hub stopped."""
     ap = argparse.ArgumentParser(prog="python -m host.session.holding", description=main.__doc__)
     ap.add_argument("verb", choices=("check", "show"))
     args = ap.parse_args(argv)
@@ -144,8 +162,13 @@ def main(argv: list[str] | None = None) -> int:
     if args.verb == "show":
         print(json.dumps(hold.public(now) if hold else None))
         return 0
-    if hold is None or hold.id == os.environ.get(ENV):
+    if hold is None:
         return 0
+    if hold.id == os.environ.get(ENV):
+        if hold.scope == FULL:
+            return 0
+        print(f"outside_scope: this hold's scope is `{hold.scope}`, and what works with the hub stopped needs `{FULL}`", file=sys.stderr)
+        return REFUSED
     print(refusal(hold, now), file=sys.stderr)
     return REFUSED
 

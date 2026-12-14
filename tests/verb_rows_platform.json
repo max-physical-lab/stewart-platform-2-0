@@ -51,13 +51,20 @@
     "args": {
       "why": "str",
       "who?": "str",
-      "ttl_s?": "num"
+      "ttl_s?": "num",
+      "scope?": "enum"
     },
-    "summary": "take the bench for this connection's hold: others' commands are refused while it lives",
+    "summary": "take the bench for this connection's hold: others' commands are refused while it lives; scope motion: its own connections may send only the motion, observe and routine verbs",
     "bounds": {
       "ttl_s": [
         1.0,
         1800.0
+      ]
+    },
+    "choices": {
+      "scope": [
+        "bench",
+        "motion"
       ]
     }
   },

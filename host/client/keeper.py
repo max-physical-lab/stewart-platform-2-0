@@ -1,6 +1,7 @@
-"""Have the bench for a while: `python -m host.client.keeper [--why W] [--id NAME] [--hub real] [-- CMD ...]`, what `jobdesk real` runs.
+"""Have the bench for a while: `python -m host.client.keeper [--why W] [--id NAME] [--scope motion] [--hub real] [-- CMD ...]`, what `jobdesk real` runs.
 
-It takes the hold on the hub (host/session/holding.py), renews it, and lets it go when it ends, which releases the drives. With a command it runs
+It takes the hold on the hub (host/session/holding.py), renews it, and lets it go when it ends, which releases the drives (not while the machine is faulted: a fault holds power, #998). `--scope motion`: what
+runs under the hold may send the motion, observe and routine verbs only (the verb table's `scope`; a refused verb is an answer, not a crash). With a command it runs
 it with SP2_HOLD set, so everything the command starts is the holder; the hold lives as long as the command. Without one it prints the id to
 export and holds for `--for`, or until it is stopped (cancel its task) or 10 min pass with no command of the holder's."""
 
@@ -17,6 +18,7 @@ import uuid
 
 from core import paths
 from host.client import api
+from host.contract.verbs import SCOPES
 from host.session import holding
 
 RENEW_S = holding.TTL_S / 3
@@ -28,8 +30,8 @@ def say(text: str) -> None:
 
 
 class Keeper:
-    def __init__(self, url: str, why: str, who: str):
-        self.url, self.why, self.who = url, why, who
+    def __init__(self, url: str, why: str, who: str, scope: str = holding.FULL):
+        self.url, self.why, self.who, self.scope = url, why, who, scope
         self.client: api.Client | None = None
 
     def ask(self, **msg) -> None:
@@ -48,7 +50,7 @@ class Keeper:
         end = time.monotonic() + wait_s
         while True:
             try:
-                return self.ask(why=self.why, who=self.who)
+                return self.ask(why=self.why, who=self.who, scope=self.scope)
             except api.Refused as e:
                 if time.monotonic() >= end:
                     raise
@@ -102,6 +104,12 @@ def main(argv: list[str] | None = None) -> int:
     # (not required: `jobdesk real --why` is jobdesk's own label and does not reach the task's command)
     ap.add_argument("--why", help="what the bench is for (shown to whoever is refused; default: the command)")
     ap.add_argument("--id", help="the hold's id, chosen by the caller: an interactive window sent with --no-wait knows it without reading the task's output")
+    ap.add_argument(
+        "--scope",
+        choices=SCOPES,
+        default=holding.FULL,
+        help="which verbs what runs under the hold may send: motion = the motion, observe and routine verbs (a refused verb is a result)",
+    )
     ap.add_argument("--who", default=os.environ.get("SP2_WHO") or getpass.getuser())
     ap.add_argument("--hub", default="real", help="a hub's name in deploy/ops.json, or its URL")
     ap.add_argument("--for", dest="minutes", type=float, default=45.0, help="minutes an interactive hold lasts")
@@ -116,7 +124,7 @@ def main(argv: list[str] | None = None) -> int:
 
     signal.signal(signal.SIGTERM, stop)
     why = args.why or " ".join(args.command)[:120] or "an interactive window"
-    keeper = Keeper(args.hub if "://" in args.hub else paths.url(args.hub), why, args.who)
+    keeper = Keeper(args.hub if "://" in args.hub else paths.url(args.hub), why, args.who, args.scope)
     keeper.take(args.wait * 60)
     child = None
     try:

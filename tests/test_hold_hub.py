@@ -94,3 +94,68 @@ def test_the_keeper_holds_while_its_command_runs_and_lets_go_after(tmp_path, mon
             assert not (tmp_path / holding.FILE).exists()
 
     run(go(), 240)
+
+
+@pytest.mark.usefixtures("patient_emulator")
+def test_a_hold_that_ends_while_the_machine_is_faulted_leaves_the_drives_holding(tmp_path, monkeypatch):
+    """#998: a deliberate end of a hold released the drives even in a fault; a fault holds power where it stands, only an explicit release lets it go."""
+    monkeypatch.setattr(holding, "record_path", lambda: tmp_path / holding.FILE)
+    from host.session import powerverb
+
+    released = []
+    real_power = powerverb.power
+    monkeypatch.setattr(powerverb, "power", lambda live, msg: (released.append(msg), real_power(live, msg))[1])
+
+    async def go():
+        async with emu_server(booted=True) as (c, hub, _):
+            pumping(c)
+            a = await c.ws_connect("/ws?role=agent&hold=h5")
+            await next_msg(a, "hello", 120)
+            live = hub.live
+            await say(a, type="hold", why="a REAL window", who="me", id="cli-1")
+            await next_msg(a, "hold")
+            await say(a, type="claim")
+            await enable_on(a, live)
+            live.session.emulator.command("fault 2 lose_enable")  # (a drive loses its enable: the machine faults)
+            await until(lambda: live.session.status().fault, 60)
+            released.clear()  # (the enable above)
+            await say(a, type="hold", action="release", id="cli-2")
+            await next_msg(a, "hold", action="release")
+            assert not (tmp_path / holding.FILE).exists()
+            await asyncio.sleep(3.0)  # (the watchdog's pass: WATCH_HZ)
+            assert released == [], released  # no F3: the end of the hold released nothing
+            assert live.session.status().fault, live.session.status()
+            await a.close()
+
+    run(go(), 240)
+
+
+@pytest.mark.usefixtures("patient_emulator")
+def test_a_motion_scope_hold_refuses_what_powers_down_and_the_refusal_is_a_result(tmp_path, monkeypatch):
+    monkeypatch.setattr(holding, "record_path", lambda: tmp_path / holding.FILE)
+
+    async def go():
+        async with emu_server(booted=True) as (c, hub, _):
+            pumping(c)
+            a = await c.ws_connect("/ws?role=agent&hold=h6")
+            await next_msg(a, "hello", 120)
+            live = hub.live
+            await say(a, type="hold", why="a trial", who="agent", scope="motion", id="cli-1")
+            assert (await next_msg(a, "hold"))["data"]["scope"] == "motion"
+            await say(a, type="claim")
+            await enable_on(a, live)  # (enable is a motion verb: the machine is on)
+            for msg in ({"type": "power", "action": "release"}, {"type": "power", "action": "motor", "to": "off"}, {"type": "calrun", "action": "zero.apply"}):
+                await say(a, **msg)
+                no = await next_msg(a, "refused")
+                name = msg["type"] + "." + msg["action"]
+                assert no["code"] == "outside_scope" and name in no["message"] and "`motion`" in no["message"], no
+            assert live.session.status().state == "on"  # nothing was done, and the connection goes on
+            await say(a, type="power", action="stop")  # (a stop is everybody's)
+            await until(lambda: live.session.status().state == "stopped")
+            await say(a, type="hold", action="renew", id="cli-2")
+            assert (await next_msg(a, "hold", action="renew"))["ok"]
+            await say(a, type="hold", why="a wider one", who="agent", id="cli-3")  # (the same id asking for the bench: not widened)
+            assert "cannot become bench" in (await next_msg(a, "refused"))["message"]
+            await a.close()
+
+    run(go(), 240)

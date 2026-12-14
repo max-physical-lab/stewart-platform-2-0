@@ -72,7 +72,11 @@ _ROWS: tuple[Verb, ...] = (
             summary=summary,
         )
         for action, spec, summary in (
-            (None, "why:str who?:str ttl_s?:num[1,1800]", "take the bench for this connection's hold: others' commands are refused while it lives"),
+            (
+                None,
+                "why:str who?:str ttl_s?:num[1,1800] scope?:enum(host.contract.verbs:SCOPES)",
+                "take the bench for this connection's hold: others' commands are refused while it lives; scope motion: its own connections may send only the motion, observe and routine verbs",
+            ),
             ("renew", "ttl_s?:num[1,1800]", "carry the hold on (a holder that stops renewing loses it, and the drives are released)"),
             ("release", "", "let the bench go: the drives are released"),
         )
@@ -373,4 +377,26 @@ _ROWS: tuple[Verb, ...] = (
 
 # the rows that move or calibrate: an absent machine (no G474 plugged in, host/machine/absent.py) refuses them (the real admit's device check)
 NEEDS_DEVICE_TYPES = frozenset({"power", "mode", "move", "park", "script", "stopScript", "calrun", "stream"})
-VERBS: tuple[Verb, ...] = tuple(replace(v, needs_device=True) if v.type in NEEDS_DEVICE_TYPES else v for v in _ROWS)
+# the rows a hold of scope `motion` refuses (verbs.SCOPES): powering down, flashing (fw, esp), calibrating, zeroing, restoring, injecting; a stop (calrun.job.stop) and the reads stay everybody's
+BENCH_ONLY = frozenset(
+    {
+        "power.release",
+        "power.motor",
+        "power.reboot",
+        "power.recover",
+        "power.inject",
+        "fw.log",
+        "fw.settle",
+        "esp.send",
+        "esp.flash",
+        "fan.set",
+        "cal.vision.live",
+        "cal.vision.measure",
+        "cal.vision.still",
+        *(v.name for v in CAL_ROWS if v.type == "calrun" and not v.stop),
+    }
+)
+assert BENCH_ONLY <= {v.name for v in _ROWS}, sorted(BENCH_ONLY - {v.name for v in _ROWS})  # (a name that matches no row guards nothing)
+VERBS: tuple[Verb, ...] = tuple(
+    replace(v, needs_device=v.needs_device or v.type in NEEDS_DEVICE_TYPES, scope="bench" if v.name in BENCH_ONLY else v.scope) for v in _ROWS
+)
