@@ -88,17 +88,22 @@ def locate(rel: str, state: Path | None = None, cold: Path | None = None) -> Loc
     if Path(rel).is_absolute() or ".." in Path(rel).parts:
         raise ValueError(f"{rel!r} is not a path under the state dir; give it relative (e.g. 'tapes/real-1.tape.mcap')")
     online = cold is not None and cold.is_dir()
-    here, there = state / rel, (cold / rel if online and cold is not None else None)
+    here = state / rel
+    copy = _cold_copy(cold / rel) if online and cold is not None else None
     sha = ledger(state, cold).get(rel)
-    on_cold = there is not None and there.exists()
-    packed = there.with_name(there.name + ".gz") if there is not None and not on_cold else None  # packed on the drive: same record, smaller encoding
     if here.exists():
-        return Location(rel, "both" if on_cold else "local", here, sha, online)
-    if on_cold:
-        return Location(rel, "cold", there, sha, online)
-    if packed is not None and packed.exists():
-        return Location(rel, "cold", packed, sha, online, "gzip")
+        return Location(rel, "both" if copy else "local", here, sha, online)
+    if copy is not None:
+        return Location(rel, "cold", copy[0], sha, online, copy[1])
     return Location(rel, "offline" if sha is not None and not online else "missing", None, sha, online)
+
+
+def _cold_copy(there: Path) -> tuple[Path, Literal["gzip"] | None] | None:
+    """The drive's copy of one record: the file itself, else its `.gz` (core/storepack.py: same content, smaller encoding)."""
+    if there.exists():
+        return there, None
+    packed = there.with_name(there.name + ".gz")
+    return (packed, "gzip") if packed.exists() else None
 
 
 def resolve(rel: str, state: Path | None = None, cold: Path | None = None) -> Path:
