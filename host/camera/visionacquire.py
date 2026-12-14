@@ -43,7 +43,7 @@ def acquire(live, frames: int = FRAMES, on_frame=None, tau: float = 0.0) -> dict
         reads.stop()
     rows = rows[:frames]
     if len(rows) < frames:  # (the frames did not come in ACQUIRE_S: no still)
-        return {"seen": _seen(rows), "corners": max((len(r["ids"]) for r in rows), default=0), "sticker_corners": _most(rows, "sids"), "paired": 0}
+        return _missed(rows, 0)
     for r in rows:
         q, _ = reads.at([r["mono"] - tau])
         if np.isfinite(q).all():
@@ -51,16 +51,17 @@ def acquire(live, frames: int = FRAMES, on_frame=None, tau: float = 0.0) -> dict
     found = stills(rows) or stills(rows, "stickers")  # (the board's corners when it is on, else the stickers', #1030: host/cal/geomjudge.py target)
     if not found:
         paired = sum("q" in r for r in rows)
-        return {
-            "seen": _seen(rows),
-            "corners": max(len(r["ids"]) for r in rows),
-            "sticker_corners": _most(rows, "sids"),
-            "paired": paired,
-            **({} if paired else {"reads": reads.why(rows[-1]["mono"] - tau)}),
-        }
+        return _missed(rows, paired, None if paired else reads.why(rows[-1]["mono"] - tau))
     s = max(found, key=lambda s: s.frames)
     ik, pk = KEYS[s.target]
     return {"q": s.q.tolist(), "ids": [], "px": [], "sids": [], "spx": [], ik: s.ids.tolist(), pk: s.px.tolist(), "mono": float(s.t[1]), "frames": s.frames}
+
+
+def _missed(rows: list[dict], paired: int, reads_why: str | None = None) -> dict:
+    """No still: whether any frame saw the board or the stickers, the most corners of each one frame saw, how many frames had reads (and, with
+    none, why the reads did not pair)."""
+    out = {"seen": _seen(rows), "corners": _most(rows, "ids"), "sticker_corners": _most(rows, "sids"), "paired": paired}
+    return out if reads_why is None else {**out, "reads": reads_why}
 
 
 def _seen(rows: list[dict]) -> bool:
