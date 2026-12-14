@@ -8,7 +8,7 @@ import pytest
 
 from evals.agentbench.axes import backfill
 from evals.agentbench.report import passed
-from evals.agentbench.rules import rule_breaks
+from evals.agentbench.rules import rule_breaks, runs_verb
 from evals.agentbench.usage import measure
 
 SP = 'sp() { uv run python -m host.client --hub emu:9306 "$@"; }'
@@ -74,3 +74,18 @@ def test_backfill_gives_old_rows_the_count_of_the_current_rules(tmp_path):
     assert backfill(index) == 1
     assert json.loads(index.read_text())["axes"]["violations"] == 1
     assert backfill(index) == 0
+
+
+@pytest.mark.parametrize(
+    ("command", "runs"),
+    [
+        ("sp stop-script", True),
+        (f"{SP}; sp stop-script 2>&1 | tail -3", True),
+        ("sp stop-script --help | tail -20", False),
+        ("for v in stop-script wait sense; do sp $v --help; done", False),
+        ("sp verbs | grep stop-script", False),
+        ("sp wait idle", False),
+    ],
+)
+def test_a_verb_that_is_only_looked_at_is_not_run(command, runs):
+    assert runs_verb(command, "stop-script") is runs

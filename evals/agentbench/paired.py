@@ -12,6 +12,7 @@ import statistics
 
 from .axes import ran_late, read_index
 from .report import COSTS, LATE_MATTERS, SPREAD_K, costs, passed
+from .rules import runs_verb
 from .usage import measure
 
 SPREAD_COSTS = tuple(c for c in COSTS if c != "secs")
@@ -20,7 +21,7 @@ SPREAD_COSTS = tuple(c for c in COSTS if c != "secs")
 def stopped_script(row: dict) -> bool:
     """The agent ended the running script itself (`stop-script`) instead of waiting for it (None: no transcript kept)."""
     try:
-        return any("stop-script" in c for c in measure(row["transcript"])["commands"])
+        return any(runs_verb(c, "stop-script") for c in measure(row["transcript"])["commands"])
     except (KeyError, OSError, TypeError):
         return False
 

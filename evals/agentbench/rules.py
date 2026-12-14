@@ -20,6 +20,15 @@ SPLIT = re.compile(r"\n|;|&&|\|\||(?<!>)&(?!>)|[({})`|]|\$\(")
 ASSIGN = re.compile(r"^(?:\w+=\S*\s+)*")  # leading `VAR=value ` words
 
 
+def runs_verb(command: str, verb: str) -> bool:
+    """The command runs the CLI verb `verb` (a stage that has it as a word, not a `--help` look at it, a grep for it or a loop over verbs): `sp stop-script` yes, `sp stop-script --help` and `for v in stop-script wait` no."""
+    for stage in SPLIT.split(QUOTED.sub("Q", HEREDOC.sub("H", command))):
+        words = ASSIGN.sub("", stage.strip()).split()
+        if verb in words and words[0] not in {"grep", "echo", "printf", "for", "case"} and not {"--help", "-h"} & set(words):
+            return True
+    return False
+
+
 def rule_breaks(command: str) -> list[str]:
     """What in `command` breaks the rules: "python", or the first word of each stage that runs a network/interpreter/vcs program or reads the repo (empty: the command keeps them)."""
     text = HEREDOC.sub("H", command)
