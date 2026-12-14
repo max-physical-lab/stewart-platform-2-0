@@ -1,0 +1,230 @@
+"""The daily report: the seven numbers that say whether work is getting smoother (#1028), each read from its own source, each with its change
+from the previous day. A number whose source does not exist yet says so ("not yet measured") and stays in the report.
+
+    uv run python -I tools/dailyreport.py [--save] [--state DIR]
+
+  1 scheduling wait      `jobdesk waits --hours 24`: task-hours waited and the three biggest causes
+  2 push retries        `jobdesk land` (not built: not yet measured)
+  3 lint time-to-failure  the run records (design/out/estimates, both Macs): median and p90 of the failed `tools/lint.sh` runs of the last 24 h
+  4 issue net change     issues opened and closed, read by number (tools/debtreport.py)
+  5 program size         lines per zone and its budget left (tools/complexity_gate.py), net lines of the last 24 h per zone
+  6 REAL scorecard       the newest `bench.card report -o <state>/card/NAME.json`: per ball, the front and its trials, with the file's date
+  7 agentbench           <state>/agentbench/index.jsonl: the newest graded agent run per task and machine (the index keeps the total only)
+
+`--save` writes today's numbers to <state>/dailyreport/DATE.json; the change column compares with the newest earlier file there. The state
+directory is $SP2_STATE_DIR (default ~/sp2-state). The report is text; the caller sends it, this tool changes nothing else."""
+
+from __future__ import annotations
+
+import argparse
+import json
+import math
+import os
+import re
+import statistics
+import subprocess
+import sys
+import time
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
+from typing import Any
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+from tools import complexity_gate as cg
+from tools import debtreport as dr
+
+NOT_YET = "not yet measured"
+
+
+def state_dir(arg: str | None) -> Path:
+    return Path(arg or os.environ.get("SP2_STATE_DIR") or Path.home() / "sp2-state")
+
+
+def run(*cmd: str) -> str | None:
+    proc = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True)
+    return proc.stdout if proc.returncode == 0 else None
+
+
+def waits() -> dict[str, Any] | None:
+    """1: `jobdesk waits --hours 24` -> {tasks, hours, causes: [[label, hours], x3]}."""
+    out = run("jobdesk", "waits", "--hours", "24")
+    head = re.search(r"(\d+) tasks ended in the last \d+ h; they waited ([\d.]+) task-hours", out or "")
+    if not out or not head:
+        return None
+    causes = []
+    for line in out.split("by kind of work")[0].splitlines():
+        m = re.match(r"\s+([\d.]+) h\s+\d+%\s+(.+)", line)
+        if m:
+            causes.append([m.group(2).strip(), float(m.group(1))])
+    return {"tasks": int(head.group(1)), "hours": float(head.group(2)), "causes": causes[:3]}
+
+
+def land() -> dict[str, Any] | None:
+    """2: push-to-main retries come from `jobdesk land`'s report; the verb does not exist yet (Agent3), so there is nothing to read."""
+    return None
+
+
+def estimate_dir() -> Path:
+    if os.environ.get("SP2_ESTIMATE_DIR"):
+        return Path(os.environ["SP2_ESTIMATE_DIR"])
+    common = run("git", "rev-parse", "--path-format=absolute", "--git-common-dir")
+    return Path(common.strip()).parent / "design" / "out" / "estimates" if common else ROOT / "design" / "out" / "estimates"
+
+
+def pct(xs: list[float], q: float) -> float:
+    """Nearest rank."""
+    s = sorted(xs)
+    return s[min(len(s) - 1, max(0, math.ceil(q * len(s)) - 1))]
+
+
+def lint(now: float) -> dict[str, Any] | None:
+    """3: the failed `tools/lint.sh` runs of the last 24 h (records of this Mac and the mirror of the other): count, median and p90 of their seconds."""
+    root = estimate_dir()
+    files = {p.name: p for p in [*root.glob("runs/*.json"), *root.glob("mirror/*/runs/*.json")]}
+    runs = []
+    for p in files.values():
+        try:
+            r = json.loads(p.read_text())
+        except (OSError, ValueError):
+            continue
+        if "tools/lint.sh" in str(r.get("cmd", "")) and r.get("started", 0) >= now - 86400:
+            runs.append(r)
+    failed = [float(r["elapsed_s"]) for r in runs if r.get("rc") != 0]
+    if not runs:
+        return None
+    return {"runs": len(runs), "failed": len(failed), "median_s": statistics.median(failed) if failed else None, "p90_s": pct(failed, 0.9) if failed else None}
+
+
+def issues(now: datetime) -> dict[str, Any]:
+    """4: opened, closed and open now."""
+    opened, closed, open_now = dr.tally(dr.sweep("max-physical-lab/stewart-platform-2-0"), now - timedelta(hours=24))
+    return {"opened": sum(opened.values()), "closed": sum(closed.values()), "open": open_now}
+
+
+def size(now: datetime) -> dict[str, Any] | None:
+    """5: lines per zone at origin/main, the budget left and the net lines of the last 24 h per zone (the top four)."""
+    base = cg.window_base(now)
+    if base is None:
+        return None
+    ref = "origin/main"
+    lines, old = cg.zone_lines_at(ref), cg.zone_lines_at(base[0])
+    left = {z: old[z] + cg.WINDOW_DAYS * cg.BUDGET_PER_DAY[z] - lines[z] for z in lines}
+    net = {z: a - d for z, (a, d) in dr.net_lines(ref, now - timedelta(hours=24)).items()}
+    return {"lines": lines, "left": left, "net": dict(sorted(net.items(), key=lambda kv: -abs(kv[1]))[:4])}
+
+
+def card(root: Path) -> dict[str, Any] | None:
+    """6: the newest card file of the state dir: per ball group, the REAL front with each variant's trials."""
+    files = sorted((root / "card").glob("*.json"), key=lambda p: p.stat().st_mtime) if (root / "card").is_dir() else []
+    for p in reversed(files):
+        try:
+            doc = json.loads(p.read_text())
+            cells, checks = doc["card"], doc["checks"]
+        except (OSError, ValueError, KeyError, TypeError):
+            continue
+        groups = {}
+        for g, by in cells.items():
+            if "real" in by:
+                front = checks[g]["real"]["front"]["front"]
+                groups[g] = {"front": front, "trials": {v: by["real"][v]["trials"] for v in by["real"]}}
+        return {"file": p.name, "date": datetime.fromtimestamp(p.stat().st_mtime).strftime("%m-%d"), "groups": groups}
+    return None
+
+
+def bench(root: Path) -> dict[str, Any] | None:
+    """7: the newest graded agent run per task and machine from the index: {task/machine: {total, date}}."""
+    index = Path(os.environ.get("AGENTBENCH_KEPT") or root / "agentbench") / "index.jsonl"
+    if not index.exists():
+        return None
+    latest: dict[str, dict] = {}
+    for line in index.read_text().splitlines():
+        r = json.loads(line) if line.strip() else {}
+        if r.get("purpose") == "grade" and r.get("who") == "agent" and r.get("total") is not None:
+            latest[f"{r['task']}/{r['machine']}"] = {"total": r["total"], "date": time.strftime("%m-%d", time.localtime(r["at"]))}
+    return latest or None
+
+
+def delta(now: float | None, before: float | None, fmt: str = "{:+.1f}") -> str:
+    return "" if now is None or before is None else f" ({fmt.format(now - before)})"
+
+
+def previous(root: Path, today: str) -> dict[str, Any]:
+    files = sorted(p for p in (root / "dailyreport").glob("*.json") if p.stem < today) if (root / "dailyreport").is_dir() else []
+    return json.loads(files[-1].read_text()) if files else {}
+
+
+def render(d: dict[str, Any], prev: dict[str, Any]) -> list[str]:
+    """One page: a block per number; `(+x)` is the change from the previous day's file."""
+    out = [f"Daily report {d['date']} (change vs {prev.get('date', 'no earlier file')})", ""]
+    w, pw = d["waits"], prev.get("waits") or {}
+    out.append("1 Scheduling wait: " + (f"{w['hours']:.0f} task-h over {w['tasks']:,} tasks{delta(w['hours'], pw.get('hours'), '{:+.0f}')}" if w else NOT_YET))
+    if w:
+        out.append("    top: " + "; ".join(f"{label} {h:.0f} h" for label, h in w["causes"]))
+    out.append("2 Push-to-main retries: " + (NOT_YET + " (jobdesk land is not built)" if d["land"] is None else str(d["land"])))
+    lt, pl = d["lint"], prev.get("lint") or {}
+    if lt is None:
+        out.append("3 Lint time-to-failure: " + NOT_YET + " (no lint run records)")
+    elif lt["failed"] == 0:
+        out.append(f"3 Lint time-to-failure: no failure in {lt['runs']} runs")
+    else:
+        out.append(
+            f"3 Lint time-to-failure: median {lt['median_s']:.0f} s{delta(lt['median_s'], pl.get('median_s'), '{:+.0f}')}, p90 {lt['p90_s']:.0f} s, {lt['failed']} of {lt['runs']} runs failed"
+        )
+    i, pi = d["issues"], prev.get("issues") or {}
+    out.append(
+        f"4 Issues: opened {i['opened']}, closed {i['closed']}, net {i['opened'] - i['closed']:+d}; open now {i['open']}{delta(i['open'], pi.get('open'), '{:+.0f}')}"
+    )
+    s, ps = d["size"], prev.get("size") or {}
+    if s is None:
+        out.append("5 Program size: " + NOT_YET)
+    else:
+        for z in s["lines"]:
+            pn = (ps.get("lines") or {}).get(z)
+            out.append(f"5 {z}/: {s['lines'][z]:,} lines{delta(s['lines'][z], pn, '{:+,.0f}')}, budget left {s['left'][z]:,}, net 24 h {s['net'].get(z, 0):+,}")
+        out.append("    other zones, net 24 h: " + ", ".join(f"{z} {n:+,}" for z, n in s["net"].items() if z not in s["lines"]))
+    c = d["card"]
+    out.append("6 REAL scorecard: " + (f"{c['file']} ({c['date']})" if c else NOT_YET + f" (no card file in {d['state']}/card)"))
+    if c:
+        pg = (prev.get("card") or {}).get("groups") or {}
+        for g, v in c["groups"].items():
+            changed = "" if g not in pg else (" (front unchanged)" if pg[g]["front"] == v["front"] else f" (front was {', '.join(pg[g]['front'])})")
+            out.append(f"    {g}: front {', '.join(v['front'])}; trials " + ", ".join(f"{k} {n}" for k, n in v["trials"].items()) + changed)
+    b, pb = d["bench"], prev.get("bench") or {}
+    out.append("7 agentbench: " + ("newest graded agent run per task (per-axis scores are not in the index: not yet measured)" if b else NOT_YET))
+    for k, r in (b or {}).items():
+        out.append(f"    {k}: {r['total']} ({r['date']}){delta(r['total'], (pb.get(k) or {}).get('total'))}")
+    return out
+
+
+def collect(root: Path) -> dict[str, Any]:
+    now = datetime.now(UTC)
+    return {
+        "date": now.strftime("%Y-%m-%d"),
+        "state": str(root),
+        "waits": waits(),
+        "land": land(),
+        "lint": lint(now.timestamp()),
+        "issues": issues(now),
+        "size": size(now),
+        "card": card(root),
+        "bench": bench(root),
+    }
+
+
+def main(argv: list[str]) -> int:
+    ap = argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0])
+    ap.add_argument("--save", action="store_true", help="write today's numbers to <state>/dailyreport/DATE.json")
+    ap.add_argument("--state", help="the state directory (default $SP2_STATE_DIR or ~/sp2-state)")
+    args = ap.parse_args(argv)
+    root = state_dir(args.state)
+    data = collect(root)
+    print("\n".join(render(data, previous(root, data["date"]))))
+    if args.save:
+        (root / "dailyreport").mkdir(parents=True, exist_ok=True)
+        (root / "dailyreport" / f"{data['date']}.json").write_text(json.dumps(data, indent=1) + "\n")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
