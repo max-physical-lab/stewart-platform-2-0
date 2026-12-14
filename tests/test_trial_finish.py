@@ -20,7 +20,7 @@ def _live(emitted: list, since=None) -> Any:
     runner = SimpleNamespace(lock=threading.RLock(), since=since or (lambda mark: {"overruns": 0, "ticks": 1}), mark=lambda: 0)
     live: Any = real_live(None, emitted.append)
     live.session = session_stub(host=host, runner=runner, mode="trial")
-    live.trials.trial = SimpleNamespace(over=lambda t: False, stage="S1", mode="balance", record=None)
+    live.trials.trial = SimpleNamespace(over=lambda t: False, stage="S1", mode="balance", record=None, ctl="")
     live.trials.meter, live.trials.mark, live.trials.sig = None, 0, "sig"
     live.recs.recording, live.started_by = None, None
     live.spec = SimpleNamespace(kind="real")
@@ -39,7 +39,7 @@ def test_a_failed_evidence_write_is_said_to_the_page_and_the_trial_still_ends(mo
     monkeypatch.setattr(realmodes, "finish", full_disk)
     monkeypatch.setattr(realmodes, "store_path", lambda kind: "x")
     live = _live(emitted)
-    tr = SimpleNamespace(stage="S1", mode="balance", record="r9")
+    tr = SimpleNamespace(stage="S1", mode="balance", record="r9", ctl="")
     realmodes.finish_trial(live, tr, None, "stopped", "sig", "real", 0.0)
     errors = [m for m in emitted if m["type"] == "error"]
     assert errors and "No space left on device" in errors[0]["message"], "the page was not told the evidence was lost"
