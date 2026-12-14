@@ -5,10 +5,12 @@ when the start fails and kept by the trial it installs."""
 from __future__ import annotations
 
 from types import SimpleNamespace
+from typing import Any, cast
 
 import pytest
 
 from host.served import realmodes
+from host.served.realsensor import RealSensor
 from tests.certify_support import TWIN_RIG, balance_live
 
 
@@ -71,25 +73,31 @@ def test_the_balance_is_logged_with_the_level_why_read_before_it_was_installed(m
     assert [k["level_why"] for a, k in seen if a[0] == "mode"] == ["no base level"]
 
 
-class _Camera:
-    """A camd camera a trial holds (host/served/realsensor.py RealSensor): what it was asked, in order."""
+class _Source:
+    """camd's side of a held camera (host/served/realsensor.py Holdable): `why` is the subscription's refusal, None a frame flowing."""
 
-    def __init__(self, why: str | None = None):
-        self.events: list[str] = []
-        self.why = why
+    def __init__(self, events: list[str], why: str | None):
+        self.events, self.open_error, self.phase = events, why, "idle"
 
-    def hold(self):
-        from host.served.realsensor import Hold
-
+    def acquire(self):
         self.events.append("hold")
-        return Hold(self)
+        self.phase = "live" if self.open_error is None else "opening"
 
     def release(self):
         self.events.append("release")
+        self.phase = "idle"
 
-    def wait_ready(self):
+
+class _Camera(RealSensor):
+    """The real sensor over that source, so a trial meets RealSensor's own interface (#1152): what it was asked, in order."""
+
+    def __init__(self, why: str | None = None):
+        self.events: list[str] = []
+        super().__init__(_Source(self.events, why), cast(Any, None), lambda: 0.0)
+
+    def wait_ready(self, timeout: float = 1.0):
         self.events.append("ready?")
-        return self.why
+        return super().wait_ready(timeout)
 
 
 def _with_camera(monkeypatch, why: str | None = None):
@@ -115,6 +123,15 @@ def test_a_camera_that_does_not_open_refuses_the_trial_and_lets_go(monkeypatch):
     live, cam = _with_camera(monkeypatch, why="camd refused the subscription: recording")
     live.start_trial = lambda *a, **k: pytest.fail("a trial must not start")
     with pytest.raises(ValueError, match="camera: camd refused the subscription: recording: the trial is not run"):
+        realmodes.start(live, "page", {"type": "mode", "mode": "balance"})
+    assert cam.events[-1] == "release" and live.trials.camera is None and live.session.host.mode is None
+
+
+def test_a_dark_picture_refuses_the_trial_and_lets_go(monkeypatch):
+    live, cam = _with_camera(monkeypatch)
+    cam.newest = cast(Any, SimpleNamespace(det={"lum": 5.0}))  # (the newest frame the tick took in)
+    live.start_trial = lambda *a, **k: pytest.fail("a trial must not start")
+    with pytest.raises(ValueError, match="the camera's picture is dark"):
         realmodes.start(live, "page", {"type": "mode", "mode": "balance"})
     assert cam.events[-1] == "release" and live.trials.camera is None and live.session.host.mode is None
 
