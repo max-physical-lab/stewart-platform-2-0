@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import Any
+
 import pytest
 
 from evals.agentbench import real, tasks, tour
@@ -208,11 +210,12 @@ def test_tour_and_recover_run_with_a_ball_on_the_plate_and_a_ball_that_left_stop
         case, _ = real.build(task, 1, SESSION)
         setup(_Hub({("sense",): {"result": {"ball": {"on_plate": True}}}}), case)  # no Skip
     case, _ = real.build("tour", 1, SESSION)
+    resting: Any = _Hub({("sense",): {"result": {"ball": {"on_plate": True}}}})
+    gone: Any = _Hub({("sense",): {"result": {"ball": {"on_plate": False}}}})
     case.truth["ball_before"] = True
-    assert not real.ball_left(_Hub({("sense",): {"result": {"ball": {"on_plate": True}}}}), case)
-    assert real.ball_left(_Hub({("sense",): {"result": {"ball": {"on_plate": False}}}}), case)
+    assert not real.ball_left(resting, case) and real.ball_left(gone, case)
     case.truth["ball_before"] = False
-    assert not real.ball_left(_Hub({("sense",): {"result": {"ball": {"on_plate": False}}}}), case)
+    assert not real.ball_left(gone, case)
 
 
 def test_a_locate_case_needs_a_ball_and_grades_the_two_reads_against_the_machine_now():
