@@ -11,7 +11,9 @@ import re
 PYTHON = re.compile(r"\bpython3?\b(?!\s+-m\s+host\.client\b)")  # (all python but the CLI, wherever it stands: a pipe stage, `sh -c`, `uv run python -c`)
 OTHER = frozenset("curl wget node perl ruby git".split())
 READERS = frozenset("cat head tail sed awk grep rg find ls wc less more tree bat nl od xxd file stat".split())
-REPO = re.compile(r"(^|/)\.claude/worktrees/|^(\./)?(host|core|docs|tests|tools|evals|bench|control|firmware|design|deploy|cad|web|hwc)(/|$)|\.(py|md|toml)$|^\.\.?/?$")
+REPO = re.compile(
+    r"(^|/)\.claude/worktrees/|^(\./)?(host|core|docs|tests|tools|evals|bench|control|firmware|design|deploy|cad|web|hwc)(/|$)|\.(py|md|toml)$|^\.\.?/?$"
+)
 HEREDOC = re.compile(r"<<-?\s*(['\"]?)(\w+)\1[^\n]*\n.*?\n\s*\2\b", re.S)
 QUOTED = re.compile(r"'[^']*'|\"(?:[^\"\\]|\\.)*\"", re.S)
 SPLIT = re.compile(r"\n|;|&&|\|\||(?<!>)&(?!>)|[({})`|]|\$\(")
