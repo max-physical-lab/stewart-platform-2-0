@@ -49,7 +49,7 @@ def main() -> None:
 
     def replay(dropped: list[Frame]) -> np.ndarray:
         pivot = np.array([0.0, 0.0, cam.plate_top + (1 + ball.k) * radius])
-        law = Balancer(ball.k, pivot, ControlSpec(), lag=ball_lag("tennis"))
+        law = Balancer(ball.k, pivot, 12.0, ControlSpec(), lag=ball_lag("tennis"))  # (12.0: the tilt cap these runs had, ControlSpec.tilt_max then)
         mode = Balance(law, ball.k, radius, cam, lag=law.lag, log=False)  # (this calibration has no measured camera noise: the default filter, as on the run)
         skip, out, j = {id(f) for f in dropped}, np.zeros((len(times), 6)), 0
         for i in range(1, len(times)):

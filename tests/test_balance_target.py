@@ -33,7 +33,7 @@ def test_the_reach_is_the_plate_less_the_edge_margin_and_the_approach(plant):
 
 
 def test_the_verb_moves_a_running_balance_and_refuses_what_it_cannot(plant):
-    law = Balancer(0.4, (0.0, 0.0, 60.0), ControlSpec())
+    law = Balancer(0.4, (0.0, 0.0, 60.0), 12.0, ControlSpec())
     live = _live(plant, "balance", law)
     handler = verbs.handler_for(realcmd.REAL_HANDLERS, {"type": "target"})
     assert handler is not None

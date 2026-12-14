@@ -36,4 +36,4 @@ def test_the_balancers_map_and_the_cones_map_say_the_same_pose_for_the_same_lean
 def test_a_lean_past_the_kernels_cap_is_cut_to_the_cap():
     pose = np.zeros(6)
     kernel_pose(1e5, 0.0, 0.4, 12.0, PIVOT, pose)  # (an acceleration far past the cap)
-    assert abs(cone.lean(pose) - 12.0) < 1e-6, "the kernel's pose is cut to its cap (tilt_max deg)"
+    assert abs(cone.lean(pose) - 12.0) < 1e-6, "the kernel's pose is cut to its cap (the cone, deg)"

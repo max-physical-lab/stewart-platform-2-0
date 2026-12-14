@@ -8,6 +8,8 @@ import pytest
 
 from control.balancer import Balancer, ControlSpec
 from control.reference import Infeasible, Path, check
+from core.angle import DEG
+from core.units import G_MM
 
 PIVOT = (0.0, 0.0, 60.0)
 
@@ -47,9 +49,16 @@ def test_check_refuses_a_path_the_plate_cannot_follow_and_names_the_limit():
         Path("square", 40.0, 2.0, 2.0)
 
 
+def _law(k: float) -> Balancer:
+    """A law on a 12° cone shaped as the bound one was before 12-14 (ω 15 rad/s, r of 66°/s): the paths here are within it."""
+    law = Balancer(k, PIVOT, 12.0, ControlSpec())
+    law.shape(15.0, G_MM / (1 + k) * 66.0 * DEG)
+    return law
+
+
 def _track(ff: bool, path: Path, duration: float = 8.0, k: float = 0.4):
     """The law on an ideal plate: the ball's accel is the law's state a (no lag, no camera, no bias), its path from t = 0 at rest on the centre."""
-    law = Balancer(k, PIVOT, ControlSpec())
+    law = _law(k)
     law.set_reference(path, 0.0, feedforward=ff)
     p, v, dt, err = np.zeros(2), np.zeros(2), 1e-3, []
     for i in range(round(duration / dt)):
@@ -71,10 +80,10 @@ def test_the_feedforward_tracks_a_sinusoid_the_fixed_target_law_chases():
 
 def test_a_new_target_replaces_the_path_and_is_the_fixed_target_law():
     path = Path("figure8", 40.0, 2.0, 2.0)
-    a = Balancer(0.4, PIVOT, ControlSpec())
+    a = _law(0.4)
     a.set_reference(path, 0.0)
     a.set_target((10.0, -5.0))
-    b = Balancer(0.4, PIVOT, ControlSpec())
+    b = _law(0.4)
     b.set_target((10.0, -5.0))
     assert a.ref is None
     for i in range(1, 200):

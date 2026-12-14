@@ -390,11 +390,10 @@ def _pose_lost(host: HostLike) -> str | None:
 def _cap(twin: Sequence[TiltPlant] | None) -> tuple[float | None, str | None]:
     """The Balance tilt cap the readiness gate reads (host/session/modectx.py tilt_cap: the reason when it cannot be read; None: no twin yet)."""
     from host.session.modectx import tilt_cap
-    from control.balancer import ControlSpec  # the spec's tilt limit is the cap's other half
 
     if twin is None:
         return None, None
-    cap, why = tilt_cap(twin[0], ControlSpec())
+    cap, why = tilt_cap(twin[0])
     return (None if why is not None else cap), why
 
 

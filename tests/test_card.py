@@ -22,7 +22,7 @@ def make(path, secs=20.0, marks=(), tilt=None, hz=60.0, meta=None, **kw):
     tick = np.arange(0.0, secs, 0.005)
     xy = np.array([path(x) for x in t], float)
     tl = np.array([(tilt or (lambda s: (0.0, 0.0)))(x) for x in tick], float)
-    return of(t, xy, tick, tl, list(marks), secs, meta=meta or {}, **kw)
+    return of(t, xy, tick, tl, list(marks), secs, meta=meta or {}, **{"cap_deg": 12.0, **kw})
 
 
 def steps_of(rec):
@@ -82,9 +82,9 @@ def test_a_ball_unseen_at_the_end_or_off_the_plate_is_tracking_lost_and_one_that
     t = np.arange(0.0, 10.0, 1 / 60)
     tick = np.arange(0.0, 10.0, 0.005)
     zero = np.zeros((len(tick), 2))
-    gone = of(t[t < 7.0], np.zeros((int((t < 7.0).sum()), 2)), tick, zero, [], 10.0)
-    off = of(t, np.full((len(t), 2), 300.0), tick, zero, [], 10.0, edge_mm=140.0)
-    here = of(t, np.zeros((len(t), 2)), tick, zero, [], 10.0)
+    gone = of(t[t < 7.0], np.zeros((int((t < 7.0).sum()), 2)), tick, zero, [], 10.0, cap_deg=12.0)
+    off = of(t, np.full((len(t), 2), 300.0), tick, zero, [], 10.0, cap_deg=12.0, edge_mm=140.0)
+    here = of(t, np.zeros((len(t), 2)), tick, zero, [], 10.0, cap_deg=12.0)
     assert measure(gone)["tracking_lost"] and measure(off)["tracking_lost"] and not measure(here)["tracking_lost"]
 
 
@@ -101,7 +101,7 @@ def test_a_dense_log_is_thinned_to_the_cameras_rate_and_from_log_reads_a_simulat
     t = np.arange(0.0, 5.0, 0.001)
     assert np.diff(t[thin(t, SIGHT_HZ)]).min() >= 1 / SIGHT_HZ - 1e-9
     log = {"t": t, "pos": np.stack([40 * np.exp(-t), 0 * t], axis=1), "cmd": np.zeros((len(t), 6))}
-    tr = from_log(log, meta={"variant": "a"})
+    tr = from_log(log, meta={"variant": "a"}, cap_deg=12.0)
     assert len(tr.t) < 5 * 61 and tr.t_end == pytest.approx(4.999) and not measure(tr)["tracking_lost"]
 
 
@@ -207,7 +207,7 @@ def test_a_hole_in_the_sightings_is_the_dropout_gap_and_is_no_tracking_loss():
     t = np.arange(0.0, 10.0, 1 / 60)
     keep = (t < 5.0) | (t > 5.06)  # (a 60 ms hole in the middle)
     tick = np.arange(0.0, 10.0, 0.005)
-    tr = of(t[keep], np.zeros((int(keep.sum()), 2)), tick, np.zeros((len(tick), 2)), [], 10.0)
+    tr = of(t[keep], np.zeros((int(keep.sum()), 2)), tick, np.zeros((len(tick), 2)), [], 10.0, cap_deg=12.0)
     rec = measure(tr)
     assert steps_of(rec)[0]["dropout_gap_s"] == pytest.approx(0.077, abs=0.01) and not rec["tracking_lost"]
 

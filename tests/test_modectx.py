@@ -22,18 +22,16 @@ def _fake_applied(monkeypatch, fn) -> None:
     monkeypatch.setattr(modectx, "applied_fit", fn)
 
 
-def test_tilt_cap_swallows_runtimeerror_with_reason():
-    spec: Any = SimpleNamespace(tilt_max=0.2)
-
+def test_tilt_cap_is_the_certified_cone_alone_and_swallows_runtimeerror_with_reason():
     class NoCone:
         @property
         def tilt_cap(self):
             raise RuntimeError("no certified cone for this plant")
 
-    assert modectx.tilt_cap(NoCone(), spec) == (0.0, "no certified cone for this plant")
-    assert modectx.tilt_cap(_plant(tilt_cap=None), spec) == (0.2, None)
-    assert modectx.tilt_cap(_plant(tilt_cap=0.15), spec) == (0.15, None)
-    assert modectx.tilt_cap(_plant(tilt_cap=0.3), spec) == (0.2, None)
+    assert modectx.tilt_cap(NoCone()) == (0.0, "no certified cone for this plant")
+    assert modectx.tilt_cap(_plant(tilt_cap=None)) == (0.0, "no certified cone for this ball")
+    assert modectx.tilt_cap(_plant(tilt_cap=0.15)) == (0.15, None)
+    assert modectx.tilt_cap(_plant(tilt_cap=23.22)) == (23.22, None)  # no cap of the law's own below the cone (12° was, until 12-14)
 
 
 def test_from_real_reads_the_session_and_scales_the_certified_cap(monkeypatch):
@@ -60,10 +58,10 @@ def test_from_real_reads_the_session_and_scales_the_certified_cap(monkeypatch):
     ctx = modectx.from_real(live, 0.25)
     assert ctx.kind == "real"
     assert ctx.camera == "cam" and ctx.lag == 0.05 and ctx.planner == "planner"
-    assert ctx.spec.tilt_max == pytest.approx(0.25 * 3.0)  # the rung's share of the certified cap
+    assert ctx.cone == pytest.approx(0.25 * 3.0)  # the rung's share of the certified cap
     assert ctx.next_tick() == 7.5 and ctx.ik == "ik"  # (the crank the law is held to)
-    tuned = modectx.from_real(live, 0.25, {"e": 1.5, "rest": 5.0}).spec  # (a trial's `ctl`, the tilt cap still the rung's)
-    assert (tuned.e, tuned.rest, tuned.tilt_max) == (1.5, 5.0, pytest.approx(0.25 * 3.0))
+    tuned = modectx.from_real(live, 0.25, {"e": 1.5, "rest": 5.0})  # (a trial's `ctl`, the tilt cap still the rung's)
+    assert (tuned.spec.e, tuned.spec.rest, tuned.cone) == (1.5, 5.0, pytest.approx(0.25 * 3.0))
 
 
 def test_from_real_takes_the_measured_camera_noise_into_the_balance_filter(monkeypatch):

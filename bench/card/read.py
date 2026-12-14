@@ -13,9 +13,10 @@ from host.tapes import tape
 from hw.camera import Camera
 
 
-def from_tape(
-    name: str, cam: Camera, center: np.ndarray, radius_mm: float, meta: dict[str, Any] | None = None, cap_deg: float = 12.0, edge_mm: float = 140.0
-) -> Trial:
+OLD_CAP_DEG = 12.0  # the tilt cap of a tape whose header does not say its law's cone (before 2026-12-14: ControlSpec.tilt_max)
+
+
+def from_tape(name: str, cam: Camera, center: np.ndarray, radius_mm: float, meta: dict[str, Any] | None = None, edge_mm: float = 140.0) -> Trial:
     """The tape `name` (a file or a record name of this state dir) as a trial. `radius_mm`: the ball's true radius, which the ball's place on the
     plate is projected with (as bench.ballrun does). The variant is the tape's own `ctl` (what the trial set: `mode balance --ctl`), unless `meta` has one."""
     read = ballrun.read_ball(name, cam, center, radius_mm)
@@ -23,6 +24,7 @@ def from_tape(
     run = read.run
     seen = np.isfinite(read.xy[:, 0])
     ball = (header.get("ball") or {}).get("radius_mm")
+    cap_deg = float((header.get("law") or {}).get("cone_deg", OLD_CAP_DEG))
     info = {
         "tape": read.file.name,
         "variant": str(header.get("ctl") or "default"),

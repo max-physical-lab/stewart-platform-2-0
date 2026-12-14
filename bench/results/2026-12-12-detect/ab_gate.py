@@ -71,7 +71,7 @@ def replay(cam, ball, frames: list[Frame], times, sent, center: np.ndarray, gate
 
     host = Host()
     pivot = np.array([0.0, 0.0, cam.plate_top + (1 + ball.k) * radius])
-    law = Balancer(ball.k, pivot, ControlSpec(), lag=ball_lag("tennis"))
+    law = Balancer(ball.k, pivot, 12.0, ControlSpec(), lag=ball_lag("tennis"))  # (12.0: the tilt cap these runs had, ControlSpec.tilt_max then)
     mode = Balance(law, ball.k, radius, cam, lag=law.lag, log=False)
     why: list = []
     judge = mode.gate.judge

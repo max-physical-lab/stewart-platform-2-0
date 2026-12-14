@@ -7,6 +7,8 @@ import pytest
 from control.balancer import Balancer, ControlSpec
 from control.ctlkernel import tilt_pose
 from control.feasible import RINGS, SPOKES, STENCIL, crank_limits
+from core.angle import DEG
+from core.units import G_MM
 from host.safety.accel import A_PLAN, guard_readings
 from kin.crank import CrankIK
 from plant.ballbody import pivot
@@ -18,10 +20,11 @@ def setup():
     p = Plant("golf")
     spec, cap, ball = ControlSpec(), p.tilt_cap, p.ball
     assert cap is not None and ball is not None
-    tm, k, c = min(spec.tilt_max, cap), ball.k, pivot(p)
-    b = Balancer(k, c, spec)  # (its a_cap and w_cap)
+    tm, k, c = cap, ball.k, pivot(p)  # (the certified cone: the law's only tilt limit)
+    b = Balancer(k, c, tm, spec)  # (its a_cap and, bound, w_cap)
     ik = CrankIK(p.rig)
-    return p, ik, k, c, tm, b, crank_limits(ik, p.home, c, k, tm, b.w_cap, A_PLAN, 937.5)
+    b.bound(ik, p.home, A_PLAN, 937.5)
+    return p, ik, k, c, tm, b, b.limits
 
 
 def _worst(setup, dw: float, trials: int = 12) -> float:
@@ -50,27 +53,43 @@ def _worst(setup, dw: float, trials: int = 12) -> float:
 
 def test_the_limits_hold_the_crank_within_the_budget(setup):
     *_, L = setup
-    worst = _worst(setup, L.dw)
+    worst = _worst(setup, 4 * L.omega * L.w_cap)  # (the whole cone's: the edge's rate and dw)
     assert worst <= L.budget
     assert worst > 0.6 * L.budget  # the walk reaches the bound's neighbourhood: a test that could fail
     assert L.v_peak < 937.5 and 0 < L.margin < 0.1
 
 
+def test_the_bound_law_spends_the_crank_whole_and_nothing_else_caps_it(setup):
+    """The crank's speed, its acceleration and the certified cone are the law's only limits: the budget is spent to the last deg/s² (share of it on
+    the rate's own term, the rest on dw = 4·ω·r), and the cone is the plant's, not a cap of the law's own."""
+    p, _, _, _, tm, b, L = setup
+    assert b.cone == tm == p.tilt_cap and tm > 20  # (golf: 23.6°; the law capped itself at 12° until 12-14)
+    assert b.omega == L.omega and b.w_cap == L.w_cap == L.rate[-1]
+    assert np.all(np.diff(L.rate) <= 0) and L.rate[0] > 1.2 * L.rate[-1]  # (the crank has more room near level: read where the plate is)
+    assert L.H * L.w_cap**2 + L.J * 4 * L.omega * L.w_cap == pytest.approx(L.budget, rel=1e-9)  # the edge: spent whole
+    assert b.rate_at(0.0, 0.0) == L.rate[1] and b.rate_at(b.a_cap, 0.0) == L.rate[-1]  # (one ring out: never above the disk that holds it)
+    with pytest.raises(ValueError, match="share"):
+        crank_limits(None, p.home, b.c, b.k, tm, 1.0, A_PLAN, 937.5)
+
+
 def test_half_again_the_limit_breaks_the_budget(setup):
     *_, L = setup
-    assert _worst(setup, 1.5 * L.dw) > L.budget
+    assert _worst(setup, 1.5 * 4 * L.omega * L.w_cap) > L.budget
 
 
-def _law_worst(setup, spec: ControlSpec, bound: bool, lose: bool = False) -> float:
+def _law_worst(setup, spec: ControlSpec, shape: tuple[float, float] | None = None, lose: bool = False) -> float:
     """The guard's largest reading of the Balancer's own poses under estimates that jump every camera frame (8.3 ms: ±10 mm,
     ±150 mm/s, and now and then 120 mm out, which drives the tilt to its cap), on 1.2/1.3 ms ticks with skipped (2.5 ms),
-    catch-up (0.25 ms) and stalled (30–120 ms) ones; `lose`: now and then no estimate for 20–300 ms."""
-    p, ik, k, c, _, _, _ = setup
+    catch-up (0.25 ms) and stalled (30–120 ms) ones; `lose`: now and then no estimate for 20–300 ms. `shape`: the law's own (ω rad/s, r mm/s³)
+    instead of the crank's (bound)."""
+    p, ik, k, c, tm, _, _ = setup
     rng, worst = np.random.default_rng(1), 0.0
     for _ in range(4):
-        law = Balancer(k, c, spec)
-        if bound:
+        law = Balancer(k, c, tm, spec)
+        if shape is None:
             law.bound(ik, p.home, A_PLAN, 937.5)
+        else:
+            law.shape(*shape)
         t, frame, est, ts, qs, gone = 0.0, 0.0, None, [], [], 0.0
         for _n in range(2400):
             t += float(rng.choice([0.0012, 0.0013, 0.0025, 0.00025, 0.03, 0.12], p=[0.445, 0.445, 0.05, 0.05, 0.007, 0.003]))
@@ -89,16 +108,16 @@ def _law_worst(setup, spec: ControlSpec, bound: bool, lose: bool = False) -> flo
 
 @pytest.mark.parametrize("lose", [False, True])
 def test_the_bound_law_reads_within_the_budget_on_uneven_ticks_and_through_losses(setup, lose):
-    *_, tm, _, L = setup
-    assert _law_worst(setup, ControlSpec(tilt_max=tm), bound=True, lose=lose) <= L.budget
+    *_, L = setup
+    assert _law_worst(setup, ControlSpec(), lose=lose) <= L.budget
 
 
-def test_a_shaper_too_fast_for_the_crank_is_slowed_by_the_bound(setup):
-    """The test above can fail: a shaper ten times faster breaks the budget unbound, and `bound` lowers it until it does not."""
-    *_, tm, _, L = setup
-    fast = ControlSpec(tilt_max=tm, omega=250.0, slew=60.0)
-    assert _law_worst(setup, fast, bound=False) > 2 * L.budget
-    assert _law_worst(setup, fast, bound=True) <= L.budget
+def test_a_shaper_too_fast_for_the_crank_breaks_the_budget(setup):
+    """The test above can fail: shaped by hand (ω 250 rad/s, r of 60°/s) instead of by the crank, the law breaks the budget."""
+    p, *_, L = setup
+    assert p.ball is not None
+    rate = G_MM / (1 + p.ball.k) * 60.0 * DEG
+    assert _law_worst(setup, ControlSpec(), shape=(250.0, rate)) > 2 * L.budget
 
 
 def test_the_grid_is_one_compiled_pass_the_links_reader_does_not_wait_behind(setup):
@@ -112,5 +131,6 @@ def test_the_grid_is_one_compiled_pass_the_links_reader_does_not_wait_behind(set
             asked.append(len(poses))
             return ik.reach_many(poses)
 
-    assert crank_limits(OnePass(), p.home, c, k, tm, b.w_cap, A_PLAN, 937.5) == L
+    again = crank_limits(OnePass(), p.home, c, k, tm, b.spec.share, A_PLAN, 937.5)
+    assert again.omega == L.omega and np.array_equal(again.rate, L.rate)
     assert asked == [(RINGS + 1) * SPOKES * len(STENCIL)]

@@ -16,10 +16,27 @@ def build(ctx: ModeContext, mode: str, plan):
     if mode != "balance":
         raise ValueError(f"{mode!r} is not a control-model mode (host/contract/modereg.py MODES)")
     b = ctx.ball
-    law = Balancer(b.k, ctx.pivot, ctx.spec, lag=ctx.lag)
+    law = Balancer(b.k, ctx.pivot, ctx.cone, ctx.spec, lag=ctx.lag)
     law.bound(ctx.ik, ctx.base, A_PLAN, ctx.planner.crank_speed_max)  # within the crank's cap as the runtime guard reads it (control/feasible.py)
     law.warm()
     return Balance(law, b.k, b.radius_mm, ctx.camera, kf=ctx.kf, lag=ctx.lag, log=False, base=ctx.base, level=ctx.level, approach=(plan, ctx.next_tick()))
+
+
+def limits(mode) -> dict:
+    """A built mode's law as it was bound (control/feasible.py): its cone (deg), the shaper's ω (rad/s), the tilt's rate bound r (mm/s³), dw
+    (mm/s⁴) and the crank's peak speed (deg/s); {} for a mode with no such law."""
+    law = mode.policy if isinstance(mode, Balance) else None
+    if not isinstance(law, Balancer) or law.limits is None:
+        return {}
+    lim = law.limits
+    return {
+        "cone_deg": round(law.cone, 3),
+        "omega": round(law.omega, 3),
+        "w_cap": round(lim.w_cap, 1),
+        "dw": round(lim.dw, 1),
+        "v_peak": round(lim.v_peak, 1),
+        "share": law.spec.share,
+    }
 
 
 def rebase(mode: Balance, t0: float) -> None:

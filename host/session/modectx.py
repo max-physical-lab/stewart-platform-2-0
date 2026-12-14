@@ -6,7 +6,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from functools import lru_cache
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, Protocol
+from typing import Any, Protocol
 
 import numpy as np
 
@@ -14,9 +14,6 @@ from control.estimator import KFSpec
 from core import fileid, paths
 from host.cal import imucal
 from host.cal.calstore import CalStore
-
-if TYPE_CHECKING:
-    from control.balancer import ControlSpec
 
 KF = KFSpec()  # the Balance filter's, the one definition
 
@@ -33,7 +30,8 @@ class ModeContext:
     camera: Any  # hw.camera.Camera
     kf: KFSpec
     lag: float  # s, the drives' lag Balance leads by
-    spec: Any  # control.balancer.ControlSpec (tilt_max under the certified cap)
+    spec: Any  # control.balancer.ControlSpec
+    cone: float  # deg: the tilt the law may use, the rung's share of the cone the plant certifies (tilt_cap)
     ik: Any  # the host's IK (host/session/host.py Host.ik: the identified legs where applied): the crank the law is held to (control/feasible.py)
     planner: Any  # host/rules/dynamics.py Dynamics: plan_path's (the mode's own MjData: it plans on the tick)
     next_tick: Callable[[], float]  # the host's next tick time (an approach's t0)
@@ -64,10 +62,9 @@ def from_real(live, scale: float, ctl: dict | None = None) -> ModeContext:
     mine = dict(ctl or {})  # (a trial's own settings: control/balancer.py trial_overrides)
     filt = {k: mine.pop(k) for k in KF_TUNABLE if k in mine}
     spec = replace(ControlSpec(), **mine)
-    cap, why = tilt_cap(plant, spec)
+    cap, why = tilt_cap(plant)
     if why is not None:
         raise ValueError(f"tilt_cap: {why}")
-    spec = replace(spec, tilt_max=scale * cap)
     rig, ball_name = plant.rig, s.ball
     applied = applied_fit()
     cam = Camera(rig) if applied is None else applied.camera(Camera(rig))
@@ -90,6 +87,7 @@ def from_real(live, scale: float, ctl: dict | None = None) -> ModeContext:
         kf=kf,
         lag=lag,
         spec=spec,
+        cone=scale * cap,
         ik=s.host.ik,
         planner=model_for(rig),
         next_tick=lambda: s.runner.next,
@@ -141,18 +139,21 @@ def level_said() -> dict:
 
 
 class TiltPlant(Protocol):
-    """A plant the Balance tilt cap is read from: its certified cone (None: not set, the spec's limit stands)."""
+    """A plant the Balance tilt cap is read from: its certified cone (None: none for its ball)."""
 
     @property
     def tilt_cap(self) -> float | None: ...
 
 
-def tilt_cap(plant: TiltPlant, spec: ControlSpec) -> tuple[float, str | None]:
-    """The balancer's tilt limit: min(spec.tilt_max, the plant's certified cap) and None, or (0.0, why) when the cap cannot be
-    read (a RuntimeError: no certified cone for this plant). host/served/realframe.py swallowed it (0.0) and host/served/realsession.py
-    raised it; one answer now: 0.0 with the reason, which readiness reports and a mode start refuses on."""
+def tilt_cap(plant: TiltPlant) -> tuple[float, str | None]:
+    """The balancer's tilt limit, the cone the plant certifies reachable for its ball (no other cap: the crank's speed and acceleration
+    are the law's other limits, control/feasible.py), and None; or (0.0, why) when there is none (a RuntimeError, or no cone for a ball
+    of the caller's own). host/served/realframe.py swallowed it (0.0) and host/served/realsession.py raised it; one answer now: 0.0 with
+    the reason, which readiness reports and a mode start refuses on."""
     try:
-        cap = spec.tilt_max if plant.tilt_cap is None else plant.tilt_cap
+        cap = plant.tilt_cap
     except RuntimeError as e:
         return 0.0, str(e)
-    return min(spec.tilt_max, cap), None
+    if cap is None:
+        return 0.0, "no certified cone for this ball"
+    return cap, None

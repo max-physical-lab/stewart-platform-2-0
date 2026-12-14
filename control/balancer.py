@@ -16,8 +16,10 @@ h = min(dt, 1/ω), r the tilt-rate bound in a-units. ω·h ≤ 1, so each step i
   host/safety/accel.py), is ≤ 2·ω·r on regular ticks and ≤ 4·ω·r around a stall longer than 1/ω.
 
 So whatever the estimate does (camera noise, a jump, a ball lost and found, a target moved) the plate's acceleration stays
-bounded. `bound` lowers ω until 4·ω·r is within the crank's bound (control/feasible.py). The ball stays on the plate where
-s·θ̈ < g: 2·ω·r = 35 rad/s² at the default is half of g at the plate's edge (140 mm).
+bounded. The law's only limits are the crank's speed and acceleration and the cone the plant certifies reachable
+(control/feasible.py): a_cap is the cone's, and `bound` takes ω and r from the crank, the budget spent whole at level (`share` of it
+on r, the rest on 4·ω·r) and r read where the plate is (lower toward the cone's edge, where the crank needs more; x1 is kept within
+r/ω of a, so |ȧ| ≤ r there too). A law not yet bound does not run.
 
 **The law.** Per axis, with e = p − target, v, and δ1 = x1 + b, δ2 = a + b (b: the acceleration the model misses, the
 filter's bias, control/estimator.py):
@@ -39,7 +41,7 @@ r̈(τ + lag + 2/ω) (lag: the drives', s), so on the path δ1 = δ2 = 0 and the
 axis; s along the plate, r the ball's radius) (1+k)·s̈ = (h + (1+k)·r)·θ̈ + s·θ̇² − g·sin θ. So every tilt turns about the
 point h = −(1+k)·r, i.e. (1+k)·r above the top (`pivot`, plate frame): the θ̈ term vanishes and the filter's input model
 (gravity alone) holds, exactly so per axis (both tilted, Ry·Rx also twists the plate about its normal: second order). The
-pivot costs a translation (I − R)·c: ~15 mm at 12°.
+pivot costs a translation (I − R)·c: ~15 mm at 12°, ~30 mm at 23°.
 """
 
 from __future__ import annotations
@@ -63,10 +65,8 @@ class ControlSpec:
     e: float = 4.0  # mm } Bryson weights: errors of equal cost
     v: float = 100.0  # mm/s
     u: float = 100.0  # mm/s² of tilt (≈ 0.9° for a solid ball)
-    omega: float = 15.0  # rad/s, the shaper's corner (two stages: ~2/ω of lag)
-    slew: float = 66.0  # deg/s, the tilt's rate bound; 2·ω·slew = 35 rad/s², half of g at the plate's edge
-    level: float = 10.0  # deg/s, the rate back to level without an estimate
-    tilt_max: float = 12.0  # deg, the tilt cap
+    share: float = 0.07  # of the crank's acceleration budget, on the tilt rate's own term (control/feasible.py); the rest sets the shaper's ω
+    level: float = 10.0  # deg/s, the rate back to level without an estimate (no faster than the rate bound)
     target: tuple[float, float] = (0.0, 0.0)  # mm, where the ball should rest
     rest: float = 8.0  # mm: a ball this close to its target that is slow under a leaning plate is left where it is (at_rest; 0: off)
     rest_v: float = 30.0  # mm/s: the speed at which `rest` has faded to nothing
@@ -84,7 +84,7 @@ def overrides(text: str) -> dict[str, float]:
     return out
 
 
-TUNABLE = ("e", "v", "u", "omega", "slew", "level", "rest", "rest_v", "rest_lean")  # what a trial may set (tilt_max is the cap's, target `at`)
+TUNABLE = ("e", "v", "u", "share", "level", "rest", "rest_v", "rest_lean")  # what a trial may set (the cone is the plant's, target `at`)
 
 
 KF_TUNABLE = ("accel", "bias_walk", "adapt_scale")  # and of the estimator's (control/estimator.py KFSpec): its noise model
@@ -92,13 +92,15 @@ KF_TUNABLE = ("accel", "bias_walk", "adapt_scale")  # and of the estimator's (co
 
 def trial_overrides(text: str) -> dict[str, float]:
     """A trial's `ctl` ('k=v,…') as overrides of ControlSpec (TUNABLE) and KFSpec (KF_TUNABLE). ValueError: not one of those,
-    or not a positive number (rest and rest_lean may be 0: off)."""
+    or not a positive number (rest and rest_lean may be 0: off; share is below 1)."""
     out = overrides(text)
     for k, v in out.items():
         if k not in TUNABLE + KF_TUNABLE:
             raise ValueError(f"ctl {k!r}: one of {', '.join(TUNABLE + KF_TUNABLE)}")
         if not (math.isfinite(v) and (v > 0 or (v == 0 and k in ("rest", "rest_lean")))):
             raise ValueError(f"ctl {k}={v!r}: want a positive number")
+        if k == "share" and not v < 1:
+            raise ValueError(f"ctl share={v!r}: a fraction of the crank's budget, below 1")
     return out
 
 
@@ -138,22 +140,32 @@ class Balancer:
     w: NDArray[np.float64]  # (2,) mm/s³, ȧ over the last step
     t: float | None
 
-    def __init__(self, k: float, pivot_mm: ArrayLike, spec: ControlSpec = ControlSpec(), lag: float = 0.0):
-        """`lag`: the drives' (s), which a path's feedforward leads by."""
-        self.k, self.spec, self.lag = k, spec, float(lag)
+    omega: float  # rad/s, the shaper's corner (two stages: ~2/ω of lag), once shaped
+    w_cap: float  # mm/s³, the tilt's rate bound r valid in the whole cone, once shaped (bound: it is higher nearer level, `rate_at`)
+
+    def __init__(self, k: float, pivot_mm: ArrayLike, cone: float, spec: ControlSpec = ControlSpec(), lag: float = 0.0):
+        """`cone`: the tilt (deg) the plant certifies reachable about the pivot (plant/plant.py tilt_cap); `lag`: the drives' (s),
+        which a path's feedforward leads by. It runs once bound (or shaped)."""
+        if not (math.isfinite(cone) and 0 < cone < 90):
+            raise ValueError(f"cone {cone!r}: a tilt in (0, 90) deg")
+        self.k, self.spec, self.lag, self.cone = k, spec, float(lag), float(cone)
         self.c = np.asarray(pivot_mm, float)
         self.r = np.asarray(spec.target, float)
-        self.a_cap = G_MM / (1 + k) * math.sin(spec.tilt_max * DEG)
-        self.w_cap = G_MM / (1 + k) * spec.slew * DEG  # at small tilts
+        self.a_cap = G_MM / (1 + k) * math.sin(cone * DEG)
         self.w_level = G_MM / (1 + k) * spec.level * DEG
         self.limits = None  # control/feasible.py CrankLimits, once bound
         self.ref, self.ref_t0, self.ref_ff = None, 0.0, True  # the path followed (set_reference)
-        self._set_omega(spec.omega)
+        self.K = None
         self.reset()
 
-    def _set_omega(self, omega: float) -> None:
-        self.omega = float(omega)
+    def shape(self, omega: float, w_cap: float) -> None:
+        """The shaper's corner ω (rad/s) and one rate bound r (mm/s³) for the whole cone: a test's own (`bound` reads the crank's)."""
+        self.omega, self.w_cap = float(omega), float(w_cap)
         self.K = gains(self.spec, self.omega)
+
+    def rate_at(self, a_norm: float, h: float) -> float:
+        """mm/s³: the rate bound for a step of h s from |a| = a_norm (bound: the crank's there, control/feasible.py; shaped: w_cap)."""
+        return self.w_cap if self.limits is None else self.limits.rate_at(a_norm, h)
 
     @property
     def dw(self) -> float:
@@ -161,11 +173,12 @@ class Balancer:
         return 2 * self.omega * self.w_cap
 
     def bound(self, ik, base, budget: float, v_max: float) -> None:
-        """Hold the law to the crank on the host's IK `ik` about pose `base` (control/feasible.py crank_limits: within `budget`
+        """Shape the law on the crank of the host's IK `ik` about pose `base` (control/feasible.py crank_limits: within `budget`
         deg/s², the host's plan room host/safety/accel.py A_PLAN, and the crank's speed ceiling v_max deg/s), stalls included:
-        ω is lowered until 4·ω·r fits. Every Balance the host runs is bound; ValueError where the cone cannot be held."""
-        self.limits = crank_limits(ik, base, self.c, self.k, self.spec.tilt_max, self.w_cap, budget, v_max)
-        self._set_omega(min(self.spec.omega, self.limits.dw / (4 * self.w_cap)))
+        r is the crank's, and ω is what 4·ω·r = dw leaves. Every Balance the host runs is bound; ValueError where the cone cannot be held."""
+        limits = crank_limits(ik, base, self.c, self.k, self.cone, self.spec.share, budget, v_max)
+        self.shape(limits.omega, limits.w_cap)
+        self.limits = limits
 
     def set_target(self, xy: ArrayLike) -> None:
         """Rest the ball at `xy` (mm, plate) from the next tick, instead of a path being followed."""
@@ -195,7 +208,7 @@ class Balancer:
 
     def warm(self) -> None:
         """The kernel loaded now (numba: milliseconds, once a process), not on the first tick of the balancing."""
-        tilt_pose(0.0, 0.0, float(self.k), float(self.spec.tilt_max), self.c, np.empty(6))
+        tilt_pose(0.0, 0.0, float(self.k), self.cone, self.c, np.empty(6))
 
     def _want(self, t: float, est: dict) -> np.ndarray:
         """u, the tilt the law wants from an estimate (inside the cap's disk)."""
@@ -208,6 +221,7 @@ class Balancer:
             else:
                 rd = 0.0
         K = self.K
+        assert K is not None  # (shaped: __call__)
         e = est["pos"] - r
         if self.ref is None:
             e = at_rest(e, est["vel"], self.a, self.spec)
@@ -216,15 +230,19 @@ class Balancer:
 
     def __call__(self, t: float, est: dict) -> np.ndarray:
         """The pose for this tick (the module docstring's two steps)."""
+        if self.K is None:
+            raise RuntimeError("Balancer: not bound to a crank (bound) nor shaped: it has no rate bound to run within")
         dt = 0.0 if self.t is None else max(t - self.t, 0.0)
         self.t = t
         h = min(dt, 1 / self.omega)
-        u, rate = (self._want(t, est), self.w_cap) if est["ok"] else (np.zeros(2), self.w_level)
+        r = self.rate_at(math.hypot(self.a[0], self.a[1]), h)
+        u, rate = (self._want(t, est), r) if est["ok"] else (np.zeros(2), min(self.w_level, r))
         self.x1 = self.x1 + _clip(self.omega * h * (u - self.x1), rate * min(h, self.h_prev))
+        self.x1 = self.a + _clip(self.x1 - self.a, r / self.omega)  # (|ȧ| = ω·|x1 − a| ≤ r where r has come down: farther out)
         a = self.a + self.omega * h * (self.x1 - self.a)
         if dt > 0:
             self.w, self.h_prev = (a - self.a) / dt, h
         self.a = a
         pose = np.empty(6)
-        tilt_pose(a[0], a[1], float(self.k), float(self.spec.tilt_max), self.c, pose)
+        tilt_pose(a[0], a[1], float(self.k), self.cone, self.c, pose)
         return pose

@@ -145,7 +145,7 @@ def run(
     j0: float | None = None,
     truth: Ball | None = None,
 ) -> tuple[dict, dict]:
-    """One trial: (metrics, log). `policy`: (nominal ball, plant, control) -> the host's Balance policy
+    """One trial: (metrics, log). `policy`: (nominal ball, plant, control, cone deg) -> the host's Balance policy
     (host/session/modes.py Policy); None: the Balancer of `control`. `servo`, `j0`: a refit
     machine's drive (ident/sim.py World's), the host's filter lag fitted on it. `truth`: the ball physically there when the host does not know it
     (hw/ballsample.py): the host plans with `ball`, the plant has `truth` (no `perturb` of the ball then)."""
@@ -157,11 +157,12 @@ def run(
     if j0 is not None:
         set_j0(p, j0)
     apply_plant(p, pt)
-    cap = tilt_cap(p, nominal)
-    control = replace(control, tilt_max=control.tilt_max if cap is None else min(control.tilt_max, cap))  # certified at home, per ball
+    cone = tilt_cap(p, nominal)  # certified at home, per ball: the law's tilt limit
+    if cone is None:
+        raise ValueError(f"{ball}: no certified Balance cone (npm run space)")
     camera = replace(CameraSpec() if camera is None else camera, stamp=pt.stamp_ms * 1e-3)
     tau = lag(ball, servo, j0)
-    law = Balancer(nominal.k, pivot(p), control, lag=tau) if policy is None else policy(nominal, p, control)
+    law = Balancer(nominal.k, pivot(p), cone, control, lag=tau) if policy is None else policy(nominal, p, control, cone)
     trial = Trial(
         p,
         law,
@@ -183,7 +184,7 @@ def run(
     t0 = p.t
     start = _stage(trial, p, truth, case, t0)
     log = trial.run(case.get("duration", duration))
-    log["t"], log["crank_t"], log["t0"] = log["t"] - t0, log["crank_t"] - t0, t0
+    log["t"], log["crank_t"], log["t0"], log["cone"] = log["t"] - t0, log["crank_t"] - t0, t0, cone
     target = case["to"] if case["kind"] == "retarget" else control.target
     m = metrics(log, p, start, landing=LAND if case["kind"] == "drop" else 0.0, target=target)
     if case["kind"] == "track":

@@ -52,8 +52,7 @@ def hello(live) -> dict:
 
     s, machine_spec = live.snapshot()
     plant, safety = s.ready()
-    spec = ControlSpec()
-    cap, _ = tilt_cap(plant, spec)  # min(spec, certified); 0.0 without a certified Balance cone yet: no tilt is offered to Balance; moves are unaffected
+    cap, _ = tilt_cap(plant)  # the certified cone; 0.0 without one yet: no tilt is offered to Balance; moves are unaffected
     return hostframe.hello_of(
         hostframe.HelloView(
             robot=robotjson.robot_of(live.rig),
@@ -73,7 +72,7 @@ def hello(live) -> dict:
             ratio=live.ratio,
             home=plant.home.tolist(),
             safety=safety,
-            balance={"target": list(spec.target), "tiltMax": cap},
+            balance={"target": list(ControlSpec().target), "tiltMax": cap},
             extra={"level": level_said(), **_sim_hello(live, s, plant, cap), **realroutines.hello(live)},
         )
     )

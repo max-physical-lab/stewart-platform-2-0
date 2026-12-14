@@ -10,7 +10,7 @@ Both take the calibration the host would be given (`cal`: Host.cal, the zero err
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field, replace
+from dataclasses import dataclass, field
 from functools import lru_cache
 
 import numpy as np
@@ -58,12 +58,10 @@ def _trial(p: Plant, w: World, policy, base, cal, tau: float = 0.0, host_cam=Non
 def balance_at(w: World, base, seconds: float, cal=None, xy=(0.0, 0.0), host_cam=None) -> dict:
     """Balance the ball about `base` (mm, deg; the plate moved there first) for `seconds` from the ball's release
     at xy: the log of host/session/simtrial.py Trial.run (t from the release; truth `pose`, the host's `cmd`, `pos`, `est_pos`)."""
-    ctl = ControlSpec()
     p = plant_of(w)
-    cap = p.tilt_cap
-    ctl = replace(ctl, tilt_max=ctl.tilt_max if cap is None else min(ctl.tilt_max, cap))
-    assert p.ball is not None  # a plant built with a ball
-    t = _trial(p, w, Balancer(p.ball.k, pivot(p), ctl), base, cal, lag(w.ball), host_cam)
+    cone = p.tilt_cap
+    assert p.ball is not None and cone is not None  # a plant built with a catalog ball: its cone is certified
+    t = _trial(p, w, Balancer(p.ball.k, pivot(p), cone, ControlSpec()), base, cal, lag(w.ball), host_cam)
     t.run(t.t_base - p.t + WARMUP)
     p.place_ball(xy)
     t0 = p.t

@@ -75,15 +75,15 @@ def test_the_balancer_catches_the_ball(name, settle_s):
     assert not m["lost"] and m["settle"] is not None and m["settle"] < settle_s
     cap = Plant("golf").tilt_cap  # about home (as the live machine), the ball's certified cap there
     assert cap is not None
-    assert m["final_rms"] < 0.5 and m["hop"] < 1.0 and m["peak_tilt"] <= min(12.0, cap) + 0.05
+    assert m["final_rms"] < 0.5 and m["hop"] < 1.0 and m["peak_tilt"] <= cap + 0.05  # (the certified cone is the one tilt limit, user 2026-12-14)
     assert np.abs(log["cmd"][:, 2] - Plant("golf").home[2]).max() < 3  # balanced about home, not pose 0
 
 
 def test_the_filter_follows_the_frames_while_the_machine_is_stopped():
     # stopped (or faulted) the host asks no poses, but frames still come: the filter goes on to them
     p = Plant("golf")
-    assert p.ball is not None
-    trial = Trial(p, Balancer(p.ball.k, pivot(p)))
+    assert p.ball is not None and p.tilt_cap is not None
+    trial = Trial(p, Balancer(p.ball.k, pivot(p), p.tilt_cap))
     trial.run(0.2)
     p.place_ball((10, 0))
     trial.run(0.3)

@@ -23,7 +23,8 @@ def test_the_envelope_walks_the_balancers_poses():
     home, c, k = np.array([1.0, -2.0, 30.0, 0, 0, 0]), np.array([0, 0, 72.9]), 0.4
     for theta in (0.5, 7.0, 12.0):
         for push in range(0, 360, 45):
-            b = Balancer(k, c, ControlSpec(tilt_max=89.0))
+            b = Balancer(k, c, 89.0, ControlSpec())
+            b.shape(15.0, 1e9)  # (dt 0: no step is taken, any shaper holds)
             n = math.sin(math.radians(theta)) * np.array([math.cos(math.radians(push)), math.sin(math.radians(push))])
             b.a = n * G_MM / (1 + k)  # the acceleration whose plate leans θ toward push
             want = home + b(0.0, {"ok": False})  # no ball, dt 0: it holds that tilt (Balance adds its base)

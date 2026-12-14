@@ -187,6 +187,9 @@ def _start(live, page, p, rec, snap, ctx, hold) -> None:
                 f"mode {p.request.mode}: its way home was not certified: the certify worker said nothing for {CERTIFY_S:g} s (stuck): not run"
             ) from e
         mode = automodes.build(ctx, p.request.mode, way)
+        law = automodes.limits(mode)  # (what the law was bound to: kept with the trial and in the log)
+        if rec is not None:
+            rec.meta["law"] = law
         known = seenball.load(snap.kind)
         if isinstance(mode, Balance):
             mode.size.recall(known)
@@ -217,7 +220,15 @@ def _start(live, page, p, rec, snap, ctx, hold) -> None:
                 live.hold()
                 raise
         s.log.add(
-            "mode", mode=p.request.mode, stage=p.stage, scale=p.scale, level=ctx.level[3:5].tolist(), level_why=level_why, ctl=p.request.ctl, seen_mm=known
+            "mode",
+            mode=p.request.mode,
+            stage=p.stage,
+            scale=p.scale,
+            level=ctx.level[3:5].tolist(),
+            level_why=level_why,
+            ctl=p.request.ctl,
+            seen_mm=known,
+            law=law,
         )
         if p.request.at is not None:  # (as realtarget.target logs it: bench/ballrun.py reads the returns from these)
             s.log.add("target", x=p.request.at[0], y=p.request.at[1])

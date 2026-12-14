@@ -17,10 +17,10 @@ fresh(__file__)
 
 
 @numba.njit(cache=True)
-def tilt_pose(ax, ay, k, tilt_max, c, pose):
+def tilt_pose(ax, ay, k, cone, c, pose):
     """a = (ax, ay) mm/s² (cut to the cap's disk) -> pose = (c − pose_rotation(roll, pitch, 0) @ c, roll, pitch, 0)."""
     n0, n1 = ax * (1 + k) / G_MM, ay * (1 + k) / G_MM
-    cap = math.sin(tilt_max * DEG)
+    cap = math.sin(cone * DEG)
     if math.hypot(n0, n1) > cap:
         hn = math.hypot(n0, n1)
         n0, n1 = n0 * cap / hn, n1 * cap / hn
@@ -35,7 +35,7 @@ def tilt_pose(ax, ay, k, tilt_max, c, pose):
 
 
 @numba.njit(cache=True, nogil=True)
-def tilt_poses(a, k, tilt_max, c, poses):
+def tilt_poses(a, k, cone, c, poses):
     """`tilt_pose` at every row of a (m, 2) into poses (m, 6), the interpreter let go (control/feasible.py's grid)."""
     for i in range(a.shape[0]):
-        tilt_pose(a[i, 0], a[i, 1], k, tilt_max, c, poses[i])
+        tilt_pose(a[i, 0], a[i, 1], k, cone, c, poses[i])

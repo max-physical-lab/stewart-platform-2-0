@@ -11,27 +11,32 @@ from core.angle import DEG
 from core.units import G_MM
 
 K_BALL, PIVOT = 0.4, (0.0, 0.0, 60.0)
+RATE = G_MM / (1 + K_BALL) * 66.0 * DEG  # mm/s³: a rate bound to shape the law with (a bound law takes its own from the crank)
 # ticks: regular, skipped, catch-up, and stalls longer than the shaper's 1/ω
 TICKS, SHARE = [0.0012, 0.0013, 0.0025, 0.00025, 0.03, 0.12], [0.44, 0.44, 0.05, 0.05, 0.015, 0.005]
 
 
-def test_the_lqr_closes_a_stable_loop() -> None:
+@pytest.mark.parametrize("w", [3.0, 15.0, 60.0])
+def test_the_lqr_closes_a_stable_loop(w: float) -> None:
     spec = ControlSpec()
-    w = spec.omega
     A = np.array([[0, 1, 0, 0], [0, 0, 0, 1], [0, 0, -w, 0], [0, 0, w, -w]], float)
     B = np.array([0, 0, w, 0.0])
     assert np.real(np.linalg.eigvals(A - np.outer(B, gains(spec, w)))).max() < 0
 
 
-def test_the_default_shaper_keeps_the_ball_on_the_plate() -> None:
-    s = ControlSpec()
-    assert 2 * s.omega * s.slew * DEG <= 0.5 * G_MM / 140.0  # s·θ̈ ≤ g/2 at the plate's edge
+def test_a_law_neither_bound_nor_shaped_does_not_run() -> None:
+    with pytest.raises(RuntimeError, match="not bound"):
+        Balancer(K_BALL, PIVOT, 12.0)(0.0, {"ok": False})
+    for bad in (0.0, 90.0, float("nan")):
+        with pytest.raises(ValueError, match="cone"):
+            Balancer(K_BALL, PIVOT, bad)
 
 
-def _adversarial(tilt_max: float, seed: int) -> tuple[Balancer, NDArray[np.float64], NDArray[np.float64]]:
+def _adversarial(cone: float, seed: int) -> tuple[Balancer, NDArray[np.float64], NDArray[np.float64]]:
     """The law under estimates that jump every camera frame (±100 mm, ±800 mm/s, ±600 mm/s²), losses, and target changes."""
     rng = np.random.default_rng(seed)
-    law = Balancer(K_BALL, PIVOT, ControlSpec(tilt_max=tilt_max))
+    law = Balancer(K_BALL, PIVOT, cone)
+    law.shape(15.0, RATE)
     t, frame = 0.0, 0.0
     est: dict[str, object] = {"ok": False}
     ts: list[float] = []
@@ -50,10 +55,10 @@ def _adversarial(tilt_max: float, seed: int) -> tuple[Balancer, NDArray[np.float
     return law, np.array(ts), np.array(aa)
 
 
-@pytest.mark.parametrize("tilt_max", [3.0, 12.0])
-def test_whatever_the_estimate_does_the_command_stays_within_its_bounds(tilt_max: float) -> None:
+@pytest.mark.parametrize("cone", [3.0, 12.0, 23.2])
+def test_whatever_the_estimate_does_the_command_stays_within_its_bounds(cone: float) -> None:
     for seed in range(3):
-        law, ts, a = _adversarial(tilt_max, seed)
+        law, ts, a = _adversarial(cone, seed)
         dt = np.diff(ts)
         v = np.diff(a, axis=0) / dt[:, None]
         acc = np.linalg.norm(np.diff(v, axis=0), axis=1) / ((dt[1:] + dt[:-1]) / 2)  # as host/safety/accel.py guard_reading
@@ -79,6 +84,6 @@ def test_the_rest_zone_takes_the_error_only_from_a_ball_friction_holds(speed: fl
 def test_a_trial_may_set_the_law_and_the_estimator_and_nothing_else() -> None:
     assert trial_overrides("rest=0,bias_walk=100") == {"rest": 0.0, "bias_walk": 100.0}
     assert not set(TUNABLE) & set(KF_TUNABLE)
-    for bad in ("tilt_max=5", "meas_mm=1", "bias_walk=0"):
+    for bad in ("tilt_max=5", "slew=60", "omega=15", "share=1", "meas_mm=1", "bias_walk=0"):
         with pytest.raises(ValueError):
             trial_overrides(bad)

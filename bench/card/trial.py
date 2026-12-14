@@ -27,8 +27,8 @@ class Trial:
     tilt: NDArray[np.float64]  # (m, 2) deg: the commanded (roll, pitch) from the level the balancer started at
     marks: tuple[tuple[float, float, float], ...]  # (t, x, y): each move of the target, on the same clock; the first target is `goal0`
     t_end: float  # s: the trial's end (a ball unseen at the end shows as a gap to it)
+    cap_deg: float  # the law's tilt cap (deg): its cone
     goal0: tuple[float, float] = (0.0, 0.0)
-    cap_deg: float = 12.0  # the tilt cap (ControlSpec.tilt_max)
     edge_mm: float = 140.0  # the plate's radius (rig platform.radius): a ball farther than this is off it
     seen_pct: float = 100.0  # share of the camera's frames that had the ball
     meta: dict[str, Any] = field(default_factory=dict)  # variant, source (sim|real), ball {radius_mm, breakaway_deg, …}, seed, case
@@ -59,8 +59,8 @@ class Trial:
             tilt,
             tuple((float(a), float(b), float(c)) for a, b, c in d["marks"]),
             float(d["t_end"]),
-            (float(d["goal0"][0]), float(d["goal0"][1])),
             float(d["cap_deg"]),
+            (float(d["goal0"][0]), float(d["goal0"][1])),
             float(d["edge_mm"]),
             float(d["seen_pct"]),
             d["meta"],

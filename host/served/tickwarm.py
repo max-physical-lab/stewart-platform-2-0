@@ -38,7 +38,7 @@ def warm() -> None:
     kf.correct(0.0, still.copy())  # the first frame: the replay
     kf.predict(0.01, still)  # a step with a state
     kf.correct(0.005, still.copy())  # a late frame: the step and the replay from the history
-    Balancer(0.4, np.zeros(3)).warm()  # (any ball and pivot, as above)
+    Balancer(0.4, np.zeros(3), 10.0).warm()  # (any ball, pivot and cone, as above)
     # what a Balance's install runs beside the tick (control/feasible.py crank_limits): the grid of the law's poses and the IK at each
     tilt_poses(np.zeros((1, 2)), 0.4, 5.0, np.zeros(3), np.empty((1, 6)))
     CrankIK(rig_of()).reach_many(np.zeros((1, 6)))
