@@ -154,6 +154,11 @@ def held_refusal(live, msg: dict, page, policy) -> str | None:
     return None
 
 
+def let_go(lease: Lease, hid: str) -> None:
+    """The holder let its hold `hid` go on purpose (`hold.release`): the end of work. A hold that merely ran out is a fault (#953)."""
+    _LETGO[lease] = hid
+
+
 def admit_hold(live, msg: dict, page) -> str | None:
     """`hold`, `hold.renew`, `hold.release` of the connection's own hold: None when done (the holder is answered), else why not."""
     lease, action = live.lease, msg.get("action")
@@ -165,7 +170,7 @@ def admit_hold(live, msg: dict, page) -> str | None:
         path, data = holding.record_path(), None
         if action == "release":
             holding.release(path, hid)
-            _LETGO[lease] = hid  # (a deliberate let-go: the end of work; a hold that merely ran out is a fault, #953)
+            let_go(lease, hid)
         elif action == "renew":
             used = _USED.get(lease)
             data = holding.renew(path, hid, ttl_s=ttl, used=used[1] if used and used[0] == hid else None)
@@ -194,6 +199,9 @@ def holder(live) -> str | None:
     return f"page #{lease.holder}{f' ({name})' if name else ''} has control"
 
 
+RAN_OUT = "a hold on the bench ran out with its holder gone or silent: `park` parks it, `power release` lets it go"  # the idle park's pin (#953)
+
+
 def watch_hold(live) -> None:
     """One pass of the watchdog: a hold on the bench that ends stops the running motion, and the drives hold where they stand; none is released here. Let go on
     purpose, it is the end of work and the idle park takes it from there (host/served/idlepark.py); run out with its holder gone or silent it is a fault (#953),
@@ -206,12 +214,14 @@ def watch_hold(live) -> None:
         now = hold.id if hold else None
         before = live.idle.hold_id  # (kept on disk: a holder that vanished while the hub was down is seen as one)
         live.idle.saw_hold(now)
+        if before is None and now is not None:  # a new holder has the machine: the last one's running out is no longer what holds it (#1171)
+            live.idle.lift(RAN_OUT)
         if before is None or before == now:
             return
         if _LETGO.pop(lease, None) == before:
             live.hold()
             return
-        live.idle.pin("a hold on the bench ran out with its holder gone or silent: `park` parks it, `power release` lets it go")
+        live.idle.pin(RAN_OUT)
         live.hold("the hold on the bench ran out with its holder gone or silent: the drives stay enabled where they stand until someone releases them")
     except Exception as e:  # noqa: BLE001 told, and the watchdog goes on: the drives stay held in place, which is safe
         live._out({"type": "error", "message": f"the end of a hold: {type(e).__name__}: {e}"})

@@ -309,3 +309,31 @@ def test_through_the_hub_a_hold_parks_and_releases_and_a_fault_holds(tmp_path, m
             await a.close()
 
     run(go(), 240)
+
+
+def test_a_new_hold_after_one_that_ran_out_ends_the_work_and_the_machine_parks(monkeypatch):
+    """#1171: a hold that ran out pins (a fault, #953); the next holder's deliberate let-go is the end of work again, and the idle park parks after
+    its wait (before, the old pin survived the next job and `park --after` from tools/safeexit.sh was refused)."""
+    f = Fake(monkeypatch)
+    holding.take(holding.record_path(), "h1", "agent9", "a window")
+    leasing.watch_hold(f.live)
+    holding.take(holding.record_path(), "h1", "agent9", "a window", now=holding.clock() - 100)  # (killed: it ran out, the record stays)
+    leasing.watch_hold(f.live)
+    assert f.idle.pinned == leasing.RAN_OUT
+    holding.take(holding.record_path(), "h2", "agent1", "the next job", ttl_s=1e9, idle_s=1e9)
+    leasing.watch_hold(f.live)
+    f.idle.watch()
+    assert f.idle.pinned is None and "held by agent1" in f.said()["waits_for"]
+    holding.release(holding.record_path(), "h2")  # (its keeper lets go on purpose: hold.release)
+    leasing.let_go(f.live.lease, "h2")
+    leasing.watch_hold(f.live)
+    f.idle.say(20)
+    assert f.after(19) == [] and len(f.after(1)) == 1
+
+
+def test_a_new_hold_lifts_only_the_ran_out_pin(monkeypatch):
+    f = Fake(monkeypatch)
+    f.idle.pin("held after a Stop: `park` parks it, `power enable` takes it again")
+    holding.take(holding.record_path(), "h2", "agent1", "the next job")
+    leasing.watch_hold(f.live)
+    assert "after a Stop" in (f.idle.pinned or "")

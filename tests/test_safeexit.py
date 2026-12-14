@@ -17,12 +17,12 @@ SAFEEXIT = ROOT / "tools" / "safeexit.sh"
 PARK = "run --frozen --no-sync python -m host.client --hub real --timeout 10 park --after 20 --full"
 
 
-def fake_env(tmp: Path, rc: int = 0, delay: float = 0.0) -> tuple[dict, Path]:
-    """A `uv` that takes `delay` s to send the park (it says when it starts, on `<log>.sending`), logs it whole, then exits `rc`."""
+def fake_env(tmp: Path, rc: int = 0, delay: float = 0.0, reply: str = "parked") -> tuple[dict, Path]:
+    """A `uv` that takes `delay` s to send the park (it says when it starts, on `<log>.sending`), logs it whole, prints `reply`, then exits `rc`."""
     bindir, log = tmp / "bin", tmp / "uv.log"
     bindir.mkdir()
     uv = bindir / "uv"
-    uv.write_text(f'#!/bin/sh\ntouch "{log}.sending"\nsleep {delay}\necho "$PWD|$PYTHONPATH|$*" >> "{log}"\necho parked\nexit {rc}\n')
+    uv.write_text(f'#!/bin/sh\ntouch "{log}.sending"\nsleep {delay}\necho "$PWD|$PYTHONPATH|$*" >> "{log}"\necho \'{reply}\'\nexit {rc}\n')
     uv.chmod(0o755)
     return {**os.environ, "PATH": f"{bindir}:{os.environ['PATH']}"}, log
 
@@ -120,4 +120,16 @@ def test_a_park_the_hub_did_not_confirm_is_said_and_not_swallowed(tmp_path, body
     r = subprocess.run(script(body), env=env, capture_output=True, text=True, timeout=30)
     assert r.returncode == want, r.stderr
     assert f"did not confirm `park --after 20` (client exit {client}" in r.stderr
+    check_one_park(log)
+
+
+@pytest.mark.parametrize(("body", "want"), [("true", 2), ("exit 7", 7)], ids=["0 -> 2", "7 kept"])
+def test_a_hold_the_idle_park_will_not_park_is_said_and_not_swallowed(tmp_path, body, want):
+    """#1171: the hub accepts `park --after 20` (client exit 0) but says the hold will not park by itself (a pin): before, the script exited 0 and
+    the machine stayed powered and holding unseen."""
+    why = '{"ok": true, "verb": "park", "result": {"park": {"why_not": "held after a Stop"}}}'
+    env, log = fake_env(tmp_path, reply=why)
+    r = subprocess.run(script(body), env=env, capture_output=True, text=True, timeout=30)
+    assert r.returncode == want, r.stderr
+    assert "will not park this hold" in r.stderr and "held after a Stop" in r.stderr
     check_one_park(log)
