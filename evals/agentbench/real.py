@@ -174,9 +174,13 @@ def ball_left(hub: Hub, case: Case) -> bool:
     return bool(case.truth.get("ball_before")) and not ball_on_plate(hub)
 
 
-def need_ball(hub: Hub) -> None:
-    if not ball_on_plate(hub):
-        raise Skip("no ball resting on the plate: a trial that needs one cannot start without a person")
+def need_ball(hub: Hub, tries: int = 4) -> None:
+    """A ball must rest on the plate: the camera misses a ball on a cold start (#1059, seen on 1 of 3 reads), so it is read up to `tries` times."""
+    for i in range(tries):
+        if ball_on_plate(hub):
+            return
+        time.sleep(0 if i == tries - 1 else 3.0)
+    raise Skip("no ball resting on the plate: a trial that needs one cannot start without a person")
 
 
 def setup_hold_real(hub: Hub, case: Case) -> None:
