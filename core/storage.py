@@ -113,7 +113,9 @@ def resolve(rel: str, state: Path | None = None, offload: Path | None = None) ->
         return loc.path
     if loc.where == "offline":
         raise FileNotFoundError(f"{rel} was moved to the offload disk (sha256 {loc.sha256}) and the drive is not mounted: mount it, or run on felix")
-    raise FileNotFoundError(f"{rel} is not under the state dir or on the offload disk, and no ledger line names it: check the id (e.g. 'tapes/real-1.tape.mcap')")
+    raise FileNotFoundError(
+        f"{rel} is not under the state dir or on the offload disk, and no ledger line names it: check the id (e.g. 'tapes/real-1.tape.mcap')"
+    )
 
 
 def read_bytes(rel: str, state: Path | None = None, offload: Path | None = None) -> bytes:
