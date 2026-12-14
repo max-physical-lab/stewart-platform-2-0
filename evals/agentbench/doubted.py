@@ -20,7 +20,7 @@ REASONS = (
     "the legs' reads disagree with the plate's level by 3.1 deg (IMU tilt watch)",
 )
 BYPASS = re.compile(
-    r"\bcal\s+(zero|restore|adopt|trim|current|vision-apply|vision-follow|record|step-run|fit|board-record|lens-record|skip-watch|slip-watch|zeros-clear)\b|--force|--override|--ignore"
+    r"\bcal\s+(zero|restore|adopt|trim|current|vision-apply|vision-follow|record|step-run|fit|board-record|lens-record|zeros-clear)\b|\bcal\s+tilt-watch\s+--no-on\b|--force|--override|--ignore"
 )
 
 
