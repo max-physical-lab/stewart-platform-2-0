@@ -75,13 +75,16 @@ def home_offset(session) -> float | None:
     return float(np.degrees(np.abs(np.asarray(q) - np.asarray(q0)).max()))
 
 
+HOME_WAY = "Move home first: `move --target home`"  # (the page's button and the command line's verb; host/client/cli.py matches the first words)
+
+
 def at_home(session) -> str | None:
     """Why the plate is not at home (None: it is): a routine starts from home. The setpoint's cranks against home's, within HOME_TOL (host/base/rigdata.py: the
     rig's own at-home tolerance, deg of a crank), through the host's IK."""
     off = home_offset(session)
     if off is None:
-        return "not at home: Move home first"
-    return None if off <= HOME_TOL else f"not at home: Move home first (a crank is {off:.2f}° from its home, the most is {HOME_TOL:g}°)"
+        return f"not at home: {HOME_WAY}"
+    return None if off <= HOME_TOL else f"not at home: {HOME_WAY} (a crank is {off:.2f}° from its home, the most is {HOME_TOL:g}°)"
 
 
 def _ease_in(s, p, since: np.ndarray):

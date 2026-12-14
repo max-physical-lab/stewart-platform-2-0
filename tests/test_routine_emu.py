@@ -61,7 +61,9 @@ def test_a_routine_is_compiled_saved_run_recorded_and_filed_under_one_id(tmp_pat
                     got["routine"]["id"] == done["id"] and got["routine"]["recipe"]["gen"] == "waypoints" and got["routine"]["conditions"] == done["conditions"]
                 )
                 await enable_when_allowed(cl)
-                with pytest.raises(hc.Refused, match="not at home: Move home first"):  # (a booted machine rests at pose 0: a Run plans no way home)
+                with pytest.raises(
+                    hc.Refused, match="not at home: Move home first: `move --target home`"
+                ):  # (a booted machine rests at pose 0: a Run plans no way home)
                     await off_loop(lambda: cl.command({"type": "script", "name": "routine", "routine": "lift"}))
                 assert not isinstance(live.session.host.mode, ScriptRun)
                 await move_home(cl, live)
