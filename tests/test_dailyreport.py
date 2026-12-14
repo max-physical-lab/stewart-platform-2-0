@@ -94,6 +94,12 @@ def test_agentbench_keeps_the_newest_graded_agent_run_per_task_and_machine(tmp_p
     assert dr.bench(tmp_path / "nowhere") is None
 
 
+@pytest.fixture(autouse=True)
+def _no_real_offload(tmp_path, monkeypatch):
+    """A test's state dir has no offload twin unless the test makes one (felix's real offload disk is not a fixture)."""
+    monkeypatch.setenv("SP2_BACKUP_DEST", str(tmp_path / "no-offload"))
+
+
 def _card_doc(group, variants, front):
     return json.dumps(
         {"card": {group: {"real": {v: {"trials": n} for v, n in variants.items()}, "sim": {}}}, "checks": {group: {"real": {"front": {"front": front}}}}}
@@ -104,9 +110,9 @@ def test_card_summarises_the_real_front_per_ball_and_ignores_a_broken_file(tmp_p
     (tmp_path / "card").mkdir()
     (tmp_path / "card" / "broken.json").write_text("{")
     (tmp_path / "card" / "real.json").write_text(_card_doc("r15mm", {"rest5": 7, "rest8": 9}, ["rest8"]))
-    got = dr.card(tmp_path, remotes=[])
+    got = dr.card(tmp_path)
     assert got is not None and got["groups"] == {"r15mm": {"front": ["rest8"], "trials": {"rest5": 7, "rest8": 9}, "file": "real.json"}}
-    assert dr.card(tmp_path / "nowhere", remotes=[]) is None
+    assert dr.card(tmp_path / "nowhere") is None
 
 
 def test_a_ball_group_scored_by_two_card_files_is_listed_once_per_file():
@@ -116,13 +122,16 @@ def test_a_ball_group_scored_by_two_card_files_is_listed_once_per_file():
     assert sorted(got) == ["pp @ a", "pp @ b", "q"] and got["pp @ b"]["front"] == ["x"]
 
 
-def test_remote_cards_come_from_the_other_macs_ssh_output(monkeypatch):
-    out = f"{dr.SHOW}new.json\n{_card_doc('pp', {'x': 1}, ['x'])}\n{dr.SHOW}old.json\n{{}}\n"
-    monkeypatch.setattr(dr.subprocess, "run", lambda *a, **k: type("P", (), {"returncode": 0, "stdout": out})())
-    got = dr.remote_cards("me@host")
-    assert [g[0] for g in got] == ["new.json", "old.json"] and got[0][1] > got[1][1]  # newest first: the rank is the time
-    monkeypatch.setattr(dr.subprocess, "run", lambda *a, **k: type("P", (), {"returncode": 255, "stdout": ""})())
-    assert dr.remote_cards("me@host") == []
+def test_card_files_retention_moved_are_read_from_the_offload_twin(tmp_path, monkeypatch):
+    state, offload = tmp_path / "state", tmp_path / "ssd"
+    (state / "card").mkdir(parents=True)
+    (offload / "card").mkdir(parents=True)
+    (state / "card" / "new.json").write_text(_card_doc("pp", {"x": 1}, ["x"]))
+    (offload / "card" / "old.json").write_text(_card_doc("q", {"y": 2}, ["y"]))
+    (offload / "card" / "new.json").write_text("{}")  # the same name on both disks: the state dir's file is the one read
+    monkeypatch.setenv("SP2_BACKUP_DEST", str(offload))
+    got = dr.card(state)
+    assert got is not None and sorted(got["groups"]) == ["pp", "q"] and got["groups"]["pp"]["file"] == "new.json"
 
 
 def test_the_report_names_what_is_not_measured_and_shows_the_change():

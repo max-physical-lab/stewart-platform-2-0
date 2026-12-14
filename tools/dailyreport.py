@@ -32,6 +32,7 @@ from typing import Any
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
+from core import storage
 from tools import complexity_gate as cg
 from tools import debtreport as dr
 
@@ -204,33 +205,19 @@ def size(now: datetime) -> dict[str, Any] | None:
     return {"lines": lines, "left": left, "net": dict(sorted(net.items(), key=lambda kv: -abs(kv[1]))[:4])}
 
 
-SHOW = "@@card-file "
 KEEP_FILES = 8  # per machine, newest first
 
 
 def local_cards(root: Path) -> list[tuple[str, float, str]]:
-    """(name, mtime, text) of this machine's newest card files under <state>/card."""
-    files = sorted((root / "card").glob("*.json"), key=lambda p: p.stat().st_mtime, reverse=True)[:KEEP_FILES] if (root / "card").is_dir() else []
-    return [(p.name, p.stat().st_mtime, p.read_text()) for p in files]
-
-
-def remote_cards(ssh: str) -> list[tuple[str, float, str]]:
-    """The same from another Mac of deploy/ops.json over ssh (the card files are written by whichever Mac ran the trial, mostly felix).
-    TODO: replace by butler's catalog resolve (catalog id -> readable path on any machine) when it lands, so this does not need to know where a file is (#1052)."""
-    script = f'cd ~/sp2-state/card 2>/dev/null && for f in $(ls -t *.json | head -{KEEP_FILES}); do printf "{SHOW}%s\\n" "$f"; cat "$f"; echo; done'
-    proc = subprocess.run(["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=5", ssh, script], capture_output=True, text=True)
-    if proc.returncode != 0:
-        return []
-    out = []
-    for i, part in enumerate(proc.stdout.split(SHOW)[1:]):  # newest first: a file's rank stands in for its time
-        name, _, text = part.partition("\n")
-        out.append((name.strip(), -float(i), text))
-    return out
-
-
-def macs() -> list[str]:
-    """The ssh address of every host of deploy/ops.json; reading this Mac's own files twice over ssh is harmless (a group takes its first card)."""
-    return [h["ssh"] for h in json.loads((ROOT / "deploy" / "ops.json").read_text()).get("hosts", {}).values() if h.get("ssh")]
+    """(name, mtime, text) of the newest card files under <state>/card and, where retention moved some, the same folder on the offload disk
+    (core/storage.twins: the one storage owner knows both disks; this report does not know where a file is)."""
+    folder = root / "card"
+    by_name: dict[str, Path] = {}
+    for d in [folder, *storage.twins(folder, state=root)]:  # the state dir first: its file is the one read when both disks hold the name
+        for p in d.glob("*.json") if d.is_dir() else []:
+            by_name.setdefault(p.name, p)
+    newest = sorted(by_name.values(), key=lambda p: p.stat().st_mtime, reverse=True)[:KEEP_FILES]
+    return [(p.name, p.stat().st_mtime, p.read_text()) for p in newest]
 
 
 def card_groups(texts: list[tuple[str, float, str]]) -> dict[str, dict[str, Any]]:
@@ -257,17 +244,15 @@ def card_groups(texts: list[tuple[str, float, str]]) -> dict[str, dict[str, Any]
     return groups
 
 
-def card(root: Path, remotes: list[str] | None = None) -> dict[str, Any] | None:
-    """6: the newest card files (`bench.card report -o <state>/card/NAME.json`) of this Mac and of the Macs of deploy/ops.json:
-    per ball group the REAL front and each variant's trials."""
-    found = [("here", c) for c in local_cards(root)]
-    for ssh in macs() if remotes is None else remotes:
-        found += [(ssh, c) for c in remote_cards(ssh)]
-    found.sort(key=lambda x: x[1][1], reverse=True)  # local by mtime, remote by rank: only ties between them are arbitrary
-    groups = card_groups([c for _, c in found])
+def card(root: Path) -> dict[str, Any] | None:
+    """6: the newest card files (`bench.card report -o <state>/card/NAME.json`) of the state dir this report runs against, per ball group the
+    REAL front and each variant's trials. The files live with the Mac that ran the trial (felix); run the report there (`jobdesk run -- uv run
+    python -I tools/dailyreport.py --state ~/sp2-state` is placed on felix by its state path), so it reads them locally, with no ssh (#1052)."""
+    found = local_cards(root)
+    groups = card_groups(found)
     if not groups:
         return None
-    newest = max((c[1] for h, c in found if h == "here"), default=None)
+    newest = max((c[1] for c in found), default=None)
     return {
         "files": sorted({v["file"] for v in groups.values()}),
         "date": datetime.fromtimestamp(newest).strftime("%m-%d") if newest else "?",
