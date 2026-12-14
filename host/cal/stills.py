@@ -17,6 +17,7 @@ from host.rules.rigmap import to_crank  # the one definition of the crank map
 # corners' median shift within STILL_PX (a median: one frame's 0.1–0.2 px noise peaks past 0.5 px over 140 coordinates)
 STILL_S, STILL_DEG, STILL_PX = 0.4, 0.05, 1.0
 MIN_IDS = 12
+KEYS = {"board": ("ids", "px"), "stickers": ("sids", "spx")}  # a row's corners of each target: the board's, the stickers' (camd's detections, #1030)
 
 
 @dataclass
@@ -26,6 +27,7 @@ class Still:
     ids: np.ndarray
     px: np.ndarray  # (k, 2) raw OpenCV pixels, the median over the still
     frames: int
+    target: str = "board"  # whose corners `ids` and `px` are (KEYS)
 
 
 def rows_q(rows: list[dict]) -> list[dict]:
@@ -39,8 +41,11 @@ def rows_q(rows: list[dict]) -> list[dict]:
     return out
 
 
-def stills(rows: list[dict]) -> list[Still]:
-    """Runs of frames (rows_q's q) where every leg stays within STILL_DEG and the corners' median shift within STILL_PX, ≥ STILL_S."""
+def stills(rows: list[dict], target: str = "board") -> list[Still]:
+    """Runs of frames (rows_q's q) where every leg stays within STILL_DEG and the corners' median shift within STILL_PX, ≥ STILL_S: on `target`'s
+    corners (KEYS; a row without them has none)."""
+    ik, pk = KEYS[target]
+    rows = [{**r, "ids": list(r.get(ik) or []), "px": list(r.get(pk) or [])} for r in rows]
     out, run = [], []
 
     def close(run):
@@ -51,7 +56,7 @@ def stills(rows: list[dict]) -> list[Still]:
         if len(ids) < MIN_IDS:
             return
         px = np.median([np.array(r["px"])[[r["ids"].index(i) for i in ids]] for r in run], 0)
-        out.append(Still((run[0]["t"], run[-1]["t"]), np.mean([r["q"] for r in run], 0), ids, px, len(run)))
+        out.append(Still((run[0]["t"], run[-1]["t"]), np.mean([r["q"] for r in run], 0), ids, px, len(run), target))
 
     for r in rows:
         if "q" not in r or len(r["ids"]) < MIN_IDS:

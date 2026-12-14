@@ -36,6 +36,7 @@ from .camd_video import Video
 from .source import Grab, Source
 from .tap import TapSource
 from .plate import SQUARE, plate_target
+from .stickers import STICKERS
 from .target import Target, detect, detector
 
 BIND, PORT = paths.bind_addr("camd"), paths.port("camd")  # deploy/ops.json (loopback: pages reach it through the hub)
@@ -56,6 +57,11 @@ _LOG = logging.getLogger("vision.camd")
 DEATH_NONES = 5  # consecutive empty reads before the stream counts as ended
 REC_MAX_S = 600.0
 NAME = re.compile(r"^[a-z0-9_-]{1,40}$")
+# Two targets place the plate: the board (on for calibration) and the stickers (always on, #1030). Each frame is searched for the one in view
+# (`primary`); the other is probed at most every PROBE_S. The board wins whenever it shows SEEN corners (one marker; its calibrations record
+# every frame's corners, and the stickers stay in view around it); the stickers take over when they show SEEN and the board does not. Both
+# on every frame cost +80 % (12 bench frames, 1280×960: board 53 ms, stickers 41 ms a frame, median, one thread): the head's CPU budget (MAX_FPS).
+PROBE_S, SEEN = 1.0, 4
 
 
 class BadRequest(ValueError):
@@ -87,6 +93,8 @@ class Camd:
     def __init__(self, open_src: Callable[[str], Source], target: Target, max_fps: float = MAX_FPS, profile: str = "board"):
         self.open_src, self.target, self.period, self.profile = open_src, target, 1.0 / max_fps, profile
         self.det = detector(target)  # the board head's detector: used by work only
+        self.sdet = detector(STICKERS)  # the plate's stickers (vision/stickers.py, #1030): the head's second detector
+        self.primary, self.probe_due = "board", 0.0  # the target searched every frame, and when the other is next (PROBE_S)
         self.snap_det, self.snap_lock = detector(target), threading.Lock()  # snap() has its own: never shared with the head
         self.lock = threading.Lock()  # guards everything below that is written by more than one thread
         self.src = open_src(profile)
@@ -96,7 +104,7 @@ class Camd:
         self.rec: dict | None = None
         self.video: Video | None = None
         self.seq = 0  # the last detection's number (consumers ask for the ones after theirs)
-        self.dets: deque[dict] = deque(maxlen=DET_KEEP)  # {seq, mono (the grab's arrival, host monotonic), wall, ids, px}
+        self.dets: deque[dict] = deque(maxlen=DET_KEEP)  # {seq, mono (the grab's arrival, host monotonic), wall, ids, px, sids, spx}
         self.cv = threading.Condition(self.lock)  # a detection notifies: /detections waits on it
         self.wake = threading.Event()  # a consumer asked: the next frame is detected, not the one a 1 s timer lets through
         self.watched = 0.0  # monotonic: a consumer asked until then (frames are detected at max_fps, not 1/s)
@@ -186,15 +194,31 @@ class Camd:
             self.next_due = due
             try:
                 img = gray(g.image)
-                ids, px = detect(self.target, img, self.det)
+                (ids, px), (sids, spx) = self.targets(img, now)
                 with self.cv:
                     self.seq += 1
-                    self.dets.append({"seq": self.seq, "mono": g.t_recv, "wall": time.time() - (time.monotonic() - g.t_recv), "ids": ids, "px": px})
+                    wall = time.time() - (time.monotonic() - g.t_recv)
+                    self.dets.append({"seq": self.seq, "mono": g.t_recv, "wall": wall, "ids": ids, "px": px, "sids": sids, "spx": spx})
                     self.cv.notify_all()
-                self.log_frame(img, g.t_recv, ids, px)
+                self.log_frame(img, g.t_recv, ids, px, sids, spx)
             except Exception:  # noqa: BLE001 a detector exception is counted; the head carries on
                 with self.lock:
                     self.errors += 1
+
+    def targets(self, img: np.ndarray, now: float) -> tuple[tuple[np.ndarray, np.ndarray], tuple[np.ndarray, np.ndarray]]:
+        """((ids, px) of the board, (ids, px) of the stickers, ids 4·m + c) in one frame: the primary target's, and the other's when its probe is due
+        (else none). The board is the primary whenever it shows SEEN corners, the stickers when they do and it does not."""
+        none = (np.zeros(0, int), np.zeros((0, 2)))
+        probe = now >= self.probe_due
+        if probe:
+            self.probe_due = now + PROBE_S
+        board = detect(self.target, img, self.det) if self.primary == "board" or probe else none
+        stick = detect(STICKERS, img, self.sdet) if self.primary == "stickers" or probe else none
+        if len(board[0]) >= SEEN:
+            self.primary = "board"
+        elif len(stick[0]) >= SEEN:
+            self.primary = "stickers"
+        return board, stick
 
     def _png_writer(self) -> None:
         """The saved images are written here, not on the detector thread (#491: the detector wrote each PNG under its lock). A write that fails
@@ -209,7 +233,7 @@ class Camd:
                 with self.lock:
                     self.png_failed += 1
 
-    def log_frame(self, img: np.ndarray, t: float, ids: np.ndarray, px: np.ndarray) -> None:
+    def log_frame(self, img: np.ndarray, t: float, ids: np.ndarray, px: np.ndarray, sids=None, spx=None) -> None:
         with self.lock:
             r = self.rec
         if r is None:
@@ -238,6 +262,8 @@ class Camd:
                 "wall": round(wall, 4),
                 "ids": ids.tolist(),
                 "px": np.round(px, 3).tolist(),
+                "sids": [] if sids is None else sids.tolist(),
+                "spx": [] if spx is None else np.round(spx, 3).tolist(),
                 "img": name,
             }
             r["fh"].write(json.dumps(row) + "\n")
@@ -347,7 +373,8 @@ class Camd:
             }
 
     def detections(self, since: int | None = None, wait: float = 0.0, watch: bool = True) -> dict:
-        """The detections after number `since` (oldest first), each {seq, mono, wall, ids, px}; `head` is the newest number.
+        """The detections after number `since` (oldest first), each {seq, mono, wall, ids, px, sids, spx} (the board's corners, the stickers');
+        `head` is the newest number.
         since None: no list, the head only (a consumer starts from now). Waits up to `wait` s (≤ WAIT_MAX) for one. A consumer that
         fell behind the ring gets the oldest kept and `gap` (the detections it missed). Asking with `watch` keeps detection at max_fps for
         WATCH_S; without it the consumer takes what the idle rate gives (#491: a hub at rest polled and so held the full rate for good)."""
@@ -372,7 +399,15 @@ class Camd:
             "head": head,
             "gap": gap,
             "dets": [
-                {"seq": d["seq"], "mono": round(d["mono"], 6), "wall": round(d["wall"], 4), "ids": d["ids"].tolist(), "px": np.round(d["px"], 3).tolist()}
+                {
+                    "seq": d["seq"],
+                    "mono": round(d["mono"], 6),
+                    "wall": round(d["wall"], 4),
+                    "ids": d["ids"].tolist(),
+                    "px": np.round(d["px"], 3).tolist(),
+                    "sids": d["sids"].tolist(),
+                    "spx": np.round(d["spx"], 3).tolist(),
+                }
                 for d in kept
             ],
         }

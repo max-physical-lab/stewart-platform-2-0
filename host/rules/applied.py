@@ -81,6 +81,9 @@ class Applied:
     lens: dict | None = None  # the lens section the model was fitted through (vision/intrinsics json)
     geom: dict | None = None  # the accepted geometric identification's sections {sense, mech, geomfit} (host/cal/geomstore.py): the legs the
     # host drives and the vision judge reads (`legs_ik`); None: CAD's
+    stickers: dict | None = (
+        None  # where the plate's stickers are (host/cal/stickerfit.py, geomstore.stickers): the judge places the plate by them with the board off (#1030)
+    )
     done: tuple = ()  # the steps whose results are in here
     rev: int | None = None  # the store's rev these sections were read at (`cal status`'s applied rev: a write after it leaves the file ahead)
 
@@ -124,6 +127,7 @@ class Applied:
         return cls(
             zero=z if has_zero else None,
             geom=_geom_of(doc),
+            stickers=doc.get("stickers"),
             model=model if ok else None,
             lens=lens if ok else None,
             tau=None if lat is None else lat[0],
@@ -158,6 +162,7 @@ class Applied:
             model=bm if model_ok else None,
             lens=d.get("lens") if model_ok else None,
             geom=geom,
+            stickers=d.get("stickers"),
             done=tuple(sorted(ok)),
             rev=d.get("rev"),
         )

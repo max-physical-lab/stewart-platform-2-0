@@ -44,8 +44,12 @@ def judge_worker(rig: dict) -> Worker:
 
 
 def applied_geom(live) -> dict | None:
-    """The identification the live session's host drives (host/rules/applied.py geom), None: CAD's (or no session)."""
-    return live.session.applied.geom
+    """The identification the live session's host drives (host/rules/applied.py geom), with the stickers' map the session applies beside it (the
+    judge's second target, #1030); None: CAD's (or no session)."""
+    ap = live.session.applied
+    if ap.geom is None or ap.stickers is None:
+        return ap.geom
+    return {**ap.geom, "stickers": ap.stickers}
 
 
 class VisionWork:
@@ -58,7 +62,7 @@ class VisionWork:
     def _model_of(self, geom: dict | None) -> _Geom:
         if geom is None:
             raise ValueError("no vision model: the session drives no accepted identification (one must be accepted before a judgement)")
-        held = {k: geom[k] for k in (geomread.SENSE, geomread.MECH)}  # (the model's numbers only)
+        held = {k: geom.get(k) for k in (geomread.SENSE, geomread.MECH, "stickers")}  # (the model's numbers only: the legs, the board, the stickers' map)
         key = hashlib.sha256(json.dumps(held, sort_keys=True, default=str).encode()).hexdigest()
         if key != self._key or self._model is None:  # a new identification (a new session's legs, a restore): rebuilt once
             self._model = _Geom.from_store(geom, self.rig)
@@ -66,13 +70,25 @@ class VisionWork:
         return self._model
 
     def judge(self, call, still: dict, geom: dict | None = None) -> dict:
-        """One still (`q` rad (6,), `ids`, `px` (k, 2) raw pixels, `mono` s) -> its crank errors (deg, true − read) and its verdict's inputs.
+        """One still (`q` rad (6,), `ids`, `px` (k, 2) raw pixels of the board's corners, `sids`, `spx` the stickers' (camd's; none from an older
+        camd), `mono` s) -> its crank errors (deg, true − read) and its verdict's inputs.
         A still whose rms is above TRUST_PX is not judged: `bad` stays empty (host/cal/visionlimits.py)."""
         model = self._model_of(geom)
         q = np.asarray(still["q"], float)
         ids = np.asarray(still["ids"], int)
         px = np.asarray(still["px"], float).reshape(-1, 2)
-        e, rms, pose = model.judge(q, ids, px)
+        sids = np.asarray(still.get("sids") or [], int)
+        spx = np.asarray(still.get("spx") or [], float).reshape(-1, 2)
+        e, rms, pose = model.judge(q, ids, px, sids, spx)
         bad = [i for i in range(6) if abs(e[i]) >= LIMIT] if rms <= TRUST_PX else []
         plate = None if pose is None else pose.tolist()  # the plate's pose (mm, deg) the still gives, for the host's camera pose (host/sense/campose.py)
-        return {"e_deg": e.tolist(), "rms_px": rms, "corners": int(len(ids)), "bad": bad, "q_rad": q.tolist(), "mono": float(still["mono"]), "plate": plate}
+        return {
+            "e_deg": e.tolist(),
+            "rms_px": rms,
+            "corners": int(len(ids)),
+            "sticker_corners": int(len(sids)),
+            "bad": bad,
+            "q_rad": q.tolist(),
+            "mono": float(still["mono"]),
+            "plate": plate,
+        }

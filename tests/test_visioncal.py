@@ -62,7 +62,7 @@ def test_a_judged_row(tmp_path, store, monkeypatch):
 @pytest.mark.parametrize(
     "still, why",
     [
-        ({"seen": False, "corners": 0, "paired": 0}, "board not detected"),
+        ({"seen": False, "corners": 0, "paired": 0}, "neither the board nor the plate's stickers detected"),
         ({"seen": True, "corners": 12, "paired": 8}, "the plate moved: no still"),
         ({"seen": True, "corners": 76, "paired": 0}, visioncal.no_still({"seen": True, "paired": 0})),
     ],
@@ -296,7 +296,11 @@ def test_live_off_still_guards_a_slipped_leg_holds_turns_follow_off_and_logs_onl
     held: list = []
     live = live_stub(
         session=SimpleNamespace(
-            applied=SimpleNamespace(geom=None), machine=SimpleNamespace(zeros_unverified=None, zeros_injected=None), calib_path=str(store), geom=None
+            applied=SimpleNamespace(geom=None),
+            machine=SimpleNamespace(zeros_unverified=None, zeros_injected=None),
+            calib_path=str(store),
+            geom=None,
+            host=SimpleNamespace(mode=None),  # (something drives: the camera's word stands, no gravity window; host/calrun/slipguard.py)
         ),
         hold=held.append,
     )
@@ -305,7 +309,7 @@ def test_live_off_still_guards_a_slipped_leg_holds_turns_follow_off_and_logs_onl
     vc.start()
     try:
         until(lambda: held and not vc.follow.on)  # (the stream thread holds, then turns Follow off: waited for both)
-        assert "legs [2] slipped" in held[0] and live.session.machine.zeros_unverified == held[0] and not vc.follow.on
+        assert "legs [2]" in held[0] and "legs [2] slipped" in live.session.machine.zeros_unverified and not vc.follow.on  # (held first, #1120)
         assert len(vc.rows) == 0 and vc.snapshot()["slip"]["legs"] == [2]
         time.sleep(0.1)
         logged = [json.loads(x) for x in (tmp_path / visioncal.LOG).read_text().splitlines()]
@@ -322,7 +326,11 @@ def test_with_live_on_a_trip_row_is_logged_once_and_live_after_stop_makes_no_str
     held: list = []
     live = live_stub(
         session=SimpleNamespace(
-            applied=SimpleNamespace(geom=None), machine=SimpleNamespace(zeros_unverified=None, zeros_injected=None), calib_path=str(store), geom=None
+            applied=SimpleNamespace(geom=None),
+            machine=SimpleNamespace(zeros_unverified=None, zeros_injected=None),
+            calib_path=str(store),
+            geom=None,
+            host=SimpleNamespace(mode=None),  # (something drives: the camera's word stands, no gravity window; host/calrun/slipguard.py)
         ),
         hold=held.append,
     )

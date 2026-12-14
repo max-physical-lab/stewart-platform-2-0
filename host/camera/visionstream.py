@@ -163,13 +163,16 @@ class VisionStream:
             "v": v[0],
             "ids": d["ids"],
             "px": d["px"],
+            "sids": d.get("sids") or [],  # the stickers' corners (camd's, #1030): an older camd sends none
+            "spx": d.get("spx") or [],
         }
         if len(self._pending) >= PENDING:
             self._pending.popleft()
             self.counts["dropped"] += 1
-        if len(d["ids"]) < MIN_IDS:  # (a still's minimum, host/cal/stills.py: fewer do not fix the plate's pose; OpenCV asserts below 4)
+        if len(d["ids"]) < MIN_IDS and len(meta["sids"]) < MIN_IDS:  # (a still's minimum, host/cal/stills.py: fewer do not fix the plate's pose)
             self.counts["few"] += 1
-            self._pending.append(({**meta, "why": f"{len(d['ids'])} corners seen: ≥ {MIN_IDS} are needed (is the board lit, in view?)"}, None))
+            why = f"{len(d['ids'])} board corners, {len(meta['sids'])} sticker corners seen: ≥ {MIN_IDS} of one are needed (lit, in view?)"
+            self._pending.append(({**meta, "why": why}, None))
             return
         if not np.isfinite(q).all():
             self.counts["no_reads"] += 1
@@ -178,7 +181,8 @@ class VisionStream:
                 self._pending.append((meta, None))
                 return
             # the plate's pose is from pixels only, so it is still judged: the whole-turn recovery needs it exactly when a leg has no read
-        fut = self._worker.call("judge", {"q": q[0].tolist(), "ids": d["ids"], "px": d["px"], "mono": d["mono"]}, self.geom())
+        still = {"q": q[0].tolist(), "ids": d["ids"], "px": d["px"], "sids": meta["sids"], "spx": meta["spx"], "mono": d["mono"]}
+        fut = self._worker.call("judge", still, self.geom())
         self._pending.append((meta, fut))
 
     def collect(self) -> None:
@@ -258,6 +262,7 @@ class VisionStream:
             "rms_deg": round(float(np.sqrt(np.mean(np.square(e)))), 4),
             "rms_px": round(rms_px, 3),
             "corners": int(j["corners"]),
+            "sticker_corners": int(j.get("sticker_corners", 0)),
             "speed_deg_s": round(math.degrees(v_max), 3),
             "sigma_deg": round(sigma, 4),
             "tau_known": math.isfinite(self.tau_sd),

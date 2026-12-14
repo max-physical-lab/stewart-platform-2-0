@@ -9,7 +9,7 @@ import time
 import numpy as np
 
 from host.camera import camdfeed
-from host.cal.stills import stills
+from host.cal.stills import KEYS, stills
 from host.link.readhist import machine_feed
 
 FRAMES = 8  # frames per still (host/cal/stills.py keeps a run of at least this many: at camd's detection rate, 15 Hz, a still lasts ~0.55 s)
@@ -35,7 +35,7 @@ def acquire(live, frames: int = FRAMES, on_frame=None, tau: float = 0.0) -> dict
             got = camdfeed.detections(since, POLL_WAIT)
             for d in got["dets"][: frames - len(rows)]:
                 since = d["seq"]
-                rows.append({"t": d["mono"], "mono": d["mono"], "ids": d["ids"], "px": d["px"]})
+                rows.append({"t": d["mono"], "mono": d["mono"], "ids": d["ids"], "px": d["px"], "sids": d.get("sids") or [], "spx": d.get("spx") or []})
                 if on_frame is not None:  # (the caller's progress: frame k of `frames`)
                     on_frame(len(rows))
         reads.feed_once()  # the last frame's exposure needs the reads after it
@@ -43,19 +43,30 @@ def acquire(live, frames: int = FRAMES, on_frame=None, tau: float = 0.0) -> dict
         reads.stop()
     rows = rows[:frames]
     if len(rows) < frames:  # (the frames did not come in ACQUIRE_S: no still)
-        return {"seen": any(len(r["ids"]) for r in rows), "corners": max((len(r["ids"]) for r in rows), default=0), "paired": 0}
+        return {"seen": _seen(rows), "corners": max((len(r["ids"]) for r in rows), default=0), "sticker_corners": _most(rows, "sids"), "paired": 0}
     for r in rows:
         q, _ = reads.at([r["mono"] - tau])
         if np.isfinite(q).all():
             r["q"] = q[0].tolist()
-    found = stills(rows)
+    found = stills(rows) or stills(rows, "stickers")  # (the board's corners when it is on, else the stickers', #1030: host/cal/geomjudge.py target)
     if not found:
         paired = sum("q" in r for r in rows)
         return {
-            "seen": any(len(r["ids"]) for r in rows),
+            "seen": _seen(rows),
             "corners": max(len(r["ids"]) for r in rows),
+            "sticker_corners": _most(rows, "sids"),
             "paired": paired,
             **({} if paired else {"reads": reads.why(rows[-1]["mono"] - tau)}),
         }
     s = max(found, key=lambda s: s.frames)
-    return {"q": s.q.tolist(), "ids": s.ids.tolist(), "px": s.px.tolist(), "mono": float(s.t[1]), "frames": s.frames}
+    ik, pk = KEYS[s.target]
+    return {"q": s.q.tolist(), "ids": [], "px": [], "sids": [], "spx": [], ik: s.ids.tolist(), pk: s.px.tolist(), "mono": float(s.t[1]), "frames": s.frames}
+
+
+def _seen(rows: list[dict]) -> bool:
+    """Any frame saw the plate's board or its stickers."""
+    return any(len(r["ids"]) or len(r["sids"]) for r in rows)
+
+
+def _most(rows: list[dict], key: str) -> int:
+    return max((len(r[key]) for r in rows), default=0)

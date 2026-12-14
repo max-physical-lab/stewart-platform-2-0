@@ -163,7 +163,7 @@ def test_a_frame_with_too_few_corners_is_a_row_that_says_so_not_a_judge_call():
     linear_reads(s, v=0.0)
     s.submit(det(1, mono=2.0, ids=range(3)))
     drain(s)
-    assert not rows[-1]["ok"] and "3 corners seen" in rows[-1]["why"] and s.counts["few"] == 1
+    assert not rows[-1]["ok"] and "3 board corners, 0 sticker corners seen" in rows[-1]["why"] and s.counts["few"] == 1
 
 
 def test_each_row_is_judged_on_the_legs_the_session_drives_at_that_row():

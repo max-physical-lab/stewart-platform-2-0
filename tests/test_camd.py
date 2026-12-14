@@ -392,3 +392,45 @@ def test_run_as_a_module_the_daemon_is_the_imported_modules_whose_errors_its_htt
     monkeypatch.setattr(C, "main", lambda: called.append(True))
     runpy.run_module("vision.camd", run_name="__main__")
     assert called == [True]
+
+
+def test_each_frame_searches_the_target_in_view_and_probes_the_other_once_a_second(monkeypatch):
+    """#1030: the board (on for calibration) and the stickers (always on) each place the plate; both on every frame cost +80 % of the head's
+    budget, so the one in view is searched each frame and the other probed every PROBE_S, taking over when it shows SEEN corners and the primary
+    does not."""
+    seen = {"board": 0, "stickers": 0}
+    calls = []
+
+    def fake_detect(target, img, det):
+        kind = "stickers" if target is camd.STICKERS else "board"
+        calls.append(kind)
+        return np.arange(seen[kind]), np.zeros((seen[kind], 2))
+
+    monkeypatch.setattr(camd, "detect", fake_detect)
+    d = object.__new__(camd.Camd)
+    vars(d).update(target=None, det=None, sdet=None, primary="board", probe_due=0.0)  # (fake_detect reads none of the detectors)
+    img = np.zeros((4, 4), np.uint8)
+    seen["board"] = 120
+    (b, _), (s, _) = d.targets(img, 10.0)  # (the first frame probes: both searched)
+    assert calls == ["board", "stickers"] and len(b) == 120 and len(s) == 0
+    calls.clear()
+    for k in range(9):  # (within PROBE_S: the board alone)
+        d.targets(img, 10.0 + 0.1 * (k + 1))
+    assert calls == ["board"] * 9 and d.primary == "board"
+    seen["board"], seen["stickers"] = 0, 20  # the board taken off
+    calls.clear()
+    d.targets(img, 10.95)
+    assert calls == ["board"] and d.primary == "board"  # (no probe yet: the stickers are not looked for)
+    calls.clear()
+    (_, _), (s, _) = d.targets(img, 11.0 + camd.PROBE_S)
+    assert calls == ["board", "stickers"] and len(s) == 20 and d.primary == "stickers"
+    calls.clear()
+    d.targets(img, 11.1 + camd.PROBE_S)
+    assert calls == ["stickers"]
+    seen["board"] = 120  # the board back on (the stickers stay in view around it): its probe takes over, its calibrations get every frame
+    calls.clear()
+    d.targets(img, 12.1 + camd.PROBE_S)
+    assert calls == ["board", "stickers"] and d.primary == "board"
+    calls.clear()
+    d.targets(img, 12.2 + camd.PROBE_S)
+    assert calls == ["board"]

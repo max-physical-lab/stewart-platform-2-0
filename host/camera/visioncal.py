@@ -324,6 +324,7 @@ class VisionCal:
             "rms_px": round(float(v["rms_px"]), 3),
             "plate": v.get("plate"),
             "corners": int(v["corners"]),
+            "sticker_corners": int(v.get("sticker_corners", 0)),
             "trusted": float(v["rms_px"]) <= TRUST_PX,
         }
 
@@ -355,7 +356,7 @@ def _stored_tau(store_path: str) -> tuple[float, float]:
 def no_still(st: dict) -> str:
     """Why acquire took no still (host/camera/visionacquire.py acquire's {seen, corners, paired})."""
     if not st["seen"]:
-        return "board not detected"
+        return "neither the board nor the plate's stickers detected"
     if not st.get("paired"):
         return f"no encoder reads at the frames' exposures ({st.get('reads', 'the machine sent none')})"
     return "the plate moved: no still"
