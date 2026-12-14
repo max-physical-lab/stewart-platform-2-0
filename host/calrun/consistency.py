@@ -19,6 +19,8 @@ import time
 from collections.abc import Callable
 from typing import Any
 
+from host.session.basicmodes import at_rest
+
 CAMERA, IMU = "camera", "imu"
 E_CRANK_DEG = 1.5 / 1.9  # the error ball E (space/error.py ERR, 1.5 mm of tip) in crank degrees (~1.9 mm of tip per crank degree)
 CREEP_DEG_S = 3.56 / 135  # the worst creep measured held: leg 0, 3.56° in 135 s with no read (host/safety/continuity.py)
@@ -55,6 +57,19 @@ class Consistency:
             "fresh": consistent and age is not None and age <= FRESH_S,
             "by": {w: {"agreed": agreed, "age_s": round(now - t, 1)} for w, (t, agreed) in sorted(looks.items())},
         }
+
+    def refusal(self, live: Any) -> str | None:
+        """SC6 (#1120), asked by the driving gate (host/cal/zerogate.py): from rest, a motion starts only on a fresh verdict; a stale one is asked for
+        again now. While something already drives no host look bounds it (the board does), and where no watch can look nothing could ever refresh it
+        (a re-measure of the IMU itself drives). The crank rig has no plate for the watches to judge."""
+        if live.crank is not None or not at_rest(live.session):
+            return None
+        v = self.view(live.session.machine)
+        if v["fresh"] or blind(live) is not None:
+            return None
+        kick(live)
+        age = "no watch has agreed yet" if v["age_s"] is None else f"the last agreeing look is {v['age_s']:.0f} s old"
+        return f"the encoders, IMU and camera are not freshly checked ({age}, at most {FRESH_S:.0f} s); a look is asked for: send it again in a moment"
 
 
 def blind(live: Any) -> str | None:

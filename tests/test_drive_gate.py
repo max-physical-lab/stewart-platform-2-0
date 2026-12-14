@@ -74,19 +74,19 @@ def _resting(looks: tuple = (), mode=None):
 def test_a_motion_from_rest_needs_a_fresh_verdict_and_asks_for_the_look(monkeypatch):
     monkeypatch.setattr(consistency, "blind", lambda live: None)
     live, now, asked = _resting(looks=(("imu", True),))
-    assert zerogate.unseen(live) is None and not asked
+    assert live.consistency.refusal(live) is None and not asked
     now[0] += consistency.FRESH_S + 1.0
-    why = zerogate.unseen(live)
+    why = live.consistency.refusal(live)
     assert why is not None and "31 s old" in why and "again in a moment" in why and asked == [1]
 
 
 def test_nothing_is_refused_where_no_watch_can_look_or_while_something_drives(monkeypatch):
     live, _now, asked = _resting()
     monkeypatch.setattr(consistency, "blind", lambda live: "the IMU is not calibrated")
-    assert zerogate.unseen(live) is None and not asked
+    assert live.consistency.refusal(live) is None and not asked
     monkeypatch.setattr(consistency, "blind", lambda live: None)
     driving, _now, asked = _resting(mode=SimpleNamespace())
-    assert zerogate.unseen(driving) is None and not asked
+    assert driving.consistency.refusal(driving) is None and not asked
 
 
 def test_a_camera_that_has_been_judging_is_not_blind_and_an_off_tilt_watch_is():
@@ -102,4 +102,4 @@ def test_the_crank_rig_has_no_plate_to_check(monkeypatch):
     monkeypatch.setattr(consistency, "blind", lambda live: None)
     live, _, asked = _resting()
     live.crank = SimpleNamespace()
-    assert zerogate.unseen(live) is None and not asked
+    assert live.consistency.refusal(live) is None and not asked
