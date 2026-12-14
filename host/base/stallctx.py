@@ -3,7 +3,9 @@
 `Usage`: this process's page faults and context switches over a span (getrusage, microseconds, every wake of the watch): `majflt` sets a stall of
 page-ins apart. `csw` is every switch, slept or preempted: macOS counts both as nivcsw (measured 12-14: 1000 sleeps gave nvcsw 0, nivcsw 1031).
 `core_wait_ms` (macOS) is the time our threads stood ready to run with no core for them, summed over the threads: a stall with it near
-zero and little CPU was blocked (a lock, the kernel), not crowded out.
+zero and little CPU was blocked (a lock, the kernel), not crowded out. `thermal` (macOS) is the SoC's thermal pressure level as the OS posts it
+(0 nominal, 1 moderate, 2 heavy ...) when the stall was reported: the fanless Macs cut cores and clocks at 2, and the stalls of seconds began and
+ended there (felix 12-15: 38 stalls of 250 ms and more per hour at 2, 15 at 1, 0.5 at 0; the cause of the cut itself is not measured).
 `Snapshot`: what only another program can say (each of our threads' scheduler state and priority, the busiest processes, the pager's counters),
 read by `ps` and `vm_stat` on a thread of its own, at most once per EVERY_S."""
 
@@ -38,12 +40,24 @@ def core_wait() -> Callable[[], float]:
     return lambda: 0.0 if lib.proc_pid_rusage(pid, 4, info) else (info[36] - info[2] - info[3]) * base[0] / base[1] / 1e9
 
 
+def thermal() -> Callable[[], int | None]:
+    """The thermal pressure level (notifyd's `com.apple.system.thermalpressurelevel` state, a read of about 10 us), None where there is none."""
+    if sys.platform != "darwin":
+        return lambda: None
+    lib = ctypes.CDLL(None)
+    token, state = ctypes.c_int(), ctypes.c_uint64()
+    if lib.notify_register_check(b"com.apple.system.thermalpressurelevel", ctypes.byref(token)):
+        return lambda: None
+    return lambda: None if lib.notify_get_state(token, ctypes.byref(state)) else int(state.value)
+
+
 class Usage:
     """The process's counters as the watch read them, and their growth since a time."""
 
     def __init__(self) -> None:
         self.seen: collections.deque[tuple[float, int, int, float]] = collections.deque(maxlen=KEEP)
         self._core_wait = core_wait()
+        self._thermal = thermal()
 
     def note(self, now: float) -> None:
         r = resource.getrusage(resource.RUSAGE_SELF)
@@ -55,7 +69,13 @@ class Usage:
             return {}
         base = next((row for row in reversed(self.seen) if row[0] <= t), self.seen[0])
         end = self.seen[-1]
-        return {"majflt": end[1] - base[1], "csw": end[2] - base[2], "core_wait_ms": round((end[3] - base[3]) * 1e3, 1)}
+        level = self._thermal()
+        return {
+            "majflt": end[1] - base[1],
+            "csw": end[2] - base[2],
+            "core_wait_ms": round((end[3] - base[3]) * 1e3, 1),
+            **({} if level is None else {"thermal": level}),
+        }
 
 
 def _programs() -> dict[str, list[str]]:

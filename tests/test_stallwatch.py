@@ -206,6 +206,7 @@ def test_a_silence_with_no_beat_after_it_is_still_reported_with_the_counters_and
         w.stop()
     r = next(r for r in got if r.get("thread") == "target")
     assert r["ms"] >= 200 and {"majflt", "csw", "core_wait_ms", "blind_ms", "stacks"} <= set(r), r
+    assert r.get("thermal") in ((0, 1, 2, 3, 4) if sys.platform == "darwin" else (None,)), r  # the SoC's thermal pressure beside the stall
     assert asked.count("target") == 1, asked
 
 
