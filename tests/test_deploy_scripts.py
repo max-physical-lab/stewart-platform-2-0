@@ -168,7 +168,8 @@ def test_shell_tools_parse():
 def test_script_names_come_from_the_endpoint_table(tmp_path):
     """The deploy scripts' names are ops.json's (services with a launchd label; deploy/install.sh adds its jobs). An unknown name is
     usage (64) listing them, and a name holding a | matches nothing."""
-    env = {**os.environ, "HOME": str(tmp_path)}
+    # (this checkout's table: a lane job inherits HWC_OPS_FILE from the main checkout's tools/plat.sh, whose table may differ)
+    env = {**os.environ, "HOME": str(tmp_path), "HWC_OPS_FILE": str(DEPLOY / "ops.json")}
     for script, args, names in (
         ("deploy-felix.sh", ["bogus", "main"], "hwc ops deploy sim|real|camd"),
         ("sp2-host.sh", ["bogus"], "sh service-host.sh sim|real|camd"),
