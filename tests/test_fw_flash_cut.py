@@ -8,6 +8,8 @@ import subprocess
 import time
 from pathlib import Path
 
+import pytest
+
 ROOT = Path(__file__).resolve().parents[1]
 
 
@@ -120,3 +122,32 @@ def test_the_dfu_write_survives_a_sigterm_to_its_group_and_a_closed_pipe(tmp_pat
     p.stdout.close()
     assert _until(lambda: "done" in log.read_text()), log.read_text()
     p.wait(timeout=30)
+
+
+# dfu-util 0.11's lines for a good write, as felix's flash logs hold them (~/sp2-state/fw-flash/last.log, 2026-12-14): every recorded write ends in the get_status
+# error `:leave` brings. No log holds the exit status (flash.sh dropped it) or a failed write: 74 is sysexits EX_IOERR, assumed, and the failed case is the same
+# transcript cut before the write.
+IDLE = "DFU state(2) = dfuIDLE, status(0) = No error condition is present"
+WRITTEN = [IDLE, "Download done.", "File downloaded successfully"]
+LEAVE_ERROR = "dfu-util: Error during download get_status"
+
+
+@pytest.mark.parametrize(
+    ("lines", "rc", "status"),
+    [(WRITTEN, 0, 0), ([*WRITTEN, LEAVE_ERROR], 74, 0), ([IDLE], 74, 1)],
+    ids=["written", "written-then-leave-error", "not-written"],
+)
+def test_the_write_is_judged_by_dfu_utils_status_or_its_success_line(tmp_path, lines, rc, status):
+    """(#1089) a failed write used to read as a flash: the status was dropped."""
+    bindir = tmp_path / "bin"
+    bindir.mkdir()
+    said = " ".join(f"'{line}'" for line in lines)
+    _stub(bindir, "dfu-util", f'case "$1" in -l) echo "Found DFU: [0483:df11]" ;; *) printf \'%s\\n\' {said}; exit {rc} ;; esac\n')
+    img = tmp_path / "img.bin"
+    img.write_text("x")
+    env = {**os.environ, "PATH": f"{bindir}:{os.environ['PATH']}"}
+    p = subprocess.run(
+        ["sh", str(ROOT / "firmware/g474/flash.sh"), "--no-port-wait", str(img)], env=env, capture_output=True, text=True, timeout=60, check=False
+    )
+    assert p.returncode == status, (p.stdout, p.stderr)
+    assert ("written: no serial port awaited" in p.stdout) == (status == 0) and ("dfu-util failed" in p.stderr) == (status != 0), (p.stdout, p.stderr)

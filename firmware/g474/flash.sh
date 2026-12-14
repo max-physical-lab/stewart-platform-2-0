@@ -36,8 +36,16 @@ fi
 # and its words go to a file, not into a pipe that may close; a flash that is cut anyway (SIGKILL, power) leaves a board in DFU, which this script writes again as it is
 trap '' HUP INT TERM PIPE
 out=$(mktemp "${TMPDIR:-/tmp}/dfu-write.XXXXXX")
-"$dfu" -a 0 -s 0x08000000:leave -D "$bin" >"$out" 2>&1 || true
+rc=0
+"$dfu" -a 0 -s 0x08000000:leave -D "$bin" >"$out" 2>&1 || rc=$?
 grep -E 'Download done|downloaded successfully|Error|error|No DFU|Could not' "$out" || true
+# dfu-util's status alone does not tell: after `:leave` resets the chip its last get_status fails on a good write too, so its success line counts as well (#1089)
+if [ "$rc" -ne 0 ] && ! grep -q 'File downloaded successfully' "$out"; then
+    tail -n 5 "$out" >&2 || true
+    rm -f "$out"
+    echo "dfu-util failed (exit $rc) before the write finished: the board may hold the old image or half of one; flash it again with this script" >&2
+    exit 1
+fi
 rm -f "$out"
 [ "$wait_port" = 1 ] || { echo "written: no serial port awaited"; exit 0; }
 i=0
