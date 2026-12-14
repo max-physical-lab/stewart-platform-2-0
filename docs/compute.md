@@ -21,7 +21,7 @@ sh tools/lane.sh --room [-m GB] <n>      # 一行判決 `room <fit> <缺 GB> <n>
 - `SP2_LANE_PRIO`（預設 1）越小越先。lane 工作裡再叫 `lane.sh` 直接在原配額內跑（`SP2_LANE_HELD`），不二次放行。
 - 退出碼：76 永遠放不進、77 磁碟低於 `SP2_LANE_DISK_FLOOR_GB`（#349）、78 沒有專案 python 或沒有 jobdesk（Linux 無 jobdesk 時直接執行：CI／雲端一台只跑一件）。
 - 仍在 `tools/stages.py` 下執行（log、狀態檔、心跳、停滯看門狗）。
-- 工作的 shell 帶 `tools/lane-lib.sh` 的 `lane_mark`，`lanewatch` 靠它在實機腿通電時把工作降到背景 QoS。
+- 實機使用中，felix 上不屬於實機的工作由 jobdesk 降到背景 QoS（jobdesk README）；舊的 `lanewatch` 已於 2026-12-14 退役。
 
 ## 放置：`tools/run.sh`
 

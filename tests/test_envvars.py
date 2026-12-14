@@ -48,7 +48,7 @@ def used() -> dict[str, set[str]]:
 
 def test_scan_sees_the_tree() -> None:
     """A glob that matches nothing guards nothing: the scan finds names the tree is known to read."""
-    assert {"SP2_STATE_DIR", "SP2_LANE_DIR", "SP2_PLACE"} <= set(used())
+    assert {"SP2_STATE_DIR", "SP2_LANE_MAIN", "SP2_PLACE"} <= set(used())
 
 
 def test_every_used_name_is_registered() -> None:

@@ -22,7 +22,7 @@ set -u
 # SP2_LANE_MAIN is set by the hand-over itself (no loop) and by the lane's own tests, which run this very file.
 _main=$HOME/project/max-physical-lab/stewart-platform-2-0/tools
 if [ -z "${SP2_LANE_MAIN:-}" ]; then
-  for _f in lane.sh plat.sh lane-lib.sh; do
+  for _f in lane.sh plat.sh; do
     if [ -f "$_main/$_f" ] && ! cmp -s "$_main/$_f" "$(dirname "$0")/$_f"; then
       # said, never silent (issue #314): the run executes the main checkout's lane, not the one this worktree shows
       echo "lane: $_f differs from the main checkout's; running $_main/lane.sh (fast-forward the main checkout to run this one)" >&2
@@ -31,7 +31,6 @@ if [ -z "${SP2_LANE_MAIN:-}" ]; then
   done
 fi
 . "$(dirname "$0")/plat.sh"
-. "$(dirname "$0")/lane-lib.sh"  # lane_mark: what tools/lanewatch.sh finds a lane job by
 usage() { echo "usage: sh tools/lane.sh [-m GB] <processes ≥ 1> <command …>  (a && b: sh -c 'a && b')" >&2; exit 2; }
 jd=${SP2_JOBDESK:-$HOME/.local/bin/jobdesk}
 room=; [ "${1:-}" != --room ] || { room=1; shift; }
@@ -116,7 +115,6 @@ if awk -v p="$p" -v g="$gb" -v m="$most" 'BEGIN { exit !(p * g > m) }'; then
   p=$(fit_processes "$most")
   echo "lane: $was processes × $gb GB do not fit this Mac ($most GB): running with $p" >&2
 fi
-# The job's own shell carries lane_mark as its $0, so lanewatch finds it and all it starts.
-set -- env SP2_LANE_REQUEST="$gb $req_p" sh -c '"$@"; exit $?' "$lane_mark" "$@"
+set -- env SP2_LANE_REQUEST="$gb $req_p" sh -c '"$@"; exit $?' sh "$@"
 [ "$(plat_machine)" != oscar ] || set -- nice -n 9 "$@"  # the laptop in use: below jobdesk's own niceness
 exec "$jd" exec -c "$p" -m "$(total "$most")" --prio $((1 - ${SP2_LANE_PRIO:-1})) --as="$known" -- "$@"

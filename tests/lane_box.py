@@ -51,7 +51,6 @@ case "$*" in *"tar -c"*) cat {tmp}/remote-assets.tar 2>/dev/null || exit 3 ;; es
             "HOME": str(tmp / "home"),  # the product search reads $HOME's cache and deploys: a Mac's real ones reached the test (#888)
             "SP2_PLAT_MACHINE": me,
             "SP2_LANE_MAIN": "1",
-            "SP2_LANE_DIR": str(tmp / "lane"),
             "SP2_JOBDESK": str(FAKE_JOBDESK),
             "FAKE_JOBDESK": str(tmp),
             "SP2_ASSETS_JUDGE": f"sh {tmp}/judge.sh",

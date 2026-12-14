@@ -34,7 +34,7 @@ __all__ = ["DRIVING", "SCHEMA", "SERVICE_ENV", "assets", "calibration", "describ
 SCHEMA = "sp2.deploy/1"
 SERVICE_ENV = "SP2_SERVICE"  # deploy/sp2-host.sh sets it (sim | real | camd); a hand-started server is `dev`
 DRIVING = hwc_deployinfo.DRIVING
-energized = hwc_deployinfo.energized  # the one power predicate (hwc/serve/deployinfo.py): served, and read by the deploy gate and tools/lanewatch.sh
+energized = hwc_deployinfo.energized  # the one power predicate (hwc/serve/deployinfo.py): served, and read by the deploy gate and jobdesk's bench probe
 SLOW_S = 0.5  # s: an answer this slow is logged with what took it (#807: the watchdog gives up after 1 s)
 _LOG = logging.getLogger(__name__)
 

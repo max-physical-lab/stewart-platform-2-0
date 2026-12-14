@@ -429,7 +429,7 @@ host 回應
 | 試驗與校正產物：`<runs>/<record>.npz`（`RealLive` 的 record 寫出）；`visionlog.jsonl`（`host/camera/visioncal.py`）；`skiplog.jsonl`（退役的 skip monitor 寫出；舊紀錄保留）；`legs-ledger.jsonl`（`host/tapes/tapestat.py` `ledger_path`，由 `host/analysis/gap.py` 追加） | 各檔直接寫 | `RunLog.load`（`ident/dossier.py` `run`，`ident/step_drive.py` `analyse_servo_dry`）；`visionlog`、`skiplog` 在 `host/`、`vision/` 內無讀者，無其他讀者（skip monitor 已退役）；ledger 由 `gap.py` 讀寫 |
 | `deploy.log`（JSONL，每步一行）：`deploy/deploy-felix.sh` 的 `log()`、`deploy/harvest-assets.sh` | `~/sp2-state/deploy.log` | `tests/test_deploy_scripts.py`（`test_harvest_clones_and_logs` 等）；人 |
 | `backup.log`（JSONL，每次執行的步驟）：`deploy/backup.sh` 的 `note()` | `~/sp2-state/backup.log` | 程式無讀者（grep）；人。backup 的 stdout／stderr 另經 launchd（`deploy/launchd/com.stewart2.backup.plist.in` 的 `StandardOutPath`） |
-| launchd `.out`／`.err`：real、sim、camd（上列 plist）；backup；lanewatch（`deploy/launchd/com.stewart2.lanewatch.plist.in`，`~/tmp/sp2/`） | `~/sp2-state/logs/` 與 `~/tmp/sp2/` | 人 |
+| launchd `.out`／`.err`：real、sim、camd（上列 plist）；backup | `~/sp2-state/logs/` 與 `~/tmp/sp2/` | 人 |
 | 子行程 stdout 協定（不是 log）：`EMU_WORLD`、`EMU_BALL`、`EMU_DISTURB`（`host/emu/process.py` `EmuProcess._read`） | 父行程記憶體（`world`、`replies`） | `EmuProcess.ask` |
 
 ## 生成物與測試

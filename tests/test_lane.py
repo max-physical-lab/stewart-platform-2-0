@@ -1,4 +1,4 @@
-"""tools/lane.sh: the request it hands to jobdesk (processes, GB, priority), the job's own shell that lanewatch finds, the grant a
+"""tools/lane.sh: the request it hands to jobdesk (processes, GB, priority), the grant a
 job inside a job runs in, and the refusals that are this project's (disk, project python, no jobdesk). Admission, the memory guard and the
 queue are jobdesk's, tested in its own repo; here it is tests/fake_jobdesk.sh."""
 
@@ -46,10 +46,6 @@ def test_processes_gb_and_priority_reach_jobdesk_with_the_command_as_asked(tmp_p
     call = handed(tmp_path)
     assert call.startswith(f"exec {want} --as=sh -c echo $SP2_LANE_REQUEST; exit 7 -- "), call
 
-
-def test_the_jobs_shell_carries_the_mark_lanewatch_looks_for(tmp_path):
-    r = lane(tmp_path, "-m", "0.5", "1", "sh", "-c", "ps -o command= -p $PPID")
-    assert r.returncode == 0 and f"{tmp_path}/lane/job" in handed(tmp_path), (r.stdout, r.stderr)
 
 
 def test_the_callers_checkout_sets_the_default_gb(tmp_path):
@@ -157,7 +153,7 @@ def test_a_project_python_that_cannot_import_hwc_is_refused_with_the_remedy(tmp_
     assert r.returncode == 0 and (tmp_path / "ran").exists(), r.stderr  # the explicit opt-out
 
 
-HANDOVER = ("lane.sh", "plat.sh", "lane-lib.sh")
+HANDOVER = ("lane.sh", "plat.sh")
 
 
 @pytest.mark.parametrize("stale", [*HANDOVER, None])

@@ -60,7 +60,6 @@ def _lane_stderr(tmp: Path, command: str) -> str:
     tmp.mkdir(parents=True)
     e = env(tmp) | {
         "SP2_LOCAL": "1",
-        "SP2_LANE_DIR": str(tmp / "lane"),
         "SP2_LANE_GB": "0.5",
         "SP2_LANE_MAIN": "1",
         "SP2_JOBDESK": str(FAKE_JOBDESK),

@@ -42,7 +42,7 @@ OPEN_S = 1.0  # s a thread's silence lasts before it is reported while still ope
 SNAPSHOT_S = 0.15  # s a process stall asks for the machine's picture: over half that budget
 FRAMES = 4  # innermost frames kept per thread
 LOOP_BEAT = 0.1  # s between the event loop's beats
-LOOP_STALL_S = 0.5  # s late: half of the second the watchdog waits for /api/deploy (tools/lanewatch.sh)
+LOOP_STALL_S = 0.5  # s late: half of the 1 s a reader of /api/deploy allowed (set for lanewatch, retired 2026-12-14)
 
 
 def stacks(skip: int) -> dict:

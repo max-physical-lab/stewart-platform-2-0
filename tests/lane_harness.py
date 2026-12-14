@@ -40,7 +40,7 @@ def env(tmp: Path, **extra: str) -> dict:
     """The environment of a lane.sh run under `tmp`, the base of every lane test (`extra` wins). It runs THIS lane.sh
     (MAIN), against the fake jobdesk (its files under `tmp`), its job mark under `tmp`."""
     fake = {"SP2_JOBDESK": str(FAKE_JOBDESK), "FAKE_JOBDESK": str(tmp)}
-    return inherited_env() | {"SP2_LANE_MAIN": "1", "SP2_LANE_DIR": str(tmp / "lane")} | fake | extra
+    return inherited_env() | {"SP2_LANE_MAIN": "1"} | fake | extra
 
 
 def jobdesk_calls(tmp: Path) -> list[str]:
