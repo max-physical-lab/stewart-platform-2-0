@@ -91,7 +91,7 @@ _ROWS: tuple[Verb, ...] = (
         paused_ok=True,
         args=args(f"mode?:{MODE_ENUM}@"),
         cli="readiness [MODE]",
-        summary="which modes may run now, and why not (also hello.readiness): per mode `ok` and `missing` (code + why). move, stream and script need the drives `on`: while they are not, the command-line client lists them not ok with code `power` (hello.readiness does not)",
+        summary="which modes may run now, and why not (also hello.readiness): per mode `ok` and `missing` (code + why); `ok` true: every check passed (of the drives' power, zeros, pose, nothing else running, calibration steps, camera, ball, tilt cap, planner and the deploy's stage, those that mode needs). move, stream and script need the drives `on`: while they are not, the command-line client lists them not ok with code `power` (hello.readiness does not)",
     ),
     Verb(
         "sense",
@@ -102,7 +102,7 @@ _ROWS: tuple[Verb, ...] = (
         paused_ok=True,
         client_opts=(ClientOpt("out", "str", "save the camera's picture now (JPEG) to FILE", "FILE"),),
         cli="sense [--out FILE]",
-        summary="what the sensors say now, any time, whoever drives the machine: `imu` (the plate's roll and pitch against gravity `tilt_deg`, `accel_g`, `gyro_dps` in the plate's axes, `age_ms`; a running stream's newest sample, else one asked for), `ball` (idle or driven, by balance's own detector on a frame exposed now: `seen`, `xy_mm` on the plate, `radius_mm` measured from its size, `conf`, `t` and `age_ms` of the exposure; the first read after a pause opens the camera, seconds; reads within 30 s reuse it) and `camera` (camd's health); a sensor that says nothing answers {why}. --out: the picture too",
+        summary="what the sensors say now, any time, whoever drives the machine: `imu` (the plate's roll and pitch against gravity `tilt_deg`, `accel_g`, `gyro_dps` in the plate's axes, `age_ms`; a running stream's newest sample, else one asked for), `ball` (idle or driven, by balance's own detector on a frame exposed now: `seen`, `xy_mm` on the plate, `radius_mm` measured from its size, `conf` (the detector's 0..1; null from the emulator's camera, which gives none), `t` and `age_ms` of the exposure; the first read after a pause opens the camera, seconds; reads within 30 s reuse it) and `camera` (camd's health); a sensor that says nothing answers {why}. --out: the picture too",
     ),
     # ---- power ----
     _power("enable", summary="the drives on, holding where they stand (also resumes a `stopped` machine)"),

@@ -121,7 +121,7 @@
     "args": {
       "mode?": "enum"
     },
-    "summary": "which modes may run now, and why not (also hello.readiness): per mode `ok` and `missing` (code + why). move, stream and script need the drives `on`: while they are not, the command-line client lists them not ok with code `power` (hello.readiness does not)",
+    "summary": "which modes may run now, and why not (also hello.readiness): per mode `ok` and `missing` (code + why); `ok` true: every check passed (of the drives' power, zeros, pose, nothing else running, calibration steps, camera, ball, tilt cap, planner and the deploy's stage, those that mode needs). move, stream and script need the drives `on`: while they are not, the command-line client lists them not ok with code `power` (hello.readiness does not)",
     "choices": {
       "mode": [
         "idle",
@@ -145,7 +145,7 @@
     "stop": false,
     "power": "any",
     "args": {},
-    "summary": "what the sensors say now, any time, whoever drives the machine: `imu` (the plate's roll and pitch against gravity `tilt_deg`, `accel_g`, `gyro_dps` in the plate's axes, `age_ms`; a running stream's newest sample, else one asked for), `ball` (idle or driven, by balance's own detector on a frame exposed now: `seen`, `xy_mm` on the plate, `radius_mm` measured from its size, `conf`, `t` and `age_ms` of the exposure; the first read after a pause opens the camera, seconds; reads within 30 s reuse it) and `camera` (camd's health); a sensor that says nothing answers {why}. --out: the picture too"
+    "summary": "what the sensors say now, any time, whoever drives the machine: `imu` (the plate's roll and pitch against gravity `tilt_deg`, `accel_g`, `gyro_dps` in the plate's axes, `age_ms`; a running stream's newest sample, else one asked for), `ball` (idle or driven, by balance's own detector on a frame exposed now: `seen`, `xy_mm` on the plate, `radius_mm` measured from its size, `conf` (the detector's 0..1; null from the emulator's camera, which gives none), `t` and `age_ms` of the exposure; the first read after a pause opens the camera, seconds; reads within 30 s reuse it) and `camera` (camd's health); a sensor that says nothing answers {why}. --out: the picture too"
   },
   {
     "type": "power",
@@ -1393,7 +1393,7 @@
     "args": {
       "params?": "params"
     },
-    "summary": "set the ball down at rest on the plate. xy=X,Y (plate mm, default 0,0). It is ON the plate, so it does not fall: it rests there while the plate is level and rolls when it tilts, at once if the plate already stands tilted: move home first (`state.ball`: [x, y, z] in world mm, z the ball centre's height above the floor, the ball's radius under it: a ball resting on the plate stands at z = plate top + radius; `state.ball_mm_s`: its speed and `state.ball_at_rest` (speed under 1 mm/s): `wait ball_at_rest` returns once it has stayed under that for 0.5 s, or refuses if the ball is gone; or poll `status`; `frame` is the wire form: sim.ball.pos/vel; no `ball` key: no ball, and `state.ball_gone` says when, where and why it left)",
+    "summary": "set the ball down at rest on the plate. xy=X,Y (plate mm, default 0,0). It is ON the plate, so it does not fall: it rests there while the plate is level and rolls when it tilts, at once if the plate stands tilted (a plate already home needs nothing first; a tilted one: `move home`) (`state.ball`: [x, y, z] in world mm, z the ball centre's height above the floor, the ball's radius under it: a ball resting on the plate stands at z = plate top + radius; `state.ball_mm_s`: its speed and `state.ball_at_rest` (speed under 1 mm/s): `wait ball_at_rest` returns once it has stayed under that for 0.5 s, or refuses if the ball is gone; or poll `status`; `frame` is the wire form: sim.ball.pos/vel; no `ball` key: no ball, and `state.ball_gone` says when, where and why it left)",
     "open": true
   },
   {
