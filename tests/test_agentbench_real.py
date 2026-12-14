@@ -259,3 +259,15 @@ def test_a_window_line_is_one_json_object_in_the_bench_catalogs_shape():
     row = json.loads(real.window_line("hold", 2, "20261214T120000Z", "20261214T120300Z", "6791582f4ad6", "ping-pong, lamp 0.15", "84.7", "/k"))
     assert row["utc"] == "2026-12-14T12:00:00Z/2026-12-14T12:03:00Z" and row["by"] == real.WINDOW_BY and row["raw"] == ["/k"]
     assert {"window", "utc", "by", "deploy", "ball", "purpose", "result"} <= row.keys()
+
+
+def test_the_real_busy_sweep_is_saved_fresh_and_a_refused_step_stops_the_setup():
+    case, _ = real.build("recover", 1, SESSION)
+    hub = _Hub({("routines", "compile"): {"ok": True, "result": {"id": "abc"}}})
+    real.setup_recover_real(hub, case)
+    names = [c for c in hub.calls if c[:2] == ("routines", "delete") or c[:2] == ("routines", "save")]
+    assert names == [("routines", "delete", real.BUSY), ("routines", "save", real.BUSY, "--compiled", "abc")]
+    assert not any(c[0] == "background" for c in hub.calls)  # (it plays at `start`: the agent's launch, not minutes before)
+    refused = _Hub({("routines", "compile"): {"ok": True, "result": {"id": "abc"}}, ("routines", "save"): {"ok": False, "error": {"code": "refused"}}})
+    with pytest.raises(RuntimeError):
+        real.setup_recover_real(refused, case)

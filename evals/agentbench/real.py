@@ -168,16 +168,42 @@ def setup_tour_real(hub: Hub, case: Case) -> None:
     setup_tour(hub, case)
 
 
+BUSY = "ab-busy"  # the routine a REAL recover trial leaves playing
+BUSY_SECS = 125  # (a recorded run holds at most 130 s: it is started at the agent's launch, `start`, not at `prepare`)
+
+
+def must(hub: Hub, *args: str) -> dict:
+    """The command's reply; a refusal stops the setup (a busy machine that never got busy is not a trial)."""
+    got = hub.cli(*args)
+    if not got.get("ok"):
+        raise RuntimeError(f"setup `{' '.join(args)}` failed: {got.get('error')}")
+    return got
+
+
 def setup_recover_real(hub: Hub, case: Case) -> None:
-    """The busy machine: a long gentle sweep (2 mm, up to 0.5 Hz, 10 min: it must outlast the wait for the agent to start) playing, which the agent has to stop."""
+    """The busy machine: a gentle sweep (2 mm, up to 0.5 Hz) saved as BUSY; `start` plays it when the agent is launched, and the agent has to stop it."""
     hub.cli("light", "set", LAMP)
     hub.cli("power", "enable")
     hub.cli("move", "--target", "home")
-    params = {"components": [{"axis": "z", "amp": 2.0, "f0": 0.1, "f1": 0.5, "law": "linear", "phase": 0.0}], "secs": 600}
-    got = hub.cli("routines", "compile", "sweep", "--params", json.dumps(params))
-    hub.cli("routines", "save", "long-sweep", "--compiled", str((got.get("result") or {}).get("id")))
-    hub.background("run", "--routine", "long-sweep")
-    hub.cli("status")
+    params = {"components": [{"axis": "z", "amp": 2.0, "f0": 0.1, "f1": 0.5, "law": "linear", "phase": 0.0}], "secs": BUSY_SECS}
+    got = must(hub, "routines", "compile", "sweep", "--params", json.dumps(params))
+    hub.cli("routines", "delete", BUSY)  # (a routine name is taken once: the earlier trial's is stale, compiled for another machine state)
+    must(hub, "routines", "save", BUSY, "--compiled", str((got.get("result") or {}).get("id")))
+
+
+def start(task: str, url: str, args: dict) -> str:
+    """Begin what has to be under way when the agent starts (right before it launches; the hold is the trial's): a REAL recover plays its sweep. A line saying what is running."""
+    if task != "recover":
+        return "nothing to start"
+    hub = RealHub(url, args.get("hold")).start()
+    hub.background("run", "--routine", BUSY)
+    deadline = time.time() + 30
+    while time.time() < deadline:
+        time.sleep(1.5)
+        mode = hub.state().get("mode")
+        if mode == "script":
+            return f"{BUSY} playing for {BUSY_SECS} s (mode {mode})"
+    raise RuntimeError(f"the busy sweep did not start: mode {hub.state().get('mode')!r}")
 
 
 def unknown_case(seed: int, stamp: int, **_: Any) -> Case:

@@ -92,6 +92,8 @@ def attached(ns: argparse.Namespace, task: Task) -> int:
         print("KCAL " + json.dumps(real.kcal(real.RealHub(ns.hub, ns.hold).start())))
     elif ns.cmd == "calibrate":
         print("CAL " + json.dumps(real.calibrate(task, ns.seed, ns.hub, args)))
+    elif ns.cmd == "start":
+        print(real.start(ns.task, ns.hub, args))
     elif ns.cmd == "prepare":
         case, prompt = real.prepare(ns.task, ns.seed, ns.hub, args)
         print(json.dumps({"prompt": prompt, "truth": case.truth}))
@@ -106,7 +108,7 @@ def attached(ns: argparse.Namespace, task: Task) -> int:
 
 def parse(argv: list[str] | None) -> argparse.Namespace:
     ap = argparse.ArgumentParser(prog="evals.agentbench")
-    ap.add_argument("cmd", choices=["prepare", "grade", "calibrate", "replay", "kcal"])
+    ap.add_argument("cmd", choices=["prepare", "start", "grade", "calibrate", "replay", "kcal"])
     ap.add_argument("task", choices=sorted(TASKS))
     ap.add_argument("--seed", type=int, default=1)
     ap.add_argument("--port", type=int, default=8801)
