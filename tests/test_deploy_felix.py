@@ -53,6 +53,7 @@ def test_the_switch_calls_no_sync_build_or_repair(tmp_path):
     assert r.returncode == 0, r.stdout + r.stderr
     mine = switch_calls(tmp_path)
     assert mine and not [c for c in mine if c.startswith(("npm", "uv sync")) or "--repair" in c or "worktree" in c], mine
+    assert [c for c in mine if c.startswith("lsof ")], mine  # camd's restart asked the stand-in, never this Mac's lsof (#1071)
     before = (tmp_path / "calls").read_text().split("== switch ==")[0]
     assert "host.server --check --machine emu" in before  # the prepare warmed the release's caches (deploy.warm_cmd): the switch's check is the warm one
     assert git_out(tmp_path / "repo", "worktree", "list").count("sp2-") == 1  # (the prepare's worktree: the switch added none)

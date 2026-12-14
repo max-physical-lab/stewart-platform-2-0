@@ -170,7 +170,8 @@ def felix_deploy(
             launchctl=lc,
             curl=curl,
             npm=f'touch built.marker; echo "kept-by-judge=$SP2_KEPT_BY_JUDGE" >> {tmp}/calls; echo "built-over=$(echo web/assets/*)" >> {tmp}/calls',
-            **({"lsof": f"echo {camd_pid}"} if camd_pid else {}),
+            # always a stand-in: a REAL deploy kills the listener lsof names, and on felix the real one names the running camd (#1071)
+            lsof=f"echo {camd_pid}" if camd_pid else "exit 1",
         ),
         "HOME": str(tmp),
         "SP2_STATE_DIR": str(tmp / "state"),
