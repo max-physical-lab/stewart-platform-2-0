@@ -241,7 +241,6 @@ strict = [
     "tests/waiting.py",
     "tools/baseline_guard.py",
     "tools/ci_products.py",
-    "tools/cloud_bundle.py",
     "tools/pyright_scope.py",
     "tools/regen.py",
     "tools/strict_gate_js.py",
