@@ -17,7 +17,7 @@ from host.cal import boardhome as BH
 from host.cal import geomstore as GS
 from host.cal import stickerfit as SF
 from host.cal.calibrate import CAM_POSES
-from host.cal.calstore import CalStore
+from host.cal.calstore import CalStore, Conflict
 from host.sense.board import BoardObs, VisionBoard
 from host.sense.lens import Lens
 from tests.test_vision_markers import AT, sticker_frame
@@ -175,3 +175,11 @@ def test_a_recording_of_frames_is_read_and_fits_the_stickers_where_they_were_pri
         assert clear <= set(sel.tolist()) <= inside and len(sel) >= 8, pose
     got = SF.fit(vb, p, *SF.board_poses(vb_b, p_b, frames))
     assert np.abs(got.map.reshape(-1, 3)[:, :2] - S.squares(m, AT)).max() < 0.15 and got.rms < 0.6  # mm, px
+
+
+def test_a_refused_write_says_its_own_cure():
+    """A hub holding the serial port is not a moved rev: running again hits the same refusal, the hub's job (cal fit stickers) is the way."""
+    assert "run again" in SF.conflict_words(Conflict("moved", "rev"))
+    held = SF.conflict_words(Conflict("calibration write refused: the serial port is held by x pid 1", "held"))
+    assert "cal fit stickers" in held and "run again" not in held and "pid 1" in held
+    assert SF.conflict_words(Conflict("lock taken", "locked")) == "lock taken"

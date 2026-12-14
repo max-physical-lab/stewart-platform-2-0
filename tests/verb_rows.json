@@ -918,7 +918,8 @@
       "step": [
         "lens",
         "selfcal",
-        "baseline"
+        "baseline",
+        "stickers"
       ]
     }
   },

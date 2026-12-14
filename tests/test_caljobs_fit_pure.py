@@ -18,6 +18,8 @@ def test_each_step_runs_its_module_under_lane_sh():
     assert argv[:2] == ["sh", "tools/lane.sh"] and "host.calrun.boardcal" in argv and argv[-2:] == ["selfcal", "/d/a"]
     assert "host.calrun.skipwatch" in caljobs.fit_argv("baseline", ["/d/b"])
     assert caljobs.fit_argv("lens", ["/d/c", "/d/d"])[-3:] == ["lens", "/d/c", "/d/d"]
+    # the stickers fit stores as the job (its CLI alone is a dry run)
+    assert caljobs.fit_argv("stickers", ["/d/e"])[-4:] == ["-m", "host.cal.stickerfit", "--write", "/d/e"]
 
 
 def test_an_unknown_step_is_refused():

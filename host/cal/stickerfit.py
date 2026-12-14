@@ -183,6 +183,16 @@ def frames_of(rec: Path, markers) -> list:
     return out
 
 
+def conflict_words(e: Conflict) -> str:
+    """What a refused write means, by its kind: only a moved rev is cured by running again; a hub holding the serial port takes the fit as its
+    job (calrun.fit stickers: `cal fit stickers RECS`), which may write past its marker."""
+    if e.kind == "rev":
+        return f"the calibration changed since it was read: run again; {e}"
+    if e.kind == "held":
+        return f"a hub holds the serial port: run the fit as its job (cal fit stickers RECS); {e}"
+    return str(e)
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(description="Fit where the plate's stickers are from board recordings taken with them on (host/cal/stickerfit.py).")
     ap.add_argument("recs", nargs="+", type=Path, help="camd plate recordings (rows.jsonl and their images) with the board and the stickers in view")
@@ -207,7 +217,7 @@ def main() -> None:
     try:
         store.update(ACTOR, f"stickers fitted from {len(a.recs)} recording(s)", lambda d: d.__setitem__("stickers", sec), expect_rev=int(doc.get("rev", 0)))
     except Conflict as e:
-        raise SystemExit(f"stickerfit: the calibration changed since it was read: run again; {e}") from None
+        raise SystemExit(f"stickerfit: {conflict_words(e)}") from None
     print(f"stickers -> {store.path} rev {store.rev()}")
 
 

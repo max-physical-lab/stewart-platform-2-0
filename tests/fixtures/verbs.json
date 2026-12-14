@@ -719,7 +719,8 @@
     "choices": [
      "lens",
      "selfcal",
-     "baseline"
+     "baseline",
+     "stickers"
     ]
    },
    "recs": {

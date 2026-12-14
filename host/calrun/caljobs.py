@@ -242,19 +242,25 @@ def _rev() -> int | None:
 
 # ---- the fit (calrun.fit): the scripts' own numbers, under lane.sh; the hub only starts them and reads their progress ----
 ROOT = Path(__file__).resolve().parents[2]
-# boardcal's lens and selfcal, skipwatch's baseline (the geometric identification is retired: geometry frozen at rev 2009)
-FIT_STEPS = ("lens", "selfcal", "baseline")
-FIT_MODULE = {"lens": "host.calrun.boardcal", "selfcal": "host.calrun.boardcal", "baseline": "host.calrun.skipwatch"}
+# boardcal's lens and selfcal, skipwatch's baseline (the geometric identification is retired: geometry frozen at rev 2009), stickerfit's
+# stickers (where the plate's stickers are, from recordings with the board on: host/cal/stickerfit.py; --write, its CLI's default is a dry run)
+FIT_STEPS = ("lens", "selfcal", "baseline", "stickers")
+FIT_ARGS = {
+    "lens": ("host.calrun.boardcal", "lens"),
+    "selfcal": ("host.calrun.boardcal", "selfcal"),
+    "baseline": ("host.calrun.skipwatch", "baseline"),
+    "stickers": ("host.cal.stickerfit", "--write"),
+}
 FIT_GB = 4.0  # GB the fit lane is given (lane.sh -m; a measured value should replace this one)
 PROGRESS_FITS = ("selfcal", "baseline")  # the fits that print PROGRESS (lens is one solve: its progress is indeterminate)
 JOBS = Jobs()
 
 
 def fit_argv(step: str, dirs: list[str]) -> list[str]:
-    """The command of a fit: lane.sh (one slot, FIT_GB), the module's entry point, the step, then the recording directories."""
+    """The command of a fit: lane.sh (one slot, FIT_GB), the module's entry point and its arguments (FIT_ARGS), then the recording directories."""
     if step not in FIT_STEPS:
         raise ValueError(f"calrun.fit: step {step!r}: one of {', '.join(FIT_STEPS)}")
-    return ["sh", "tools/lane.sh", "-m", f"{FIT_GB:g}", "1", sys.executable, "-m", FIT_MODULE[step], step, *dirs]
+    return ["sh", "tools/lane.sh", "-m", f"{FIT_GB:g}", "1", sys.executable, "-m", *FIT_ARGS[step], *dirs]
 
 
 def fit(step: str, recs: str) -> dict:
