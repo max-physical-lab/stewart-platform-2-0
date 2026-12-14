@@ -7,6 +7,7 @@ from types import SimpleNamespace
 import pytest
 
 from host.served import realcmd
+from host.served.realrecord import ServedRecording
 from host.session import scriptverb
 from tests.helpers import routine_cmd
 from tests.livestub import live_stub, session_stub
@@ -61,9 +62,8 @@ def test_a_platform_script_runs_a_saved_routine_recorded_and_names_nothing_else(
     bare = {k: v for k, v in routine_cmd(record="r2").items() if k != "name"}  # `run --routine NAME`: the routine says what runs
     realcmd.script(live, 3, bare)
     assert seen == [(3, bare["routine"], "r2")]
-    live.recs.session_rec = (
-        object()
-    )  # a session recording is on: its tape holds an unnamed run (one bundle, no second tap); `record` still asks for a bundle of its own
+    # a session recording is on: its tape holds an unnamed run (one bundle, no second tap); `record` still asks for a bundle of its own
+    live.recs.session_rec = ServedRecording("session-on", "emu machine: page", {"kind": "session"})
     seen.clear()
     realcmd.script(live, 3, {k: v for k, v in bare.items() if k != "record"})
     assert seen == [(3, bare["routine"], None)]

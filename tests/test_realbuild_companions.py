@@ -15,6 +15,7 @@ import pytest
 
 from host.camera import visioncal
 from host.contract import verbs
+from host.link.wiremsg import Status
 from host.rules.opening import Opening
 from host.served import realbuild, relink as relink_mod
 from host.served import reallive
@@ -24,7 +25,7 @@ from host.served.realpowerup import Powerup
 from host.served.realwall import RealWall
 from host.session import machsel
 from host.session.basicmodes import Hold
-from tests.livestub import session_stub
+from tests.livestub import resting_machine, session_stub
 
 REAL = machsel.MachineSpec("real", "/dev/cu.usbmodem9", "D6B0C1")
 
@@ -42,11 +43,8 @@ def _names(live) -> list[str]:
     return [type(c).__name__ for c in live.companions]
 
 
-def _fake_session() -> Any:
-    s = SimpleNamespace(**vars(session_stub()))
-    s.machine, s.close, s.waiting = SimpleNamespace(), lambda stop=True: None, None
-    s.ready = lambda: (SimpleNamespace(signature="sig"),)
-    return s
+def _fake_session(**fields: Any) -> Any:
+    return session_stub(close=lambda stop=True: None, ready=lambda: (SimpleNamespace(signature="sig"),), **fields)
 
 
 def _absent_hub() -> RealLive:
@@ -92,18 +90,12 @@ def test_a_platform_hub_doubts_its_zeros_on_three_looks_over_the_threshold_and_r
     q_plate = q_enc.copy()
     q_plate[0] = np.radians(10.0)
     g = np.linalg.inv(cal.A) @ imucal.plate_vertical(ik, cal.up, q_plate)
-    machine = SimpleNamespace(
-        status=lambda: SimpleNamespace(q=q_enc, state="stopped", fault=""),
-        link=None,
-        lost=None,
-        zeros_unverified=None,
-        zeros_injected=None,
-        motor_supply=lambda: "off",
-    )
+    machine = resting_machine(status=lambda: Status(np.zeros(6), q_enc, state="stopped"), motor_supply=lambda: "off")
     live = _absent_hub()
     try:
-        fake = _fake_session()  # (session_stub's surface; the plate, its IMU and the encoders are the fields the watch reads)
-        fake.mode, fake.machine, fake.calib, fake.host = "idle", machine, SimpleNamespace(zero_error=np.zeros(6)), SimpleNamespace(ik=ik, cad=ik, mode=Hold())
+        fake = _fake_session(  # (session_stub's surface; the plate, its IMU and the encoders are the fields the watch reads)
+            mode="idle", machine=machine, calib=SimpleNamespace(zero_error=np.zeros(6)), host=SimpleNamespace(ik=ik, cad=ik, mode=Hold())
+        )
         hub: Any = live  # (the hub's type does not admit a stand-in session: it is set through Any)
         hub.session = fake
         monkeypatch.setattr(tiltwatch, "store", lambda s: SimpleNamespace(read=lambda: {}, history=lambda: []))

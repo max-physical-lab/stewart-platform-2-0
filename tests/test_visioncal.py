@@ -18,7 +18,7 @@ from host.camera import visioncal, visionwork, visionzero
 from host.cal.calstore import CalStore
 from host.camera.visioncal import VisionCal
 from host.rules.applied import TAU_NOMINAL
-from tests.livestub import live_stub
+from tests.livestub import host_stub, live_stub
 
 
 def _live() -> SimpleNamespace:
@@ -300,7 +300,7 @@ def test_live_off_still_guards_a_slipped_leg_holds_turns_follow_off_and_logs_onl
             machine=SimpleNamespace(zeros_unverified=None, zeros_injected=None),
             calib_path=str(store),
             geom=None,
-            host=SimpleNamespace(mode=None),  # (something drives: the camera's word stands, no gravity window; host/calrun/slipguard.py)
+            host=host_stub(mode=None),  # (something drives: the camera's word stands, no gravity window; host/calrun/slipguard.py)
         ),
         hold=held.append,
     )
@@ -330,7 +330,7 @@ def test_with_live_on_a_trip_row_is_logged_once_and_live_after_stop_makes_no_str
             machine=SimpleNamespace(zeros_unverified=None, zeros_injected=None),
             calib_path=str(store),
             geom=None,
-            host=SimpleNamespace(mode=None),  # (something drives: the camera's word stands, no gravity window; host/calrun/slipguard.py)
+            host=host_stub(mode=None),  # (something drives: the camera's word stands, no gravity window; host/calrun/slipguard.py)
         ),
         hold=held.append,
     )

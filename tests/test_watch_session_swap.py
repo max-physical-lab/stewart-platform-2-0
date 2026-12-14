@@ -8,7 +8,7 @@ from typing import Any, cast
 
 from host.served import realmove
 from host.served.reallive import RealLive
-from tests.livestub import LeaseStub, live_stub, session_stub
+from tests.livestub import LeaseStub, live_stub, runner_stub, session_stub
 
 
 class _Passed:
@@ -27,7 +27,7 @@ class _Passed:
 def _session(over: bool):
     plan = SimpleNamespace(T=0.5)
     host = SimpleNamespace(power="on", mode=realmove.Go(cast(Any, plan), t0=0.0), t=1.0 if over else 0.1, lost=None)
-    return session_stub(host=host, runner=SimpleNamespace(lock=_Passed(), failed=None, trips=0, trips_held=0))
+    return session_stub(host=host, runner=runner_stub(lock=_Passed()))
 
 
 def test_the_watchdog_holds_a_finished_move_on_the_session_swapped_in_after_it_started():
@@ -64,7 +64,7 @@ def test_a_guard_trip_is_held_once_through_the_one_hold_with_its_why():
     from host.served import realhold
     from host.session.host import Hold
 
-    run = SimpleNamespace(lock=_Passed(), failed=None, trips=1, trips_held=0, tripped="the commanded crank accelerates 31,000 deg/s²")
+    run = runner_stub(lock=_Passed(), trips=1, tripped="the commanded crank accelerates 31,000 deg/s²")
     s = session_stub(host=SimpleNamespace(power="on", mode=Hold([0.0] * 6), t=1.0, lost=None), runner=run)
     held: list = []
     live = live_stub(
