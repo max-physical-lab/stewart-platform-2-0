@@ -821,8 +821,7 @@
     "type": "enum",
     "choices": [
      "manual",
-     "landing",
-     "imu"
+     "landing"
     ]
    },
    "legs": {

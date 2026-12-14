@@ -1288,8 +1288,7 @@
     "choices": {
       "source": [
         "manual",
-        "landing",
-        "imu"
+        "landing"
       ]
     }
   },
