@@ -1000,7 +1000,7 @@
     "args": {
       "frames?": "int"
     },
-    "summary": "one still now, not judged: the encoders (rad) and camd's raw corners (ids, px) over N frames at rest (8..48; host/analysis/geomrec.py's stills), or why there is none"
+    "summary": "one still now, not judged: the encoders (rad) and camd's raw corners (ids, px) over N frames at rest (8..48; host/analysis/imurec.py's holds), or why there is none"
   },
   {
     "type": "cal",
