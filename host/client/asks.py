@@ -6,7 +6,7 @@ import json
 import math
 import urllib.error
 import urllib.request
-from typing import Any
+from typing import Any, cast
 
 from host.base.refused import Refused
 
@@ -107,7 +107,7 @@ def _listed(label: str, got: dict) -> dict:
     return got
 
 
-COMPILED_NOTE = "`routines save NAME --compiled <id>` keeps it (check.bad null: it may run); `peak` is the farthest each axis gets from home (x y z mm, roll pitch yaw deg), without sign"
+COMPILED_NOTE = "`routines compile ... --save NAME` keeps it in one command, or `routines save NAME --compiled <id>` (check.bad null: it may run); `peak` is the farthest each axis gets from home (x y z mm, roll pitch yaw deg), without sign"
 
 
 def runs_picked(got: dict, name: str | None = None, last: float | None = None) -> dict:
@@ -128,6 +128,24 @@ def _existing(c: Client, msg: dict, why: str, timeout: float) -> dict:
     if twin != msg.get("name"):
         note += f" and there is no {msg.get('name')!r}; `run --routine {twin}` plays it"
     return {"name": twin, "id": msg.get("compiled"), "note": note}
+
+
+def _keep(c: Client, got: dict, predicted: dict | None, name: str, tol: float | None, timeout: float) -> dict:
+    """`routines compile --save NAME`: what this compile answered is saved if it may run and, with `--tol`, is predicted to hold it: {saved} or {not_saved}."""
+    check = got.get("check")
+    if not check or check["bad"] is not None:
+        return {"not_saved": "the routine may not run (`check.bad`)"}
+    if tol is not None and (predicted or {}).get("holds") is not True:
+        return {"not_saved": f"not predicted to hold --tol {tol:g} mm (`predicted`); `routines save NAME --compiled <id>` keeps it anyway"}
+    msg = {"type": "routines", "action": "save", "name": name, "compiled": got["id"]}
+    try:
+        try:
+            done = cast(dict, c.ask(msg, timeout))
+        except Refused as e:
+            done = _existing(c, msg, str(e), timeout)
+    except Refused as e:
+        return {"not_saved": str(e)}
+    return {"saved": done["name"], **({"save_note": done["note"]} if "note" in done else {})}
 
 
 def _shown(label: str, got: object, opts: dict) -> object:
@@ -188,8 +206,15 @@ def _added(c: Client, msg: dict, label: str, got: object, shown: object, opts: d
     """What the command line adds to an answer by asking once more: a compile's prediction, `sense`'s picture."""
     if not isinstance(shown, dict):
         return shown
-    if label == "routines compile" and isinstance(got, dict) and (predicted := of_compile(c, msg, got, opts.get("tol"), wait, timeout)) is not None:
-        return {**shown, "predicted": predicted}
+    if label == "routines compile" and isinstance(got, dict):
+        out = dict(shown)
+        if (predicted := of_compile(c, msg, got, opts.get("tol"), wait, timeout)) is not None:
+            out["predicted"] = predicted
+        if name := opts.get("save"):
+            out |= _keep(c, got, predicted, name, opts.get("tol"), timeout)
+            if "saved" in out:
+                del out["note"]  # (it says how to save)
+        return out
     if label == "sense" and (out := opts.get("out")):
         return {**shown, "picture": picture(c.url, out, timeout)}
     return shown

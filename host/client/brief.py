@@ -55,7 +55,7 @@ def _shaped(v: Any, listed: bool = False) -> Any:
         return v
     if "secs" in v and (isinstance(v.get("track_mm"), dict) or isinstance(v.get("ball_mm"), dict)):
         return _score(v)
-    for rule in (_bundle, _routine, _made_move, _recorded, _readiness):
+    for rule in (_bundle, _routine, _compiled, _made_move, _recorded, _readiness):
         v = rule(v, listed)
     out = {k: _shaped(x, listed) for k, x in v.items()}
     if isinstance(counts := out.get("counts"), str) and counts.startswith("yes"):
@@ -81,6 +81,25 @@ def _routine(v: dict, listed: bool) -> dict:
         return v
     drop = BULK if not listed and "name" in v else (*BULK, "recipe")
     return {k: x for k, x in v.items() if k not in drop}
+
+
+def _compiled(v: dict, listed: bool) -> dict:
+    """A compile's answer: whether it may run and, of the prediction, the verdict and each segment's error (the advice only when it does not hold)."""
+    if not ("check" in v and "duration" in v and "peak" in v):
+        return v
+    out = {k: x for k, x in v.items() if k != "conditions"}
+    if isinstance(check := out.get("check"), dict) and check.get("bad") is None:
+        out["check"] = {"bad": None}
+    if isinstance(p := out.get("predicted"), dict) and "segments" in p:
+        out["predicted"] = _prediction(p)
+    return out
+
+
+def _prediction(p: dict) -> dict:
+    advice = () if "holds" not in p or p["holds"] is True else ("note",)
+    out = {k: x for k, x in p.items() if k not in ("k", "duration_s", "note") or k in advice}
+    out["segments"] = [{k: x for k, x in s.items() if k != "track_deg_max"} for s in p["segments"]]
+    return out
 
 
 def _made_move(v: dict, listed: bool) -> dict:

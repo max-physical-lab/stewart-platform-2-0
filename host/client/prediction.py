@@ -44,7 +44,8 @@ def predicted(url: str, gen: str, params: dict, tol: float | None, timeout: floa
     """The prediction of a routine `duration` s long, else {why}: a compile's answer stands without it."""
     wait = max(timeout, WAIT_S, duration * PER_S)
     if duration > AUTO_S:
-        print(f"predicting a {duration:g} s routine: it takes about that long or longer to compute (waits {wait:.0f} s)", file=sys.stderr, flush=True)
+        line = f"predicting the tracking error of this {duration:g} s routine: up to about {duration * COMPUTE_S:.0f} s of computing, not a hang (gives up at {wait:.0f} s)"
+        print(line, file=sys.stderr, flush=True)
     body = json.dumps({"predict": {"gen": gen, "params": params}}).encode()
     req = urllib.request.Request(url.rstrip("/") + "/api/simulate", data=body, headers={"Content-Type": "application/json"})
     try:

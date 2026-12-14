@@ -42,6 +42,38 @@ def test_a_compile_answers_with_what_to_do_next_and_the_predicted_error(monkeypa
     assert "predicted" not in cast(dict, asks.ask(c, msg, 1.0)) and len(asked) == 1
 
 
+def test_a_compile_saves_under_the_name_asked_for_when_it_may_run_and_is_predicted_to_hold(monkeypatch):
+    verdict = {"holds": True}
+    monkeypatch.setattr(prediction, "predicted", lambda *a: verdict)
+    answer = {"id": "c1", "duration": 6.0, "peak": [1.0], "check": {"bad": None}}
+    sent: list = []
+    refusal: list = []
+
+    def ask(m: dict, wait: float) -> object:
+        sent.append(m)
+        if m["action"] == "save" and refusal:
+            raise Refused(refusal[0], re="routines")
+        return answer if m["action"] == "compile" else {"name": m["name"], "id": m["compiled"], "routine": {}}
+
+    c = cast(Client, SimpleNamespace(ask=ask, url="http://hub"))
+    msg = {"type": "routines", "action": "compile", "gen": "waypoints", "params": {}}
+    got = cast(dict, asks.ask(c, msg, 1.0, {"tol": 0.7, "save": "tour"}))
+    assert got["saved"] == "tour" and "note" not in got and sent[-1] == {"type": "routines", "action": "save", "name": "tour", "compiled": "c1"}
+    verdict = {"holds": False}
+    got = cast(dict, asks.ask(c, msg, 1.0, {"tol": 0.7, "save": "tour"}))
+    assert "--tol 0.7" in got["not_saved"] and "saved" not in got and sent[-1]["action"] == "compile"
+    assert cast(dict, asks.ask(c, msg, 1.0, {"save": "tour"}))["saved"] == "tour"  # (no tolerance asked: it may run)
+    answer["check"] = {"bad": [1.0, [0] * 6]}
+    got = cast(dict, asks.ask(c, msg, 1.0, {"save": "tour"}))
+    assert "may not run" in got["not_saved"] and sent[-1]["action"] == "compile"
+    answer["check"] = {"bad": None}
+    refusal[:] = ["this compiled routine is already saved as 'sw25'"]
+    got = cast(dict, asks.ask(c, msg, 1.0, {"save": "tour"}))
+    assert got["saved"] == "sw25" and "run --routine sw25" in got["save_note"]
+    refusal[:] = ["routine name 'tour' is taken (tour.routine.json is there)"]
+    assert "is taken" in cast(dict, asks.ask(c, msg, 1.0, {"save": "tour"}))["not_saved"]
+
+
 def test_saving_a_routine_that_is_saved_already_answers_its_name():
     def refuse(msg: dict, wait: float) -> object:
         raise Refused("this compiled routine is already saved as 'sw25'", re="routines")

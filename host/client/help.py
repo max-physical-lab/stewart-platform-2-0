@@ -37,7 +37,7 @@ NOTES = f"`<command> --help`: its flags and meaning (`--full`: all of it). A com
 EVERYDAY: dict[tuple[str, str | None], str] = {
     ("mode", None): "mode balance --secs S [--at X,Y] [--record ID]  (a timed trial, the ball on the plate first: `sense` says; mode idle stops it)",
     ("move", None): "move --target x,y,z,roll,pitch,yaw|home [--speed S] [--dry]  (moves unless --dry; an absolute pose, home's z included)",
-    ("routines", "compile"): "routines compile GEN --params JSON|FILE|k=v [--tol MM]  (predicts the tracking error per segment; `--help`: GEN)",
+    ("routines", "compile"): "routines compile GEN --params JSON|FILE|k=v [--tol MM] [--save NAME]  (predicts the tracking error per segment; `--help`: GEN)",
     ("routines", "save"): "routines save NAME --compiled ID",
     ("script", None): "run NAME [--record ID]  (a saved routine, from home; the reply is its score)",
     ("sim", "place"): "sim place xy=X,Y  (put the emulated ball there)",

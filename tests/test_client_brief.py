@@ -123,6 +123,19 @@ def test_a_move_and_a_readiness_lose_what_no_next_step_needs():
     assert ready == {"move": {"ok": False, "missing": [{"code": "power", "why": "off"}]}, "idle": {"ok": True}}
 
 
+def test_a_compile_keeps_the_verdict_and_each_segments_error_and_the_advice_only_when_it_does_not_hold():
+    segments = [{"n": 0, "s": [0.0, 4.0], "track_mm_max": 0.4, "track_deg_max": 0.1}]
+    predicted = {"duration_s": 4.0, "k": 1.0, "track_mm": {"max": 0.4}, "segments": segments, "note": "advice", "tol_mm": 1.0, "holds": True}
+    result = {"id": "c1", "duration": 4.0, "peak": [1.0], "check": {"bad": None, "cap": 2, "k": 1}, "conditions": "sim", "predicted": predicted}
+    got = short({"result": result})["result"]
+    assert got["id"] == "c1" and got["check"] == {"bad": None} and "conditions" not in got
+    assert got["predicted"] == {"track_mm": {"max": 0.4}, "segments": [{"n": 0, "s": [0.0, 4.0], "track_mm_max": 0.4}], "tol_mm": 1.0, "holds": True}
+    missed = short({"result": {**result, "predicted": {**predicted, "holds": False, "over": [0]}}})["result"]["predicted"]
+    assert missed["note"] == "advice" and missed["over"] == [0]
+    bad = short({"result": {**result, "check": {"bad": [1.0], "cap": 2}}})["result"]
+    assert bad["check"] == {"bad": [1.0], "cap": 2}
+
+
 def test_full_prints_the_whole_document(capsys):
     doc = {"ok": True, "verb": "status", "state": QUIET}
     envelope.begin()
