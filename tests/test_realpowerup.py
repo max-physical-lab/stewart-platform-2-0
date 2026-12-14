@@ -153,6 +153,21 @@ def test_with_the_supply_switched_off_a_release_is_done_and_the_other_verbs_name
         assert e.value.code == "supply_off"
 
 
+@pytest.mark.parametrize("tripped", [False, True])
+def test_a_release_in_the_dark_sends_nothing_and_one_with_a_tripped_drive_is_sent(monkeypatch, tripped):
+    s = _waiting_on_view(monkeypatch, "off")
+    if tripped:
+        s.waiting = None
+        view = View("fault", ("tripped",) + ("off",) * 5, qok=0, motor="off")
+        monkeypatch.setattr(powerview, "view", lambda *a, **k: view)
+    sent: list[str] = []
+    s.clock = SimpleNamespace(now=lambda: 0.0)
+    s.power_rules = lambda action, leg=None: Session.power_rules(s, action, leg)
+    s.send_power = lambda action, leg=None: sent.append(action)
+    Session.drive_power(s, "release")
+    assert sent == (["release"] if tripped else [])
+
+
 def test_power_verbs_and_driving_are_refused_while_the_drives_give_no_read_but_a_stop_is_not(monkeypatch):
     s = _waiting_on_view(monkeypatch, "on")
     for action in ("enable", "release", "clear", "reboot"):

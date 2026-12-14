@@ -14,7 +14,6 @@ def _owed(want: SupplyWant, t: float) -> bool:
 
 def test_an_on_is_owed_only_after_the_dwell_and_only_while_on_was_asked_last(tmp_path):
     want = SupplyWant(tmp_path / "motor_supply.json")
-    assert not _owed(want, 0.0)  # nothing was asked
     want.ask("on")
     assert not want.due("off", 10.0) and not want.due("off", 10.0 + mpwr.DWELL_S - 0.01) and want.due("off", 10.0 + mpwr.DWELL_S)
     assert not want.due("on", 20.0) and not want.due(None, 21.0)
@@ -30,11 +29,11 @@ def test_what_was_asked_outlives_the_hub(tmp_path):
     assert not _owed(SupplyWant(path), 0.0)
 
 
-def test_a_machine_never_asked_is_fed_only_where_its_session_says_so_and_a_deliberate_off_still_wins(tmp_path):
-    path = tmp_path / "motor_supply.emu.json"
-    assert _owed(SupplyWant(path, unasked="on"), 0.0)  # (an emulated machine, new at each hub start)
+def test_a_machine_with_no_record_is_fed_and_a_deliberate_off_still_wins(tmp_path):
+    path = tmp_path / "motor_supply.json"
+    assert _owed(SupplyWant(path), 0.0)
     SupplyWant(path).ask("off")
-    assert not _owed(SupplyWant(path, unasked="on"), 0.0)
+    assert not _owed(SupplyWant(path), 0.0)
 
 
 def test_a_supply_that_keeps_going_off_is_left_off_until_asked_again(tmp_path):

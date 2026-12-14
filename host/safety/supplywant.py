@@ -1,7 +1,8 @@
 """The motor supply's wanted state (#912). The G474's switch (PE4, host/machine/mpwr.py) is OFF after every G474 reset, so the hub keeps what it was
 last asked (`power motor on|off`, host/session/powerverb.py) and sends ON again when it finds the supply off while `on` is wanted (restore_supply there,
-called by the power-up companion). A deliberate off stays off. Nothing asked yet: `unasked`, None (nothing is restored) on the real machine, `on` on an
-emulated one, which is a new machine at every hub start (host/served/realsession.py own_file): it sat dark after each deploy until a person pressed Motor on."""
+called by the power-up companion). A deliberate off stays off. No record: `on` is wanted, on every machine (the supply is on normally and off only by
+command; an emulated machine is new at each hub start, so it has none then: host/served/realsession.py own_file). A record that cannot be read may have
+been a deliberate off: nothing is restored."""
 
 from __future__ import annotations
 
@@ -20,12 +21,14 @@ _LOG = logging.getLogger("host.safety.supplywant")
 
 
 class SupplyWant:
-    def __init__(self, path: str | Path, unasked: str | None = None):
+    def __init__(self, path: str | Path):
         self.path = Path(path)
         try:
             self.want: str | None = json.loads(self.path.read_text())["want"]
-        except (OSError, ValueError, KeyError, TypeError):  # (no file, or one this code did not write: nothing was asked)
-            self.want = unasked
+        except FileNotFoundError:
+            self.want = "on"
+        except (OSError, ValueError, KeyError, TypeError):  # (unreadable, or not written by this code)
+            self.want = None
         self._off_since: float | None = None
         self._restores: deque[float] = deque(maxlen=RESTORES_MAX)
         self._gave_up = False

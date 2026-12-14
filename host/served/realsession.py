@@ -232,7 +232,7 @@ class Session:
         if continuity:
             self.keeper = Keeper(self.machine, own_file("last_pose", boot_truth), self.log)
             self.runner.doubt = self.keeper.trip_driven
-        self.supply = SupplyWant(own_file("motor_supply", boot_truth), unasked="on" if boot_truth else None)
+        self.supply = SupplyWant(own_file("motor_supply", boot_truth))
 
     def _finish_open(self, real: bool, ready_timeout: float | None, unpowered_ok: bool, finish: tuple) -> None:
         """What an open does once the tick runs: the reprobe and the wait for every leg's read (a G474 whose drives give no read stays `waiting`
