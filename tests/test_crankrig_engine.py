@@ -147,6 +147,25 @@ def test_a_legs_tape_names_the_crank_rig(tmp_path):
     assert tape.header_of(run.file)["rig"] == "crank-level"
 
 
+def test_a_stream_ends_when_a_run_takes_the_legs_and_does_not_come_back_with_the_run_s_end(tmp_path):
+    """#1146: a stream target set before a run must not be read again by the tick that follows the run (the legs would go to it unasked)."""
+    eng = Engine(session(Machine(state="on")), runs_dir=str(tmp_path), machine="stub", make_run=ScriptRun.for_start)
+    tick(eng)
+    assert eng.c_deg is not None
+    eng.stream_target(np.full(6, 40.0), epoch=0)
+    tick(eng, 10)
+    assert eng.stream_rad is not None
+    eng.start_run({"mode": "arrive", "to": float(eng.theta(eng.c_deg)[0]) + 5.0, "peak": 30}, epoch=0)
+    assert eng.stream_rad is None
+    tick(eng)
+    run = eng.run
+    run.end("aborted", "test", eng.clock.now())
+    assert run.settle(10)
+    before = eng.c_deg.copy()
+    tick(eng, 50)  # the run is over: nothing is streaming, the legs stay where the run left them
+    assert np.allclose(eng.c_deg, before)
+
+
 def test_enable_holds_where_the_legs_lie():
     m = Machine(state="off")
     m.q = np.radians([10, 20, 30, 40, 50, 60.0])

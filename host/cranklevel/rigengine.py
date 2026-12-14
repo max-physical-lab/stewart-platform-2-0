@@ -108,6 +108,7 @@ class Engine:
         dur = size_run(req, th)
         if self.make_run is None:
             raise RuntimeError("no run maker wired to this rig")
+        self.stream_rad = None  # a run takes the legs: the stream is over (its filter would read its old pose again when the run ends, #1146)
         self.run_seq += 1
         self.run = self.make_run(req, dur, self.run_seq)
         self._calib_sha = tape.calibration_identity()["calibration_sha"]
