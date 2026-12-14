@@ -14,11 +14,13 @@ import pytest
 
 from vision.detect import DetectorSpec
 from vision.remote import RemoteSensor
+from tests.waiting import holds_within, wait_until
 
 
 class FakeCamd:
     """Serves one subscriber: the `ok` line, then each script item: a frame dict (one line), "hb" (a heartbeat line),
-    "close" (the socket closed), or "silent" (nothing more, the socket left open)."""
+    "close" (the socket closed), or "silent" (nothing more). The socket stays open unless the script says "close": a socket that
+    closed by being dropped at the script's end raced the test for its last frames (#1024)."""
 
     def __init__(self, script, pace: float = 0.01):
         self.path = os.path.join(tempfile.mkdtemp(), "camd.sock")
@@ -30,6 +32,7 @@ class FakeCamd:
 
     def _serve(self):
         conn, _ = self.srv.accept()
+        self.conn = conn  # (kept: open for as long as the fake is)
         conn.makefile("rb").readline()  # the subscription
         conn.sendall(json.dumps({"op": "ok", "info": {"size": [1280, 960]}, "clock": "monotonic"}).encode() + b"\n")
         for item in self.script:
@@ -37,7 +40,6 @@ class FakeCamd:
                 conn.close()
                 return
             if item == "silent":
-                time.sleep(30)
                 return
             line = {"op": "hb", "mono": time.monotonic()} if item == "hb" else item
             conn.sendall((json.dumps(line) + "\n").encode())
@@ -52,19 +54,32 @@ def frames(n: int, start: float | None = None, px=(100.0, 50.0)) -> list[dict]:
     ]
 
 
-def collect(s: RemoteSensor, n: int, timeout: float = 5.0) -> list:
-    out, end = [], time.monotonic() + timeout
-    while len(out) < n and time.monotonic() < end:
-        out += s.update()
-        time.sleep(0.002)
+def sensor(fake: FakeCamd, **kw) -> RemoteSensor:
+    """A sensor on `fake`. No line timeout to speak of: the fake shares this process, so a stalled test stalls its "camd" too."""
+    return RemoteSensor(fake.path, DetectorSpec(), 650.0, 1280, 960, **{"queue_max": 64, "dead_after": 30.0, **kw})
+
+
+def collect(s: RemoteSensor, n: int) -> list:
+    out: list = []
+
+    def all_in() -> bool:
+        out.extend(s.update())
+        return len(out) >= n
+
+    holds_within(all_in, interval=0.002)  # (awake seconds: a paused or starved process is not a lost frame)
     return out
+
+
+def stops(s: RemoteSensor) -> None:
+    with pytest.raises(RuntimeError, match="camera stopped"):
+        wait_until(lambda: not s.update() and False, what="the sensor's error")
 
 
 def test_frames_in_order_with_camd_stamp():
     fake = FakeCamd(frames(30), pace=0.003)
-    s = RemoteSensor(fake.path, DetectorSpec(), 650.0, 1280, 960, queue_max=64)
+    s = sensor(fake)
     got = collect(s, 30)
-    assert len(got) == 30
+    assert len(got) == 30, (s.n, s.error)
     t = [f.t for f in got]
     assert all(b >= a for a, b in pairwise(t))  # exposure order
     assert all(f.ready >= f.t for f in got)
@@ -75,31 +90,23 @@ def test_frames_in_order_with_camd_stamp():
 
 def test_dead_camd_raises_at_next_update():
     fake = FakeCamd(frames(5) + ["close"])
-    s = RemoteSensor(fake.path, DetectorSpec(), 650.0, 1280, 960, queue_max=64)
-    start = time.monotonic()
-    with pytest.raises(RuntimeError, match="camera stopped"):
-        while True:
-            s.update()
-            time.sleep(0.005)
-            assert time.monotonic() - start < 500 * 0.005  # hang guard: 500 of the loop's 5 ms pauses (the raise comes at the next update)
+    s = sensor(fake)
+    stops(s)
+    assert s.error == "camd closed the socket"
     s.stop()
 
 
 def test_a_silent_camd_is_dead_after_the_line_timeout():
     fake = FakeCamd(frames(3) + ["silent"])
-    s = RemoteSensor(fake.path, DetectorSpec(), 650.0, 1280, 960, dead_after=0.3)
-    start = time.monotonic()
-    with pytest.raises(RuntimeError, match="camera stopped"):
-        while True:
-            s.update()
-            time.sleep(0.02)
-            assert time.monotonic() - start < 1.5
+    s = sensor(fake, dead_after=0.3)
+    stops(s)
+    assert "no line from camd for 0.3 s" in (s.error or "")
     s.stop()
 
 
 def test_px_map_applied():
     fake = FakeCamd(frames(3, px=(10.0, 20.0)), pace=0.003)
-    s = RemoteSensor(fake.path, DetectorSpec(), 650.0, 1280, 960, px_map=lambda p: p + np.array([1000.0, 0.0]), queue_max=64)
+    s = sensor(fake, px_map=lambda p: p + np.array([1000.0, 0.0]))
     got = collect(s, 3)
     assert len(got) == 3 and np.allclose(got[0].px, [1010.0, 20.0])
     s.stop()
@@ -114,7 +121,7 @@ def test_clock_jump_reanchors():
         return time.monotonic() + (0.0 if calls[0] <= 3 else 1.0)
 
     fake = FakeCamd(frames(6), pace=0.005)
-    s = RemoteSensor(fake.path, DetectorSpec(), 650.0, 1280, 960, clock=clock, queue_max=64)
+    s = sensor(fake, clock=clock)
     collect(s, 6)
     assert s.report()["reanchored"] == 1
     s.stop()
