@@ -69,3 +69,12 @@ def test_a_content_that_disagrees_with_the_ledger_is_not_packed(tmp_path):
     with pytest.raises(ValueError, match="differs from the ledger"):
         storepack.pack_one(cold, rel, storage.ledger(state, cold))
     assert (cold / rel).exists() and not (cold / f"{rel}.gz").exists()
+
+
+def test_an_empty_file_is_not_a_candidate(tmp_path):
+    state, cold = tmp_path / "state", tmp_path / "cold"
+    (cold / "links").mkdir(parents=True)
+    empty = cold / "links" / "link-5.jsonl.raw.0"
+    empty.write_bytes(b"")
+    _old(empty)
+    assert storepack.candidates(state, cold, storepack.DEFAULT_GLOBS, 7) == []

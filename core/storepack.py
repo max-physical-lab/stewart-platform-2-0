@@ -64,7 +64,7 @@ def candidates(state: Path, cold: Path, globs: tuple[str, ...], min_age_days: fl
     for g in globs:
         for p in sorted(cold.glob(g)):
             rel = p.relative_to(cold).as_posix()
-            if p.suffix in (".gz", ".part") or not p.is_file() or (state / rel).exists():
+            if p.suffix in (".gz", ".part") or not p.is_file() or p.stat().st_size == 0 or (state / rel).exists():  # (an empty file has nothing to pack)
                 continue
             if now - p.stat().st_mtime < min_age_days * 86400:
                 continue
