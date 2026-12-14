@@ -179,7 +179,15 @@ def test_the_report_names_what_is_not_measured_and_shows_the_change():
 
 def test_the_link_reader_line_is_linkstalls_own_and_an_unreadable_log_leaves_the_number_unmeasured(tmp_path, monkeypatch, capsys):
     """Metric 8 has one implementation (host/analysis/linkstall.py): the report passes the state dir and prints `line`, it computes nothing."""
-    got = {"sessions": 2, "hours": 5.0, "reader": {"n": 3, "per_hour": 0.6, "max_ms": 8850.0}, "target": {"n": 1, "max_ms": 300.0}, "ticks": None}
+    got = {
+        "sessions": 2,
+        "hours": 5.0,
+        "reader": {"n": 3, "per_hour": 0.6, "max_ms": 8850.0},
+        "target": {"n": 1, "max_ms": 300.0},
+        "process": {"n": 0, "per_hour": 0.0, "max_ms": 0.0},
+        "deploys": [],
+        "ticks": None,
+    }
     seen = []
     monkeypatch.setattr(dr.linkstall, "daily", lambda root: seen.append(root) or got)
     assert dr.link_stall(tmp_path) == got and seen == [tmp_path]

@@ -36,6 +36,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from core import storage
 from host.analysis import linkstall
+from tools import dailyops as ops
 from tools import debtreport as dr
 from tools.dailysize import size
 
@@ -192,8 +193,9 @@ def lint(now: float) -> dict[str, Any] | None:
 
 def issues(now: datetime) -> dict[str, Any]:
     """4: opened, closed and open now."""
-    opened, closed, open_now = dr.tally(dr.sweep("max-physical-lab/stewart-platform-2-0"), now - timedelta(hours=24))
-    return {"opened": sum(opened.values()), "closed": sum(closed.values()), "open": open_now}
+    swept, since = dr.sweep("max-physical-lab/stewart-platform-2-0"), now - timedelta(hours=24)
+    opened, closed, open_now = dr.tally(swept, since)
+    return {"opened": sum(opened.values()), "closed": sum(closed.values()), "open": open_now, "by_label": ops.by_label(swept, since)}
 
 
 KEEP_FILES = 8  # per machine, newest first
@@ -428,11 +430,14 @@ def render(d: dict[str, Any], prev: dict[str, Any]) -> list[str]:
         *land_block(d, prev),
         *lint_block(d, prev),
         *_issues(d, prev),
+        *ops.render_labels((d["issues"] or {}).get("by_label")),
         *_size(d, prev),
         *_card(d, prev),
         *_bench(d, prev),
         *_real_trials(d),
         *_link_stall(d),
+        *ops.render_cpu(d.get("suite_cpu"), prev.get("suite_cpu"), delta),
+        *ops.render_felix(d.get("felix_ops")),
     ]
 
 
@@ -450,6 +455,8 @@ def collect(root: Path, cards: list[tuple[str, float, str]] | None = None) -> di
         "bench": bench(root),
         "real_trials": real_per_day(root),
         "link_stall": link_stall(root),
+        "suite_cpu": ops.suite_cpu(now.timestamp()),
+        "felix_ops": ops.felix_only(now.timestamp()),
     }
 
 

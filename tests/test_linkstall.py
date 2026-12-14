@@ -12,9 +12,12 @@ from host.analysis import linkstall
 WALL = 1_797_000_000.0  # the log's clock: link time 0 is this wall second
 
 
-def _log(folder, name, events, machine="real:sn:X", mtime=None):
+def _log(folder, name, events, machine="real:sn:X", mtime=None, git=None):
     folder.mkdir(parents=True, exist_ok=True)
-    head = [{"t": 0.0, "kind": "clock", "wall": WALL, "mono": 1.0, "scale": 1.0, "segment": 0}, {"t": 0.05, "kind": "session", "machine": machine}]
+    head = [
+        {"t": 0.0, "kind": "clock", "wall": WALL, "mono": 1.0, "scale": 1.0, "segment": 0},
+        {"t": 0.05, "kind": "session", "machine": machine} | ({"git": git} if git else {}),
+    ]
     path = folder / name
     path.write_text("".join(json.dumps(e) + "\n" for e in head + events) + '{"t": 9, "kind": "thread_st\n')  # (a torn last line)
     os.utime(path, (mtime or WALL + 7200, mtime or WALL + 7200))
@@ -98,3 +101,19 @@ def test_a_log_moved_to_the_offload_disk_is_read_there_once(tmp_path, monkeypatc
     (state / "links" / "link-20261214-000000.jsonl").unlink()
     assert [p.parent.parent for p in linkstall.logs(state)] == [offload]
     assert linkstall.daily(state, now=WALL + 7200, hours=2)["reader"]["n"] == 3
+
+
+def _process_stall(t, ms):
+    return {"t": t, "kind": "process_stall", "ms": ms, "cpu_ms": 1.0, "load1": 20.0, "stacks": {}}
+
+
+def test_process_stalls_are_counted_apart_from_the_reader_and_split_by_deploy(tmp_path):
+    folder = tmp_path / "links"
+    _log(folder, "link-20261214-000000.jsonl", [_stall(100.0, 400.0), _process_stall(200.0, 900.0), _process_stall(300.0, 100.0)], git="deploy/A-aaa")
+    _log(folder, "link-20261214-010000.jsonl", [_process_stall(100.0, 300.0)], git="deploy/B-bbb", mtime=WALL + 3600)
+    d = linkstall.daily(tmp_path, now=WALL + 7200, hours=2)
+    assert d["reader"]["n"] == 1 and d["process"]["n"] == 2 and d["process"]["max_ms"] == 900.0  # (100 ms is under STALL_MS)
+    a, b = d["deploys"]
+    assert (a["git"], a["reader"]["n"], a["process"]["n"]) == ("deploy/A-aaa", 1, 1)
+    assert (b["git"], b["reader"]["n"], b["process"]["n"], b["process"]["max_ms"]) == ("deploy/B-bbb", 0, 1, 300.0)
+    assert "deploy deploy/B-bbb" in linkstall.line(d)

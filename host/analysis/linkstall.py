@@ -32,7 +32,8 @@ STALL_MS = 250.0  # the G474 holds after this much host silence: FW_USB_QUIET (f
 READER = "real-link"  # the stall watch's name for the link reader's turn (host/link/linkcore.py beats)
 TARGET = "target"  # and for the last TARGET written with the drives on
 NAME = re.compile(r"link-(\d{8}-\d{6})\.jsonl$")
-KINDS = re.compile(r'"kind": *"(clock|session|thread_stall|ticks)"')
+KINDS = re.compile(r'"kind": *"(clock|session|thread_stall|process_stall|ticks)"')
+PROCESS = "(process)"  # the key of the process's own run gaps (`process_stall`: no Python thread of the hub ran) among a session's silences
 
 
 @dataclass
@@ -45,6 +46,7 @@ class Session:
     silences: dict[str, list[tuple[float, float, bool]]] = field(default_factory=dict)
     ticks: dict[str, Any] | None = None
     ticks_at: float | None = None
+    git: str = ""  # the deploy the hub ran (`deploy/<UTC stamp>-<sha>`, the session line's `git`)
 
 
 def _events(path: Path) -> Iterator[dict[str, Any]]:
@@ -81,12 +83,14 @@ def session(path: Path) -> Session | None:
     clock = {"t": 0.0, "wall": float(calendar.timegm(time.strptime(named[1], "%Y%m%d-%H%M%S"))), "scale": 1.0} if named else None
     out: Session | None = None
     real = None
+    git = ""
     for e in _events(path):
         if e["kind"] == "clock":
             clock = e
             continue
         if e["kind"] == "session":
             real = str(e.get("machine", "")).startswith("real")
+            git = str(e.get("git", ""))
         if clock is None:
             continue
         wall = clock["wall"] + (e["t"] - clock["t"]) / clock.get("scale", 1.0)
@@ -95,10 +99,13 @@ def session(path: Path) -> Session | None:
         out.end = max(out.end, wall)
         if e["kind"] == "thread_stall" and isinstance(e.get("ms"), (int, float)):
             out.silences.setdefault(str(e.get("thread")), []).append((wall, float(e["ms"]), bool(e.get("open"))))
+        elif e["kind"] == "process_stall" and isinstance(e.get("ms"), (int, float)):
+            out.silences.setdefault(PROCESS, []).append((wall, float(e["ms"]), False))
         elif e["kind"] == "ticks" and e.get("n"):
             out.ticks, out.ticks_at = e, wall
     if out is None or not real:
         return None
+    out.git = git
     if clock is not None and (last := _last_t(path)) is not None:
         out.end = max(out.end, clock["wall"] + (last - clock["t"]) / clock.get("scale", 1.0))
     return out
@@ -122,10 +129,23 @@ def health(sessions: Iterable[Session], since: float, until: float) -> dict[str,
     kept = [s for s in sessions if s.end >= since and s.start < until]
     hours = sum(min(s.end, until) - max(s.start, since) for s in kept) / 3600
 
-    def silences(name: str) -> dict[str, Any]:
-        inside = [(ms, opened) for s in kept for wall, ms, opened in s.silences.get(name, []) if since <= wall < until]
+    def silences(name: str, of: list[Session] = kept) -> dict[str, Any]:
+        inside = [(ms, opened) for s in of for wall, ms, opened in s.silences.get(name, []) if since <= wall < until]
         n = sum(1 for ms, opened in inside if ms >= STALL_MS and not opened)
-        return {"n": n, "per_hour": round(n / hours, 2) if hours > 0 else None, "max_ms": max((ms for ms, _ in inside), default=0.0)}
+        h = sum(min(s.end, until) - max(s.start, since) for s in of) / 3600
+        return {"n": n, "per_hour": round(n / h, 2) if h > 0 else None, "max_ms": max((ms for ms, _ in inside), default=0.0)}
+
+    deploys = []  # the sessions of one deploy together, in the order they began: where a fix reached REAL shows as the step between two rows
+    for git in dict.fromkeys(s.git for s in sorted(kept, key=lambda s: s.start)):
+        of = [s for s in kept if s.git == git]
+        deploys.append(
+            {
+                "git": git or "(unknown)",
+                "hours": round(sum(min(s.end, until) - max(s.start, since) for s in of) / 3600, 2),
+                "reader": silences(READER, of),
+                "process": silences(PROCESS, of),
+            }
+        )
 
     closed = [s.ticks for s in kept if s.ticks is not None and s.ticks_at is not None and since <= s.ticks_at < until]
     ticks = (
@@ -138,7 +158,15 @@ def health(sessions: Iterable[Session], since: float, until: float) -> dict[str,
         if closed
         else None
     )
-    return {"sessions": len(kept), "hours": round(hours, 2), "reader": silences(READER), "target": silences(TARGET), "ticks": ticks}
+    return {
+        "sessions": len(kept),
+        "hours": round(hours, 2),
+        "reader": silences(READER),
+        "target": silences(TARGET),
+        "process": silences(PROCESS),
+        "deploys": deploys,
+        "ticks": ticks,
+    }
 
 
 def daily(root: Path | None = None, now: float | None = None, hours: float = 24.0) -> dict[str, Any]:
@@ -157,10 +185,18 @@ def line(d: dict[str, Any]) -> str:
     r, t, k = d["reader"], d["target"], d["ticks"]
     rate = "-" if r["per_hour"] is None else f"{r['per_hour']:g}/h"
     tick = "no session closed" if k is None else f"p50 {k['p50_ms']:g} p99 {k['p99_ms']:g} max {k['max_ms']:g} ms"
-    return (
-        f"link reader silent >= {STALL_MS:g} ms: {r['n']} ({rate}, longest {r['max_ms']:.0f} ms) over {d['hours']:g} h of {d['sessions']} "
-        f"session(s); drives-on TARGET gaps >= {STALL_MS:g} ms: {t['n']} (longest {t['max_ms']:.0f} ms); ticks {tick}"
+    p = d["process"]
+    head = (
+        f"link reader (thread) silent >= {STALL_MS:g} ms: {r['n']} ({rate}, longest {r['max_ms']:.0f} ms) over {d['hours']:g} h of {d['sessions']} "
+        f"session(s); whole process not run: {p['n']} ({'-' if p['per_hour'] is None else f'{p["per_hour"]:g}/h'}, longest {p['max_ms']:.0f} ms); "
+        f"drives-on TARGET gaps >= {STALL_MS:g} ms: {t['n']} (longest {t['max_ms']:.0f} ms); ticks {tick}"
     )
+    rows = [
+        f"    deploy {x['git']}: {x['hours']:g} h, thread {x['reader']['n']} ({x['reader']['per_hour']}/h, max {x['reader']['max_ms']:.0f} ms), "
+        f"process {x['process']['n']} ({x['process']['per_hour']}/h, max {x['process']['max_ms']:.0f} ms)"
+        for x in d["deploys"]
+    ]
+    return "\n".join([head, *rows])
 
 
 def main(argv: list[str] | None = None) -> int:
