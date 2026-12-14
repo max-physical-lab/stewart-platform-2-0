@@ -2,16 +2,22 @@
 clock minus the host's from the STATUS records (the G474's ClockModel fed the arrival times). The replay of a real raw log through the shadow is
 the emu test (not in the tree), which waits for the j8 assets."""
 
+import gzip
 import json
+import time
 from pathlib import Path
 
 import pytest
 
+from host.cal import calhist
+from host.cal.calstore import CalStore
 from host.clock.model import ClockModel
 from host.link.fwcfg import const
 from host.shadow import events as ev
 from host.shadow import replay
 from host.link.linklog import DOWN, UP
+from host.tapes import pins
+from tests.calfixtures import GOOD, write_cal_file
 
 FRAMES = json.loads((Path(__file__).resolve().parent / "fixtures/wire_frames.json").read_text())["frames"]
 UPWARD = {"reply", "status", "health"}
@@ -32,14 +38,14 @@ def test_the_event_log_names_its_raw_segments_and_nothing_is_refused(tmp_path):
 
 def test_chunks_group_by_link_time_and_keep_order():
     recs = [(0.0, 0, b"a"), (0.01, 0, b"b"), (0.049, 0, b"c"), (0.05, 0, b"d"), (0.12, 0, b"e")]
-    groups = replay.chunks(recs, 0.05)
+    groups = list(replay.chunks(recs, 0.05))
     assert [[r[2] for r in g] for g in groups] == [[b"a", b"b", b"c"], [b"d"], [b"e"]]
-    assert replay.chunks([], 0.05) == []
+    assert list(replay.chunks([], 0.05)) == []
 
 
 def test_chunks_of_the_golden_frames_cover_every_record_once():
     recs = records(FRAMES, step=0.01)
-    groups = replay.chunks(recs, 0.05)
+    groups = list(replay.chunks(recs, 0.05))
     assert sum(len(g) for g in groups) == len(recs)
     assert [r for g in groups for r in g] == recs
 
@@ -60,3 +66,50 @@ def test_theta_at_holds_the_last_status_at_or_before_the_time():
     assert replay._theta_at(track, 0, 0.5) == (0, 0.0)  # before the first status: 0
     assert replay._theta_at(track, 0, 2.5) == (2, 0.6)
     assert replay._theta_at(track, 2, 9.0) == (3, 0.7)
+
+
+def test_a_catalog_id_is_a_log_under_the_state_dir_and_its_head_is_read(tmp_path, monkeypatch):
+    """bench/catalog.py's `rel` replays as it is, from any folder (#1048)."""
+    state, elsewhere = tmp_path / "state", tmp_path / "cwd"
+    (state / "links").mkdir(parents=True)
+    elsewhere.mkdir()
+    monkeypatch.setenv("SP2_STATE_DIR", str(state))
+    monkeypatch.setenv("SP2_BACKUP_DEST", str(tmp_path / "offload"))
+    monkeypatch.chdir(elsewhere)
+    log = state / "links" / "link-20261214-000542.jsonl"
+    log.write_text('{"t": 0.0, "kind": "session", "rig_sha": "ab"}\nnot json\n{"t": 0.2, "kind": "calibration", "rev": 7}\n')
+    (state / "links" / "link-20261214-000542.jsonl.raw.0.gz").write_bytes(gzip.compress(b""))
+    base = replay.raw_base("links/link-20261214-000542.jsonl")
+    assert base == f"{log}.raw"
+    assert [e["kind"] for e in replay.events_of(base)] == ["session", "calibration"]
+    assert replay.span(base, 30.0) == (1797206742.0, 1797206772.0)  # (the name's stamp is UTC)
+
+
+def test_the_log_is_read_with_the_calibration_rev_it_names_and_the_revs_written_during_it_are_named(tmp_path, monkeypatch):
+    path = write_cal_file(tmp_path, monkeypatch)  # rev 1
+    CalStore(path).update("host:save", "later", lambda d: d.update(zero=[0.1] * 6))  # rev 2, written now
+    events = [{"kind": "calibration", "rev": 1}]
+    now = time.time()
+    zero, said = replay.calibration_of(events, None, (now - 60, now + 60))
+    assert zero.tolist() == GOOD["zero"] and said == {"rev": 1, "later": [2]}
+    assert replay.calibration_of(events, None, (now - 120, now - 60))[1]["later"] == []
+    assert replay.calibration_of(events, None, None)[1]["later"] is None  # (a log not named by its time: not known)
+    with pytest.raises(SystemExit, match="rev 9 is not in this machine's history"):
+        replay.calibration_of([{"kind": "calibration", "rev": 9}], None, None)
+    with pytest.raises(SystemExit, match="names no calibration rev"):
+        replay.calibration_of([], None, None)
+    assert replay.calibration_of([], str(path), None)[1] == {"file": str(path)}
+
+
+def test_the_log_is_read_with_the_rig_it_names_and_one_this_machine_lacks_is_refused(tmp_path, monkeypatch):
+    served = b'{"legs": []}'
+    sha = calhist.digest(served)
+    monkeypatch.setattr(replay.pins, "here", lambda name, want: served if (name, want) == (pins.RIG, sha) else None)
+    assert replay.rig_from([{"kind": "session", "rig_sha": sha}], None) == ({"legs": []}, {"sha": sha})
+    with pytest.raises(SystemExit, match="is not the one served here"):
+        replay.rig_from([{"kind": "session", "rig_sha": "0" * 64}], None)
+    with pytest.raises(SystemExit, match="names no rig"):
+        replay.rig_from([{"kind": "session"}], None)  # (a log from before the session event named it)
+    given = tmp_path / "rig.json"
+    given.write_bytes(served)
+    assert replay.rig_from([], str(given)) == ({"legs": []}, {"file": str(given), "sha": sha})

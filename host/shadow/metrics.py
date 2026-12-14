@@ -5,7 +5,9 @@ A sample is one real STATUS reading per leg whose stamp moved and whose qok bit 
 (host/tapes/runlog.py Run.read_t; θ = ClockModel.theta, G474 − host). The residual is real − shadow in encoder space at τ:
 q_real − (crank_shadow(τ) − zero), zero = the real host's calibration (host.cal), i.e. (q_real + zero) − crank_shadow(τ);
 crank angles here are from pose 0 (the encoders' frame before the zero error). Windows: the last completed WINDOW_S for
-q / rms / max / bias / pose / delay_ms (host/tapes/tapestat.py, the one run statistic).
+q / rms / max / bias / pose / delay_ms (host/tapes/tapestat.py, the one run statistic). The G474 reads the legs in turn, so a
+STATUS moves one or two legs' stamps: pose and delay need all six at one time, and take each leg's readings interpolated to the
+readings' times (`on_one_clock`; a real REAL log had no STATUS with all six fresh in 216 s, #1048).
 Masked readings are counted by reason, never scored."""
 
 from __future__ import annotations
@@ -95,16 +97,37 @@ def window(rows: list[Row], t0: float, t1: float, fk=None, min_peak: float = tap
         "pose": None,
         "delay_ms": None,
     }
-    full = [r for r in rows if r.ok.all()]
-    if fk is not None and full:
-        pick = [full[k] for k in np.unique(np.linspace(0, len(full) - 1, min(POSE_ROWS, len(full))).astype(int))]
-        d = np.array([np.asarray(fk(r.real)) - np.asarray(fk(r.shadow)) for r in pick])
+    one = on_one_clock(rows)
+    if one is None:
+        return out
+    t, real, shadow = one
+    if fk is not None:
+        pick = np.unique(np.linspace(0, len(t) - 1, min(POSE_ROWS, len(t))).astype(int))
+        d = np.array([np.asarray(fk(real[k])) - np.asarray(fk(shadow[k])) for k in pick])
         out["pose"] = np.sqrt((d**2).mean(0)).tolist()
-    t = np.array([r.t for r in full])
-    if len(t) >= 2 and np.all(np.diff(t) > 0):
-        s = tapestat.stat(t, np.degrees([r.shadow for r in full]), np.degrees([r.real for r in full]), min_peak=min_peak)
-        out["delay_ms"] = None if s.get("slow") else s["delay_ms"]
+    s = tapestat.stat(t, np.degrees(shadow), np.degrees(real), min_peak=min_peak)
+    out["delay_ms"] = None if s.get("slow") else s["delay_ms"]
     return out
+
+
+def on_one_clock(rows: list[Row]) -> tuple[np.ndarray, np.ndarray, np.ndarray] | None:
+    """All six legs at one time: each leg's scored readings (real and shadow, both at that leg's own τ) interpolated to the readings'
+    times that every leg has a reading on both sides of -> (t, real, shadow), N and N x 6; None when a leg has fewer than two or fewer
+    than two times are left. Real and shadow are taken at the same τ, so the interpolation moves neither against the other."""
+    t = np.unique([r.t for r in rows])
+    legs = []
+    for i in range(6):
+        got = np.array([(r.tau[i], r.real[i], r.shadow[i]) for r in rows if r.ok[i]])
+        if len(got) < 2:
+            return None
+        got = got[np.argsort(got[:, 0], kind="stable")]
+        legs.append(got)
+    t = t[(t >= max(g[0, 0] for g in legs)) & (t <= min(g[-1, 0] for g in legs))]
+    if len(t) < 2:
+        return None
+    real = np.stack([np.interp(t, g[:, 0], g[:, 1]) for g in legs], 1)
+    shadow = np.stack([np.interp(t, g[:, 0], g[:, 2]) for g in legs], 1)
+    return t, real, shadow
 
 
 class Windows:
@@ -126,3 +149,54 @@ class Windows:
                 start += self.every
             self.start = start
         return n
+
+
+def _q(values: list[float], q: float) -> float | None:
+    return float(np.quantile(values, q)) if values else None
+
+
+def card(windows: list[dict]) -> dict:
+    """A replay's windows summed up: per leg the residual rms (rad) at the median and p90 window, the worst window's max, the median bias,
+    the pose error (mm, deg) per axis at the median window, and the delay (ms) at the median and p90 of the windows that measured one."""
+    q = np.array([w["q"] for w in windows if w.get("q") is not None])
+    pose = np.array([w["pose"] for w in windows if w.get("pose")])
+    delay = [w["delay_ms"] for w in windows if w.get("delay_ms") is not None]
+    return {
+        "windows": len(windows),
+        "q_median": np.median(q, 0).tolist() if len(q) else None,
+        "q_p90": np.quantile(q, 0.9, 0).tolist() if len(q) else None,
+        "max": max((w["max"] for w in windows if w.get("max") is not None), default=None),
+        "bias_median": _q([w["bias"] for w in windows if w.get("bias") is not None], 0.5),
+        "pose_median": np.median(pose, 0).tolist() if len(pose) else None,
+        "pose_windows": len(pose),
+        "delay_ms_median": _q(delay, 0.5),
+        "delay_ms_p90": _q(delay, 0.9),
+        "delay_windows": len(delay),
+    }
+
+
+def card_text(c: dict, res: dict, inputs: dict) -> str:
+    """The card as the replay prints it: residuals in mrad."""
+
+    def mrad(v: list[float] | None) -> str:
+        return "-" if v is None else " ".join(f"{1e3 * x:.2f}" for x in v)
+
+    masked = ", ".join(f"{k} {n}" for k, n in res.get("masked", {}).items() if n)
+    pose = "-" if c["pose_median"] is None else " ".join(f"{x:.3f}" for x in c["pose_median"])
+    delay = (
+        "-" if c["delay_ms_median"] is None else f"{c['delay_ms_median']:.2f} ms (p90 {c['delay_ms_p90']:.2f}, {c['delay_windows']} of {c['windows']} windows)"
+    )
+    cal, rig = inputs["calibration"], inputs["rig"]
+    cal_name = cal.get("file") or f"rev {cal.get('rev')}"
+    rig_name = rig.get("file") or "the one the log names"
+    return "\n".join(
+        (
+            f"windows {c['windows']} ({WINDOW_S:g} s), skipped {res.get('skipped')}, masked: {masked or 'none'}",
+            f"residual rms per leg, mrad: median {mrad(c['q_median'])}; p90 {mrad(c['q_p90'])}",
+            f"worst window max {mrad(None if c['max'] is None else [c['max']])} mrad, median bias {mrad(None if c['bias_median'] is None else [c['bias_median']])} mrad",
+            f"pose error, median over the windows (x y z mm, roll pitch yaw deg): {pose} ({c['pose_windows']} windows)",
+            f"delay, real behind shadow: {delay}",
+            f"calibration: {cal_name}" + ("" if cal.get("later") is None else f" (revs written later in the log: {cal['later'] or 'none'})"),
+            f"rig: {rig_name} (sha256 {rig['sha'][:12]})",
+        )
+    )

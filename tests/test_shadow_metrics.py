@@ -2,6 +2,7 @@
 frame, masks counted by reason, and the delay is tapestat's."""
 
 import numpy as np
+import pytest
 
 from host.tapes import tapestat
 from host.shadow import metrics as mx
@@ -71,3 +72,35 @@ def test_windows_complete_every_two_seconds():
         tk = k / 400
         w.add(status(tk, tk, np.full(6, 0.01 if tk > 2.2 else 0.0)), 0.0, lambda tau: np.zeros(6), None)
     assert w.last is not None and w.last["t0"] == 0.0 and w.last["rms"] == 0.0
+
+
+def test_legs_read_in_turn_still_give_the_pose_and_the_delay():
+    """#1048: the G474 reads the legs in turn (a STATUS moves one leg's stamp here), so no reading has all six fresh. The pose and the delay
+    are still there: each leg's readings on one clock, and the delay is the one the legs were given (8 ms)."""
+    t = np.arange(0, 2.0, 1 / 2400)
+    lag = 0.008
+    shadow_at = lambda tau: np.radians(20) * np.sin(2 * np.pi * 2 * tau)  # (2 Hz, 20°: every leg the same)
+    w, stamp = mx.Windows(), np.zeros(6)
+    for k, tk in enumerate(t):
+        stamp[k % 6] = tk  # one leg read per STATUS
+        q = shadow_at(stamp - lag)  # the real legs 8 ms behind the shadow
+        w.add(status(tk, stamp.copy(), q), 0.0, shadow_at, None)
+    rows = w.samples.between(0, 2.0)
+    assert not any(r.ok.all() for r in rows[1:])  # (the first reading counts every leg as moved)
+    fk = lambda q: np.concatenate([q[:3] * 1000, q[3:]])  # (a stand-in FK)
+    got = mx.window(rows, 0, 2.0, fk)
+    assert got["delay_ms"] is not None and abs(got["delay_ms"] - 8.0) < 0.3, got["delay_ms"]
+    assert got["pose"] is not None and len(got["pose"]) == 6
+
+
+def test_the_card_is_the_median_and_p90_window_and_counts_what_each_part_was_measured_on():
+    win = [
+        {"q": [k * 1e-3] * 6, "max": k * 2e-3, "bias": -k * 1e-4, "pose": [k * 0.1] * 6 if k < 4 else None, "delay_ms": float(k) if k % 2 else None}
+        for k in range(1, 11)
+    ]
+    c = mx.card(win)
+    assert c["windows"] == 10 and c["q_median"] == pytest.approx([5.5e-3] * 6) and c["q_p90"] == pytest.approx([9.1e-3] * 6)
+    assert c["max"] == pytest.approx(0.02) and c["bias_median"] == pytest.approx(-5.5e-4)
+    assert c["pose_windows"] == 3 and c["pose_median"] == pytest.approx([0.2] * 6)
+    assert c["delay_windows"] == 5 and c["delay_ms_median"] == pytest.approx(5.0) and c["delay_ms_p90"] == pytest.approx(8.2)
+    assert mx.card([])["q_median"] is None

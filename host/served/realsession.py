@@ -27,7 +27,6 @@ from host.emu import geomsim
 from host.calrun import reconcile, zerocheck, zerostate
 from host.session import machsel
 from core import paths
-from source import provenance as code
 from ..safety import powerrules, powerview
 from host.rules.opening import Opening
 from host.machine.absent import AbsentMachine
@@ -48,6 +47,7 @@ from . import realreport, realreprobe, realturn
 from .realreprobe import Waiting
 from .realtwin import Twin
 from core.rig import rig_of  # (core/rig.py: the same read the deploy check gates with, host/tools/preflight.py)
+from host.tapes import tape
 from hw.ball import BALLS, BENCH
 from .realsensor import open_sensor
 from host.session.brake import stop_mode
@@ -177,7 +177,7 @@ class Session:
             own.callback(_quietly, _close_all, unread)
             geom = calgeom.geom_of(rig) if rig is not None else None
             try:
-                log.add("session", machine=str(spec), git=code.commit(), scale=scale, rate=rate, camera=camera)
+                log.add("session", machine=str(spec), **tape.log_identity(), scale=scale, rate=rate, camera=camera)
                 if prepare:
                     twin.get()  # (before the link opens: a host silent for 250 ms makes the G474 report host_quiet and hold at the measured pose)
                 if own_twin:

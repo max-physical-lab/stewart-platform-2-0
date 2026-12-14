@@ -60,6 +60,11 @@ def _rig_here(sha: str) -> bytes | None:
 _HERE = {RIG: _rig_here, CALIBRATION: _calibration_here}
 
 
+def here(name: str, sha: str) -> bytes | None:
+    """The input `name` (RIG or CALIBRATION) whose bytes have sha256 `sha`, from this machine; None when it has no such file."""
+    return _HERE[name](sha)
+
+
 def found(header: dict) -> list[tuple[str, bytes]]:
     """The inputs `header` names that this machine has (name, bytes): what the writer attaches. One not found, or not readable, is left
     out (a recording never fails for it): the record then says by its sha alone what it ran on."""

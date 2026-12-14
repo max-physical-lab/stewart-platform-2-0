@@ -111,10 +111,6 @@
   "cc": 24,
   "stmts": 0
  },
- "host/shadow/metrics.py::window": {
-  "cc": 18,
-  "stmts": 0
- },
  "host/world/dstream.py::stream": {
   "cc": 24,
   "stmts": 0
