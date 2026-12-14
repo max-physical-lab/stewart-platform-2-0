@@ -28,6 +28,7 @@ from host.cal import imucal, imuid
 from host.cal import imudyn as D
 from host.cal import imureport as RP
 from host.sense import imumount as IM
+from host.tapes import imutape
 
 SEQ_MOD = 1 << 16  # the hub's line seq (host/analysis/imurec.py Tap)
 GRID = 0.005  # s: the encoders' poses' grid (each leg read at ~100 Hz: interpolated to it, the FK on it)
@@ -36,21 +37,20 @@ GRID = 0.005  # s: the encoders' poses' grid (each leg read at ~100 Hz: interpol
 def load_imu(d: Path, cfg: IM.Range) -> dict:
     """The tap's lines: (link s arrival, stamp, f g, w rad/s, °C) of every `imu` sample line."""
     off = max(r["t"] - r["mono"] for r in map(json.loads, (d / "clock.jsonl").read_text().splitlines()) if r.get("t") is not None)
-    rows, last = [], None
+    lines, last = [], None
     for ln in (d / "imu.jsonl").read_text().splitlines():  # (in the tap's order; a line again, or one from before, by the 16-bit seq: dropped)
         r = json.loads(ln)
         if last is not None and not 0 < (r["seq"] - last) % SEQ_MOD < SEQ_MOD // 2:
             continue
         last = r["seq"]
-        s = IM.parse(r["text"], cfg)
-        if s is not None:
-            rows.append((r["seq"], r["mono"] + off, s))
+        lines.append((r["mono"] + off, r["seq"], r["text"]))
+    rows = imutape.samples(lines, cfg)
     return {
-        "arrive": np.array([r[1] for r in rows]),
-        "stamp": np.array([r[2][3] for r in rows]),
-        "f": np.array([r[2][0] for r in rows]),
-        "w": np.array([r[2][1] for r in rows]),
-        "temp": np.array([r[2][2] for r in rows]),
+        "arrive": np.array([r[0] for r in rows]),
+        "stamp": np.array([r[5] for r in rows]),
+        "f": np.array([r[2] for r in rows]),
+        "w": np.array([r[3] for r in rows]),
+        "temp": np.array([r[4] for r in rows]),
         "off": off,
     }
 

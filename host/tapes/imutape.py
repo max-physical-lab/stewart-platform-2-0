@@ -12,6 +12,7 @@ says what corrects them, and the simulated machine's are the ideal ones (unit ga
 from __future__ import annotations
 
 import itertools
+from collections.abc import Iterable
 from dataclasses import dataclass
 
 import numpy as np
@@ -58,6 +59,18 @@ def _begin(rec: _tape.TapeFile, aux: list[dict], cfg: IM.Range | None, simulated
     return by_gravity(unspoken), bool(unspoken)
 
 
+def samples(lines: Iterable[tuple[float, int, str]], cfg: IM.Range) -> list[tuple]:
+    """(t, seq, f, w, temp, stamp) of every sample among `lines` of (t, seq, text), in their order, read at `cfg` until a range answer among them
+    says other ranges. The one turn of ESP lines into samples: a tape's aux events and imurec's imu.jsonl go through it."""
+    rows = []
+    for t, seq, text in lines:
+        if (new := IM.parse_cfg(text)) is not None:  # a range answer: the ranges of the lines after it
+            cfg = new
+        elif (s := IM.parse(text, cfg)) is not None:
+            rows.append((t, seq, *s))
+    return rows
+
+
 def of(rec: _tape.TapeFile, cfg: IM.Range | None = None) -> Imu:
     """The IMU samples of a read tape: its aux events in order, the ranges as above. `cfg`: the ranges the recording began in when the tape
     does not say (its answer preceded the recording, #490); the tape's own answer wins. Samples of a REAL tape that neither speaks for are read at
@@ -66,15 +79,7 @@ def of(rec: _tape.TapeFile, cfg: IM.Range | None = None) -> Imu:
     simulated = machine.split(":")[0] == "emu"
     aux = [e for e in rec.events if e.get("type") == "aux"]
     cfg, assumed = _begin(rec, aux, cfg, simulated)
-    rows = []
-    for e in aux:
-        text = e["text"]
-        if (new := IM.parse_cfg(text)) is not None:  # a range answer: the ranges of the lines after it
-            cfg = new
-            continue
-        s = IM.parse(text, cfg)
-        if s is not None:
-            rows.append((e["t"], e["seq"], *s))
+    rows = samples(((e["t"], e["seq"], e["text"]) for e in aux), cfg)
     t = np.array([r[0] for r in rows], float)
     seq = np.array([r[1] for r in rows], int)
     f = np.array([r[2] for r in rows], float).reshape(-1, 3)

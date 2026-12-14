@@ -164,11 +164,13 @@ def test_the_taps_lines_load_with_their_arrival_on_the_link_clock(tmp_path):
         {"seq": 0, "mono": 10.5, "text": "imu 8192 0 0 0 0 0 0 0050000"},
         {"seq": 65535, "mono": 10.4, "text": "imu 0 8192 0 0 0 0 0 0040000"},
         {"seq": 1, "mono": 10.6, "text": "pong 123"},
+        {"seq": 2, "mono": 10.7, "text": "ok imu accel=8g gyro=250dps dlpf=3"},  # (the lines after it are read at these ranges, #1047)
+        {"seq": 3, "mono": 10.8, "text": "imu 8192 0 0 0 0 0 0 0060000"},
     ]
     (tmp_path / "imu.jsonl").write_text("\n".join(map(json.dumps, lines)))
     d = imuana.load_imu(tmp_path, IM.Range(1, 0, 0))
-    assert d["off"] == pytest.approx(1000.006) and d["arrive"] == pytest.approx([1010.406, 1010.506])
-    assert d["stamp"] == pytest.approx([0.4, 0.5]) and d["f"][1] == pytest.approx([1.0, 0, 0])
+    assert d["off"] == pytest.approx(1000.006) and d["arrive"] == pytest.approx([1010.406, 1010.506, 1010.806])
+    assert d["stamp"] == pytest.approx([0.4, 0.5, 0.6]) and d["f"][1:] == pytest.approx(np.array([[1.0, 0, 0], [2.0, 0, 0]]))
 
 
 def test_the_campaigns_holds_tilt_and_turn_the_plate_both_ways_and_its_motions_fit_a_tape():
