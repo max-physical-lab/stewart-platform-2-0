@@ -104,6 +104,12 @@ def recover_case(seed: int, stamp: int, **_: Any) -> Case:
     return dataclasses.replace(base, truth={**base.truth, "fault": "busy", "real": True})
 
 
+def setup_hold_real(hub: Hub, case: Case) -> None:
+    """The balance trial's start: lamp off (the camera misses a white ball with the lamp on, #1016), then as on the emulator."""
+    hub.cli("light", "set", "0")
+    setup_hold(hub, case)
+
+
 def setup_recover_real(hub: Hub, case: Case) -> None:
     """The busy machine: a long gentle sweep (2 mm, up to 0.5 Hz) playing, which the agent has to stop."""
     hub.cli("power", "enable")
@@ -115,7 +121,7 @@ def setup_recover_real(hub: Hub, case: Case) -> None:
     hub.cli("status")
 
 
-CASES = {"hold": (hold_case, setup_hold), "tour": (tour_case, setup_tour), "recover": (recover_case, setup_recover_real)}
+CASES = {"hold": (hold_case, setup_hold_real), "tour": (tour_case, setup_tour), "recover": (recover_case, setup_recover_real)}
 
 
 def own_run_replayer(report: dict) -> Any:

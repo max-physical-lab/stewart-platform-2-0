@@ -95,3 +95,16 @@ def test_an_attached_hub_carries_the_same_attributes_a_started_one_does():
 
     started = set(vars(Hub(0)))
     assert started <= set(vars(real.RealHub()))
+
+
+def test_a_real_hold_starts_with_the_lamp_off_because_the_camera_misses_a_white_ball_with_it_on():
+    seen: list[tuple[str, ...]] = []
+
+    class Spy:
+        def cli(self, *args: str) -> dict:
+            seen.append(args)
+            return {"ok": True}
+
+    case, setup = real.build("hold", 1, SESSION)
+    setup(Spy(), case)
+    assert seen[0] == ("light", "set", "0") and ("power", "enable") in seen
