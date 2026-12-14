@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import argparse
+import itertools
 import json
+import re
 import textwrap
 from typing import Any
 
@@ -45,16 +47,28 @@ def grouped_usage(rows: list[dict]) -> dict:
     return {**out, "note": NOTES}
 
 
-def _parameter(p: dict) -> str:
-    """One line of a generator's parameter (host/routines/schema.py describe): key, what it takes, its default."""
-    default = json.dumps(p["default"], separators=(",", ":"))
+def _default(p: dict) -> str:
+    """A parameter's default as short as the compile takes it: a number without its `.0`, six equal values as one, a table's rows by the keys that differ
+    from their column's default (a key left out takes it)."""
+    d = p["default"]
     if p["kind"] == "table":
-        takes = f"rows of {{{', '.join(_parameter(c) for c in p['columns'])}}} (JSON only)"
+        base = {c["key"]: c["default"] for c in p["columns"]}
+        d = [{k: v for k, v in row.items() if v != base[k]} for row in d]
+    elif p["kind"] == "vec6" and len(set(d)) == 1:
+        d = d[0]
+    return re.sub(r"\.0(?=[,\]}]|$)", "", json.dumps(d, separators=(",", ":")))
+
+
+def _takes(p: dict) -> str:
+    """What follows a parameter's key: its default and what it takes."""
+    if p["kind"] == "table":  # (columns beside each other that take and default the same are said once: x,y,z=0 [..])
+        said = itertools.groupby(p["columns"], key=_takes)
+        takes = f"rows of {{{', '.join(','.join(c['key'] for c in same) + rest for rest, same in said)}}} (JSON only)"
     elif p["kind"] == "enum":
         takes = "|".join(p["choices"])
     else:
         takes = f"{p['lo']:g}..{p['hi']:g}" + (f" {p['unit']}" if p["unit"] else "") + (" (one, or six)" if p["kind"] == "vec6" else "")
-    return f"{p['key']}={default} [{takes}]"
+    return f"={_default(p)} [{takes}]"
 
 
 def generators_help() -> str:
@@ -64,7 +78,7 @@ def generators_help() -> str:
     lines = ["generators (GEN), each parameter as key=default [what it takes]; poses and amplitudes are offsets from home:"]
     for g in catalogue():
         note = NOTES.get(g["name"])
-        lines += [f"  {g['name']}: {g['doc']}", *([f"    {note}"] if note else []), *(f"    {_parameter(p)}" for p in g["params"])]
+        lines += [f"  {g['name']}: {g['doc']}", *([f"    {note}"] if note else []), *(f"    {p['key']}{_takes(p)}" for p in g["params"])]
     return "\n".join(lines)
 
 

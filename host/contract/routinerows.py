@@ -23,9 +23,9 @@ ROWS: tuple[Verb, ...] = (
             ClientOpt("tol", "num", "the worst tracking error wanted: `predicted.holds` says whether it is predicted to hold", "MM"),
         ),
         cli="routines compile GEN --params JSON|FILE|k=v [--req N] [--full] [--tol MM]",  # GEN: brown | excite | sweep | wave | waypoints (host/routines/generators/__init__.py; tests/test_routine_generators.py keeps this list)
-        summary="compile a generator's parameters (an object: --params as JSON in place, a FILE holding it, or k=v pairs for its numbers and names; `{}` takes the defaults; `compile --help` lists every generator's parameters and defaults) to a routine and walk it once about home (the motion space, the crank's speed and acceleration) and stamp it with this machine's conditions: a compiled routine, with its own id (the table and the stamp; a recompile for another setup is another routine, never an edit); answered later, "
-        "to the asking page: {type: routines, action: compiled|superseded|interrupted, id, req, ok, data|error} (progress words come before, without id/ok). Not run, not saved. The command line adds `predicted`: the tracking error of a run of it, whole and per segment (a waypoint's move and dwell), from the simulated machine, so a speed can be picked without running (`--tol MM`: whether it holds, judged with a margin for what a recording reads above it; a long routine is predicted only with it; the real machine's hub predicts from the same simulation and moves nothing). A newer compile of the "
-        "same page replaces one under way (the older is answered superseded). GEN is one of brown, excite, sweep, wave, waypoints (a wrong name is refused with the list)",
+        summary="compile a generator (GEN: brown, excite, sweep, wave, waypoints) into a routine: walked once about home (motion space, crank speed and acceleration) and stamped for this machine, with its own id. --params: JSON, a FILE, or k=v for numbers and names; `{}`: the defaults. Not run, not saved. "
+        "The command line adds `predicted`: the tracking error of a run, whole and per segment (a waypoint's move and dwell), from the simulated machine, which moves nothing (`--tol MM`: whether it holds, with a margin; a long routine is predicted only with it). "
+        "On the WebSocket: answered later as {type: routines, action: compiled|superseded|interrupted, id, req, ok, data|error}, progress words first (no id/ok); a newer compile from the same page replaces one under way.",
     ),
     Verb(
         "routines",

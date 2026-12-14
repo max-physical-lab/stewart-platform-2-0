@@ -238,3 +238,18 @@ def test_the_compile_help_says_the_frame_of_a_pose_and_how_one_run_sizes_every_m
     """A cold agent wrote an absolute z and lost a recorded run, and spent three runs finding a tour's move times."""
     said = generators_help()
     assert "offsets from home" in said and "not the absolute pose `move --target` takes" in said and "in proportion" in said
+
+
+def test_the_help_says_each_default_and_range_once_and_its_table_defaults_compile_to_the_declared_ones():
+    said = generators_help()
+    assert "x,y,z=0 [-1000..1000 mm], roll,pitch,yaw=0 [-180..180 deg]" in said
+    tables = 0
+    for g in generators.catalogue():
+        for p in g["params"]:
+            if p["kind"] != "table":
+                continue
+            line = next(x for x in said.splitlines() if x.strip().startswith(f"{p['key']}="))
+            printed, _ = json.JSONDecoder().raw_decode(line.strip().split("=", 1)[1])
+            assert [{c["key"]: c["default"] for c in p["columns"]} | row for row in printed] == p["default"], (g["name"], line)
+            tables += 1
+    assert tables >= 2
