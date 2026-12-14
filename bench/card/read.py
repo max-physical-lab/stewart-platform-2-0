@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
 from typing import Any
 
 import numpy as np
@@ -21,7 +22,14 @@ def from_tape(
     header = tape.run_meta(read.document.header)
     run = read.run
     seen = np.isfinite(read.xy[:, 0])
-    info = {"tape": read.file.name, "variant": str(header.get("ctl") or "default"), "source": "real", **(meta or {})}
+    ball = (header.get("ball") or {}).get("radius_mm")
+    info = {
+        "tape": read.file.name,
+        "variant": str(header.get("ctl") or "default"),
+        "source": "real",
+        **({} if ball is None else {"read_radius_mm": ball}),
+        **(meta or {}),
+    }
     return of(
         read.t,
         read.xy,
@@ -34,3 +42,17 @@ def from_tape(
         seen_pct=float(100 * seen.mean()) if len(seen) else 0.0,
         meta=info,
     )
+
+
+def mark_swaps(trials: list[Trial], swap_mm: float = 3.0) -> list[Trial]:
+    """The trials, in the order they were run, with `meta.swap` set on each whose ball (the radius the controller read it with, `read_radius_mm`) differs by
+    more than `swap_mm` from the one before it: the first trial after a change of ball. One that already says `swap` keeps it; the first of the list, or
+    one with no radius read, is not known to follow a change and is left unmarked."""
+    out: list[Trial] = []
+    before: float | None = None
+    for tr in trials:
+        r = tr.meta.get("read_radius_mm")
+        changed = "swap" not in tr.meta and before is not None and r is not None and abs(r - before) > swap_mm
+        out.append(replace(tr, meta={**tr.meta, "swap": True}) if changed else tr)
+        before = before if r is None else r
+    return out

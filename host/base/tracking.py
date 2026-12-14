@@ -240,6 +240,15 @@ STEP_MIN_MM = 15.0  # a target change nearer than this is no step (the law's own
 STEP_TAIL_S = 0.5  # s: where the ball stands at the end of a step (the median of its last samples)
 
 
+def settle_at(ts: np.ndarray, r: np.ndarray, tol_mm: float) -> float | None:
+    """When the distances `r` (at times `ts`) were within `tol_mm` from then to the last sample; None: the last sample is outside it."""
+    inside = r <= tol_mm
+    if not len(r) or not inside[-1]:
+        return None
+    out = np.flatnonzero(~inside)
+    return round(float(ts[0 if not len(out) else int(out[-1]) + 1]), 3)
+
+
 def _step(ts: np.ndarray, p: np.ndarray, goal: np.ndarray, tol_mm: float) -> dict[str, Any] | None:
     """One step's fields (step_score's), from the samples from the change on (`ts`: s since it; `p`: n+1 positions, the first the one the ball
     was at when told); None: the change is nearer than STEP_MIN_MM."""
@@ -250,9 +259,8 @@ def _step(ts: np.ndarray, p: np.ndarray, goal: np.ndarray, tol_mm: float) -> dic
         return None
     r = np.hypot(*(p - goal).T)
     inside = r <= tol_mm
-    out = np.flatnonzero(~inside)
     first = int(inside.argmax()) if inside.any() else None
-    settle = round(float(ts[0 if not len(out) else int(out[-1]) + 1]), 3) if inside[-1] else None
+    settle = settle_at(ts, r, tol_mm)
     return {
         "d_mm": round(d, 1),
         "reach_s": None if first is None else round(float(ts[first]), 3),

@@ -7,6 +7,9 @@ from host/base/tracking.py step_score, the one step score (REAL tapes and random
 starts to roll again after resting: speed from under SLIP_LO to over SLIP_HI mm/s, over ±SLIP_HALF s of sightings; the hunting of #985) and
 `jitter_dps` (rms of the commanded tilt's rate) are of the hold, `peak_tilt_deg` and `near_cap_pct` (time within NEAR_CAP_DEG of the cap) of the
 whole step, `far_mm` the farthest the ball went from the plate's centre, `dropout_gap_s` the longest time between two sightings. Every distance is from the target in force.
+Per trial that begins on a new ball (`meta.swap`: the first trial after the ball changed): `swap` holds one row, `catch_s` (s from the trial's start to the
+first sighting the controller took) and `arrive_s` (s from the start until the ball is within the step tolerance of the first target and stays so to
+the end of that first stretch; inf: never); a trial that does not has none, so the swap axes pool only the trials that did.
 Per push (bench/ballrun.py pushes: rested, then past FAR mm, until it rests again): `peak_mm`, `back_s` (inf: never rested again).
 """
 
@@ -82,8 +85,21 @@ def _step_fields(one: dict[str, Any] | None) -> dict[str, Any]:
     }
 
 
+def _swap(tr: Trial) -> list[dict[str, float]]:
+    """The new-ball row of a trial that begins on one (`meta.swap`): when the ball was first taken and when it first stayed on the first target."""
+    if not tr.meta.get("swap"):
+        return []
+    t, p = tr.t, tr.xy
+    if not len(t):
+        return [{"catch_s": math.inf, "arrive_s": math.inf}]
+    end = tr.marks[0][0] if tr.marks else tr.t_end
+    n = int(np.searchsorted(t, end))
+    at = tracking.settle_at(t[:n], np.hypot(*(p[:n] - tr.goal0).T), tracking.STEP_TOL_MM) if n else None
+    return [{"catch_s": float(t[0]), "arrive_s": math.inf if at is None else at}]
+
+
 def measure(tr: Trial) -> dict[str, Any]:
-    """The trial's record: `steps` (one row per stretch), `pushes`, `tracking_lost`, `seen_pct`, `secs`, `meta`."""
+    """The trial's record: `steps` (one row per stretch), `pushes`, `tracking_lost`, `swap`, `seen_pct`, `secs`, `meta`."""
     t, p = tr.t, tr.xy
     starts = [0.0, *(m[0] for m in tr.marks)]
     ends = [*starts[1:], tr.t_end]
@@ -116,4 +132,4 @@ def measure(tr: Trial) -> dict[str, Any]:
         )
         pushed += _pushes(ts, r)
     lost = not len(t) or tr.t_end - float(t[-1]) > tracking.BALL_END_S or float(np.hypot(*p[-1])) > tr.edge_mm
-    return {"meta": tr.meta, "secs": tr.t_end, "seen_pct": tr.seen_pct, "tracking_lost": bool(lost), "steps": steps, "pushes": pushed}
+    return {"meta": tr.meta, "secs": tr.t_end, "seen_pct": tr.seen_pct, "tracking_lost": bool(lost), "steps": steps, "pushes": pushed, "swap": _swap(tr)}

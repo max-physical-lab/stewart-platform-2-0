@@ -72,6 +72,8 @@ def trial(job: tuple) -> dict:
         "seed": seed,
         "ball": named,
         "group": "" if spec.startswith("rand") else spec,
+        "swap": spec.startswith("rand"),  # a random ball is a new ball to a controller that starts every trial knowing none
+        **prov,
     }
     raw = from_log(log, marks[1:], goal0=control.target, cap_deg=control.tilt_max, edge_mm=float(rig_of()["platform"]["radius"]), meta=meta)
     return {

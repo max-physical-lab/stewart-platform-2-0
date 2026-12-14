@@ -2,7 +2,7 @@
 
 An axis is a distribution read at one point, never a pass line: the same pool gives final error's median and 90th percentile, and the share
 within any tolerance is `share_within`. The pool's units: a step (final, hold, settle, overshoot, jitter, tilt, far), a push, a trial
-(pass, tracking lost). Rates (slips per minute, exits per step) are sums over sums. A value of inf (a step that never settled, a push that never
+(pass, tracking lost), a new ball (swap: only the trials that begin on one have a row). Rates (slips per minute, exits per step) are sums over sums. A value of inf (a step that never settled, a push that never
 came back) is a value, not a gap: the quantile reads it as the worst there is.
 The interval is a cluster bootstrap over trials (a trial's steps are not independent draws): BOOT resamples of the trials, 95 %.
 """
@@ -30,7 +30,7 @@ def quantile(v: list[float], q: float) -> float | None:
 
 
 def _pool(recs: Records, key: str, where: str = "steps") -> list[float]:
-    return [x[key] for r in recs for x in r[where] if x.get(key) is not None]
+    return [x[key] for r in recs for x in r.get(where, []) if x.get(key) is not None]
 
 
 def _dist(key: str, q: float, where: str = "steps") -> Callable[[Records], float | None]:
@@ -92,6 +92,10 @@ AXES: tuple[Axis, ...] = (
     Axis("near_cap_pct", "%", -1, _mean("near_cap_pct"), True),
     Axis("far_mm_p90", "mm", -1, _dist("far_mm", 0.9), False),
     Axis("dropout_gap_s_max", "s", -1, _dist("dropout_gap_s", 1.0), False),
+    Axis("swap_catch_s_p50", "s", -1, _dist("catch_s", 0.5, "swap"), True),
+    Axis("swap_catch_s_p90", "s", -1, _dist("catch_s", 0.9, "swap"), False),
+    Axis("swap_arrive_s_p50", "s", -1, _dist("arrive_s", 0.5, "swap"), True),
+    Axis("swap_arrive_s_p90", "s", -1, _dist("arrive_s", 0.9, "swap"), False),
     Axis("push_peak_mm_p90", "mm", -1, _dist("peak_mm", 0.9, "pushes"), False),
     Axis("push_back_s_p90", "s", -1, _dist("back_s", 0.9, "pushes"), True),
 )

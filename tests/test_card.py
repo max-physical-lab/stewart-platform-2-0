@@ -9,6 +9,7 @@ import pytest
 from bench.card.axes import AXES, BY_NAME, Axis, interval, passed, quantile, share_within
 from bench.card.card import ball_group, beats, build, front, gap, stratum
 from bench.card.measure import measure
+from bench.card.read import mark_swaps
 from bench.card.render import report
 from bench.card.trial import SIGHT_HZ, Trial, from_log, of, thin
 
@@ -207,3 +208,50 @@ def test_a_hole_in_the_sightings_is_the_dropout_gap_and_is_no_tracking_loss():
     tr = of(t[keep], np.zeros((int(keep.sum()), 2)), tick, np.zeros((len(tick), 2)), [], 10.0)
     rec = measure(tr)
     assert steps_of(rec)[0]["dropout_gap_s"] == pytest.approx(0.077, abs=0.01) and not rec["tracking_lost"]
+
+
+def swap_trial(first_seen=1.3, start=60.0, rate=1.0, **meta):
+    """A trial on a new ball: unseen until `first_seen`, then at `start` mm from the target and decaying with `rate` per s."""
+    gone = float("nan")
+    return make(lambda t: (gone, gone) if t < first_seen else (start * math.exp(-rate * (t - first_seen)), 0.0), meta={"swap": True, **meta})
+
+
+def test_a_trial_on_a_new_ball_is_caught_when_first_seen_and_arrives_when_it_stays_inside_the_band():
+    (row,) = measure(swap_trial())["swap"]
+    assert row["catch_s"] == pytest.approx(1.3, abs=1 / SIGHT_HZ)
+    assert row["arrive_s"] == pytest.approx(1.3 + math.log(6.0), abs=0.05)  # (60 e^-(t-1.3) = 10)
+
+
+def test_a_trial_that_is_not_on_a_new_ball_has_no_swap_row_and_a_ball_never_inside_is_inf():
+    assert measure(make(lambda t: (50.0 * math.exp(-t), 0.0)))["swap"] == []
+    (row,) = measure(swap_trial(start=60.0, rate=0.0))["swap"]
+    assert row["catch_s"] == pytest.approx(1.3, abs=0.02) and math.isinf(row["arrive_s"])
+
+
+def test_a_ball_close_to_the_target_still_has_an_arrival_time_below_the_step_minimum():
+    (row,) = measure(swap_trial(start=8.0, first_seen=0.5))["swap"]  # (under STEP_MIN_MM: step_score scores no step, the arrival is still known)
+    assert row["arrive_s"] == pytest.approx(0.5, abs=0.02)
+
+
+def test_the_swap_axes_pool_only_the_trials_that_begin_on_a_new_ball_and_old_records_without_the_key_still_read():
+    swaps = [measure(swap_trial(first_seen=s)) for s in (1.0, 1.2, 1.4)]
+    plain = [measure(make(lambda t: (50.0 * math.exp(-t), 0.0))) for _ in range(3)]
+    old = {k: v for k, v in plain[0].items() if k != "swap"}
+    assert BY_NAME["swap_catch_s_p50"].value(swaps + plain + [old]) == pytest.approx(1.2, abs=0.02)
+    assert BY_NAME["swap_catch_s_p50"].value(plain + [old]) is None
+    assert interval(BY_NAME["swap_arrive_s_p50"], swaps) is not None
+
+
+def test_swaps_are_marked_where_the_read_radius_changes_in_the_order_run():
+    def one(r, **m):
+        return make(lambda t: (0.0, 0.0), secs=2.0, meta={"read_radius_mm": r, **m} if r is not None else dict(m))
+
+    got = mark_swaps([one(33.5), one(33.7), one(42.4), one(None), one(42.5), one(33.5, swap=False)])
+    assert [tr.meta.get("swap") for tr in got] == [
+        None,
+        None,
+        True,
+        None,
+        None,
+        False,
+    ]  # (a trial that says so itself keeps it; the first is not known to follow one)
