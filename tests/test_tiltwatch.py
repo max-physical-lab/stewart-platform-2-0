@@ -270,3 +270,21 @@ def test_the_watch_looks_at_the_plate_a_finished_move_holds(monkeypatch, tmp_pat
             assert got == "ok", w.last
 
     run(go(), 240)
+
+
+def test_a_look_asked_for_now_comes_at_once_and_the_slow_poll_keeps_the_verdict_fresh(monkeypatch, tmp_path):
+    """#1120 with SC9 (host/cal/zerogate.py): a stale verdict at admission asks for a look (consistency.kick) and gets one within its window, not at the
+    next poll; unpowered, a poll and its window fit inside consistency.FRESH_S. The stop ends the thread at once."""
+    assert tiltwatch.POLL_S + imuwindow.SECS <= consistency.FRESH_S + 1e-9
+    looked = threading.Event()
+    w = tiltwatch.TiltWatch(SimpleNamespace(session=None, tilt=None), tmp_path)
+    monkeypatch.setattr(w, "sample", looked.set)
+    consistency.kick(w.live)  # (no tilt watch on the live: nothing asked)
+    w.live.tilt = w
+    w.start()
+    try:
+        assert not looked.wait(0.3)  # (the poll is ~29 s: no look of its own yet)
+        consistency.kick(w.live)
+        assert looked.wait(2.0)
+    finally:
+        assert w.stop() and w.ended()

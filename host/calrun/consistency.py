@@ -50,3 +50,11 @@ class Consistency:
             "fresh": consistent and age is not None and age <= FRESH_S,
             "by": {w: {"agreed": agreed, "age_s": round(now - t, 1)} for w, (t, agreed) in sorted(looks.items())},
         }
+
+
+def kick(live: Any) -> None:
+    """Ask the watches for a look now (a stale verdict at admission: the hub just started, camd came back): the tilt watch looks at once (its window is
+    ~1 s, and only at rest, restwindow.due); the camera's rows need no ask (1 Hz at rest, 15 Hz energized). Returns at once; the verdict shows the look."""
+    tilt = live.tilt
+    if tilt is not None:
+        tilt.look_now()

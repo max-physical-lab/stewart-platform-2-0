@@ -32,7 +32,7 @@ from host.calrun.calreads import store
 from host.rules import zeros, zeroswatch
 from host.sense import imumount as IM
 
-POLL_S = 30.0  # s between looks: one look is SECS of the IMU stream (~3 % of the ESP's time)
+POLL_S = consistency.FRESH_S - imuwindow.SECS  # s between looks (~29): an agreeing look and its window keep the verdict fresh (~3 % of the ESP's time)
 CONFIRM_S = 10.0  # s to the next look while the watch holds over the threshold: CONFIRM_HOLDS looks come in about 30 s
 # Powered, the drives hold the plate and a leg can creep under load (fault-holds-power keeps the supply on): the doubt must come within
 # consistency.FRESH_S (the rest creep bound, #1120) of the residual crossing THRESHOLD_DEG: one poll, CONFIRM_HOLDS - 1 confirmations, each look SECS
@@ -90,6 +90,7 @@ class TiltWatch:
         self.doubts = 0
         self.error: str | None = None
         self._stop = threading.Event()
+        self._wake = threading.Event()  # set: look now (look_now), or the stop
         self._thread = threading.Thread(target=self._run, name="real-tilt", daemon=True)
 
     def start(self) -> None:
@@ -98,6 +99,7 @@ class TiltWatch:
     def stop(self) -> bool:
         """True when the thread has ended."""
         self._stop.set()
+        self._wake.set()
         return join_thread(self._thread, "tilt watch")
 
     def ended(self) -> bool:
@@ -124,8 +126,17 @@ class TiltWatch:
             powered = True
         return POWERED_POLL_S if powered else POLL_S
 
+    def look_now(self) -> None:
+        """Ask for a look at once, not at the next poll (host/calrun/consistency.py kick: a stale verdict at admission); its window takes SECS. A
+        look running takes it after; an ask while the watch is off takes none."""
+        self._wake.set()
+
     def _run(self) -> None:
-        while not self._stop.wait(self.cadence()):
+        while True:
+            self._wake.wait(self.cadence())
+            self._wake.clear()
+            if self._stop.is_set():
+                return
             if not self.on:
                 continue
             try:
