@@ -1,12 +1,12 @@
 """Where a kept record is now, and how to read it: the one answer for every analysis (#1007 follow-up).
 
 A record's id is its path relative to the state dir (`tapes/real-1.tape.mcap`, `board/run-7/video.mjpg`). Retention (`hwc ops retain`, the table's
-backup.retain) moves a file from the state dir to the cold drive and keeps its hash in the ledger; this module reads both:
+backup.retain) moves a file from the state dir to the offload disk and keeps its hash in the ledger; this module reads both:
 
-    storage.locate(rel)  -> Location(where, path, sha256, cold_online)
-    storage.resolve(rel) -> a readable Path (the local file, else the cold copy), or FileNotFoundError saying why not
+    storage.locate(rel)  -> Location(where, path, sha256, offload_online)
+    storage.resolve(rel) -> a readable Path (the local file, else the offload copy), or FileNotFoundError saying why not
 
-`where` is derived from the disks, never stored (a stored column drifts the day a file moves): local | both | cold | offline (the ledger says it
+`where` is derived from the disks, never stored (a stored column drifts the day a file moves): local | both | offload | offline (the ledger says it
 was moved, the drive is not mounted) | missing. The hash comes from the ledger (RETAINED.sha256, the old links/ARCHIVED.sha256) or, for a file
 still here, MANIFEST.sha256. Analyses read through `resolve`, so a move never breaks one. stdlib only; reads, never writes or hashes a big file."""
 
@@ -23,7 +23,7 @@ from typing import Literal
 
 from core import paths
 
-Where = Literal["local", "both", "cold", "offline", "missing"]
+Where = Literal["local", "both", "offload", "offline", "missing"]
 LEDGERS = ("RETAINED.sha256", "links/ARCHIVED.sha256", "MANIFEST.sha256")  # newest meaning first; the manifest only knows what is still here
 
 
@@ -31,22 +31,22 @@ LEDGERS = ("RETAINED.sha256", "links/ARCHIVED.sha256", "MANIFEST.sha256")  # new
 class Location:
     rel: str
     where: Where
-    path: Path | None  # what to open: the local file, else the cold copy (None: nothing readable now)
+    path: Path | None  # what to open: the local file, else the offload copy (None: nothing readable now)
     sha256: str | None  # the hash on record (None: no ledger line): of the CONTENT, so it holds for a packed copy too
-    cold_online: bool
-    encoding: Literal["gzip"] | None = None  # the cold copy is `<rel>.gz` (core/storepack.py): `read_bytes` decompresses; `path` is the .gz
+    offload_online: bool
+    encoding: Literal["gzip"] | None = None  # the offload copy is `<rel>.gz` (core/storepack.py): `read_bytes` decompresses; `path` is the .gz
 
 
-def cold_root() -> Path | None:
-    """The cold copy of the state dir (the table's backup.dest, SP2_BACKUP_DEST first), None when the table names none."""
+def offload_root() -> Path | None:
+    """The offload copy of the state dir (the table's backup.dest, SP2_BACKUP_DEST first), None when the table names none."""
     raw = os.environ.get("SP2_BACKUP_DEST") or (paths.endpoints().get("backup") or {}).get("dest")
     return Path(raw).expanduser() if raw else None
 
 
-def _hashes(state: Path, cold: Path | None) -> dict[str, str]:
+def _hashes(state: Path, offload: Path | None) -> dict[str, str]:
     """`rel -> sha256` from every ledger under the state dir (the drive's copy of one fills in what this dir lost); a line is `<64 hex>  <rel>`."""
     found: dict[str, str] = {}
-    for root in (r for r in (cold, state) if r is not None):  # the state dir's own line wins
+    for root in (r for r in (offload, state) if r is not None):  # the state dir's own line wins
         for name in reversed(LEDGERS):
             try:
                 text = (root / name).read_text(encoding="utf-8", errors="replace")
@@ -58,20 +58,20 @@ def _hashes(state: Path, cold: Path | None) -> dict[str, str]:
     return found
 
 
-def ledger(state: Path, cold: Path | None) -> dict[str, str]:
+def ledger(state: Path, offload: Path | None) -> dict[str, str]:
     """`rel -> sha256` of every file the ledgers know (cached until a ledger changes)."""
-    return _cached(str(state), str(cold) if cold else None, _stamp(state, cold))
+    return _cached(str(state), str(offload) if offload else None, _stamp(state, offload))
 
 
 @lru_cache(maxsize=4)
-def _cached(state: str, cold: str | None, stamp: tuple[int, ...]) -> dict[str, str]:
+def _cached(state: str, offload: str | None, stamp: tuple[int, ...]) -> dict[str, str]:
     del stamp  # (only the cache key: the ledgers' sizes and mtimes, so a ledger that grew is read again)
-    return _hashes(Path(state), Path(cold) if cold else None)
+    return _hashes(Path(state), Path(offload) if offload else None)
 
 
-def _stamp(state: Path, cold: Path | None) -> tuple[int, ...]:
+def _stamp(state: Path, offload: Path | None) -> tuple[int, ...]:
     out: list[int] = []
-    for root in (r for r in (cold, state) if r is not None):
+    for root in (r for r in (offload, state) if r is not None):
         for name in LEDGERS:
             try:
                 s = (root / name).stat()
@@ -81,24 +81,24 @@ def _stamp(state: Path, cold: Path | None) -> tuple[int, ...]:
     return tuple(out)
 
 
-def locate(rel: str, state: Path | None = None, cold: Path | None = None) -> Location:
-    """Where `rel` is now. `state`/`cold` default to the state dir and the table's backup.dest (tests give their own)."""
+def locate(rel: str, state: Path | None = None, offload: Path | None = None) -> Location:
+    """Where `rel` is now. `state`/`offload` default to the state dir and the table's backup.dest (tests give their own)."""
     state = state or paths.state_dir()
-    cold = cold if cold is not None else cold_root()
+    offload = offload if offload is not None else offload_root()
     if Path(rel).is_absolute() or ".." in Path(rel).parts:
         raise ValueError(f"{rel!r} is not a path under the state dir; give it relative (e.g. 'tapes/real-1.tape.mcap')")
-    online = cold is not None and cold.is_dir()
+    online = offload is not None and offload.is_dir()
     here = state / rel
-    copy = _cold_copy(cold / rel) if online and cold is not None else None
-    sha = ledger(state, cold).get(rel)
+    copy = _offload_copy(offload / rel) if online and offload is not None else None
+    sha = ledger(state, offload).get(rel)
     if here.exists():
         return Location(rel, "both" if copy else "local", here, sha, online)
     if copy is not None:
-        return Location(rel, "cold", copy[0], sha, online, copy[1])
+        return Location(rel, "offload", copy[0], sha, online, copy[1])
     return Location(rel, "offline" if sha is not None and not online else "missing", None, sha, online)
 
 
-def _cold_copy(there: Path) -> tuple[Path, Literal["gzip"] | None] | None:
+def _offload_copy(there: Path) -> tuple[Path, Literal["gzip"] | None] | None:
     """The drive's copy of one record: the file itself, else its `.gz` (core/storepack.py: same content, smaller encoding)."""
     if there.exists():
         return there, None
@@ -106,20 +106,20 @@ def _cold_copy(there: Path) -> tuple[Path, Literal["gzip"] | None] | None:
     return (packed, "gzip") if packed.exists() else None
 
 
-def resolve(rel: str, state: Path | None = None, cold: Path | None = None) -> Path:
-    """A path to open for `rel`: the local file, else the cold copy. FileNotFoundError names what is wrong and what to do."""
-    loc = locate(rel, state, cold)
+def resolve(rel: str, state: Path | None = None, offload: Path | None = None) -> Path:
+    """A path to open for `rel`: the local file, else the offload copy. FileNotFoundError names what is wrong and what to do."""
+    loc = locate(rel, state, offload)
     if loc.path is not None:
         return loc.path
     if loc.where == "offline":
-        raise FileNotFoundError(f"{rel} was moved to the cold drive (sha256 {loc.sha256}) and the drive is not mounted: mount it, or run on felix")
-    raise FileNotFoundError(f"{rel} is not under the state dir or on the cold drive, and no ledger line names it: check the id (e.g. 'tapes/real-1.tape.mcap')")
+        raise FileNotFoundError(f"{rel} was moved to the offload disk (sha256 {loc.sha256}) and the drive is not mounted: mount it, or run on felix")
+    raise FileNotFoundError(f"{rel} is not under the state dir or on the offload disk, and no ledger line names it: check the id (e.g. 'tapes/real-1.tape.mcap')")
 
 
-def read_bytes(rel: str, state: Path | None = None, cold: Path | None = None) -> bytes:
+def read_bytes(rel: str, state: Path | None = None, offload: Path | None = None) -> bytes:
     """The content of `rel` wherever it is and however the drive holds it (plain, or packed as `.gz`): what the ledger's sha256 is the hash of."""
-    loc = locate(rel, state, cold)
-    path = resolve(rel, state, cold)
+    loc = locate(rel, state, offload)
+    path = resolve(rel, state, offload)
     return gzip.decompress(path.read_bytes()) if loc.encoding == "gzip" else path.read_bytes()
 
 

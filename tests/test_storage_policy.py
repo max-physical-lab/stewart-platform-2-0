@@ -21,8 +21,8 @@ def test_every_row_has_a_known_layer_and_the_catch_all_comes_last():
     assert rows[-1]["path"] == "*" and [r["path"] for r in rows].count("*") == 1
     assert {r["layer"] for r in rows} | {r["layer"] for r in doc["elsewhere"]} <= LAYERS
     for r in rows:
-        assert {"path", "layer", "real", "what", "hot", "cold", "enforcer"} <= set(r), r["path"]
-        assert (r["layer"] == "kept") == (r["cold"] == "forever"), f"{r['path']}: a kept record stays on the drive forever, nothing else does"
+        assert {"path", "layer", "real", "what", "hot", "offload", "enforcer"} <= set(r), r["path"]
+        assert (r["layer"] == "kept") == (r["offload"] == "forever"), f"{r['path']}: a kept record stays on the drive forever, nothing else does"
 
 
 def test_every_retention_rule_of_the_table_belongs_to_a_row_that_says_retain():
@@ -41,7 +41,7 @@ def test_every_retain_row_has_a_rule_in_the_table_and_real_data_is_kept_forever(
         if r["enforcer"] == "retain":
             assert re.search(rf"(^| ){re.escape(_first(r['path']))}/", table), f"{r['path']}: policy says retain, ops.json backup.retain has no rule for it"
         if r["real"] and r["layer"] != "working":
-            assert r["layer"] == "kept", f"{r['path']}: REAL data is kept (hot, then cold forever)"
+            assert r["layer"] == "kept", f"{r['path']}: REAL data is kept (hot, then offload forever)"
 
 
 def test_the_report_names_a_big_folder_that_only_the_catch_all_covers(tmp_path: Path, monkeypatch):

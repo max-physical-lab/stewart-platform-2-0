@@ -43,6 +43,7 @@ def run_backup(tmp: Path, state: Path, dest: Path, rsync_opts: str = "", path: s
         "SP2_STATE_DIR": str(state),
         "SP2_BACKUP_DEST": str(dest),
         "SP2_BACKUP_VOLUME_SENTINEL": "-",  # (the table names the real drive's sentinel: a test copies to a temp folder)
+        "SP2_BACKUP_MIRROR_DEST": "-",  # (and a cold mirror: a test never touches the real HDD)
         "SP2_DEPLOY_DIR": str(tmp / "no-deploys"),
         "SP2_BACKUP_RSYNC_OPTS": rsync_opts,
         "PATH": f"{path}{os.environ['PATH']}",

@@ -5,9 +5,9 @@
 
 One row for each tape (what its header pins: commit, firmware, calibration, rig, machine) and for each link log (the powered periods no tape
 covers, #1004). Why a run was made, by whom and on which ball is joined on where someone wrote it down: the REAL windows noted in
-<root>/windows.jsonl (by time) and agentbench's <root>/agentbench/index.jsonl (by record folder). `--root` adds a copy kept elsewhere (the cold
-drive); without it the state dir is read, then its cold copy when the drive is mounted (`--no-cold` leaves the drive asleep). The first root is
-the state dir and the rest are copies of it: every row says where its record is (`where`: local | cold | both), its `rel` (the id for
+<root>/windows.jsonl (by time) and agentbench's <root>/agentbench/index.jsonl (by record folder). `--root` adds a copy kept elsewhere (the offload
+drive); without it the state dir is read, then its offload copy when the drive is mounted (`--no-offload` leaves the drive asleep). The first root is
+the state dir and the rest are copies of it: every row says where its record is (`where`: local | offload | both), its `rel` (the id for
 core.storage.resolve, which finds it wherever retention moved it) and its `sha256` where a ledger holds one."""
 
 from __future__ import annotations
@@ -129,7 +129,7 @@ def _note(row: Row, trials: dict[str, Row], windows: list[tuple[float, float, Ro
 
 
 def _where(in_roots: set[int]) -> str:
-    return "both" if 0 in in_roots and len(in_roots) > 1 else "local" if 0 in in_roots else "cold"
+    return "both" if 0 in in_roots and len(in_roots) > 1 else "local" if 0 in in_roots else "offload"
 
 
 def rows(roots: list[Path]) -> list[Row]:
@@ -182,8 +182,8 @@ def line(r: Row) -> str:
 
 def main(argv: list[str] | None = None) -> None:
     ap = argparse.ArgumentParser(prog="python -m bench.catalog", description="every record kept on disk, by what it was a run of")
-    ap.add_argument("--root", action="append", default=[], help="the state dir, then copies of it (default: the state dir and the cold drive's copy)")
-    ap.add_argument("--no-cold", action="store_true", help="do not read the cold drive")
+    ap.add_argument("--root", action="append", default=[], help="the state dir, then copies of it (default: the state dir and the offload disk's copy)")
+    ap.add_argument("--no-offload", action="store_true", help="do not read the offload disk")
     ap.add_argument("--commit")
     ap.add_argument("--fw", type=int)
     ap.add_argument("--machine", help="real | emu")
@@ -192,8 +192,8 @@ def main(argv: list[str] | None = None) -> None:
     ap.add_argument("--since", help="YYYY-MM-DD[THH:MM], local time")
     ap.add_argument("--json", action="store_true", help="one JSON object a line, every field")
     a = ap.parse_args(argv)
-    cold = None if a.no_cold else storage.cold_root()
-    roots = [Path(x).expanduser() for x in a.root] or [paths.state_dir(), *([cold] if cold is not None and cold.is_dir() else [])]
+    offload = None if a.no_offload else storage.offload_root()
+    roots = [Path(x).expanduser() for x in a.root] or [paths.state_dir(), *([offload] if offload is not None and offload.is_dir() else [])]
     for r in select(rows(roots), a):
         print(json.dumps(r) if a.json else line(r))
 

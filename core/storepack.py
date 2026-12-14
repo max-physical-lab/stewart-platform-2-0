@@ -1,11 +1,11 @@
-"""Pack cold-drive files as `<rel>.gz`, keeping their identity: the ledger's sha256 is the hash of the CONTENT, so a packed file is the same record in
+"""Pack offload-drive files as `<rel>.gz`, keeping their identity: the ledger's sha256 is the hash of the CONTENT, so a packed file is the same record in
 a smaller encoding (`core.storage.locate(rel)` finds `<rel>.gz` and says `encoding="gzip"`; `storage.read_bytes(rel)` decompresses it; the raw link log's
 reader `host.link.linklog.segments` already reads `.raw.<n>.gz`).
 
     python -m core.storepack [--apply] [--min-age-days 7] [--glob 'links/*.raw.*' ...]   (dry run unless --apply; run where the drive is mounted)
 
 A file is replaced only when (1) the state dir does not hold it (the live writer and the mirror never meet it), (2) it has not changed for the age
-given, (3) its content hash is on the ledger or is added to the cold RETAINED.sha256 first, (4) the packed copy, read back from the drive,
+given, (3) its content hash is on the ledger or is added to the offload RETAINED.sha256 first, (4) the packed copy, read back from the drive,
 decompresses to the same sha256 as the original, (5) the original is removed last. Any failure leaves the original in place. gzip, not zstd:
 measured on a 32 MiB link segment 4.75x at level 6 against 5.45x for zstd -3 (3 GB apart on the 117 GB in question), and the reader, the live
 writer and the standard library already speak it."""
@@ -35,16 +35,16 @@ def _sha(open_fn, path: Path) -> str:
     return h.hexdigest()
 
 
-def pack_one(cold: Path, rel: str, ledger: dict[str, str]) -> tuple[int, int]:
-    """Pack `cold/rel` -> `cold/rel.gz`; returns (bytes before, bytes after). Raises on any mismatch, leaving the original untouched."""
-    src, dst = cold / rel, cold / f"{rel}.gz"
+def pack_one(offload: Path, rel: str, ledger: dict[str, str]) -> tuple[int, int]:
+    """Pack `offload/rel` -> `offload/rel.gz`; returns (bytes before, bytes after). Raises on any mismatch, leaving the original untouched."""
+    src, dst = offload / rel, offload / f"{rel}.gz"
     part = dst.with_name(dst.name + ".part")
     before = src.stat().st_size
     sha = _sha(open, src)
     if rel in ledger and ledger[rel] != sha:
         raise ValueError(f"{rel}: content hash {sha} differs from the ledger's {ledger[rel]}: not packed")
     if rel not in ledger:  # the ledger first: from here on the hash of this content is on record
-        with open(cold / "RETAINED.sha256", "a", encoding="utf-8") as led:
+        with open(offload / "RETAINED.sha256", "a", encoding="utf-8") as led:
             led.write(f"{sha}  {rel}\n")
             led.flush()
             os.fsync(led.fileno())
@@ -58,12 +58,12 @@ def pack_one(cold: Path, rel: str, ledger: dict[str, str]) -> tuple[int, int]:
     return before, dst.stat().st_size
 
 
-def candidates(state: Path, cold: Path, globs: tuple[str, ...], min_age_days: float) -> list[str]:
+def candidates(state: Path, offload: Path, globs: tuple[str, ...], min_age_days: float) -> list[str]:
     now = time.time()
     out = []
     for g in globs:
-        for p in sorted(cold.glob(g)):
-            rel = p.relative_to(cold).as_posix()
+        for p in sorted(offload.glob(g)):
+            rel = p.relative_to(offload).as_posix()
             if p.suffix in (".gz", ".part") or not p.is_file() or p.stat().st_size == 0 or (state / rel).exists():  # (an empty file has nothing to pack)
                 continue
             if now - p.stat().st_mtime < min_age_days * 86400:
@@ -73,26 +73,26 @@ def candidates(state: Path, cold: Path, globs: tuple[str, ...], min_age_days: fl
 
 
 def main() -> None:
-    ap = argparse.ArgumentParser(description="pack cold-drive files as .gz under the same content hash (dry run unless --apply)")
+    ap = argparse.ArgumentParser(description="pack offload-drive files as .gz under the same content hash (dry run unless --apply)")
     ap.add_argument("--apply", action="store_true")
     ap.add_argument("--min-age-days", type=float, default=7.0)
     ap.add_argument("--glob", action="append")
     ap.add_argument("--limit", type=int, default=0, help="at most this many files (0: all)")
     a = ap.parse_args()
-    state, cold = paths.state_dir(), storage.cold_root()
-    if cold is None or not cold.is_dir():
-        raise SystemExit("the cold drive is not mounted: run this where it is (felix)")
-    rels = candidates(state, cold, tuple(a.glob or DEFAULT_GLOBS), a.min_age_days)
+    state, offload = paths.state_dir(), storage.offload_root()
+    if offload is None or not offload.is_dir():
+        raise SystemExit("the offload disk is not mounted: run this where it is (felix)")
+    rels = candidates(state, offload, tuple(a.glob or DEFAULT_GLOBS), a.min_age_days)
     if a.limit:
         rels = rels[: a.limit]
-    ledger = storage.ledger(state, cold)
+    ledger = storage.ledger(state, offload)
     total_before = total_after = failed = 0
     for i, rel in enumerate(rels, 1):
         if not a.apply:
-            total_before += (cold / rel).stat().st_size
+            total_before += (offload / rel).stat().st_size
             continue
         try:
-            b, z = pack_one(cold, rel, ledger)
+            b, z = pack_one(offload, rel, ledger)
             total_before, total_after = total_before + b, total_after + z
         except (OSError, ValueError) as e:
             failed += 1

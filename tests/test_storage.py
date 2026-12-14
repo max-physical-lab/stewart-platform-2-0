@@ -26,20 +26,20 @@ def _put(root, rel, data=b"x\n"):
 
 
 def test_where_is_read_from_the_disks_and_resolve_opens_the_copy_that_is_there(tmp_path):
-    state, cold = tmp_path / "state", tmp_path / "cold"
-    cold.mkdir()
+    state, offload = tmp_path / "state", tmp_path / "offload"
+    offload.mkdir()
     _put(state, "tapes/a.tape.mcap", b"a")  # only here
     _put(state, "tapes/b.tape.mcap", b"b")  # here and mirrored
-    _put(cold, "tapes/b.tape.mcap", b"b")
-    _put(cold, "tapes/c.tape.mcap", b"c")  # retention moved it
+    _put(offload, "tapes/b.tape.mcap", b"b")
+    _put(offload, "tapes/c.tape.mcap", b"c")  # retention moved it
     (state / "RETAINED.sha256").write_text(f"{_sha(b'c')}  tapes/c.tape.mcap\n")
-    want = {"tapes/a.tape.mcap": "local", "tapes/b.tape.mcap": "both", "tapes/c.tape.mcap": "cold", "tapes/none.tape.mcap": "missing"}
-    assert {rel: storage.locate(rel, state, cold).where for rel in want} == want
-    assert storage.resolve("tapes/c.tape.mcap", state, cold) == cold / "tapes/c.tape.mcap"
-    assert storage.resolve("tapes/b.tape.mcap", state, cold) == state / "tapes/b.tape.mcap"  # the local file first
-    assert storage.locate("tapes/c.tape.mcap", state, cold).sha256 == _sha(b"c")
+    want = {"tapes/a.tape.mcap": "local", "tapes/b.tape.mcap": "both", "tapes/c.tape.mcap": "offload", "tapes/none.tape.mcap": "missing"}
+    assert {rel: storage.locate(rel, state, offload).where for rel in want} == want
+    assert storage.resolve("tapes/c.tape.mcap", state, offload) == offload / "tapes/c.tape.mcap"
+    assert storage.resolve("tapes/b.tape.mcap", state, offload) == state / "tapes/b.tape.mcap"  # the local file first
+    assert storage.locate("tapes/c.tape.mcap", state, offload).sha256 == _sha(b"c")
     with pytest.raises(FileNotFoundError, match="no ledger line names it"):
-        storage.resolve("tapes/none.tape.mcap", state, cold)
+        storage.resolve("tapes/none.tape.mcap", state, offload)
 
 
 def test_a_moved_record_with_the_drive_unmounted_says_so_and_names_its_hash(tmp_path):
@@ -65,17 +65,17 @@ def test_a_ledger_that_grew_is_read_again_and_a_path_outside_the_state_dir_is_re
 
 def test_the_catalog_says_where_each_record_is_and_finds_it_on_the_drive_once_it_left(tmp_path, capsys):
     now = time.time() - 3600
-    state, cold = tmp_path / "state", tmp_path / "cold"
-    for root, name in ((state, "here-1"), (state, "both-1"), (cold, "both-1"), (cold, "moved-1")):
+    state, offload = tmp_path / "state", tmp_path / "offload"
+    for root, name in ((state, "here-1"), (state, "both-1"), (offload, "both-1"), (offload, "moved-1")):
         folder = root / "tapes"
         folder.mkdir(parents=True, exist_ok=True)
         head = {"kind": "header", "schema": tape.SCHEMA, "git": "abc", "fw": 7, "machine": "emu", "meta": {"mode": "balance"}}
         path = mcaptape.write(folder / f"{name}.mcap", [head]).rename(folder / f"{name}.tape.mcap")
         os.utime(path, (now, now))
-    sha = _sha((cold / "tapes" / "moved-1.tape.mcap").read_bytes())
+    sha = _sha((offload / "tapes" / "moved-1.tape.mcap").read_bytes())
     (state / "RETAINED.sha256").write_text(f"{sha}  tapes/moved-1.tape.mcap\n")
-    catalog.main(["--root", str(state), "--root", str(cold), "--json"])
+    catalog.main(["--root", str(state), "--root", str(offload), "--json"])
     got = {r["name"]: r for r in map(json.loads, capsys.readouterr().out.splitlines())}
-    assert {n: r["where"] for n, r in got.items()} == {"here-1": "local", "both-1": "both", "moved-1": "cold"}
+    assert {n: r["where"] for n, r in got.items()} == {"here-1": "local", "both-1": "both", "moved-1": "offload"}
     assert got["moved-1"]["rel"] == "tapes/moved-1.tape.mcap" and got["moved-1"]["sha256"] == sha
     assert got["both-1"]["path"].startswith(str(state))  # one row, the local file
