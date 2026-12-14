@@ -64,10 +64,10 @@ export function historyCard({ send, rev, gate = openGate() }) {
         return li;
       }));
     },
-    /** cal.diff's data: {key: [old, new]} */
+    /** cal.diff's data: {from, to, changed: {key: {from, to}}} */
     diff(d) {
-      const lines = Object.entries(d ?? {}).map(([k, [a, b]]) => `${k}: ${JSON.stringify(a)} → ${JSON.stringify(b)}`);
-      words.set(lines.length ? lines.join('\n') : 'no change');
+      const lines = Object.entries(d?.changed ?? {}).map(([k, v]) => `${k}: ${JSON.stringify(v.from)} → ${JSON.stringify(v.to)}`);
+      words.set(lines.length ? [`rev ${d.from} → ${d.to}`, ...lines].join('\n') : 'no change');
       words.root.hidden = false;
     },
   };

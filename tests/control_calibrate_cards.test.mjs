@@ -80,7 +80,8 @@ test('the history card reads the revs newest first, diffs a rev against the one 
   assert.equal(rows[0].getAttribute('aria-current'), 'true', 'rev 7 is marked');
   assert.equal(rows[1].getAttribute('aria-current'), null, 'rev 6 is not');
   assert.equal(rows[0].classList.contains('on'), false, 'no class .on for the picked row');
-  card.diff({ zero: [null, [0.1, 0.2]] });
+  card.diff({ from: 6, to: 7, changed: { zero: { from: null, to: [0.1, 0.2] } } });
+  assert.match(card.root.textContent, /rev 6 → 7/);
   assert.match(card.root.textContent, /zero: null → \[0\.1,0\.2\]/);
   const restore = byVerb(card.root, 'calrun.restore')[0];
   restore.dispatchEvent(new Event('click'));

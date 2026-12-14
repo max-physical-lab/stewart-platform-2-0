@@ -20,7 +20,8 @@ CAL_ROWS: tuple[Verb, ...] = (
         paused_ok=True,
         widget="cal-header",
         cli="cal status",
-        summary="the calibration file: rev, zero, turns, trims",
+        summary="the calibration file now: rev, zero (the encoder zeros), zeros (whether they are trusted), turns, trims, current_ma (the file's; "
+        "current_live_ma is what the drives run, applied_rev the rev the hub loaded)",
     ),
     Verb(
         "cal",
@@ -32,7 +33,7 @@ CAL_ROWS: tuple[Verb, ...] = (
         args=args("limit?:int"),
         widget="cal-history",
         cli="cal history [--limit N]",
-        summary="the file's revs, newest last (actor, reason, keys)",
+        summary="the file's revs, newest last: actor, reason, keys written, and `changed` ({key: {from, to}} against the rev before, where the values are short)",
     ),
     Verb(
         "cal",
@@ -44,7 +45,7 @@ CAL_ROWS: tuple[Verb, ...] = (
         args=args("a:int@ b:int@"),
         widget="cal-history",
         cli="cal diff A B",
-        summary="what changed between two revs (keys: the old and new values)",
+        summary="what changed from rev A to rev B: {from, to, changed: {key: {from, to}}}; `cal history` already tells the short values",
     ),
     Verb("cal", "job", rigs=BOTH, lease="free", observe=True, cli="cal job", summary="the current calibration job: its state and progress"),
     Verb(

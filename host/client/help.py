@@ -80,7 +80,12 @@ def grouped_usage(rows: list[dict]) -> dict:
         elif r.get("stop") or r["cli"].split()[0] != BY_HELP:
             rest[_group(r, reads)].append(r["cli"])
     rest[GROUPS[2]] += [*(r.cli for r in ROUTES if r.cli), *BUILTIN_USAGE]
-    return {"everyday": everyday, **{k: _folded(v) for k, v in rest.items() if v}, "calibration": f"`{BY_HELP} --help`", "note": NOTES}
+    return {
+        "everyday": everyday,
+        **{k: _folded(v) for k, v in rest.items() if v},
+        "calibration": f"reads: {BY_HELP} status, {BY_HELP} history, {BY_HELP} diff A B; the rest: `{BY_HELP} --help`",
+        "note": NOTES,
+    }
 
 
 def _default(p: dict) -> str:

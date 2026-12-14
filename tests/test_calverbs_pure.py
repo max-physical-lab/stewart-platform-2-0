@@ -37,6 +37,7 @@ def test_status_has_the_golden_keys(cal_file):
         "legmap",
         "sign_keys",
         "zero",
+        "zeros",
         "turns",
         "current_ma",
         "trim_pending",
@@ -87,7 +88,10 @@ def test_history_lists_the_revs_and_refuses_a_limit_out_of_range(cal_file):
 def test_diff_gives_the_old_and_new_of_each_changed_key(cal_file):
     CalStore(cal_file).update("host:save", "current", lambda d: d.update(current_ma=[1100] * 6))
     got = calreads.diff(1, 2)
-    assert got["current_ma"] == [[1000] * 6, [1100] * 6]
+    assert (got["from"], got["to"]) == (1, 2) and got["changed"]["current_ma"] == {"from": [1000] * 6, "to": [1100] * 6}
+    assert not {"rev", "write", "host_writes"} & set(got["changed"])  # (the write's own stamps: the history row says them)
+    row = calreads.history(50)[-1]
+    assert row["changed"]["current_ma"] == {"from": [1000] * 6, "to": [1100] * 6}  # (a short value needs no `cal diff`)
 
 
 def test_a_read_answers_the_page_with_its_id_and_ok(cal_file):

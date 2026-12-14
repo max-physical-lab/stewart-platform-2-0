@@ -6,12 +6,13 @@ the reads import nothing that moves a leg.
 
 from __future__ import annotations
 
+import json
 import time
 from concurrent.futures import Future
 from pathlib import Path
 
 from host.cal import calib as _calib
-from host.cal import imucal, imuid
+from host.cal import calhist, imucal, imuid
 from host.cal.bringup_steps import BY_ID, PRODUCES, STEPS, next_info, step_list
 from host.cal.calstore import CalStore
 from host.cal.calfile import CalFile
@@ -85,6 +86,7 @@ def status(kind: str | None = None) -> dict:
         "legmap": doc.get("legmap"),
         "sign_keys": doc.get("sign"),
         "zero": doc.get("zero"),
+        "zeros": doc.get("zeros"),
         "turns": doc.get("turns"),
         "current_ma": doc.get("current_ma"),
         "trim_pending": doc.get("trim_pending"),
@@ -105,16 +107,35 @@ def applied_view(file_rev: int | None, applied_rev: int | None) -> dict:
     return {"applied_rev": applied_rev, "stale": stale, "applies": APPLY_NEXT if stale else None}
 
 
+STAMPS = ("rev", "write", "host_writes")  # the store's own record of each write (a history row's rev, actor, reason and at say it)
+SHORT = 160  # chars of JSON: a key whose old and new values fit is told in its history row, a longer one by `cal diff`
+
+
+def _changed(a: dict, b: dict) -> dict:
+    return {k: {"from": x, "to": y} for k, (x, y) in calhist.diff(a, b).items() if k not in STAMPS}
+
+
 def history(limit: int = 50) -> list[dict]:
-    """cal.history: the newest `limit` revs (at most 200), oldest first: rev, time, actor, reason, the keys it changed."""
+    """cal.history: the newest `limit` revs (at most 200), oldest first: rev, time, actor, reason, the keys it wrote, and `changed`: {key: {from, to}}
+    against the rev before for the values that fit (SHORT)."""
     if not 1 <= limit <= 200:
         raise ValueError("cal history: limit 1..200")
-    return [{"rev": e.rev, "at": e.at, "actor": e.actor, "reason": e.reason, "keys": list(e.keys)} for e in store().history()[-limit:]]
+    every = store().history()
+    files = {e.rev: e for e in every if e.import_seq is None}
+    rows = []
+    for e in every[-limit:]:
+        row = {"rev": e.rev, "at": e.at, "actor": e.actor, "reason": e.reason, "keys": list(e.keys)}
+        if e.import_seq is None and e.rev - 1 in files:
+            was, now = (json.loads(calhist.read_entry(files[r])) for r in (e.rev - 1, e.rev))
+            row["changed"] = {k: v for k, v in _changed(was, now).items() if len(json.dumps(v)) <= SHORT}
+        rows.append(row)
+    return rows
 
 
 def diff(a: int, b: int) -> dict:
-    """cal.diff: each key that differs between revs a and b, as [a's value, b's value]."""
-    return {k: list(v) for k, v in store().diff(a, b).items()}
+    """cal.diff: {from: a, to: b, changed: {key: {from, to}}}, each key that differs between revs a and b."""
+    s = store()
+    return {"from": a, "to": b, "changed": _changed(s.snapshot(a), s.snapshot(b))}
 
 
 def next_step(whole: bool = False) -> object:

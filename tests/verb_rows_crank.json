@@ -644,7 +644,7 @@
     "stop": false,
     "power": "any",
     "args": {},
-    "summary": "the calibration file: rev, zero, turns, trims"
+    "summary": "the calibration file now: rev, zero (the encoder zeros), zeros (whether they are trusted), turns, trims, current_ma (the file's; current_live_ma is what the drives run, applied_rev the rev the hub loaded)"
   },
   {
     "type": "cal",
@@ -661,7 +661,7 @@
     "args": {
       "limit?": "int"
     },
-    "summary": "the file's revs, newest last (actor, reason, keys)"
+    "summary": "the file's revs, newest last: actor, reason, keys written, and `changed` ({key: {from, to}} against the rev before, where the values are short)"
   },
   {
     "type": "cal",
@@ -679,7 +679,7 @@
       "a": "int",
       "b": "int"
     },
-    "summary": "what changed between two revs (keys: the old and new values)"
+    "summary": "what changed from rev A to rev B: {from, to, changed: {key: {from, to}}}; `cal history` already tells the short values"
   },
   {
     "type": "cal",
