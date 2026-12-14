@@ -1,0 +1,94 @@
+"""host/link/linklog.py EventLog (#1127): `add` is called from the link's tick and reader, so it never waits on the disk. The file is written
+by one thread from a bounded queue; the ring keeps every event; what the file could not take is counted."""
+
+import json
+import threading
+import time
+
+import pytest
+
+from host.link import linklog
+from host.link.linklog import EventLog
+
+
+class _Stalled:
+    """A file whose write blocks (a stalled volume) until released."""
+
+    def __init__(self):
+        self.release, self.got = threading.Event(), []
+
+    def write(self, text: str) -> int:
+        self.release.wait(10.0)
+        self.got.append(text)
+        return len(text)
+
+    def close(self) -> None:
+        pass
+
+
+def test_a_stalled_disk_does_not_hold_add(tmp_path):
+    log = EventLog(tmp_path / "events.jsonl")
+    stalled = _Stalled()
+    log.file = stalled  # (the writer thread reads the file at each batch)
+    t0 = time.monotonic()
+    for i in range(50):
+        log.add("tick", i=i)
+    assert time.monotonic() - t0 < 1.0, "add waited on the file"
+    assert len(log.events("tick")) == 50  # (the ring has them all)
+    stalled.release.set()
+    log.close()
+    assert sum(x.count("\n") for x in stalled.got) == 50  # and the file gets them once the disk answers
+
+
+def test_lines_the_writer_is_too_far_behind_for_are_counted_not_waited_for(tmp_path, monkeypatch):
+    monkeypatch.setattr(linklog, "EVENT_QUEUE", 3)
+    log = EventLog(tmp_path / "events.jsonl")
+    stalled = _Stalled()
+    log.file = stalled
+    log.add("first")  # (taken by the writer, which then blocks in its write)
+    deadline = time.monotonic() + 5.0
+    while log.q.qsize() and time.monotonic() < deadline:
+        time.sleep(0.01)
+    for i in range(10):
+        log.add("tick", i=i)
+    assert log.health()["log_errors"] == 7 and len(log.events("tick")) == 10  # (3 queued, 7 over the bound; the ring has all)
+    stalled.release.set()
+    log.close()
+
+
+def test_close_writes_what_is_queued(tmp_path):
+    path = tmp_path / "events.jsonl"
+    log = EventLog(path)
+    for i in range(100):
+        log.add("tick", i=i)
+    log.close()
+    assert [json.loads(x)["i"] for x in path.read_text().splitlines()] == list(range(100))
+
+
+def test_a_write_error_closes_the_file_and_counts_the_rest(tmp_path):
+    log = EventLog(tmp_path / "events.jsonl")
+
+    class Broken:
+        def write(self, _text):
+            raise OSError(28, "No space left on device")
+
+        def close(self):
+            pass
+
+    log.file = Broken()
+    log.add("a")
+    deadline = time.monotonic() + 5.0
+    while log.file is not None and time.monotonic() < deadline:
+        time.sleep(0.01)
+    assert log.file is None and log.failed
+    log.add("b")
+    assert len(log.events()) == 2 and log.health()["log_errors"] >= 2
+    log.close()
+
+
+@pytest.mark.parametrize("path", [None])
+def test_a_log_without_a_file_has_no_writer(path):
+    log = EventLog(path)
+    log.add("x")
+    assert log.thread is None and log.events("x")
+    log.close()

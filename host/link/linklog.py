@@ -51,6 +51,7 @@ SEGMENT = 32 << 20
 
 BATCH = 512  # records the raw writer joins into one write at most
 QUEUE = 8192  # records the raw writer may be behind by (~4 s of a streaming link) before it drops, counted
+EVENT_QUEUE = 4096  # event lines the event log's writer may be behind by (events are tens a second, so a disk stalled for minutes) before it drops, counted
 
 
 _LOG = logging.getLogger("host.link")
@@ -296,6 +297,10 @@ def replay(base: str | Path) -> Iterator[tuple[float, int, object]]:
 
 
 class EventLog:
+    """The ring keeps every event; the file is written by one thread from a bounded queue, so `add` (called from the link's tick and reader, under
+    no lock of the caller's) never waits on the disk: a stalled volume costs the writer thread, not a TARGET or a STATUS (#1127). A line the queue
+    has no room for, or the file could not take, is counted (`errors`), as are all lines after a write error. `close()` writes what is queued."""
+
     calib_rev: int | None = None  # the rev its last `calibration` line named
 
     def __init__(self, path: str | Path | None = None, clock: Clock | None = None, keep: int = 5000, raw: bool = False, raw_segment: int = SEGMENT):
@@ -305,12 +310,16 @@ class EventLog:
             clock = Clock()
         self.clock, self.ring, self.lock = clock, deque(maxlen=keep), threading.Lock()
         self.file, self.raw, self.errors, self.failed = None, None, 0, False
+        self.q: queue.Queue[str | None] = queue.Queue(EVENT_QUEUE)  # (the lines the writer thread has yet to write; empty with no file)
+        self.thread: threading.Thread | None = None
         self.observer: Callable[[dict], None] | None = (
             None  # one callback(ev) told every event after it is kept (a session recording's tee: host/served/realsessionrec.py); never raises out
         )
         if path is not None:
             Path(path).parent.mkdir(parents=True, exist_ok=True)
             self.file = open(path, "a", buffering=1)
+            self.thread = threading.Thread(target=self._write_loop, name="event-log", daemon=True)
+            self.thread.start()
             if raw:
                 try:
                     self.raw = RawLog(f"{path}.raw", self.clock, raw_segment, opened=self._anchor)
@@ -330,22 +339,19 @@ class EventLog:
             self.add("calibration", rev=rev, warnings=list(calib.warnings))
 
     def add(self, kind: str, **fields) -> dict:
-        """Never raises (the safety path logs): a file that cannot be written is closed and counted (`errors`); the ring keeps the event."""
+        """Never raises, never waits on the disk (the safety path logs): the ring keeps the event; a file that cannot be written is closed and counted
+        (`errors`), and so is a line the writer is too far behind to take."""
         ev = {"t": round(self.clock.now(), 6), "kind": kind, **fields}
         with self.lock:
             self.ring.append(ev)
             if self.file is not None:
                 try:
-                    self.file.write(json.dumps(ev, default=str) + "\n")
-                except Exception as e:  # noqa: BLE001 a full disk, a volume that went away (or a file closed under us)
+                    self.q.put_nowait(json.dumps(ev, default=str) + "\n")
+                except queue.Full:
+                    self.errors += 1  # (the disk is stalled: this line is in the ring only)
+                except Exception as e:  # noqa: BLE001 an event that cannot be written as JSON: counted, the writer is untouched
                     self.errors += 1
-                    self.failed = True
-                    io_error("the event log", "cannot write", e)
-                    try:
-                        self.file.close()
-                    except OSError:  # the file failed on the write above (said there): a close that fails too changes nothing
-                        pass
-                    self.file = None
+                    io_error("the event log", "cannot encode an event", e)
             elif self.failed:
                 self.errors += 1  # (after the first failure: counted, not said again)
         seen = self.observer
@@ -367,13 +373,52 @@ class EventLog:
         with self.lock:
             return [e for e in self.ring if kind is None or e["kind"] == kind]
 
-    def close(self) -> None:
-        with self.lock:
-            if self.file is not None:
+    def _write_loop(self) -> None:
+        """The file's one writer: whole batches of queued lines, one write each. A write error closes the file (said once, the rest counted)."""
+        done = False
+        while not done:
+            batch = [self.q.get()]
+            while batch[-1] is not None and len(batch) < BATCH:
                 try:
-                    self.file.close()
-                except OSError:  # closing at shutdown: a file that failed was said when it failed
+                    batch.append(self.q.get_nowait())
+                except queue.Empty:
+                    break
+            if batch[-1] is None:
+                batch.pop()
+                done = True
+            lines = [x for x in batch if x is not None]
+            file = self.file
+            if file is None or not lines:
+                with self.lock:
+                    self.errors += len(lines)
+                continue
+            try:
+                file.write("".join(lines))
+            except Exception as e:  # noqa: BLE001 a full disk, a volume that went away (or a file closed under us)
+                with self.lock:
+                    self.errors += len(lines)
+                    self.failed = True
+                    self.file = None
+                io_error("the event log", "cannot write", e)
+                try:
+                    file.close()
+                except OSError:  # the file failed on the write above (said there): a close that fails too changes nothing
                     pass
-                self.file = None
+
+    def close(self) -> None:
+        thread = self.thread
+        if thread is not None and thread.is_alive():
+            try:
+                self.q.put(None, timeout=5.0)  # (waits only while the writer is behind: close is not on the tick)
+            except queue.Full:
+                pass
+            thread.join(5.0)
+        with self.lock:
+            file, self.file = self.file, None
+        if file is not None and (thread is None or not thread.is_alive()):
+            try:
+                file.close()
+            except OSError:  # closing at shutdown: a file that failed was said when it failed
+                pass
         if self.raw is not None:
             self.raw.close()
