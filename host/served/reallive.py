@@ -39,6 +39,7 @@ from host import jsonlog
 from . import idlepark, readypush, realcmd, realframe, realhold, realmodes, realrecord, realroutines, realsessionrec
 from host.machine.absent import AbsentMachine
 from ..link.linkio import LinkError
+from .inboxage import Waiting
 from .livestate import RELEASE_WAIT, PortClaimState, RecordingState, TrialState
 from .realbuild import RealGate, adopt_rig, build  # noqa: F401 (build: the server's entry, reallive.build)
 from host.rules.opening import Opening
@@ -109,7 +110,7 @@ class RealLive:
         self.idle = idlepark.IdlePark(self)  # the end of work: hold, then park (host/served/idlepark.py)
         self.planning = None  # a Go being certified and planned (host/served/realmove.py: certify.Watch), the frames' `certifying`
         self.policy = verbs.policy_for(spec.kind)  # the rows on this machine's kind (an emulator's include its time: host/emu/emutime.py)
-        self.inbox = Inbox(self.policy)
+        self.inbox, self.waiting = Inbox(self.policy), Waiting()  # (waiting: a drive command that waited idle too long is refused, host/served/inboxage.py)
         self.throws, self.throw = 0, None  # an emulator's drops and throws (host/emu/emuworld.py), as the SIM counts them
         self.joints = None  # the last solvable pose's joints
         self.late_frames = 0  # frames whose slot had already passed when they were made (the schedule restarts from now: none is made up)
@@ -337,6 +338,7 @@ class RealLive:
         if is_stop:
             self._stopped_here.add(key)  # (before it is queued: the command thread must find it marked)
         try:
+            self.waiting.queued(msg)
             dropped = self.inbox.put(page, msg)  # a Stop drops the drives queued before it
         except Exception as e:
             if not is_stop:
@@ -345,6 +347,7 @@ class RealLive:
             return self._stop_fallback(kind, msg, page, e)
         for _, m, _ in dropped:
             self.stops.drop_admitted(id(m))
+            self.waiting.forget(m)
         try:
             for p, m, why in dropped:
                 if self.policy.key(m) in verbs.stop_now_keys():  # a Stop is never answered 'dropped': its own call runs and answers it
@@ -414,24 +417,28 @@ class RealLive:
         while not self._stop.is_set():
             self._wake.wait(0.5)
             self._wake.clear()
-            while not self.inbox.empty() and not self._stop.is_set():
-                before = self.stops.epoch  # (before the get: a Stop that lands after it is newer than this command, and may be ahead of its write)
-                page, msg = self.inbox.get()
-                epoch = self.stops.take_admitted(id(msg))
-                if id(msg) in self._stopped_here:  # a Stop: run already, on its own thread
-                    self._stopped_here.discard(id(msg))
-                    continue
-                if epoch is not None and epoch != self.stops.epoch and self.policy.key(msg) not in verbs.stop_now_keys():
-                    # admitted before a Stop: it never runs after that Stop (#198: the enable queued in the gap between admission and the put)
-                    self._out(realcmd.refused(msg, "a Stop came after it was admitted: not run", page))
-                    continue
-                self.run_command(page, msg, epoch)
-                if self.stops.epoch != before and msg.get("type") == "power" and msg.get("action") not in ("stop", "enable"):
-                    # a Stop came while this power action was on its way out: it may have gone out after the Stop, so the Stop is said again.
-                    # Not an Enable: energize_locked / begin_enable say it inline under the lock after their write (#242), the one owner
-                    stop = {"type": "power", "action": "stop"}
-                    self.stops.take_token()
-                    self.stops.submit_stop(self.policy.key(stop), None, stop)
+            self.run_queued()
+
+    def run_queued(self) -> None:
+        """Run what is queued, until it is empty: an urgent one first; one a Stop came after, or one that waited with no command running, is refused."""
+        while not self.inbox.empty() and not self._stop.is_set():
+            before = self.stops.epoch  # (before the get: a Stop that lands after it is newer than this command, and may be ahead of its write)
+            page, msg = self.inbox.get()
+            epoch, late = self.stops.take_admitted(id(msg)), self.waiting.refusal(msg, self.policy)
+            if id(msg) in self._stopped_here:  # a Stop: run already, on its own thread
+                self._stopped_here.discard(id(msg))
+                continue
+            if late or (epoch is not None and epoch != self.stops.epoch and self.policy.key(msg) not in verbs.stop_now_keys()):
+                # admitted before a Stop: it never runs after that Stop (#198: the enable queued in the gap between admission and the put)
+                self._out(realcmd.refused(msg, late or "a Stop came after it was admitted: not run", page))
+                continue
+            self.waiting.timed(self.run_command, page, msg, epoch)
+            if self.stops.epoch != before and msg.get("type") == "power" and msg.get("action") not in ("stop", "enable"):
+                # a Stop came while this power action was on its way out: it may have gone out after the Stop, so the Stop is said again.
+                # Not an Enable: energize_locked / begin_enable say it inline under the lock after their write (#242), the one owner
+                stop = {"type": "power", "action": "stop"}
+                self.stops.take_token()
+                self.stops.submit_stop(self.policy.key(stop), None, stop)
 
     # ---- the drive: a mode a page started runs on the host under its lease (the watchdog holds it when that page lets go) ----
 
