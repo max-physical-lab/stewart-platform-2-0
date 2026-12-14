@@ -30,7 +30,7 @@ def _tree(path: str) -> ast.Module:
     return ast.parse((ROOT / path).read_text(encoding="utf-8"), filename=path)
 
 
-def _class(path: str, name: str) -> ast.ClassDef:
+def class_def(path: str, name: str) -> ast.ClassDef:
     return next(n for n in _tree(path).body if isinstance(n, ast.ClassDef) and n.name == name)
 
 
@@ -49,14 +49,14 @@ def _class_names(cls: ast.ClassDef) -> set[str]:
     return names | {t.id for n in cls.body if isinstance(n, ast.Assign) for t in n.targets if isinstance(t, ast.Name)}
 
 
-def _surface(path: str, name: str) -> set[str]:
-    cls = _class(path, name)
+def surface_of(path: str, name: str) -> set[str]:
+    cls = class_def(path, name)
     return _class_names(cls) | _self_stores(cls)
 
 
 def _fresh(path: str, name: str) -> set[str]:
     """The names a newly constructed object has."""
-    cls = _class(path, name)
+    cls = class_def(path, name)
     init = next((n for n in cls.body if isinstance(n, ast.FunctionDef) and n.name == "__init__"), None)
     return _class_names(cls) | (_self_stores(init) if init else set())
 
@@ -96,7 +96,7 @@ def test_a_stand_in_is_built_by_its_class() -> None:
 
 
 def test_no_stand_in_carries_a_name_its_class_does_not_have() -> None:
-    surfaces = {name: _surface(*where) for name, where in STUBS.items()}
+    surfaces = {name: surface_of(*where) for name, where in STUBS.items()}
     own = {name: _params(f) for name, f in _builders().items()}
     bad = {p.name: b for p in sorted((ROOT / "tests").glob("*.py")) if (b := _unknown(ast.parse(p.read_text(encoding="utf-8")), surfaces, own))}
     assert not bad, f"the product has no such field or method (renamed or removed): {bad}"
@@ -108,7 +108,7 @@ def test_no_stand_in_carries_a_name_its_class_does_not_have() -> None:
 
 def test_the_session_end_overrides_name_its_methods() -> None:
     """double_live forwards these `body` overrides to the live's SessionEnd (host/served/realend.py), by the method's name there."""
-    gone = set(livestub.END_METHODS.values()) - _surface("host/served/realend.py", "SessionEnd")
+    gone = set(livestub.END_METHODS.values()) - surface_of("host/served/realend.py", "SessionEnd")
     assert not gone, f"SessionEnd has no such method: {sorted(gone)}"
 
 

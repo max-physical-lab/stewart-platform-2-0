@@ -7,7 +7,7 @@ from __future__ import annotations
 import ast
 from pathlib import Path
 
-from tests.test_stub_conformance import _class, _surface
+from tests.test_stub_conformance import class_def, surface_of
 
 ROOT = Path(__file__).resolve().parent.parent
 MACHINES = [  # what a served session drives: the protocols and the classes behind them
@@ -49,8 +49,8 @@ def _fakes(tree: ast.AST) -> list[tuple[str, ast.Call]]:
 
 
 def _names(path: str, name: str) -> set[str]:
-    """_surface, and the annotated fields with no default (a dataclass's or a protocol's)."""
-    return _surface(path, name) | {n.target.id for n in _class(path, name).body if isinstance(n, ast.AnnAssign) and isinstance(n.target, ast.Name)}
+    """surface_of, and the annotated fields with no default (a dataclass's or a protocol's)."""
+    return surface_of(path, name) | {n.target.id for n in class_def(path, name).body if isinstance(n, ast.AnnAssign) and isinstance(n.target, ast.Name)}
 
 
 def _unknown(tree: ast.AST, surfaces: dict[str, set[str]]) -> list[str]:
