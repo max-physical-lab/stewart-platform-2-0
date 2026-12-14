@@ -168,3 +168,9 @@ def test_the_reads_are_free_and_there_is_no_sign_off():
     assert "calrun.signoff" not in rows
     assert rows["cal.status"].lease == "free"
     assert rows["calrun.restore"].drives is True
+
+
+def test_diff_of_a_rev_that_is_not_there_says_which_revs_are(cal_file):
+    """#1105: the refusal was a KeyError's text with the history's path."""
+    with pytest.raises(ValueError, match="cal diff 1 9: not both are revs of this file, whose revs run from 0 to 1"):
+        calreads.diff(1, 9)

@@ -152,7 +152,11 @@ def history(limit: int = 50, key: str | None = None) -> list[dict]:
 def diff(a: int, b: int) -> dict:
     """cal.diff: {from: a, to: b, changed: {key: {from, to}}}, each key that differs between revs a and b."""
     s = store()
-    return {"from": a, "to": b, "changed": _changed(s.snapshot(a), s.snapshot(b))}
+    try:
+        was, now = s.snapshot(a), s.snapshot(b)
+    except KeyError:
+        raise ValueError(f"cal diff {a} {b}: not both are revs of this file, whose revs run from 0 to {s.rev()} (`cal history`)") from None
+    return {"from": a, "to": b, "changed": _changed(was, now)}
 
 
 def next_step(whole: bool = False) -> object:
