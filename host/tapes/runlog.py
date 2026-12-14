@@ -25,7 +25,7 @@ from host.link import reads as rd
 from host.machine.machine import MachineView
 from host.sense.marker import MarkFrame, pad
 from host.tapes import tape as _tape
-from host.tapes.columns import DET, Floats, Frames, det_row
+from host.tapes.columns import DET, Floats, Frames, det_columns, det_row
 
 
 FIELDS = ("f5_deferred", "f5_clipped", "stray", "bad_crc", "tx_refused")  # the core's lifetime counters, one each per frame
@@ -152,7 +152,7 @@ class RunLog:
             d["frame_truth_t"] if "frame_truth_t" in d.files else np.zeros(0),
             json.loads(str(d["meta"])),
             exact,
-            **({"frame_det": d["frame_det"]} if "frame_det" in d.files else {}),
+            frame_det=det_columns(d["frame_det"] if "frame_det" in d.files else np.zeros((0, len(DET)))),
         )
 
     def wire(self) -> RunLog:

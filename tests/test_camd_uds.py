@@ -62,7 +62,7 @@ def test_subscribe_streams_frames_with_monotonic_stamps(sock):
         msg = json.loads(rd.readline())
         if msg.get("op") == "hb":
             continue
-        assert set(msg) >= {"k", "t", "ready", "px", "d_px", "conf", "mode", "drop_q", "drop_drv"}
+        assert set(msg) >= {"k", "t", "ready", "px", "d_px", "conf", "mode", "drop_q", "drop_drv", "drop_tap"}
         assert msg["ready"] >= msg["t"]
         ts.append(msg["t"])
     assert len(ts) >= 20 and all(b >= a for a, b in pairwise(ts))

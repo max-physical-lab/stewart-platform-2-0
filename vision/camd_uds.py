@@ -3,8 +3,11 @@ one JSON line per frame. Lines are newline-separated JSON; the socket is 0600 (r
 
     -> {"op":"subscribe","head":"ball","spec":{DetectorSpec fields},"f":…,"center":[cx,cy],"stamp_lag":s,"queue":16}
     <- {"op":"ok","info":{…the camera},"clock":"monotonic"}   or {"op":"error","why":…} (recording: the ball head is refused)
-    <- {"k","t","ready","px":[u,v]|null,"d_px","conf","mode","drop_q","drop_drv"} per frame; {"op":"hb","mono"} every 0.2 s
+    <- {"k","t","ready","px":[u,v]|null,"d_px","conf","mode","drop_q","drop_drv","drop_tap"} per frame; {"op":"hb","mono"} every 0.2 s
     -> {"op":"spot","px":[u,v],"d"} an outline the host proved the room's (vision/still.py): left out from then on
+
+The drop counts are cumulative: `drop_drv` the gaps this subscriber saw in the frames' stamps, `drop_tap` those of them camd had and the detector
+was too busy to take (the rest never left the camera or camd's grab), `drop_q` detected frames the socket was too slow for.
 
 Closing the socket unsubscribes. The first subscriber switches camd to the ball profile; the last one leaving switches it back.
 """
@@ -78,7 +81,7 @@ class UdsServer:
             try:
                 sensor = self._sensor(req, tap)
                 send(conn, {"op": "ok", "info": self.camd.src.info, "clock": "monotonic"})
-                self._pump(conn, sensor)
+                self._pump(conn, sensor, tap)
             except (OSError, ValueError, KeyError, TypeError) as e:
                 send(conn, {"op": "error", "why": repr(e)})
             finally:
@@ -102,7 +105,7 @@ class UdsServer:
         det = Detector(DetectorSpec(**req.get("spec", {})), f, (float(cx), float(cy)))
         return VisionSensor(tap, cam, det, None, float(req.get("stamp_lag", 0.0)), queue, keep=queue)
 
-    def _pump(self, conn: socket.socket, sensor: VisionSensor) -> None:
+    def _pump(self, conn: socket.socket, sensor: VisionSensor, tap) -> None:
         k, last, got = 0, time.monotonic(), bytearray()
         while True:
             for msg in incoming(conn, got):
@@ -134,6 +137,7 @@ class UdsServer:
                         "mode": None if d is None else d.mode,
                         "drop_q": sensor.n["dropped_queue"],
                         "drop_drv": sensor.n["dropped_driver"],
+                        "drop_tap": tap.skipped,
                     },
                 )
                 k += 1

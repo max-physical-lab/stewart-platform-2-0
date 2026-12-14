@@ -65,15 +65,20 @@ class _Ragged(Sequence):
         return self.flat[at : at + n * self.width].reshape(n, self.width).copy()
 
 
-DET = ("d_px", "conf", "acquire", "drop_q", "drop_drv")  # a frame's detection columns, NaN: not said (`mode` is kept as acquire 1 / track 0)
+DET = ("d_px", "conf", "acquire", "drop_q", "drop_drv", "drop_tap")  # a frame's detection columns, NaN: not said (`mode` is kept as acquire 1 / track 0)
 _NO_DET = (math.nan,) * len(DET)
 
 
 def det_row(d_px: float | None, conf: float | None, det: dict | None) -> tuple[float, ...]:
     said = det or {}
     mode = said.get("mode")
-    values = (d_px, conf, None if mode is None else mode == "acquire", said.get("drop_q"), said.get("drop_drv"))
+    values = (d_px, conf, None if mode is None else mode == "acquire", said.get("drop_q"), said.get("drop_drv"), said.get("drop_tap"))
     return tuple(math.nan if v is None else float(v) for v in values)
+
+
+def det_columns(a: np.ndarray) -> np.ndarray:
+    """A saved run's detection rows as DET's columns: a file from before a column was added says nothing there (NaN)."""
+    return np.pad(a, ((0, 0), (0, len(DET) - a.shape[1])), constant_values=math.nan)
 
 
 class Frames:

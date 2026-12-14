@@ -1,7 +1,7 @@
 """One consumer's view of camd's frames: a TapSource per consumer, so a slow consumer never holds up another.
 
 The grab thread calls `put(grab)` for every frame; `read()` blocks until a frame newer than the last one read arrives (the
-older ones are dropped: a consumer always gets the newest) or the tap is closed. Closing the camera closes every tap.
+older ones are dropped: a consumer always gets the newest, and `skipped` counts them) or the tap is closed. Closing the camera closes every tap.
 """
 
 from __future__ import annotations
@@ -21,6 +21,7 @@ class TapSource(Source):
         self._cv = threading.Condition()
         self._put = 0  # frames put
         self._read = 0  # frames read
+        self.skipped = 0  # frames put that the consumer, once reading, never got: it was busy (#1008)
         self._closed = False
 
     def put(self, g: Grab) -> None:
@@ -35,6 +36,8 @@ class TapSource(Source):
                 self._cv.wait()
             if self._put == self._read:
                 return None  # closed, and nothing newer than the last read
+            if self._read:
+                self.skipped += self._put - self._read - 1
             self._read = self._put
             return self._newest
 
