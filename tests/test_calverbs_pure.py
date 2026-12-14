@@ -43,7 +43,6 @@ def test_status_has_the_golden_keys(cal_file):
         "trim_pending",
         "pending",
         "imu",
-        "history",
         "missing",
         "blocks",
         "info",
@@ -83,6 +82,28 @@ def test_history_lists_the_revs_and_refuses_a_limit_out_of_range(cal_file):
     assert [r["rev"] for r in rows] == [1, 2] and rows[-1]["reason"] == "a second rev"
     with pytest.raises(ValueError, match="limit"):
         calreads.history(0)
+
+
+def test_history_of_one_key_finds_its_revs_and_shows_a_long_value_whole(cal_file):
+    """REAL agentbench 12-14: an old value of one key took reading every rev, and a long value was left out of `changed` with nothing said."""
+    store = CalStore(cal_file)
+    long = {"note": "x" * 400}
+    store.update("host:rezero", "a long value", lambda d: d.update(pending=long))
+    for ma in (1100, 1200):
+        store.update("host:save", f"current {ma}", lambda d, ma=ma: d.update(current_ma=[ma] * 6))
+    plain = next(r for r in calreads.history(50) if r["reason"] == "a long value")
+    assert "pending" not in plain["changed"] and plain["long"] == ["pending"]
+    [row] = calreads.history(50, key="pending")
+    assert row["changed"] == {"pending": {"from": None, "to": long}} and "long" not in row
+    assert [r["reason"] for r in calreads.history(1, key="current_ma")] == ["current 1200"]  # (the newest that wrote it, not the newest rev's row)
+    assert [r["reason"] for r in calreads.history(50, key="current_ma")][-2:] == ["current 1100", "current 1200"]
+    with pytest.raises(ValueError, match="no rev wrote the key 'zeroz'.*current_ma"):
+        calreads.history(50, key="zeroz")
+
+
+def test_status_gives_no_count_of_history_entries_to_be_read_as_a_rev(cal_file):
+    """REAL: `history: 2015` beside `rev: 2014` (revs start at 0) sent an agent looking for rev 2015."""
+    assert "history" not in calreads.status()
 
 
 def test_diff_gives_the_old_and_new_of_each_changed_key(cal_file):

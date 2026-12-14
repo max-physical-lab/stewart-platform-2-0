@@ -92,7 +92,6 @@ def status(kind: str | None = None) -> dict:
         "trim_pending": doc.get("trim_pending"),
         "pending": doc.get("pending"),
         "imu": imu_lean(doc, hist),
-        "history": len(hist),
         "missing": gone,
         "blocks": ["real start refused (host/session/machsel.py gate): the file lacks the parts above"] if gone and real else [],
         "info": ["emu starts with no file (identity): the parts above are information, nothing is refused"] if gone and not real else [],
@@ -121,21 +120,33 @@ def _changed(a: dict, b: dict) -> dict:
     return {k: {"from": x, "to": y} for k, (x, y) in calhist.diff(a, b).items() if k not in STAMPS}
 
 
-def history(limit: int = 50) -> list[dict]:
+def _history_row(e: calhist.Entry, files: dict[int, calhist.Entry], key: str | None) -> dict:
+    """One row of `history`: the write's own record and, with a rev before it, `changed` (and `long`, without a `key`)."""
+    row = {"rev": e.rev, "at": e.at, "actor": e.actor, "reason": e.reason, "keys": list(e.keys)}
+    if e.import_seq is not None or e.rev - 1 not in files:
+        return row
+    was, now = (json.loads(calhist.read_entry(files[r])) for r in (e.rev - 1, e.rev))
+    changed = _changed(was, now)
+    if key is not None:
+        return row | {"changed": {k: v for k, v in changed.items() if k == key}}
+    row["changed"] = {k: v for k, v in changed.items() if len(json.dumps(v)) <= SHORT}
+    if long := sorted(set(changed) - set(row["changed"])):
+        row["long"] = long
+    return row
+
+
+def history(limit: int = 50, key: str | None = None) -> list[dict]:
     """cal.history: the newest `limit` revs (at most 200), oldest first: rev, time, actor, reason, the keys it wrote, and `changed`: {key: {from, to}}
-    against the rev before for the values that fit (SHORT)."""
+    against the rev before for the values that fit (SHORT); `long` names the changed keys whose values do not. With `key`: the newest `limit` revs
+    that wrote it, `changed` holding that key alone, whole."""
     if not 1 <= limit <= 200:
         raise ValueError("cal history: limit 1..200")
     every = store().history()
     files = {e.rev: e for e in every if e.import_seq is None}
-    rows = []
-    for e in every[-limit:]:
-        row = {"rev": e.rev, "at": e.at, "actor": e.actor, "reason": e.reason, "keys": list(e.keys)}
-        if e.import_seq is None and e.rev - 1 in files:
-            was, now = (json.loads(calhist.read_entry(files[r])) for r in (e.rev - 1, e.rev))
-            row["changed"] = {k: v for k, v in _changed(was, now).items() if len(json.dumps(v)) <= SHORT}
-        rows.append(row)
-    return rows
+    wrote = every if key is None else [e for e in every if key in e.keys]
+    if key is not None and not wrote:
+        raise ValueError(f"cal history: no rev wrote the key {key!r}: one of {', '.join(sorted({k for e in every for k in e.keys}))}")
+    return [_history_row(e, files, key) for e in wrote[-limit:]]
 
 
 def diff(a: int, b: int) -> dict:
@@ -169,7 +180,7 @@ def read(msg: dict, kind: str | None = None) -> object:
     if action == "next":
         return next_step(whole=msg.get("all") is True)
     if action == "history":
-        return history(int(msg.get("limit", 50)))
+        return history(int(msg.get("limit", 50)), msg.get("key"))
     if action == "diff":
         return diff(int(msg["a"]), int(msg["b"]))
     if action == "job":

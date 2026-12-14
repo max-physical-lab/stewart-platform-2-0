@@ -30,10 +30,10 @@ CAL_ROWS: tuple[Verb, ...] = (
         lease="free",
         observe=True,
         paused_ok=True,
-        args=args("limit?:int"),
+        args=args("limit?:int key?:str"),
         widget="cal-history",
-        cli="cal history [--limit N]",
-        summary="the file's revs, newest last (`--limit N`: the newest N, 50 unless said, at most 200): actor, reason, keys written, and `changed` ({key: {from, to}} against the rev before, where the values are short)",
+        cli="cal history [--limit N] [--key K]",
+        summary="the file's revs, newest last (`--limit N`: the newest N, 50 unless said, at most 200): actor, reason, keys written, and `changed` ({key: {from, to}} against the rev before, where the values are short; `long` names the other changed keys). `--key K` (e.g. zero): the newest N revs that wrote K, with its value before and after however long",
     ),
     Verb(
         "cal",
@@ -45,7 +45,7 @@ CAL_ROWS: tuple[Verb, ...] = (
         args=args("a:int@ b:int@"),
         widget="cal-history",
         cli="cal diff A B",
-        summary="what changed from rev A to rev B: {from, to, changed: {key: {from, to}}}; `cal history` already tells the short values",
+        summary="what changed from rev A to rev B: {from, to, changed: {key: {from, to}}}; `cal history` already tells the short values, and `cal history --key K` one key's",
     ),
     Verb("cal", "job", rigs=BOTH, lease="free", observe=True, cli="cal job", summary="the current calibration job: its state and progress"),
     Verb(
