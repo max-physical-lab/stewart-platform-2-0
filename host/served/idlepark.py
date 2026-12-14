@@ -8,7 +8,8 @@ starts it anew, and the idle park's own move stops where it is when someone take
 
 The hold is pinned (not parked by itself; frame `park.why_not`) after a Stop that left the drives on, after a bench hold ran out with its holder gone (#953: a
 fault), and once a park was refused: until a motion, `power enable` or the drives off. The pin and the bench hold last seen are a file in the hub's state
-directory, so a hub restart keeps them; `park --after` does not lift a pin. Nothing parks with the pose unknown or a guard tripped. A fault holds power: the
+directory, so a hub restart keeps them; `park --after` does not lift a pin. A simulated machine's hub has a file of
+its own (realsession.own_file), so on one state directory it neither reads nor lifts the real machine's pin. Nothing parks with the pose unknown or a guard tripped. A fault holds power: the
 machine is not `on` then, so nothing is counted."""
 
 from __future__ import annotations
@@ -16,14 +17,15 @@ from __future__ import annotations
 import json
 import threading
 import time
+from pathlib import Path
 
-from core import durable, paths
+from core import durable
 from host.base.rigdata import PLATFORM
 from host.session import leasing
 from host.session.host import Hold
-from . import realmove, realpark
+from . import realmove, realpark, realsession
 
-FILE = "park.json"  # {pinned, hold} in the hub's state directory
+FILE = "idlepark"  # the record of {pinned, hold}: its stem in the hub's state directory, named per machine by realsession.own_file
 # s. How long a hold waits is a choice about use, not a thermal limit: a plain hold draws very little and motion hardly warms anything, the supply peaking
 # around 20 W (the user's observation, 2026-12-14). The estimate agrees: in SR_vFOC the current follows the load (the set 3 A is only its cap), and gravity at
 # home (0.30 N·m a crank) plus the gearbox's friction (<= 0.35) is <= 0.21 A a motor, 0.43 W of copper loss for six. No drive's current or temperature is
@@ -41,13 +43,14 @@ class IdlePark:
         self.waits_for: str | None = None  # who has the machine, as of the last pass
         self._stops = 0  # the Stop count already answered for: a later one pins the hold
         self._busy = False
+        self._path = Path(realsession.own_file(FILE, live.spec.kind == "emu"))
         self.worker: threading.Thread | None = None
         self._load()
         self._written = (self.pinned, self.hold_id)
 
     def _load(self) -> None:
         try:
-            doc = json.loads((paths.state_dir() / FILE).read_text())
+            doc = json.loads(self._path.read_text())
             self.pinned, self.hold_id = doc["pinned"], doc["hold"]
         except FileNotFoundError:
             return
@@ -61,7 +64,7 @@ class IdlePark:
             return
         self._written = now  # (a write that fails is told once, not on every pass; raised, it would have the watchdog hold each time)
         try:
-            durable.replace_file(paths.state_dir() / FILE, json.dumps({"pinned": now[0], "hold": now[1]}).encode())
+            durable.replace_file(self._path, json.dumps({"pinned": now[0], "hold": now[1]}).encode())
         except OSError as e:
             self.live.snapshot()[0].log.add("park_record_unwritten", why=str(e))
 

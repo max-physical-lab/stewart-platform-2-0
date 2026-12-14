@@ -64,8 +64,8 @@ READY_TIMEOUT = 15.0  # link s: what Session.open waits for the machine and its 
 # The mode this session takes itself: idle (a page's `mode idle`). The ball modes are trials (host/served/realmodes.py), built by host/session/automodes.py.
 
 
-def _own_file(stem: str, boot_truth: bool) -> str:
-    """A state file of this machine's (the keeper's last_pose, the motor_supply asked for). A simulated machine that boots with its reads as truth (#346) is a new machine each time it is opened: it
+def own_file(stem: str, boot_truth: bool) -> str:
+    """A state file of this machine's (the keeper's last_pose, the motor_supply asked for, the idle park's record). A simulated machine that boots with its reads as truth (#346) is a new machine each time it is opened: it
     has a file of its own, never the real machine's, emptied here, before the boot CONFIG would name the last emulator's legs as where these
     stand (the G474 then refuses them as ambiguous, and only a camera could pick: #684)."""
     if not boot_truth:
@@ -230,9 +230,9 @@ class Session:
     def _keep_state(self, continuity: bool, boot_truth: bool) -> None:
         """What this machine keeps across its hub's restarts: the whole-turn continuity's last pose, and the motor supply asked for."""
         if continuity:
-            self.keeper = Keeper(self.machine, _own_file("last_pose", boot_truth), self.log)
+            self.keeper = Keeper(self.machine, own_file("last_pose", boot_truth), self.log)
             self.runner.doubt = self.keeper.trip_driven
-        self.supply = SupplyWant(_own_file("motor_supply", boot_truth))
+        self.supply = SupplyWant(own_file("motor_supply", boot_truth))
 
     def _finish_open(self, real: bool, ready_timeout: float | None, unpowered_ok: bool, finish: tuple) -> None:
         """What an open does once the tick runs: the reprobe and the wait for every leg's read (a G474 whose drives give no read stays `waiting`

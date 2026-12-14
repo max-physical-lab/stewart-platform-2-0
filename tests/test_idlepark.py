@@ -27,7 +27,7 @@ def _own_state(tmp_path, monkeypatch):
 class Fake:
     """What IdlePark reads of a RealLive, all of it idle and on."""
 
-    def __init__(self, monkeypatch):
+    def __init__(self, monkeypatch, kind: str = "real"):
         self.t, self.parked, self.held_still = 100.0, [], []
         monkeypatch.setattr(idlepark.time, "monotonic", lambda: self.t)
         monkeypatch.setattr(realpark, "start", lambda live, page, msg: self.parked.append((page, msg)))
@@ -39,6 +39,7 @@ class Fake:
             log=NS(add=lambda *a, **k: None),
         )
         self.live = NS(
+            spec=NS(kind=kind),
             rig_kind=PLATFORM,
             board=None,
             planning=None,
@@ -222,6 +223,43 @@ def test_a_holder_gone_while_the_hub_was_down_is_still_a_fault(monkeypatch):
     holding.take(holding.record_path(), "h1", "me", "a window", now=time.time() - 100)  # (ran out: the record stays)
     leasing.watch_hold(f.live)
     assert "ran out" in (f.idle.pinned or "") and "ran out" in f.held_still[0]
+
+
+def test_a_simulated_machines_hub_neither_reads_nor_lifts_the_real_machines_pin(monkeypatch):
+    real, sim = Fake(monkeypatch), Fake(monkeypatch, "emu")  # (two hubs on one state directory)
+    sim.idle.pin("the simulated machine's")
+    real.restart()
+    assert real.idle.pinned is None
+    real.idle.pin("a fault")
+    sim.restart()
+    assert sim.idle.pinned is None  # (a new simulated machine each time it is opened)
+    sim.idle.pin("the simulated machine's")
+    sim.idle.taken(0)  # `power enable` there
+    real.restart()
+    assert real.idle.pinned == "a fault"
+
+
+@pytest.mark.parametrize("text", ["{", "[]", "{}"])
+def test_a_park_record_that_cannot_be_read_holds(monkeypatch, tmp_path, text):
+    (tmp_path / "idlepark.json").write_text(text)
+    f = Fake(monkeypatch)
+    assert f.after(idlepark.PARK_AFTER * 2) == [] and "cannot be read" in f.said()["why_not"]
+
+
+def test_with_no_park_record_the_wait_counts(monkeypatch, tmp_path):
+    assert not (tmp_path / "idlepark.json").exists()
+    f = Fake(monkeypatch)
+    assert len(f.after(idlepark.PARK_AFTER)) == 1
+
+
+def test_a_park_json_an_older_hub_wrote_is_never_read(monkeypatch, tmp_path):
+    # Before the records were named per machine every hub wrote this one (a simulated one too): no hub adopts it.
+    old = json.dumps({"pinned": "another hub's", "hold": "h9"})
+    (tmp_path / "park.json").write_text(old)
+    for kind in ("real", "emu"):
+        f = Fake(monkeypatch, kind)
+        assert (f.idle.pinned, f.idle.hold_id) == (None, None)
+    assert len(f.after(idlepark.PARK_AFTER)) == 1 and (tmp_path / "park.json").read_text() == old
 
 
 @pytest.mark.parametrize("pin", [lambda f: setattr(f.live.stops, "epoch", 1), lambda f: f.idle.pin("a hold ran out")])
