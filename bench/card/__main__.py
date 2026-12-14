@@ -1,7 +1,7 @@
 """The balancer scorecard.
 
     uv run python -m bench.card measure TAPE... --radius MM [--source real|sim] [--group LABEL] [--variant NAME] [--swap-mm MM] -o ROWS.jsonl
-    uv run python -m bench.card report ROWS.jsonl... [--axes a,b,…] [-o FILE]
+    uv run python -m bench.card report ROWS.jsonl... [--axes a,b,…] [--group LABEL] [-o FILE]
 
 `measure` reads each tape (a recorded run of either machine) into one record line; `report` pools the records of one or more files by ball, source
 and variant and prints the card (bench/card/render.py) and writes it as JSON. SIM trials come from `evals.randomballs`, whose json keeps each trial's raw record (a Trial). Axes and what they mean: bench/card/axes.py, bench/card/measure.py.
@@ -57,6 +57,7 @@ def main(argv: list[str] | None = None) -> None:
     r = sub.add_parser("report")
     r.add_argument("rows", nargs="+", type=Path)
     r.add_argument("--axes", default="", help="the Pareto axes (default: every front axis)")
+    r.add_argument("--group", default="", help="read every record as this ball group (pool balls the files name apart: the random balls of one bench)")
     r.add_argument("-o", "--out", type=Path)
     a = ap.parse_args(argv)
     if a.cmd == "measure":
@@ -68,7 +69,10 @@ def main(argv: list[str] | None = None) -> None:
         lines = [json.dumps(measure(tr)) for tr in mark_swaps(trials, a.swap_mm)]
         a.out.write_text("\n".join(lines) + "\n")
         return
-    card = build(load(a.rows))
+    rows = load(a.rows)
+    if a.group:
+        rows = [{**r, "meta": {**r["meta"], "group": a.group}} for r in rows]
+    card = build(rows)
     print(report(card, [x for x in a.axes.split(",") if x] or None))
     if a.out:
         a.out.write_text(json.dumps(card, indent=1) + "\n")

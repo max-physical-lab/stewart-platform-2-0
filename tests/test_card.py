@@ -264,3 +264,15 @@ def test_the_step_axes_read_only_the_trials_that_kept_the_ball_and_the_loss_is_i
     assert BY_NAME["hold_mm_p50"].value([lost]) is None and BY_NAME["slips_per_min"].value([lost]) is None
     assert BY_NAME["hold_mm_p50"].value([lost, kept]) == BY_NAME["hold_mm_p50"].value([kept])
     assert BY_NAME["tracking_lost_rate"].value([lost, kept]) == 0.5
+
+
+def test_report_group_pools_records_of_different_balls(tmp_path):
+    from bench.card.__main__ import main
+
+    rows = tmp_path / "rows.jsonl"
+    recs = [{**measure(make(lambda t: (50.0 * math.exp(-t), 0.0), meta={"variant": "v", "ball": {"radius_mm": r}})), "n": r} for r in (22, 30, 34)]
+    rows.write_text("\n".join(json.dumps(x) for x in recs) + "\n")
+    out = tmp_path / "card.json"
+    main(["report", str(rows), "--group", "rand", "-o", str(out)])
+    card = json.loads(out.read_text())
+    assert list(card) == ["rand"] and card["rand"]["?"]["v"]["trials"] == 3

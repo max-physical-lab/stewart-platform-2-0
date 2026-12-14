@@ -71,7 +71,7 @@ def trial(job: tuple) -> dict:
         "variant": ", ".join(x for x in (ctl, kf) if x) or "default",
         "seed": seed,
         "ball": named,
-        "group": "" if spec.startswith("rand") else spec,
+        "group": "rand" if spec.startswith("rand") else spec,
         "swap": spec.startswith("rand"),  # a random ball is a new ball to a controller that starts every trial knowing none
         **prov,
     }
