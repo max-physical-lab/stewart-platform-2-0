@@ -25,7 +25,7 @@ import numpy as np
 from host import jsonlog
 from host.cal import imucal
 from host.cal.visionlimits import TRUST_PX
-from host.calrun import calreads, zerocheck
+from host.calrun import calreads, consistency, zerocheck
 
 K = 3  # rows in a row (Live: ~0.2 s at camd's 15 Hz): one row's bad pairing or a stray detection does not stop the machine
 CLAIM_X_CLEAN = 3.0  # at rest, a claim that puts the plate's tilt this many floors (slipsolve.CLEAN_DEG) from the IMU's gravity, the reads fitting it, is the camera's, not a slip
@@ -33,10 +33,14 @@ DENY_S = 60.0  # s a denied claim is not held for nor asked of the IMU again (a 
 SIGMAS = 3.0  # a row's error counts past SAFE_DEG only beyond this many of its own σ (the crank's speed times the time's uncertainty)
 
 
+def judged(row: dict) -> bool:
+    """The row judged the legs: the board found and its pixels fitted (rms_px <= TRUST_PX)."""
+    return bool(row.get("ok")) and row.get("e_deg") is not None and float(row.get("rms_px", np.inf)) <= TRUST_PX
+
+
 def over(row: dict) -> set[int]:
-    """The legs this row puts SAFE_DEG or more off their read, beyond its uncertainty; empty when the row is not judged or its pixels do
-    not fit."""
-    if not row.get("ok") or row.get("e_deg") is None or not float(row.get("rms_px", np.inf)) <= TRUST_PX:
+    """The legs this row puts SAFE_DEG or more off their read, beyond its uncertainty; empty when the row is not judged."""
+    if not judged(row):
         return set()
     e = np.abs(np.asarray(row["e_deg"], float)) - SIGMAS * float(row.get("sigma_deg") or 0.0)
     return {int(i) for i in np.flatnonzero(e >= zerocheck.SAFE_DEG)}
@@ -67,6 +71,8 @@ class SlipGuard:
     def consume(self, row: dict) -> bool:
         """True when this row trips the guard (the host held, the zeros refused and marked)."""
         legs = over(row)
+        if judged(row):
+            self.live.consistency.look(consistency.CAMERA, not legs)  # (one row's word; the trip below needs K)
         with self.lock:
             self.streak = {i: self.streak.get(i, 0) + 1 for i in legs}
             hit = sorted(i for i, n in self.streak.items() if n >= self.k)

@@ -46,6 +46,7 @@ from host.rules.opening import Opening
 from .realsession import Session
 from .realtwin import Twin
 from host.session.host import Hold
+from host.calrun.consistency import Consistency
 from host.session.scriptrun import ScriptRun
 from ..safety import certify
 from host.served.stopadmission import StopAdmission, TrimFreeze
@@ -102,6 +103,7 @@ class RealLive:
             None  # the collision wall a non-crank rig's Stream and ranges walk (host/served/realwall.py RealWall, host/served/realbuild.py attach): None on a crank rig
         )
         self.rig_parts: list = []  # the companions realbuild.attach made (the crank rig's: replaced at each adopt, realbuild.adopt_rig)
+        self.consistency = Consistency()  # the watches' one verdict and its age (host/calrun/consistency.py, #1120): the frame's `consistency`
         self.vision: VisionCal | None = None  # the vision calibration (host/camera/visioncal.py, host/served/realbuild.py attach)
         self.ready = readypush.ReadyPush(
             None if session is None else session.log

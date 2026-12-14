@@ -9,11 +9,11 @@ import pytest
 
 from host.cal.calstore import CalStore
 from host.calrun import slipguard as SG
-from host.calrun import zerocheck
+from host.calrun import consistency, zerocheck
 from host.rules import zeros
 from host.session.basicmodes import Hold
 from tests.calfixtures import GOOD
-from tests.livestub import session_stub
+from tests.livestub import live_stub, session_stub
 
 SLIP = [0.1, 0.0, 36.0, 0.2, -0.1, 0.0]
 
@@ -32,7 +32,9 @@ def live(tmp_path):
     held = []
     # (no calibration in memory: adopt_rev skips it; the guard's write is the file's)
     session = session_stub(machine=SimpleNamespace(zeros_unverified=None, zeros_injected=None), calib_path=str(path), calib=SimpleNamespace(rev=None))
-    return SimpleNamespace(session=session, hold=held.append, held=held, path=path)
+    live = live_stub(session=session, hold=held.append)  # (the hub's own fields: its consistency verdict the guard reports to)
+    live.held, live.path = held, path
+    return live
 
 
 def test_k_rows_of_one_leg_hold_refuse_and_mark_the_file(live):
@@ -174,3 +176,20 @@ def test_a_claim_made_while_driving_is_not_asked_of_the_imu_after_the_hold(monke
     """The hold stops what drove; the claim was made while it drove, so the camera's word stands (the IMU is asked only of claims made at rest)."""
     asked = _with_imu(monkeypatch, live, (0.96, 19.76), mode="run")
     assert _rows(SG.SlipGuard(live))[-1] and len(live.held) == 1 and asked == []
+
+
+def test_every_judged_row_is_a_camera_look_of_the_consistency_verdict(live):
+    """#1120: the verdict's age is the newest agreeing look. A judged row within SAFE_DEG agrees, one over it does not (one row: no trip), and a row
+    whose pixels do not fit judged nothing and is no look."""
+    _driven(live, "run")
+    g, view = SG.SlipGuard(live), lambda: live.consistency.view(live.session.machine)
+    g.consume(_row([0.0] * 6, rms_px=5.0))
+    assert view()["by"] == {} and view()["age_s"] is None and not view()["fresh"]
+    g.consume(_row([0.0] * 6))
+    assert view()["by"][consistency.CAMERA]["agreed"] and view()["fresh"] and view()["consistent"]
+    g.consume(_row(SLIP))
+    assert not view()["by"][consistency.CAMERA]["agreed"] and live.held == []
+    assert view()["fresh"]  # (the agreeing look before it is still the newest agreeing one)
+    g.consume(_row(SLIP))
+    g.consume(_row(SLIP))
+    assert not view()["consistent"] and not view()["fresh"]  # (the trip: the zeros doubted)

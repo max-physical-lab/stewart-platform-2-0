@@ -27,7 +27,7 @@ from host import jsonlog
 from host.base.refused import Refused
 from host.base.stopthread import join as join_thread
 from host.cal import imucal
-from host.calrun import imuturn, imuwindow, restwindow, zerocheck
+from host.calrun import consistency, imuturn, imuwindow, restwindow, zerocheck
 from host.calrun.calreads import store
 from host.rules import zeros, zeroswatch
 from host.sense import imumount as IM
@@ -146,6 +146,7 @@ class TiltWatch:
             return self._skip(str(e))
         self.watch, status = zeroswatch.step(self.watch, res)
         self.status = status
+        self.live.consistency.look(consistency.IMU, status == zeroswatch.OK)
         self.last = {"at": time.time(), "residual_deg": None if math.isinf(res) else round(res, 4), "status": status, "streak": self.watch.streak}
         # the residual's direction (deg about the plate's x, y) and whether the drives held the plate (the firmware's state, each drive's, the motor supply): what
         # decomposes a residual afterwards (#1085: a park look's 1.35° could not be told from a lean without them)

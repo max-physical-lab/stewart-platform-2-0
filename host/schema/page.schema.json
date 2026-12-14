@@ -598,6 +598,48 @@
         "cal": {
           "type": "object"
         },
+        "consistency": {
+          "description": "the watches' one verdict (host/calrun/consistency.py, #1120): consistent = the zeros are not doubted; age_s = the newest agreeing look's age (null: none yet); fresh = consistent and age_s <= FRESH_S",
+          "type": "object",
+          "required": [
+            "consistent",
+            "age_s",
+            "fresh",
+            "by"
+          ],
+          "properties": {
+            "consistent": {
+              "type": "boolean"
+            },
+            "age_s": {
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "fresh": {
+              "type": "boolean"
+            },
+            "by": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "object",
+                "required": [
+                  "agreed",
+                  "age_s"
+                ],
+                "properties": {
+                  "agreed": {
+                    "type": "boolean"
+                  },
+                  "age_s": {
+                    "type": "number"
+                  }
+                }
+              }
+            }
+          }
+        },
         "board": {
           "type": "object",
           "required": [

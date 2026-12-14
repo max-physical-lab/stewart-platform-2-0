@@ -163,6 +163,7 @@ def frame(live) -> dict:
         **({"legs": live.crank.snap} if live.crank is not None else {}),
         **({"sim": sim} if (sim := emuworld.sim_block(live, time_)) is not None else {}),
         **_cal_block(live),
+        consistency=live.consistency.view(live.session.machine),
     )
 
 

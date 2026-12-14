@@ -88,6 +88,7 @@ def test_a_still_plate_that_agrees_with_its_encoders_reads_ok_and_doubts_nothing
     w, session, owed, held = watch_of(monkeypatch, rig, tmp_path, q, sensor_g(rig, q))
     assert [w.sample() for _ in range(4)] == ["ok"] * 4
     assert owed == [] and held == [] and session.machine.zeros_unverified is None
+    assert w.live.consistency.view(session.machine)["by"] == {"imu": {"agreed": True, "age_s": 0.0}}  # (each look is the verdict's, #1120)
     logged = [json.loads(ln) for ln in (tmp_path / tiltwatch.LOG).read_text().splitlines()]
     assert len(logged) == 4 and logged[0]["q"] == q.tolist() and logged[0]["status"] == "ok"
     # every look carries its residual's direction and what held the plate (#1085): a still, agreeing plate turns by ~0 about x and y
@@ -103,6 +104,8 @@ def test_three_looks_in_a_row_over_the_threshold_doubt_the_zeros_once_and_refuse
     assert zeroswatch.look_residual_deg(cal, ik, t, np.tile(q_enc, (100, 1)), np.tile(g, (100, 1)), fresh=True) > zeroswatch.THRESHOLD_DEG
     w, session, owed, held = watch_of(monkeypatch, rig, tmp_path, q_enc, g)
     assert [w.sample() for _ in range(3)] == ["suspect", "suspect", "doubt"]
+    verdict = w.live.consistency.view(session.machine)
+    assert verdict["by"]["imu"]["agreed"] is False and not verdict["consistent"] and not verdict["fresh"]  # (a suspect look agrees no more than a doubt)
     row = json.loads((tmp_path / tiltwatch.LOG).read_text().splitlines()[0])
     assert np.hypot(*row["turn_deg"]) == pytest.approx(row["residual_deg"], rel=0.05)  # the direction's size is the residual (small-angle)
     assert len(owed) == 1 and "tilt watch" in owed[0] and "3 looks in a row" in owed[0]
