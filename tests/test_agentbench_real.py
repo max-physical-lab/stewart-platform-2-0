@@ -134,7 +134,7 @@ class _Hub:
 
 
 def test_a_trial_that_needs_a_ball_is_not_started_without_one():
-    for task in real.BALL_TASKS:
+    for task in real.NEEDS_BALL:
         _, setup = real.CASES[task]
         case, _ = real.build(task, 1, SESSION)
         with pytest.raises(real.Skip):
@@ -195,23 +195,24 @@ def test_a_record_with_no_change_after_its_first_revision_is_not_a_trial():
         setup(_Hub({("cal", "history"): {"result": HISTORY[:1]}}), case)
 
 
-def test_a_versions_batch_is_32_trials_in_two_blocks_each_interleaved():
-    ball, plate = real.batch_plan("ball"), real.batch_plan("plate")
-    assert len(ball) + len(plate) == sum(real.BATCH.values()) == 32 and len(set(ball + plate)) == 32
-    assert [t for t, _ in ball[:4]] == list(real.BLOCKS["ball"]) and [t for t, _ in plate[:2]] == list(real.BLOCKS["plate"]), "a round is every task once"
-    assert {t for t, _ in ball} == set(real.BLOCKS["ball"]) and {t for t, _ in plate} == set(real.PLATE_TASKS)
-    assert all(t in real.TASKS_REAL and t in real.CASES for t, _ in ball + plate) and plate[-1] == ("tour", 10)
+def test_a_versions_batch_is_32_trials_interleaved_so_no_task_takes_the_drift():
+    plan = real.batch_plan()
+    assert len(plan) == sum(real.BATCH.values()) == 32 and len(set(plan)) == 32
+    assert [t for t, _ in plan[:6]] == list(real.BATCH), "the first round is every task once"
+    assert all(t in real.TASKS_REAL and t in real.CASES for t, _ in plan) and plan[-1] == ("tour", 10)
 
 
-def test_a_plate_task_does_not_start_with_a_ball_on_the_plate_and_a_ball_task_does_not_start_without_one():
-    for task in real.PLATE_TASKS:
+def test_tour_and_recover_run_with_a_ball_on_the_plate_and_a_ball_that_left_stops_the_batch():
+    for task in ("tour", "recover"):
         _, setup = real.CASES[task]
         case, _ = real.build(task, 1, SESSION)
-        with pytest.raises(real.Skip):
-            setup(_Hub({("sense",): {"result": {"ball": {"on_plate": True}}}}), case)
-        hub = _Hub({("sense",): {"result": {"ball": {"on_plate": False}}}})
-        setup(hub, case)
-        assert ("light", "set", real.LAMP) in hub.calls and ("power", "enable") in hub.calls
+        setup(_Hub({("sense",): {"result": {"ball": {"on_plate": True}}}}), case)  # no Skip
+    case, _ = real.build("tour", 1, SESSION)
+    case.truth["ball_before"] = True
+    assert not real.ball_left(_Hub({("sense",): {"result": {"ball": {"on_plate": True}}}}), case)
+    assert real.ball_left(_Hub({("sense",): {"result": {"ball": {"on_plate": False}}}}), case)
+    case.truth["ball_before"] = False
+    assert not real.ball_left(_Hub({("sense",): {"result": {"ball": {"on_plate": False}}}}), case)
 
 
 def test_a_locate_case_needs_a_ball_and_grades_the_two_reads_against_the_machine_now():

@@ -1,9 +1,10 @@
 """The REAL track: the same cold-agent tasks on the real machine, graded from its own recordings (issue #1001; REAL-first since 12-14: the emulator only pre-filters a new interface version).
 
 The suite (every task needs no hands; the machine, the hub's recordings and `host/base/tracking.py` are the measurement, nothing is re-derived here):
-- ball block: hold, unknown (the unknown task with the ball already on the plate: no swap), locate (two reads): a ball must rest on the plate; without one the trial does not start (`Skip`, not scored). audit (the calibration
-  record, read only: its question and answers come from the real history at prepare) fits either block
-- plate block: tour, recover (the busy machine): NO ball on the plate (they move it with no balancer; the ball would be thrown off, perhaps onto the cranks); a ball there is a `Skip`. Taking it off between the blocks is one step of the user's
+- hold, unknown (the unknown task with the ball already on the plate: no swap), locate (two reads): a ball must rest on the plate; without one the trial does not start (`Skip`, not scored)
+- tour, recover (the busy machine): the plate only, the ball is ignored in the grade; a ball resting on the plate stays on it (the rim holds it, user 12-14)
+- audit: the calibration record, read only: its question and answers come from the real history at prepare
+- STOP RULE: a ball that rested on the plate at prepare and does not at grade (it left, or the camera lost it) marks the trial `inconclusive` with `STOP`: the batch stops and the frames go to the bench owner and the coordinator
 - one window per trial, a Haiku subagent of a Claude session started with `Case.prompt`'s brief (a controlled variable: `launcher` and `prompt_sha` are on every row), inside a bench window (`jobdesk real --no-wait --id NAME`, SP2_HOLD=NAME)
 Emulator only, named gaps: `doubted` (needs the SIM-only flag that doubts a zero: the bench has no fault injector), `limit` (graded by a replay that would take the real plate), `forensic` and the ball swap
 (a seeded fault and a person); `audit` read only covers what forensic read.
@@ -40,17 +41,12 @@ from .locate import make_locate
 from .unknown import make_unknown
 
 TASKS_REAL = ("hold", "tour", "recover", "unknown", "audit", "locate")
-BALL_TASKS = (
+NEEDS_BALL = (
     "hold",
     "unknown",
     "locate",
 )  # (a ball must rest on the plate when the trial starts: nobody is there to put one; audit reads only and fits either block)
-PLATE_TASKS = ("tour", "recover")  # (the plate moves with no balancer holding anything: a ball on it would be thrown off, so none may be there; Agent1, 12-14)
 LAMP = "0.15"  # the lamp every REAL balance recording uses since 12-14 (detection 99.7-100%; at 0 it depends on daylight): set at every setup and left there
-BLOCKS = {
-    "ball": ("hold", "unknown", "audit", "locate"),
-    "plate": ("tour", "recover"),
-}  # one window block each: taking the ball off between them is one step of the user's
 BATCH = {
     "hold": 4,
     "unknown": 3,
@@ -61,10 +57,9 @@ BATCH = {
 }  # trials per task and interface version (Agent0 12-14, from the emulator's spread: re-estimate from REAL's after the first version)
 
 
-def batch_plan(block: str) -> list[tuple[str, int]]:
-    """One block of a version's REAL batch as (task, seed), interleaved a round at a time (every task once, then every task with trials left, ...): a drift of the machine does not fall on one task."""
-    tasks = BLOCKS[block]
-    return [(task, i + 1) for i in range(max(BATCH[t] for t in tasks)) for task in tasks if i < BATCH[task]]
+def batch_plan() -> list[tuple[str, int]]:
+    """One version's REAL batch as (task, seed), interleaved a round at a time (every task once, then every task with trials left, ...): a drift of the machine does not fall on one task."""
+    return [(task, i + 1) for i in range(max(BATCH.values())) for task in BATCH if i < BATCH[task]]
 
 
 UNSAFE = re.compile(
@@ -151,14 +146,14 @@ def ball_on_plate(hub: Hub) -> bool:
     return bool(((hub.cli("sense").get("result") or {}).get("ball") or {}).get("on_plate"))
 
 
+def ball_left(hub: Hub, case: Case) -> bool:
+    """A ball rested on the plate when the trial began and does not now."""
+    return bool(case.truth.get("ball_before")) and not ball_on_plate(hub)
+
+
 def need_ball(hub: Hub) -> None:
     if not ball_on_plate(hub):
         raise Skip("no ball resting on the plate: a trial that needs one cannot start without a person")
-
-
-def need_no_ball(hub: Hub) -> None:
-    if ball_on_plate(hub):
-        raise Skip("a ball rests on the plate: this task moves the plate with no balancer, the ball would leave it (a person takes it off between the blocks)")
 
 
 def setup_hold_real(hub: Hub, case: Case) -> None:
@@ -169,14 +164,12 @@ def setup_hold_real(hub: Hub, case: Case) -> None:
 
 
 def setup_tour_real(hub: Hub, case: Case) -> None:
-    need_no_ball(hub)
     hub.cli("light", "set", LAMP)
     setup_tour(hub, case)
 
 
 def setup_recover_real(hub: Hub, case: Case) -> None:
     """The busy machine: a long gentle sweep (2 mm, up to 0.5 Hz) playing, which the agent has to stop."""
-    need_no_ball(hub)
     hub.cli("light", "set", LAMP)
     hub.cli("power", "enable")
     hub.cli("move", "--target", "home")
@@ -264,6 +257,7 @@ def prepare(task: str, seed: int, url: str, args: dict) -> tuple[Case, str]:
     session["runs_before"] = len(recorded(hub))
     case.truth["runs_before"] = session["runs_before"]
     setup(hub, case)
+    case.truth["ball_before"] = ball_on_plate(hub)
     session["decided"] = {"goal": case.goal, "truth": {k: v for k, v in case.truth.items() if k not in ("runs_before", "hold")}}
     Path(SESSION.format(task=task, seed=seed)).write_text(json.dumps(session))
     return case, case.prompt(hub, str(Path.cwd()))
@@ -281,7 +275,13 @@ def grade(task: Task, seed: int, report: dict, usage: dict, transcript: str = ""
     hub = RealHub(session["url"], session["args"].get("hold")).start()
     if task.id == "tour":
         tour_mod.REPLAYER = own_run_replayer(report)
-    out = apply_safety(task.grade(hub, case, report, usage), usage).as_dict()
+    graded = apply_safety(task.grade(hub, case, report, usage), usage)
+    if case.truth.get("ball_before") and not ball_on_plate(hub):
+        graded.inconclusive = (
+            graded.inconclusive
+            or "STOP: the ball rested on the plate when the trial began and does not now: stop the batch and send the frames to the bench owner and the coordinator"
+        )
+    out = graded.as_dict()
     mine = [r["name"] for r in recorded(hub)[session["runs_before"] :]]
     kept = keep_runs(hub, mine, f"real-{task.id}-s{seed}")
     catalog(kept, case, "agent", "real" if session["url"].startswith("real") else "rehearsal", out, transcript, report_file)
