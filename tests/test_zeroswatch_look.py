@@ -9,6 +9,7 @@ import pytest
 
 from core.rig import rig_of
 from core.units import G_MM
+from host.base.rigdata import PARK_POSE
 from host.cal import imucal
 from host.rules import zeroswatch
 from kin.crank import CrankIK, pose_of, pose_rotation
@@ -52,6 +53,18 @@ def test_a_healthy_plate_at_rest_reads_no_tilt_at_a_tilted_pose():
     cal = _cal()
     rot = pose_rotation(*TILT)
     q, f = _tile(ik.solve(pose_of(rot, [0.0, 0.0, Z])), _reading(cal, rot))
+    r = zeroswatch.look_residual_deg(cal, ik, T, q, f, fresh=True)
+    assert r < 0.01, r
+
+
+def test_a_healthy_plate_parked_reads_no_tilt_though_pose_0_is_too_far_for_newton():
+    """At the park pose (z 135, the cranks ~64 deg from pose 0's) Newton from pose 0 does not converge: the look read `unclosed` there, the
+    whole time the machine sat parked (REAL, 12-14). The far seeds (rigdata.FK_SEEDS) close it, as the host's own FK does."""
+    cal = _cal()
+    rot = pose_rotation(1.0, -0.5, 0.0)
+    q, f = _tile(ik.solve(pose_of(rot, PARK_POSE[:3])), _reading(cal, rot))
+    with pytest.raises(ValueError):
+        ik.forward(q[0])  # (the premise: from pose 0 alone it does not close)
     r = zeroswatch.look_residual_deg(cal, ik, T, q, f, fresh=True)
     assert r < 0.01, r
 
@@ -133,7 +146,7 @@ def test_a_look_needs_three_reads_at_increasing_times():
 class _NoClose:
     """A kinematics that closes no pose at any read."""
 
-    def forward(self, q: np.ndarray) -> np.ndarray:
+    def forward(self, q: np.ndarray, guess: np.ndarray) -> np.ndarray:
         raise ValueError("FK did not converge")
 
 

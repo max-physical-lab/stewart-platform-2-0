@@ -37,7 +37,7 @@ from typing import Any, Protocol
 import numpy as np
 
 from control.estimator import HISTORY
-from kin.crank import ZERO, CrankIK, pose_rotation
+from kin.crank import ZERO, CrankIK, forward_any, pose_rotation
 from kin.lash import crank_ik
 
 from host.clock.latency import LatencyMeter
@@ -48,13 +48,14 @@ from host.session.basicmodes import Follow as Follow, Hold  # (Follow: re-export
 from host.session.switch import SourceSwitch, tick as switch_tick
 from host.link.wiremsg import Status
 from host.base.rate import HOST_HZ
+from host.base.rigdata import FK_SEEDS
 from host.sense.campose import CameraPose
 
 BELIEFS = ("command", "lagged")
 AGE_MAX = 0.1  # s: a read is carried this far at its rate, no farther (Reading.at; the G474's FW_READ_FRESH)
 LAG = 0.004  # s: the platform follows its setpoint this far behind (the drives' following lag); belief "lagged" reads it that late
 NO_POSE = "the crank angles have no platform pose"  # the reason a pose is lost, the same words every frame (host.lost; modegate reads it)
-FAR_SEEDS = tuple(np.array([0, 0, z, 0, 0, 0.0]) for z in (40, 80, 120, 138))  # poses FK also starts from when pose 0 and the last pose fail
+FAR_SEEDS = tuple(np.array(s) for s in FK_SEEDS)  # poses FK also starts from when pose 0 and the last pose fail (host/base/rigdata.py)
 FAR_EVERY = 200  # ticks between those (800 Hz: 4 a second; each failed Newton costs)
 NEAR_STEP = 0.01  # rad: nearest_pose's angle grid
 NEAR_BACKOFF = 0.97  # how far inside the closing fraction it draws
@@ -343,12 +344,10 @@ class Host:
 
     def _fk_fixed(self, q: np.ndarray) -> np.ndarray | None:
         """FK from pose 0 and the far seeds, Newton alone (the answer a function of q only); none: no pose closes."""
-        for guess in (ZERO, *FAR_SEEDS):
-            try:
-                return self.ik.forward(q, guess)
-            except ValueError:
-                pass
-        return None
+        try:
+            return forward_any(self.ik, q, (ZERO, *FAR_SEEDS))
+        except ValueError:
+            return None
 
     def solve_fk(self, q) -> tuple[np.ndarray, str | None]:
         """(pose of crank angles q, None), from the last pose, else from pose 0;

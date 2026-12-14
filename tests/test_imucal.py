@@ -70,3 +70,17 @@ def test_mean_gravity_removes_bias_and_gain(setup):
     g = imuturn.mean_gravity([line] * MIN_SAMPLES, cal)
     want = cal.specific_force(counts / 8192)
     assert np.allclose(g, want / np.linalg.norm(want))
+
+
+def test_the_attitude_closes_at_the_park_pose_where_newton_from_pose_0_does_not(setup):
+    """The IMU checks' route from the reads to an attitude (slipsolve.tilt_rms: the rest tilt, the slip guard) at the park pose (z 135): Newton
+    from pose 0 alone does not converge there, so every check read `unclosed` while the machine sat parked (REAL, 12-14)."""
+    from host.base.rigdata import PARK_POSE
+
+    _, ik, _, _, _ = setup
+    pose = np.array([*PARK_POSE[:3], 1.0, -0.5, 2.0])
+    q = ik.solve(pose)
+    with pytest.raises(ValueError):
+        ik.forward(q, np.zeros(6))  # (the premise)
+    R = Rotation.from_euler("ZYX", pose[[5, 4, 3]], degrees=True).as_matrix()
+    assert np.abs(imucal.attitude(ik, q) - R).max() < 1e-9

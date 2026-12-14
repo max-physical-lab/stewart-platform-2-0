@@ -29,7 +29,8 @@ from numpy.typing import NDArray
 
 from core.units import G_MM
 from host.cal import imucal
-from kin.crank import pose_rotation
+from host.base.rigdata import FK_SEEDS
+from kin.crank import forward_any, pose_rotation
 
 OK = "ok"
 SUSPECT = "suspect"  # over the threshold, not yet confirmed
@@ -43,9 +44,9 @@ EDGE = 8  # grid points cut at each end of a look (40 ms at 200 Hz): the one-sid
 
 
 class Kinematics(Protocol):
-    """The FK a look reads through: crank angles (rad) -> pose [x, y, z mm, roll, pitch, yaw deg] (kin.crank.CrankIK)."""
+    """The FK a look reads through: crank angles (rad) -> pose [x, y, z mm, roll, pitch, yaw deg], Newton from `guess` (kin.crank.CrankIK)."""
 
-    def forward(self, q: NDArray[np.float64]) -> NDArray[np.float64]: ...
+    def forward(self, q: NDArray[np.float64], guess: NDArray[np.float64]) -> NDArray[np.float64]: ...
 
 
 @dataclass(frozen=True)
@@ -144,11 +145,16 @@ def look_residual_deg(
     if len(tg) <= 2 * EDGE:
         raise ValueError(f"a look needs more than {2 * EDGE} grid points at {RATE_HZ:.0f} Hz: this one spans {t[-1] - t[0]:.3f} s")
     try:
-        poses = np.array([ik.forward(qi) for qi in qg])  # CAD FK: [x, y, z mm, roll, pitch, yaw deg] per grid point
+        poses: list[NDArray[np.float64]] = []
+        prev: NDArray[np.float64] = np.zeros(6)
+        for qi in qg:  # CAD FK: [x, y, z mm, roll, pitch, yaw deg] per grid point, each from the one before, else pose 0 and the far seeds (#1085)
+            prev = forward_any(ik, qi, (prev, np.zeros(6), *FK_SEEDS))
+            poses.append(prev)
+        grid = np.array(poses)
     except ValueError:
         return math.inf
-    rot = np.stack([pose_rotation(p[3], p[4], p[5]) for p in poses])  # (n, 3, 3): plate -> base
-    place = poses[:, :3] + np.einsum("nij,j->ni", rot, cal.r_mm)  # mm: the IMU in the base frame
+    rot = np.stack([pose_rotation(p[3], p[4], p[5]) for p in grid])  # (n, 3, 3): plate -> base
+    place = grid[:, :3] + np.einsum("nij,j->ni", rot, cal.r_mm)  # mm: the IMU in the base frame
     dt = 1.0 / RATE_HZ
     accel = np.gradient(np.gradient(place, dt, axis=0, edge_order=2), dt, axis=0, edge_order=2) / G_MM  # g: the IMU's own acceleration
     predicted = np.einsum("nji,nj->ni", rot, cal.up + accel)  # R^T (up + a/g): what the accelerometer reads, in the plate frame

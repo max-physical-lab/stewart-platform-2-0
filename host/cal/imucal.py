@@ -23,6 +23,9 @@ from dataclasses import dataclass, field
 import numpy as np
 from numpy.typing import ArrayLike
 
+from host.base.rigdata import FK_SEEDS
+from kin.crank import forward_any
+
 ACTOR = "ident:imu"
 KEY = "imu"
 EZ = np.array([0.0, 0.0, 1.0])
@@ -65,7 +68,7 @@ def attitude(ik, q, guess=None) -> np.ndarray:
     Other modules build rotations from scipy directly (bench/ballreplay.py, host/emu/imusim.py, host/analysis/imuana.py): not routed here (#858)."""
     from scipy.spatial.transform import Rotation  # lazy: scipy
 
-    pose = ik.forward(np.asarray(q, float), np.zeros(6) if guess is None else guess)
+    pose = forward_any(ik, np.asarray(q, float), (np.zeros(6) if guess is None else guess, np.zeros(6), *FK_SEEDS))
     return Rotation.from_euler("ZYX", pose[[5, 4, 3]], degrees=True).as_matrix()
 
 

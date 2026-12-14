@@ -21,7 +21,11 @@ The crank solve, the Jacobian and the Newton iterations run as compiled kernels
 from __future__ import annotations
 
 
+from collections.abc import Sequence
+from typing import Protocol
+
 import numpy as np
+from numpy.typing import ArrayLike
 
 from . import crankkernel as KK
 from .crankkernel import DEG
@@ -51,6 +55,22 @@ def euler_of(R) -> np.ndarray:
 def pose_of(R: np.ndarray, offset_mm) -> np.ndarray:
     """Inverse of pose_rotation plus the center's offset: the pose [mm, deg]."""
     return np.array([*offset_mm, *euler_of(R)])
+
+
+class Forward(Protocol):
+    """Any kinematics with Newton FK from a guess (CrankIK, kin.lash's): what `forward_any` tries its starts with."""
+
+    def forward(self, q: np.ndarray, guess: np.ndarray, /) -> np.ndarray: ...
+
+
+def forward_any(ik: Forward, q: ArrayLike, guesses: Sequence[ArrayLike]) -> np.ndarray:
+    """FK of crank angles q from the first of `guesses` Newton converges from (`ik.forward`: any kinematics); ValueError if none does."""
+    for guess in guesses:
+        try:
+            return ik.forward(np.asarray(q, float), np.asarray(guess, float))
+        except ValueError:
+            pass
+    raise ValueError(f"FK did not converge for q = {list(np.asarray(q, float))} from any of {len(guesses)} starts")
 
 
 class CrankIK:
