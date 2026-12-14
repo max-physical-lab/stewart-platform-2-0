@@ -154,47 +154,70 @@ def previous(root: Path, today: str) -> dict[str, Any]:
     return json.loads(files[-1].read_text()) if files else {}
 
 
-def render(d: dict[str, Any], prev: dict[str, Any]) -> list[str]:
-    """One page: a block per number; `(+x)` is the change from the previous day's file."""
-    out = [f"Daily report {d['date']} (change vs {prev.get('date', 'no earlier file')})", ""]
+def _waits(d: dict[str, Any], prev: dict[str, Any]) -> list[str]:
     w, pw = d["waits"], prev.get("waits") or {}
-    out.append("1 Scheduling wait: " + (f"{w['hours']:.0f} task-h over {w['tasks']:,} tasks{delta(w['hours'], pw.get('hours'), '{:+.0f}')}" if w else NOT_YET))
-    if w:
-        out.append("    top: " + "; ".join(f"{label} {h:.0f} h" for label, h in w["causes"]))
-    out.append("2 Push-to-main retries: " + (NOT_YET + " (jobdesk land is not built)" if d["land"] is None else str(d["land"])))
+    if not w:
+        return ["1 Scheduling wait: " + NOT_YET]
+    return [
+        f"1 Scheduling wait: {w['hours']:.0f} task-h over {w['tasks']:,} tasks{delta(w['hours'], pw.get('hours'), '{:+.0f}')}",
+        "    top: " + "; ".join(f"{label} {h:.0f} h" for label, h in w["causes"]),
+    ]
+
+
+def _lint(d: dict[str, Any], prev: dict[str, Any]) -> list[str]:
     lt, pl = d["lint"], prev.get("lint") or {}
     if lt is None:
-        out.append("3 Lint time-to-failure: " + NOT_YET + " (no lint run records)")
-    elif lt["failed"] == 0:
-        out.append(f"3 Lint time-to-failure: no failure in {lt['runs']} runs")
-    else:
-        out.append(
-            f"3 Lint time-to-failure: median {lt['median_s']:.0f} s{delta(lt['median_s'], pl.get('median_s'), '{:+.0f}')}, p90 {lt['p90_s']:.0f} s, {lt['failed']} of {lt['runs']} runs failed"
-        )
+        return ["3 Lint time-to-failure: " + NOT_YET + " (no lint run records)"]
+    if lt["failed"] == 0:
+        return [f"3 Lint time-to-failure: no failure in {lt['runs']} runs"]
+    return [
+        f"3 Lint time-to-failure: median {lt['median_s']:.0f} s{delta(lt['median_s'], pl.get('median_s'), '{:+.0f}')}, p90 {lt['p90_s']:.0f} s, {lt['failed']} of {lt['runs']} runs failed"
+    ]
+
+
+def _issues(d: dict[str, Any], prev: dict[str, Any]) -> list[str]:
     i, pi = d["issues"], prev.get("issues") or {}
-    out.append(
+    return [
         f"4 Issues: opened {i['opened']}, closed {i['closed']}, net {i['opened'] - i['closed']:+d}; open now {i['open']}{delta(i['open'], pi.get('open'), '{:+.0f}')}"
-    )
+    ]
+
+
+def _size(d: dict[str, Any], prev: dict[str, Any]) -> list[str]:
     s, ps = d["size"], prev.get("size") or {}
     if s is None:
-        out.append("5 Program size: " + NOT_YET)
-    else:
-        for z in s["lines"]:
-            pn = (ps.get("lines") or {}).get(z)
-            out.append(f"5 {z}/: {s['lines'][z]:,} lines{delta(s['lines'][z], pn, '{:+,.0f}')}, budget left {s['left'][z]:,}, net 24 h {s['net'].get(z, 0):+,}")
-        out.append("    other zones, net 24 h: " + ", ".join(f"{z} {n:+,}" for z, n in s["net"].items() if z not in s["lines"]))
+        return ["5 Program size: " + NOT_YET]
+    out = []
+    for z in s["lines"]:
+        pn = (ps.get("lines") or {}).get(z)
+        out.append(f"5 {z}/: {s['lines'][z]:,} lines{delta(s['lines'][z], pn, '{:+,.0f}')}, budget left {s['left'][z]:,}, net 24 h {s['net'].get(z, 0):+,}")
+    return [*out, "    other zones, net 24 h: " + ", ".join(f"{z} {n:+,}" for z, n in s["net"].items() if z not in s["lines"])]
+
+
+def _card(d: dict[str, Any], prev: dict[str, Any]) -> list[str]:
     c = d["card"]
-    out.append("6 REAL scorecard: " + (f"{c['file']} ({c['date']})" if c else NOT_YET + f" (no card file in {d['state']}/card)"))
-    if c:
-        pg = (prev.get("card") or {}).get("groups") or {}
-        for g, v in c["groups"].items():
-            changed = "" if g not in pg else (" (front unchanged)" if pg[g]["front"] == v["front"] else f" (front was {', '.join(pg[g]['front'])})")
-            out.append(f"    {g}: front {', '.join(v['front'])}; trials " + ", ".join(f"{k} {n}" for k, n in v["trials"].items()) + changed)
-    b, pb = d["bench"], prev.get("bench") or {}
-    out.append("7 agentbench: " + ("newest graded agent run per task (per-axis scores are not in the index: not yet measured)" if b else NOT_YET))
-    for k, r in (b or {}).items():
-        out.append(f"    {k}: {r['total']} ({r['date']}){delta(r['total'], (pb.get(k) or {}).get('total'))}")
+    if not c:
+        return ["6 REAL scorecard: " + NOT_YET + f" (no card file in {d['state']}/card)"]
+    pg = (prev.get("card") or {}).get("groups") or {}
+    out = [f"6 REAL scorecard: {c['file']} ({c['date']})"]
+    for g, v in c["groups"].items():
+        changed = "" if g not in pg else (" (front unchanged)" if pg[g]["front"] == v["front"] else f" (front was {', '.join(pg[g]['front'])})")
+        out.append(f"    {g}: front {', '.join(v['front'])}; trials " + ", ".join(f"{k} {n}" for k, n in v["trials"].items()) + changed)
     return out
+
+
+def _bench(d: dict[str, Any], prev: dict[str, Any]) -> list[str]:
+    b, pb = d["bench"], prev.get("bench") or {}
+    if not b:
+        return ["7 agentbench: " + NOT_YET]
+    out = ["7 agentbench: newest graded agent run per task (per-axis scores are not in the index: not yet measured)"]
+    return out + [f"    {k}: {r['total']} ({r['date']}){delta(r['total'], (pb.get(k) or {}).get('total'))}" for k, r in b.items()]
+
+
+def render(d: dict[str, Any], prev: dict[str, Any]) -> list[str]:
+    """One page: a block per number; `(+x)` is the change from the previous day's file."""
+    land = "2 Push-to-main retries: " + (NOT_YET + " (jobdesk land is not built)" if d["land"] is None else str(d["land"]))
+    head = [f"Daily report {d['date']} (change vs {prev.get('date', 'no earlier file')})", ""]
+    return [*head, *_waits(d, prev), land, *_lint(d, prev), *_issues(d, prev), *_size(d, prev), *_card(d, prev), *_bench(d, prev)]
 
 
 def collect(root: Path) -> dict[str, Any]:
