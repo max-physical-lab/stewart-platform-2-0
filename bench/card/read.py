@@ -1,0 +1,36 @@
+"""A recorded tape as a scorecard `Trial`: bench/ballrun.py's one reader (`read_ball`) of a tape's ball, and the tape's own tick-rate setpoint."""
+
+from __future__ import annotations
+
+from typing import Any
+
+import numpy as np
+
+from bench import ballrun
+from bench.card.trial import Trial, of
+from host.tapes import tape
+from hw.camera import Camera
+
+
+def from_tape(
+    name: str, cam: Camera, center: np.ndarray, radius_mm: float, meta: dict[str, Any] | None = None, cap_deg: float = 12.0, edge_mm: float = 140.0
+) -> Trial:
+    """The tape `name` (a file or a record name of this state dir) as a trial. `radius_mm`: the ball's true radius, which the ball's place on the
+    plate is projected with (as bench.ballrun does). The variant is the tape's own `ctl` (what the trial set: `mode balance --ctl`), unless `meta` has one."""
+    read = ballrun.read_ball(name, cam, center, radius_mm)
+    header = tape.run_meta(read.document.header)
+    run = read.run
+    seen = np.isfinite(read.xy[:, 0])
+    info = {"tape": read.file.name, "variant": str(header.get("ctl") or "default"), "source": "real", **(meta or {})}
+    return of(
+        read.t,
+        read.xy,
+        np.asarray(run.tick_t, float),
+        np.asarray(run.setpoint, float)[:, 3:5],
+        read.marks,
+        float(run.tick_t[-1]),
+        cap_deg=cap_deg,
+        edge_mm=edge_mm,
+        seen_pct=float(100 * seen.mean()) if len(seen) else 0.0,
+        meta=info,
+    )

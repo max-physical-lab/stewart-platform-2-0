@@ -1,0 +1,186 @@
+"""bench/card: the scorecard's numbers on synthetic trials whose every value is known by construction."""
+
+import json
+import math
+
+import numpy as np
+import pytest
+
+from bench.card.axes import AXES, BY_NAME, Axis, passed, quantile, share_within
+from bench.card.card import ball_group, beats, build, front, gap, stratum
+from bench.card.measure import measure
+from bench.card.render import report
+from bench.card.trial import SIGHT_HZ, Trial, from_log, of, thin
+
+
+def make(path, secs=20.0, marks=(), tilt=None, hz=60.0, meta=None, **kw):
+    """A trial: the ball at path(t) -> (x, y) mm sampled at `hz`, the tilt tilt(t) -> (roll, pitch) deg at 200 Hz (level by default)."""
+    t = np.arange(0.0, secs, 1.0 / hz)
+    tick = np.arange(0.0, secs, 0.005)
+    xy = np.array([path(x) for x in t], float)
+    tl = np.array([(tilt or (lambda s: (0.0, 0.0)))(x) for x in tick], float)
+    return of(t, xy, tick, tl, list(marks), secs, meta=meta or {}, **kw)
+
+
+def steps_of(rec):
+    return rec["steps"]
+
+
+def test_a_ball_that_decays_to_the_target_settles_when_the_log_says_and_ends_at_zero():
+    rec = measure(make(lambda t: (50.0 * math.exp(-t), 0.0)))
+    (s,) = steps_of(rec)
+    assert s["settle_s"] == pytest.approx(math.log(5.0), abs=0.05)  # (inside 10 mm when 50 e^-t = 10)
+    assert s["final_mm"] < 0.01 and s["hold_mm"] < 0.01 and s["overshoot_mm"] == 0.0 and s["exits"] == 0
+    assert passed(rec) and not rec["lost"]
+
+
+def test_a_step_that_overshoots_by_twelve_is_twelve_and_leaves_the_band_once():
+    path = lambda t: (float(np.interp(t, [0, 2, 3, 5, 20], [0, 0, 72, 60, 60])), 0.0)  # (to 72 at 3 s, back to the target 60 at 5 s)
+    rec = measure(make(path, marks=[(2.0, 60.0, 0.0)]))
+    first, second = steps_of(rec)
+    assert "settle_s" not in first  # (the ball sat at the target: no step)
+    assert second["overshoot_mm"] == pytest.approx(12.0, abs=0.1)
+    assert second["reach_s"] == pytest.approx(50 / 72, abs=0.03) and second["settle_s"] == pytest.approx(4 / 3, abs=0.03)
+    assert second["exits"] == 1 and second["final_mm"] == pytest.approx(0.0, abs=0.01)
+
+
+def test_a_step_that_never_settles_is_inf_and_fails_the_trial():
+    rec = measure(make(lambda t: (30.0, 0.0)))
+    assert steps_of(rec)[0]["settle_s"] == math.inf and not passed(rec)
+
+
+def test_slips_are_the_times_a_resting_ball_starts_to_roll_per_minute_of_hold():
+    def path(t):  # (rests; three hops of 10 mm in 0.1 s: 100 mm/s)
+        return (10.0 * sum(float(np.clip((t - h) / 0.1, 0, 1)) for h in (6.0, 10.0, 14.0)), 0.0)
+
+    rec = measure(make(path, secs=20.0))
+    (s,) = steps_of(rec)
+    assert s["slips"] == 3 and s["hold_s"] == 18.0
+    assert BY_NAME["slips_per_min"].value([rec]) == pytest.approx(10.0)
+
+
+def test_a_slow_drift_is_no_slip():
+    rec = measure(make(lambda t: (2.0 * t, 0.0), secs=12.0))  # 2 mm/s never reaches 25
+    assert steps_of(rec)[0]["slips"] == 0
+
+
+def test_jitter_is_the_rms_of_the_tilt_rate_and_the_cap_share_is_the_time_near_it():
+    f = 2.0
+    rec = measure(make(lambda t: (0.0, 0.0), tilt=lambda t: (math.sin(2 * math.pi * f * t), 0.0)))
+    assert steps_of(rec)[0]["jitter_dps"] == pytest.approx(2 * math.pi * f / math.sqrt(2), rel=0.03)  # (A = 1 deg)
+    rec = measure(make(lambda t: (0.0, 0.0), tilt=lambda t: (0.0, 0.0) if t < 0.01 else (11.5, 0.0), cap_deg=12.0))
+    s = steps_of(rec)[0]
+    assert s["peak_tilt_deg"] == pytest.approx(11.5) and s["near_cap_pct"] > 99.0  # (11.5 is within 1 deg of 12)
+    rec = measure(make(lambda t: (0.0, 0.0), tilt=lambda t: (0.0, 5.0)))
+    assert steps_of(rec)[0]["near_cap_pct"] == 0.0
+
+
+def test_a_ball_unseen_at_the_end_or_off_the_plate_is_lost_and_one_that_stays_is_not():
+    t = np.arange(0.0, 10.0, 1 / 60)
+    tick = np.arange(0.0, 10.0, 0.005)
+    zero = np.zeros((len(tick), 2))
+    gone = of(t[t < 7.0], np.zeros((int((t < 7.0).sum()), 2)), tick, zero, [], 10.0)
+    off = of(t, np.full((len(t), 2), 300.0), tick, zero, [], 10.0, edge_mm=140.0)
+    here = of(t, np.zeros((len(t), 2)), tick, zero, [], 10.0)
+    assert measure(gone)["lost"] and measure(off)["lost"] and not measure(here)["lost"]
+
+
+def test_a_push_is_timed_from_leaving_the_far_ring_to_resting_again():
+    path = lambda t: (float(np.interp(t, [0, 6, 6.5, 7.5, 9, 20], [0, 0, 80, 80, 0, 0])), 0.0)
+    rec = measure(make(path))
+    (p,) = rec["pushes"]
+    assert p["peak_mm"] == pytest.approx(80.0, abs=0.5) and 2.0 < p["back_s"] < 3.5
+    never = measure(make(lambda t: (float(np.interp(t, [0, 6, 6.5, 20], [0, 0, 80, 80])), 0.0)))
+    assert never["pushes"][0]["back_s"] == math.inf
+
+
+def test_a_dense_log_is_thinned_to_the_cameras_rate_and_from_log_reads_a_simulator_log():
+    t = np.arange(0.0, 5.0, 0.001)
+    assert np.diff(t[thin(t, SIGHT_HZ)]).min() >= 1 / SIGHT_HZ - 1e-9
+    log = {"t": t, "pos": np.stack([40 * np.exp(-t), 0 * t], axis=1), "cmd": np.zeros((len(t), 6))}
+    tr = from_log(log, meta={"variant": "a"})
+    assert len(tr.t) < 5 * 61 and tr.t_end == pytest.approx(4.999) and not measure(tr)["lost"]
+
+
+def test_quantiles_have_no_nan_with_an_inf_and_the_worst_is_inf():
+    assert quantile([1.0, 2.0, math.inf], 0.5) == 2.0 and quantile([1.0, math.inf, math.inf], 0.9) == math.inf
+    assert quantile([], 0.5) is None
+
+
+def rec_of(settles, variant="a", ball=None, source="sim"):
+    steps = [{"seen": True, "secs": 5.0, "hold_s": 3.0, "slips": 0, "final_mm": 1.0, "settle_s": s, "overshoot_mm": 0.0} for s in settles]
+    return {
+        "meta": {"variant": variant, "source": source, "ball": ball or {"radius_mm": 33.5, "roll_mm_s2": 110, "breakaway_deg": 3.9}},
+        "lost": False,
+        "steps": steps,
+        "pushes": [],
+    }
+
+
+def test_the_share_within_any_tolerance_comes_from_the_same_pool():
+    recs = [rec_of([1.0]), rec_of([1.0])]
+    recs[0]["steps"][0]["final_mm"] = 4.0
+    assert share_within(recs, 3.0) == 0.5 and share_within(recs, 5.0) == 1.0
+
+
+def test_balls_are_never_pooled_and_a_group_is_the_identified_ball():
+    a, b = rec_of([1.0]), rec_of([1.0], ball={"radius_mm": 43.0, "roll_mm_s2": 0})
+    card = build([a, b])
+    assert set(card) == {ball_group(a["meta"]), ball_group(b["meta"])} and len(card) == 2
+    assert ball_group({"group": "rand"}) == "rand" and ball_group({}) == "?"
+    assert stratum({"ball": {"breakaway_deg": 2.0}}) != stratum({"ball": {"breakaway_deg": 5.0}}) and stratum({}) is None
+
+
+def cell(**vals):
+    return {"trials": 8, "steps": 40, "axes": {k: {"value": v, "lo": v - w, "hi": v + w} for k, (v, w) in vals.items()}}
+
+
+def test_a_variant_better_on_one_axis_and_worse_on_another_is_on_the_front_with_the_other():
+    cells = {"a": cell(final_mm_p50=(2.0, 0.2), slips_per_min=(5.0, 0.5)), "b": cell(final_mm_p50=(4.0, 0.2), slips_per_min=(1.0, 0.5))}
+    assert front(cells)["front"] == ["a", "b"]
+
+
+def test_a_variant_clearly_worse_everywhere_is_beaten_and_says_by_whom_and_on_what():
+    cells = {"a": cell(final_mm_p50=(2.0, 0.2), slips_per_min=(1.0, 0.5)), "c": cell(final_mm_p50=(4.0, 0.2), slips_per_min=(5.0, 0.5))}
+    f = front(cells)
+    assert f["front"] == ["a"] and f["beaten_by"] == {"c": {"a": ["final_mm_p50", "slips_per_min"]}}
+
+
+def test_a_difference_inside_the_interval_is_a_tie_and_higher_is_better_for_a_rate_of_passing():
+    cells = {"a": cell(final_mm_p50=(2.0, 1.0)), "b": cell(final_mm_p50=(2.5, 1.0))}
+    assert front(cells)["front"] == ["a", "b"]
+    hi, lo = cell(pass_rate=(1.0, 0.05)), cell(pass_rate=(0.5, 0.05))
+    assert beats(hi, lo, (BY_NAME["pass_rate"],)) == ["pass_rate"] and beats(lo, hi, (BY_NAME["pass_rate"],)) is None
+
+
+def test_an_inf_never_beats_a_finite_value_and_two_infs_tie():
+    inf, fin = cell(settle_s_p50=(math.inf, 0.0)), cell(settle_s_p50=(3.0, 0.1))
+    ax = (BY_NAME["settle_s_p50"],)
+    assert beats(fin, inf, ax) == ["settle_s_p50"] and beats(inf, fin, ax) is None and beats(inf, inf, ax) == []
+
+
+def test_the_gap_is_the_real_value_over_the_sim_value_per_variant_on_both_machines_only():
+    card = build([rec_of([1.0, 1.0], source="sim"), rec_of([2.0, 2.0], source="real"), rec_of([1.0], variant="only-sim", source="sim")])
+    (group,) = card
+    g = gap(card[group])
+    assert list(g) == ["a"] and g["a"]["settle_s_p50"]["ratio"] == 2.0
+
+
+def test_the_report_prints_every_axis_it_has_and_the_front():
+    text = report(build([rec_of([1.0, 1.0], variant="a"), rec_of([5.0, 5.0], variant="b")]))
+    assert "Pareto front" in text and "settle_s_p50" in text and "b is beaten by a" in text
+
+
+def test_every_axis_has_a_unique_name_and_a_direction():
+    assert len({a.name for a in AXES}) == len(AXES) and all(isinstance(a, Axis) and a.better in (-1, 1) for a in AXES)
+
+
+def test_a_trial_survives_its_json_and_scores_the_same():
+    path = lambda t: (float(np.interp(t, [0, 2, 3, 5, 20], [0, 0, 72, 60, 60])), 0.0)
+    tr = make(path, marks=[(2.0, 60.0, 0.0)], tilt=lambda t: (math.sin(3 * t), 0.5), meta={"variant": "x"})
+    again = Trial.from_dict(json.loads(json.dumps(tr.to_dict())))
+    a, b = measure(tr), measure(again)
+    assert a["meta"] == b["meta"] and a["pushes"] == b["pushes"]
+    for x, y in zip(a["steps"], b["steps"], strict=True):
+        assert {k: v for k, v in x.items() if k != "jitter_dps"} == pytest.approx({k: v for k, v in y.items() if k != "jitter_dps"}, abs=0.02)
+        assert x["jitter_dps"] == pytest.approx(y["jitter_dps"], rel=0.01)

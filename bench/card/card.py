@@ -1,0 +1,143 @@
+"""The card: records grouped by ball and variant, each axis with its interval; the Pareto front of the variants; the SIM-vs-REAL gap.
+
+Records are only comparable on one ball (`ball_group`): a variant is read against the others on the same ball, never across balls. No weights and
+no single score: `front` keeps the variants nothing else beats on every front axis, and says which ones beat the rest and on what. Two values count as
+different only when their intervals are apart (the larger half-width of the pair is the axis's tolerance), so a difference inside the noise is
+a tie, not a win.
+"""
+
+from __future__ import annotations
+
+import math
+from collections import defaultdict
+from typing import Any
+
+from bench.card.axes import AXES, BY_NAME, Axis, Records, interval
+
+BREAKAWAY_EDGES = (3.0, 4.5)  # deg: the strata of the robustness spread
+
+
+def ball_group(meta: dict[str, Any]) -> str:
+    """The ball a record is of: `group` when set (a randomized bench: 'rand'), else the identified ball (`ball`: radius_mm, roll_mm_s2), else '?'."""
+    if meta.get("group"):
+        return str(meta["group"])
+    b = meta.get("ball") or {}
+    if "radius_mm" not in b:
+        return "?"
+    roll = f" roll {round(b['roll_mm_s2'] / 20) * 20:g}" if "roll_mm_s2" in b else ""
+    return f"r{round(b['radius_mm'] / 2) * 2:g}mm{roll}"
+
+
+def _fmt(x: float | None) -> float | None:
+    return None if x is None else (x if math.isinf(x) else round(x, 3))
+
+
+def stratum(meta: dict[str, Any]) -> str | None:
+    """The record's breakaway-angle stratum (None: not known)."""
+    a = (meta.get("ball") or {}).get("breakaway_deg")
+    if a is None:
+        return None
+    return (
+        f"<{BREAKAWAY_EDGES[0]:g}°"
+        if a < BREAKAWAY_EDGES[0]
+        else f"{BREAKAWAY_EDGES[0]:g}–{BREAKAWAY_EDGES[1]:g}°"
+        if a < BREAKAWAY_EDGES[1]
+        else f">{BREAKAWAY_EDGES[1]:g}°"
+    )
+
+
+def _robust(recs: Records) -> dict[str, Any]:
+    """Each front axis's value per breakaway stratum and the spread across them (empty: fewer than two strata)."""
+    by: dict[str, Records] = defaultdict(list)
+    for r in recs:
+        if (s := stratum(r["meta"])) is not None:
+            by[s].append(r)
+    out: dict[str, Any] = {}
+    for a in AXES if len(by) > 1 else ():
+        vals = {s: a.value(rs) for s, rs in sorted(by.items())} if a.front else {}
+        got = [x for x in vals.values() if x is not None and math.isfinite(x)]
+        if got:
+            out[a.name] = {"by": {s: _fmt(x) for s, x in vals.items()}, "spread": _fmt(max(got) - min(got))}
+    return out
+
+
+def _axis(a: Axis, recs: Records) -> dict[str, Any] | None:
+    v = a.value(recs)
+    if v is None:
+        return None
+    ci = interval(a, recs)
+    return {"value": _fmt(v), "lo": _fmt(ci[0]) if ci else None, "hi": _fmt(ci[1]) if ci else None}
+
+
+def cell(recs: Records) -> dict[str, Any]:
+    """One (ball, variant, source)'s card: n, every axis's value and interval, and each front axis's value by breakaway stratum with its spread."""
+    axes = {a.name: got for a in AXES if (got := _axis(a, recs)) is not None}
+    return {"trials": len(recs), "steps": sum(len(r["steps"]) for r in recs), "axes": axes, "robust": _robust(recs)}
+
+
+def build(records: Records) -> dict[str, Any]:
+    """{ball group: {source: {variant: cell}}} of all the records."""
+    pool: dict[tuple[str, str, str], Records] = defaultdict(list)
+    for r in records:
+        m = r["meta"]
+        pool[(ball_group(m), str(m.get("source", "?")), str(m.get("variant", "default")))].append(r)
+    out: dict[str, Any] = {}
+    for (g, s, v), recs in sorted(pool.items()):
+        out.setdefault(g, {}).setdefault(s, {})[v] = cell(recs)
+    return out
+
+
+def _tol(a: dict[str, Any], b: dict[str, Any]) -> float:
+    """The tolerance of two values of one axis: the larger half-width of their intervals (0 where there is none: a count)."""
+
+    def half(x: dict[str, Any]) -> float:
+        lo, hi = x.get("lo"), x.get("hi")
+        return 0.0 if lo is None or hi is None or not (math.isfinite(lo) and math.isfinite(hi)) else (hi - lo) / 2
+
+    return max(half(a), half(b))
+
+
+def beats(a: dict[str, Any], b: dict[str, Any], axes: tuple[Axis, ...]) -> list[str] | None:
+    """The front axes on which cell `a` is clearly better than `b`, if `a` is nowhere clearly worse (else None; an empty list is no better anywhere)."""
+    better: list[str] = []
+    for ax in axes:
+        x, y = a["axes"].get(ax.name), b["axes"].get(ax.name)
+        if x is None or y is None:
+            continue
+        d = 0.0 if x["value"] == y["value"] else (x["value"] - y["value"]) * ax.better  # (> 0: a is better; inf - inf is no difference)
+        t = _tol(x, y)
+        if d < -t:
+            return None
+        if d > t:
+            better.append(ax.name)
+    return better
+
+
+def front(cells: dict[str, Any], names: list[str] | None = None) -> dict[str, Any]:
+    """The Pareto front of one (ball, source)'s variants over the front axes (`names`: a chosen set): `front` the variants that no other beats,
+    `beaten_by` for each of the rest the variants that beat it and on which axes."""
+    axes = tuple(BY_NAME[n] for n in names) if names else tuple(a for a in AXES if a.front)
+    beaten: dict[str, dict[str, list[str]]] = {}
+    for v, c in cells.items():
+        for w, d in cells.items():
+            if v != w and (won := beats(d, c, axes)):
+                beaten.setdefault(v, {})[w] = won
+    return {"front": [v for v in cells if v not in beaten], "beaten_by": beaten}
+
+
+def gap(by_source: dict[str, Any]) -> dict[str, Any]:
+    """Per variant on one ball, each axis's SIM value, REAL value and their ratio (REAL over SIM; both finite and SIM > 0 only)."""
+    out: dict[str, Any] = {}
+    sim, real = by_source.get("sim", {}), by_source.get("real", {})
+    for v in sorted(set(sim) & set(real)):
+        row = {}
+        for a in AXES:
+            s, r = sim[v]["axes"].get(a.name), real[v]["axes"].get(a.name)
+            if s is not None and r is not None:
+                row[a.name] = {
+                    "sim": s["value"],
+                    "real": r["value"],
+                    "ratio": _fmt(r["value"] / s["value"]) if s["value"] and math.isfinite(r["value"]) else None,
+                }
+        out[v] = row
+    return out

@@ -1,0 +1,104 @@
+"""The scorecard's axes: each a statistic over a pool of trial records (bench/card/measure.py), with its direction and a bootstrap interval.
+
+An axis is a distribution read at one point, never a pass line: the same pool gives final error's median and 90th percentile, and the share
+within any tolerance is `share_within`. The pool's units: a step (final, hold, settle, overshoot, jitter, tilt, far), a push, a trial
+(pass, lost). Rates (slips per minute, exits per step) are sums over sums. A value of inf (a step that never settled, a push that never
+came back) is a value, not a gap: the quantile reads it as the worst there is.
+The interval is a cluster bootstrap over trials (a trial's steps are not independent draws): BOOT resamples of the trials, 95 %.
+"""
+
+from __future__ import annotations
+
+import math
+from collections.abc import Callable
+from dataclasses import dataclass
+from typing import Any
+
+import numpy as np
+
+BOOT = 400
+Records = list[dict[str, Any]]
+
+
+def quantile(v: list[float], q: float) -> float | None:
+    """The q-quantile (0..1) with no interpolation, so an inf among the values cannot make a nan; None for no values."""
+    return float(np.quantile(np.asarray(v, float), q, method="inverted_cdf")) if v else None
+
+
+def _pool(recs: Records, key: str, where: str = "steps") -> list[float]:
+    return [x[key] for r in recs for x in r[where] if x.get(key) is not None]
+
+
+def _dist(key: str, q: float, where: str = "steps") -> Callable[[Records], float | None]:
+    return lambda recs: quantile(_pool(recs, key, where), q)
+
+
+def _ratio(num: str, den: str, scale: float = 1.0) -> Callable[[Records], float | None]:
+    def f(recs: Records) -> float | None:
+        d = sum(s[den] for r in recs for s in r["steps"] if s.get(den) is not None and s.get(num) is not None)
+        n = sum(s[num] for r in recs for s in r["steps"] if s.get(den) is not None and s.get(num) is not None)
+        return None if d <= 0 else scale * n / d
+
+    return f
+
+
+def _mean(key: str) -> Callable[[Records], float | None]:
+    return lambda recs: (sum(_pool(recs, key)) / len(_pool(recs, key))) if _pool(recs, key) else None
+
+
+def passed(r: dict[str, Any]) -> bool:
+    """The trial passes: the ball was not lost, and every step it was given to move settled (at least one step)."""
+    moves = [s["settle_s"] for s in r["steps"] if "settle_s" in s]
+    return not r["lost"] and bool(moves) and all(math.isfinite(x) for x in moves)
+
+
+def _trial_rate(f: Callable[[dict[str, Any]], bool]) -> Callable[[Records], float | None]:
+    return lambda recs: (sum(f(r) for r in recs) / len(recs)) if recs else None
+
+
+@dataclass(frozen=True)
+class Axis:
+    name: str
+    unit: str
+    better: int  # -1 lower is better, +1 higher
+    value: Callable[[Records], float | None]
+    front: bool  # in the Pareto comparison
+
+
+AXES: tuple[Axis, ...] = (
+    Axis("pass_rate", "share", +1, _trial_rate(passed), True),
+    Axis("lost_rate", "share", -1, _trial_rate(lambda r: r["lost"]), True),
+    Axis("final_mm_p50", "mm", -1, _dist("final_mm", 0.5), True),
+    Axis("final_mm_p90", "mm", -1, _dist("final_mm", 0.9), False),
+    Axis("hold_mm_p50", "mm", -1, _dist("hold_mm", 0.5), True),
+    Axis("hold_mm_p90", "mm", -1, _dist("hold_mm", 0.9), False),
+    Axis("settle_s_p50", "s", -1, _dist("settle_s", 0.5), True),
+    Axis("settle_s_p90", "s", -1, _dist("settle_s", 0.9), False),
+    Axis("overshoot_mm_p50", "mm", -1, _dist("overshoot_mm", 0.5), False),
+    Axis("overshoot_mm_p90", "mm", -1, _dist("overshoot_mm", 0.9), True),
+    Axis("slips_per_min", "1/min", -1, _ratio("slips", "hold_s", 60.0), True),
+    Axis("exits_per_step", "1", -1, _mean("exits"), False),
+    Axis("jitter_dps_p50", "deg/s", -1, _dist("jitter_dps", 0.5), True),
+    Axis("jitter_dps_p90", "deg/s", -1, _dist("jitter_dps", 0.9), False),
+    Axis("peak_tilt_deg_p90", "deg", -1, _dist("peak_tilt_deg", 0.9), True),
+    Axis("near_cap_pct", "%", -1, _mean("near_cap_pct"), True),
+    Axis("far_mm_p90", "mm", -1, _dist("far_mm", 0.9), False),
+    Axis("push_peak_mm_p90", "mm", -1, _dist("peak_mm", 0.9, "pushes"), False),
+    Axis("push_back_s_p90", "s", -1, _dist("back_s", 0.9, "pushes"), True),
+)
+BY_NAME = {a.name: a for a in AXES}
+
+
+def share_within(recs: Records, tol_mm: float, key: str = "final_mm") -> float | None:
+    """The share of steps whose `key` is within `tol_mm`: the pass rate at any tolerance (the card holds no single one)."""
+    v = _pool(recs, key)
+    return None if not v else sum(x <= tol_mm for x in v) / len(v)
+
+
+def interval(axis: Axis, recs: Records, seed: int = 0) -> tuple[float, float] | None:
+    """The axis's 95 % cluster-bootstrap interval over the trials (None: the axis has no values)."""
+    if axis.value(recs) is None:
+        return None
+    rng = np.random.default_rng(seed)
+    draws = [x for _ in range(BOOT) if (x := axis.value([recs[i] for i in rng.integers(0, len(recs), len(recs))])) is not None]
+    return (quantile(draws, 0.025) or 0.0, quantile(draws, 0.975) or 0.0) if draws else None

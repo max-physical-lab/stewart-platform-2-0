@@ -19,9 +19,12 @@ from pathlib import Path
 
 import numpy as np
 
+from bench.card.provenance import provenance
+from bench.card.trial import from_log
 from control.balancer import ControlSpec, overrides
 from control.estimator import KFSpec
 from core import paths, procpool
+from core.rig import rig_of
 from evals.montecarlo import LATENCY_MS, LEVEL, NOISE_PX
 from evals.scenarios import run
 from host.base.tracking import step_score, step_totals
@@ -53,7 +56,7 @@ def describe(b: Ball) -> dict:
 
 
 def trial(job: tuple) -> dict:
-    seed, spec, ball, n, every, ctl, kf = job
+    seed, spec, ball, n, every, ctl, kf, prov = job
     truth = resolve(spec)
     level, camera = draw(seed)
     control = replace(ControlSpec(), **overrides(ctl))
@@ -62,10 +65,19 @@ def trial(job: tuple) -> dict:
     marks = [(0.0, *control.target), *((START + i * every, x, y) for i, (x, y) in enumerate(case["to"]))]
     score = step_score(log["t"], log["pos"], marks)
     passed = not m["lost"] and score["n"] > 0 and score["settled"] == score["n"]
+    named = describe(truth)
+    meta = {
+        "source": "sim",
+        "variant": ", ".join(x for x in (ctl, kf) if x) or "default",
+        "seed": seed,
+        "ball": named,
+        "group": "" if spec.startswith("rand") else spec,
+    }
+    raw = from_log(log, marks[1:], goal0=control.target, cap_deg=control.tilt_max, edge_mm=float(rig_of()["platform"]["radius"]), meta=meta)
     return {
         "seed": seed,
         "spec": spec,
-        "ball": describe(truth),
+        "ball": named,
         "level": level,
         "latency": camera.latency,
         "noise_px": camera.noise_px,
@@ -74,6 +86,7 @@ def trial(job: tuple) -> dict:
         "peak_tilt": m["peak_tilt"],
         "crank_a_peak": m["crank_a_peak"],
         "score": score,
+        "trial": raw.to_dict(),  # (the raw record, bench/card's Trial: `python -m bench.card report` scores it, on any axis it has now or later)
     }
 
 
@@ -110,7 +123,8 @@ def main(argv: list[str] | None = None) -> None:
     ap.add_argument("-o", "--out", type=Path, default=paths.out_dir("balance"))
     a = ap.parse_args(argv)
     a.out.mkdir(parents=True, exist_ok=True)
-    jobs = [(s, a.truth or f"rand:{s}", a.ball, a.steps, a.every, a.ctl, a.kf) for s in range(a.seed, a.seed + a.n)]
+    prov = provenance(a.out.name)
+    jobs = [(s, a.truth or f"rand:{s}", a.ball, a.steps, a.every, a.ctl, a.kf, prov) for s in range(a.seed, a.seed + a.n)]
     with procpool.pool(a.j or workers()) as ex:
         trials = list(ex.map(trial, jobs))
     total = summary(trials)

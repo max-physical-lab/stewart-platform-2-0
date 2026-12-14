@@ -17,7 +17,7 @@ import functools
 import json
 import math
 from pathlib import Path
-from typing import Any
+from typing import Any, NamedTuple
 
 import numpy as np
 
@@ -150,7 +150,7 @@ def stalls(events: list[dict[str, Any]], t0: float, secs: float) -> list[dict[st
     return out
 
 
-def _targets(events: list[dict[str, Any]]) -> list[dict[str, Any]]:
+def targets(events: list[dict[str, Any]]) -> list[dict[str, Any]]:
     """The tape's log lines that moved the target (host/served/realtarget.py)."""
     return [e for e in events if e.get("type") == "log" and e.get("what") == "target"]
 
@@ -158,7 +158,7 @@ def _targets(events: list[dict[str, Any]]) -> list[dict[str, Any]]:
 def returns(events: list[dict[str, Any]], t0: float, ts: np.ndarray, r: np.ndarray) -> dict[str, Any]:
     """Each time the target came back to the centre (the tape's `target` events: host.client --disturb): how far out the ball was, and how
     long until it rested there again (None: not before the next disturbance). In the seen samples' time ts (s from t0) and distance r."""
-    moves = [(e["t"] - t0, math.hypot(e["fields"]["x"], e["fields"]["y"])) for e in _targets(events)]
+    moves = [(e["t"] - t0, math.hypot(e["fields"]["x"], e["fields"]["y"])) for e in targets(events)]
     out = []
     for n, (when, radius) in enumerate(moves):
         if radius > 0:
@@ -351,13 +351,33 @@ def pooled(docs: list[dict[str, Any]]) -> dict[str, Any]:
     }
 
 
-def analyse(name: str, cam: Camera, center: np.ndarray, radius_mm: float) -> tuple[ballplots.Run, tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray, list]]:
-    """One tape read back: its `Run` (with the report), and (frame times, ball positions, offsets to the target, poses, pixels)."""
+class BallTape(NamedTuple):
+    """One tape's ball: its file, `RunLog` and document, the ball head's frame indices, their times, the ball's centre on the plate (mm, NaN: unseen),
+    the pose setpoint at each, and the target moves (t, x, y)."""
+
+    file: Path
+    run: RunLog
+    document: Any
+    keep: np.ndarray
+    t: np.ndarray
+    xy: np.ndarray
+    pose: np.ndarray
+    marks: list[tuple[float, float, float]]
+
+
+def read_ball(name: str, cam: Camera, center: np.ndarray, radius_mm: float) -> BallTape:
+    """The one reader of a tape's ball (a file or a record name of this state dir): what `analyse` and the scorecard (bench/card) both read."""
     file = Path(name) if Path(name).exists() else tape_file(name)
     run, document = RunLog.read_tape(file)
     keep = ball_frames(run, float(tape.run_meta(document.header)["camera"]["tau_s"]))
     t, xy, pose = ball_path(run, cam, center, radius_mm, keep)
-    marks = [(e["t"], e["fields"]["x"], e["fields"]["y"]) for e in _targets(document.events)]
+    marks = [(e["t"], e["fields"]["x"], e["fields"]["y"]) for e in targets(document.events)]
+    return BallTape(file, run, document, keep, t, xy, pose, marks)
+
+
+def analyse(name: str, cam: Camera, center: np.ndarray, radius_mm: float) -> tuple[ballplots.Run, tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray, list]]:
+    """One tape read back: its `Run` (with the report), and (frame times, ball positions, offsets to the target, poses, pixels)."""
+    file, run, document, keep, t, xy, pose, marks = read_ball(name, cam, center, radius_mm)
     off = xy - goals_at(t, marks)
     ok = np.isfinite(xy[:, 0])
     ts, r = t[ok] - t[0], np.hypot(*off[ok].T)
