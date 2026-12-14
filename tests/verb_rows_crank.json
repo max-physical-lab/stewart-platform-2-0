@@ -370,7 +370,7 @@
       "record?": "slug",
       "routine?": "slug"
     },
-    "summary": "run a script: the platform runs a saved routine as it was compiled (`run NAME`; a different amplitude is a different routine: `routines compile`, then `routines save NAME --compiled ID`; the plate must be home and the routine compiled for this machine, else refused; nothing is planned at the press; always recorded, under `--record ID` or a stamped name (`runs get` takes that name, not the routine's); never slowed; its counts is no above 0.75 % of the host's ticks late (emulator 0.2 %): a loaded computer, run it again), or on the crank-level rig arrive, roundtrip, or a sampled traj (a stopped machine is enabled first; refused while a run is under way)"
+    "summary": "run a script: the platform runs a saved routine as it was compiled (`run NAME`; a different amplitude is a different routine: `routines compile`, then `routines save NAME --compiled ID`; the plate must be home (a run ends at its last pose: `move --target home` before the next) and the routine compiled for this machine, else refused; nothing is planned at the press; always recorded, under `--record ID` or a stamped name (`runs get` takes that name, not the routine's); never slowed; its counts is no above 0.75 % of the host's ticks late (emulator 0.2 %): a loaded computer, run it again), or on the crank-level rig arrive, roundtrip, or a sampled traj (a stopped machine is enabled first; refused while a run is under way)"
   },
   {
     "type": "script",
