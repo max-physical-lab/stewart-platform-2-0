@@ -308,11 +308,11 @@ class _Camera:
         return {"result": {"ball": ball}}
 
 
-def test_a_ball_must_read_on_the_plate_at_one_place_three_times_running():
-    steady: Any = _Camera({"on_plate": True, "xy_mm": [-116.0, 74.0]}, {"on_plate": True, "xy_mm": [-118.0, 75.0]}, {"on_plate": True, "xy_mm": [-117.0, 73.0]})
-    real.need_ball(steady)
-    jumping: Any = _Camera({"on_plate": True, "xy_mm": [-116.0, 74.0]}, {"on_plate": False, "xy_mm": [70.0, -173.0]})
+def test_a_ball_needs_three_on_plate_reads_at_one_place_among_the_last_six_and_a_false_one_elsewhere_does_not_spoil_it():
+    rim: dict = {"on_plate": True, "xy_mm": [-116.0, 74.0]}
+    off: dict = {"on_plate": False, "xy_mm": [70.0, -173.0]}
+    nothing: dict = {"on_plate": None}
+    real.need_ball(_Camera(rim, off, rim, nothing, {"on_plate": True, "xy_mm": [-118.0, 75.0]}))  # type: ignore[arg-type]
     with pytest.raises(real.Skip):
-        real.need_ball(jumping)
-    coldstart: Any = _Camera({"on_plate": False}, {"on_plate": True, "xy_mm": [0.0, 0.0]})  # (the first read misses, the later ones agree)
-    real.need_ball(coldstart)
+        real.need_ball(_Camera(rim, off, nothing, off, {"on_plate": True, "xy_mm": [0.0, 0.0]}), tries=1)  # type: ignore[arg-type]  # (only two on the plate in a place of their own)
+    real.need_ball(_Camera({"on_plate": False}, {"on_plate": True}, {"on_plate": True}, {"on_plate": True}))  # type: ignore[arg-type]  # (reads without a position count as one place)

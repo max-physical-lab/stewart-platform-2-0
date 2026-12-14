@@ -175,23 +175,25 @@ def ball_left(hub: Hub, case: Case) -> bool:
     return bool(case.truth.get("ball_before")) and not ball_on_plate(hub)
 
 
-def ball_steady(hub: Hub, reads: int = 3, gap_s: float = 2.0, spread_mm: float = 15.0) -> bool:
-    """`reads` consecutive camera reads all say a ball is on the plate and agree on where (a detector that jumps between two places is a trial the agent cannot start)."""
+def ball_steady(hub: Hub, need: int = 3, reads: int = 6, gap_s: float = 2.0, spread_mm: float = 15.0) -> bool:
+    """`need` of the camera's last `reads` reads say a ball is on the plate and agree on where (a read that finds nothing or a place off the plate counts as no read: a false detection at the picture's edge is #1170)."""
     at: list[list[float]] = []
     for i in range(reads):
         ball = (hub.cli("sense").get("result") or {}).get("ball") or {}
         xy = ball.get("xy_mm")
-        if not ball.get("on_plate"):
-            return False
-        if isinstance(xy, list) and len(xy) >= 2:  # (a read without a position says only that a ball is there)
-            at.append([float(xy[0]), float(xy[1])])
+        if ball.get("on_plate"):
+            at.append(
+                [float(xy[0]), float(xy[1])] if isinstance(xy, list) and len(xy) >= 2 else [0.0, 0.0]
+            )  # (a read without a position says only that a ball is there)
+            if any(sum(math.hypot(x - a[0], y - a[1]) <= spread_mm for x, y in at) >= need for a in at):
+                return True
         if i < reads - 1:
             time.sleep(gap_s)
-    return all(math.hypot(x - at[0][0], y - at[0][1]) <= spread_mm for x, y in at[1:])
+    return False
 
 
 def need_ball(hub: Hub, tries: int = 4) -> None:
-    """A steady ball must rest on the plate: the camera misses a ball on a cold start (#1059) and has jumped between two places (12-15), so it is read in up to `tries` rounds."""
+    """A steady ball must rest on the plate: the camera misses a ball on a cold start (#1059) and reads a false one at its edge (#1170), so it is read in up to `tries` rounds of ball_steady."""
     for i in range(tries):
         if ball_steady(hub):
             return
