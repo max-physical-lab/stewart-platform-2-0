@@ -34,7 +34,7 @@ from pathlib import Path
 from host import jsonlog
 from host.base import heap, threadqos
 from aiohttp import web
-from hwc.serve import gzipped, qos
+from hwc.serve import gzipped
 from hwc.serve.access import LOCAL, Allow
 from hwc.serve import lifecycle
 from hwc.serve.app import HUB, Config, make_app as hwc_app
@@ -219,9 +219,10 @@ def _spawn_children_skip_this_main() -> None:
 def main() -> None:
     _spawn_children_skip_this_main()  # first: a child spawned from here on imports its own target, not this module
     jsonlog.configure()  # the host's one log format (host/jsonlog.py): every log line from here on is a JSON object on stderr
-    threadqos.install()  # before any thread starts: each one takes the interactive class, so a GIL holder is not queued behind other work (host/base/threadqos.py, #1111)
     check = "--check" in sys.argv  # would this checkout serve? (host/tools/preflight.py; the deploy's step 5) — then exit
     port, host, spec, opening = machsel.server_cli([a for a in sys.argv[1:] if a != "--check"])  # felix's deploy binds its Tailscale address
+    # before any thread starts: a REAL hub's threads take the interactive class (a GIL holder is not queued behind other work, #1111), a SIM hub's stay below it
+    threadqos.install(spec.kind)
     if check:
         from host.tools import preflight  # lazy: keeps host.server startup unchanged
 
@@ -230,7 +231,6 @@ def main() -> None:
         sys.exit(0 if result["ok"] else 1)
     reallive.FATAL_EXIT = lifecycle.fatal_exit
     heap.enable()  # the heap is frozen at the first session's open (host/base/heap.py), never per session (#398)
-    qos.interactive()  # the loop that sends the frames, ahead of batch work too
     jsonlog.event(
         logging.getLogger(__name__),
         logging.INFO,

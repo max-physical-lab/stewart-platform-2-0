@@ -1,4 +1,6 @@
-"""Every thread the hub starts runs in the user-interactive QoS class (macOS), not only the server's loop and the tick.
+"""Every thread a REAL hub starts runs in the user-interactive QoS class (macOS), not only the server's loop and the tick; a SIM hub's stay at the default
+class, below the REAL hub's (one static rule by the machine kind, no switching at run time: felix runs both, and in a board window the SIM hub and its emulator
+had competed with the REAL hub at the same class, Agent3's snapshot 12-15).
 
 A Python thread does not inherit its creator's class: all of the hub's 31 other threads ran at base priority 31 (the default class) beside the loop's 37 and
 the tick's 97 (felix 12-15, `ps -M` of the REAL hub; measured again by `QOSINH` of 12-15: a thread made after `qos.interactive()` reads 0x15). Under felix's other
@@ -6,7 +8,7 @@ work (jobs, suites at the default class) a thread that holds the GIL is queued f
 stood 469 ms behind the frames thread's solve (#1111, 12-14 link log `thread_stall`; the experiment with the holder at 37 cut the >100 ms tail to 0). Raising the
 holders is the fix; a hub is one process, so the one place that knows them all is thread start.
 
-`install()` hooks `threading.setprofile`: the first event of every thread started afterwards puts it in the class and removes the hook. A thread that wants less
+`install(kind)` hooks `threading.setprofile`: the first event of every thread started afterwards puts it in the class and removes the hook. A thread that wants less
 (host/base/lowthread.py asks for the default class on purpose) sets it afterwards and keeps it. Call it before the first thread starts; a thread that already runs is left at its class and named in the log (`threadqos_late`). A no-op elsewhere."""
 
 from __future__ import annotations
@@ -27,9 +29,13 @@ def _first_event(frame, event, arg) -> None:
     qos.interactive()
 
 
-def install() -> list[str]:
-    """Every thread `threading` starts from now on takes the user-interactive class when it begins. Returns the names of the threads already running (other than
-    the main one): they are not covered, and say so in the log."""
+def install(kind: str) -> list[str]:
+    """`kind` is the machine's (host/session/machsel.py KINDS). For `real`, the calling thread (the server's loop) and every thread `threading` starts from now on
+    take the user-interactive class when they begin; any other kind changes nothing. Returns the names of the threads already running (other than the main one):
+    they are not covered, and say so in the log."""
+    if kind != "real":
+        return []
+    qos.interactive()
     late = [t.name for t in threading.enumerate() if t is not threading.main_thread()]
     if sys.platform == "darwin":
         threading.setprofile(_first_event)
