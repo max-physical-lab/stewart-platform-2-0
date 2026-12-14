@@ -385,14 +385,14 @@ def read_ball(name: str, cam: Camera, center: np.ndarray, radius_mm: float) -> B
     return BallTape(file, run, document, keep, t, xy, pose, marks)
 
 
-def analyse(name: str, cam: Camera, center: np.ndarray, radius_mm: float) -> tuple[ballplots.Run, tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray, list]]:
+def analyse(name: str, cam: Camera, rig: dict[str, Any], radius_mm: float) -> tuple[ballplots.Run, tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray, list]]:
     """One tape read back: its `Run` (with the report), and (frame times, ball positions, offsets to the target, poses, pixels)."""
-    file, run, document, keep, t, xy, pose, marks = read_ball(name, cam, center, radius_mm)
+    file, run, document, keep, t, xy, pose, marks = read_ball(name, cam, np.asarray(rig["platform"]["center"], float), radius_mm)
     off = xy - goals_at(t, marks)
     ok = np.isfinite(xy[:, 0])
     ts, r = t[ok] - t[0], np.hypot(*off[ok].T)
     doc = {"tape": file.name, **summary(t, off, pose, [m[0] - t[0] for m in marks])}
-    kicks = outside_force(t, xy, pose, rig_of()["platform"]["radius"] - radius_mm) - t[0]
+    kicks = outside_force(t, xy, pose, rig["platform"]["radius"] - radius_mm) - t[0]
     kicks = kicks[kicks >= 0.5]  # (at the start the ball may be rolling in and the plate leaving home)
     doc["outside_s"] = episodes(kicks)
     for p in doc["pushes"]:
@@ -451,7 +451,7 @@ def main(argv: list[str] | None = None) -> None:
     rig: dict[str, Any] = {}
     for name in tapes:
         file, rig, cam = inputs.of(name, a.rig, a.calib)  # (the rig and camera this run had: its record's)
-        run, data = analyse(str(file), cam, np.asarray(rig["platform"]["center"], float), BALLS[a.ball].radius * 1000)
+        run, data = analyse(str(file), cam, rig, BALLS[a.ball].radius * 1000)
         runs.append(run)
         seen.append((placed(data[0], data[1]), np.isfinite(data[1][:, 0])))
         print(json.dumps(run.doc, indent=1))
