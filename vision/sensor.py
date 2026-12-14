@@ -242,7 +242,7 @@ class VisionSensor:
         self.last_t = t
         told = self._told(t, det, prior)
         px, d_px, conf = (None, None, None) if told is None else (told.px, told.d_px, told.conf)
-        f = Frame(t, ready, px, NO_TRUTH, d_px=d_px, conf=conf)
+        f = Frame(t, ready, px, NO_TRUTH, d_px=d_px, conf=conf, det={"lum": float(gray[::8, ::8].mean())})  # (lum: the picture's mean, #995)
         if self.probe is not None:
             self.probe(gray, f, g)
         self._forget_gone(t_src, gray, dec)

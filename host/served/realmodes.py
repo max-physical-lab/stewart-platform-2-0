@@ -187,8 +187,10 @@ def _start(live, page, p, rec, snap, ctx, hold) -> None:
         known = seenball.load(snap.kind)
         if isinstance(mode, Balance):
             mode.size.recall(known)
-        if hold is not None and (why := s.runner.sensor.wait_ready()) is not None:
-            raise ValueError(f"mode {p.request.mode}: camera: {why}: the trial is not run (its camera did not open)")
+        if hold is not None:
+            if (why := s.runner.sensor.wait_ready()) is not None:
+                raise ValueError(f"mode {p.request.mode}: camera: {why}: the trial is not run (its camera did not open)")
+            _see_light(p.request.mode, s.runner.sensor.newest)
         # one section: the check, the install and the trial's bookkeeping (no Stop lands between them); the automatic recording, if on, gives
         # its tap to the trial's and is saved once the lock is let go (host/served/realsessionrec.py handover)
         with realsessionrec.handover(live, s) as given, s.runner.lock:
@@ -216,6 +218,18 @@ def _start(live, page, p, rec, snap, ctx, hold) -> None:
             s.log.add("target", x=p.request.at[0], y=p.request.at[1])
     finally:
         live.planning = None
+
+
+# the picture's mean below which a trial is refused: a dark room with the lamp off read 6/255 and no frame saw the ball (REAL ab2348-ball, #995);
+# lit trials read about 108, and a lit room with the lamp off about 95.
+DARK_LUM = 30.0
+
+
+def _see_light(mode: str, newest) -> None:
+    """A trial in the dark would only end "no ball": refused with how to light it (no one's lamp is changed: some balls are seen with it off, #1016)."""
+    lum = None if newest is None else (newest.det or {}).get("lum")
+    if lum is not None and lum < DARK_LUM:
+        raise ValueError(f"mode {mode}: the camera's picture is dark (mean {lum:.0f}/255): light the room or `light set 0.15`, then start again")
 
 
 def store_path(kind: str) -> Path:

@@ -135,6 +135,7 @@ class UdsServer:
                         "d_px": f.d_px,
                         "conf": None if d is None else d.conf,
                         "mode": None if d is None else d.mode,
+                        "lum": (f.det or {}).get("lum"),
                         "drop_q": sensor.n["dropped_queue"],
                         "drop_drv": sensor.n["dropped_driver"],
                         "drop_tap": tap.skipped,

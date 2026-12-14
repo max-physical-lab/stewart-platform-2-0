@@ -2,6 +2,7 @@
 the hub serves it. Refused without secs and above the ladder's allowance; a 10 s S1 trial ends done and its evidence is in the emulator's
 ladder (ladder.emu JSON, never the real one). The emulator loads the simulator (lane n = 2) and needs the fresh assets: waits for the stamp."""
 
+import dataclasses
 import json
 import threading
 from typing import Any, cast
@@ -106,6 +107,28 @@ def test_a_camera_hub_with_no_evidence_starts_balance(tmp_path, monkeypatch):
             await a.send_str(json.dumps({"type": "mode", "mode": "balance", "secs": 10}))
             t = await next_msg(a, "trial", timeout=120)
             assert (t["ended"], t["stage"]) == ("done", "S2"), t
+            await a.close()
+
+    run(go(), 400)
+
+
+def test_a_trial_in_the_dark_is_refused_saying_how_to_light_it_and_nothing_moves(tmp_path, monkeypatch):
+    monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path))
+    from host.emu.emucam import EmuCam  # lazy: defers numba
+
+    emu_frame = EmuCam.frame  # the emulator's camera has no picture: give its frames the mean a dark room read on the bench
+    monkeypatch.setattr(EmuCam, "frame", lambda self, row: dataclasses.replace(emu_frame(self, row), det={"lum": 6.0}))
+
+    async def go():
+        async with emu_server(booted=True, camera="emu") as (c, hub, live):
+            live.stage_max = "S2"
+            a = await _enabled(c, hub, live)
+            await until(lambda: live.session.report()["camera"]["state"] == "live", 60)
+            before = live.session.host.mode
+            await a.send_str(json.dumps({"type": "mode", "mode": "balance", "secs": 10}))
+            said = (await next_msg(a, "refused", re="mode", timeout=120))["message"]
+            assert "dark (mean 6/255)" in said and "light set" in said, said
+            assert live.trials.trial is None and live.session.host.mode is before
             await a.close()
 
     run(go(), 400)
