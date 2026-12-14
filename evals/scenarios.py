@@ -130,6 +130,13 @@ def _stage(trial, p: Plant, truth: Ball, case: dict, t0: float) -> float:
     return start
 
 
+def _attach(law, trial: Trial) -> None:
+    """A policy from outside may read the host's frames itself: most do not."""
+    attach = getattr(law, "attach", None)  # (c) a policy from outside may read the host's frames itself: most do not
+    if attach is not None:
+        attach(trial.mode)
+
+
 def run(
     case: dict,
     ball: str = "golf",
@@ -177,14 +184,13 @@ def run(
         host_cam=host_camera(Camera(p.rig), pt) if pt.cam_mm or pt.cam_deg else None,
         host_ik=p.host_ik if pt.lash_known and pt.lash else None,
     )
-    attach = getattr(law, "attach", None)  # (c) a policy from outside may read the host's frames itself: most do not
-    if attach is not None:  # a policy that reads the host's frames itself
-        attach(trial.mode)
+    _attach(law, trial)
     trial.run(trial.t_base - p.t + WARMUP)  # no ball yet: home, then held there
     t0 = p.t
     start = _stage(trial, p, truth, case, t0)
     log = trial.run(case.get("duration", duration))
     log["t"], log["crank_t"], log["t0"], log["cone"] = log["t"] - t0, log["crank_t"] - t0, t0, cone
+    log["gain"] = None if trial.mode.gain is None else trial.mode.gain.G  # (the ball's gain the host read by the end: control/gainest.py)
     target = case["to"] if case["kind"] == "retarget" else control.target
     m = metrics(log, p, start, landing=LAND if case["kind"] == "drop" else 0.0, target=target)
     if case["kind"] == "track":

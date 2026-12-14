@@ -26,7 +26,7 @@ def test_every_sampled_ball_is_physical_and_inside_its_ranges():
         assert RANGES["radius"].lo <= b.radius <= RANGES["radius"].hi
         density = b.mass / (4 / 3 * math.pi * b.radius**3)
         assert RANGES["density"].lo * (1 - 1e-9) <= density <= RANGES["density"].hi * (1 + 1e-9)
-        assert b.roll <= b.roll_s and b.mu <= b.mu_s and 0 < b.restitution < 1 and 0.4 <= b.k <= 2 / 3 + 1e-9
+        assert b.roll <= b.roll_s and b.mu <= b.mu_s and 0 < b.restitution < 1 and 0.4 <= b.k <= RANGES["k"].hi + 1e-9
 
 
 def test_the_draws_cover_their_ranges_and_the_catalogs_balls_lie_inside_them():
@@ -60,7 +60,7 @@ def test_a_spec_is_a_name_a_seed_or_a_catalog_ball_with_fields_replaced():
         ("tennis:mass=-1", "positive"),
         ("tennis:roll=1,roll_s=0.1", "rolling resistance"),
         ("tennis:restitution=1.2", "restitution"),
-        ("tennis:k=0.9", "inertia coefficient"),
+        ("tennis:k=1.2", "solid sphere"),
     ],
 )
 def test_a_spec_that_is_not_a_physical_ball_is_refused_with_why(spec: str, why: str):

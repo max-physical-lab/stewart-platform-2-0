@@ -55,7 +55,13 @@ RANGES: dict[str, Range] = {
         "mass is drawn through it so no ball is lighter than a shell or denser than a golf ball for its size",
         log=True,
     ),
-    "k": Range(0.4, 2 / 3, "PHYSICS: I = k·m·r², the solid sphere 2/5 to the thin shell 2/3 (hw/ball.py: ping-pong 0.66, tennis 0.55, golf 0.40)"),
+    "k": Range(
+        0.4,
+        1.13,
+        "PHYSICS: I = k·m·r², the solid sphere 2/5 to the thin shell 2/3 (hw/ball.py: ping-pong 0.66, tennis 0.55, golf 0.40); MEASURED above it: the REAL "
+        "ping-pong ball on the PMMA plate accelerates 0.47–0.60 per g·sin θ (#1087, 16 steps of ab81-0927, per 40 s run), its shell's physics 0.60; the "
+        "loss below it is not isolated (#788) and is drawn here as inertia (k = 1/0.47 − 1 = 1.13), the one term of the plant that sets that gain",
+    ),
     "restitution": Range(0.70, 0.90, "CATALOG: tennis 0.75, golf 0.80, ping-pong 0.87 (hw/ball.py), ASSUMED on the PMMA plate, not measured here"),
     "mu": Range(0.18, 0.5, "ASSUMED, as hw/ball.py: kinetic friction, golf 0.18 (Cross 2002) to tennis 0.5"),
     "mu_s": Range(0.4, 0.7, "ASSUMED, as hw/ball.py: MuJoCo's contact friction, the catalog's 0.4 to tennis 0.6 and a margin; raised to mu when below it"),
@@ -110,8 +116,9 @@ def check(b: Ball) -> None:
         bad.append("radius and mass must be positive")
     elif b.mass / (4 / 3 * math.pi * b.radius**3) > 22000:
         bad.append("denser than osmium")
-    if not 0.4 - 1e-9 <= b.k <= 2 / 3 + 1e-9:
-        bad.append(f"k {b.k:g}: the inertia coefficient lies between a solid sphere's 0.4 and a shell's 2/3")
+    k = RANGES["k"]
+    if not k.lo - 1e-9 <= b.k <= k.hi + 1e-9:
+        bad.append(f"k {b.k:g}: between a solid sphere's 0.4 and the REAL ping-pong ball's measured {k.hi:g} (RANGES)")
     if not 0 < b.restitution < 1:
         bad.append(f"restitution {b.restitution:g}: need 0 < e < 1")
     else:
