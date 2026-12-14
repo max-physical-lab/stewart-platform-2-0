@@ -83,4 +83,4 @@ def rest_tilt(s: Any) -> float | None:
     if isinstance(held, str):
         return None
     cal, q1, f = held
-    return slipsolve.tilt_rms(s.host.ik, cal, [slipsolve.Obs.of(cal, q1, f)])
+    return slipsolve.tilt_rms(s.host.cad, cal, [slipsolve.Obs.of(cal, q1, f)])  # (on the CAD legs, as the IMU's fit: #941)

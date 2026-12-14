@@ -33,13 +33,14 @@ def sensor_g(rig, q):
     return np.linalg.inv(cal.A) @ imucal.plate_vertical(ik, cal.up, q)
 
 
-def watch_of(monkeypatch, rig, tmp_path, q_reported, g_reads, *, mode="idle", fault="", streaming=False, stale=False, powered=False, move=None):
+def watch_of(monkeypatch, rig, tmp_path, q_reported, g_reads, *, mode="idle", fault="", streaming=False, stale=False, powered=False, move=None, legs=None):
     """A tilt watch on a session whose encoders read `q_reported` and whose IMU reads `g_reads`. `move(status, between)` (optional) runs inside the
-    window's reads and may move the crank. The file is stubbed; owe is recorded and sets the flag as the file write would; `held` records the holds."""
+    window's reads and may move the crank. The file is stubbed; owe is recorded and sets the flag as the file write would; `held` records the holds.
+    `legs`: the host's identified legs (`host.ik`, the control's); the CAD ones stay `host.cad`."""
     ik, cal = rig
     status = SimpleNamespace(q=np.asarray(q_reported, float), state="stopped", fault=fault)
     machine = SimpleNamespace(status=lambda: status, link=None, zeros_unverified=None, zeros_injected=None, motor_supply=lambda: "on" if powered else "off")
-    session = SimpleNamespace(mode=mode, machine=machine, calib=SimpleNamespace(zero_error=np.zeros(6)), host=SimpleNamespace(ik=ik))
+    session = SimpleNamespace(mode=mode, machine=machine, calib=SimpleNamespace(zero_error=np.zeros(6)), host=SimpleNamespace(ik=legs or ik, cad=ik))
     held: list[str] = []
     live = live_stub(session=session, hold=held.append)
     monkeypatch.setattr(tiltwatch, "store", lambda s: SimpleNamespace(read=lambda: {}, history=lambda: []))
@@ -95,6 +96,33 @@ def test_three_looks_in_a_row_over_the_threshold_doubt_the_zeros_once_and_refuse
     assert w.doubts == 1 and "next" in w.snapshot()  # (the snapshot names the CLI remedy)
     assert w.sample() == "doubt" and len(owed) == 1  # (already doubted: the zero check owns the clear, no second write)
     assert "tilt watch" in str(zerogate.gate(w.live))  # Enable is refused on the zeros the watch doubted
+
+
+class _Leaning:
+    """Identified legs whose FK puts the plate 2° of roll off the CAD's (rev >= 2009 legs, no lash: the hub's `host.ik`)."""
+
+    def __init__(self, ik):
+        self._ik = ik
+
+    def forward(self, q, guess=None, **k):
+        return self._ik.forward(q, *([] if guess is None else [guess]), **k) + np.array([0, 0, 0, 2.0, 0, 0])
+
+    def __getattr__(self, name):
+        return getattr(self._ik, name)
+
+
+def test_the_look_is_judged_on_the_cad_legs_the_threshold_and_the_imu_fit_were_measured_on(monkeypatch, rig, tmp_path):
+    """#941: the watch passed the host's identified legs (`host.ik`), while THRESHOLD_DEG (#992: healthy 3-in-a-row max 0.80 deg) and the IMU's fit
+    (host/cal/imuid.py) are both on the CAD legs; on the identified ones a healthy rest reads 0.22 -> 0.76 deg (#992), eating the margin. A plate that
+    agrees with its encoders on the CAD legs reads ok whatever the control's legs say."""
+    ik, cal = rig
+    q = np.zeros(6)
+    t = np.linspace(0.0, 1.0, 100)
+    legs = _Leaning(ik)
+    g = sensor_g(rig, q)
+    assert zeroswatch.look_residual_deg(cal, legs, t, np.tile(q, (100, 1)), np.tile(g, (100, 1)), fresh=True) > 1.9  # (the premise: they disagree)
+    w, *_ = watch_of(monkeypatch, rig, tmp_path, q, g, legs=legs)
+    assert [w.sample() for _ in range(3)] == ["ok"] * 3 and w.last is not None and w.last["residual_deg"] < 0.05
 
 
 @pytest.mark.parametrize(("powered", "holds"), [(True, 1), (False, 0)])

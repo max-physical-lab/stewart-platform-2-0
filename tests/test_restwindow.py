@@ -35,7 +35,7 @@ def plate(monkeypatch, rig, q_reported, g_reads, mode="idle"):
     ik, cal = rig
     status = SimpleNamespace(q=np.asarray(q_reported, float), state="stopped", fault="")
     machine = SimpleNamespace(status=lambda: status, link=None)
-    session = SimpleNamespace(mode=mode, machine=machine, calib=SimpleNamespace(zero_error=np.zeros(6)), host=SimpleNamespace(ik=ik))
+    session = SimpleNamespace(mode=mode, machine=machine, calib=SimpleNamespace(zero_error=np.zeros(6)), host=SimpleNamespace(ik=ik, cad=ik))
     monkeypatch.setattr(restwindow, "store", lambda s: SimpleNamespace(read=lambda: {}))
     monkeypatch.setattr(restwindow.imucal, "of", lambda doc: cal)
     monkeypatch.setattr(restwindow.imucal, "stale", lambda history: False)
@@ -74,7 +74,7 @@ def test_rest_tilt_holds_one_window_off_the_wire_against_the_calibrated_reads(mo
     lines = [{"text": f"imu {x} {y} {z} 0 0 0 0 {1000 * k:07d}"} for k in range(100)]
     status = SimpleNamespace(q=truth - zero)  # (G474 frame: the calibrated reads are these plus the zero error)
     machine = SimpleNamespace(status=lambda: status, link=None, esp=lambda cmd, wait=None: {"lines": lines})
-    s = SimpleNamespace(machine=machine, calib=SimpleNamespace(zero_error=zero), host=SimpleNamespace(ik=rig[0]))
+    s = SimpleNamespace(machine=machine, calib=SimpleNamespace(zero_error=zero), host=SimpleNamespace(ik=rig[0], cad=rig[0]))
     monkeypatch.setattr(restwindow, "store", lambda s: SimpleNamespace(read=lambda: {}))
     monkeypatch.setattr(restwindow.imucal, "of", lambda doc: rig[1])
     monkeypatch.setattr(realesp, "stream_gate", lambda m: None)

@@ -120,7 +120,7 @@ class SlipGuard:
             return None
         cal, q1, f = held
         obs = [slipsolve.Obs.of(cal, q1, f)]
-        return slipsolve.tilt_rms(s.host.ik, cal, obs), slipsolve.tilt_rms(s.host.ik, cal, obs, tuple(range(len(q1))), np.radians(np.asarray(e_deg, float)))
+        return slipsolve.tilt_rms(s.host.cad, cal, obs), slipsolve.tilt_rms(s.host.cad, cal, obs, tuple(range(len(q1))), np.radians(np.asarray(e_deg, float)))
 
     def _imu_denies(self, hit: list[int], e: list[float]) -> bool:
         """The plate IMU against the camera's claim (#585: a person took the calibration board off, the camera read 11° or more off on two legs, the

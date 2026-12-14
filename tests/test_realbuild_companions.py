@@ -97,7 +97,7 @@ def test_a_platform_hub_doubts_its_zeros_on_three_looks_over_the_threshold_and_r
     live = _absent_hub()
     try:
         fake = _fake_session()  # (session_stub's surface; the plate, its IMU and the encoders are the fields the watch reads)
-        fake.mode, fake.machine, fake.calib, fake.host = "idle", machine, SimpleNamespace(zero_error=np.zeros(6)), SimpleNamespace(ik=ik)
+        fake.mode, fake.machine, fake.calib, fake.host = "idle", machine, SimpleNamespace(zero_error=np.zeros(6)), SimpleNamespace(ik=ik, cad=ik)
         hub: Any = live  # (the hub's type does not admit a stand-in session: it is set through Any)
         hub.session = fake
         monkeypatch.setattr(tiltwatch, "store", lambda s: SimpleNamespace(read=lambda: {}, history=lambda: []))

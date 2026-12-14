@@ -65,9 +65,10 @@ def window(s: Any, st: Any) -> tuple[np.ndarray, np.ndarray, np.ndarray] | str:
 
 def look(s: Any, t: np.ndarray, f: np.ndarray, q: np.ndarray) -> float:
     """The look's residual (deg; inf: no pose closes) for one still window, with the IMU's stored calibration. The crank is held at its pose for every
-    sample (a still plate has no motion to subtract). `fresh` is True: the caller has checked the calibration against the zeros (imucal.stale)."""
+    sample (a still plate has no motion to subtract). `fresh` is True: the caller has checked the calibration against the zeros (imucal.stale). On the
+    CAD legs (`host.cad`), as the IMU's fit and THRESHOLD_DEG were measured: the identified ones move a healthy rest from 0.22 to 0.76 deg (#992, #941)."""
     cal = imucal.of(store(s).read())
-    return zeroswatch.look_residual_deg(cal, s.host.ik, t, np.tile(q, (len(t), 1)), f, fresh=True)
+    return zeroswatch.look_residual_deg(cal, s.host.cad, t, np.tile(q, (len(t), 1)), f, fresh=True)
 
 
 class TiltWatch:

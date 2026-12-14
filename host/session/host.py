@@ -114,7 +114,8 @@ class Host:
             raise ValueError(f"host rate {rate} Hz: need > 0")
         if belief not in BELIEFS:
             raise ValueError(f"belief {belief!r}: one of {BELIEFS}")
-        self.ik, self.rate, self.belief_kind = CrankIK(rig), rate, belief
+        self.ik = self.cad = CrankIK(rig)  # `cad`: the CAD legs, kept when `use_ik` takes identified ones: the IMU fit and its watches are on them (#941)
+        self.rate, self.belief_kind = rate, belief
         self.center = self.ik.center
         self.q = self.ik.solve(ZERO, np.zeros(self.ik.n))
         self._solved: tuple[bytes, np.ndarray, np.ndarray] | None = None  # (pose, its crank angles, ok): the last IK with every leg closed
