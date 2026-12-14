@@ -47,8 +47,9 @@ def drive_gate(live, installing: bool = False) -> str | None:
 
 def unseen(live) -> str | None:
     """SC6 (#1120): from rest, a motion starts only on a fresh consistency verdict; a stale one is asked for again now. While something already drives
-    no host look bounds it (the board does), and where no watch can look nothing could ever refresh it (a re-measure of the IMU itself drives)."""
-    if not at_rest(live.session):
+    no host look bounds it (the board does), and where no watch can look nothing could ever refresh it (a re-measure of the IMU itself drives). The
+    crank rig has no plate for the watches to judge."""
+    if live.crank is not None or not at_rest(live.session):
         return None
     v = live.consistency.view(live.session.machine)
     if v["fresh"] or consistency.blind(live) is not None:

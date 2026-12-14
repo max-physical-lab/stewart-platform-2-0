@@ -95,3 +95,11 @@ def test_a_camera_that_has_been_judging_is_not_blind_and_an_off_tilt_watch_is():
     assert consistency.blind(live) is None  # (it looked: it can look)
     now[0] += consistency.FRESH_S + 1.0
     assert consistency.blind(live) == "the IMU tilt watch is off"
+
+
+def test_the_crank_rig_has_no_plate_to_check(monkeypatch):
+    """The watches judge the platform's pose: a crank run is not held for a verdict no watch can give (#1120)."""
+    monkeypatch.setattr(consistency, "blind", lambda live: None)
+    live, _, asked = _resting()
+    live.crank = SimpleNamespace()
+    assert zerogate.unseen(live) is None and not asked
