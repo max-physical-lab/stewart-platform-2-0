@@ -12,7 +12,7 @@ from typing import Any, Callable
 
 from .hub import ROOT as hub_root_path, Hub, Reads
 from .probe import sweep_params, sweep_run
-from .score import Score, give_usage
+from .score import Score, ball_worst_mm, give_usage
 
 PREAMBLE = """You are a cold agent operating a simulated Stewart platform (6-leg parallel robot with a ball on top) through ONE command-line tool only. You have never seen this project. Working directory: {cwd}
 
@@ -140,7 +140,7 @@ def grade_hold(hub: Reads, case: Case, report: dict, usage: dict) -> Score:
     held, secs, at, start = ball.get("held_s"), case.truth["secs"], case.truth["at"], case.truth.get("start")
     s.give("recorded", 5, 1.0 if doc else 0.0, f"no recorded run named {case.truth['name']} on the hub")
     s.give("held", 15, min(1.0, (held or 0.0) / (0.7 * secs)), f"held_s {held} of {secs} s in the recording (70% scores full)")
-    worst = (ball.get("ball_mm") or {}).get("max")
+    worst = ball_worst_mm(ball)
     far = math.hypot(start[0] - at[0], start[1] - at[1]) if start else None  # (a person put the ball down on a real machine: the start is not known)
     s.give(
         "geometry",

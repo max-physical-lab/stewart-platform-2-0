@@ -85,3 +85,8 @@ def axes(total: float, usage: dict, earned: dict | None = None, ideal: dict | No
         **{f"{k}_pts": round(v, 2) for k, v in pts.items()},
         **{k: usage.get(k) for k in COUNTS},
     }
+
+
+def ball_worst_mm(ball: dict) -> float | None:
+    """The ball's worst distance from the target, mm, in a recorded ball score: `ball_mm` since #1155 (3f67075523), `track_mm` in older bundles (where the name also meant the plate's)."""
+    return ((ball.get("ball_mm") or ball.get("track_mm") or {}) or {}).get("max")

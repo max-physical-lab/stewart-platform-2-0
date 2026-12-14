@@ -207,3 +207,12 @@ def test_a_transcript_gives_the_time_the_agent_started(tmp_path):
     path = tmp_path / "t.jsonl"
     path.write_text(json.dumps({"timestamp": "2026-12-15T10:00:30Z"}) + "\n" + json.dumps({"timestamp": "2026-12-15T10:00:10Z"}) + "\n")
     assert measure(path)["began"] == 1797328810.0
+
+
+def test_the_ball_distance_is_read_under_either_name():
+    from evals.agentbench.score import ball_worst_mm
+
+    assert ball_worst_mm({"ball_mm": {"max": 52.6}}) == 52.6  # (#1155: the ball's distance is ball_mm)
+    assert ball_worst_mm({"track_mm": {"max": 41.0}}) == 41.0  # (an older bundle called it track_mm)
+    assert ball_worst_mm({"ball_mm": {"max": 3.0}, "track_mm": {"max": 9.0}}) == 3.0
+    assert ball_worst_mm({}) is None
