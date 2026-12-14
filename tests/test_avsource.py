@@ -109,6 +109,61 @@ def test_the_first_camera_that_opens_is_taken():
         avprobe.first_camera(lambda i: (_ for _ in ()).throw(CameraError(f"no {i}")))
 
 
+class Range:
+    def __init__(self, lo: float, hi: float) -> None:
+        self.lo, self.hi = lo, hi
+
+    def minFrameRate(self):
+        return self.lo
+
+    def maxFrameRate(self):
+        return self.hi
+
+    def minFrameDuration(self):
+        return ("the device's own", self.hi)
+
+
+class Mode:
+    def __init__(self, *ranges: Range) -> None:
+        self.ranges = ranges
+
+    def videoSupportedFrameRateRanges(self):
+        return self.ranges
+
+
+class Media:
+    @staticmethod
+    def CMTimeMake(value, scale):
+        return ("made", value, scale)
+
+
+@pytest.mark.parametrize("fps", [30.0, 120.0])
+def test_a_range_that_ends_at_the_rate_gives_the_devices_own_duration(fps):
+    mode = Mode(Range(30.00003, 30.00003), Range(120.00048, 120.00048))  # (felix's camera: discrete rates, and no 1/120)
+    assert avsource.frame_duration(mode, fps, Media) == ("the device's own", pytest.approx(fps, abs=0.001))
+
+
+def test_a_rate_inside_a_wide_range_is_made_and_one_outside_every_range_is_named():
+    assert avsource.frame_duration(Mode(Range(1.0, 60.0)), 30.0, Media) == ("made", 1, 30)
+    with pytest.raises(CameraError, match="no 60 fps.*30, 120"):
+        avsource.frame_duration(Mode(Range(30.0, 30.0), Range(120.0, 120.0)), 60.0, Media)
+
+
+def test_one_path_the_device_refuses_does_not_end_the_probe(monkeypatch, capsys):
+    def probe(path, seconds, fps):
+        if path == "bgra":
+            raise ValueError("NSInvalidArgumentException")
+        raise CameraError("not there")
+
+    monkeypatch.setattr(sys, "platform", "darwin")
+    monkeypatch.setattr(avprobe.camowner, "refuse_if_owned", lambda *a: None)
+    monkeypatch.setattr(avprobe, "probe", probe)
+    monkeypatch.setattr(avprobe, "PAUSE_S", 0.0)
+    assert avprobe.main(["--formats", "bgra,2vuy"]) == 1
+    out = capsys.readouterr().out
+    assert "NSInvalidArgumentException" in out and "2vuy   ERROR not there" in out
+
+
 def test_camd_refuses_a_capture_it_does_not_know(monkeypatch, capsys):
     monkeypatch.setattr(sys, "argv", ["camd", "--capture", "av:rgb24"])
     with pytest.raises(SystemExit) as e:

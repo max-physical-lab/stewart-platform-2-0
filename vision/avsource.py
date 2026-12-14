@@ -115,6 +115,18 @@ def _pick_format(device, w: int, h: int, fps: float, CoreMedia):
     return best[1]
 
 
+def frame_duration(fmt, fps: float, CoreMedia):
+    """The frame duration to set on the device format `fmt` for `fps`. Where a range ends at `fps`, the device's own CMTime: a UVC camera
+    offers 1000000/120000480 s for its 120 fps and raises NSInvalidArgumentException on 1/120. 1/fps only inside a wider range."""
+    ranges = fmt.videoSupportedFrameRateRanges()
+    for r in ranges:
+        if abs(r.maxFrameRate() - fps) < 0.01:
+            return r.minFrameDuration()
+    if any(r.minFrameRate() < fps < r.maxFrameRate() for r in ranges):
+        return CoreMedia.CMTimeMake(1, int(round(fps)))
+    raise CameraError(f"camera offers no {fps:g} fps in this mode ({', '.join(f'{r.maxFrameRate():g}' for r in ranges)})")
+
+
 class AvSource(Source):
     def __init__(
         self,
@@ -133,12 +145,12 @@ class AvSource(Source):
             raise CameraError(f"camera {index} is not there ({len(devices)} video devices)")
         device = devices[index]
         chosen = _pick_format(device, width, height, fps, CoreMedia)
+        frame = frame_duration(chosen, fps, CoreMedia)
         ok, err = device.lockForConfiguration_(None)
         if not ok:
             raise CameraError(f"camera {index}: configuration refused ({err})")
         try:
             device.setActiveFormat_(chosen)
-            frame = CoreMedia.CMTimeMake(1, int(round(fps)))
             device.setActiveVideoMinFrameDuration_(frame)
             device.setActiveVideoMaxFrameDuration_(frame)
         finally:

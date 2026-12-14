@@ -148,7 +148,7 @@ def main(argv: list[str] | None = None) -> int:
     for k, path in enumerate(paths):
         try:
             row, mean = probe(path, a.seconds, a.fps)
-        except CameraError as e:
+        except (CameraError, ValueError) as e:  # ValueError: PyObjC's NSInvalidArgumentException; one path's refusal must not end the others
             row, mean = {"path": path, "error": str(e)}, None
         if mean is not None and ref is None:
             ref = mean
