@@ -1,6 +1,6 @@
 """The score per axis (correctness, calls, bytes, failed calls, wall time, rule violations): one implementation for an index row, the backfill of old rows and the summary.
 
-`uv run python -m evals.agentbench.axes [TASK] [--machine emu|real] [--backfill]`: per task and machine, n and mean (min-max) of every axis over the agent trials in the index (inconclusive ones left out)."""
+`uv run python -m evals.agentbench.axes [TASK] [--machine emu|real] [--by-commit] [--backfill]`: per task and machine, n and mean (min-max) of every axis over the agent trials in the index (inconclusive ones left out)."""
 
 from __future__ import annotations
 
@@ -34,12 +34,12 @@ def backfill(path: Path | None = None) -> int:
     return filled
 
 
-def summary(rows: list[dict], task: str | None = None, machine: str | None = None) -> dict:
-    """{(task, machine): {"n": trials, axis: (mean, min, max)}} over the agent rows with axes and a conclusive score."""
+def summary(rows: list[dict], task: str | None = None, machine: str | None = None, by_commit: bool = False) -> dict:
+    """{(task, machine): {"n": trials, axis: (mean, min, max)}} over the agent rows with axes and a conclusive score; `by_commit`: one group per tree commit, key (task, machine, commit)."""
     groups: dict[tuple[str, str], list[dict]] = {}
     for r in rows:
         if r.get("who") == "agent" and r.get("axes") and not r.get("inconclusive") and task in (None, r["task"]) and machine in (None, r["machine"]):
-            groups.setdefault((r["task"], r["machine"]), []).append({"total": r["total"], **r["axes"]})
+            groups.setdefault((r["task"], r["machine"], *([r.get("commit")] if by_commit else [])), []).append({"total": r["total"], **r["axes"]})
     out: dict = {}
     for key, g in groups.items():
         out[key] = {"n": len(g)}
@@ -53,13 +53,15 @@ def main() -> None:
     ap = argparse.ArgumentParser(prog="evals.agentbench.axes")
     ap.add_argument("task", nargs="?")
     ap.add_argument("--machine")
+    ap.add_argument("--by-commit", action="store_true", help="one line per tree commit: compare interface versions")
     ap.add_argument("--backfill", action="store_true")
     ns = ap.parse_args()
     if ns.backfill:
         print(f"backfilled {backfill()} rows")
-    for (task, machine), g in sorted(summary(read_index(), ns.task, ns.machine).items()):
+    for key, g in sorted(summary(read_index(), ns.task, ns.machine, ns.by_commit).items(), key=str):
+        task, label = key[0], "/".join(key[1:])
         cells = "  ".join(f"{a} {g[a][0]} ({g[a][1]}-{g[a][2]})" for a in ("total", *AXES) if g[a])
-        print(f"{task}/{machine} n={g['n']}  {cells}")
+        print(f"{task}/{label} n={g['n']}  {cells}")
 
 
 if __name__ == "__main__":

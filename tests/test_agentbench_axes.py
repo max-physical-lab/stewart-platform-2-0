@@ -58,3 +58,10 @@ def test_the_summary_groups_by_task_and_machine_and_leaves_out_inconclusive_tria
     assert got[("hold", "real")]["n"] == 1
     assert axes_mod.summary([row(60.0)], machine="real") == {}
     assert got[("hold", "emu")]["correct"] == pytest.approx((50.0, 40.0, 60.0))
+
+
+def test_summary_by_commit_keeps_interface_versions_apart():
+    row = lambda c, t: {"who": "agent", "task": "hold", "machine": "emu", "commit": c, "total": t, "axes": {"correct": 50.0, "calls": 4}}
+    got = axes_mod.summary([row("aaa", 80.0), row("aaa", 90.0), row("bbb", 70.0)], by_commit=True)
+    assert got[("hold", "emu", "aaa")]["n"] == 2 and got[("hold", "emu", "aaa")]["total"][0] == 85.0 and got[("hold", "emu", "bbb")]["n"] == 1
+    assert axes_mod.summary([row("aaa", 80.0), row("bbb", 70.0)])[("hold", "emu")]["n"] == 2
