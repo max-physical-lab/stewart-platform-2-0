@@ -18,30 +18,8 @@ from host.session import modegate
 from tests.readiness_fixtures import readiness_live, readiness_session, state_tree  # noqa: F401 (state_tree is autouse)
 
 
-class _BrokenStderr:
-    """A stderr that cannot be written (full disk, closed pipe): every write raises."""
-
-    def write(self, _s: str) -> int:
-        raise OSError(28, "No space left on device")
-
-    def flush(self) -> None:
-        raise OSError(28, "No space left on device")
-
-
-def test_a_stderr_that_cannot_be_written_never_escapes_the_push(monkeypatch):
-    """BLOCK 1: the print is part of the failure path and must not raise: push returns, and the frame loop lives (no frame failure)."""
-    monkeypatch.setattr(sys, "stderr", _BrokenStderr())
-
-    def boom(readiness_live, _revs):
-        raise RuntimeError("the document broke")
-
-    monkeypatch.setattr(modegate, "report", boom)
-    live = readiness_live(readiness_session("on"))
-    live.ready.push(live, [].append)  # must not raise
-
-
 def test_the_frame_loop_survives_a_stderr_that_cannot_be_written(monkeypatch):
-    monkeypatch.setattr(sys, "stderr", _BrokenStderr())
+    monkeypatch.setattr(sys, "stderr", _Stderr(OSError(28, "No space left on device")))
     monkeypatch.setattr(realframe, "frame", lambda readiness_live: {"type": "frame"})
     monkeypatch.setattr(modegate, "report", lambda readiness_live, _revs: (_ for _ in ()).throw(RuntimeError("broke")))
     out: list[dict] = []

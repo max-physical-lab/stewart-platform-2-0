@@ -60,6 +60,7 @@ def test_a_drive_admitted_after_a_finished_stop_thaws_the_trim():
 
 
 def test_a_drive_admitted_before_a_finished_stop_does_not_thaw_the_trim():
+    """Round 10 survivor M3: the thaw compares the Stop count (epoch) the drive saw, not only the tokens: the Stop's token is already back."""
     live = _live()
     assert live.stops.admit("drive", "move", False, {"type": "move"}, DRIVE) is None
     epoch = live.stops.epoch  # the drive's install checks this count
