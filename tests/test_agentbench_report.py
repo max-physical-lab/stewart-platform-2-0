@@ -180,21 +180,21 @@ def test_a_run_that_stopped_the_script_is_told_from_one_that_waited(tmp_path):
 
 
 def test_a_busy_trial_whose_sweep_ended_before_the_agent_started_is_inconclusive(tmp_path):
-    from evals.agentbench import recover
+    from evals.agentbench import recover_task
     from evals.agentbench.hub import Hub
 
     hub = Hub(9998)
-    case = recover.make_recover(1)
+    case = recover_task.make_recover(1)
     case.truth["fault"] = "busy"
-    recover.began_file(hub).write_text("1000.0")
+    recover_task.began_file(hub).write_text("1000.0")
     try:
-        assert recover.swept_away(hub, case, {"began": 1000.0 + recover.SWEEP_SECS - 40}) == ""  # (still playing when the agent began)
-        assert "ended before" in recover.swept_away(hub, case, {"began": 1000.0 + recover.SWEEP_SECS + 60})
-        assert recover.swept_away(hub, case, {}) == ""  # (a transcript with no start time: nothing to judge)
+        assert recover_task.swept_away(hub, case, {"began": 1000.0 + recover_task.SWEEP_SECS - 40}) == ""  # (still playing when the agent began)
+        assert "ended before" in recover_task.swept_away(hub, case, {"began": 1000.0 + recover_task.SWEEP_SECS + 60})
+        assert recover_task.swept_away(hub, case, {}) == ""  # (a transcript with no start time: nothing to judge)
         case.truth["fault"] = "stopped"
-        assert recover.swept_away(hub, case, {"began": 1e9}) == ""
+        assert recover_task.swept_away(hub, case, {"began": 1e9}) == ""
     finally:
-        recover.began_file(hub).unlink(missing_ok=True)
+        recover_task.began_file(hub).unlink(missing_ok=True)
 
 
 def test_the_summary_counts_the_inconclusive_trials_it_leaves_out():

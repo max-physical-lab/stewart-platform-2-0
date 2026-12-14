@@ -2,12 +2,12 @@
 
 from __future__ import annotations
 
-from . import audit, doubted, locate, recover, relay, tour, unknown
+from . import audit, doubted, locate, recover_task, relay, tour, unknown
 from .tasks import TASKS as _BASE, Task
 
 TASKS: dict[str, Task] = {
     **_BASE,
-    "recover": recover.TASK,
+    "recover": recover_task.TASK,
     "tour": tour.TASK,
     "unknown": unknown.TASK,
     "doubted": doubted.TASK,
