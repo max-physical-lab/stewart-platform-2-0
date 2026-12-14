@@ -138,26 +138,41 @@ def spread(xs: list[float]) -> dict[str, Any]:
     return {"n": len(xs), "median_s": statistics.median(xs) if xs else None, "p90_s": pct(xs, 0.9) if xs else None}
 
 
-def lint(now: float) -> dict[str, Any] | None:
-    """3: `tools/lint.sh` runs of the last 24 h from the jobdesk ledger (run seconds, queue wait excluded): the failure rate; the failed runs by the tier
-    that stopped them (1: ruff/format/complexity/env, 2: rules/types) with median and p90; passing runs; and the failed runs before #1031 for comparison."""
+def lint_runs() -> list[dict[str, Any]]:
+    """The `tools/lint.sh` rows of the jobdesk ledger that carry a finish time, a return code and the run seconds (queue wait is not in `run_s`)."""
     try:
         rows = [json.loads(line) for line in (jobdesk_dir() / "ledger.jsonl").read_text().splitlines() if line.strip()]
     except (OSError, ValueError):
-        return None
-    runs = [r for r in rows if str(r.get("key", "")).endswith("tools/lint.sh") and "at" in r and "rc" in r and "run_s" in r]
+        return []
+    return [r for r in rows if str(r.get("key", "")).endswith("tools/lint.sh") and {"at", "rc", "run_s"} <= r.keys()]
+
+
+def failure_tier(token: str, tiers: dict[str, int]) -> str:
+    """Which tier a failed run stopped at ("1" / "2"), or "other": a stage of an older lint.sh (not in the current table) or no log."""
+    found = [tiers[n] for n in failed_stages(token) if n in tiers]
+    return str(max(found)) if found and max(found) in (1, 2) else "other"
+
+
+def secs(rows: list[dict[str, Any]], failed: bool) -> list[float]:
+    return [float(r["run_s"]) for r in rows if (r["rc"] != 0) == failed]
+
+
+def lint(now: float) -> dict[str, Any] | None:
+    """3: `tools/lint.sh` runs of the last 24 h from the jobdesk ledger (run seconds, queue wait excluded): the failure rate; the failed runs by the tier
+    that stopped them (1: ruff/format/complexity/env, 2: rules/types) with median and p90; passing runs; and the runs before #1031 for comparison."""
+    runs = lint_runs()
     cut = run("git", "log", "-1", "--format=%ct", TIERED_SINCE)
     cut_at = float(cut) if cut and cut.strip().isdigit() else None
     last = [r for r in runs if r["at"] >= now - 86400]
-    if not last:
+    if not last or cut_at is None:
         return None
-    tiers = lint_tiers((Path(ROOT) / "tools" / "lint.sh").read_text())
+    tiers = lint_tiers((ROOT / "tools" / "lint.sh").read_text())
+    new = [r for r in last if r["at"] >= cut_at]  # the tiered lint.sh; older runs ran the old one and are the "before"
+    old = [r for r in runs if r["at"] < cut_at]
     by: dict[str, list[float]] = {"1": [], "2": [], "other": []}
-    new = [r for r in last if cut_at is not None and r["at"] >= cut_at]  # the tiered lint.sh; older runs ran the old one and are the "before"
-    for r in (r for r in new if r["rc"] != 0):
-        names = [tiers[n] for n in failed_stages(r["token"]) if n in tiers]
-        by[str(max(names)) if names and max(names) in (1, 2) else "other"].append(float(r["run_s"]))
-    old = [r for r in runs if cut_at is not None and r["at"] < cut_at]
+    for r in new:
+        if r["rc"] != 0:
+            by[failure_tier(r["token"], tiers)].append(float(r["run_s"]))
     return {
         "runs": len(last),
         "failed": sum(1 for r in last if r["rc"] != 0),
@@ -165,9 +180,9 @@ def lint(now: float) -> dict[str, Any] | None:
         "tier1": spread(by["1"]),
         "tier2": spread(by["2"]),
         "other": len(by["other"]),
-        "passed": spread([float(r["run_s"]) for r in new if r["rc"] == 0]),
-        "before": spread([float(r["run_s"]) for r in old if r["rc"] != 0]),
-        "before_passed": spread([float(r["run_s"]) for r in old if r["rc"] == 0]),
+        "passed": spread(secs(new, False)),
+        "before": spread(secs(old, True)),
+        "before_passed": spread(secs(old, False)),
     }
 
 
