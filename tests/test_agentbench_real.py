@@ -14,6 +14,11 @@ from tests.test_agentbench_tour import TourHub
 SESSION = {"stamp": 4242, "args": {}, "url": "real"}
 
 
+@pytest.fixture(autouse=True)
+def _no_waiting(monkeypatch):
+    monkeypatch.setattr(real.time, "sleep", lambda s: None)  # (the ball check re-reads the camera a few seconds apart)
+
+
 def test_the_real_prompt_says_it_is_a_real_machine_with_guards_and_no_emulator():
     case, _ = real.build("hold", 1, SESSION)
     text = case.prompt(real.RealHub(), "/x")
@@ -288,3 +293,26 @@ def test_the_harness_logs_every_command_it_sends_with_the_reply(tmp_path, monkey
     real.RealHub("real").cli("power", "enable")
     rows = [json.loads(line) for line in (tmp_path / "log.jsonl").read_text().splitlines()]
     assert rows[0]["args"] == ["power", "enable"] and rows[0]["ok"] is False and "refused" in rows[0]["reply"]
+
+
+class _Camera:
+    """A hub whose `sense` answers the given balls one after the other (the last one stays)."""
+
+    def __init__(self, *balls: dict) -> None:
+        self.balls, self.n = list(balls), 0
+
+    def cli(self, *args: str) -> dict:
+        assert args == ("sense",)
+        ball = self.balls[min(self.n, len(self.balls) - 1)]
+        self.n += 1
+        return {"result": {"ball": ball}}
+
+
+def test_a_ball_must_read_on_the_plate_at_one_place_three_times_running():
+    steady: Any = _Camera({"on_plate": True, "xy_mm": [-116.0, 74.0]}, {"on_plate": True, "xy_mm": [-118.0, 75.0]}, {"on_plate": True, "xy_mm": [-117.0, 73.0]})
+    real.need_ball(steady)
+    jumping: Any = _Camera({"on_plate": True, "xy_mm": [-116.0, 74.0]}, {"on_plate": False, "xy_mm": [70.0, -173.0]})
+    with pytest.raises(real.Skip):
+        real.need_ball(jumping)
+    coldstart: Any = _Camera({"on_plate": False}, {"on_plate": True, "xy_mm": [0.0, 0.0]})  # (the first read misses, the later ones agree)
+    real.need_ball(coldstart)
