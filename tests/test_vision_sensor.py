@@ -15,7 +15,7 @@ import pytest
 from hw.camera import Frame
 from vision import cli, synth
 from vision.detect import Detection
-from vision.sensor import CHECK_S, GONE, VisionSensor
+from vision.sensor import CHECK_S, CONFIRM, GONE, VisionSensor
 from vision.source import Grab, Source, VideoSource
 from vision.validate import Case, camera, scene
 
@@ -60,7 +60,8 @@ def test_replay_gives_frames_with_the_documented_fields_and_units(cam, clip):
     s.stop()
     assert len(frames) == 12
     assert [f.t for f in frames] == pytest.approx([k / 120 for k in range(12)], abs=1e-9)  # the file's clock
-    for f, (px, d) in zip(frames, truth, strict=True):
+    assert all(f.px is None for f in frames[: CONFIRM - 1])  # not told before it has been there CONFIRM frames
+    for f, (px, d) in zip(frames[CONFIRM - 1 :], truth[CONFIRM - 1 :], strict=True):
         assert type(f) is Frame and dataclasses.fields(f) == dataclasses.fields(Frame)
         assert f.ready == pytest.approx(f.t + 0.020)  # the source's declared latency, virtual
         assert f.px is not None and f.px.shape == (2,) and f.d_px is not None
@@ -68,7 +69,7 @@ def test_replay_gives_frames_with_the_documented_fields_and_units(cam, clip):
         assert abs(f.d_px - d) < 2.5
         assert np.isnan(f.truth).all() and f.xy is None  # no truth on a real machine; the host fills xy
     r = s.report()
-    assert r["frames"] == 12 and r["found"] == 12 and r["track"] >= 10 and r["dropped_queue"] == 0
+    assert r["frames"] == 12 and r["found"] == r["track"] == 12 - (CONFIRM - 1) and r["dropped_queue"] == 0
     assert r["stamp"] == "driver" and r["detect_ms"]["mean"] > 0
 
 
@@ -102,8 +103,8 @@ class Gone:
 @pytest.mark.parametrize("detector, kept", [(Lamp, True), (Gone, False)])
 def test_a_spot_the_host_names_is_left_out_and_forgotten_once_its_outline_is_gone(cam, detector, kept):
     """#630, #638: the lamp stays a spot while it shines; a spot with no outline for GONE looks is forgotten."""
-    n = int((GONE + 2) * CHECK_S / 0.25)
-    s = VisionSensor(ListSource([Grab(blank(), 1.0 + 0.25 * k, None, k) for k in range(n)]), cam, cast(Any, detector()), queue_max=n, autostart=False)
+    n = int((GONE + 2) * CHECK_S / 0.04)
+    s = VisionSensor(ListSource([Grab(blank(), 1.0 + 0.04 * k, None, k) for k in range(n)]), cam, cast(Any, detector()), queue_max=n, autostart=False)
     s.spot((200.0, 100.0), 40.0)
     s.start()
     frames = drain(s, n)
@@ -148,6 +149,38 @@ def test_a_spot_pushed_out_takes_its_miss_count_with_it(cam):
     drain(s, 1)
     s.stop()
     assert set(s.misses) <= set(s.spots)
+
+
+class Seen:
+    """A detector that answers from a script, one entry a frame: a pixel, or None."""
+
+    def __init__(self, script):
+        self.script = list(script)
+
+    def detect(self, gray, prior=None, decoys=None, spots=()):
+        u = self.script.pop(0)
+        if u is None:
+            return None
+        px = np.array((u, 60.0))
+        return Detection(px, 40.0, 0.9, px, (40.0, 40.0), 64, 64, 10.0, 0.2, "acquire")
+
+
+@pytest.mark.parametrize(
+    "script, told",
+    [
+        ((60.0, 62.0, 64.0), (False, True, True)),  # one ball, moving: told from the second frame
+        ((60.0, 200.0, 90.0, 250.0, 20.0), (False,) * 5),  # an outline here and there is never a ball
+        ((60.0, None, 61.0), (False, False, True)),  # a frame missed (under MAX_GAP) does not start over
+        ((60.0, 61.0, 200.0, 62.0, None, 63.0), (False, True, False, True, False, True)),  # the ball just told is told at once
+    ],
+)
+def test_a_ball_is_told_only_once_it_has_been_there_frames_in_a_row(cam, script, told):
+    n = len(script)
+    s = VisionSensor(ListSource([Grab(blank(), 1 + k / 120, None, k) for k in range(n)]), cam, cast(Any, Seen(script)), queue_max=n, autostart=False)
+    s.start()
+    frames = drain(s, n)
+    s.stop()
+    assert tuple(f.px is not None for f in frames) == told
 
 
 def test_stamp_lag_moves_the_exposure_not_the_arrival(cam, clip):

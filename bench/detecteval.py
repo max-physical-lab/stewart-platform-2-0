@@ -3,7 +3,7 @@
     uv run python -m bench.detecteval cut NAME --clip pp-lamp0 --at 5 --secs 3 --radius 20 [--gone 1.6 --ignore U,V] [--still U,V]    # <state>/board/NAME and its tape
     uv run python -m bench.detecteval empty SNAP_DIR --clip empty-lamp1 [--ignore U,V]        # camd snaps with no ball to be found
     uv run python -m bench.detecteval sheet -o DIR                                               # each clip's truth drawn, to be looked at
-    uv run python -m bench.detecteval score [--detect FILE.py] [--base OUT.json] [-o OUT.json]    # every clip, then per ball and scene
+    uv run python -m bench.detecteval score [--detect DETECTOR] [--confirm N] [--base SCORES] [-o SCORES]   # then per ball and scene
 
 Clips live outside the repo (they show the room): SP2_DETECT_EVAL, else ~/sp2-state/fixtures/detect-eval, beside the camera's calibration. A clip
 is <name>.npz: the frames (camd's own JPEGs, byte for byte; a recording's are half size), their times, the ball's model pixel in each (NaN: not
@@ -11,8 +11,9 @@ known) and whether it is `gone` (not to be found: a reading at its pixel, if it 
 ball half hidden). The truth is what the live detector tracked, gaps up to GAP_S filled and jumps dropped: what it saw wrong for longer is taken
 for the ball, so look at the sheet. The gate is the hubs' (the bench ball), whatever ball the clip shows.
 
-Three readings: `search` every SEARCH_EVERY-th frame by itself; `acquire` from every ACQUIRE_STEP_S the search until it answers (how long to the ball, and how often
-something else answers first, which a track would then hold); `sensor` the clip through VisionSensor (search, then track): what balance is told.
+Three readings: `search` every SEARCH_EVERY-th frame by itself; `acquire` from every ACQUIRE_STEP_S a fresh VisionSensor until it first tells a
+ball (how long to the right one, and how often something else is told first, which a track would then hold); `sensor` the clip through one
+VisionSensor (search, then track): what balance is told. --confirm sets VisionSensor's CONFIRM (1: every search answer is told).
 A group is the clips that share a name up to its trailing "-N" (one ball in one scene; never averaged across groups). Its rates carry a 95 %
 interval over BLOCK_S blocks of its frames; with --base, the change from that run and the interval of the change, block by block."""
 
@@ -36,11 +37,12 @@ from core import paths
 from core.rig import rig_of
 from host.rules.applied import Applied
 from hw.ball import BALLS, BENCH
-from hw.camera import Camera
+from hw.camera import Camera, Frame
 from vision import cli
 from vision import detect as current
+from vision import sensor as vision_sensor
 from vision.sensor import VisionSensor
-from vision.source import Grab, Source, Want, always
+from vision.source import Grab, Source, Want, always, packets
 
 GAP_S, JUMP_PX = 0.6, 60.0  # truth: gaps up to this are filled from both sides; a point this far from its neighbors' median is dropped
 ACQUIRE_STEP_S = 0.5
@@ -78,6 +80,7 @@ def scene(calibration: Path) -> Scene:
 def full(jpeg: np.ndarray) -> np.ndarray:
     """The frame, gray, at the camera's own 1280 px width (a recording's is half that)."""
     frame = cv2.imdecode(jpeg, cv2.IMREAD_GRAYSCALE)
+    assert frame is not None  # (cut from a recording that decodes)
     return frame if frame.shape[1] >= 1280 else cv2.resize(frame, None, fx=2, fy=2, interpolation=cv2.INTER_CUBIC)
 
 
@@ -122,14 +125,7 @@ def cut(name: str, clip: str, at: float, secs: float, radius: float, gone_s: flo
     mono = np.array([json.loads(x)["mono"] for x in (video / "rows.jsonl").read_text().splitlines()])
     offset = br.clock_offset(mono, b.t)
     lo, hi = (int(i) for i in np.searchsorted(mono - mono[0], [at, at + secs]))
-    cap = cv2.VideoCapture(str(video / "video.avi"), cv2.CAP_FFMPEG, [cv2.CAP_PROP_FORMAT, -1])  # (the packets, not decoded)
-    frames = []
-    for i in range(hi):
-        ok, packet = cap.read()
-        if not ok:
-            break
-        if i >= lo:
-            frames.append(packet.ravel().copy())
+    frames = packets(str(video / "video.avi"), lo, hi)
     if not frames:
         raise SystemExit(f"{name}: no frames {at}..{at + secs} s into it (it is {mono[-1] - mono[0]:.0f} s)")
     t = mono[lo : lo + len(frames)] - offset
@@ -152,14 +148,15 @@ class ClipSource(Source):
 
     virtual = True
 
-    def __init__(self, clip: Clip):
-        self.clip, self.i, self.t, self.info = clip, 0, 0.0, {}
+    def __init__(self, clip: Clip, first: int = 0):
+        self.clip, self.i, self.info = clip, first, {}
+        self.t, self.done = float(clip.t[first]), False
 
     def now(self) -> float:
         return self.t
 
     def read(self, want: Want = always) -> Grab | None:
-        if self.i >= len(self.clip.jpeg):
+        if self.done or self.i >= len(self.clip.jpeg):
             return None
         i, self.i = self.i, self.i + 1
         self.t = float(self.clip.t[i])
@@ -179,19 +176,20 @@ def verdict(px: np.ndarray | None, d_px: float, truth: np.ndarray, gone: bool, b
     return "hit" if np.hypot(*(px - truth)) <= 0.5 * ball_d and 2 / 3 <= d_px / ball_d <= 1.5 else "false"
 
 
-def acquisitions(t: np.ndarray, found: list[str]) -> tuple[list[float], int, int]:
-    """From every ACQUIRE_STEP_S, the first frame the search answers on: (the seconds to each right answer, wrong first answers, starts)."""
-    waits, wrong, starts = [], 0, 0
-    for start in np.arange(0.0, max(float(t[-1]) - ACQUIRE_STEP_S, 1e-9), ACQUIRE_STEP_S):
-        starts += 1
-        for x, v in zip(t, found, strict=True):
-            if x < start or v not in ("hit", "false"):
-                continue
-            if v == "hit":
-                waits.append(round(float(x - start), 3))
-            wrong += v == "false"
-            break
-    return waits, wrong, starts
+def first_told(clip: Clip, view: Scene, detector, first: int) -> tuple[float, Frame] | None:
+    """(its time, the frame) of the first ball a fresh sensor tells from frame `first` on; None: none."""
+    source, found = ClipSource(clip, first), []
+
+    def seen(_gray: np.ndarray, f: Frame, g: Grab) -> None:
+        if f.px is not None and not found:
+            found.append((g.t_recv, f))
+            source.done = True
+
+    sensor = VisionSensor(source, view.cam, detector, probe=seen, autostart=False)
+    sensor.start()
+    sensor.ended.wait()
+    sensor.update()
+    return found[0] if found else None
 
 
 def jitter(px: list) -> list[float]:
@@ -243,7 +241,17 @@ def score_clip(clip: Clip, view: Scene, mod: ModuleType) -> dict:
         v, _ = judge(f.px, f.d_px or 0.0, i)
         told.append(v)
         path.append(f.px if v == "hit" else None)
-    waits, wrong, starts = acquisitions(clip.t[::SEARCH_EVERY], search)
+    waits, wrong, starts = [], 0, 0
+    for at in np.arange(0.0, max(float(clip.t[-1]) - ACQUIRE_STEP_S, 1e-9), ACQUIRE_STEP_S):
+        starts += 1
+        first = first_told(clip, view, detector(), int(np.searchsorted(clip.t, at)))
+        if first is None:
+            continue
+        t, f = first
+        v, _ = judge(f.px, f.d_px or 0.0, int(np.searchsorted(clip.t, t)))
+        wrong += v == "false"
+        if v == "hit":
+            waits.append(round(t - float(at), 3))
     return {
         "search": "".join(CODE[v] for v in search),
         "acquire": {"starts": starts, "right": len(waits), "wrong_first": wrong, "wait_s": waits},
@@ -282,6 +290,16 @@ def share(counts: np.ndarray) -> np.ndarray:
     return 100 * total[..., 0] / np.maximum(total[..., 1], 1)
 
 
+def cell(rng: np.random.Generator, results: list[dict], base: list[dict] | None, key: str, want: str) -> str:
+    """One rate of a group of clips, %, with its block-bootstrap interval: the rate's own, or its change from `base`'s."""
+    now = blocks(results, key, want)
+    draw = rng.integers(0, len(now), (DRAWS, len(now)))
+    was = None if base is None else blocks(base, key, want)
+    lo, hi = np.percentile(share(now[draw]) if was is None else share(now[draw]) - share(was[draw]), [2.5, 97.5])
+    delta = "" if was is None else f" Δ{share(now) - share(was):+.1f}"
+    return f"{key} {want} {share(now):5.1f}{delta} [{lo:.1f}, {hi:.1f}]"
+
+
 def groups(results: dict[str, dict], base: dict[str, dict] | None) -> list[str]:
     """One line per ball and scene: miss and false of the search, hit and false of the sensor (%, with intervals), acquisition, error."""
     rng, out = np.random.default_rng(0), []
@@ -289,25 +307,20 @@ def groups(results: dict[str, dict], base: dict[str, dict] | None) -> list[str]:
     for clip in sorted(results):
         names.setdefault(re.sub(r"-\d+$", "", clip), []).append(clip)
     for name, clips in names.items():
-        cells = []
-        for key, want in RATES:
-            now = blocks([results[c] for c in clips], key, want)
-            draw = rng.integers(0, len(now), (DRAWS, len(now)))
-            was = None if base is None else blocks([base[c] for c in clips], key, want)
-            boot = share(now[draw]) if was is None else share(now[draw]) - share(was[draw])
-            lo, hi = np.percentile(boot, [2.5, 97.5])
-            delta = "" if was is None else f" Δ{share(now) - share(was):+.1f}"
-            cells.append(f"{key} {want} {share(now):5.1f}{delta} [{lo:.1f}, {hi:.1f}]")
-        waits = [w for c in clips for w in results[c]["acquire"]["wait_s"]]
-        err = [e for c in clips for e in results[c]["err_px"]]
+        got, was = [results[c] for c in clips], None if base is None else [base[c] for c in clips]
+        cells = [cell(rng, got, was, key, want) for key, want in RATES]
+        waits = [w for r in got for w in r["acquire"]["wait_s"]]
+        err = [e for r in got for e in r["err_px"]]
         acq = f"acquire p95 {np.percentile(waits, 95):.2f} s" if waits else "acquire -"
-        wrong = sum(results[c]["acquire"]["wrong_first"] for c in clips)
+        wrong = sum(r["acquire"]["wrong_first"] for r in got)
         out.append(f"{name:14s} ({len(clips)}) " + " | ".join(cells) + f" | {acq} wrong {wrong} | err {np.median(err) if err else float('nan'):.2f} px")
     return out
 
 
-def score(detect: Path | None, base: Path | None, out: Path | None) -> None:
+def score(detect: Path | None, confirm: int | None, base: Path | None, out: Path | None) -> None:
     view, mod, results = scene(clips_dir() / "calibration.json"), load_detect(detect), {}
+    if confirm is not None:
+        vision_sensor.CONFIRM = confirm
     for path in sorted(clips_dir().glob("*.npz")):
         results[path.stem] = score_clip(load(path), view, mod)
         print(line(path.stem, results[path.stem]), flush=True)
@@ -351,6 +364,7 @@ def main(argv: list[str] | None = None) -> None:
         p.add_argument("--ignore", help="raw full-size px u,v of what is left of a ball not to be found: a reading there is not judged")
     s = sub.add_parser("score", help="every clip")
     s.add_argument("--detect", type=Path, help="another detect.py to score (A/B)")
+    s.add_argument("--confirm", type=int, help="VisionSensor's CONFIRM instead of its own")
     s.add_argument("--base", type=Path, help="an earlier -o file: each rate's change from it, with the interval of the change")
     s.add_argument("-o", "--out", type=Path)
     h = sub.add_parser("sheet", help="the clips' truth, drawn")
@@ -361,7 +375,7 @@ def main(argv: list[str] | None = None) -> None:
     elif a.verb == "empty":
         empty(a.snaps, a.clip, a.ignore)
     elif a.verb == "score":
-        score(a.detect, a.base, a.out)
+        score(a.detect, a.confirm, a.base, a.out)
     else:
         sheet(a.out)
 

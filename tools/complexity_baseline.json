@@ -410,9 +410,5 @@
  "vision/camd_http.py::make_handler": {
   "cc": 0,
   "stmts": 55
- },
- "vision/sensor.py::VisionSensor._process": {
-  "cc": 17,
-  "stmts": 0
  }
 }

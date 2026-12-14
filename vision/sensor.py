@@ -3,7 +3,7 @@
 `VisionSensor` reads a `Source` (vision/source.py: USB or a video) on its own thread, runs the `Detector` on each
 frame, and queues `Frame(t, ready, px, truth, d_px=…)` in the units plant/sensor.py documents: `t` the exposure
 (host clock, s), `ready` when the host has it (after detection), `px` the ball center's pixel (the model's convention,
-None: not seen or below the confidence floor), `d_px` the apparent diameter. `truth` is NaN (the real machine has no truth)
+None: not seen, below the confidence floor, or not yet CONFIRM frames in a row), `d_px` the apparent diameter. `truth` is NaN (the real machine has no truth)
 and `xy` stays for the host's own reading (host/session/modes.py Balance). The host polls `update()` each tick exactly as it does
 a simulated `Sensor` (host/session/runner.py), and the filters see nothing different.
 
@@ -36,6 +36,16 @@ MAX_GAP = 0.06  # s: a ball last seen longer ago than this is searched for, not 
 SPOTS = 16  # the room's outlines kept, the newest
 CHECK_S = 1.0  # s between looks at one spot: is its outline still there
 GONE = 3  # looks without it: the spot is forgotten
+# A ball is told only once CONFIRM frames in a row had it, each where the one before said (within half its diameter, its size within a
+# third): a search's false outline is seldom there twice (#1040). One told less than HOLD ago and back where it was is the same ball.
+CONFIRM = 2
+HOLD = 0.5  # s
+NEAR_PX, NEAR_D = 0.5, 4 / 3
+
+
+def _same(det: Detection, ref: tuple[float, float, float]) -> bool:
+    """det is at ref = (u, v, d px), about."""
+    return bool(np.hypot(det.px[0] - ref[0], det.px[1] - ref[1]) <= NEAR_PX * ref[2] and 1 / NEAR_D <= det.d_px / ref[2] <= NEAR_D)
 
 
 def _gray(g: Grab) -> np.ndarray:
@@ -76,6 +86,8 @@ class VisionSensor:
         self.last_cap: float | None = None
         self.last_image: np.ndarray | None = None  # the newest gray frame (a reference: tools draw on it)
         self.hist: deque[tuple[float, float, float, float]] = deque(maxlen=2)  # (t, u, v, d) of the last detections
+        self.streak = 0  # of those, how many in a row followed one another (CONFIRM)
+        self.said: tuple[float, float, float, float] | None = None  # (t, u, v, d) of the last one told (HOLD)
         self.spots: tuple[tuple[float, float, float], ...] = ()  # (u, v, d px) the host proved the room's (`spot`): left out of the search
         self.misses: dict[tuple[float, float, float], int] = {}  # looks in a row a spot had no outline
         self.checked, self.turn = -np.inf, 0  # source s of the last look at a spot, and which is next
@@ -187,6 +199,23 @@ class VisionSensor:
             self.hist.clear()
         self.offset = self.anchor.offset
 
+    def _told(self, t: float, det: Detection | None, prior: tuple[float, float, float] | None) -> Detection | None:
+        """Take this frame's sighting into the track; the one to tell the host of (CONFIRM, HOLD above), or None."""
+        if det is None:
+            if self.hist and t - self.hist[-1][0] > MAX_GAP:
+                self.hist.clear()
+            return None
+        if prior is None or not _same(det, prior):
+            self.hist.clear()  # (a jump: the velocity from before it would throw the next prior off too)
+            self.streak = 0
+        self.streak += 1
+        here = (t, float(det.px[0]), float(det.px[1]), det.d_px)
+        self.hist.append(here)
+        if self.streak < CONFIRM and not (self.said is not None and t - self.said[0] <= HOLD and _same(det, self.said[1:])):
+            return None
+        self.said = here
+        return det
+
     def _process(self, g: Grab) -> None:
         self._anchor()
         assert self.offset is not None
@@ -204,34 +233,32 @@ class VisionSensor:
         t0 = time.perf_counter()
         gray = self.last_image = _gray(g)
         dec = self.decoys(t) if self.decoys is not None else None
-        det = self.detector.detect(gray, self._prior(t), dec, self.spots)
+        prior = self._prior(t)
+        det = self.detector.detect(gray, prior, dec, self.spots)
         with self.lock:
             self.ms.append((time.perf_counter() - t0) * 1e3)
         ready = g.t_recv + self.offset if self.source.virtual else self._now()
         t = min(max(t, self.last_t), ready)  # exposure order, and never after the arrival (host/session/host.py clamps it too)
         self.last_t = t
-        px, d_px, conf = (None, None, None) if det is None else (det.px, det.d_px, det.conf)
+        told = self._told(t, det, prior)
+        px, d_px, conf = (None, None, None) if told is None else (told.px, told.d_px, told.conf)
         f = Frame(t, ready, px, NO_TRUTH, d_px=d_px, conf=conf)
         if self.probe is not None:
             self.probe(gray, f, g)
-        if det is not None:
-            self.hist.append((t, float(det.px[0]), float(det.px[1]), det.d_px))
-        elif self.hist and t - self.hist[-1][0] > MAX_GAP:
-            self.hist.clear()
         self._forget_gone(t_src, gray, dec)
         with self.lock:
             self.n["frames"] += 1
             self.lat.append(ready - t)
-            if det is not None:
+            if told is not None:
                 self.n["found"] += 1
-                self.n[det.mode] += 1
-                self.conf.append(det.conf)
+                self.n[told.mode] += 1
+                self.conf.append(told.conf)
             if len(self.queue) == self.queue.maxlen:
                 self.n["dropped_queue"] += 1
             self.queue.append(f)
             self.arrived.notify_all()
             if self.keep:
-                self.log.append((f, det))
+                self.log.append((f, told))
 
     def report(self) -> dict:
         """Counts and the timing of what has run: frames, found, dropped (driver stamps / full queue), detection ms, ready − t."""

@@ -171,6 +171,20 @@ class UsbSource(Source):
                 self.lock.release()
 
 
+def packets(path: str, lo: int, hi: int) -> list[np.ndarray]:
+    """Frames lo..hi of a recording as stored: an MJPG video's packets, not decoded."""
+    cap = cv2.VideoCapture(path, cv2.CAP_FFMPEG, [cv2.CAP_PROP_FORMAT, -1])
+    out = []
+    for i in range(hi):
+        ok, packet = cap.read()
+        if not ok:
+            break
+        if i >= lo:
+            out.append(packet.ravel().copy())
+    cap.release()
+    return out
+
+
 class VideoSource(Source):
     def __init__(
         self,
