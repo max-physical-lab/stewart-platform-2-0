@@ -173,12 +173,6 @@ def test_a_clock_with_no_exact_500k_is_refused():
 
 
 # ---- the golden frames (tests/fixtures/wire_frames.json: host/link/wire.py's own known answers) ----
-def test_the_c_unit_test_vectors_are_the_fixtures():
-    from tests.g474c import vectors
-
-    assert (A.lib.FW / "test" / "vectors.h").read_text() == vectors.render(), "uv run python -m tests.g474c.vectors > firmware/g474/test/vectors.h"
-
-
 @pytest.mark.parametrize("case", GOLD["crc16"], ids=lambda c: f"{len(c['data']) // 2}B")
 def test_crc16_is_the_fixtures(case):
     assert A.crc16(bytes.fromhex(case["data"])) == case["crc"]

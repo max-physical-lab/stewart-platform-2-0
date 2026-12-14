@@ -4,7 +4,7 @@ tests/power_can_reboot.json: the wire value of frame.power_can.reboot for the re
 waits on). The host's rules produce it (host/safety/powerrules.py can_all, host/session/hostframe.py power_can), so the page is pinned to
 the real encoding and not to a hand-made row.
 tests/host_timeouts.json: the host's reboot give-up in ms (host/safety/recover.py TIMEOUT): the page's reboot wait must outlast it.
-Regenerate after a rule or timeout change: uv run python -m tests.test_power_can_fixture
+Regenerate after a rule or timeout change: sh tools/regen.sh
 """
 
 import json
@@ -40,7 +40,7 @@ def row(view: dict) -> object:
     return power_can(R.can_all(View(state=view["state"], drives=tuple(view["drives"]), qok=view["qok"]), Ctx("real", R.PLATFORM, leg=0)))["reboot"]
 
 
-def generated() -> list[dict]:
+def rows() -> list[dict]:
     return [{"name": name, "view": dict(view, drives=list(view["drives"])), "reboot": row(view)} for name, view in CASES]
 
 
@@ -48,21 +48,14 @@ def timeouts() -> dict:
     return {"recover_timeout_ms": round(recover.TIMEOUT * 1000)}
 
 
-def test_the_fixture_is_the_hosts_own_encoding():
-    pinned = json.loads(FIXTURE.read_text())
-    assert pinned == generated(), "tests/power_can_reboot.json is stale: regenerate it (see this module's docstring)"
-
-
 def test_the_fixture_has_the_three_shapes_a_press_meets():
-    rows = [c["reboot"] for c in generated()]
-    assert {"legs": [2]} in rows and "nothing_to_reboot" in rows and "state_not_allowed" in rows
+    shapes = [c["reboot"] for c in rows()]
+    assert {"legs": [2]} in shapes and "nothing_to_reboot" in shapes and "state_not_allowed" in shapes
 
 
-def test_the_host_timeouts_fixture_is_the_hosts_give_up():
-    assert json.loads(TIMEOUTS.read_text()) == timeouts(), "tests/host_timeouts.json is stale: regenerate it (see this module's docstring)"
-
-
-if __name__ == "__main__":
-    FIXTURE.write_text(json.dumps(generated(), indent=2) + "\n")
-    TIMEOUTS.write_text(json.dumps(timeouts(), indent=2) + "\n")
-    print(f"wrote {FIXTURE} and {TIMEOUTS}")
+def generated() -> dict[str, str]:
+    """The two files (tools/regen.py writes them and judges them stale)."""
+    return {
+        str(FIXTURE.relative_to(ROOT)): json.dumps(rows(), indent=2) + "\n",
+        str(TIMEOUTS.relative_to(ROOT)): json.dumps(timeouts(), indent=2) + "\n",
+    }

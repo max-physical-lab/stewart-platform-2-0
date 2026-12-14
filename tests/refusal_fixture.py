@@ -1,6 +1,6 @@
 """The page's refused-command fixtures, produced by the host's own refusal builder (host/contract/verbs.py refusal), never written by
 hand: `tests/fixtures/refusals.json` is `build()`'s output. tests/test_refusal_fixture.py fails when the file drifts from the host;
-`uv run python tests/refusal_fixture.py` rewrites it."""
+`sh tools/regen.sh` rewrites it."""
 
 from __future__ import annotations
 
@@ -34,6 +34,6 @@ def build() -> list[dict]:
     return [{"msg": msg, "refusal": verbs.refusal(msg, why, PAGE, "real")} for msg, why in CASES]
 
 
-if __name__ == "__main__":
-    FIXTURE.write_text(json.dumps(build(), ensure_ascii=False, indent=2, sort_keys=True) + "\n", encoding="utf-8")
-    print(f"wrote {FIXTURE.relative_to(ROOT)}", file=sys.stderr)
+def generated() -> dict[str, str]:
+    """The fixture (tools/regen.py writes it and judges it stale)."""
+    return {str(FIXTURE.relative_to(ROOT)): json.dumps(build(), ensure_ascii=False, indent=2, sort_keys=True) + "\n"}

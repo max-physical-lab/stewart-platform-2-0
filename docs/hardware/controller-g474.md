@@ -242,7 +242,7 @@ FDCAN1 不用 PB8/PB9：LQFP100 的 PB8 是 BOOT0（J3 跳線，排針沒引出�
 - CRC-16/CCITT-FALSE（poly 0x1021、init 0xFFFF、check 0x29B1）：C 與 Python 各驗 `"123456789"`。COBS 用標準形（254 個非零位元組 ＝ 0xFF ＋ 那 254 個，後面不跟 0x01）；解碼兩種都收。
 - STATUS 固定尾巴 `<6q6f6BHHB` 之後是文字：`tgt`（**收下的** TARGET 幀數，mod 65536：ON 中是進了軌跡的；不在 ON 的狀態忽略主機但仍算（主機的聾子檢查每個狀態都跑）；晚到／重播／NaN／出包絡／qok 不全的不算，各有計數 `usb_late`／`usb_rejected`，console 每 256 筆一行 `E TARGET …`）、`ack`（最後處理的 POWER/CONFIG 的 seq，被拒也算）、`qok`（腿的 q 是不是曲柄角；不是的腿 q、t 報 NaN）。
 - **TARGET 的入場**（`fw_admit.c`，hardened）：順序（tag 必須大於上一個，晚到或重播的丟掉、**不餵靜默計時**）、有限（NaN／Inf 是 fault）、在包絡內（每條曲柄的認證範圍 `FW_Q_*`＝web/assets/motion_space.json 的 `crank`，奇數腿鏡像；出界是 fault，保持目標）、限速（超過主機自己認證的馬達轉速 `FW_SLEW` 的步被削到它並計 `usb_slewed`，不是 fault；Enable 後第一幀從平台現在的姿勢走過去）；播放外插（最多 25 ms）的結果也夾在包絡內；F5 的 24 位元欄位送不下的值是 fault，不送截斷值；兩個播放幀間距小於 `FW_PLAY_DT` 時斜率以下限計。
-- 金標準幀 `tests/fixtures/wire_frames.json` 是唯一來源：`firmware/g474/test/vectors.h` 由它產生（`uv run python -m tests.g474c.vectors`，`test_g474c_wire.py` 比對），C 單元測試與 pytest 都對它跑。
+- 金標準幀 `tests/fixtures/wire_frames.json` 是唯一來源：`firmware/g474/test/vectors.h` 由它產生（`sh tools/regen.sh` 寫出並在 lint 比對），C 單元測試與 pytest 都對它跑。
 
 **與 Python 模型的已知差異**：Python 沒有 CONFIG 圈數與非冷開機；`fw_log` 的 64 位元十進位自己寫（newlib-nano 無 `%lld`）；`wire.py` 檔頭說 CONFIG 的 crc32 取 18 位元組，實際是 `seq` 之後的 24 位元組（`<6B6b6h`），兩端（Python 與 C）都用 24。
 

@@ -28,7 +28,7 @@
     "lint:all": "uv run python tools/stages.py exec lint-all -- sh tools/lint.sh --all",
     "test:smoke": "node tests/browser/smoke.mjs",
     "test:theme": "node tests/browser/themecheck.mjs",
-    "prepare": "git config core.hooksPath tools/hooks || true"
+    "prepare": "git config core.hooksPath tools/hooks && git config merge.regen.driver true || true"
   },
   "devDependencies": {
     "@types/three": "0.187.0",

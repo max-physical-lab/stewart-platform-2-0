@@ -243,6 +243,7 @@ strict = [
     "tools/ci_products.py",
     "tools/cloud_bundle.py",
     "tools/pyright_scope.py",
+    "tools/regen.py",
     "tools/strict_gate_js.py",
     "tools/suppression_gate.py",
     "tools/vulture_whitelist.py",

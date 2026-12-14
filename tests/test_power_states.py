@@ -1,6 +1,6 @@
 """The power-state vocabulary, pinned three ways: the firmware's enum (firmware/g474/core/fw_core.h), the host's one tuple
 (host/link/wiremsg.py POWER_STATES, which the emulator reports from), and the page's copy: tests/power_states.json, read by
-web/control/gate/powerstate.js (tests/control_powerstate.test.mjs). Regenerate: uv run python -m tests.test_power_states."""
+web/control/gate/powerstate.js (tests/control_powerstate.test.mjs). Regenerate: sh tools/regen.sh."""
 
 from __future__ import annotations
 
@@ -39,9 +39,6 @@ def test_every_guard_names_only_host_states():
         assert set(states) <= set(POWER_STATES), action
 
 
-def test_the_page_fixture_is_current():
-    assert json.loads(FIXTURE.read_text()) == fixture(), "regenerate: uv run python -m tests.test_power_states"
-
-
-if __name__ == "__main__":
-    FIXTURE.write_text(json.dumps(fixture(), indent=2) + "\n")
+def generated() -> dict[str, str]:
+    """The page's copy (tools/regen.py writes it and judges it stale)."""
+    return {str(FIXTURE.relative_to(ROOT)): json.dumps(fixture(), indent=2) + "\n"}

@@ -154,16 +154,8 @@ def fixture() -> list[dict]:
     return [{"verb": v.name, "widget": v.widget, "args": {a.name: _arg(a) for a in v.args}} for v in verbs.rows()]
 
 
-def test_the_page_fixture_is_the_verb_table():
-    """tests/fixtures/verbs.json is every row of the table (regenerate: uv run python -m tests.test_verbs_parity)."""
+def generated() -> dict[str, str]:
+    """The page's copy of the verb table: every row of it (tools/regen.py writes it and judges it stale)."""
     import json
-    from pathlib import Path
 
-    assert json.loads((Path(__file__).resolve().parents[1] / FIXTURE).read_text()) == fixture()
-
-
-if __name__ == "__main__":
-    import json
-    from pathlib import Path
-
-    (Path(__file__).resolve().parents[1] / FIXTURE).write_text(json.dumps(fixture(), indent=1) + "\n")
+    return {FIXTURE: json.dumps(fixture(), indent=1) + "\n"}

@@ -26,6 +26,8 @@
 #                           hub-imports and real-imports: a fresh process imports the hub / the real modules and names what got loaded
 #                           (17 s each, so one stage each). They see no built products (SP2_ASSETS_DIR). Left out: test_write_path_guard (85 s), the tests that need built web/assets
 #                           (test_imports, test_calib, test_geometry_docs, test_assets_fresh) and every other file, which takes the sim stack.
+#   regen                   tools/regen.py --check: the files the repo derives from its own code (the page's verb rows, the power fixtures, the refusals, the
+#                           firmware test vectors) are what their generators make now; the fix is `sh tools/regen.sh` (one table, #1017)
 #   allowances              tools/allowance_gate.py: the "may only shrink" files (complexity baseline, eslint suppressions, lizard
 #                           whitelist, the ratchets' ALLOWED) against BASE: no new key, no raised count (audit-5)
 #
@@ -108,6 +110,8 @@ step complexity uv run python -I tools/complexity_gate.py
 step allowances uv run python -I tools/allowance_gate.py "$base"
 # every type suppression names its rule and states its reason on the same line (tools/suppression_gate.py, #160; PGH003 covers the blanket form)
 step suppression uv run python -I tools/suppression_gate.py
+# every derived fixture is what its generator makes now (tools/regen.py): one line says to run `sh tools/regen.sh`
+step regen uv run python -I tools/regen.py --check
 # the repo-rule tests (see the header): source scans, run here so a push cannot skip them. One stage per slow file, so the lint takes the longest one.
 pt='env SP2_STAGED=1 uv run pytest -q -p no:cacheprovider'  # (SP2_STAGED: a gate's run is not an estimate sample, tests/conftest.py)
 step rules $pt tests/test_repo_rules.py

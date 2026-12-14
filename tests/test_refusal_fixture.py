@@ -22,10 +22,6 @@ SCHEMA = json.loads((ROOT / "host/schema/page.schema.json").read_text())
 COMMITTED = json.loads(refusal_fixture.FIXTURE.read_text(encoding="utf-8"))
 
 
-def test_the_committed_fixture_is_the_host_output():
-    assert COMMITTED == refusal_fixture.build(), "tests/fixtures/refusals.json drifted: run `uv run python tests/refusal_fixture.py`"
-
-
 @pytest.mark.parametrize("case", COMMITTED, ids=lambda c: json.dumps(c["msg"], sort_keys=True))
 def test_each_refusal_passes_the_schema(case):
     v = Draft202012Validator({"$defs": SCHEMA["$defs"], "$ref": "#/$defs/refusal"})
