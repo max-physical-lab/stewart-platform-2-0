@@ -136,20 +136,15 @@ def _waiting_on_view(monkeypatch, motor: str) -> Any:
     """A waiting session whose reads give a dark machine with its supply's switch `motor`."""
     view = View("fault", ("off",) * 6, qok=0, unread=tuple(LEGS), motor=motor)
     monkeypatch.setattr(powerview, "view", lambda *a, **k: view)
-    return SimpleNamespace(
-        waiting=Waiting(LEGS, "x", FINISH),
-        host=None,
-        machine=SimpleNamespace(status=lambda: SimpleNamespace(back=None)),
-        runner=SimpleNamespace(failed=None, lock=None),
-    )
+    return session_stub(waiting=Waiting(LEGS, "x", FINISH), machine=SimpleNamespace(status=lambda: SimpleNamespace(back=None)))
 
 
 def test_with_the_supply_switched_off_a_release_is_done_and_the_other_verbs_name_the_switch(monkeypatch):
     s = _waiting_on_view(monkeypatch, "off")
-    assert Session.power_rules(s, "release") is True  # (nothing is powered: nothing to send)
+    assert s.power_rules("release") is True  # (nothing is powered: nothing to send)
     for action in ("enable", "clear", "reboot"):
         with pytest.raises(Refused, match="power motor on") as e:
-            Session.power_rules(s, action, leg=0)
+            s.power_rules(action, leg=0)
         assert e.value.code == "supply_off"
 
 
@@ -161,10 +156,8 @@ def test_a_release_in_the_dark_sends_nothing_and_one_with_a_tripped_drive_is_sen
         view = View("fault", ("tripped",) + ("off",) * 5, qok=0, motor="off")
         monkeypatch.setattr(powerview, "view", lambda *a, **k: view)
     sent: list[str] = []
-    s.clock = SimpleNamespace(now=lambda: 0.0)
-    s.power_rules = lambda action, leg=None: Session.power_rules(s, action, leg)
     s.send_power = lambda action, leg=None: sent.append(action)
-    Session.drive_power(s, "release")
+    s.drive_power("release")
     assert sent == (["release"] if tripped else [])
 
 
