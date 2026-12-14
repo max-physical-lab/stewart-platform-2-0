@@ -25,7 +25,8 @@ frames (their `mono` is the stamp the hub's ball head gets). The camera's two mo
 the calibration's `latency` (board) or `latency.ball`, which the hub gives the ball head as its stamp lag at its next start.
 
 Verdict against the 30 ms Return needs (H7): τ̂ above it: **STOP** (exit 2), reported, nothing compensated; τ̂ + 2σ above:
-MARGINAL (3); else PASS (0). Only `lamp --save` writes a latency, and never one that says STOP.
+MARGINAL (3); else PASS (0). Only `lamp --save` writes a latency, and never one that says STOP. Return reads the ball stream, so
+`lamp --profile board` is not gated: its delay (about 60 ms on the real camera) is a stamp to correct by, whatever its size.
 """
 
 from __future__ import annotations
@@ -35,7 +36,7 @@ import json
 import sys
 import time
 import urllib.request
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Callable, Protocol, cast
 
@@ -97,7 +98,7 @@ class Result:
         return [
             f"flashes {self.n} used, {self.rejected} rejected (a dark frame before, or never lit)",
             f"frame period Tf = {self.tf * ms:.2f} ms, per-flash scatter {self.sd_flash * ms:.2f} ms",
-            f"exposure -> host (H7): tau = {self.tau_ready * ms:.1f} +- {self.se * ms:.1f} ms   (gate {H7_S * ms:.0f} ms)",
+            f"exposure -> host (H7): tau = {self.tau_ready * ms:.1f} +- {self.se * ms:.1f} ms",
             f"exposure -> stamp (stamp lag, for --stamp-lag): {self.tau_stamp * ms:.1f} +- {self.se * ms:.1f} ms",
             f"verdict: {self.verdict}",
         ]
@@ -247,6 +248,8 @@ def lamp(hub: str, n: int, save: bool, dim: float = 0.2, profile: str = "board")
                 camd(f"/profile?name={before}")
         d = paths.board_dir() / name
         res = of_video(d, marks)
+        if profile == "board":  # (H7 is Return's need, on the ball stream: the board's is corrected for, not gated)
+            res = replace(res, verdict="PASS")
         record = {"verdict": res.verdict, "tau": res.tau_stamp, "sd": res.se, "n": res.n, "profile": profile, "frame_s": res.tf}
         (d / "latency.json").write_text(json.dumps(record, indent=1))
         if save and not res.verdict.startswith("STOP"):  # (the hub holds the calibration: it stores the record, host/calrun/caladopt.py)

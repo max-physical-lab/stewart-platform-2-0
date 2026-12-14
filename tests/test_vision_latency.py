@@ -113,8 +113,10 @@ def test_the_lamps_recording_gives_the_stamp_lag(tmp_path):
     assert res.n == 30 and abs(res.tau_stamp - lag) < 0.0015 and res.verdict == "PASS"
 
 
-def test_the_lamp_measures_the_profile_asked_for_and_leaves_camd_where_it_was(tmp_path, monkeypatch):
-    """`lamp` end to end through camd's own HTTP face, a software camera (tau 50 ms) and a hub whose `light set` switches its LED."""
+@pytest.mark.parametrize("profile", ["ball", "board"])
+def test_the_lamp_measures_the_profile_asked_for_and_leaves_camd_where_it_was(tmp_path, monkeypatch, profile):
+    """`lamp` end to end through camd's own HTTP face, a software camera (tau 50 ms) and a hub whose `light set` switches its LED. Over the
+    30 ms gate: the ball stream's is refused (nothing stored), the board stream's is stored."""
     monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path))
     monkeypatch.setattr(camd, "OUT", tmp_path / "board")  # (read at import)
     rig, profiles, asked = FlashRig(), [], []
@@ -146,10 +148,11 @@ def test_the_lamp_measures_the_profile_asked_for_and_leaves_camd_where_it_was(tm
     monkeypatch.setattr(paths, "url", lambda name: f"http://127.0.0.1:{server.server_address[1]}")
     monkeypatch.setattr("host.client.api.Client", Hub)
     try:
-        res = latency.lamp("real", 12, save=False, profile="ball")
+        res = latency.lamp("real", 12, save=True, profile=profile)
     finally:
         server.shutdown()
     record = json.loads(next(paths.board_dir().glob("lamp-*/latency.json")).read_text())
-    assert record["profile"] == "ball" and record["frame_s"] == pytest.approx(0.01, abs=0.002)
+    assert record["profile"] == profile and record["frame_s"] == pytest.approx(0.01 if profile == "ball" else 1 / 30, abs=0.002)
     assert res.tau_stamp == pytest.approx(0.05, abs=0.012)
-    assert profiles == ["board", "ball", "board"] and d.profile == "board" and "adopt" not in asked
+    assert record["verdict"].startswith("STOP" if profile == "ball" else "PASS") and ("adopt" in asked) == (profile == "board")
+    assert profiles == (["board", "ball", "board"] if profile == "ball" else ["board"]) and d.profile == "board"
