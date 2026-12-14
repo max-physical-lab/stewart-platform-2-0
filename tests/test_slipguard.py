@@ -36,13 +36,14 @@ def live(tmp_path):
 
 
 def test_k_rows_of_one_leg_hold_refuse_and_mark_the_file(live):
+    _driven(live, "run")  # (while it drives, the camera's word stands: no gravity window)
     g = SG.SlipGuard(live)
     for _ in range(SG.K - 1):
         g.consume(_row(SLIP))
     assert live.held == [] and live.session.machine.zeros_unverified is None
     g.consume(_row(SLIP))
-    assert len(live.held) == 1 and "legs [2] slipped" in live.held[0]
-    assert live.session.machine.zeros_unverified == live.held[0]
+    assert len(live.held) == 1 and "legs [2]" in live.held[0]
+    assert "legs [2] slipped" in live.session.machine.zeros_unverified
     z = CalStore(live.path).read()["zeros"]
     assert (z["state"], z["rev"]) == ("doubted", 5) and "legs [2] slipped" in z["reason"] and zerocheck.flags(z) is not None  # (a restart refuses too)
     assert g.unwritten is False  # (the file's marker was written: no slip_marker_not_written)
@@ -111,13 +112,14 @@ def _rows(g, n=SG.K):
     return [g.consume(_row(SLIP)) for _ in range(n)]
 
 
-def test_a_claim_the_imu_denies_at_rest_trips_nothing_and_is_asked_once_a_minute(monkeypatch, live):
-    """#585: the board was taken off, the camera read two legs 11°+ off, the plate and the reads had not moved, the machine was off."""
+def test_a_claim_the_imu_denies_at_rest_holds_once_marks_nothing_and_is_asked_once_a_minute(monkeypatch, live):
+    """#585: the board was taken off, the camera read two legs 11°+ off, the plate and the reads had not moved, the machine was off. The hold
+    comes first (#1120) and stays; the denial keeps the zeros as they were, and the same claim is neither held for nor asked again."""
     asked = _with_imu(monkeypatch, live, (0.96, 19.76))
     g = SG.SlipGuard(live)
     assert _rows(g, 2 * SG.K) == [False] * (2 * SG.K)
     assert (
-        live.held == [] and live.session.machine.zeros_unverified is None and CalStore(live.path).read()["zeros"]["reason"] == "re-zeroed"
+        len(live.held) == 1 and live.session.machine.zeros_unverified is None and CalStore(live.path).read()["zeros"]["reason"] == "re-zeroed"
     )  # (not marked unsafe)
     assert len(asked) == 1 and g.denied is not None and g.denied["legs"] == [2] and g.denied["claim_deg"] == 19.76
 
@@ -127,7 +129,7 @@ def test_a_denial_stays_while_a_finished_run_only_holds(monkeypatch, live, label
     """#1084: the hold a run leaves says the run's name; the remembered denial holds there as at idle."""
     asked = _with_imu(monkeypatch, live, (0.96, 19.76), mode=label)
     g = SG.SlipGuard(live)
-    assert _rows(g, 2 * SG.K) == [False] * (2 * SG.K) and live.held == [] and len(asked) == 1
+    assert _rows(g, 2 * SG.K) == [False] * (2 * SG.K) and len(live.held) == 1 and len(asked) == 1
 
 
 def test_a_denied_claim_trips_once_the_machine_moves(monkeypatch, live):
@@ -135,7 +137,7 @@ def test_a_denied_claim_trips_once_the_machine_moves(monkeypatch, live):
     g = SG.SlipGuard(live)
     _rows(g)
     _driven(live, "run")
-    assert g.consume(_row(SLIP)) and len(live.held) == 1 and len(asked) == 1  # (the camera's word stands while anything drives; no second gravity window)
+    assert g.consume(_row(SLIP)) and len(live.held) == 2 and len(asked) == 1  # (the camera's word stands while anything drives; no second gravity window)
 
 
 def test_a_claim_the_imu_does_not_deny_trips(monkeypatch, live):
@@ -153,3 +155,22 @@ def test_a_claim_that_closes_no_pose_is_denied_when_the_reads_fit_gravity(monkey
     _with_imu(monkeypatch, live, (0.4, float("inf")))
     g = SG.SlipGuard(live)
     assert _rows(g) == [False] * SG.K and g.denied is not None and g.denied["claim_deg"] is None
+
+
+def test_the_hold_comes_before_the_imu_is_asked(monkeypatch, live):
+    """#1120 (#1109): the gravity window ran before the hold, under load, and the hold came 6.85 s after the third bad row. The hold is safe and
+    never moves: it is in place when the IMU is asked, whatever the IMU answers or however long it takes."""
+    for tilts in ((0.96, 19.76), (18.0, 0.4)):  # denied, not denied
+        live.held.clear()
+        live.session.machine.zeros_unverified = None
+        held_when_asked = []
+        _driven(live, "idle")
+        monkeypatch.setattr(SG.SlipGuard, "imu_tilts", lambda self, e, asked=held_when_asked, t=tilts: (asked.append(len(live.held)), t)[1])
+        _rows(SG.SlipGuard(live))
+        assert held_when_asked == [1], tilts
+
+
+def test_a_claim_made_while_driving_is_not_asked_of_the_imu_after_the_hold(monkeypatch, live):
+    """The hold stops what drove; the claim was made while it drove, so the camera's word stands (the IMU is asked only of claims made at rest)."""
+    asked = _with_imu(monkeypatch, live, (0.96, 19.76), mode="run")
+    assert _rows(SG.SlipGuard(live))[-1] and len(live.held) == 1 and asked == []

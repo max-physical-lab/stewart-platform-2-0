@@ -2,9 +2,11 @@
 encoders, so the camera judges it while the machine moves. Every row of the vision calibration's stream (whatever the page's Live) and every
 Measure still (host/camera/visioncal.py `_guard`) is read here. The rule is the Enable gate's (host/calrun/zerocheck.py SAFE_DEG), applied
 continuously: K rows in a row that each put the same leg SAFE_DEG or more off its read, beyond the row's own uncertainty (3 σ), each with
-the board's pixels fitted (rms_px ≤ TRUST_PX), mean the leg is not where the host drives it. The guard then holds the host, and
-marks the zeros unsafe in the file (so a restart remembers). Enable and driving are then refused until the zero check passes again
-(zerocheck.run).
+the board's pixels fitted (rms_px ≤ TRUST_PX), mean the leg is not where the host drives it. The guard then holds the host at once, and
+only then asks the plate IMU whether the claim can be denied (#585, at rest): a hold is safe and never moves, so nothing waits before it
+(#1120: in #1109 the gravity window ran first, under load, and the hold came 6.85 s after the third bad row). A denied claim leaves the
+machine held where it is, the zeros as they were. Otherwise the guard marks the zeros unsafe in the file (so a restart remembers); Enable
+and driving are then refused until the zero check passes again (zerocheck.run).
 
 12-05 (REAL, record plate-1205c): leg 2 read 9 to 62° off for 50 stills after a check that passed at 0.07°, and nothing stopped the record.
 
@@ -27,7 +29,7 @@ from host.calrun import calreads, zerocheck
 
 K = 3  # rows in a row (Live: ~0.2 s at camd's 15 Hz): one row's bad pairing or a stray detection does not stop the machine
 CLAIM_X_CLEAN = 3.0  # at rest, a claim that puts the plate's tilt this many floors (slipsolve.CLEAN_DEG) from the IMU's gravity, the reads fitting it, is the camera's, not a slip
-DENY_S = 60.0  # s a denied claim is not asked of the IMU again (a board taken off the plate keeps claiming: one gravity window a minute, not one a row)
+DENY_S = 60.0  # s a denied claim is not held for nor asked of the IMU again (a board taken off the plate keeps claiming: one hold and one gravity window a minute, not one a row)
 SIGMAS = 3.0  # a row's error counts past SAFE_DEG only beyond this many of its own σ (the crank's speed times the time's uncertainty)
 
 
@@ -72,7 +74,13 @@ class SlipGuard:
             if not hit or s is None or s.machine.zeros_unverified is not None:  # (already refused: the check that clears it is the zero check's)
                 return False
         e = [round(float(x), 2) for x in row["e_deg"]]
-        if self._imu_denies(hit, e):  # (outside the lock: a gravity window is about a second)
+        from host.calrun import restwindow  # lazy: as _imu_denies
+
+        if self._denied_recently(hit):  # (the same claim the IMU denied, still at rest: no second hold, no second window)
+            return False
+        rest = restwindow.at_rest(s)  # (before the hold: a claim made while something drove is the camera's, as it always was)
+        self.live.hold(f"legs {hit}: the camera reads them {zerocheck.SAFE_DEG:g}° or more off their encoders ({e}); holding while the plate IMU judges it")
+        if rest and self._imu_denies(hit, e):  # (after the hold, outside the lock: a gravity window is about a second, unbounded under load)
             return False
         with self.lock:
             if s.machine.zeros_unverified is not None:  # (a trip or the check changed it while the IMU was read)
@@ -80,7 +88,7 @@ class SlipGuard:
             why = f"legs {hit} slipped: the camera reads them {zerocheck.SAFE_DEG:g}° or more off their encoders ({e}); holding, Enable refused until the zero check passes"
             s.machine.zeros_unverified = why
             self.tripped = {"legs": hit, "e_deg": e, "at": row.get("at")}
-        self.live.hold(why)
+        jsonlog.event(logging.getLogger(__name__), logging.WARNING, "slip_trip", f"slip guard: {why}")
         try:
             zerocheck.adopt_rev(s, zerocheck.mark_unsafe(calreads.store(s), e, why))
             self.unwritten = False
@@ -122,19 +130,24 @@ class SlipGuard:
         obs = [slipsolve.Obs.of(cal, q1, f)]
         return slipsolve.tilt_rms(s.host.cad, cal, obs), slipsolve.tilt_rms(s.host.cad, cal, obs, tuple(range(len(q1))), np.radians(np.asarray(e_deg, float)))
 
+    def _denied_recently(self, hit: list[int]) -> bool:
+        """The same claim the IMU denied less than DENY_S ago, and the plate still at rest: the last answer holds (a board taken off the plate
+        keeps claiming: one hold and one gravity window a minute, not one a row)."""
+        from host.calrun import restwindow  # lazy: as _imu_denies
+
+        with self.lock:
+            same = time.monotonic() - self._denied_at < DENY_S and self.denied is not None and self.denied["legs"] == hit
+        return same and restwindow.at_rest(self.live.session)
+
     def _imu_denies(self, hit: list[int], e: list[float]) -> bool:
         """The plate IMU against the camera's claim (#585: a person took the calibration board off, the camera read 11° or more off on two legs, the
         plate and its reads had not moved, the machine was off). At rest, with the IMU's still window (restwindow): the reads fit gravity and the claimed pose
         does not (a tilt-blind claim, yaw or height, the IMU cannot deny: it trips as before). While anything drives, or when no hold can be taken, the
-        camera's word stands. True: the claim is denied (kept in `denied` for the page), nothing trips."""
-        from host.calrun import restwindow, slipsolve  # lazy: scipy, numba (the vision thread's module load stays light)
+        camera's word stands. Asked after the guard's hold, only for a claim made at rest. True: the claim is denied (kept in `denied` for the
+        page), nothing trips: the machine stays held where it is."""
+        from host.calrun import slipsolve  # lazy: scipy, numba (the vision thread's module load stays light)
 
         now = time.monotonic()
-        with self.lock:
-            if (
-                now - self._denied_at < DENY_S and self.denied is not None and self.denied["legs"] == hit
-            ):  # (the same claim, still at rest: the last answer holds)
-                return restwindow.at_rest(self.live.session)
         try:
             tilts = self.imu_tilts(e)
         except Exception:  # noqa: BLE001 the guard never takes the stream down: an IMU that cannot be read is no denial

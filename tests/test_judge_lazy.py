@@ -91,7 +91,9 @@ def test_the_slip_guard_trips_through_a_judge_that_starts_with_the_detections_an
     monkeypatch.setattr(visionwork, "IDLE_S", IDLE)
     w = Worker("test_judge_lazy:SlippedJudge", idle=IDLE)
     camd, rows, held = _Camd(), [], []
-    live = live_stub(session=SimpleNamespace(machine=SimpleNamespace(zeros_unverified=None, zeros_injected=None)), hold=held.append)
+    live = live_stub(
+        session=SimpleNamespace(machine=SimpleNamespace(zeros_unverified=None, zeros_injected=None), host=SimpleNamespace(mode=None)), hold=held.append
+    )
     guard = SlipGuard(cast(Any, live))
 
     def on_row(row):
