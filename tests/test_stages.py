@@ -61,6 +61,19 @@ def test_a_stage_with_no_output_and_no_cpu_is_killed_as_stalled(tmp_path):
     assert not group_alive(d["stages"][0]["pgid"])  # the stall killed the stage's group: its 30 s sleep did not run out
 
 
+def test_a_wall_clock_jump_does_not_kill_a_healthy_quiet_stage(tmp_path, monkeypatch):
+    """A laptop sleep/wake steps the wall clock forward by hours; the watchdog measures silence on the monotonic clock, so it does not fire."""
+    real = time.time
+    started = tmp_path / "started"  # (the job writes it once it runs; the step lands 0.6 s later, after its start-up CPU has been counted)
+
+    def jumping():
+        return real() + (3600.0 if started.exists() and real() - started.stat().st_mtime > 0.6 else 0.0)
+
+    monkeypatch.setattr(time, "time", jumping)
+    rc = stages.run("t", [f"touch {started}; sleep 2.5"], tmp_path / "out", tick=0.2, stall_min=0.5)  # 30 s stall bound, a 2.5 s job
+    assert rc == 0 and status(tmp_path / "out")["state"] == "done"
+
+
 def test_a_silent_stage_that_burns_cpu_is_busy_not_stalled(tmp_path):
     busy = "python3 -c 'import time; t=time.time()\nwhile time.time()-t<4: pass'"
     rc = stages.run("t", [busy], tmp_path, tick=0.3, stall_min=0.03)

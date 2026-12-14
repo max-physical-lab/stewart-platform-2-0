@@ -114,7 +114,7 @@ def run_stage(st: Status, s: dict, out: Path, tick: float, stall: float, cwd: Pa
     """One stage under the heartbeat; its exit code (STALLED_RC if the watchdog killed it, 128+signal if interrupted, LOG_RC if the job
     ran but its log could not be written: the stage fails and `log_error` says why)."""
     log = out / s["log"]
-    t0 = time.time()
+    t0 = time.monotonic()
     s.update(state="running", started=_now(), bytes=0, cpu_s=0.0, silent_s=0.0)
     interrupted: list[int] = []
     log_errors: list[str] = []  # (the log's write, close and pipe errors: the job is still drained, and the stage fails)
@@ -154,7 +154,7 @@ def run_stage(st: Status, s: dict, out: Path, tick: float, stall: float, cwd: Pa
                     break
                 except subprocess.TimeoutExpired:
                     pass
-                now = time.time()
+                now = time.monotonic()
                 size = counted[0]
                 cpu, paused = tree_info(proc.pid)
                 grew_log, grew_cpu = size > last_size, cpu - last_cpu > 0.02 * tick
