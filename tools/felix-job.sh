@@ -67,13 +67,15 @@ start() {  # start <id> <run> <sha> <short> <n> <gb> <cmd> <jobline> [path …]
 }
 
 follow() {  # follow <id> <offset>: prints the log from byte <offset>; each pass reads the log only after it has looked at the job
-  d=$(rec "$1") off=$2
+  # (a pass starts two processes, wc and sleep: the group id is read once, start wrote it before it answered; 8 a pass made 3-4 followers
+  # felix's largest source of new processes, stewart#1109)
+  d=$(rec "$1") off=$2 pg=$(pgid_of "$1")
   [ -f "$d/log" ] || { echo "felix-job: no job $1 here" >&2; exit 4; }
   while :; do
     fin=0 up=0
     [ -f "$d/rc" ] && fin=1
-    alive "$(pgid_of "$1")" && up=1
-    sz=$(wc -c <"$d/log" | tr -d ' ')
+    alive "$pg" && up=1
+    sz=$(($(wc -c <"$d/log")))
     [ "$sz" -le "$off" ] || { tail -c +$((off + 1)) "$d/log" | head -c $((sz - off)); off=$sz; }  # exactly the bytes counted: a write since wc is the next pass's
     [ "$fin" = 1 ] && exit 0
     [ "$up" = 1 ] || exit 0  # gone without an rc: lost; the client reads the state

@@ -228,6 +228,26 @@ def test_a_fast_writer_is_followed_without_repeats(tmp_path):
     assert ticks == [f"tick {i}".encode() for i in range(1, n + 1)]
 
 
+def test_a_follow_pass_starts_only_wc_and_sleep(tmp_path):
+    """stewart#1109: each follower of a running job (one per shipped job, a pass a second) started 8 processes a pass (the group id read
+    through rec, cat and tr every pass; the size through wc and tr), 3-4 followers the largest source of new processes on felix. The group id
+    is read once; a pass runs wc and sleep only."""
+    home, calls, shims = tmp_path / "home", tmp_path / "calls", tmp_path / "shims"
+    shims.mkdir()
+    for name in ("cat", "tr", "wc", "sleep"):
+        (shims / name).write_text(f'#!/bin/sh\necho {name} >> "{calls}"\nexec {shutil.which(name)} "$@"\n')
+        (shims / name).chmod(0o755)
+    env = {**os.environ, "HOME": str(home)}
+    job = ["sh", str(ROOT / "tools" / "felix-job.sh")]
+    subprocess.run([*job, "start", "fo-1", "/nonexistent", "deadbeef", "deadbee", "1", "", "sleep 4", "sleep 4", "", ""], check=True, env=env, capture_output=True)
+    followed = subprocess.run([*job, "follow", "fo-1", "0"], env=env | {"PATH": f"{shims}:{env['PATH']}"}, capture_output=True, timeout=30)
+    assert followed.returncode == 0
+    said = calls.read_text().split()
+    passes = said.count("sleep")
+    assert passes >= 2, said  # (the job lasted passes enough to tell one read from one a pass)
+    assert said.count("cat") + said.count("tr") <= 2 and said.count("wc") <= passes + 1, said
+
+
 def test_a_multi_line_command_is_recorded_exactly_so_a_rerun_replays_it(tmp_path):
     """jesc used to turn a newline into a space, so --rerun (which replays the cmd field of the job's meta record) ran a different command. The record must decode to the
     original bytes: newlines and tabs escaped, and the job's own text unchanged."""
