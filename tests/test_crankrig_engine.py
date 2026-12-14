@@ -6,6 +6,7 @@ release is the machine's own (its refusal reaches the caller); the verb table le
 
 from __future__ import annotations
 
+import threading
 from types import SimpleNamespace
 from typing import Any, cast
 
@@ -15,6 +16,7 @@ import pytest
 from host.contract import verbs
 from host.calrun.calcurrent import write as write_current
 from host.calrun.calwrites import ZERO_SOURCES, zero_apply
+from host.cranklevel import rigfold, stoptail
 from host.cranklevel import rigverbs as crank
 from host.base.refused import Refused
 from host.cranklevel.rigengine import Engine
@@ -216,6 +218,39 @@ def test_release_is_the_machines_and_its_refusal_reaches_the_caller():
     with pytest.raises(ValueError, match="no valid position"):
         eng.run_after_lock(tail)  # the refusal reaches the caller, after the lock is released (#274)
     assert eng.release_pending is False, "the refused release left its flag set"
+
+
+def test_a_blocked_stop_worker_fails_the_waiting_caller_instead_of_hanging_it(monkeypatch):
+    """#1126: one I/O that never returns on the stop worker must not hang every release and enable queued behind it."""
+    monkeypatch.setattr(stoptail, "TAIL_WAIT", 0.3)
+    eng = engine(Machine(state="on"))
+    tick(eng, 2)
+    assert eng.tails is not None
+    stuck = threading.Event()
+    eng.tails.submit(lambda: stuck.wait(5.0))  # (a Stop's I/O that blocks)
+    try:
+        with pytest.raises(TimeoutError, match="did not finish"):
+            eng.run_after_lock(lambda: None)
+    finally:
+        stuck.set()
+    assert eng.tails.wait(5.0)
+
+
+def test_a_fold_whose_stop_io_never_finishes_ends_stopped_and_says_so(monkeypatch):
+    monkeypatch.setattr(stoptail, "TAIL_WAIT", 0.3)
+    m = Machine(state="on")
+    eng = engine(m)
+    tick(eng, 2)
+    assert eng.tails is not None
+    stuck = threading.Event()
+    eng.tails.submit(lambda: stuck.wait(5.0))  # (the fold's own Stop I/O queues behind it)
+    try:
+        rigfold.fold_zero(eng, [0])
+        rigfold.wait(eng, 2.0)
+        assert eng.task.startswith("fold failed (stopped)") and "did not finish" in eng.task
+    finally:
+        stuck.set()
+    assert eng.tails.wait(5.0)
 
 
 def test_move_is_refused_out_of_range_and_by_state():

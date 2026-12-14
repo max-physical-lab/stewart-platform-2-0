@@ -11,6 +11,10 @@ from typing import Callable
 
 Tail = Callable[[], None]
 
+TAIL_WAIT = (
+    10.0  # s a caller waits for the stop worker's queued I/O (a Stop's G474 write is ms; one blocked longer is stuck, not slow): then it fails, it never hangs
+)
+
 
 class TailRunner:
     def __init__(self, on_error: Callable[[Exception], None]) -> None:
@@ -36,7 +40,7 @@ class TailRunner:
                 self._thread.start()
         self._q.put(tail)
 
-    def wait(self, timeout: float = 10.0) -> bool:
+    def wait(self, timeout: float = TAIL_WAIT) -> bool:
         """Whether the queued I/O has all run (tests, and a closing session)."""
         return self._idle.wait(timeout)
 

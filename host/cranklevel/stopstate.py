@@ -9,6 +9,7 @@ import threading
 from collections.abc import Callable
 from typing import Any
 
+from host.cranklevel import stoptail
 from host.tapes import tapestat as runstat
 
 Tail = Callable[[], None]  # a state's I/O, run after the engine's lock is released
@@ -143,6 +144,7 @@ def run_after_lock(eng, tail: Tail) -> None:
             done.set()
 
     eng.tails.submit(job)
-    done.wait()
+    if not done.wait(stoptail.TAIL_WAIT):  # (a tail that blocks must not hang this caller, nor every release and enable behind it: the machine stays as it is)
+        raise TimeoutError(f"the stop worker's I/O did not finish in {stoptail.TAIL_WAIT:.0f} s: not waited for (the machine is as it was left)")
     if box:
         raise box[0]

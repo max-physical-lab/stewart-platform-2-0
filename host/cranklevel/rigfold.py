@@ -9,6 +9,7 @@ from typing import TYPE_CHECKING
 import numpy as np
 
 from host.base.refused import Refused
+from host.cranklevel import stoptail
 
 if TYPE_CHECKING:
     from host.cranklevel.rigengine import Engine
@@ -62,7 +63,12 @@ def _run_stop_io(eng: Engine, io, done: threading.Event) -> None:
 def _persist(eng: Engine, legs: list[int], theta: list[float], epoch: int | None, stopped: threading.Event) -> None:
     """The fold's worker (outside the engine's lock): once the Stop's I/O has gone out (`stopped`), the relabel through the writer, then the
     Enable under the lock (after any Stop I/O still pending, which begin_enable refuses). Log lines are written off the lock."""
-    stopped.wait()  # (#270: the machine is stopped before the relabel writes)
+    if not stopped.wait(stoptail.TAIL_WAIT):  # (#270: the machine is stopped before the relabel writes; a Stop I/O that never finishes ends the fold, stopped)
+        eng.log("fold failed:", "the Stop's I/O did not finish")
+        with eng.lock:
+            eng.task = "fold failed (stopped): the Stop's I/O did not finish"
+        _folds.pop(id(eng), None)
+        return
     try:
         if eng.persist_zero is None:
             raise RuntimeError("no zero writer wired to this rig")
@@ -74,7 +80,7 @@ def _persist(eng: Engine, legs: list[int], theta: list[float], epoch: int | None
         _folds.pop(id(eng), None)
         return
     if eng.tails is not None:
-        eng.tails.wait(10.0)  # (the Stop I/O's worker may still be retiring the fold's tail: begin_enable refuses while any is pending)
+        eng.tails.wait()  # (the Stop I/O's worker may still be retiring the fold's tail: begin_enable refuses while any is pending)
     eng.log("folded: zero", eng.zero_deg.round(2).tolist())
     refused: Exception | None = None
     with eng.lock:
