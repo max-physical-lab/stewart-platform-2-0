@@ -12,7 +12,7 @@ import pytest
 from host.machine import balllag
 from hw.ball import BALLS
 from source import provenance
-from tests.livestub import session_stub
+from tests.livestub import live_stub, session_stub
 
 
 def _no_fit(*_a, **_k):
@@ -57,7 +57,7 @@ def test_the_real_path_reads_the_lag_and_fits_nothing(tmp_path, monkeypatch):
     realtwin, modectx = _served_stubs(monkeypatch)
     plant, safety = realtwin.twin_of("golf")
     assert (plant.tilt_cap, safety) == (3.0, "safety")
-    live = SimpleNamespace(
+    live = live_stub(
         session=session_stub(ready=lambda: (plant, None), ball="golf", runner=SimpleNamespace(next=1.0), host=SimpleNamespace(ik=None)),
         spec=SimpleNamespace(kind="real"),
     )
@@ -69,7 +69,7 @@ def test_a_missing_product_refuses_balance_and_moves_still_run(tmp_path, monkeyp
     realtwin, modectx = _served_stubs(monkeypatch)
     plant, _ = realtwin.twin_of("golf")  # moves: no refusal, the reason is logged
     assert plant is not None and "ball lag not fitted" in caplog.text
-    live = SimpleNamespace(
+    live = live_stub(
         session=session_stub(ready=lambda: (plant, None), ball="golf", runner=SimpleNamespace(next=1.0), host=SimpleNamespace(ik=None)),
         spec=SimpleNamespace(kind="real"),
     )

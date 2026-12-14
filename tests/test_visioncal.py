@@ -17,11 +17,12 @@ from host.camera import visioncal, visiondelay, visionwork, visionzero
 from host.cal.calstore import CalStore
 from host.camera.visioncal import VisionCal
 from host.rules.applied import TAU_NOMINAL, Applied
+from tests.livestub import live_stub
 
 
 def _live() -> SimpleNamespace:
     """The served live as VisionCal reads it: applied_geom takes session.applied.geom (None: the store's board model judges)."""
-    return SimpleNamespace(session=SimpleNamespace(applied=SimpleNamespace(geom=None)))
+    return live_stub(session=SimpleNamespace(applied=SimpleNamespace(geom=None)))
 
 
 class Judge:
@@ -137,7 +138,7 @@ def test_live_streams_rows_and_the_verb(tmp_path, store, monkeypatch):
     monkeypatch.setattr(visioncal, "VisionStream", FakeStream)
     j = Judge()
     vc = VisionCal(_live(), {}, store_path=str(store), log_dir=tmp_path, worker=j)
-    live = SimpleNamespace(vision=vc)
+    live = live_stub(vision=vc)
     vc.start()
     try:
         assert not vc.on and vc.stream is not None  # the stream from the start (the slip guard reads its rows, #374); Live off keeps none
@@ -377,7 +378,7 @@ def test_a_stop_during_the_stills_writes_no_re_zero(store, tmp_path, monkeypatch
     machine = SimpleNamespace(status=lambda: SimpleNamespace(q=[0.0] * 6))  # (every leg reads: no wait before the stills)
     calib = SimpleNamespace(rev=1, legmap=(0, 1, 2, 3, 4, 5), sign=(1,) * 6, turns=(0,) * 6, zero=(0.0,) * 6)
     session = SimpleNamespace(calib=calib, turns=realturn.Turns(), machine=machine, clock=SimpleNamespace(now=lambda: 0.0))
-    live = SimpleNamespace(session=session, stops=None)  # (no Stop admission)
+    live = live_stub(session=session, stops=None)  # (no Stop admission)
     vc = VisionCal(live, {}, store_path=str(store), log_dir=tmp_path, worker=Judge())
     assert vc.stop() is True  # (the thread never ran: the stop flag is set)
     out = visionzero.calibrate(vc)
@@ -390,7 +391,7 @@ def test_live_off_still_guards_a_slipped_leg_holds_turns_follow_off_and_logs_onl
     monkeypatch.setattr(visioncal, "VisionStream", FakeStream)
     monkeypatch.setattr(FakeStream, "E", (0.1, 0.0, 36.0, 0.2, 0.0, 0.0))
     held: list = []
-    live = SimpleNamespace(
+    live = live_stub(
         session=SimpleNamespace(
             applied=SimpleNamespace(geom=None), machine=SimpleNamespace(zeros_unverified=None, zeros_injected=None), calib_path=str(store), geom=None
         ),
@@ -417,7 +418,7 @@ def test_with_live_on_a_trip_row_is_logged_once_and_live_after_stop_makes_no_str
     monkeypatch.setattr(visioncal, "VisionStream", FakeStream)
     monkeypatch.setattr(FakeStream, "E", (0.1, 0.0, 36.0, 0.2, 0.0, 0.0))
     held: list = []
-    live = SimpleNamespace(
+    live = live_stub(
         session=SimpleNamespace(
             applied=SimpleNamespace(geom=None), machine=SimpleNamespace(zeros_unverified=None, zeros_injected=None), calib_path=str(store), geom=None
         ),

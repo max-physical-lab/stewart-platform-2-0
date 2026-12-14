@@ -4,7 +4,6 @@ and never stacked on a pending trim no session ran); beyond MAX_ZERO the file ho
 session's."""
 
 import json
-from types import SimpleNamespace
 
 import numpy as np
 import pytest
@@ -18,7 +17,7 @@ from host.session.host import Follow, Host
 from host.session.runner import Runner
 from space.scene import ASSETS
 from tests.calfixtures import write_cal_file
-from tests.livestub import session_stub
+from tests.livestub import live_stub, session_stub
 
 GOOD = {
     "version": 1,
@@ -55,7 +54,7 @@ def live_of(s):
     """A served live: the session and its Stop admission (RealLive.stops, a stub from tests.livestub)."""
     from tests.livestub import stops_for
 
-    live = SimpleNamespace(session=s, vision=None)
+    live = live_stub(session=s, vision=None)
     live.stops = stops_for(live)
     return live
 

@@ -15,7 +15,7 @@ from host.calrun import trusted
 from host.calrun.zerocheck import threshold
 from host.camera import visionzero
 from host.served import realturn
-from tests.livestub import session_stub
+from tests.livestub import live_stub, session_stub
 
 
 class OwnLock:
@@ -52,7 +52,7 @@ class Fake:
         calib = SimpleNamespace(rev=7, legmap=(0, 1, 2, 3, 4, 5), sign=(1,) * 6, turns=(0,) * 6, zero=(0.0,) * 6)
         session = session_stub(calib=calib, calib_path=str(calib_path), geom=None, turns=realturn.Turns(), machine=machine, clock=clock)
         session.runner.lock = OwnLock()
-        self.live = SimpleNamespace(session=session, stops=None)  # (no Stop admission: no Stop can void it)
+        self.live = live_stub(session=session, stops=None)  # (no Stop admission: no Stop can void it)
 
     def one(self):
         return self.rows.pop(0)

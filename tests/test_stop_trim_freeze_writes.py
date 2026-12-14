@@ -9,7 +9,7 @@ from typing import Any, cast
 
 import numpy as np
 
-from tests.livestub import session_stub, stops_for
+from tests.livestub import live_stub, session_stub, stops_for
 from tests.trim_freeze_support import drive_host, make_live, run
 
 from core import paths
@@ -56,7 +56,7 @@ def test_a_stop_admitted_during_an_increments_write_is_admitted_at_once_and_the_
             self._cal = value
 
     host = Host()
-    live = SimpleNamespace(session=session_stub(host=host, calib=SimpleNamespace(rev=None)), vision=None)
+    live = live_stub(session=session_stub(host=host, calib=SimpleNamespace(rev=None)), vision=None)
     live.stops = stops_for(live)
     caltrim.trim(live, 0, 2.0, epoch=live.stops.epoch)
     assert seen["admitted_during_write"] is True, "a Stop waited for the increment's write: the admission lock was held over the write"

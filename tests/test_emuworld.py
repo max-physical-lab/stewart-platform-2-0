@@ -18,6 +18,7 @@ from host.world import world
 from host.emu.camwire import TRUTH, CamWire
 from host.emu.process import launch
 from host.link.linkio import Clock
+from tests.livestub import live_stub
 
 SCALE = float(os.environ.get("SP2_EMU_SCALE", "0.25"))  # link s per wall s (as tests/test_emucam.py)
 
@@ -46,7 +47,7 @@ def test_a_push_ends_on_the_wires_schedule_and_the_world_stops_there():
 def test_a_drop_is_told_to_every_page_as_the_sims_and_a_refusal_is_the_handlers():
     out = []
     emu = SimpleNamespace(ball_kind="golf", ball=lambda act, **m: {"release": [0, 0, 0]} if act == "drop" else None)
-    live = SimpleNamespace(session=SimpleNamespace(emulator=emu, clock=Clock()), _out=out.append, throws=0, throw=None)
+    live = live_stub(session=SimpleNamespace(emulator=emu, clock=Clock()), _out=out.append, throws=0, throw=None)
     emuworld.ball(live, 3, {"type": "sim", "action": "place"})
     assert out == []
     emuworld.ball(live, 3, {"type": "sim", "action": "drop", "xy": [0, 0]})
@@ -62,7 +63,7 @@ def test_a_page_stamped_ball_command_is_not_refused_for_its_ask():
     from host.world.actions import BALL_KEYS, check_fields
 
     emu = SimpleNamespace(ball_kind="golf", ball=lambda act, **m: check_fields(act, m))
-    live = SimpleNamespace(session=SimpleNamespace(emulator=emu, clock=Clock()), _out=lambda m: None, throws=0, throw=None)
+    live = live_stub(session=SimpleNamespace(emulator=emu, clock=Clock()), _out=lambda m: None, throws=0, throw=None)
     for act in BALL_KEYS:
         fn = emuworld.preview if act == "preview" else emuworld.ball
         fn(live, 3, {"type": "sim", "action": act, "ask": 7})
@@ -71,7 +72,7 @@ def test_a_page_stamped_ball_command_is_not_refused_for_its_ask():
 def test_a_preview_is_told_to_the_asking_page_only_and_throws_nothing():
     out, asked = [], []
     emu = SimpleNamespace(ball=lambda act, **m: asked.append((act, m)) or {"landing": None})
-    live = SimpleNamespace(session=SimpleNamespace(emulator=emu), _out=out.append, throws=0, throw=None)
+    live = live_stub(session=SimpleNamespace(emulator=emu), _out=out.append, throws=0, throw=None)
     emuworld.preview(live, 4, {"type": "sim", "action": "preview", "v": [0, 0, 1]})
     assert asked == [("preview", {"v": [0, 0, 1]})] and out == [{"type": "preview", "to": 4, "throw": {"landing": None}}]
     assert live.throws == 0 and live.throw is None

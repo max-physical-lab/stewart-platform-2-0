@@ -7,14 +7,14 @@ from types import SimpleNamespace
 import pytest
 
 from host.calrun import calwrites, rezero
-from tests.livestub import session_stub, stops_for
+from tests.livestub import live_stub, session_stub, stops_for
 
 STOP = {"type": "power", "action": "stop"}
 
 
 def _live():
     machine = SimpleNamespace(status=lambda: SimpleNamespace(state="off"))
-    live = SimpleNamespace(session=session_stub(host=SimpleNamespace(trim_frozen=False), machine=machine, calib=SimpleNamespace(rev=1)), vision=None)
+    live = live_stub(session=session_stub(host=SimpleNamespace(trim_frozen=False), machine=machine, calib=SimpleNamespace(rev=1)), vision=None)
     live.stops = stops_for(live)
     return live
 

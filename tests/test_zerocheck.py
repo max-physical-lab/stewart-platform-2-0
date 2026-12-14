@@ -17,6 +17,7 @@ from space.scene import home_pose
 from tests.calfixtures import check_vc, seed_cal
 from tests.emufix import crude_session, wait_booted
 from tests.zerofix import rezero_once
+from tests.livestub import live_stub
 
 # The 2026-12-04 REAL readings (camera minus read, deg per leg). Off home, a correct zero read leg 1 at 2.97°: the deadlock (issue #310).
 OFF_HOME_CORRECT = [-0.12, 2.97, 1.7, -0.57, 0.22, 0.72]
@@ -82,7 +83,7 @@ def test_rezero_leaves_the_zeros_doubted_in_file_and_machine(tmp_path, monkeypat
 def test_gate_names_camd_when_it_is_not_running(tmp_path, monkeypatch):
     s, _ = rezero_once(tmp_path, monkeypatch)
     try:
-        live = SimpleNamespace(session=s, vision=None)
+        live = live_stub(session=s, vision=None)
         why = zerogate.gate(live)
         assert why and "camd is not running" in why
         s.machine.zeros_unverified = None
@@ -268,7 +269,7 @@ def test_a_slip_refused_in_memory_while_the_checks_still_is_taken_stands(tmp_pat
 
 
 def _live(s):
-    return SimpleNamespace(session=s, stops=SimpleNamespace(commit=lambda _epoch, _lock, fn: fn()), admitted_epoch=lambda: 0)
+    return live_stub(session=s, stops=SimpleNamespace(commit=lambda _epoch, _lock, fn: fn()), admitted_epoch=lambda: 0)
 
 
 def test_a_restore_that_changes_the_zeros_owes_every_leg_whatever_marker_it_brings_back(tmp_path, monkeypatch):

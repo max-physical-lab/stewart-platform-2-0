@@ -11,7 +11,7 @@ from typing import Any, cast
 
 import pytest
 
-from tests.livestub import double_live, session_stub
+from tests.livestub import double_live, live_stub, session_stub
 from host.safety import certify
 from host.served import realmodes, realscripts, routinerun
 from tests.certify_support import CTX, Call, FakeWorker, live_of, work_of
@@ -238,7 +238,7 @@ def test_a_stop_while_only_a_certification_runs_cancels_it_and_succeeds():
     """Nothing driving, a certification under way: the Stop cancels the Watch and returns (no refusal, no hold to make)."""
     watch = certify.Watch({"kind": "balance", "name": "balance", "mode": "balance"})
     holds: list = []
-    live = SimpleNamespace(
+    live = live_stub(
         planning=watch,
         session=session_stub(host=SimpleNamespace(mode=realscripts.Hold())),
         hold=lambda *a, **k: holds.append(a),

@@ -8,7 +8,7 @@ import pytest
 
 from host.calrun import calcurrent, calwrites
 from host.camera import visionzero as vz
-from tests.livestub import session_stub, stops_for
+from tests.livestub import live_stub, session_stub, stops_for
 
 STOP = {"type": "power", "action": "stop"}
 
@@ -30,7 +30,7 @@ def test_a_restore_admitted_before_a_stop_writes_nothing(monkeypatch):
             return {"rev": 8}
 
     monkeypatch.setattr(calwrites, "store", lambda: FakeStore())
-    live = SimpleNamespace(
+    live = live_stub(
         session=session_stub(machine=SimpleNamespace(status=lambda: SimpleNamespace(state="off")), host=SimpleNamespace(trim_frozen=False)), vision=None
     )
     live.stops = stops_for(live)
@@ -48,7 +48,7 @@ def test_a_current_admitted_before_a_stop_writes_nothing(monkeypatch):
     machine = SimpleNamespace(status=lambda: SimpleNamespace(state="off"), set_calib=lambda c: None)
     session = SimpleNamespace(calib=SimpleNamespace(rev=7, zero=None))
     eng = SimpleNamespace(s=session, m=machine, lock=threading.RLock(), task=None, log=lambda *a: None)
-    live = SimpleNamespace(session=None, vision=None)
+    live = live_stub(session=None, vision=None)
     live.stops = stops_for(live)
     epoch = live.stops.admitted_epoch(None)  # the current's command
     _admit_stop(live)
@@ -61,7 +61,7 @@ def test_a_vision_job_stopped_during_its_stills_writes_no_zero(monkeypatch):
     """The operator's Stop lands during the second still: the job ends before its re-zero (nothing written), as #195 requires."""
     calib = SimpleNamespace(rev=7, legmap=list(range(6)), sign=[1] * 6, turns=[0] * 6, zero=[0.0] * 6)
     machine = SimpleNamespace(status=lambda: SimpleNamespace(state="off", q=[0.0] * 6))  # (every leg read: the job's stills need it)
-    live = SimpleNamespace(
+    live = live_stub(
         session=session_stub(host=SimpleNamespace(trim_frozen=False), calib=calib, machine=machine),
         crank=None,
         vision=None,

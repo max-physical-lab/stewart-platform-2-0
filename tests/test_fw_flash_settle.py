@@ -9,6 +9,7 @@ from types import SimpleNamespace
 
 from host.link.linkio import LinkError
 from host.session import settle
+from tests.livestub import live_stub
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -103,7 +104,7 @@ def _live(state: str, keeper, lost: Exception | None = None):
             raise lost
         return SimpleNamespace(state=state, q=[0.1, 0.2, 0.3, 0.4, 0.5, 0.6])
 
-    return SimpleNamespace(session=SimpleNamespace(keeper=keeper, machine=SimpleNamespace(status=status)))
+    return live_stub(session=SimpleNamespace(keeper=keeper, machine=SimpleNamespace(status=status)))
 
 
 def test_settle_releases_what_holds_waits_for_rest_and_reports_before_and_after():
@@ -126,7 +127,7 @@ def test_the_rest_is_waited_for_only_once_status_leaves_on_after_the_release():
         polls[0] += 1
         return SimpleNamespace(state="on" if polls[0] <= 4 else "off", q=[0.0] * 6)
 
-    live = SimpleNamespace(session=SimpleNamespace(keeper=_K(), machine=SimpleNamespace(status=status)))
+    live = live_stub(session=SimpleNamespace(keeper=_K(), machine=SimpleNamespace(status=status)))
     got = settle.settle(live, lambda: None)
     assert got["settled"] and got["released"] and seen and seen[0] > 4, seen  # flushed after STATUS read `off`
 

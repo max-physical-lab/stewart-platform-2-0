@@ -4,9 +4,9 @@ rows trip the guard as the first one's did. The child here is a stand-in judge t
 worker and the guard are the real ones."""
 
 from __future__ import annotations
+from types import SimpleNamespace
 
 import threading
-from types import SimpleNamespace
 from typing import Any, cast
 
 import numpy as np
@@ -16,6 +16,7 @@ from host.calrun.slipguard import SlipGuard
 from host.camera import visionwork
 from host.camera.visionstream import VisionStream
 from tests.waiting import holds_within
+from tests.livestub import live_stub
 
 IDLE = 0.5  # s: the test's idle bound (the child's build is the stand-in's: ~1 s of imports)
 N_IDS = 12  # corners per detection (host/cal/stills.py MIN_IDS: fewer are not judged)
@@ -90,7 +91,7 @@ def test_the_slip_guard_trips_through_a_judge_that_starts_with_the_detections_an
     monkeypatch.setattr(visionwork, "IDLE_S", IDLE)
     w = Worker("test_judge_lazy:SlippedJudge", idle=IDLE)
     camd, rows, held = _Camd(), [], []
-    live = SimpleNamespace(session=SimpleNamespace(machine=SimpleNamespace(zeros_unverified=None, zeros_injected=None)), slip=None, hold=held.append)
+    live = live_stub(session=SimpleNamespace(machine=SimpleNamespace(zeros_unverified=None, zeros_injected=None)), slip=None, hold=held.append)
     guard = SlipGuard(cast(Any, live))
 
     def on_row(row):

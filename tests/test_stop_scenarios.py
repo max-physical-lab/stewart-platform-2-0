@@ -7,7 +7,7 @@ from types import SimpleNamespace
 import pytest
 
 from host.served.stopadmission import PENDING_WHY
-from tests.livestub import session_stub, stops_for
+from tests.livestub import live_stub, session_stub, stops_for
 
 DRIVE = frozenset({"move"})
 
@@ -15,7 +15,7 @@ DRIVE = frozenset({"move"})
 def _live():
     """A served session whose host has a trim, and the admission over it (as the served machine has)."""
     host = SimpleNamespace(trim_frozen=False)
-    live = SimpleNamespace(session=session_stub(host=host, machine=None), vision=None)
+    live = live_stub(session=session_stub(host=host, machine=None), vision=None)
     live.stops = stops_for(live)
     return live
 

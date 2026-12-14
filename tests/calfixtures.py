@@ -2,6 +2,8 @@
 
 One owner for the fixture and for seeding a file, so each test module keeps only its own data (`write_cal_file` takes the data)."""
 
+from types import SimpleNamespace
+
 from pathlib import Path
 from typing import Any
 
@@ -9,6 +11,7 @@ import pytest
 
 from host.link import calmodel
 from host.cal.calstore import CalStore
+from tests.livestub import live_stub
 
 GOOD: dict[str, Any] = {
     "version": 1,
@@ -43,11 +46,10 @@ def cal_file(tmp_path, monkeypatch):
 
 def check_vc(s):
     """The vision thread's surface zerocheck.run uses: the session's live, and its slip guard (whose lock the check's clear takes)."""
-    from types import SimpleNamespace
 
     from host.calrun.slipguard import SlipGuard
 
-    live = SimpleNamespace(session=s, stops=SimpleNamespace(epoch=0, came_since=lambda _epoch: False))
+    live = live_stub(session=s, stops=SimpleNamespace(epoch=0, came_since=lambda _epoch: False))
     return SimpleNamespace(live=live, slip=SlipGuard(live), stopping=lambda: False)
 
 

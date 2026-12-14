@@ -17,11 +17,13 @@ import cv2
 import pytest
 import numpy as np
 
+from host.machine.absent import AbsentMachine
 from host.camera import camproxy, visioncal, visionstream
 from tests.waiting import holds_within
 from vision import camd, camd_http
 from vision.source import Grab, Source, VideoSource
 from vision.target import Target
+from tests.livestub import live_stub
 
 
 def _avi(path, frames: int = 12, size: tuple[int, int] = (320, 240)):
@@ -220,8 +222,9 @@ def test_the_stream_asks_for_the_full_rate_only_while_its_owner_needs_it():
 
 
 def _cal(tmp_path, emulated=False, state="off", drives=("off",) * 6, waiting=None, lost=None, absent=False):
-    session = SimpleNamespace(waiting=waiting, host=SimpleNamespace(lost=lost), status=lambda: SimpleNamespace(state=state, drives=drives))
-    live = SimpleNamespace(session=session, absent=absent)
+    machine = AbsentMachine("no board") if absent else None
+    session = SimpleNamespace(machine=machine, waiting=waiting, host=SimpleNamespace(lost=lost), status=lambda: SimpleNamespace(state=state, drives=drives))
+    live = live_stub(session=session)
     return visioncal.VisionCal(live, {}, store_path=str(tmp_path / "c.json"), log_dir=tmp_path, worker=SimpleNamespace(), emulated=emulated)
 
 

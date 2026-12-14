@@ -11,6 +11,7 @@ from host.clock.registry import Clocks
 from host.link.fwcfg import const
 from host.machine.realesp import Heard
 from host.tools import latencyinfo
+from tests.livestub import live_stub
 
 RISE, REBASE = const("RISE"), const("PLAY_REBASE")
 
@@ -117,7 +118,7 @@ def test_the_served_table_is_empty_without_a_session_and_the_hosts_with_one():
     assert latencyinfo.table(None) == {} and latencyinfo.table(SimpleNamespace(session=None)) == {}
     m = LatencyMeter(Clocks(RISE, REBASE))
     m.heard("status", "g474", 1.0, 2.0)
-    live = SimpleNamespace(session=SimpleNamespace(host=SimpleNamespace(latency=m)))
+    live = live_stub(session=SimpleNamespace(host=SimpleNamespace(latency=m)))
     assert set(latencyinfo.table(live)) == {"status"}
 
 

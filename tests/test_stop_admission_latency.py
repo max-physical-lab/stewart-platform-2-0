@@ -12,7 +12,7 @@ from typing import Any, cast
 import pytest
 
 from host.session import powerverb
-from tests.livestub import power_live, runner_stub, session_stub
+from tests.livestub import live_stub, power_live, runner_stub, session_stub
 from host.served.realmodes import Plan, Request
 
 
@@ -111,7 +111,7 @@ def test_a_thaw_is_refused_once_a_stop_came_since_the_start_or_while_a_stop_is_p
     from tests.livestub import stops_for
 
     host = SimpleNamespace(trim_frozen=True)
-    live = SimpleNamespace(session=SimpleNamespace(host=host))
+    live = live_stub(session=SimpleNamespace(host=host))
     live.stops = stops_for(live)
     live.stops.epoch = 1
     live.stops.thaw_if_no_stop(0)  # a Stop came after the start's epoch

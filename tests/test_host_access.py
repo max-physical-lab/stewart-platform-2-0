@@ -1,7 +1,6 @@
 """Who reaches the host and who drives it (hwc.serve.access, hwc.serve.lease), and the commands
 queue a flood cannot hold a Stop behind (hwc.serve.inbox), with this machine's table (host/session/policy.py). No session: these are the server's."""
 
-from types import SimpleNamespace
 from unittest import mock
 
 from aiohttp.test_utils import make_mocked_request
@@ -14,6 +13,7 @@ from host.contract import verbs
 from host.session.policy import admit_common
 from host.contract.verbs import refusal
 from host.server import make_app
+from tests.livestub import live_stub
 
 POLICY = verbs.policy_for("emu")  # the simulated hub's table (the real one's: the same rows less the simulated world)
 IP = "100.118.39.104"  # felix's tailnet address
@@ -152,7 +152,7 @@ def test_a_pages_stream_targets_coalesce_and_a_flood_is_bounded():
 
 def test_a_message_that_is_not_a_command_is_refused_not_taken_apart():
     out = []
-    live = SimpleNamespace(_out=out.append, lease=None)
+    live = live_stub(_out=out.append, lease=None)
     for msg in ([1, 2], {"type": ["power"]}, {"type": "power", "action": {"stop": 1}}, {"action": "stop"}, "stop"):
         assert not admit_common(live, msg, 7, "emu", "platform", POLICY)  # a list type once raised TypeError on the loop, dropping the page
         t = msg.get("type") if isinstance(msg, dict) else None

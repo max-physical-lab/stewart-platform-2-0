@@ -51,7 +51,7 @@ def test_a_leg_a_turn_off_after_an_mcu_reset_is_put_back_by_the_imu_and_enable_r
         m.setattr(s.machine, "motor_supply", lambda: None)
         assert s.report()["next"] == ["cal zero --source imu --legs 3"]  # #729: the doubted leg's re-zero, where `next` was empty
     assert hostframe.recal_legs(replace(s.calib, rev=None), s.keeper) is None  # (no file behind a session: every re-zero is refused)
-    eng = SimpleNamespace(s=s, m=s.machine, zero=None, ramp_deg=None, log=lambda _m: None, lock=s.runner.lock)
+    eng = SimpleNamespace(s=s, m=s.machine, ramp_deg=None, log=lambda _m: None, lock=s.runner.lock)
     calwrites.zero_apply(eng, [3], None, None, source="imu")  # pyright: ignore[reportArgumentType] — a stand-in engine
     s.clock.sleep(0.3)
     assert np.abs(_read(s) - truth).max() < math.radians(0.05)  # the turn back, every leg as it was

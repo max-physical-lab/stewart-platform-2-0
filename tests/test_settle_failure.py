@@ -7,7 +7,7 @@ from __future__ import annotations
 import threading
 from types import SimpleNamespace
 
-from tests.livestub import power_live
+from tests.livestub import live_stub, power_live
 from typing import Any, cast
 
 import numpy as np
@@ -63,7 +63,7 @@ def test_a_script_stop_whose_save_fails_still_drops_the_ramp_and_is_refused_afte
     calls: list = []
     eng = make_engine(calls)
     monkeypatch.setattr(calwrites, "save_zero", _boom)
-    live = SimpleNamespace(crank=eng)
+    live = live_stub(crank=eng)
     with pytest.raises(ValueError, match="not saved"):
         scriptverb.stop_script(cast(Any, live), None, {"type": "stopScript"})
     assert eng.ramp_deg is None, "the trim ramp was not dropped: the crank keeps ramping"
@@ -101,7 +101,7 @@ def test_a_settle_that_raises_still_lets_the_stop_drop_the_ramp_and_brake(monkey
         raise RuntimeError("settle bug (probe)")
 
     eng.settle = bug
-    live = SimpleNamespace(crank=eng)
+    live = live_stub(crank=eng)
     with pytest.raises(RuntimeError):
         scriptverb.stop_script(cast(Any, live), None, {"type": "stopScript"})
     assert eng.ramp_deg is None, "the ramp was not dropped after the settle raised"

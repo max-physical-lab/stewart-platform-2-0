@@ -27,6 +27,7 @@ from host.served.stopadmission import StopAdmission, TrimFreeze
 from tests.calfixtures import cal_file, write_cal_file  # noqa: F401 (cal_file: the fixture the crank test uses)
 from tests.test_calwrites import Machine, engine
 from tests.emufix import powered
+from tests.livestub import live_stub
 
 HOLD_MAX_S = 0.050  # one R hold of a writer, the tick's stall bound (docs/pitfalls.md: a tick stall over ~50 ms faults the G474)
 TICKS = 200
@@ -106,7 +107,7 @@ class Measured:
 
 
 def make_live(s) -> SimpleNamespace:
-    live = SimpleNamespace(session=s, vision=None, crank=None)
+    live = live_stub(session=s, vision=None, crank=None)
     live.stops = StopAdmission(TrimFreeze(live), run=lambda m: None, answer=lambda *a: None, start=lambda f: None)
     return live
 

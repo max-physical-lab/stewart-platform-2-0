@@ -60,7 +60,7 @@ class _Live:
 
 
 def test_a_trim_whose_stop_came_after_its_admission_changes_no_zero():
-    live = SimpleNamespace(session=session_stub(host=SimpleNamespace(cal=None, trim_frozen=False), calib=SimpleNamespace(rev=None)), vision=None)
+    live = live_stub(session=session_stub(host=SimpleNamespace(cal=None, trim_frozen=False), calib=SimpleNamespace(rev=None)), vision=None)
     live.stops = stops_for(live)
     epoch = live.stops.admitted_epoch(None)  # the command's admission
     live.stops.admit("stop", "stop", True, {"type": "power", "action": "stop"}, frozenset())  # a Stop lands after it
@@ -105,7 +105,7 @@ def test_a_platform_trim_after_a_stop_hold_does_not_move_the_sent_angles(rig_jso
     )
     h = Host(rig_json)
     s = session_stub(host=h, calib=calib.load(cal_path), machine=None, log=None)
-    live = SimpleNamespace(session=s, vision=None)
+    live = live_stub(session=s, vision=None)
     live.stops = stops_for(live)
     hold = Hold(h.setpoint.copy())
     run(h, 50, hold)  # settled in Hold (what a Stop leaves)

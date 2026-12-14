@@ -14,6 +14,7 @@ from jsonschema import Draft202012Validator
 
 from host.calrun import caljobs
 from host.served import realend
+from tests.livestub import live_stub
 
 
 class _Running:
@@ -80,7 +81,7 @@ def _card_stop(monkeypatch, setup) -> list[dict]:
         pass
     setup(time)
     sent: list[dict] = []
-    live = SimpleNamespace(_out=sent.append)
+    live = live_stub(_out=sent.append)
     live.end = realend.SessionEnd(cast(Any, live), lambda: None)  # (the session's end: the one sender of job_stopped; it reads the session only for _out)
     calhandlers.job_stop(live, 1, {"type": "calrun", "action": "job.stop", "id": "s1"})
     live.end.cancel_jobs()

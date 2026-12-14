@@ -13,7 +13,7 @@ from host.calrun import calwrites, rezero
 from host.cal import calib
 from host.cal.calstore import CalStore
 from host.served.stopadmission import StopAdmission, TrimFreeze
-from tests.livestub import session_stub
+from tests.livestub import live_stub, session_stub
 from tests.calfixtures import cal_file as _cal_file_fixture
 
 cal_file = _cal_file_fixture
@@ -45,7 +45,7 @@ def _session(cal_path):
     session = session_stub(
         machine=m, calib_path=cal_path, geom=None, keeper=None, calib=c, host=host, clock=SimpleNamespace(sleep=lambda s: None)
     )  # (runner and log: the served session's surface)
-    live = SimpleNamespace(session=session, vision=None)
+    live = live_stub(session=session, vision=None)
     live.stops = StopAdmission(TrimFreeze(live), run=lambda msg: None, answer=lambda p, mm, why: None, start=lambda fn: None)
     return session, live
 

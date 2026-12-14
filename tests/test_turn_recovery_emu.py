@@ -70,7 +70,7 @@ def test_a_leg_that_jumped_under_drive_stays_held_until_itself_re_zeroed_and_che
     s.clock.sleep(0.3)
     _refused(s)
 
-    eng = SimpleNamespace(s=s, m=s.machine, zero=None, ramp_deg=None, log=lambda _m: None, lock=s.runner.lock)
+    eng = SimpleNamespace(s=s, m=s.machine, ramp_deg=None, log=lambda _m: None, lock=s.runner.lock)
     calwrites.zero_apply(eng, [0], None, None, source="imu")  # pyright: ignore[reportArgumentType] — a stand-in engine
     s.clock.sleep(0.3)
     assert np.abs(_read(s) - truth).max() < math.radians(1.0), np.degrees(_read(s) - truth)  # no leg a turn (22.5 deg) off; they rest a sag away

@@ -13,6 +13,7 @@ from host.emu.process import launch
 from host.rules.opening import Opening
 from host.session import machsel
 from types import SimpleNamespace
+from tests.livestub import live_stub
 
 SCALE = float(os.environ.get("SP2_EMU_SCALE", "0.25"))  # link s per wall s (as tests/test_emuworld.py)
 SLICK = "tennis:radius=0.02,roll=1e-5,roll_s=1e-5"  # a small ball that nothing holds
@@ -77,11 +78,10 @@ def test_the_truth_flag_changes_the_physics_and_leaves_the_hosts_belief():
 
 
 def test_sim_kind_takes_a_name_as_the_hosts_ball_and_any_other_spec_as_only_the_physics():
-    live = SimpleNamespace(
-        absent=False,
+    live = live_stub(
         opening=Opening(0.25, None, "golf", False, "emu"),
         throw=None,
-        session=SimpleNamespace(status=lambda: SimpleNamespace(state="on"), clock=SimpleNamespace(k=0.5)),
+        session=SimpleNamespace(status=lambda: SimpleNamespace(state="on"), clock=SimpleNamespace(k=0.5), machine=None),
         demote=lambda *a, **k: None,
     )
     emureset.reopen(live, 1, {"type": "sim", "action": "kind", "kind": "rand:9"})

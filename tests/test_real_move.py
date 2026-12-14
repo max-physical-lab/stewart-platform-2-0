@@ -15,6 +15,7 @@ from host.cal.calibrate import HOME
 
 from tests.realws import emu_server, enable_on, frame_where, next_msg, run, until
 from tests.test_real_scripts import _enabled
+from tests.livestub import live_stub
 
 
 def _move(z, **kw):
@@ -136,7 +137,7 @@ def test_a_stop_admitted_while_the_parks_release_reads_voids_the_release():
         power_rules=lambda action: setattr(stops, "epoch", stops.epoch + 1),  # the Stop is admitted during the reads
         send_power=lambda action: wrote.append(action),
     )
-    live = SimpleNamespace(stops=stops, hold=lambda *a: held.append(a))
+    live = live_stub(stops=stops, hold=lambda *a: held.append(a))
     realpark.settle(live, session, go)
     assert wrote == [] and held == [], "a Stop admitted during the reads did not void the release"
     session.power_rules = lambda action: None  # the control: no Stop, the release goes and the park is held as parked

@@ -18,7 +18,7 @@ from host.safety.accel import A_PLAN
 from host.served import certjobs, realroutines
 from host.served.realroutines import Registry
 from space.scene import home_pose
-from tests.livestub import session_stub
+from tests.livestub import live_stub, session_stub
 
 SINE = np.zeros((51, 6))
 SINE[1:, 2] = 4.0 * np.sin(np.arange(1, 51) * 0.1)
@@ -71,7 +71,7 @@ def reg(monkeypatch, tmp_path):
     session = session_stub(ready=lambda: (SimpleNamespace(signature="s", home=home_pose().tolist()),))
     session.runner.rate = 800.0  # (a compile is certified at the runner's rate)
     sink = [out.append]  # (the hub's send: a test swaps sink[0])
-    live = SimpleNamespace(_out=lambda m: sink[0](m), session=session)
+    live = live_stub(_out=lambda m: sink[0](m), session=session)
     r: Any = Registry(live)  # (the fakes ride on it: the tests read them as r.w, r.out and r.sink)
     r.w, r.out, r.sink = w, out, sink
     return r

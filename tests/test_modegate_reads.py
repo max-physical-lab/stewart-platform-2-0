@@ -14,6 +14,7 @@ from host.safety import ladder
 from host.safety.ladder import Evidence, Ladder
 from host.session import modectx, modegate
 from tests.readiness_fixtures import readiness_session
+from tests.livestub import live_stub
 
 
 def _rep(live):
@@ -28,7 +29,7 @@ def _state(tmp_path, monkeypatch):
 
 
 def _live(session: Any = None, stage_max: str = "S1") -> Any:
-    return SimpleNamespace(spec=SimpleNamespace(kind="real"), rig_kind="platform", stage_max=stage_max, session=session)
+    return live_stub(spec=SimpleNamespace(kind="real"), rig_kind="platform", stage_max=stage_max, session=session)
 
 
 def _codes(doc: Any, mode: str = "balance") -> list[str]:

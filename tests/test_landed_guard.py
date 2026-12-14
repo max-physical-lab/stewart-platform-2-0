@@ -1,16 +1,18 @@
 """tests/realws.py `landed` (#570): a hang guard on a Move home, not a deadline: it passes a slow plate that keeps coming closer, and fails one that stands."""
 
-import asyncio
 from types import SimpleNamespace
+
+import asyncio
 
 import pytest
 
 from host.served import realscripts
 from tests import realws
+from tests.livestub import live_stub
 
 
 def _live():
-    return SimpleNamespace(session=SimpleNamespace(status=lambda: SimpleNamespace(state="on")), started_by=None)
+    return live_stub(session=SimpleNamespace(status=lambda: SimpleNamespace(state="on")), started_by=None)
 
 
 def _plate(monkeypatch, offsets):

@@ -19,6 +19,7 @@ from host.sense.campose import MAX_AGE, CameraPose, plate_pose
 from host.session.host import Host
 from kin.crank import ZERO, CrankIK
 from tests.built import _built, rig
+from tests.livestub import live_stub
 
 STUCK = np.array([-15.218, 4.121, 65.568, 8.394, 29.009, -43.742])  # 2026-12-01 REAL rest (the FK's pose: mm, deg; kin/crank.py)
 A = np.array([0.0, 0.0, 60.0, 0.0, 0.0, 0.0])
@@ -172,7 +173,7 @@ def _live(s, monkeypatch):
     monkeypatch.setattr(realmove, "ask", ask)
     told, driven = [], []
     s.log = SimpleNamespace(add=lambda *a, **k: None)
-    live = SimpleNamespace(
+    live = live_stub(
         session=s,
         admitted_epoch=lambda: 0,
         planning=None,

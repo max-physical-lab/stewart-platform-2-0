@@ -111,7 +111,7 @@ step suppression uv run python -I tools/suppression_gate.py
 # the repo-rule tests (see the header): source scans, run here so a push cannot skip them. One stage per slow file, so the lint takes the longest one.
 pt='env SP2_STAGED=1 uv run pytest -q -p no:cacheprovider'  # (SP2_STAGED: a gate's run is not an estimate sample, tests/conftest.py)
 step rules $pt tests/test_repo_rules.py
-step ratchets $pt tests/test_getattr_ratchet.py tests/test_handler_registry.py tests/test_private_reach_ratchet.py tests/test_session_stub_ratchet.py tests/test_stub_conformance.py tests/test_import_cycles.py tests/test_entrypoints.py
+step ratchets $pt tests/test_getattr_ratchet.py tests/test_handler_registry.py tests/test_private_reach_ratchet.py tests/test_session_stub_ratchet.py tests/test_stub_conformance.py tests/test_fake_names.py tests/test_import_cycles.py tests/test_entrypoints.py
 step guards $pt tests/test_lazy_imports.py tests/test_skip_rules.py tests/test_wallclock_rules.py tests/test_one_implementation.py tests/test_legs_retired.py tests/test_jitcache_guard.py tests/test_plan_ids.py tests/test_vendor_three.py tests/test_emu_child_imports.py tests/test_cli_machine_reads.py
 step hub-imports $pt tests/test_hub_startup_heavy_imports.py
 step real-imports $pt tests/test_real_no_sim_imports.py

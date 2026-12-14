@@ -11,7 +11,7 @@ from __future__ import annotations
 import threading
 from types import SimpleNamespace
 
-from tests.livestub import session_stub, snapshot_of, stops_for
+from tests.livestub import live_stub, session_stub, snapshot_of, stops_for
 from typing import Any, cast
 
 import numpy as np
@@ -69,7 +69,7 @@ def _probe_restore(monkeypatch, tmp_path=None):
     _stop_at_write(monkeypatch, calwrites, "store")  # calwrites.restore: the state check, then the store
 
     def fn(state):
-        live = SimpleNamespace(session=SimpleNamespace(machine=_machine(state)))
+        live = live_stub(session=SimpleNamespace(machine=_machine(state)))
         calwrites.restore(live, {"rev": 1, "expect_rev": 1})
 
     return fn
@@ -115,7 +115,7 @@ def _probe_platform_trim(monkeypatch, tmp_path=None):
             machine=_machine(state),
             host=SimpleNamespace(cal=None, trim_frozen=False),
         )
-        live = SimpleNamespace(session=s)
+        live = live_stub(session=s)
         live.stops = stops_for(live)
         caltrim.trim(live, 0, 1.0)
 
@@ -319,7 +319,7 @@ def test_the_host_checks_the_lease_before_the_pause(monkeypatch):
     monkeypatch.setattr(leasing, "gui_refusal", lambda *_a: None)
     monkeypatch.setattr(leasing, "leads", lambda *_a, **_k: False)  # another page holds the lease
     monkeypatch.setattr(emuadmit, "admit", lambda *_a: paused_asked.append(1) or True)
-    live = SimpleNamespace(
+    live = live_stub(
         session=SimpleNamespace(machine=None),
         spec=SimpleNamespace(kind=verbs.EMU),
         rig_kind=verbs.CRANK,

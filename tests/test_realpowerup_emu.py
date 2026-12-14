@@ -9,7 +9,6 @@ from __future__ import annotations
 import gc
 import os
 import time
-from types import SimpleNamespace
 from typing import Any, cast
 
 import psutil
@@ -24,6 +23,7 @@ from host.served.realtwin import Twin
 from host.session import machsel
 from tests.emufix import SCALE
 from tests.realws import enable_at_rest
+from tests.livestub import live_stub
 
 pytestmark = pytest.mark.timing  # (a CPU-share and latency claim: oscar's clock, alone: #411)
 LOOKS = 24  # looks the session waits through before the power comes (each: a status read; the G474 reports the returns, #412)
@@ -132,7 +132,7 @@ def test_waiting_costs_no_growth_and_the_power_makes_it_drivable_within_the_boun
     assert s.waiting is not None and s.waiting.legs == list(range(6)) and s.machine.lost is None  # (connected: waiting, not absent, not lost)
     assert s.keeper is not None and s.keeper.thread is None  # (the keeper starts with the reads)
     assert s.machine.status().state in ("fault", "off", "booting")
-    live = SimpleNamespace(snapshot=lambda: (s, None))
+    live = live_stub(snapshot=lambda: (s, None))
     looks: list[float] = []
     real_step = s.power_step
     s.power_step = lambda: looks.append(time.monotonic()) or real_step()  # (counts the looks)
@@ -147,7 +147,7 @@ def test_waiting_costs_no_growth_and_the_power_makes_it_drivable_within_the_boun
 
 def test_the_looks_stop_with_the_companion_and_the_session_is_not_reopened_by_them(waiting_session):
     s, _ = waiting_session
-    live = SimpleNamespace(snapshot=lambda: (s, None))
+    live = live_stub(snapshot=lambda: (s, None))
     p = Powerup(cast(Any, live), period=0.02)
     p.start()
     time.sleep(0.3)
@@ -169,7 +169,7 @@ def test_the_host_asks_no_drive_while_dark_and_reboots_none_when_the_supply_come
 
     s.machine.power = power
     assert s.machine.status().back == () and s.waiting is not None and s.waiting.heartbeat  # (the G474 has the heartbeat; no drive is back)
-    live = SimpleNamespace(snapshot=lambda: (s, None))
+    live = live_stub(snapshot=lambda: (s, None))
     looks: list[float] = []
     real_step = s.power_step
     s.power_step = lambda: looks.append(time.monotonic()) or real_step()

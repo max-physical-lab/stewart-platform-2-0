@@ -2,9 +2,10 @@
 paused only what a paused simulation takes goes, and a Stop (it drives) ends the pause first. End to end: the emulator's world stops
 with the host's clock (its drives' read times go on from where they stood, not from the wall)."""
 
+from types import SimpleNamespace
+
 import math
 import time
-from types import SimpleNamespace
 
 import pytest
 
@@ -16,10 +17,11 @@ from host.link.linkio import MAX_K, Clock
 from host.session.policy import ACTED
 from host.served.realsession import Session
 from tests.emufix import powered
+from tests.livestub import live_stub
 
 
 def _live(k=1.0):
-    return SimpleNamespace(session=SimpleNamespace(clock=Clock(k)), policy=verbs.policy_for("emu"))
+    return live_stub(session=SimpleNamespace(clock=Clock(k)), policy=verbs.policy_for("emu"))
 
 
 def test_a_pause_is_acted_on_at_admission_and_a_paused_machine_takes_only_what_a_paused_sim_does():

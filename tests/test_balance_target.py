@@ -13,7 +13,7 @@ from host.contract import verbs
 from host.served import realcmd, realtarget
 from host.served.realtarget import plate_radius_mm
 from plant.plant import Plant
-from tests.livestub import session_stub
+from tests.livestub import live_stub, session_stub
 
 
 @pytest.fixture(scope="module")
@@ -24,7 +24,7 @@ def plant():
 def _live(plant, mode: str, policy):
     host = SimpleNamespace(mode=SimpleNamespace(policy=policy))
     s = session_stub(ready=lambda: (plant, None), mode=mode, host=host, runner=SimpleNamespace(lock=threading.RLock()))
-    return SimpleNamespace(session=s)
+    return live_stub(session=s)
 
 
 def test_the_reach_is_the_plate_less_the_edge_margin_and_the_approach(plant):

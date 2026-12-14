@@ -13,7 +13,7 @@ import pytest
 from host.calrun import calwrites
 from host.cal import calib
 from tests.calfixtures import cal_file as _cal_file_fixture
-from tests.livestub import stops_for
+from tests.livestub import live_stub, stops_for
 from tests.test_calwrites import Machine, engine, verb
 
 cal_file = _cal_file_fixture
@@ -162,7 +162,7 @@ def test_a_stop_cancels_the_calibration_job_after_its_run_and_holds_no_lock():
 
     from host.served.stopadmission import StopAdmission, TrimFreeze
 
-    live = SimpleNamespace(vision=None, session=None)
+    live = live_stub(vision=None, session=None)
     s = StopAdmission(TrimFreeze(live), run=run, answer=lambda p, m, why: None, start=lambda fn: None, cancel=cancel)
     stops_box["s"] = s
     s.tokens = 1

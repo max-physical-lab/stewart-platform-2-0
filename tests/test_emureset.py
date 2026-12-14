@@ -9,21 +9,22 @@ import pytest
 from hwc.serve.lease import Lease
 
 from tests import built
+from host.machine.absent import AbsentMachine
 from host.emu import emureset
 from host.session import machsel
 from host.contract import verbs
 from host.served import reallive
 from host.rules.opening import Opening
 from hw.ball import BENCH
+from tests.livestub import live_stub
 
 
 def _live(state="on", k=0.5):
     told = []
-    live = SimpleNamespace(
-        absent=False,
+    live = live_stub(
         opening=Opening(0.25, "/tmp/x.log", "golf", False, "emu"),
         throw={"id": 1},
-        session=SimpleNamespace(status=lambda: SimpleNamespace(state=state), clock=SimpleNamespace(k=k)),
+        session=SimpleNamespace(status=lambda: SimpleNamespace(state=state), clock=SimpleNamespace(k=k), machine=None),
     )
     live.demote = lambda why, first=None, cause="no_board": told.append((why, first))
     return live, told
@@ -47,7 +48,7 @@ def test_an_unknown_ball_or_an_emulator_still_starting_is_refused_and_nothing_is
     live, told = _live()
     with pytest.raises(ValueError, match="ball 'bowling'"):
         emureset.reopen(live, 1, {"type": "sim", "action": "kind", "kind": "bowling"})
-    live.absent, live.session.machine = True, SimpleNamespace(why="starting")
+    live.session.machine = AbsentMachine("starting")
     with pytest.raises(ValueError, match="not up yet"):
         emureset.reopen(live, 1, {"type": "sim", "action": "reset"})
     assert told == [] and live.opening.ball == "golf"

@@ -12,6 +12,7 @@ import pytest
 
 from host.cranklevel.rigengine import Engine
 from host.session import scriptverb
+from tests.livestub import live_stub
 
 
 def _engine(c_deg):
@@ -24,7 +25,7 @@ def _engine(c_deg):
 
 def _live(eng):
     eng.lock = threading.RLock()
-    return SimpleNamespace(crank=eng, admitted_epoch=lambda: 0)
+    return live_stub(crank=eng, admitted_epoch=lambda: 0)
 
 
 def test_a_move_is_held_where_its_command_is(monkeypatch):

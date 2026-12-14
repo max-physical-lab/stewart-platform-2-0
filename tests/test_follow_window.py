@@ -12,7 +12,7 @@ import pytest
 
 from host.camera import visioncal, visiontrim
 from host.served.stopadmission import TrimFreeze
-from tests.livestub import double_live, session_stub, stops_for
+from tests.livestub import double_live, live_stub, session_stub, stops_for
 from host.calrun import calhandlers
 
 
@@ -153,7 +153,7 @@ def test_a_stop_between_two_legs_keeps_the_leg_already_applied_in_the_ledger(mon
             raise ValueError("not run: a Stop came since")
 
     monkeypatch.setattr(visiontrim.caltrim, "trim", fake_trim)
-    live = SimpleNamespace(admitted_epoch=lambda: 0, check_stop=lambda epoch: None)
+    live = live_stub(admitted_epoch=lambda: 0)
     vt = visiontrim.VisionTrim(live, clock=lambda: 0.0)
     vt.set_on(True)
     row = {"t_exp": 1e9, "ok": True, "trusted": True, "e_deg": [0.5, 0.5, 0, 0, 0, 0]}  # two legs well outside their deadband: both are fixed

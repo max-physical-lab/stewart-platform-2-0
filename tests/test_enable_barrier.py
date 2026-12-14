@@ -20,7 +20,7 @@ from host.served import realcmd
 from host.served.realsession import Session
 from host.session import powerverb
 from host.cal import zerogate
-from tests.livestub import real_live, session_stub, stops_for
+from tests.livestub import live_stub, real_live, session_stub, stops_for
 from tests.livestub import LeaseStub
 
 STOP = {"type": "power", "action": "stop"}
@@ -216,7 +216,7 @@ def _crank(monkeypatch, events, after_check=None, after_write=None):
         if after_check is not None:
             after_check()
 
-    live = SimpleNamespace(stops=None, vision=None, session=SimpleNamespace(host=SimpleNamespace(trim_frozen=False, cal=None, enc=None)))
+    live = live_stub(stops=None, vision=None, session=SimpleNamespace(host=SimpleNamespace(trim_frozen=False, cal=None, enc=None)))
     eng = SimpleNamespace(
         machine="emu:crank",
         m=machine,

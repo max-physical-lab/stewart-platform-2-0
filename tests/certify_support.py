@@ -11,7 +11,7 @@ import numpy as np
 from host.base.worker import CallFuture
 from host.rules.excite import home as stream_home
 from host.served import realmodes, realscripts
-from tests.livestub import session_stub
+from tests.livestub import live_stub, session_stub
 from host.session.modegate import Snapshot
 from host.served.realmodes import Plan, Request
 
@@ -88,12 +88,11 @@ def live_of(monkeypatch, frames, worker):
         way_home=lambda plan=None: plan(np.zeros(6), stream_home(), 800.0) if plan else PLAN,
     )
     ref = {}
-    live = SimpleNamespace(
+    live = live_stub(
         session=s,
         admitted_epoch=lambda: 0,
         planning=None,
         trials=SimpleNamespace(camera=None),
-        check_stop=lambda e: None,
         drive=lambda *a, **k: ref.setdefault("driven", []).append(a),
     )
     ref["live"] = live

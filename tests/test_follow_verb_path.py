@@ -12,7 +12,7 @@ from typing import Any
 import pytest
 
 from host.camera import visioncal
-from tests.livestub import double_live, session_stub
+from tests.livestub import double_live, live_stub, session_stub
 from host.calrun import calhandlers
 from host.contract import verbs
 
@@ -20,7 +20,7 @@ from host.contract import verbs
 def _live(crank: Any) -> Any:
     live: Any = object.__new__(visioncal.VisionCal)
     session = session_stub(host=SimpleNamespace(cal=None, trim_frozen=False), calib=SimpleNamespace(rev=None))
-    live.live = SimpleNamespace(crank=crank, session=session, admitted_epoch=lambda: 0, check_stop=lambda e: None)
+    live.live = live_stub(crank=crank, session=session, admitted_epoch=lambda: 0)
     live.issuer = (None, None)
     live.on = False
     live.stream = None

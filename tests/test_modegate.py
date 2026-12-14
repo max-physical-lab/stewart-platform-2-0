@@ -1,6 +1,7 @@
 """host/session/modegate.py: the readiness document and its one table of codes (CODES is the source; nothing else is read)."""
 
 from types import SimpleNamespace
+
 from typing import Any
 
 import pytest
@@ -9,6 +10,7 @@ from host.rules import zeros
 from host.session import modegate
 from host.safety.ladder import Ladder
 from host.contract.modereg import MODES
+from tests.livestub import live_stub
 
 
 JUDGE = modegate.delivery_fault
@@ -25,7 +27,7 @@ def _rep(live):
 
 
 def _live(kind=None, rig="platform") -> Any:  # a duck-typed live: the readiness reads only these attributes
-    return SimpleNamespace(spec=SimpleNamespace(kind=kind) if kind else None, rig_kind=rig, stage_max=None, session=None)
+    return live_stub(spec=SimpleNamespace(kind=kind) if kind else None, rig_kind=rig, stage_max=None, session=None)
 
 
 def test_every_code_a_document_carries_is_in_the_table(tmp_path):
@@ -137,7 +139,7 @@ def test_the_view_gives_stage_and_scale_only_when_ok(tmp_path):
 
 
 def test_the_snapshot_of_a_session_that_is_not_up_refuses_everything():
-    live: Any = SimpleNamespace(spec=SimpleNamespace(kind="real"), rig_kind="platform", session=None, stage_max=None)
+    live: Any = live_stub(spec=SimpleNamespace(kind="real"), rig_kind="platform", session=None, stage_max=None)
     snap = modegate.snapshot(live)
     assert snap.kind == "real" and snap.power == "off"
     assert all(x["code"] for m in _rep(live)["modes"].values() for x in m["missing"])

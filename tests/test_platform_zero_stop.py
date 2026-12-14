@@ -1,18 +1,16 @@
 """calrun.zero.apply on the platform rig is checked against the Stop count the command was admitted under, as the crank rig's is
 (host/calrun/calwrites.crank_write): a zero admitted before a Stop writes nothing; one admitted after it writes."""
 
-from types import SimpleNamespace
-
 import pytest
 
 from host.calrun import calwrites
-from tests.livestub import session_stub, stops_for
+from tests.livestub import live_stub, session_stub, stops_for
 from tests.lockorder import Recorder
 
 
 def _platform(admitted: int):
     """A platform live (no crank engine) whose zero.apply was admitted under Stop count `admitted`."""
-    live = SimpleNamespace(crank=None, session=session_stub(machine=None, host=None), admitted_epoch=lambda: admitted)
+    live = live_stub(crank=None, session=session_stub(machine=None, host=None), admitted_epoch=lambda: admitted)
     live.stops = stops_for(live)
     return live
 

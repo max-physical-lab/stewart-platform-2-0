@@ -14,12 +14,11 @@ def platform_live():
 
 
 def crank_live():
-    return SimpleNamespace(
+    return live_stub(
         rig_kind="crank-level",
         crank=SimpleNamespace(lock=threading.Lock(), note=None),
         stops=SimpleNamespace(check=lambda epoch: None),
         admitted_epoch=lambda: 0,
-        check_stop=lambda epoch: None,
     )
 
 

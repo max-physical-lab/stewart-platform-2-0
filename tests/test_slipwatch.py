@@ -12,6 +12,7 @@ from host.calrun import slipsolve, slipwatch
 from host.client.digest import digest
 from host.sense import imumount as IM
 from tests.built import fresh_rig
+from tests.livestub import live_stub
 
 
 @pytest.fixture
@@ -24,7 +25,7 @@ def watcher(monkeypatch, tmp_path, rig, q, g, mode="idle", fault="", streaming=F
     ik, cal = rig
     status = SimpleNamespace(q=q, state="stopped", fault=fault)
     machine = SimpleNamespace(status=lambda: status, link=None)
-    live = SimpleNamespace(session=SimpleNamespace(mode=mode, machine=machine, calib=SimpleNamespace(zero_error=np.zeros(6)), host=SimpleNamespace(ik=ik)))
+    live = live_stub(session=SimpleNamespace(mode=mode, machine=machine, calib=SimpleNamespace(zero_error=np.zeros(6)), host=SimpleNamespace(ik=ik)))
     monkeypatch.setattr(slipwatch, "store", lambda s: SimpleNamespace(read=lambda: {}, history=lambda: []))
     monkeypatch.setattr(slipwatch.imucal, "of", lambda doc: cal)
     monkeypatch.setattr(slipwatch.imuturn, "gravity", lambda m, c, between=None: (between and between(), g(status) if callable(g) else g)[1])
@@ -118,7 +119,7 @@ def test_a_plate_that_moves_in_the_window_is_not_judged(monkeypatch, tmp_path, r
 def test_the_verb_arms_and_disarms(monkeypatch, tmp_path, rig):
     q = np.zeros(6)
     w = watcher(monkeypatch, tmp_path, rig, q, sensor_g(rig, q))
-    live = SimpleNamespace(slip=w)
+    live = live_stub(slip=w)
     assert slipwatch.verb(live, {"on": False})["on"] is False and slipwatch.verb(live, {"on": True})["on"] is True
     with pytest.raises(ValueError, match="no ESP IMU watcher"):
         slipwatch.verb(SimpleNamespace(slip=None), {"on": True})

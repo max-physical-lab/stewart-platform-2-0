@@ -4,7 +4,6 @@ The hub reads the store when a session opens and never again, so a write leaves 
 tests drive the real `cal.status` handler on an emulator session opened on a flat store file: stale after a write, applied after a new session."""
 
 import json
-from types import SimpleNamespace
 
 from host.calrun import calhandlers
 from host.calrun.calreads import applied_view
@@ -13,6 +12,7 @@ from host.rules.applied import APPLY_NEXT
 from host.served.realsession import Session
 from host.session import machsel
 from tests.emufix import powered
+from tests.livestub import live_stub
 
 # a flat store the emulator takes as its machine (the fields a bring-up leaves on the real hub's file)
 STORE = {
@@ -38,7 +38,7 @@ def open_session(path) -> Session:
 def cal_status(session) -> dict:
     """The data of a `cal.status` answered by the live session, through the handler the page's verb reaches."""
     sent: list[dict] = []
-    live = SimpleNamespace(crank=None, session=session, _out=sent.append)
+    live = live_stub(crank=None, session=session, _out=sent.append)
     calhandlers.read(live, "cal", {"type": "cal", "action": "status", "id": 1})
     return sent[0]["data"]
 

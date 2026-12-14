@@ -2,14 +2,14 @@
 even when the Stop's token is already given back (the Stop has been applied): `thaw_if_no_stop` compares the epoch, not only the tokens."""
 
 from __future__ import annotations
-
 from types import SimpleNamespace
 
-from tests.livestub import stops_for
+
+from tests.livestub import live_stub, stops_for
 
 
 def _live():
-    live = SimpleNamespace(vision=SimpleNamespace(set_follow=lambda on, *a: None), session=SimpleNamespace(host=SimpleNamespace(trim_frozen=False)))
+    live = live_stub(vision=SimpleNamespace(set_follow=lambda on, *a: None), session=SimpleNamespace(host=SimpleNamespace(trim_frozen=False)))
     live.stops = stops_for(live)
     return live
 

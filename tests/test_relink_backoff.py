@@ -15,6 +15,7 @@ from host.served import relink as relink_mod
 from host.served.relink import BUG_CAP, LOOK, RESTART_TRIES, Pace, Relink, cause_of
 from host.session import machsel
 from space.runtime import SpaceError
+from tests.livestub import live_stub
 
 SPEC = machsel.MachineSpec("emu", None, None)
 
@@ -56,7 +57,7 @@ class Halt:
 
 def _loop(monkeypatch, fails, machine, n: int = 9, spend: float = 0.0):
     """Relink.run against an open that spends `spend` s and raises `fails()` each try -> (the halt's waits, the opens' times)."""
-    live = SimpleNamespace(session=SimpleNamespace(machine=machine), opening=None, twin=None, retry_pending_release=lambda: None)
+    live = live_stub(session=SimpleNamespace(machine=machine), opening=None, twin=None, retry_pending_release=lambda: None)
     clock = [0.0]
     monkeypatch.setattr(relink_mod.time, "monotonic", lambda: clock[0])
     monkeypatch.setattr(relink_mod.machsel, "resolve", lambda spec, ports=None: spec)
@@ -119,7 +120,7 @@ def test_every_cause_the_relink_gives_is_one_the_pages_know():
 
 def test_a_try_stopped_while_it_opened_leaves_the_hubs_session_alone(monkeypatch):
     machine = AbsentMachine("no device", "no_board")
-    live = SimpleNamespace(session=SimpleNamespace(machine=machine), opening=None, twin=None, retry_pending_release=lambda: None)
+    live = live_stub(session=SimpleNamespace(machine=machine), opening=None, twin=None, retry_pending_release=lambda: None)
     monkeypatch.setattr(relink_mod.machsel, "resolve", lambda spec, ports=None: spec)
     r = Relink(live, SPEC)
     stopped: list[int] = []
@@ -145,9 +146,7 @@ def test_an_adoption_that_fails_before_it_installs_the_session_is_tried_again(mo
             raise RuntimeError("the swap failed before installing (test)")  # live.session stays the absent one
         live.session = session
 
-    live = SimpleNamespace(
-        session=SimpleNamespace(machine=machine), opening=None, twin=None, retry_pending_release=lambda: None, adopt=adopt, swap=threading.Lock()
-    )
+    live = live_stub(session=SimpleNamespace(machine=machine), opening=None, twin=None, retry_pending_release=lambda: None, adopt=adopt, swap=threading.Lock())
     clock = [0.0]
     monkeypatch.setattr(relink_mod.time, "monotonic", lambda: clock[0])
     monkeypatch.setattr(relink_mod.machsel, "resolve", lambda spec, ports=None: spec)

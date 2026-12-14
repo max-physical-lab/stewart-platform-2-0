@@ -16,6 +16,7 @@ from core import paths
 from host.cal.calfile import STEPS
 from ident.ctx import Ctx
 from ident.step_can import analyse_h5, analyse_can
+from tests.livestub import live_stub
 
 
 def _unused(*_a):
@@ -196,7 +197,7 @@ def test_a_collect_is_answered_when_the_tape_has_been_read(cal, tmp_path):
     queue = iter(pending)
     hub = calrecord.Hub(script=_unused, tape_path=lambda n: tmp_path / f"{n}.tape.mcap", collect=lambda *a: next(queue))
     sent, refused = [], []
-    live = SimpleNamespace(**vars(live_of(FakeSession())), _out=sent.append, tell_refused=lambda page, msg, why: refused.append((page, msg["id"], why)))
+    live = live_stub(**vars(live_of(FakeSession())), _out=sent.append, tell_refused=lambda page, msg, why: refused.append((page, msg["id"], why)))
     handler = calhandlers.record(hub)
     msg = {"type": "calrun", "action": "record", "step": "servo", "collect": True}
     handler(live, 7, msg | {"id": "a"})
