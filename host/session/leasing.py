@@ -19,7 +19,6 @@ result. No hold: nothing changes."""
 
 from __future__ import annotations
 
-import time
 import weakref
 from typing import Any
 
@@ -47,7 +46,7 @@ def claim_info(live) -> dict | None:
     drives on or off); None before any command was taken. The lease is let go when its page leaves, but its `last` stays, so a bench flow that
     opens one connection per step still shows between its steps. A live hold on the bench is the claim whatever was last driven: the holder's window
     has gaps far longer than CLAIM_HOLD_S, and it survives a hub restart (an unreadable record counts as no hold, as the gate counts the unknown)."""
-    now = time.time()
+    now = holding.clock()
     try:
         hold = holding.read(holding.record_path(), now)
     except (OSError, ValueError, TypeError):
@@ -135,7 +134,7 @@ def held_refusal(live, msg: dict, page, policy) -> str | None:
     free = policy.key(msg) in policy.free
     if live.lease is None or (free and not _info(live.lease, page).get("hold")):
         return None
-    now = time.time()
+    now = holding.clock()
     try:
         hold = holding.read(holding.record_path(), now)
     except (OSError, ValueError, TypeError) as e:
@@ -175,7 +174,7 @@ def admit_hold(live, msg: dict, page) -> str | None:
             data = holding.take(path, hid, name, str(msg["why"])[:WHY_MAX], ttl_s=ttl, scope=str(msg.get("scope") or holding.FULL))
     except (holding.Held, OSError, ValueError, TypeError) as e:
         return f"hold: {e}"
-    shown = data.public(time.time()) if data else None
+    shown = data.public(holding.clock()) if data else None
     live._out({"type": "hold", "action": action, "to": page, "id": msg.get("id"), "ok": True, "data": shown})
     return None
 

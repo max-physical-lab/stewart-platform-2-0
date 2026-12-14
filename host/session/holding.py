@@ -6,7 +6,10 @@ some bench work needs the hub stopped (flashing the G474, a deploy): those tools
 and refuse anyone but the holder. Nothing else records who is using the bench.
 
 A hold lives while both hold: `now < expires` (the holder's process renews it; before stopping the hub it renews for longer) and
-`now - used < idle_s` (`used`: the holder's last command, carried by the renewals). Times are wall-clock seconds: several processes read them.
+`now - used < idle_s` (`used`: the holder's last command, carried by the renewals). `expires` and `used` are on the monotonic clock (`clock()`:
+one clock for every process of a boot, so a wall-clock step, an NTP correction or a sleep/wake cannot lapse a live hold or revive a dead one),
+and the record names the boot (`boot_id()`): a record of another boot is no hold, its times mean nothing here. `since` is the wall time it began
+(shown, never compared).
 """
 
 from __future__ import annotations
@@ -14,8 +17,10 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import subprocess
 import sys
 import time
+from functools import cache
 from dataclasses import asdict, dataclass, replace
 from pathlib import Path
 from urllib.parse import quote
@@ -33,6 +38,25 @@ REFUSED = 3  # `check`: somebody else has the bench, or the caller holds it with
 FULL = SCOPES[0]  # a hold's scope unless it says narrower (host/contract/verbs.py SCOPES): every verb
 
 
+def clock() -> float:
+    """The clock a hold's times are on: monotonic, shared by every process of this boot (a hold of 15 s is 15 s, whatever the wall clock does)."""
+    return time.monotonic()
+
+
+@cache
+def boot_id() -> str:
+    """This boot's id (the kernel's, random per boot and unchanged by a wall-clock step); "" where the system does not give one."""
+    try:
+        return Path("/proc/sys/kernel/random/boot_id").read_text().strip()
+    except OSError:
+        pass
+    try:
+        out = subprocess.run(["sysctl", "-n", "kern.bootsessionuuid"], capture_output=True, text=True, timeout=5.0, check=False)
+        return out.stdout.strip()
+    except (OSError, subprocess.SubprocessError):
+        return ""
+
+
 @dataclass(frozen=True)
 class Hold:
     id: str  # what the holder presents: not a secret, a name nobody else would use by accident
@@ -43,14 +67,16 @@ class Hold:
     used: float  # the holder's last command
     idle_s: float = IDLE_S
     scope: str = FULL  # which verbs the holder's connections may send (verbs.admits): a record without one is a full hold
+    boot: str = ""  # the boot whose clock `expires` and `used` are on (boot_id()); a record of another boot, or of the wall-clock era, is no hold
 
     def live(self, now: float) -> bool:
         return now < self.expires and now - self.used < self.idle_s
 
     def public(self, now: float) -> dict:
         """What everybody may see (/api/deploy, a board): everything but the id."""
-        row = {k: v for k, v in asdict(self).items() if k not in ("id", "used")}
-        return row | {"until": min(self.expires, self.used + self.idle_s), "idle_for_s": round(now - self.used, 1)}
+        row = {k: v for k, v in asdict(self).items() if k not in ("id", "used", "expires", "boot")}
+        left = min(self.expires, self.used + self.idle_s) - now
+        return row | {"until": round(time.time() + left, 1), "idle_for_s": round(now - self.used, 1)}  # (`until`: wall time, for people)
 
 
 class Held(Exception):
@@ -80,13 +106,13 @@ def scope_refusal(hold: Hold, v) -> str | None:
 
 
 def read(path: Path, now: float | None = None) -> Hold | None:
-    """The live hold, or None (none, or it ran out). An unreadable record raises: an unknown holder is not a free bench."""
+    """The live hold, or None (none, it ran out, or it is of another boot). An unreadable record raises: an unknown holder is not a free bench."""
     try:
         text = path.read_text()
     except FileNotFoundError:
         return None
     hold = Hold(**json.loads(text))
-    return hold if hold.live(time.time() if now is None else now) else None
+    return hold if hold.boot == boot_id() and hold.live(clock() if now is None else now) else None
 
 
 def _write(path: Path, hold: Hold) -> Hold:
@@ -105,21 +131,21 @@ def take(path: Path, hold_id: str, who: str, why: str, *, ttl_s: float = TTL_S, 
     if scope not in SCOPES:
         raise ValueError(f"hold: scope {scope!r}: one of {SCOPES}")
     with _locked(path, "take"):
-        now = time.time() if now is None else now
+        wall, now = (time.time(), clock()) if now is None else (now, now)  # (injected: one time for both)
         old = read(path, now)
         if old and old.id != hold_id:
             raise Held(refusal(old, now))
         if old and old.scope != scope:
             raise Held(f"the hold's scope is {old.scope}, it cannot become {scope}: let it go and take a new one")
-        since = old.since if old else now
-        return _write(path, Hold(hold_id, who, why, since, now + ttl_s, now, idle_s, scope))
+        since = old.since if old else wall
+        return _write(path, Hold(hold_id, who, why, since, now + ttl_s, now, idle_s, scope, boot_id()))
 
 
 def renew(path: Path, hold_id: str, *, ttl_s: float = TTL_S, used: float | None = None, now: float | None = None) -> Hold:
     """Carry one's hold `ttl_s` further, with the time of the holder's last command (None: no news). Held when it is no longer one's own:
     it ran out, or was let go, and the holder must hear that rather than get a new one."""
     with _locked(path, "renew"):
-        now = time.time() if now is None else now
+        now = clock() if now is None else now
         old = read(path, now)
         if old is None or old.id != hold_id:
             raise Held("the hold ran out or was let go" if old is None else refusal(old, now))
@@ -138,7 +164,7 @@ def release(path: Path, hold_id: str | None = None) -> bool:
 
 def shown() -> dict | None:
     """/api/deploy `hold`: the live hold as everybody may see it; an unreadable record says so."""
-    now = time.time()
+    now = clock()
     try:
         hold = read(record_path(), now)
     except (OSError, ValueError, TypeError) as e:
@@ -157,7 +183,7 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="python -m host.session.holding", description=main.__doc__)
     ap.add_argument("verb", choices=("check", "show"))
     args = ap.parse_args(argv)
-    now = time.time()
+    now = clock()
     hold = read(record_path(), now)
     if args.verb == "show":
         print(json.dumps(hold.public(now) if hold else None))

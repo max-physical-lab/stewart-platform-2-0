@@ -1,6 +1,8 @@
 """A hold's scope (host/session/holding.py Hold.scope, verbs.SCOPES): a `motion` hold admits its connections the motion, observe and routine verbs and
 refuses power off, flash, calibration, zero, restore and inject, and the verb table is the one place that says which is which."""
 
+import json
+
 import pytest
 
 from host.contract import verbs
@@ -83,7 +85,9 @@ def test_a_record_without_a_scope_is_a_full_hold_and_check_refuses_a_narrow_one_
     monkeypatch.setenv(holding.ENV, "a")
     path = holding.record_path()
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text('{"id": "a", "who": "w", "why": "y", "since": 0, "expires": 9e18, "used": 9e18}')  # (written before scopes existed)
+    path.write_text(
+        json.dumps({"id": "a", "who": "w", "why": "y", "since": 0, "expires": 9e18, "used": 9e18, "boot": holding.boot_id()})
+    )  # (written before scopes existed)
     old = holding.read(path)
     assert old is not None and old.scope == "bench" and holding.main(["check"]) == 0
     holding.release(path)

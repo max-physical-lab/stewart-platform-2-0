@@ -1,5 +1,8 @@
 """The one hold record of a bench (host/session/holding.py): one holder, gone when it stops renewing or using it, the same after a restart."""
 
+import json
+import time
+
 import pytest
 
 from host.session import holding, leasing
@@ -79,3 +82,31 @@ def test_a_live_hold_is_the_claim_that_refuses_a_real_restart(tmp_path, monkeypa
     assert (ok, code) == (False, "claimed")
     holding.release(holding.record_path())
     assert leasing.claim_info(None) is None
+
+
+def test_a_wall_clock_step_neither_lapses_a_live_hold_nor_revives_a_dead_one(path, monkeypatch):
+    """#1129: the times are on the monotonic clock; the wall clock is only shown."""
+    holding.take(path, "a", "a", "w")  # (default clocks)
+    real = time.time
+    monkeypatch.setattr(time, "time", lambda: real() + 3600.0)  # (NTP, or a wake: an hour forward)
+    assert (hold := holding.read(path)) is not None and hold.id == "a"
+    monkeypatch.setattr(time, "time", lambda: real() - 3600.0)  # (an hour back)
+    assert (hold := holding.read(path)) is not None and hold.id == "a"
+    holding.take(path, "a", "a", "w", ttl_s=0.01, idle_s=0.01)
+    time.sleep(0.05)
+    monkeypatch.setattr(time, "time", lambda: real() - 3600.0)  # (the wall clock going back does not bring a lapsed hold back)
+    assert holding.read(path) is None
+
+
+def test_a_record_of_another_boot_or_of_the_wall_clock_era_is_no_hold(path, monkeypatch):
+    holding.take(path, "a", "a", "w", now=100.0)
+    assert holding.read(path, now=101.0) is not None
+    monkeypatch.setattr(holding, "boot_id", lambda: "another-boot")  # (a reboot: the record's monotonic times mean nothing now)
+    assert holding.read(path, now=101.0) is None
+    monkeypatch.undo()
+    old = json.loads(path.read_text())
+    old.pop("boot")  # (a record an older hub wrote, with wall-clock times far in this boot's future)
+    old.update(expires=1.7e9 + 15, used=1.7e9)
+    path.write_text(json.dumps(old))
+    assert holding.read(path) is None
+    holding.take(path, "b", "b", "w")  # (and the bench is free to take, not held by it)
