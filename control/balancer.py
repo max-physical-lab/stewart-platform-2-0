@@ -73,7 +73,7 @@ class ControlSpec:
     rest_v: float = 30.0  # mm/s: the speed at which `rest` has faded to nothing
     rest_lean: float = 120.0  # mm/s² of tilt: a slow ball under this lean is held (none below half of it: ≈ 0.6°–1.2°; 0: no lean asked)
     plan: float = 0.5  # of the cap: the acceleration the way to a new rest point asks of the ball (control/pointplan.py; 0: the target steps)
-    plan_jerk: float = 0.5  # of the rate bound: the jerk (tilt rate) the way asks
+    plan_jerk: float = 0.4  # of the rate bound: the jerk (tilt rate) the way asks (0.4: docs/balance-limits.md, the plan_jerk sweep)
     plan_v: float = 1000.0  # mm/s: the ball's speed on the way
 
 
