@@ -27,10 +27,9 @@ def _hold_case(case: Case) -> Case:
 
 def stalled(hub: Reads) -> str:
     """Why the trial cannot be graded: the hub's own log shows its event loop held for STALL_MS or more (empty when it ran through, or the hub keeps no log here)."""
-    log = Path(str(getattr(hub, "state_dir", "/nonexistent"))) / "hub.log"
     try:
-        lines = log.read_text().splitlines()
-    except OSError:
+        lines = (Path(str(hub.state_dir)) / "hub.log").read_text().splitlines()  # type: ignore[attr-defined]  # (a hub that keeps its files: the emulator's)
+    except (AttributeError, OSError):
         return ""
     for line in lines:
         if '"loop_stall"' not in line:
