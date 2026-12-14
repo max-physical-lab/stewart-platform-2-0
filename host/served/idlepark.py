@@ -16,13 +16,10 @@ from host.base.rigdata import PLATFORM
 from host.session.host import Hold
 from . import realpark
 
-# s. DERIVED, NOT MEASURED: nothing reads a drive's current or temperature (no CAN command in the SERVO42D, no sensor on the G474).
-# An ordinary hold: in SR_vFOC the current follows the load, the set 3 A is only its cap (the manual's mode table). Gravity is 0.30 N·m a crank at home (0.09 at
-# park; host/rules/dynamics.py), the gearbox's friction <= 0.35 (hw/params.py HOLD), so a motor holds at most 0.65/16 = 0.041 N·m = 0.21 A at Kt 0.19
-# (hw/motor_dq.py), R·I² = 0.07 W; six motors 0.43 W = 0.43 Wh per hour held. Heat sets no limit there.
-# The one bound is the guard case, the drive putting its whole 3 A into a motor: R·I² = 1.575·9 = 14.2 W, with no cooling at all the rise is P·t/C, and C is about
-# 0.28 kg · 460 J/(kg·K) = 129 J/K (the 40 mm NEMA17 datasheets' mass, not in this repo): their rated 80 K is reached after 727 s. 600 s stays under it (66 K).
-# A printed mount would soften before that; only a thermometer on a motor after a long hold says which case is real.
+# s. How long a hold waits is a choice about use, not a thermal limit: a plain hold draws very little and motion hardly warms anything, the supply peaking
+# around 20 W (the user's observation, 2026-12-14). The estimate agrees: in SR_vFOC the current follows the load (the set 3 A is only its cap), and gravity at
+# home (0.30 N·m a crank) plus the gearbox's friction (<= 0.35) is <= 0.21 A a motor, 0.43 W of copper loss for six. No drive's current or temperature is
+# logged (no CAN read for either, no sensor on the G474). `park --after` says another wait.
 PARK_AFTER = 600.0
 
 
