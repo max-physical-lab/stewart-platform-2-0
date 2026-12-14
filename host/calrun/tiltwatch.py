@@ -2,7 +2,7 @@
 statuses cannot disagree). Its blind spot (a whole-tooth slip on three alternating legs leaves the tilt at 0.00°) is #1030; the camera's SlipGuard
 stays the net for it.
 
-Every POLL_S (CONFIRM_S while it holds over the threshold) the thread takes one still window of the plate IMU's raw reads (imuwindow.SECS) when the
+Every POLL_S (POWERED_POLL_S while the motor supply is on, CONFIRM_S while it holds over the threshold) the thread takes one still window of the plate IMU's raw reads (imuwindow.SECS) when the
 plate is idle (restwindow.due): a stream a recording keeps open is listened to (#1065), else it is asked for (imuwindow.STREAM_HZ) and stopped after.
 It judges the window as one look on the 200 Hz grid (zeroswatch.look_residual, the crank held at the window's pose, which is still), and steps the
 watch. CONFIRM_HOLDS looks in a row over THRESHOLD_DEG are a doubt: zerocheck.owe doubts every leg's zeros, so Enable is refused and the file remembers
@@ -34,6 +34,11 @@ from host.sense import imumount as IM
 
 POLL_S = 30.0  # s between looks: one look is SECS of the IMU stream (~3 % of the ESP's time)
 CONFIRM_S = 10.0  # s to the next look while the watch holds over the threshold: CONFIRM_HOLDS looks come in about 30 s
+# Powered, the drives hold the plate and a leg can creep under load (fault-holds-power keeps the supply on): the doubt must come within
+# consistency.FRESH_S (the rest creep bound, #1120) of the residual crossing THRESHOLD_DEG: one poll, CONFIRM_HOLDS - 1 confirmations, each look SECS
+# long. ~7 s: one look is ~14 % of the ESP's time while powered. Unpowered nothing holds the plate against a drive; the admission's fresh verdict
+# (host/calrun/consistency.py) asks for a look before anything drives.
+POWERED_POLL_S = consistency.FRESH_S - (zeroswatch.CONFIRM_HOLDS - 1) * CONFIRM_S - zeroswatch.CONFIRM_HOLDS * imuwindow.SECS
 LOG = "tiltwatch.jsonl"
 STALE, SKIPPED = "stale", "skipped"  # the watch's own statuses besides zeroswatch's (ok, suspect, doubt, unclosed)
 REMEASURE = "uv run python -m host.analysis.imurec level NAME"  # a stale IMU calibration judges nothing until measured again
@@ -110,7 +115,14 @@ class TiltWatch:
 
     def cadence(self) -> float:
         """s to the next look."""
-        return CONFIRM_S if self.status == zeroswatch.SUSPECT else POLL_S
+        if self.status == zeroswatch.SUSPECT:
+            return CONFIRM_S
+        s = self.live.session
+        try:
+            powered = s is not None and s.machine.motor_supply() == "on"
+        except Exception:  # noqa: BLE001 the cadence never ends the watch's thread: a supply that cannot be read is looked at as powered
+            powered = True
+        return POWERED_POLL_S if powered else POLL_S
 
     def _run(self) -> None:
         while not self._stop.wait(self.cadence()):

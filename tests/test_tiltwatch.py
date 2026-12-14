@@ -15,7 +15,7 @@ import pytest
 from kin.crank import CrankIK
 
 from host.cal import imucal, zerogate
-from host.calrun import tiltwatch
+from host.calrun import consistency, imuwindow, tiltwatch
 from host.machine import realesp
 from host.rules import zeroswatch
 from host.session.basicmodes import Hold
@@ -202,10 +202,32 @@ def test_a_stale_calibration_judges_nothing_and_says_so(monkeypatch, rig, tmp_pa
 
 
 def test_the_watch_is_polled_slowly_and_a_suspect_is_looked_at_again_soon(tmp_path):
-    w = tiltwatch.TiltWatch(SimpleNamespace(), tmp_path)
+    supply = ["off"]
+    w = tiltwatch.TiltWatch(SimpleNamespace(session=SimpleNamespace(machine=SimpleNamespace(motor_supply=lambda: supply[0]))), tmp_path)
     assert w.on and w.cadence() == tiltwatch.POLL_S
     w.status = zeroswatch.SUSPECT
     assert w.cadence() == tiltwatch.CONFIRM_S < tiltwatch.POLL_S
+
+
+def test_powered_a_creep_past_the_threshold_is_doubted_within_the_rest_creep_bound(tmp_path):
+    """#1120: held by the drives a leg creeps (0.026°/s worst); the doubt comes within consistency.FRESH_S of the residual crossing the threshold:
+    the next look, then CONFIRM_HOLDS - 1 confirmations, each look a window long. Unpowered (or no session) the slow poll stands; a supply that
+    cannot be read is looked at as powered."""
+    supply = ["on"]
+
+    def read():
+        if supply[0] == "raise":
+            raise OSError("no health")
+        return supply[0]
+
+    w = tiltwatch.TiltWatch(SimpleNamespace(session=SimpleNamespace(machine=SimpleNamespace(motor_supply=read))), tmp_path)
+    worst = w.cadence() + (zeroswatch.CONFIRM_HOLDS - 1) * tiltwatch.CONFIRM_S + zeroswatch.CONFIRM_HOLDS * imuwindow.SECS
+    assert w.cadence() == tiltwatch.POWERED_POLL_S and 0 < worst <= consistency.FRESH_S + 1e-9
+    supply[0] = "raise"
+    assert w.cadence() == tiltwatch.POWERED_POLL_S
+    supply[0] = "off"
+    assert w.cadence() == tiltwatch.POLL_S
+    assert tiltwatch.TiltWatch(SimpleNamespace(session=None), tmp_path).cadence() == tiltwatch.POLL_S
 
 
 def test_the_verb_arms_and_disarms(monkeypatch, rig, tmp_path):
