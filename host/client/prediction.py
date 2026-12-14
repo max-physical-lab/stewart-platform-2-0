@@ -11,6 +11,8 @@ import urllib.request
 from typing import Any
 
 AUTO_S = 20.0  # s: a routine up to this long is predicted unasked
+LONG_S = 60.0  # s: a longer one only when `--timeout` covers its computing: a silent wait of minutes reads as a hang (#1141)
+COMPUTE_S = 1.5  # s of computing a second of the routine, the most measured
 # the most a recording's worst has read above its prediction, rounded up: 1.146 mm recorded against 0.946 predicted, the worst of 7 emulator
 # tour routines. `holds` is judged on predicted x MARGIN: a "holds" that then misses costs a recorded run.
 MARGIN = 1.22
@@ -26,12 +28,15 @@ REAL_LONGER = "a segment over: lengthen its move about in proportion (track_mm_m
 UNJUDGED = "`holds` is null: a tol_mm at or under allow_mm cannot be judged on the real machine (recorded moves read up to allow_mm over the prediction): compare track_mm and record a run"
 
 
-def of_compile(client: Any, msg: dict, got: dict, tol: float | None, timeout: float) -> dict | None:
-    """`predicted` for the compile `msg` answered with `got`; None: the routine may not run, so there is nothing to predict."""
+def of_compile(client: Any, msg: dict, got: dict, tol: float | None, timeout: float, asked: float) -> dict | None:
+    """`predicted` for the compile `msg` answered with `got`; None: the routine may not run, so there is nothing to predict. `asked`: `--timeout`."""
     if not (check := got.get("check")) or check["bad"] is not None:
         return None
     if tol is None and got["duration"] > AUTO_S:
         return {"why": f"a routine over {AUTO_S:g} s is predicted only when asked: `--tol MM`"}
+    if got["duration"] > LONG_S and asked < (takes := got["duration"] * COMPUTE_S):
+        short = f"predict a shorter part of it (`routines compile` of its first points), or `--timeout {takes:.0f}` to wait"
+        return {"why": f"not predicted: a {got['duration']:g} s routine takes about {takes:.0f} s to compute: {short}"}
     return predicted(client.url, msg["gen"], msg["params"], tol, timeout, got["duration"])
 
 

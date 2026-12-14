@@ -3,6 +3,7 @@
 import io
 import urllib.error
 from email.message import Message
+from types import SimpleNamespace
 
 import pytest
 
@@ -55,3 +56,13 @@ def test_a_hub_that_runs_no_simulation_says_where_to_ask(monkeypatch):
     monkeypatch.setattr(prediction.urllib.request, "urlopen", none)
     got = prediction.predicted("http://hub/", "waypoints", {}, 0.7, 1.0)
     assert "--hub sim" in got["why"]
+
+
+def test_a_routine_too_long_to_predict_is_answered_at_once_with_how_long_it_would_take(monkeypatch):
+    asked: list = []
+    monkeypatch.setattr(prediction, "predicted", lambda *a: asked.append(a) or {"track_mm": {"max": 0.1}})
+    compiled = {"check": {"bad": None}, "duration": 500.0}
+    msg = {"gen": "brown", "params": {}}
+    got = prediction.of_compile(SimpleNamespace(url="http://hub"), msg, compiled, 0.5, 250.0, 30.0)
+    assert not asked and got is not None and "750 s" in got["why"] and "--timeout 750" in got["why"]
+    assert prediction.of_compile(SimpleNamespace(url="http://hub"), msg, compiled, 0.5, 800.0, 800.0) == {"track_mm": {"max": 0.1}}

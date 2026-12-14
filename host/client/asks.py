@@ -188,7 +188,7 @@ def _added(c: Client, msg: dict, label: str, got: object, shown: object, opts: d
     """What the command line adds to an answer by asking once more: a compile's prediction, `sense`'s picture."""
     if not isinstance(shown, dict):
         return shown
-    if label == "routines compile" and isinstance(got, dict) and (predicted := of_compile(c, msg, got, opts.get("tol"), wait)) is not None:
+    if label == "routines compile" and isinstance(got, dict) and (predicted := of_compile(c, msg, got, opts.get("tol"), wait, timeout)) is not None:
         return {**shown, "predicted": predicted}
     if label == "sense" and (out := opts.get("out")):
         return {**shown, "picture": picture(c.url, out, timeout)}
