@@ -287,10 +287,6 @@
   "cc": 16,
   "stmts": 0
  },
- "tests/test_one_implementation.py::_run_writers": {
-  "cc": 18,
-  "stmts": 0
- },
  "tests/test_private_reach_ratchet.py::_reaches": {
   "cc": 16,
   "stmts": 0
