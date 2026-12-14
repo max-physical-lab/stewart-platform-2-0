@@ -23,13 +23,13 @@ from __future__ import annotations
 
 import hashlib
 import json
-import math
 from functools import lru_cache
 from typing import Any
 
 from numpy.typing import ArrayLike
 
 from core import paths
+from host.base.refused import is_number
 from host.safety.accel import A_PLAN
 
 JUDGE_FILES = ("host/safety/admission.py", "host/safety/accel.py", "host/rules/scriptmath.py", "space/walkbatch.py", "host/routines/model.py")
@@ -94,16 +94,12 @@ def problem_of(stamp: object) -> str | None:
     return _problem_conditions(stamp["conditions"]) or _problem_check(stamp["check"])
 
 
-def _number(x: object) -> bool:
-    return isinstance(x, int | float) and not isinstance(x, bool)
-
-
 def _problem_conditions(cond: object) -> str | None:
     if not isinstance(cond, dict) or set(cond) != set(WORDS):
         return f"conditions: want {sorted(WORDS)}"
-    if not (_number(cond["rate"]) and cond["rate"] > 0 and _number(cond["accel_cap"])):
+    if not (is_number(cond["rate"]) and cond["rate"] > 0 and is_number(cond["accel_cap"])):
         return "conditions: rate and accel_cap are numbers"
-    if not (isinstance(cond["home"], list) and len(cond["home"]) == 6 and all(_number(x) for x in cond["home"])):
+    if not (isinstance(cond["home"], list) and len(cond["home"]) == 6 and all(is_number(x) for x in cond["home"])):
         return "conditions: home is six numbers"
     if not all(isinstance(cond[k], str) and cond[k] for k in ("space", "rig", "judge")):
         return "conditions: space, rig and judge are text"
@@ -113,10 +109,10 @@ def _problem_conditions(cond: object) -> str | None:
 def _problem_check(check: object) -> str | None:
     if not isinstance(check, dict) or set(check) != {"bad", *CHECK_KEYS}:
         return f"check: want {{bad, {', '.join(CHECK_KEYS)}}}"
-    if not all(_number(check[k]) and math.isfinite(check[k]) for k in CHECK_KEYS):
+    if not all(is_number(check[k]) for k in CHECK_KEYS):
         return "check: peak, cap, k and accel are finite numbers"
     bad = check["bad"]
-    if bad is not None and not (isinstance(bad, list) and len(bad) == 2 and _number(bad[0]) and isinstance(bad[1], list)):
+    if bad is not None and not (isinstance(bad, list) and len(bad) == 2 and is_number(bad[0]) and isinstance(bad[1], list)):
         return "check: bad is null or [s, pose]"
     return None
 
