@@ -39,31 +39,50 @@ def test_the_levels_default_to_the_full_descent():
     assert currentsweep.parse_levels("2000,1000") == [2000, 1000]
 
 
-def _swept(monkeypatch, tmp_path, results: dict) -> tuple[str, list[int]]:
+def _swept(monkeypatch, tmp_path, levels: list[int], outcome) -> tuple[str, list[int], list[bool]]:
+    """The sweep over `levels` with `outcome(ma) -> (hold stats or None, fault, dyn_fault)` for its level runs -> (ended, ran, chirps run)."""
     ran: list[int] = []
+    chirps: list[bool] = []
 
     def level(c, ma, name, out, hold_s, log, moving):
         ran.append(ma)
-        stats, fault = results[ma]
-        return {"ma": ma, "holds": {"home": stats} if stats else {}, "motions": [], "fault": fault, "dyn_fault": None, "tape": None}
+        chirps.append(moving)
+        stats, fault, dyn = outcome(ma)
+        return {"ma": ma, "holds": {"home": stats} if stats else {}, "motions": [], "fault": fault, "dyn_fault": dyn if moving else None, "tape": None}
 
     monkeypatch.setattr(currentsweep, "level", level)
-    ended = currentsweep.sweep(None, argparse.Namespace(name="x", hold=1.0), list(results), tmp_path, lambda row: None)
-    return ended, ran
+    ended = currentsweep.sweep(None, argparse.Namespace(name="x", hold=1.0), levels, tmp_path, lambda row: None)
+    return ended, ran, chirps
 
 
-def test_the_sweep_ends_at_the_first_level_that_sags(monkeypatch, tmp_path):
-    ended, ran = _swept(monkeypatch, tmp_path, {3000: (_stats(), None), 2000: (_stats(leg=1.0), None), 1000: (_stats(), None)})
-    assert ran == [3000, 2000] and ended.startswith("sag at 2000 mA")
+def test_after_the_first_sag_the_interval_to_the_last_holding_level_is_halved_twice(monkeypatch, tmp_path):
+    ended, ran, _ = _swept(monkeypatch, tmp_path, [3000, 500, 400, 300], lambda ma: (_stats(leg=1.0 if ma < 440 else 0.0), None, None))
+    assert ran == [3000, 500, 400, 450, 420]  # (300 is never run)
+    assert ended == "sag at 420 mA: leg_deg; holds at 450 mA"
 
 
-def test_a_fault_ends_the_sweep_and_is_not_called_a_sag(monkeypatch, tmp_path):
-    ended, ran = _swept(monkeypatch, tmp_path, {3000: (_stats(), None), 2000: (None, "Refused: enable"), 1000: (_stats(), None)})
-    assert ran == [3000, 2000] and ended == "stopped: fault at 2000 mA: Refused: enable"
+def test_a_fault_is_bisected_like_a_sag_and_is_not_called_one(monkeypatch, tmp_path):
+    ended, ran, _ = _swept(monkeypatch, tmp_path, [3000, 2000], lambda ma: (_stats(), None, None) if ma >= 2400 else (None, "Refused: enable", None))
+    assert ran == [3000, 2000, 2500, 2250]
+    assert ended == "fault at 2250 mA: Refused: enable; holds at 2500 mA"
+
+
+def test_chirps_stop_at_and_below_the_current_that_faulted_them_and_go_on_above_it(monkeypatch, tmp_path):
+    def outcome(ma):
+        return _stats(leg=1.0 if ma < 440 else 0.0), None, "heave: stall" if ma <= 500 else None
+
+    ended, ran, chirps = _swept(monkeypatch, tmp_path, [3000, 600, 500, 400], outcome)
+    assert ran == [3000, 600, 500, 400, 450, 420]
+    assert chirps == [True, True, True, False, False, False]
+
+
+def test_a_sweep_in_which_every_level_holds_says_so(monkeypatch, tmp_path):
+    ended, ran, _ = _swept(monkeypatch, tmp_path, [3000, 2000], lambda ma: (_stats(), None, None))
+    assert ran == [3000, 2000] and ended == "done: every level held"
 
 
 def test_a_failed_baseline_stops_the_sweep(monkeypatch, tmp_path):
-    ended, ran = _swept(monkeypatch, tmp_path, {3000: (None, "tripped"), 2000: (_stats(), None)})
+    ended, ran, _ = _swept(monkeypatch, tmp_path, [3000, 2000], lambda ma: (None, "tripped", None))
     assert ran == [3000] and "baseline" in ended
 
 
@@ -121,7 +140,7 @@ def test_a_run_whose_restore_fails_exits_non_zero_and_records_it(monkeypatch, tm
     out = tmp_path / "run"
     monkeypatch.setattr(currentsweep.paths, "out_dir", lambda *a: out)
     monkeypatch.setattr(currentsweep, "pose_of", lambda name: [0.0] * 6)
-    monkeypatch.setattr(currentsweep, "connect", lambda hub: None)
+    monkeypatch.setattr(currentsweep, "connect", lambda hub: argparse.Namespace(ask=lambda msg: {"ball": {"why": "none"}}))
     monkeypatch.setattr(currentsweep, "current_of", lambda c: [3000] * 6)
     monkeypatch.setattr(currentsweep, "sweep", lambda *a: "done")
     monkeypatch.setattr(currentsweep, "restore", lambda *a: "link down")
@@ -156,22 +175,48 @@ def test_the_response_of_a_pure_delay_is_unit_gain_and_that_delays_phase(tmp_pat
         assert r["phase_deg"][i] == pytest.approx(-360.0 * x * TAU, abs=1.5)
 
 
-def test_an_error_window_carries_the_torque_its_acceleration_needs(tmp_path):
-    _tape(tmp_path / "t.gz", TAU)
-    cmd, read = currentfrf.resample(currentfrf.load_tape(tmp_path / "t.gz"))
-    model = {"M": np.eye(6) * 0.01, "g": np.zeros(6), "N": 16.0, "eta": 0.9, "j0": 0.0}
-    points = currentfrf.error_points(cmd, read, model)
-    peak = max(abs(0.02 * sum((2 * np.pi * x) ** 2 * np.sin(2 * np.pi * x * t) for x in (0.75, 1.5, 3.0))) for t in np.arange(0, 4, 0.002))
-    assert max(p["torque_mNm"] for p in points) == pytest.approx(0.01 * peak / (0.9 * 16.0) * 1000, rel=0.05)
-    assert all(p["err_deg"] > 0 for p in points)
+CHIRP_A = 0.05  # rad: the synthetic chirp's amplitude, every leg
+MODEL = {"M": np.eye(6) * 0.01, "g": np.zeros(6), "N": 16.0, "eta": 0.9, "j0": 0.0}
+
+
+def _chirp(delays: list[float]) -> dict:
+    """The response of legs that each read a 0.5-6 Hz chirp `delays[i]` s late."""
+    t = np.arange(15000) / currentfrf.FS  # 30 s
+
+    def wave(at):
+        return CHIRP_A * np.sin(2 * np.pi * (0.5 * at + (6.0 - 0.5) * at**2 / 60.0))
+
+    return currentfrf.response(np.column_stack([wave(t)] * 6), np.column_stack([wave(t - d) for d in delays]))
+
+
+def test_a_level_as_late_as_the_baseline_follows_the_whole_chirp():
+    base = _chirp([0.030] * 6)
+    got = currentfrf.limit(_chirp([0.030] * 6), base, currentsweep.TRACK_DEG, (0.5, 6.0))
+    assert got["first_f"] is None and max(got["added_deg"]) < 0.02
+
+
+def test_the_limit_is_where_the_worst_legs_added_error_reaches_the_threshold():
+    base = _chirp([0.030] * 6)
+    got = currentfrf.limit(_chirp([0.030, 0.030, 0.040, 0.030, 0.030, 0.030]), base, currentsweep.TRACK_DEG, (0.5, 6.0))
+    # 2 A sin(pi f 10 ms) = 0.30 deg at A = 2.86 deg: f = 1.67 Hz, the next 0.25 Hz bin
+    assert got["first_f"] == pytest.approx(1.75, abs=0.26)
+
+
+def test_the_torque_at_a_frequency_is_that_accelerations():
+    res = _chirp([0.030] * 6)
+    want = 0.01 * CHIRP_A * (2 * np.pi * 2.0) ** 2 / (0.9 * 16.0) * 1000
+    assert currentfrf.torque_at(res, MODEL, 2.0) == pytest.approx(want, rel=0.02)
 
 
 def test_the_figures_are_drawn_from_a_report(tmp_path):
-    response = {"f": [0.5, 1.0], "gain": [1.0, 0.9], "phase_deg": [-5.0, -10.0]}
+    row = {"motion": "heave", "f": [1.0, 6.0], "added_deg": [0.1, 0.4], "phase_deg": [-5.0, -30.0]}
+    static = {"leg_deg": 0.1, "friction_deg": 0.05, "err_mm": 0.1, "drift_mm": 0.0}
     report = {
-        "static": [{"ma": 3000, "leg_err_deg": 0.1, "friction_deg": 0.05}, {"ma": 1000, "leg_err_deg": 0.3, "friction_deg": None}],
-        "dynamic": [{"ma": ma, "motion": "heave", "response": response, "points": [{"torque_mNm": 20.0, "err_deg": 0.1}]} for ma in (3000, 1000)],
+        "criterion": currentsweep.CRITERION,
+        "static": [{"ma": 3000, **static}, {"ma": 1000, **static, "friction_deg": None}],
+        "bands": {"heave": [0.5, 6.0]},
+        "dynamic": [{"ma": ma, **row} for ma in (3000, 1000)],
     }
     paths = currentplot.figures(report, tmp_path)
-    assert sorted(p.name for p in paths) == ["heave_error_torque.png", "heave_gain.png", "heave_phase.png", "static_error.png"]
+    assert sorted(p.name for p in paths) == ["heave_added_error.png", "heave_lag.png", "static_crank.png", "static_plate.png"]
     assert all(p.stat().st_size > 1000 for p in paths)

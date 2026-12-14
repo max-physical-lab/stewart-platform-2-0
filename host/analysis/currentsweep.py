@@ -4,14 +4,19 @@ sets a trial current (`calrun.current trial`: the released G474 boots the drives
 Per level, highest first: release, current, wait for off, Enable, home, then
   static   a tape (`rec`) while poses that load the legs differently are held; home is held twice more, reached from below and from above
            (what is left between the two is friction)
-  dynamic  each chirp of MOTIONS as a recorded script (its own tape): the response to the command and the following error against the torque
-           the motion needs (host/analysis/currentfrf.py)
+  dynamic  each chirp of MOTIONS as a recorded script (its own tape): each leg's response to the command (host/analysis/currentfrf.py)
 then home and release. The hub ends the trial itself when this client is gone (host/calrun/calcurrent.py). A fault while moving stops the chirps at every lower current; the static part goes on.
 
-The sweep ends at the first level whose holds sag. Sag, at any pose, judged against the first (highest) level:
+The sweep goes down until a level's holds sag, then halves the current between it and the last level that held BISECT times (a
+resolution of about a tenth), and ends. Sag, at any pose, judged against the first (highest) level:
   error  the mean plate pose's offset from the setpoint moves by more than ERR_MM (or ERR_DEG), or a leg's mean crank error by more than LEG_DEG
   drift  over the hold the pose's peak-to-peak grows by more than DRIFT_MM (or DRIFT_DEG)
   fault  the hub faulted or tripped, the machine left `on`, or a move or Enable was refused
+Cannot keep up, at a chirp frequency f: a leg's following error beyond the first level's at f, |H(f) - H_first(f)| times the amplitude the
+leg was commanded (H = read/command), reaches TRACK_DEG: the leg limit a hold is judged by, so moving is held to what holding is, and the
+drive's own lag and backlash, there at every current, cancel. The lowest such f is the level's limit for that chirp; `report` gives it
+with the motor torque the model says the chirp needs there. A relation is measured, no current is recommended. The load is the plate's own
+(the header says whether a ball lies on it).
 The thresholds are in the header before the first move. On every way out the drives are released and the trial ended, retried; if that
 fails the run exits non-zero and says so.
 
@@ -56,7 +61,10 @@ MOTIONS = (  # (name, params of the sweep routine): the acceleration rises with 
 SETTLE = 1.0  # s after a move, before the hold
 ERR_MM, ERR_DEG, LEG_DEG = 0.5, 0.3, 0.30
 DRIFT_MM, DRIFT_DEG = 0.2, 0.15
-CRITERION = {"err_mm": ERR_MM, "err_deg": ERR_DEG, "leg_deg": LEG_DEG, "drift_mm": DRIFT_MM, "drift_deg": DRIFT_DEG, "settle_s": SETTLE}
+LIMITS = {"err_mm": ERR_MM, "err_deg": ERR_DEG, "leg_deg": LEG_DEG, "drift_mm": DRIFT_MM, "drift_deg": DRIFT_DEG}
+TRACK_DEG = LEG_DEG  # a chirp is not followed where a leg's error grows by what a hold may
+BISECT = 2  # halvings of the interval between the last level that held and the first that sags
+CRITERION = {**LIMITS, "track_deg": TRACK_DEG, "bisect": BISECT, "settle_s": SETTLE}
 BOOT_WAIT_S = 60.0  # the G474 boots the drives again after a new CONFIG
 ENABLE_TRIES, ENABLE_GAP_S = 4, 3.0
 RESTORE_TRIES, RESTORE_GAP_S = 3, 5.0
@@ -100,8 +108,7 @@ def judge(stats: dict, base: dict) -> dict:
         "drift_mm": float(dp[:3].max()),
         "drift_deg": float(dp[3:].max()),
     }
-    limits = {"err_mm": ERR_MM, "err_deg": ERR_DEG, "leg_deg": LEG_DEG, "drift_mm": DRIFT_MM, "drift_deg": DRIFT_DEG}
-    out["sag"] = [k for k, v in limits.items() if not out[k] <= v]  # (a value that is not a number breaks it too)
+    out["sag"] = [k for k, v in LIMITS.items() if not out[k] <= v]  # (a value that is not a number breaks it too)
     return out
 
 
@@ -293,13 +300,14 @@ def level(c, ma: int, name: str, out, hold_s: float, log, moving: bool) -> dict:
 
 
 def sweep(c, a: argparse.Namespace, levels: list[int], d: Path, log) -> str:
-    """The levels, highest first, until one's holds sag -> how it ended."""
-    base, moving = None, True
+    """The levels, highest first, until one's holds sag or fault; then BISECT halvings between it and the last that held -> how it ended."""
+    base, held, broke, moving_above = None, 0, None, 0  # (moving_above: chirps run only above the highest current one faulted them at)
+    todo, halvings = list(levels), BISECT
     with (d / "samples.jsonl").open("a") as out, (d / "levels.jsonl").open("a") as lv:
-        for ma in levels:
-            res = level(c, ma, f"cur-{a.name}", out, a.hold, log, moving)
+        while todo:
+            ma = todo.pop(0)
+            res = level(c, ma, f"cur-{a.name}", out, a.hold, log, ma > moving_above)
             out.flush()
-            moving = moving and res["dyn_fault"] is None
             if base is None:
                 if res["fault"] is not None or not res["holds"]:
                     lv.write(json.dumps(res) + "\n")
@@ -309,11 +317,20 @@ def sweep(c, a: argparse.Namespace, levels: list[int], d: Path, log) -> str:
             lv.write(json.dumps(res) + "\n")
             lv.flush()
             log({"ma": ma, "sag": res["sag"], "fault": res["fault"], "dyn_fault": res["dyn_fault"]})
-            if res["fault"]:
-                return f"stopped: fault at {ma} mA: {res['fault']}"
-            if res["sag"]:
-                return f"sag at {ma} mA: {', '.join(res['sag'])}"
-    return "done"
+            if res["dyn_fault"]:
+                moving_above = max(moving_above, ma)
+            if res["fault"] or res["sag"]:
+                broke, todo = res, []
+            else:
+                held = ma
+            if broke is not None and not todo and halvings:
+                mid = round((held + broke["ma"]) / 2 / 10) * 10
+                if broke["ma"] < mid < held:
+                    todo, halvings = [mid], halvings - 1
+    if broke is None:
+        return "done: every level held"
+    what = f"fault at {broke['ma']} mA: {broke['fault']}" if broke["fault"] else f"sag at {broke['ma']} mA: {', '.join(broke['sag'])}"
+    return f"{what}; holds at {held} mA"
 
 
 def parse_levels(text: str | None) -> list[int]:
@@ -353,7 +370,9 @@ def run(a: argparse.Namespace) -> None:
     c = connect(a.hub)
     before = current_of(c)
     d.mkdir(parents=True)
-    header = {"name": a.name, "hub": a.hub, **plan, "current_before": before, "at": time.strftime("%Y-%m-%dT%H:%M:%S")}
+    sensed = c.ask({"type": "sense"})  # (the load is the plate's own, plus a ball if one lies on it: the record says)
+    seen = sensed.get("ball") if isinstance(sensed, dict) else None
+    header = {"name": a.name, "hub": a.hub, **plan, "ball": seen, "current_before": before, "at": time.strftime("%Y-%m-%dT%H:%M:%S")}
     (d / "header.json").write_text(json.dumps(header, indent=1))
 
     def log(row: dict) -> None:
@@ -388,26 +407,44 @@ def static_row(lv: dict) -> dict:
     }
 
 
+def dynamic_rows(levels: list[dict], criterion: dict, bands: dict) -> list[dict]:
+    """Each level's chirps against the first level's: where it stops following, and the torque the chirp needs there."""
+    from .currentfrf import analyse, limit, torque_at, torque_model  # lazy: MuJoCo, scipy
+
+    model = torque_model(home_pose())
+    base = {m["name"]: analyse(runbundle.tape_file(m["tag"])) for m in levels[0]["motions"]}
+    rows = []
+    for lv in levels:
+        for m in lv["motions"]:
+            if m["name"] not in base:
+                continue
+            res = analyse(runbundle.tape_file(m["tag"]))
+            got = limit(res, base[m["name"]], criterion["track_deg"], bands[m["name"]])
+            torque = None if got["first_f"] is None else torque_at(res, model, got["first_f"])
+            rows.append({"ma": lv["ma"], "motion": m["name"], "fault": m["fault"], **res, **got, "torque_mNm": torque})
+    return rows
+
+
 def report(a: argparse.Namespace) -> None:
-    from .currentfrf import analyse, torque_model  # lazy: MuJoCo, scipy
     from .currentplot import figures  # lazy: matplotlib
 
     d = paths.out_dir("current", a.name)
     header = json.loads((d / "header.json").read_text())
     levels = [json.loads(x) for x in (d / "levels.jsonl").read_text().splitlines()]
-    model = torque_model(home_pose())
-    dynamic = [
-        {"ma": lv["ma"], "motion": m["name"], "fault": m["fault"], **analyse(runbundle.tape_file(m["tag"]), model)} for lv in levels for m in lv["motions"]
-    ]
+    bands = {name: (p["f0"], p["f1"]) for name, p in header["motions"]}
     out = {
         "criterion": header["criterion"],
+        "ball": header.get("ball"),
         "ended": json.loads((d / "link.json").read_text())["ended"],
-        "static": [static_row(lv) for lv in levels],
-        "dynamic": dynamic,
+        "static": sorted((static_row(lv) for lv in levels), key=lambda r: -r["ma"]),
+        "bands": bands,
+        "dynamic": dynamic_rows(levels, header["criterion"], bands),
         "faults": [{"ma": lv["ma"], "static": lv["fault"], "moving": lv["dyn_fault"]} for lv in levels if lv["fault"] or lv["dyn_fault"]],
     }
     (d / "report.json").write_text(json.dumps(out, indent=1))
-    print(json.dumps({"static": out["static"], "faults": out["faults"], "figures": [str(p) for p in figures(out, d)]}))
+    follow = [{k: r[k] for k in ("ma", "motion", "first_f", "torque_mNm")} for r in out["dynamic"]]
+    print(json.dumps({"ended": out["ended"], "static": out["static"], "follow": follow, "faults": out["faults"]}))
+    print(json.dumps({"figures": [str(p) for p in figures(out, d)]}))
 
 
 def main() -> None:

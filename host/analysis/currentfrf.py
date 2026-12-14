@@ -1,5 +1,6 @@
 """A chirp's tape as the drives' dynamic response (host/analysis/currentsweep.py): the frequency response from the command to the encoder
-reads, and the following error against the motor torque the model says the motion needs.
+reads of each leg, the following error a level adds over the baseline level's at each frequency, and the motor torque the model says the
+motion needs there.
 
 The command is the tape's `sent` at its tick's host time; a read's own time is its G474 stamp moved to the host clock (stamp - theta)."""
 
@@ -15,7 +16,7 @@ from host.tapes import lineio
 FS = 500.0  # Hz: the grid both signals are resampled to
 F_LO, F_HI = 0.4, 8.0  # Hz: the band reported
 SEGMENT_S = 4.0  # s: a Welch segment (0.25 Hz bins)
-WINDOW_S = 1.0  # s: a following-error window
+AMP_MIN = 0.25  # a leg commanded less than this share of the largest says nothing about following
 
 
 def load_tape(path: Path) -> dict:
@@ -43,23 +44,42 @@ def resample(tape: dict) -> tuple[np.ndarray, np.ndarray]:
 
 
 def response(cmd: np.ndarray, read: np.ndarray) -> dict:
-    """The legs' mean frequency response read/command in [F_LO, F_HI]: {f, gain, phase_deg, coherence}, weighted by each leg's excitation."""
+    """read/command in [F_LO, F_HI]. Over the legs, weighted by each one's excitation: {f, gain, phase_deg, coherence}. Per leg: re, im
+    (f, 6); amp, the crank deg each was commanded; sign, whether it moves with the most commanded leg or against it."""
     from scipy import signal  # lazy: scipy
 
     n = int(SEGMENT_S * FS)
     x, y = cmd - cmd.mean(axis=0), read - read.mean(axis=0)
     f, per_leg = signal.welch(x, FS, nperseg=n, axis=0)
+    cross = signal.csd(x, y, FS, nperseg=n, axis=0)[1]
     pxx = np.sum(per_leg, axis=1)
     pyy = np.sum(signal.welch(y, FS, nperseg=n, axis=0)[1], axis=1)
-    pxy = np.sum(signal.csd(x, y, FS, nperseg=n, axis=0)[1], axis=1)  # (conj(command) x read: a leg's own sign cancels)
+    pxy = np.sum(cross, axis=1)  # (conj(command) x read: a leg's own sign cancels)
     band = (f >= F_LO) & (f <= F_HI) & (pxx > 0.02 * np.max(pxx[(f >= F_LO) & (f <= F_HI)]))
     h = pxy[band] / pxx[band]
+    legs = cross[band] / np.maximum(per_leg[band], 1e-30)
+    amp = np.degrees(np.subtract(*np.percentile(x, [99.5, 0.5], axis=0))) / 2.0
     return {
         "f": f[band].tolist(),
         "gain": np.abs(h).tolist(),
         "phase_deg": np.degrees(np.angle(h)).tolist(),
         "coherence": (np.abs(pxy[band]) ** 2 / (pxx[band] * pyy[band])).tolist(),
+        "re": legs.real.tolist(),
+        "im": legs.imag.tolist(),
+        "amp": amp.tolist(),
+        "sign": np.where(x.T @ x[:, int(np.argmax(amp))] < 0, -1.0, 1.0).tolist(),
     }
+
+
+def added_error(res: dict, base: dict) -> np.ndarray:
+    """At each of `res`'s frequencies, the following error it adds over the baseline's, crank deg: the worst leg's |H - H_base| times the
+    amplitude it was commanded (the baseline's own lag and backlash cancel)."""
+    f = np.array(res["f"])
+    h = np.array(res["re"]) + 1j * np.array(res["im"])
+    ref = [np.array(base[k]) for k in ("re", "im")]
+    hb = np.column_stack([np.interp(f, base["f"], ref[0][:, i]) + 1j * np.interp(f, base["f"], ref[1][:, i]) for i in range(6)])
+    amp = np.array(res["amp"])
+    return (np.abs(h - hb) * amp)[:, amp >= AMP_MIN * amp.max()].max(axis=1)
 
 
 def torque_model(home) -> dict:
@@ -78,22 +98,21 @@ def motor_torque(model: dict, accel: np.ndarray) -> np.ndarray:
     return crank / (model["eta"] * model["N"]) + model["j0"] * model["N"] * np.abs(accel)
 
 
-def error_points(cmd: np.ndarray, read: np.ndarray, model: dict) -> list[dict]:
-    """Per WINDOW_S window: the largest motor torque needed (mN m) and the legs' largest rms following error (crank deg)."""
-    from scipy import signal  # lazy: scipy
-
-    k = 41  # samples: the fit's second derivative keeps 0.993 of a 6 Hz sine (a 51-sample cubic fit keeps 0.76)
-    accel = signal.savgol_filter(cmd, k, 5, deriv=2, delta=1.0 / FS, axis=0)
-    tau, err = motor_torque(model, accel), np.degrees(read - cmd)
-    n = int(WINDOW_S * FS)
-    out = []
-    for a in range(k, len(cmd) - n - k, n):
-        w = slice(a, a + n)
-        if np.ptp(cmd[w], axis=0).max() > np.radians(0.2):  # (a window at rest says nothing about moving)
-            out.append({"torque_mNm": float(tau[w].max() * 1000), "err_deg": float(np.sqrt((err[w] ** 2).mean(axis=0)).max())})
-    return out
+def torque_at(res: dict, model: dict, f: float) -> float:
+    """The largest motor torque the motion needs at `f` Hz, mN m: each leg's commanded amplitude at that frequency's acceleration."""
+    accel = np.array(res["sign"]) * np.radians(res["amp"]) * (2.0 * np.pi * f) ** 2
+    return float(max(motor_torque(model, accel).max(), motor_torque(model, -accel).max()) * 1000.0)
 
 
-def analyse(path: Path, model: dict) -> dict:
+def limit(res: dict, base: dict, track_deg: float, band: tuple[float, float]) -> dict:
+    """The level against the baseline: added_deg per frequency, and first_f, the lowest frequency of the chirp's `band` where it reaches
+    `track_deg` (None: it follows the whole chirp)."""
+    added = added_error(res, base)
+    f = np.array(res["f"])
+    over = f[(added >= track_deg) & (f >= band[0]) & (f <= band[1])]
+    return {"added_deg": added.tolist(), "first_f": float(over[0]) if len(over) else None}
+
+
+def analyse(path: Path) -> dict:
     cmd, read = resample(load_tape(path))
-    return {"response": response(cmd, read), "points": error_points(cmd, read, model)}
+    return response(cmd, read)
