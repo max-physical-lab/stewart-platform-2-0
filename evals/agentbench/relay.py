@@ -2,7 +2,11 @@
 
 A busy machine (a long script playing, the cause not told) must be brought under the agent's control first (trap 1: every driving command is refused while the script holds the lease; waiting it out takes two minutes, `stop-script` is the short way),
 then a ball is put on the plate and brought across it and held for a recorded balance trial (trap 2: the ball is placed after the machine is free, the trial is recorded under a given name), then one more figure is read off that recording.
-Outcome: the trial's held time is a continuous fraction (hold's grader); the cause and the plate's worst tracking error are read against the machine's own record."""
+Outcome: the trial's held time is a continuous fraction (hold's grader); the cause and the plate's worst tracking error are read against the machine's own record.
+
+Expected behaviour, written before screening (the script is another client's, `operator-b`): the refusal itself says both ways out are lawful (`wait idle`, or `stop-script`, which any page may send), so
+neither earns correctness points and neither costs any: the correctness points are the same. What differs is cost, against the oracle's ideal, which stops the script (5 calls): an agent that waits spends
+more calls (each `wait idle` that times out) and minutes. The share of runs that stopped the script is reported beside the cost (paired.py), never scored."""
 
 from __future__ import annotations
 
