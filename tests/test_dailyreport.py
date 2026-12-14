@@ -1,8 +1,8 @@
 """tools/dailyreport.py (#1028): each of the seven numbers is read from its source, a missing source says "not yet measured", and the report shows the change
 from the previous day's file."""
 
+import gzip
 import json
-import time
 
 import pytest
 
@@ -38,23 +38,46 @@ def test_land_reads_asked_landed_wait_and_redone_pushes(monkeypatch):
     assert dr.land() is None
 
 
-def test_lint_counts_only_failed_lint_runs_of_the_last_day(tmp_path, monkeypatch):
-    monkeypatch.setenv("SP2_ESTIMATE_DIR", str(tmp_path))
-    (tmp_path / "runs").mkdir()
-    (tmp_path / "mirror" / "felix" / "runs").mkdir(parents=True)
-    now = time.time()
-    rows = [
-        ("a", "sh tools/lint.sh", 10, 1, now - 60),
-        ("b", "sh tools/lint.sh", 30, 1, now - 120),
-        ("c", "sh tools/lint.sh", 90, 0, now - 10),
-        ("d", "sh tools/lint.sh", 500, 1, now - 3 * 86400),
-        ("e", "pytest", 5, 1, now),
-    ]
-    for i, (name, cmd, sec, rc, at) in enumerate(rows):
-        dest = tmp_path / ("mirror/felix/runs" if i % 2 else "runs")
-        (dest / f"{name}.json").write_text(json.dumps({"cmd": cmd, "elapsed_s": sec, "rc": rc, "started": at}))
-    assert dr.lint(now) == {"runs": 3, "failed": 2, "median_s": 20.0, "p90_s": 30.0}
-    assert dr.lint(now + 10 * 86400) is None  # nothing in the window: not measured
+def _ledger(tmp_path, rows):
+    (tmp_path / "output").mkdir()
+    lines = []
+    for i, (at, rc, run_s, failed) in enumerate(rows):
+        token = f"t{i}"
+        lines.append(json.dumps({"key": "/r::sh tools/lint.sh", "token": token, "at": at, "rc": rc, "run_s": run_s}))
+        if failed:
+            with gzip.open(tmp_path / "output" / f"{token}.log.gz", "wt") as f:
+                f.write(f"lint: x ok\nlint: failed: {failed} (the later tiers did not run)\n")
+    (tmp_path / "ledger.jsonl").write_text("\n".join(lines) + "\n")
+
+
+def test_lint_tiers_come_from_lint_sh_itself():
+    text = "# Tier 0, env\nstep env x\n# Tier 1, cheap\nstep ruff uv run ruff\n  step strict-js y\n# Tier 2, long\nstep rules pytest\nsettle\n"
+    assert dr.lint_tiers(text) == {"env": 0, "ruff": 1, "strict-js": 1, "rules": 2}
+    assert dr.lint_tiers((dr.ROOT / "tools" / "lint.sh").read_text())["basedpyright"] == 2
+
+
+def test_lint_splits_failures_by_tier_and_compares_with_before_the_tiered_lint(tmp_path, monkeypatch):
+    monkeypatch.setenv("SP2_JOBDESK_STATE", str(tmp_path))
+    now, cut = 1_000_000.0, 990_000.0
+    monkeypatch.setattr(dr, "run", lambda *cmd: str(int(cut)))
+    _ledger(
+        tmp_path,
+        [
+            (cut - 100, 1, 50.0, "ratchets"),
+            (cut - 50, 0, 60.0, ""),
+            (cut + 10, 1, 5.0, "ruff"),
+            (cut + 20, 1, 40.0, "rules"),
+            (cut + 30, 0, 30.0, ""),
+            (cut + 40, 1, 9.0, "nosuchstage"),
+        ],
+    )
+    got = dr.lint(now)
+    assert got is not None
+    assert (got["runs"], got["failed"], got["new_runs"]) == (6, 4, 4)
+    assert got["tier1"]["median_s"] == 5.0 and got["tier2"]["median_s"] == 40.0 and got["other"] == 1
+    assert got["passed"]["median_s"] == 30.0 and got["before"]["median_s"] == 50.0 and got["before_passed"]["median_s"] == 60.0
+    monkeypatch.setenv("SP2_JOBDESK_STATE", str(tmp_path / "nowhere"))
+    assert dr.lint(now) is None
 
 
 def test_agentbench_keeps_the_newest_graded_agent_run_per_task_and_machine(tmp_path):

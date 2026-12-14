@@ -17,6 +17,7 @@ directory is $SP2_STATE_DIR (default ~/sp2-state). The report is text; the calle
 from __future__ import annotations
 
 import argparse
+import gzip
 import json
 import math
 import os
@@ -101,22 +102,73 @@ def pct(xs: list[float], q: float) -> float:
     return s[min(len(s) - 1, max(0, math.ceil(q * len(s)) - 1))]
 
 
+TIERED_SINCE = "1a8554623"  # the commit that made tools/lint.sh fail fast in tiers (#1031): runs before it are the "before" side
+
+
+def lint_tiers(text: str) -> dict[str, int]:
+    """Stage name -> tier, read from tools/lint.sh itself (`# Tier N` comments and the `step NAME` lines under them): one source."""
+    tier, out = 0, {}
+    for line in text.splitlines():
+        head = re.match(r"# Tier (\d+)", line)
+        if head:
+            tier = int(head.group(1))
+        step = re.match(r"\s*step (\S+)", line)
+        if step:
+            out[step.group(1)] = tier
+    return out
+
+
+def jobdesk_dir() -> Path:
+    return Path(os.environ.get("SP2_JOBDESK_STATE") or Path.home() / ".local/state/jobdesk")
+
+
+def failed_stages(token: str) -> list[str]:
+    """The stage names a failed lint run printed on its `lint: failed:` line (the task log is kept gzipped by jobdesk)."""
+    try:
+        text = gzip.open(jobdesk_dir() / "output" / f"{token}.log.gz", "rt", errors="replace").read()
+    except OSError:
+        return []
+    for line in text.splitlines():
+        if line.startswith("lint: failed:"):
+            return line.removeprefix("lint: failed:").split("(")[0].split()
+    return []
+
+
+def spread(xs: list[float]) -> dict[str, Any]:
+    return {"n": len(xs), "median_s": statistics.median(xs) if xs else None, "p90_s": pct(xs, 0.9) if xs else None}
+
+
 def lint(now: float) -> dict[str, Any] | None:
-    """3: the failed `tools/lint.sh` runs of the last 24 h (records of this Mac and the mirror of the other): count, median and p90 of their seconds."""
-    root = estimate_dir()
-    files = {p.name: p for p in [*root.glob("runs/*.json"), *root.glob("mirror/*/runs/*.json")]}
-    runs = []
-    for p in files.values():
-        try:
-            r = json.loads(p.read_text())
-        except (OSError, ValueError):
-            continue
-        if "tools/lint.sh" in str(r.get("cmd", "")) and r.get("started", 0) >= now - 86400:
-            runs.append(r)
-    failed = [float(r["elapsed_s"]) for r in runs if r.get("rc") != 0]
-    if not runs:
+    """3: `tools/lint.sh` runs of the last 24 h from the jobdesk ledger (run seconds, queue wait excluded): the failure rate; the failed runs by the tier
+    that stopped them (1: ruff/format/complexity/env, 2: rules/types) with median and p90; passing runs; and the failed runs before #1031 for comparison."""
+    try:
+        rows = [json.loads(line) for line in (jobdesk_dir() / "ledger.jsonl").read_text().splitlines() if line.strip()]
+    except (OSError, ValueError):
         return None
-    return {"runs": len(runs), "failed": len(failed), "median_s": statistics.median(failed) if failed else None, "p90_s": pct(failed, 0.9) if failed else None}
+    runs = [r for r in rows if str(r.get("key", "")).endswith("tools/lint.sh") and "at" in r and "rc" in r and "run_s" in r]
+    cut = run("git", "log", "-1", "--format=%ct", TIERED_SINCE)
+    cut_at = float(cut) if cut and cut.strip().isdigit() else None
+    last = [r for r in runs if r["at"] >= now - 86400]
+    if not last:
+        return None
+    tiers = lint_tiers((Path(ROOT) / "tools" / "lint.sh").read_text())
+    by: dict[str, list[float]] = {"1": [], "2": [], "other": []}
+    new = [r for r in last if cut_at is not None and r["at"] >= cut_at]  # the tiered lint.sh; older runs ran the old one and are the "before"
+    for r in (r for r in new if r["rc"] != 0):
+        names = [tiers[n] for n in failed_stages(r["token"]) if n in tiers]
+        by[str(max(names)) if names and max(names) in (1, 2) else "other"].append(float(r["run_s"]))
+    old = [r for r in runs if cut_at is not None and r["at"] < cut_at]
+    return {
+        "runs": len(last),
+        "failed": sum(1 for r in last if r["rc"] != 0),
+        "new_runs": len(new),
+        "tier1": spread(by["1"]),
+        "tier2": spread(by["2"]),
+        "other": len(by["other"]),
+        "passed": spread([float(r["run_s"]) for r in new if r["rc"] == 0]),
+        "before": spread([float(r["run_s"]) for r in old if r["rc"] != 0]),
+        "before_passed": spread([float(r["run_s"]) for r in old if r["rc"] == 0]),
+    }
 
 
 def issues(now: datetime) -> dict[str, Any]:
@@ -187,15 +239,23 @@ def _waits(d: dict[str, Any], prev: dict[str, Any]) -> list[str]:
     ]
 
 
-def _lint(d: dict[str, Any], prev: dict[str, Any]) -> list[str]:
+def _sec(x: dict[str, Any]) -> str:
+    return "none" if not x["n"] else f"median {x['median_s']:.0f} s, p90 {x['p90_s']:.0f} s (n {x['n']})"
+
+
+def lint_block(d: dict[str, Any], prev: dict[str, Any]) -> list[str]:
     lt, pl = d["lint"], prev.get("lint") or {}
     if lt is None:
-        return ["3 Lint time-to-failure: " + NOT_YET + " (no lint run records)"]
-    if lt["failed"] == 0:
-        return [f"3 Lint time-to-failure: no failure in {lt['runs']} runs"]
-    return [
-        f"3 Lint time-to-failure: median {lt['median_s']:.0f} s{delta(lt['median_s'], pl.get('median_s'), '{:+.0f}')}, p90 {lt['p90_s']:.0f} s, {lt['failed']} of {lt['runs']} runs failed"
-    ]
+        return ["3 Lint time-to-failure: " + NOT_YET + " (no lint run in the jobdesk ledger)"]
+    out = [f"3 Lint: {lt['failed']} of {lt['runs']} runs failed in 24 h; since #1031 ({lt['new_runs']} runs) a pass takes {_sec(lt['passed'])}"]
+    for k, label in (("tier1", "tier 1 (ruff, format, complexity, env)"), ("tier2", "tier 2 (rules, types)")):
+        before = ((pl.get(k) or {}).get("median_s"), lt[k]["median_s"])
+        out.append(f"    {label}: {_sec(lt[k])}{delta(before[1], before[0], '{:+.0f}')}")
+    if lt["other"]:
+        out.append(f"    {lt['other']} failed runs stopped at a stage of no current tier (older stage name) or left no log")
+    if lt["before"]["n"]:
+        out.append(f"    before #1031: a failure took {_sec(lt['before'])}; a pass {_sec(lt['before_passed'])}")
+    return out
 
 
 def _issues(d: dict[str, Any], prev: dict[str, Any]) -> list[str]:
@@ -239,7 +299,7 @@ def _bench(d: dict[str, Any], prev: dict[str, Any]) -> list[str]:
 def render(d: dict[str, Any], prev: dict[str, Any]) -> list[str]:
     """One page: a block per number; `(+x)` is the change from the previous day's file."""
     head = [f"Daily report {d['date']} (change vs {prev.get('date', 'no earlier file')})", ""]
-    return [*head, *_waits(d, prev), *land_block(d, prev), *_lint(d, prev), *_issues(d, prev), *_size(d, prev), *_card(d, prev), *_bench(d, prev)]
+    return [*head, *_waits(d, prev), *land_block(d, prev), *lint_block(d, prev), *_issues(d, prev), *_size(d, prev), *_card(d, prev), *_bench(d, prev)]
 
 
 def collect(root: Path) -> dict[str, Any]:
