@@ -291,7 +291,7 @@ def _readiness(x: Ctx) -> object:
     doc = x.c.readiness(x.timeout)
     f = x.c.frame()
     p = f["host"]["power"]
-    out = readiness_holder(doc["modes"][mode] if (mode := x.msg.get("mode")) else doc, mode, way_out(f, x.c.you), busy_why(f["host"]))
+    out = readiness_holder(doc["modes"][mode] if (mode := x.msg.get("mode")) else doc, mode, way_out(f, x.c.you, x.c.who), busy_why(f["host"]))
     return readiness_power(out, mode, p["state"], list(p.get("next", [])))
 
 
@@ -360,7 +360,9 @@ def _builtin(c: Client, ns: argparse.Namespace) -> object:
     elif ns.cmd == "watch":
         end = time.monotonic() + ns.secs
         while time.monotonic() < end:
-            print(json.dumps(digest(c.frame(fresh=True), _hello(c))), flush=True)  # (one digest a second: the same keys `status` and every command's state say)
+            print(
+                json.dumps(digest(c.frame(fresh=True), _hello(c), mine=c.who)), flush=True
+            )  # (one digest a second: the same keys `status` and every command's state say)
             time.sleep(1.0)
     elif ns.cmd == "wait":
         return wait_answer(c, ns)
@@ -411,12 +413,12 @@ def _state(c: Client | None) -> dict | None:
     if c is None:
         return None
     try:
-        return digest(c.frame(fresh=True, timeout=2.0), _hello(c), c.you)
+        return digest(c.frame(fresh=True, timeout=2.0), _hello(c), c.you, c.who)
     except KeyboardInterrupt:  # (a second Ctrl-C while the failed document is being made: the document without the state, not a traceback)
         return None
     except (TimeoutError, RuntimeError, ConnectionError, KeyError):
         try:
-            return digest(c.frame(timeout=0.1), _hello(c), c.you)
+            return digest(c.frame(timeout=0.1), _hello(c), c.you, c.who)
         except (TimeoutError, RuntimeError, ConnectionError, KeyError):
             return None
 

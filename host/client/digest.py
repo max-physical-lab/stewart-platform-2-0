@@ -123,24 +123,33 @@ def ball_left(frame: dict) -> dict | None:
     return None if (sim.get("ball") or {}).get("pos") else sim.get("gone")
 
 
-def way_out(frame: dict, me: int | None = None) -> str | None:
+def way_out(frame: dict, me: int | None = None, mine: str | None = None) -> str | None:
     """Who else holds the lease now, what it runs and the way past it; None while nobody else does. status, watch, every command's state and a
-    refused claim all say these words (the frame's lease block, host/session/leasing.py lease_frame; ttl 0: lapsed, any claim takes it)."""
+    refused claim all say these words (the frame's lease block, host/session/leasing.py lease_frame; ttl 0: lapsed, any claim takes it). `mine`: the
+    name this client claims under (Client.who: its session's), so the line says whose the holder is; None, or a holder with no name: it cannot tell."""
     lease = frame.get("lease") or {}
     if (page := lease.get("holder")) in (None, me) or not lease.get("ttl"):
         return None
-    who = f", `{lease['who']}`" if lease.get("who") else ""  # (a name, a session or what it runs: as claimed)
+    name = lease.get("who")
     h = frame["host"]
-    if h.get("script"):  # (the stop is every page's, and says what it costs: cold agents waited 2 minutes not knowing they might, #1156)
-        past = (
-            f"{busy_why(h)}; wait for it (`wait idle`), or `stop-script` (any page may send it; the plate brakes and holds, the rest of that script is not run)"
-        )
-    elif busy(h):
-        past = f"{busy_why(h)}; wait for it (`wait idle`), or `power stop` (any page may send it; what that page drives brakes and holds)"
+    what = busy_why(h)
+    if script := h.get("script"):  # (the stop is every page's, and says what it costs: cold agents waited 2 minutes not knowing they might, #1156)
+        what = f"{what}, started {script['elapsed']:.0f} s ago" if "elapsed" in script else what
+        stop = "`stop-script` (any page may send it; the plate brakes and holds, the rest of that script is not run)"
     else:
-        past = f"it drives nothing now, and its lease lapses in {lease['ttl']:g} s unless renewed (a command of yours waits that out)"
-    own = "an earlier command of yours that still runs is such a page"
-    return f"another page (#{page}{who}) holds the lease until that command ends or its page closes ({own}): {past}"
+        stop = "`power stop` (any page may send it; what that page drives brakes and holds)"
+    # (three relay agents saw the holder's id in their own paths and still could not tell whether it was theirs: the line says it, #1156)
+    if mine is not None and name == mine:
+        head, past = f"holder: your own client (page #{page}, started by an earlier command of yours)", f"it is yours: {stop} ends it, or `wait idle`"
+    elif mine is not None and name:
+        head, past = f"holder: another client (page #{page}, `{name}`)", f"wait for it (`wait idle`); {stop}, and that ends their run"
+    else:
+        who = f", `{name}`" if name else ""
+        own = "an earlier command of yours that still runs is such a page"
+        head = f"another page (#{page}{who}) holds the lease until that command ends or its page closes ({own})"
+        past = f"wait for it (`wait idle`), or {stop}"
+    idle = f"it drives nothing now, and its lease lapses in {lease['ttl']:g} s unless renewed (a command of yours waits that out)"
+    return f"{head}: {f'{what}; {past}' if what else idle}"
 
 
 def _around(frame: dict) -> dict[str, Any]:
@@ -183,7 +192,7 @@ def _reference(hello: dict) -> dict[str, Any]:
     return out
 
 
-def digest(frame: dict, hello: dict | None = None, me: int | None = None) -> dict:
+def digest(frame: dict, hello: dict | None = None, me: int | None = None, mine: str | None = None) -> dict:
     """The agent's view of `frame`: t, power (state, drives only when they are not all alike, fault, next), mode, pose, driver; and what is under way.
 
     `hello`: the hub's, for what the pose is read against (_reference)."""
@@ -214,6 +223,6 @@ def digest(frame: dict, hello: dict | None = None, me: int | None = None) -> dic
     if tilt := _tilt(frame):
         out["tilt"] = tilt
     out.update(_around(frame))
-    if lease := way_out(frame, me):
+    if lease := way_out(frame, me, mine):
         out["lease"] = lease
     return out

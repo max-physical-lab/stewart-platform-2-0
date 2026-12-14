@@ -57,7 +57,7 @@ def wait_late(c: Client, state: str, timeout: float, t0: float | None = None) ->
         said.append(f"waiting alone does not turn the drives on: `{way[0]}`")
     elif state not in ("idle", "stopped") and busy(h):
         said.append(f"a {h['mode']} is still under way: `wait idle` waits for its end")
-    if holder := way_out(f, c.you):
+    if holder := way_out(f, c.you, c.who):
         said.append(holder)
     return "; ".join(said)
 

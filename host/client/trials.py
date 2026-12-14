@@ -22,7 +22,7 @@ def claim_for(c: Client, verb: str, timeout: float, doing: str) -> None:
     try:
         _claim_when_free(c, timeout)
     except Refused as e:
-        raise Refused("; ".join(filter(None, (str(e), way_out(c.frame(), c.you)))), re=verb, code=e.code) from e
+        raise Refused("; ".join(filter(None, (str(e), way_out(c.frame(), c.you, c.who)))), re=verb, code=e.code) from e
 
 
 def _claim_when_free(c: Client, timeout: float) -> None:

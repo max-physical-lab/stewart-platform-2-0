@@ -44,6 +44,19 @@ def test_a_running_scripts_holder_message_says_who_how_long_and_what_stopping_co
     assert "any page may send it; the plate brakes and holds, the rest of that script is not run" in said
 
 
+@pytest.mark.parametrize(("mine", "head"), [("8e467b85", "holder: your own client"), ("5c0ffee1", "holder: another client")])
+def test_the_holder_line_says_whose_it_is_and_what_is_safe_to_do(mine, head):
+    """#1156 again: three relay agents saw the holder's id in their own paths and could not tell whether the lease was theirs: it is told, not compared."""
+    f = _frame()
+    f["lease"] = {"holder": 6, "who": "8e467b85", "ttl": 4.6}
+    f["host"]["script"] = {"label": "tour", "T": 130.0, "elapsed": 5.0}
+    said = digest(f, mine=mine)["lease"]
+    assert said.startswith(head) and "started 5 s ago" in said and "`stop-script`" in said and "`wait idle`" in said, said
+    own = mine == "8e467b85"
+    assert ("it is yours" in said) == own and ("ends their run" in said) == (not own), said
+    assert own == ("8e467b85" not in said), "their name is given; your own needs none"
+
+
 def test_a_refused_claim_is_the_refusal_of_the_verb_that_was_typed_and_says_the_way_past():
     """#840: a refused `move` answered `re: claim`, a word the agent had not typed."""
     f = _frame()
@@ -51,6 +64,7 @@ def test_a_refused_claim_is_the_refusal_of_the_verb_that_was_typed_and_says_the_
 
     class Held:
         you = 21
+        who = None
         doing = ""
 
         def claim(self, timeout=5.0):
@@ -73,7 +87,7 @@ class _Holder:
     """A client whose first claim another page's lease refuses; `lapses`: that page renews no more."""
 
     def __init__(self, lapses: bool, script: dict | None = None):
-        self.you, self.doing, self.claims, self.waited, self.lapses = 21, "", 0, [], lapses
+        self.you, self.who, self.doing, self.claims, self.waited, self.lapses = 21, None, "", 0, [], lapses
         self.f = _frame()
         self.f["lease"] = {"holder": 6, "who": "run long-sweep", "ttl": 1.4}
         self.f["host"]["script"] = script

@@ -84,7 +84,7 @@ def test_readiness_says_who_is_busy():
 def test_a_wait_that_times_out_says_who_holds_it_up_and_which_wait_would_work():
     host = {"mode": "script", "script": {"name": "routine", "elapsed": 19.0, "T": 120.0}, "power": {"state": "on"}}
     frame = {"t": 80.0, "host": host, "lease": {"holder": 6, "who": "run long-sweep", "ttl": 3.0}}
-    c = cast(Client, SimpleNamespace(frame=lambda: frame, you=3))
+    c = cast(Client, SimpleNamespace(frame=lambda: frame, you=3, who=None))
     said = asks.wait_late(c, "stopped", 30.0)
     assert "`wait idle`" in said and "`--timeout S`" in said and "another page (#6, `run long-sweep`)" in said
     assert "power state (now on" in said and "101 s of state.t left" in said
@@ -141,7 +141,7 @@ def test_a_new_emulator_is_waited_for_so_that_the_next_command_finds_it():
 def test_a_wait_for_the_drives_names_the_command_that_turns_them_on():
     """A cold agent waited 15 s for `on` with the drives stopped: nothing turns them on but `power enable`."""
     frame = {"t": 1.0, "host": {"power": {"state": "stopped", "next": ["power enable"]}, "mode": "idle"}, "lease": {}}
-    c = cast(Client, SimpleNamespace(frame=lambda: frame, you=None))
+    c = cast(Client, SimpleNamespace(frame=lambda: frame, you=None, who=None))
     assert "does not turn the drives on: `power enable`" in asks.wait_late(c, "on", 15.0)
 
 

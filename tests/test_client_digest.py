@@ -123,7 +123,7 @@ def test_a_move_that_stops_short_says_so_and_why():
 
 def test_a_refused_routine_names_the_home_pose_and_move_takes_home_for_a_target():
     class Hub:
-        you = None
+        you = who = None
 
         def hello(self):
             return {"home": home_pose().tolist()}
