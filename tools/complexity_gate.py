@@ -7,16 +7,16 @@ statements. Today's offenders are listed in tools/complexity_baseline.json; the 
   - a stale entry (no longer an offender: remove it, so the baseline only shrinks).
 
     uv run python -I tools/complexity_gate.py            the gate (tools/lint.sh)
-    uv run python -I tools/complexity_gate.py --write    shrink the baseline and the zone caps to the current values; never adds or grows one
+    uv run python -I tools/complexity_gate.py --write    shrink the baseline to the current values; never adds or grows one
 
 radon's JSON gives each function's and each closure's line span (lineno..endline) and complexity. The length is the BODY:
 from the first statement after the docstring to the end, so the signature's layout (one parameter per line once it passes the
 line length: ruff format) and the docstring do not count.
 
-The same gate holds the net-line ratchet per zone (#1028): host/ and tests/ may not grow past tools/zone_caps.json. A cap is the zone's
-lines when it was set plus ALLOWANCE, so a feature fits and a pile of features does not: past the cap, delete (dead code, a second
-implementation, a test that repeats another) before adding. `--write` lowers a cap to lines + ALLOWANCE after a deletion; the caps file is one
-of the "may only shrink" files of tools/allowance_gate.py, so a commit cannot raise its own.
+The same gate holds the net-line budget per zone (#1028): host/ and tests/ may not grow faster than BUDGET_PER_DAY. Lines now must be at most the
+zone's lines at the newest commit that is WINDOW_DAYS old, plus WINDOW_DAYS days of budget. So a feature day fits, unused budget is gone
+after WINDOW_DAYS days (no hoarding), and lines deleted are budget for the next WINDOW_DAYS days: past the budget, delete (dead code, a second
+implementation, a test that repeats another) before adding. Nothing is stored: the history is the state, so there is no file a commit could raise.
 """
 
 from __future__ import annotations
@@ -25,18 +25,21 @@ import ast
 import json
 import subprocess
 import sys
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 BASELINE = ROOT / "tools" / "complexity_baseline.json"
 CC_LIMIT = 16  # the offence is cyclomatic complexity >= 16
 STMT_LIMIT = 50  # ... or more than 50 statements (pylint/ruff max-statements' default)
-CAPS = ROOT / "tools" / "zone_caps.json"
 ZONES = {"host": "host/", "tests": "tests/"}  # zone -> path prefix; physical lines of its .py/.mjs/.js files (JSON, fixtures and npz are data)
 ZONE_SUFFIXES = (".py", ".mjs", ".js")
-# Lines a zone may add on top of what it had when the cap was set: one day of last week's pace, rounded down (2026-12-07..12-14, `git diff
-# --shortstat` over py/mjs/js: host +14,078 = 2,011/day, tests +25,661 = 3,666/day). A feature day fits; a week of un-deleted growth does not.
-ALLOWANCE = {"host": 2000, "tests": 3500}
+# Half of last week's pace (2026-12-07..12-14, `git diff --shortstat` over py/mjs/js: host +14,078 = 2,011/day, tests +25,661 = 3,666/day), the
+# coordinator's ruling of 2026-12-14: the goal is to halve the growth first; lower the budget again at each weekly review (data: tools/debtreport.py).
+BUDGET_PER_DAY = {"host": 1000, "tests": 1800}
+WINDOW_DAYS = 2
+# The window never reaches back before the gate existed, or the first run would judge the week before it (drop this line after 2026-12-16).
+ADOPTED = datetime(2026, 12, 14, 5, 40, tzinfo=UTC)
 NOT_SOURCE = ("firmware/", "web/", "cad/", "design/out/", "docs/", "typings/", ".claude/")
 
 
@@ -93,43 +96,76 @@ def measure() -> dict[str, dict[str, int]]:
     return found
 
 
+def _zone_of(path: str) -> str | None:
+    return next((z for z, prefix in ZONES.items() if path.startswith(prefix) and path.endswith(ZONE_SUFFIXES)), None)
+
+
 def zone_lines() -> dict[str, int]:
-    """-> {zone: physical lines of its py/mjs/js files} (tracked or new, not deleted)."""
+    """-> {zone: physical lines of its py/mjs/js files} in the working tree (tracked or new, not deleted)."""
     out = subprocess.run(["git", "ls-files", "--cached", "--others", "--exclude-standard"], cwd=ROOT, capture_output=True, text=True, check=True).stdout
     lines = dict.fromkeys(ZONES, 0)
     for f in out.splitlines():
-        path = ROOT / f
-        zone = next((z for z, prefix in ZONES.items() if f.startswith(prefix)), None)
-        if zone and f.endswith(ZONE_SUFFIXES) and path.is_file():
-            lines[zone] += path.read_bytes().count(b"\n")
+        zone = _zone_of(f)
+        if zone and (ROOT / f).is_file():
+            lines[zone] += (ROOT / f).read_bytes().count(b"\n")
     return lines
 
 
-def write_caps(lines: dict[str, int]) -> None:
-    """A cap only goes down: min(its value, lines + ALLOWANCE). The first write sets lines + ALLOWANCE."""
-    caps: dict[str, int] = json.loads(CAPS.read_text(encoding="utf-8")) if CAPS.exists() else {}
-    caps = {z: min(caps.get(z, lines[z] + ALLOWANCE[z]), lines[z] + ALLOWANCE[z]) for z in ZONES}
-    CAPS.write_text(json.dumps(caps, indent=1) + "\n", encoding="utf-8")
-    print(f"complexity: zone caps -> {caps}", file=sys.stderr)
+def zone_lines_at(rev: str) -> dict[str, int]:
+    """-> the same count at a commit, read from its blobs (one `git cat-file --batch`)."""
+    tree = subprocess.run(["git", "ls-tree", "-r", "-z", rev, "--", *ZONES.values()], cwd=ROOT, capture_output=True, check=True).stdout.decode()
+    blobs = []
+    for rec in filter(None, tree.split("\0")):
+        meta, _, path = rec.partition("\t")
+        zone = _zone_of(path)
+        if zone:
+            blobs.append((zone, meta.split()[2]))
+    raw = subprocess.run(
+        ["git", "cat-file", "--batch"], cwd=ROOT, input="".join(f"{sha}\n" for _, sha in blobs).encode(), capture_output=True, check=True
+    ).stdout
+    lines = dict.fromkeys(ZONES, 0)
+    at = 0
+    for zone, _ in blobs:
+        end = raw.index(b"\n", at)
+        size = int(raw[at:end].split()[2])
+        lines[zone] += raw[end + 1 : end + 1 + size].count(b"\n")
+        at = end + 1 + size + 1
+    return lines
 
 
-def check_zones(lines: dict[str, int]) -> list[str]:
-    """-> one problem per zone over its cap (or without one)."""
-    if not CAPS.exists():
-        return [f"{CAPS.relative_to(ROOT)} is missing: run tools/complexity_gate.py --write"]
-    caps: dict[str, int] = json.loads(CAPS.read_text(encoding="utf-8"))
+def window_base(now: datetime) -> tuple[str, str] | None:
+    """-> (commit, its date) of the newest commit on origin/main (else HEAD) that is WINDOW_DAYS old, never older than ADOPTED; None when the
+    history has none (a shallow clone)."""
+    since = max(now - timedelta(days=WINDOW_DAYS), ADOPTED).isoformat()
+    for ref in ("origin/main", "HEAD"):
+        proc = subprocess.run(["git", "log", "-1", f"--before={since}", "--format=%H %cs", ref], cwd=ROOT, capture_output=True, text=True)
+        if proc.returncode == 0 and proc.stdout.strip():
+            sha, day = proc.stdout.split()
+            return sha, day
+    return None
+
+
+def check_zones(lines: dict[str, int], base: dict[str, int], at: str) -> list[str]:
+    """-> one problem per zone whose lines are over the window's base plus WINDOW_DAYS days of budget."""
     problems = []
     for zone, n in lines.items():
-        cap = caps.get(zone)
-        if cap is None:
-            problems.append(f"zone {zone}/ has no cap in tools/zone_caps.json")
-        elif n > cap:
+        cap = base[zone] + WINDOW_DAYS * BUDGET_PER_DAY[zone]
+        if n > cap:
             problems.append(
-                f"zone {zone}/ is {n - cap} lines over its cap ({n:,} > {cap:,}): delete dead code, a second implementation or a repeated test before adding (#1028)"
+                f"zone {zone}/ is {n - cap:,} lines over its budget ({n:,} lines; {base[zone]:,} at {at} + {WINDOW_DAYS} days x {BUDGET_PER_DAY[zone]:,}): "
+                "delete dead code, a second implementation or a repeated test before adding (#1028)"
             )
         else:
-            print(f"complexity: zone {zone}/ {n:,} lines, {cap - n:,} below its cap", file=sys.stderr)
+            print(f"complexity: zone {zone}/ {n:,} lines, {cap - n:,} of budget left (base {base[zone]:,} at {at})", file=sys.stderr)
     return problems
+
+
+def zone_problems() -> list[str]:
+    base = window_base(datetime.now(UTC))
+    if base is None:
+        print("complexity: zone budget not judged: no commit old enough in this clone's history (shallow?)", file=sys.stderr)
+        return []
+    return check_zones(zone_lines(), zone_lines_at(base[0]), f"{base[0][:8]} {base[1]}")
 
 
 def write_baseline(current: dict[str, dict[str, int]]) -> int:
@@ -169,11 +205,9 @@ def check(current: dict[str, dict[str, int]]) -> list[str]:
 
 def main(argv: list[str]) -> int:
     current = measure()
-    lines = zone_lines()
     if "--write" in argv:
-        write_caps(lines)
         return write_baseline(current)
-    problems = check(current) + check_zones(lines)
+    problems = check(current) + zone_problems()
     for p in problems:
         print(f"complexity: {p}", file=sys.stderr)
     print(f"complexity: {len(current)} offenders, {len(ZONES)} zones" + (" (failed)" if problems else ""), file=sys.stderr)

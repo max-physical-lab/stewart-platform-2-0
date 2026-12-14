@@ -4,7 +4,7 @@ Each "only shrinks" list is a file of today's offenders. Checked against itself,
 gate reads every such file at BASE (the commit lint.sh diffs from: `git show BASE:<path>`) and fails on
   - a key BASE did not have (a new offender, suppression or allowed call),
   - a number above BASE's (a count, a complexity, a statement count).
-A file absent at BASE is being adopted by this commit: nothing was allowed before, so there is nothing to raise (the gate that reads it fails when it is missing). Removing an entry is always allowed; the tree-side tests say when a stale entry must go.
+A file absent at BASE is empty there. Removing an entry is always allowed; the tree-side tests say when a stale entry must go.
 
     uv run python -I tools/allowance_gate.py BASE       (tools/lint.sh passes its BASE)
 """
@@ -25,7 +25,6 @@ FILES = {
     "firmware/g474/whitelizard.txt": "lizard",  # `file:fn1,fn2` lines; tools/lint.sh (lizard -W)
     "tests/test_getattr_ratchet.py": "python",  # ALLOWED = {file: n}
     "tests/test_private_reach_ratchet.py": "python",  # ALLOWED: dict[str, int] = {file: n}
-    "tools/zone_caps.json": "json",  # {"zone": max lines}; tools/complexity_gate.py (#1028)
 }
 
 
@@ -85,10 +84,10 @@ def compare(base: dict[str, int], current: dict[str, int]) -> list[str]:
     return problems
 
 
-def at_base(base: str, path: str) -> str | None:
-    """The file's text at BASE, or None when BASE does not have it."""
+def at_base(base: str, path: str) -> str:
+    """The file's text at BASE, or "" when BASE does not have it."""
     proc = subprocess.run(["git", "show", f"{base}:{path}"], cwd=ROOT, capture_output=True, text=True)
-    return proc.stdout if proc.returncode == 0 else None
+    return proc.stdout if proc.returncode == 0 else ""
 
 
 def main(argv: list[str]) -> int:
@@ -100,8 +99,8 @@ def main(argv: list[str]) -> int:
         here = ROOT / path
         current = parse(kind, here.read_text(encoding="utf-8")) if here.exists() else {}
         old = at_base(argv[0], path)
-        if old is not None:
-            problems += [f"{path}: {p}" for p in compare(parse(kind, old) if old else {}, current)]
+        base = parse(kind, old) if old else {}
+        problems += [f"{path}: {p}" for p in compare(base, current)]
     for p in problems:
         print(f"allowance: {p}", file=sys.stderr)
     print(f"allowance: {len(FILES)} allowance files checked against {argv[0][:8]}" + (" (failed)" if problems else ""), file=sys.stderr)
