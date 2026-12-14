@@ -106,6 +106,7 @@ strict = [
     "bench/__init__.py",
     "bench/card/__init__.py",
     "bench/card/axes.py",
+    "bench/card/plan.py",
     "bench/card/provenance.py",
     "control/__init__.py",
     "control/reference.py",

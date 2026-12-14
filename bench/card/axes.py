@@ -62,6 +62,11 @@ def _trial_rate(f: Callable[[dict[str, Any]], bool]) -> Callable[[Records], floa
     return lambda recs: (sum(f(r) for r in recs) / len(recs)) if recs else None
 
 
+TRIAL_LEVEL = frozenset(
+    {"pass_rate", "tracking_lost_rate"}
+)  # (these count every trial, the lost ones too; every other axis but the swap ones reads kept trials)
+
+
 @dataclass(frozen=True)
 class Axis:
     name: str
@@ -73,6 +78,11 @@ class Axis:
     @property
     def floor(self) -> float:
         return RESOLUTION[self.unit]
+
+    @property
+    def censorable(self) -> bool:
+        """The axis reads only the trials that kept the ball (a variant that loses it often is read on its easy trials: it can never win on this axis)."""
+        return self.name not in TRIAL_LEVEL and not self.name.startswith("swap_")
 
 
 AXES: tuple[Axis, ...] = (

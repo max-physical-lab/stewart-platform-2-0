@@ -1,10 +1,12 @@
 """The balancer scorecard.
 
     uv run python -m bench.card measure TAPE... --radius MM [--source real|sim] [--group LABEL] [--variant NAME] [--swap-mm MM] -o ROWS.jsonl
-    uv run python -m bench.card report ROWS.jsonl... [--axes a,b,…] [--group LABEL] [-o FILE]
+    uv run python -m bench.card report ROWS.jsonl... [--axes a,b,…] [--same A,B] [--group LABEL] [-o FILE]
+    uv run python -m bench.card plan ROWS.jsonl... --axis NAME --delta D [--power 0.8] [--group LABEL]
 
 `measure` reads each tape (a recorded run of either machine) into one record line; `report` pools the records of one or more files by ball, source
-and variant and prints the card (bench/card/render.py) and writes it as JSON. SIM trials come from `evals.randomballs`, whose json keeps each trial's raw record (a Trial). Axes and what they mean: bench/card/axes.py, bench/card/measure.py.
+and variant and prints the card (bench/card/render.py: the table, the A/A check, the front, the verdict over every ball) and writes it as JSON. `plan` says how many
+trials per arm tell a difference D on an axis (bench/card/plan.py). SIM trials come from `evals.randomballs`, whose json keeps each trial's raw record (a Trial). Axes and what they mean: bench/card/axes.py, bench/card/measure.py.
 """
 
 from __future__ import annotations
@@ -12,10 +14,12 @@ from __future__ import annotations
 import argparse
 import json
 from pathlib import Path
+from typing import Any
 
 import numpy as np
 
-from bench.card.card import build
+from bench.card.card import aa_check, across, build, front
+from bench.card.plan import plan, text
 from bench.card.measure import measure
 from bench.card.read import from_tape, mark_swaps
 from bench.card.render import report
@@ -37,7 +41,7 @@ def load(files: list[Path]) -> list[dict]:
     return out
 
 
-def main(argv: list[str] | None = None) -> None:
+def parser() -> argparse.ArgumentParser:
     ap = argparse.ArgumentParser(prog="bench.card", description=(__doc__ or "").splitlines()[0])
     sub = ap.add_subparsers(dest="cmd", required=True)
     m = sub.add_parser("measure")
@@ -57,25 +61,57 @@ def main(argv: list[str] | None = None) -> None:
     r = sub.add_parser("report")
     r.add_argument("rows", nargs="+", type=Path)
     r.add_argument("--axes", default="", help="the Pareto axes (default: every front axis)")
+    r.add_argument(
+        "--same",
+        action="append",
+        default=[],
+        metavar="A,B",
+        help="two variants that are one config (an A/A pair; the same recorded ctl under two names is found alone)",
+    )
     r.add_argument("--group", default="", help="read every record as this ball group (pool balls the files name apart: the random balls of one bench)")
     r.add_argument("-o", "--out", type=Path)
-    a = ap.parse_args(argv)
+    pl = sub.add_parser("plan", help="trials per arm that separate a difference, from the per-trial spread the files show")
+    pl.add_argument("rows", nargs="+", type=Path)
+    pl.add_argument("--axis", required=True)
+    pl.add_argument("--delta", type=float, required=True, help="the difference to tell, in the axis's unit")
+    pl.add_argument("--power", type=float, default=0.8)
+    pl.add_argument("--group", default="")
+    return ap
+
+
+def run_measure(a: argparse.Namespace) -> None:
+    """`measure`: the tapes, in the order given (the order run), as one record line each."""
+    rig = rig_of()
+    cam = Applied.load(a.calib).camera(Camera(rig))
+    center = np.asarray(rig["platform"]["center"], float)
+    extra = {k: v for k, v in {"group": a.group, "variant": a.variant, "source": a.source}.items() if v}
+    trials = [from_tape(name, cam, center, a.radius, extra, edge_mm=float(rig["platform"]["radius"])) for name in a.tape]
+    a.out.write_text("\n".join(json.dumps(measure(tr)) for tr in mark_swaps(trials, a.swap_mm)) + "\n")
+
+
+def run_report(a: argparse.Namespace, card: dict[str, Any]) -> None:
+    """`report`: the card as text and, with -o, as JSON ({card, checks: A/A and front per ball and source, across: the verdict over every ball})."""
+    same = [(x, y) for x, _, y in (p.partition(",") for p in a.same)]
+    names = [x for x in a.axes.split(",") if x] or None
+    print(report(card, names, same))
+    if a.out:
+        checks = {g: {s: {"aa": aa_check(c, same), "front": front(c, names)} for s, c in by.items()} for g, by in card.items()}
+        across_all = {s: across(card, s, names) for s in {s for by in card.values() for s in by}}
+        a.out.write_text(json.dumps({"card": card, "checks": checks, "across": across_all}, indent=1) + "\n")
+
+
+def main(argv: list[str] | None = None) -> None:
+    a = parser().parse_args(argv)
     if a.cmd == "measure":
-        rig = rig_of()
-        cam = Applied.load(a.calib).camera(Camera(rig))
-        center = np.asarray(rig["platform"]["center"], float)
-        extra = {k: v for k, v in {"group": a.group, "variant": a.variant, "source": a.source}.items() if v}
-        trials = [from_tape(name, cam, center, a.radius, extra, edge_mm=float(rig["platform"]["radius"])) for name in a.tape]
-        lines = [json.dumps(measure(tr)) for tr in mark_swaps(trials, a.swap_mm)]
-        a.out.write_text("\n".join(lines) + "\n")
-        return
+        return run_measure(a)
     rows = load(a.rows)
     if a.group:
         rows = [{**r, "meta": {**r["meta"], "group": a.group}} for r in rows]
     card = build(rows)
-    print(report(card, [x for x in a.axes.split(",") if x] or None))
-    if a.out:
-        a.out.write_text(json.dumps(card, indent=1) + "\n")
+    if a.cmd == "plan":
+        print(text(plan(card, a.axis, a.delta, a.power), a.axis, a.delta, a.power))
+    else:
+        run_report(a, card)
 
 
 if __name__ == "__main__":

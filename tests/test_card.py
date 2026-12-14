@@ -7,7 +7,9 @@ import numpy as np
 import pytest
 
 from bench.card.axes import AXES, BY_NAME, Axis, interval, passed, quantile, share_within
-from bench.card.card import ball_group, beats, build, front, gap, stratum
+from bench.card.card import aa_check, across, ball_group, beats, build, censored, front, gap, stratum
+from bench.card.plan import Z95, plan, trials_needed
+from bench.card.plan import text as plan_text
 from bench.card.measure import measure
 from bench.card.read import mark_swaps
 from bench.card.render import report
@@ -274,5 +276,63 @@ def test_report_group_pools_records_of_different_balls(tmp_path):
     rows.write_text("\n".join(json.dumps(x) for x in recs) + "\n")
     out = tmp_path / "card.json"
     main(["report", str(rows), "--group", "rand", "-o", str(out)])
-    card = json.loads(out.read_text())
+    card = json.loads(out.read_text())["card"]
     assert list(card) == ["rand"] and card["rand"]["?"]["v"]["trials"] == 3
+
+
+def lcell(lost, w=0.05, **vals):
+    """A cell with a tracking-lost rate of `lost` and the other axes as in `cell`."""
+    return cell(tracking_lost_rate=(lost, w), **vals)
+
+
+def test_a_variant_that_loses_the_ball_clearly_more_often_cannot_win_on_the_axes_of_the_trials_that_kept_it():
+    safe = lcell(0.0, final_mm_p50=(4.0, 0.2), pass_rate=(0.9, 0.05))
+    risky = lcell(0.55, final_mm_p50=(2.0, 0.2), pass_rate=(0.45, 0.05))
+    assert beats(risky, safe, tuple(BY_NAME[n] for n in ("final_mm_p50",))) == []  # (its 2 mm is of the trials it kept: not a win)
+    assert beats(safe, risky, tuple(BY_NAME[n] for n in ("final_mm_p50",))) == []  # (and the safe one is not made worse by it)
+    f = front({"safe": safe, "risky": risky})
+    assert f["front"] == ["safe"] and "risky" in f["beaten_by"]
+    assert censored({"safe": safe, "risky": risky}) == {"risky"}
+
+
+def test_a_loss_rate_inside_the_interval_censors_nothing():
+    a, b = lcell(0.1, w=0.2, final_mm_p50=(2.0, 0.2)), lcell(0.0, w=0.2, final_mm_p50=(4.0, 0.2))
+    assert censored({"a": a, "b": b}) == set()
+    assert beats(a, b, (BY_NAME["final_mm_p50"],)) == ["final_mm_p50"]
+
+
+def test_an_a_a_pair_that_separates_marks_the_session_invalid_and_a_pair_that_does_not_is_valid():
+    base = {"final_mm_p50": (2.0, 0.2), "slips_per_min": (1.0, 0.3)}
+    ok = {"A": {**cell(**base), "ctl": "rest=8"}, "A'": {**cell(final_mm_p50=(2.1, 0.2), slips_per_min=(1.1, 0.3)), "ctl": "rest=8"}}
+    assert aa_check(ok) == {"pairs": [{"a": "A", "b": "A'", "separated": []}], "valid": True}
+    bad = {"A": {**cell(**base), "ctl": "rest=8"}, "A'": {**cell(final_mm_p50=(5.0, 0.2), slips_per_min=(1.1, 0.3)), "ctl": "rest=8"}, "B": cell(**base)}
+    got = aa_check(bad)
+    assert got["valid"] is False and got["pairs"] == [{"a": "A", "b": "A'", "separated": ["final_mm_p50"]}]
+    assert aa_check({"x": cell(**base), "y": cell(**base)})["valid"] is None  # (no ctl, no declared pair: nothing to check)
+    assert aa_check({"x": cell(**base), "y": cell(**base)}, [("x", "y")])["valid"] is True
+    text = report({"g": {"real": bad}})
+    assert "A/A FAILED" in text and "INVALID" in text
+
+
+def test_the_verdict_over_balls_is_per_ball_and_names_the_balls_a_variant_is_beaten_on_or_has_no_data_for():
+    good, poor = cell(final_mm_p50=(2.0, 0.2)), cell(final_mm_p50=(4.0, 0.2))
+    card = {"b1": {"real": {"a": good, "b": poor}}, "b2": {"real": {"a": poor, "b": good}}, "b3": {"real": {"a": good}}}
+    got = across(card, "real")
+    assert got["a"]["front"] == ["b1", "b3"] and got["a"]["beaten"] == {"b2": ["b"]} and not got["a"]["holds"]
+    assert got["b"]["front"] == ["b2"] and got["b"]["beaten"] == {"b1": ["a"]} and got["b"]["missing"] == ["b3"]
+
+
+def test_trials_needed_scales_with_the_square_of_the_spread_over_the_difference_and_is_none_inside_the_resolution():
+    n = trials_needed(1.0, 8, 1.0, 0.5)  # (half-width 1 over 8 trials, tell a difference of 1)
+    assert n == math.ceil(8 * ((1.0 / Z95) * (Z95 + 0.8416 * math.sqrt(2)) / 1.0) ** 2)
+    half = trials_needed(1.0, 8, 2.0, 0.5)
+    assert n is not None and half is not None and half <= math.ceil(n / 4) + 1 and trials_needed(1.0, 8, 0.5, 0.5) is None
+    assert trials_needed(math.inf, 8, 1.0, 0.0) is None and trials_needed(0.01, 8, 1.0, 0.0) == 3
+
+
+def test_plan_reads_each_cell_and_asks_for_three_trials_before_it_can_say_anything():
+    recs = [rec_of([float(i % 3 + 1)], variant="v") for i in range(8)] + [rec_of([1.0], variant="w") for _ in range(2)]
+    rows = plan(build(recs), "settle_s_p50", 0.5)
+    by = {r["variant"]: r for r in rows}
+    assert by["v"]["per_arm"] is not None and by["w"]["half_width"] is None
+    assert "run at least 3 first" in plan_text(rows, "settle_s_p50", 0.5, 0.8)
