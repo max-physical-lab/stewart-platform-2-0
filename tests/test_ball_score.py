@@ -25,7 +25,7 @@ T = [0.05 * i for i in range(201)]  # 10 s of frames at 20 Hz
 def test_reach_settle_and_held_of_a_ball_that_comes_in_and_stays():
     s = tracking.ball_score(seen(lambda t: 50.0 if t < 2.0 else 10.0, T), 10.0, 20.0)
     assert (s["reach_s"], s["settle_s"], s["held_s"], s["final_mm"], s["unseen_s"]) == (2.0, 2.0, 8.0, 10.0, 0.0)
-    assert s["track_mm"]["max"] == 50.0 and s["samples"] == 201 and s["secs"] == 10.0 and s["tol"] == {"mm": 20.0}
+    assert s["ball_mm"]["max"] == 50.0 and s["samples"] == 201 and s["secs"] == 10.0 and s["tol"] == {"mm": 20.0}
 
 
 def test_a_stretch_without_a_frame_breaks_the_hold_and_is_said():
@@ -47,7 +47,7 @@ def test_a_dropout_at_the_end_keeps_the_last_sighting_and_says_how_long_ago():
 
 def test_a_later_window_judges_its_own_frames_only():
     s = tracking.ball_score(seen(lambda t: 90.0 if t < 5.0 else 10.0, T), 10.0, 20.0, start=5.0)
-    assert (s["secs"], s["reach_s"], s["held_s"], s["track_mm"]["max"]) == (5.0, 0.0, 5.0, 10.0)
+    assert (s["secs"], s["reach_s"], s["held_s"], s["ball_mm"]["max"]) == (5.0, 0.0, 5.0, 10.0)
 
 
 def test_without_two_frames_nothing_is_measured():
@@ -116,3 +116,11 @@ def test_a_balance_tells_the_meter_of_a_sighting_its_gate_did_not_take(rig_json)
 
 def test_the_short_help_states_the_band_the_score_is_judged_in():
     assert f"within {S2_BALL_MM:g} mm" in tracking.BALL_SHORT
+
+
+def test_the_balls_distance_does_not_share_the_plates_name():
+    """#1155: `recorded.tracking.track_mm` is the plate's tracking error; the ball's distance, under the same name, was read as it by a cold agent."""
+    got = tracking.ball_score([(0.0, 30.0, 0.0), (0.1, 3.0, 4.0)], 0.2, 20.0)
+    assert got["ball_mm"]["max"] == 30.0 and "track_mm" not in got
+    assert tracking.kept_ball({"track_mm": {"max": 9.0}, "held_s": 1.0}) == {"ball_mm": {"max": 9.0}, "held_s": 1.0}, "a record kept before the rename"
+    assert tracking.kept_ball(None) is None

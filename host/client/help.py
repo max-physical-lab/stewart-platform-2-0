@@ -133,7 +133,7 @@ def help_with_generators(sp: argparse.ArgumentParser) -> None:
 SCORED: dict[tuple[str, str | None], str] = {
     **dict.fromkeys((("move", None), ("stream", None), ("script", None)), tracking.HELP),
     ("mode", None): tracking.BALL_HELP
-    + " `recorded.tracking` beside it is the plate's own score (the same name, track_mm, of the plate's distance from its setpoint), not the ball's.",
+    + " `recorded.tracking.track_mm` beside it is the plate's own score (its distance from its setpoint); the ball's distance is `score.ball_mm`.",
 }
 SCORE_POINTER = "What the fields of result.score mean: `--help --full`."
 

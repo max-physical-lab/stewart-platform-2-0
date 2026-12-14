@@ -14,6 +14,7 @@ import time
 from pathlib import Path
 
 from core import durable, paths
+from host.base import tracking
 from host.tapes import tapename
 
 SCHEMA = "sp2.bundle/1"
@@ -69,7 +70,7 @@ def write_manifest(tape: Path, doc_path: Path, doc: dict, end: dict | None, into
         "ticks": (end or {}).get("ticks"),
         "events": len(meta.get("events") or ()),
         "tracking": meta.get("tracking"),  # how far the plate was from its setpoint over the script (host/base/tracking.py), else null
-        "ball": (meta.get("ball") or {}).get("score"),  # a Balance trial's verdict (host/base/tracking.py ball_score), else null
+        "ball": tracking.kept_ball((meta.get("ball") or {}).get("score")),  # a Balance trial's verdict (host/base/tracking.py ball_score), else null
         "routine": meta.get("routine"),  # {name, id} of the saved routine this run played (host/served/routinerun.py), else null
         "amp": meta.get("amp"),  # a run recorded before a routine lost its `amp` (12-07) says its dry-run multiplier here, else null
         "tape": {"file": tape.name, "bytes": tape.stat().st_size, "sha256": _sha256(tape)},
@@ -96,7 +97,7 @@ def manifest_fields(doc: Path) -> dict | None:
         return None
     if not isinstance(m, dict) or m.get("schema") != SCHEMA or not isinstance(m.get("doc"), dict) or m["doc"].get("bytes") != size:
         return None
-    return m
+    return {**m, "ball": tracking.kept_ball(m["ball"])} if "ball" in m else m
 
 
 def _entry(doc: Path) -> dict | None:

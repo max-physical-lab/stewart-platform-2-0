@@ -69,7 +69,7 @@ def test_the_table_reports_the_median_the_p90_the_worst_and_its_name():
 
 
 def test_the_ball_table_lists_each_balance_trial_s_own_score_and_says_when_a_tape_has_none():
-    ball = {"track_mm": {"max": 12.3, "rms": 4.5}, "settle_s": None, "held_s": 7.25, "unseen_s": 0.5}
+    ball = {"ball_mm": {"max": 12.3, "rms": 4.5}, "settle_s": None, "held_s": 7.25, "unseen_s": 0.5}
     rows = [
         {"name": "s2-a", "kind": "mode balance", "ball": ball},
         {"name": "s2-b", "kind": "mode balance", "ball": {**ball, "untracked_s": 3.0}},  # (#772: a refused ball is not a clean tape)

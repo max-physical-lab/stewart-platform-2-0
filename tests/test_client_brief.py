@@ -95,7 +95,7 @@ def test_a_recorded_run_in_a_list_keeps_what_tells_it_apart():
         "trip": None,
         "tape": {"bytes": 1},
     }
-    row |= {"routine": {"name": "a", "id": "c1"}, "tracking": SCORE, "ball": {"secs": 2.0, "held_s": 1.5, "tol": {"mm": 10.0}, "track_mm": {"max": 40.0}}}
+    row |= {"routine": {"name": "a", "id": "c1"}, "tracking": SCORE, "ball": {"secs": 2.0, "held_s": 1.5, "tol": {"mm": 10.0}, "ball_mm": {"max": 40.0}}}
     both = _said({"runs": [row], "routines": [ROUTINE]})["result"]
     assert set(both) == {"runs"}  # (`routines list` has the routines)
     got = both["runs"][0]

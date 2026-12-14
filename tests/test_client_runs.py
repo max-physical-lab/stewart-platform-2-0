@@ -46,7 +46,7 @@ def test_a_run_that_was_stopped_is_a_failure_that_keeps_what_it_did():
 
 
 def test_a_trial_that_did_not_pass_is_a_failure_that_keeps_the_balls_score():
-    score = {"held_s": 1.2, "track_mm": {"max": 90.0, "rms": 40.0}}
+    score = {"held_s": 1.2, "ball_mm": {"max": 90.0, "rms": 40.0}}
 
     class Trial:
         trials: list = []

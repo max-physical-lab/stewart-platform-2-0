@@ -120,7 +120,7 @@ class _Fake:
 def _relay_doc(case, held=12.0, plate=0.8):
     (ax, ay), (sx, sy) = case.truth["at"], case.truth["start"]
     far = ((ax - sx) ** 2 + (ay - sy) ** 2) ** 0.5
-    return {"meta": {"ended": "done", "ball": {"score": {"held_s": held, "track_mm": {"max": far}}}, "tracking": {"track_mm": {"max": plate}}}}
+    return {"meta": {"ended": "done", "ball": {"score": {"held_s": held, "ball_mm": {"max": far}}}, "tracking": {"track_mm": {"max": plate}}}}
 
 
 def test_relay_is_graded_in_parts_the_cause_the_held_time_and_the_plate_figure():

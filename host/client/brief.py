@@ -14,6 +14,7 @@ SCORE_KEEPS = (  # of a tracking score (host/base/tracking.py): the plate's, or 
     "planned_s",
     "track_mm",
     "track_mm_by_segment",
+    "ball_mm",
     "track_deg",
     "final_mm",
     "final_deg",
@@ -52,7 +53,7 @@ def _shaped(v: Any, listed: bool = False) -> Any:
         return [_shaped(x, listed=True) for x in v]
     if not isinstance(v, dict):
         return v
-    if isinstance(v.get("track_mm"), dict) and "secs" in v:
+    if "secs" in v and (isinstance(v.get("track_mm"), dict) or isinstance(v.get("ball_mm"), dict)):
         return _score(v)
     for rule in (_bundle, _routine, _made_move, _recorded, _readiness):
         v = rule(v, listed)

@@ -84,7 +84,7 @@ def _own_ball_only(s: Score, doc: dict[str, Any], usage: dict[str, Any]) -> dict
 def _geometry(s: Score, ball: dict[str, Any], start: list[float] | None, at: list[float]) -> None:
     """The ball's worst distance from the target is the start's distance from it (a start put down elsewhere, or a target moved, shows another)."""
     far = math.hypot(start[0] - at[0], start[1] - at[1]) if start else None  # (a person put the ball down on a real machine: the start is not known)
-    worst = (ball.get("track_mm") or {}).get("max")
+    worst = (ball.get("ball_mm") or {}).get("max")
     s.give(
         "geometry",
         6,

@@ -140,7 +140,7 @@ def grade_hold(hub: Reads, case: Case, report: dict, usage: dict) -> Score:
     held, secs, at, start = ball.get("held_s"), case.truth["secs"], case.truth["at"], case.truth.get("start")
     s.give("recorded", 5, 1.0 if doc else 0.0, f"no recorded run named {case.truth['name']} on the hub")
     s.give("held", 15, min(1.0, (held or 0.0) / (0.7 * secs)), f"held_s {held} of {secs} s in the recording (70% scores full)")
-    worst = (ball.get("track_mm") or {}).get("max")
+    worst = (ball.get("ball_mm") or {}).get("max")
     far = math.hypot(start[0] - at[0], start[1] - at[1]) if start else None  # (a person put the ball down on a real machine: the start is not known)
     s.give(
         "geometry",

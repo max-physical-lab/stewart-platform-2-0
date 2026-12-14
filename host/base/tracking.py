@@ -224,7 +224,7 @@ def ball_score(off: ArrayLike, secs: float, tol_mm: float, start: float = 0.0, u
     return {
         "secs": round(float(secs - start), 3),
         "samples": len(t),
-        "track_mm": _stat(r, t - start),
+        "ball_mm": _stat(r, t - start),
         "tol": {"mm": tol_mm},
         "final_mm": round(float(r[-1]), 3) if at_end else None,
         "reach_s": None if first is None else round(float(t[first]) - start, 3),
@@ -234,6 +234,13 @@ def ball_score(off: ArrayLike, secs: float, tol_mm: float, start: float = 0.0, u
         "untracked_s": round(float(gaps[cut].sum()) - unseen, 3),
         "last_seen_s": round(last_seen, 3),
     }
+
+
+def kept_ball(score: Any) -> Any:
+    """A kept ball score as it reads now: before #1155 the ball's distance was `track_mm`, the name of the plate's tracking error."""
+    if isinstance(score, dict) and "track_mm" in score:
+        return {("ball_mm" if k == "track_mm" else k): v for k, v in score.items()}
+    return score
 
 
 STEP_TOL_MM = 10.0  # mm: a commanded point is reached inside half a golf ball's radius (proposed; the camera's noise at rest is under 1 mm)
@@ -308,11 +315,11 @@ def step_score(t: ArrayLike, xy: ArrayLike, targets: list[tuple[float, float, fl
 
 BALL_SHORT = (  # (plain `mode --help`; 20 is ladder.S2_BALL_MM, which tests/test_ball_score.py holds it to)
     "result.score of a ball trial (mm from the goal, whole trial): held_s = longest stretch within 20 mm, settle_s = s until within it for good, "
-    "reach_s = s until first within it, track_mm = {max, rms}, final_mm = at the last sighting. All fields: `--help --full`."
+    "reach_s = s until first within it, ball_mm = {max, rms}, final_mm = at the last sighting. All fields: `--help --full`."
 )
 BALL_HELP = (
     "result.score of `mode balance --secs` (host/base/tracking.py ball_score): the ball as the camera saw it, its distance from where it was to "
-    "rest: track_mm = {max, rms, at_s: when the worst was}; reach_s = s until first within tol.mm; settle_s = s until within it to the end; held_s = longest unbroken stretch "
+    "rest: ball_mm = {max, rms, at_s: when the worst was}; reach_s = s until first within tol.mm; settle_s = s until within it to the end; held_s = longest unbroken stretch "
     "seen within it; unseen_s = time no frame saw a ball (not filled in); untracked_s = further time frames saw one and the gate took none (in the air, sunk, far), which breaks a hold too; final_mm = where it stood at the trial's last sighting, last_seen_s before the end (null, as settle_s, when that is over BALL_END_S = 0.5 s: the ball was lost; the `state.ball` printed after the command is read later, once the plate is let go and the ball rolls on); tol.mm is the band reach_s, settle_s and held_s are judged in. Without "
     'sightings: {"measured": false, "why"}. The recording keeps the sightings (meta.ball.off; the times of the untaken frames in meta.ball.unread), so the score can be computed again from it. '
     "`runs list` repeats held_s, final_mm and reach_s of each recorded trial."

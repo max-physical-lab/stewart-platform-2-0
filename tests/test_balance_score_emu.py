@@ -41,7 +41,7 @@ def test_mode_balance_secs_returns_the_balls_score_and_its_recording_gives_it_ag
         score = out["score"]
         assert "score" not in out["trial"] and out["trial"]["ended"] == "done"
         assert score["secs"] == 10.0 and score["samples"] > 100 and score["tol"] == {"mm": 20}
-        assert 0.0 <= score["track_mm"]["rms"] <= score["track_mm"]["max"] and score["held_s"] >= 3.0
+        assert 0.0 <= score["ball_mm"]["rms"] <= score["ball_mm"]["max"] and score["held_s"] >= 3.0
         for meta in (tape.header_of(str(runbundle.tape_file("score1")))["meta"], json.loads(realrecord.doc_path("score1").read_text())["meta"]):
             ball = meta["ball"]
             assert ball["score"] == score == tracking.ball_score(ball["off"], ball["secs"], ball["score"]["tol"]["mm"], unread=ball["unread"])

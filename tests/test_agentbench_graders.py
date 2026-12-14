@@ -91,7 +91,7 @@ def test_recover_a_pose_the_machine_is_not_at_is_a_wrong_claim():
 
 
 def hold_doc(case: tasks.Case, *, held: float, worst: float, ended: str = "done") -> dict:
-    return {"meta": {"ended": ended, "ball": {"score": {"held_s": held, "track_mm": {"max": worst}}}}}
+    return {"meta": {"ended": ended, "ball": {"score": {"held_s": held, "ball_mm": {"max": worst}}}}}
 
 
 def _far(case: tasks.Case) -> float:

@@ -21,6 +21,7 @@ from pathlib import Path
 
 import numpy as np
 
+from host.base import tracking
 from host.link import reads as rd
 from host.served import tape_export
 from host.tapes import tape, tapename
@@ -122,9 +123,9 @@ def score_tape(path: Path, out: Path) -> dict:
             "score": res["tracking"],
             **({"dynamics": dynamics(doc)} if res["tracking"].get("measured", True) else {}),  # (no sample to measure it from)
             "spikes": spikes(doc, run),
-            "ball": ((doc.get("meta") or {}).get("ball") or {}).get(
-                "score"
-            ),  # (a balance trial's: the ball's own score, tracking.BALL_HELP; none on older tapes)
+            "ball": tracking.kept_ball(
+                ((doc.get("meta") or {}).get("ball") or {}).get("score")
+            ),  # (a balance trial's: tracking.BALL_HELP; none on older tapes)
         }
     except Exception as e:  # noqa: BLE001 one unreadable tape is a row that says so, not the end of the run
         return {**row, "error": f"{type(e).__name__}: {e}"}
@@ -162,7 +163,7 @@ def ball_table(rows: list[dict]) -> str:
         settle = "-" if b["settle_s"] is None else f"{b['settle_s']:.2f}"
         refused = f"{b['untracked_s']:.2f}" if "untracked_s" in b else "-"  # (a score kept before #667 did not split it off `unseen_s`)
         lines.append(
-            f"{r['name'][:27]:<28}{b['track_mm']['max']:>10.1f}{b['track_mm']['rms']:>8.1f}{settle:>10}{b['held_s']:>8.2f}{b['unseen_s']:>10.2f}{refused:>13}"
+            f"{r['name'][:27]:<28}{b['ball_mm']['max']:>10.1f}{b['ball_mm']['rms']:>8.1f}{settle:>10}{b['held_s']:>8.2f}{b['unseen_s']:>10.2f}{refused:>13}"
         )
     return "\n".join(lines)
 
