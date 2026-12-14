@@ -55,6 +55,16 @@ felix（M3 Air 常駐機，8 核 16 GB，`chenliangyu@100.118.39.104`）跑自�
 - 建置產物：呼叫者的 `web/assets` 與 felix main 的資產簽名（`space/signature.py` 的 `assets_signature`）相同就把 run worktree 的 `web/assets`、`cad/out` 連到 felix main 的（`SP2_FELIX_ASSETS=ship` 強制改用 `tar | ssh` 傳呼叫者的：會改寫它們的工作，例如 `npm run assets`，必須這樣，否則寫進 felix main）；簽名不同就 `tar | ssh` 傳（macOS openrsync 推不過去）。venv 在 worktree 裡 `uv sync --frozen --group rl`（`felix-venv.sh ensure`，依 `uv.lock` 的 key 放在 `~/.cache/sp2-venv/<key>`）。`node_modules` 同樣依 `package-lock.json` 的 sha256 放在 `~/.cache/sp2-node/<key>`（`felix-venv.sh ensure-node`，`npm ci`，以 node_modules/.package-lock.json 與 `.sp2-stamp` 校驗），run worktree 的 `node_modules` 連到它，不再連 felix main 的（#367：主 checkout 的 three 版本未校驗，`web_imports` 會紅）。兩個 cache 都由 `felix-venv.sh gc` 清掉兩天未用的。
 - `sh tools/felix-gc.sh [-n]`：清 felix 上 cleanup 沒到的殘留（沒人持有的 run worktree、`refs/runs/*`、舊鎖）；跑著的 run 持有 `/tmp/sp2-lock-<id>`，不會被掃。
 
+## 實機（REAL）：`jobdesk real`
+
+實機是佇列裡的一個資源（`.jobdesk.toml` `[task.real]`：`exclusive = "bench"`，在 felix）。**拿到排程權杖＝拿到控制權**：任務跑 `host/client/keeper.py`，它向 REAL hub 取持有（`host/session/holding.py`），hub 只放行持有者（環境帶 `SP2_HOLD=<id>` 的行程）的命令，其他人的命令被拒並告知持有者與排隊方式；讀取與 Stop 誰都能下（`host/session/leasing.py` `held_refusal`）。同一時間只有一個持有者，排隊、先後、等待原因都在 `jobdesk board`。
+
+- **批次（sbatch 式）**：`jobdesk real --why "…" -- sh <腳本>`：輪到時取持有、以 `SP2_HOLD` 執行腳本（它啟動的一切都是持有者）、腳本結束即放手；退出碼是腳本的。
+- **互動（salloc 式）**：`jobdesk real --id NAME [--for MIN]`：**取得持有的那一刻就回來**，印出 `export SP2_HOLD=NAME`；之後帶這個變數的命令（`SP2_HOLD=NAME uv run python -m host.client --hub real …`，任何一台都行）就是持有者。任務在背景繼續持有，直到 `--for`（預設 45 分）到期、持有者 10 分鐘沒下命令（`holding.IDLE_S`）、或 `jobdesk kill <任務 id>`；用完就 kill，別讓別人等到逾時。還沒輪到時它印等待原因；在輪到前被中斷（Ctrl-C）會取消排隊。
+- `--scope motion`：持有下只准動作、觀測與 routine 動詞（被拒的動詞是回答，不是當機）。
+- 放手後機器停在原地保持；閒置一段時間後 hub 自己 park（`host/served/idlepark.py`）。
+- 大小：1 核、0.6 GB（12-13／14 的 60 次實測：0.23 核、0.36 GB，最大 0.84 核、0.55 GB）；hub 與 camd 是常駐服務，不算在任務裡。實機使用中，felix 為它保留核心與記憶體，別的工作退到背景 QoS（jobdesk README）。
+
 ## 雲端
 
 租用運算只走 jobdesk 的雲端節點（AWS eu-north-1，`jobdesk node list`；花費規則在 jobdesk）。舊的 AWS Batch 路徑（`tools/cloud*.py`、`deploy/cloud/`）已於 #1011 退役，東京殘留 stack 見 #1010。

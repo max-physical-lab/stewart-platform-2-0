@@ -33,6 +33,7 @@
 | `npm run lint`、`npm run test:changed` | lint 是唯一的閘；test:changed 在合併、部署後跑（規則 8）；`npm test` 全套不跑 |
 | `npm run serve [-- --machine emu\|real:<dev>]` | `host.server`：唯一擁有機器的行程（預設 emu）；頁面要先 `claim` 租約 |
 | `uv run python -m host.client [--hub dev\|sim\|real\|emu:<port>\|URL] <動詞>` | 腳本、代理與實機 bring-up 的客戶端（[bringup §1.2](docs/bringup.md)）；`verbs` 列出全部動詞（由 `host/contract/verbtable.py` 產生） |
+| `jobdesk real -- sh <腳本>`／`jobdesk real --id NAME` | 實機要排隊：權杖＝控制權；互動式在取得持有時回來並印 `export SP2_HOLD=NAME`，用完 `jobdesk kill <id>`（[compute](docs/compute.md#實機realjobdesk-real)） |
 | `host.client --hub real power enable` → `mode balance --secs N --record NAME` → `park` | 一次實機平衡試驗：client 持租約到結束並印判定與檢查值；試驗自動錄影（`~/sp2-state/board/NAME/`）。不另寫 trial 腳本 |
 | `SP2_STATE_DIR=~/sp2-state uv run python -m bench.ballrun NAME -o DIR` | 事後分析（在 felix；也可直接給 tape 路徑）：球到中心距離、每次擾動與回正、偵測跳點、圖、逐幀標註影片（影片與 tape 由資料自動對時） |
 
