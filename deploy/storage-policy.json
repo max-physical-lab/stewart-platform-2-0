@@ -12,7 +12,7 @@
     "cold": "/Volumes/TOSHIBA EXT/sp2-state",
     "producers": [
       {"path": "board", "layer": "kept", "real": true, "what": "trial recordings: camera video, tapes, analysis inputs (REAL and SIM trials)", "hot": "retain board/* cap_mb", "cold": "forever", "enforcer": "retain"},
-      {"path": "links", "layer": "kept", "real": true, "what": "hub link logs: raw records and pinned logs", "hot": "archive.globs after local_h, retain links/*.raw.* cap_mb", "cold": "forever", "enforcer": "retain"},
+      {"path": "links", "layer": "kept", "real": true, "what": "hub link logs: raw records and pinned logs", "hot": "archive.globs after local_h, retain links/*.raw.* cap_mb", "cold": "forever; files older than 7 d packed as .gz by core.storepack (same content hash)", "enforcer": "retain"},
       {"path": "tapes", "layer": "kept", "real": true, "what": "recorder tapes (*.tape.mcap)", "hot": "retain tapes/* cap_mb", "cold": "forever", "enforcer": "retain"},
       {"path": "runs", "layer": "kept", "real": true, "what": "hwc.run/1 recordings", "hot": "retain runs/* keep_newest", "cold": "forever", "enforcer": "retain"},
       {"path": "sim", "layer": "regenerable", "real": false, "what": "SIM hub tapes and runs", "hot": "retain sim/tapes/* sim/runs/* cap_mb", "cold": "mirrored; no prune yet", "enforcer": "retain"},

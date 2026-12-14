@@ -12,6 +12,7 @@ still here, MANIFEST.sha256. Analyses read through `resolve`, so a move never br
 
 from __future__ import annotations
 
+import gzip
 import json
 import os
 from dataclasses import dataclass
@@ -31,8 +32,9 @@ class Location:
     rel: str
     where: Where
     path: Path | None  # what to open: the local file, else the cold copy (None: nothing readable now)
-    sha256: str | None  # the hash on record (None: no ledger line)
+    sha256: str | None  # the hash on record (None: no ledger line): of the CONTENT, so it holds for a packed copy too
     cold_online: bool
+    encoding: Literal["gzip"] | None = None  # the cold copy is `<rel>.gz` (core/storepack.py): `read_bytes` decompresses; `path` is the .gz
 
 
 def cold_root() -> Path | None:
@@ -89,10 +91,13 @@ def locate(rel: str, state: Path | None = None, cold: Path | None = None) -> Loc
     here, there = state / rel, (cold / rel if online and cold is not None else None)
     sha = ledger(state, cold).get(rel)
     on_cold = there is not None and there.exists()
+    packed = there.with_name(there.name + ".gz") if there is not None and not on_cold else None  # packed on the drive: same record, smaller encoding
     if here.exists():
         return Location(rel, "both" if on_cold else "local", here, sha, online)
     if on_cold:
         return Location(rel, "cold", there, sha, online)
+    if packed is not None and packed.exists():
+        return Location(rel, "cold", packed, sha, online, "gzip")
     return Location(rel, "offline" if sha is not None and not online else "missing", None, sha, online)
 
 
@@ -104,6 +109,13 @@ def resolve(rel: str, state: Path | None = None, cold: Path | None = None) -> Pa
     if loc.where == "offline":
         raise FileNotFoundError(f"{rel} was moved to the cold drive (sha256 {loc.sha256}) and the drive is not mounted: mount it, or run on felix")
     raise FileNotFoundError(f"{rel} is not under the state dir or on the cold drive, and no ledger line names it: check the id (e.g. 'tapes/real-1.tape.mcap')")
+
+
+def read_bytes(rel: str, state: Path | None = None, cold: Path | None = None) -> bytes:
+    """The content of `rel` wherever it is and however the drive holds it (plain, or packed as `.gz`): what the ledger's sha256 is the hash of."""
+    loc = locate(rel, state, cold)
+    path = resolve(rel, state, cold)
+    return gzip.decompress(path.read_bytes()) if loc.encoding == "gzip" else path.read_bytes()
 
 
 POLICY = paths.ROOT / "deploy" / "storage-policy.json"
