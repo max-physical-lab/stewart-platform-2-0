@@ -3,8 +3,9 @@
 The ESP's IMU stream has one owner at a time. A recording keeps it open for the whole powered time (host/served/recimu.py, #1004); the tilt watch
 (host/calrun/tiltwatch.py), the slip guard's veto and the whole-turn judge (host/calrun/restwindow.py)
 each take a window of it. A stream that is running is listened to and changed in no way (no `imu N`: the rate stays the owner's; no ranges;
-no `imu 0`: its end stays the owner's). With none running the reader asks for one and stops it after (restwindow.still_read holds the gate over that
-changeover, #541). A window is refused, not guessed: a running stream in ranges other than IM.RANGE (the counts would be mis-scaled) is not read."""
+no `imu 0`: its end stays the owner's), and one a recording holds is not touched even when its samples stall (`realesp.stream_state`). With none
+running or held the reader asks for one and stops it after (restwindow.still_read holds the gate over that changeover, #541). A window is refused,
+not guessed: a running stream in ranges other than IM.RANGE (the counts would be mis-scaled) is not read."""
 
 from __future__ import annotations
 
@@ -29,9 +30,13 @@ def read_texts(machine, between: Callable[[], None] | None = None) -> tuple[list
     one cut REAL's probe read to 45 is in the refusal that follows. `between`: called after each read (the tilt watch looks at the reads there: a move
     and back inside the window is seen, #541).
 
-    Stream flowing (a recording's): listened to; nothing is sent. Not running: the sensor's ranges set (IM.RANGE), the stream asked for, and stopped
-    after. A stream that ends inside the window leaves too few samples: the caller refuses it."""
-    listening = realesp.flowing(machine)  # (the tail of a stream that just ended is not one to listen to)
+    Stream flowing (a recording's): listened to; nothing is sent. Held or stalled with no samples (`realesp.stream_state`: the owner's, not ours to take
+    over): refused, nothing sent. Neither: the sensor's ranges set (IM.RANGE), the stream asked for, and stopped after. A stream that ends inside the
+    window leaves too few samples: the caller refuses it."""
+    state = realesp.stream_state(machine) or realesp.OFF  # (no ESP link: the in-process simulator answers `esp` itself)
+    if state == realesp.TAIL:
+        raise Refused("imu: a recording holds the stream (or it has just ended) and it is not delivering: not read, not changed")
+    listening = state == realesp.FLOWING
     if listening and (heard := realesp.stream_ranges(machine)) != IM.RANGE:
         said = "no `imu cfg` answer heard" if heard is None else f"heard {heard}"
         raise Refused(f"imu: the stream running is not known to be in the ranges the reads are scaled for ({IM.RANGE}; {said}): not read, not changed")

@@ -85,8 +85,11 @@ def send(link: LinkCore, text: str, wait: float) -> dict:
         raise
     link.log.add("esp", text=text, ok=True)
     got = _listen(link, t0, wait)
-    if text == "ping" and isinstance(hear := link.on_aux, Heard):
-        hear.pong(t0, got)
+    if isinstance(hear := link.on_aux, Heard):
+        for t, m in got:
+            hear.note_rate(m.text, t)  # (the link's reader files the answer too, a moment later or earlier: the later one wins)
+        if text == "ping":
+            hear.pong(t0, got)
     return {"sent": text, "lines": _rows(got, t0), "lost": link.stats_snapshot().get("aux_lost", 0) - lost0}
 
 
@@ -141,21 +144,44 @@ def sample(link: LinkCore, wait: float) -> list[str]:
             heard.asked = 0  # (an answer that never came awaits nothing)
 
 
-def streaming(machine) -> bool | None:
-    """Whether the ESP's IMU stream is running on `machine` (a sample heard within STREAM_LIVE_S); None: no ESP link (the in-process simulator)."""
+def _heard(machine) -> Heard | None:
     link = machine.link
     heard = None if link is None else link.on_aux
-    if not isinstance(heard, Heard):
+    return heard if isinstance(heard, Heard) else None
+
+
+def streaming(machine) -> bool | None:
+    """Whether the ESP's IMU stream is running on `machine`: a sample heard within STREAM_LIVE_S, and the ESP has not said it stopped it (the last `imu N`
+    it answered is not 0: the tail of a stream just stopped is no stream, #1069). None: no ESP link (the in-process simulator)."""
+    heard = _heard(machine)
+    if heard is None:
         return None
-    return link.clock.now() - heard.imu_at < STREAM_LIVE_S
+    return machine.link.clock.now() - heard.imu_at < STREAM_LIVE_S and heard.rate != 0
 
 
 def flowing(machine) -> bool:
-    """Whether the ESP's IMU stream is delivering now (a sample within LIVE_S): a recording's open stream is. `streaming` and not `flowing`: one that
-    ended (an `imu 0`) or stalled within STREAM_LIVE_S, its tail: nothing to listen to, and not yet a stream that is off."""
-    link = machine.link
-    heard = None if link is None else link.on_aux
-    return isinstance(heard, Heard) and link.clock.now() - heard.imu_at < LIVE_S
+    """Whether the ESP's IMU stream is delivering now (a sample within LIVE_S, and not stopped: `streaming`): a recording's open stream is. `streaming`
+    and not `flowing`: one that stalled within STREAM_LIVE_S, its tail: nothing to listen to, and not yet a stream that is off."""
+    heard = _heard(machine)
+    return heard is not None and machine.link.clock.now() - heard.imu_at < LIVE_S and heard.rate != 0
+
+
+FLOWING, TAIL, OFF = "flowing", "tail", "off"
+
+
+def stream_state(machine) -> str | None:
+    """What a reader of the ESP's IMU stream may do (None: no ESP link). FLOWING: samples are coming: listen, send nothing. TAIL: a stream that is not
+    delivering but is not off: a recording that turned it on holds it (`Share`: the owner's word, not the samples': a stalled owner is still the owner, review of #1065)
+    or it stalled or ended within STREAM_LIVE_S: nothing to listen to and nothing to send over it. OFF: no stream and no hold: the reader may turn one
+    on and off, under the gate (#541)."""
+    on = streaming(machine)
+    if on is None:
+        return None
+    if flowing(machine):
+        return FLOWING
+    heard = _heard(machine)
+    held = heard is not None and heard.share.n > 0 and heard.share.ours
+    return TAIL if on or held else OFF
 
 
 def stream_ranges(machine) -> Range | None:
@@ -182,6 +208,18 @@ def recent(link: LinkCore, n: int) -> list[dict]:
     return [{"age": round(now - t, 3), "seq": m.seq, "text": m.text} for t, m in tail]
 
 
+class Share:
+    """The recordings' hold on one ESP's stream (host/served/recimu.py): how many hold it (`n`), whether a recording turned it on (`ours`: the last one out
+    turns it off), a stop being sent (`stopping`) and the latest start's thread (`starter`: a stop waits for it, so a start still waiting for a tilt
+    watch's read cannot land after the stop). Read and written under `lock`, never held over a send. The readers of the stream (`stream_state`) read
+    `n` and `ours`: a recording that turned the stream on owns it, flowing or stalled."""
+
+    def __init__(self) -> None:
+        self.lock = threading.Lock()
+        self.n, self.ours, self.stopping = 0, False, False
+        self.starter: threading.Thread | None = None
+
+
 class Heard:
     """The ESP's stamped lines into a LatencyMeter, as the link's reader files them (`on_aux`). An `imu` line's stamp is the ESP's clock
     in 10 µs units mod 100 s (firmware/esp32c3-link/src/imu.cpp): placed in the 100 s nearest the ESP's time at its arrival by the clock's
@@ -204,6 +242,9 @@ class Heard:
         self.imu_at = -math.inf  # link s of the last `imu` sample heard: a stream is running while these come (host/served/recimu.py)
         self.asked = 0  # answers awaited to single samples (`sample`): they are no stream
         self.gate = threading.Lock()  # the stream's changeover: held while a sampler (the tilt watch) or a recording's start turns it on or off (#541)
+        self.share = Share()  # the recordings' hold on the stream (host/served/recimu.py)
+        self.rate: int | None = None  # the last `ok imu rate=N` the ESP answered: 0 is a stream stopped, whatever samples are still in flight; None: none heard
+        self.rate_at = -math.inf  # link s of that answer (`note_rate`: the later one wins, whoever files it first)
         meter.reset("esp", self.REBASE)
 
     def __call__(self, now: float, m, lost: int) -> None:
@@ -211,9 +252,11 @@ class Heard:
             tap(now, m)
         if parse_cfg(m.text) is not None:  # (a range answer only: `ok imu rate=200` is not one, sweep2hz-1207 kept it as the ranges)
             self.cfg = m.text
+        self.note_rate(m.text, now)
         f = m.text.split() or [""]
         if f[0] in ("boot", "rebooting"):
             self.cfg = None  # (its ranges are the reset ones again: what it was told before is gone)
+            self.rate = None  # (and its stream is off: the samples alone say what runs)
             self.meter.reset("esp", self.REBASE)
             return
         if f[0] == "imu" and len(f) == 9:
@@ -230,6 +273,13 @@ class Heard:
         elif f[0] == "pong" and len(f) == 2 and f[1].isdigit():
             self._restarted_if_earlier(int(f[1]))
             self.meter.heard("pong", "esp", int(f[1]) * 1e-6, now, lost=lost)
+
+    def note_rate(self, text: str, at: float) -> None:
+        """An `ok imu rate=N` line (the ESP's answer to `imu N`) heard at link time `at`: the stream's rate as the ESP last said it. Filed by the link's
+        reader (`__call__`) and by `send` once its answer is in (so a sender that goes on at once sees its own answer, whichever got there first); the
+        later answer wins."""
+        if text.startswith("ok imu rate=") and text[12:].isdigit() and at >= self.rate_at:
+            self.rate, self.rate_at = int(text[12:]), at
 
     def _restarted_if_earlier(self, us: int) -> None:
         """A pong's time lower than the last one heard: the ESP restarted and its `boot` line (sent once) did not arrive: as that line."""

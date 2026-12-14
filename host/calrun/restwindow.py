@@ -2,7 +2,8 @@
 (host/calrun/tiltwatch.py), the camera claim's IMU denial (host/calrun/slipguard.py) and the IMU whole-turn judge (host/served/realturn.py).
 
 The ESP's stream is shared, not owned by the reader (#1065): one a recording keeps open for the whole powered time is listened to and left as it is
-(host/calrun/imuwindow.py); only with none running does the reader turn one on and off, under the stream's gate (#541).
+(host/calrun/imuwindow.py); only with none running and none held does the reader turn one on and off, under the stream's gate (#541). Whether one is
+held is the recordings' word (`realesp.stream_state`: the hold, then the samples), not the samples alone: an owner whose samples stall is still the owner.
 
 A window is refused, not guessed: `due` names the plate's owner, `still_read` the gate's or the crank's."""
 
@@ -23,31 +24,34 @@ REUSE_S = 2 * realesp.STREAM_LIVE_S  # s: one window also answers a claim made j
 
 
 def due(live: Any, st: Any) -> str | None:
-    """Why a read cannot be taken now (None: it can): the plate is driven or faulted, there is no ESP, or a stream's tail (one that ended or stalled
-    within STREAM_LIVE_S: not yet off, nothing to listen to). A stream that is flowing is no reason: it is read as it is (#1065: with the recording's
-    open for the whole powered time, the window was refused on it every time)."""
+    """Why a read cannot be taken now (None: it can): the plate is driven or faulted, there is no ESP, or a stream's tail (a recording holds the stream
+    and it is not delivering, or one ended or stalled within STREAM_LIVE_S: nothing to listen to, nothing to send over it). A stream that is flowing is
+    no reason: it is read as it is (#1065: with the recording's open for the whole powered time, the window was refused on it every time)."""
     s = live.session
     if s.mode != "idle" or st.fault:
         return f"busy: {s.mode}" if s.mode != "idle" else f"fault: {st.fault}"
-    on = realesp.streaming(s.machine)
-    if on is None:
+    state = realesp.stream_state(s.machine)
+    if state is None:
         return "no ESP"
-    return "stream" if on and not realesp.flowing(s.machine) else None
+    return "stream" if state == realesp.TAIL else None
 
 
 def still_read(s: Any, st: Any, read: Callable[[Callable[[], None]], Any]) -> tuple[Any, np.ndarray] | str:
-    """Run `read(between)` inside the stillness check, and inside the stream gate when no stream is running: (what `read` returned, the crank's pose
-    after it), or why none was to be had ("no ESP"; "stream": a changeover holds the gate, or a stream just ended; "moved"). `between` is called after each
-    read of the stream, so a move and back inside the window is seen (#541); the crank must stay within STILL_DEG over all of it. A stream that is
-    running is listened to by `read` (host/calrun/imuwindow.py) and changed in no way, so there is nothing to guard."""
+    """Run `read(between)` inside the stillness check, and inside the stream gate when no stream is running or held: (what `read` returned, the crank's
+    pose after it), or why none was to be had ("no ESP"; "stream": a changeover holds the gate, or a stream is held or just ended and is not flowing;
+    "moved"). `between` is called after each read of the stream, so a move and back inside the window is seen (#541); the crank must stay within
+    STILL_DEG over all of it. A stream that is flowing is listened to by `read` (host/calrun/imuwindow.py) and changed in no way, so there is nothing
+    to guard."""
     q0 = np.asarray(st.q, float) + s.calib.zero_error
     qs = [q0]
-    on = realesp.streaming(s.machine)
-    if on is None:
+    state = realesp.stream_state(s.machine)
+    if state is None:
         return "no ESP"
-    if on and not realesp.flowing(s.machine):
-        return "stream"  # (the tail of a stream that just ended: the next look asks again, as a claim's window is reused meanwhile)
-    gate = None if on else realesp.stream_gate(s.machine)  # (a recording that begins inside this read waits for it: host/served/recimu.py, #541)
+    if state == realesp.TAIL:
+        return "stream"  # (a stalled or ended stream: the next look asks again, as a claim's window is reused meanwhile)
+    gate = (
+        realesp.stream_gate(s.machine) if state == realesp.OFF else None
+    )  # (a recording that begins inside this read waits for it: host/served/recimu.py, #541)
     if gate is not None and not gate.acquire(blocking=False):
         return "stream"
     try:

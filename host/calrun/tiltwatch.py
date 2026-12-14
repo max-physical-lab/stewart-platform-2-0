@@ -24,6 +24,7 @@ import numpy as np
 
 from core import paths
 from host import jsonlog
+from host.base.refused import Refused
 from host.base.stopthread import join as join_thread
 from host.cal import imucal
 from host.calrun import imuturn, imuwindow, restwindow, zerocheck
@@ -131,7 +132,10 @@ class TiltWatch:
         if imucal.stale(store(s).history()):  # the zeros changed since the IMU was measured: the change would read as tilt
             self.status = STALE
             return self._skip(STALE)
-        got = window(s, st)
+        try:
+            got = window(s, st)
+        except Refused as e:  # (a stream in other ranges, a stream's tail: a reason no look was taken, counted with the others)
+            return self._skip(str(e))
         if isinstance(got, str):
             return self._skip(got)
         t, f, q = got

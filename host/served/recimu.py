@@ -1,7 +1,7 @@
 """The ESP's IMU stream for a recording (#423): a recording on a machine with an ESP starts the plate IMU at IMU_HZ when no stream is running,
 and stops it at its end, restoring what it found (a stream that was on stays on; one the recordings started is stopped).
 
-The recordings share the stream (`Share`, one per ESP): recordings follow each other with no tick between them (the automatic session
+The recordings share the stream (`realesp.Share`, one per ESP; the readers of the stream look at it, too): recordings follow each other with no tick between them (the automatic session
 recording rolls into its next segment, or gives the tap to an explicit one: host/served/realsessionrec.py, #1004), so the stream a recording
 started is kept on while the next one holds it, and the last one out turns it off. Its stop waits for the stream's gate and looks again
 before it sends: a recording that began meanwhile keeps the stream on; one that begins while the stop is being sent starts it again once the
@@ -19,7 +19,6 @@ from __future__ import annotations
 
 import contextlib
 import threading
-import weakref
 
 from host.machine import realesp
 from host.sense import imumount as IM
@@ -28,31 +27,18 @@ IMU_HZ = 200  # the rate a recording asks: the campaigns' STREAM_HZ (host/analys
 ANSWER_S = 0.5  # s an answer is listened for (realesp.send's wait)
 
 
-class Share:
-    """The recordings' hold on one ESP's stream: how many hold it (`n`), whether a recording turned it on (`ours`: the last one out turns it
-    off), a stop being sent (`stopping`) and the latest start's thread (`starter`: a stop waits for it, so a start still waiting for a tilt
-    watch's read cannot land after the stop). Read and written under `lock`, never held over a send."""
-
-    def __init__(self) -> None:
-        self.lock = threading.Lock()
-        self.n, self.ours, self.stopping = 0, False, False
-        self.starter: threading.Thread | None = None
-
-
-_SHARES: weakref.WeakKeyDictionary = weakref.WeakKeyDictionary()  # by the link's Heard (realesp.Heard): a new link is a new ESP's
-_SHARES_LOCK = threading.Lock()
-
-
-def share_of(heard) -> Share:
-    with _SHARES_LOCK:
-        return _SHARES.setdefault(heard, Share())
+def share_of(heard) -> realesp.Share:
+    """The recordings' hold on the stream of the ESP `heard` listens to (realesp.Share: one per ESP, its readers see it too)."""
+    return heard.share
 
 
 class ImuStream:
     """One recording's hold on the ESP's stream: started on a thread at construction when it was off, given up at `stop` (the stream is
     turned off on a thread of its own when this was the last hold and a recording turned it on)."""
 
-    def __init__(self, link, share: Share, was_on: bool, gate: threading.Lock | None = None, held: bool = False, known: bool = True, shared: bool = False):
+    def __init__(
+        self, link, share: realesp.Share, was_on: bool, gate: threading.Lock | None = None, held: bool = False, known: bool = True, shared: bool = False
+    ):
         """`gate`: the stream's changeover lock (realesp.stream_gate, #541); `held`: this recording took it at construction (a sampler holding it
         means the stream `was_on` is the sampler's: not on, and the start waits on its own thread for the gate). `known`: the link has heard
         the sensor's ranges. `shared`: the stream is the one a recording before this one turned on, kept on for this one (nothing is sent)."""
@@ -147,7 +133,7 @@ def begin(machine) -> ImuStream | None:
     return ImuStream(machine.link, share, was_on=was_on, gate=gate, held=held, known=known)
 
 
-def give(share: Share, send_stop, gate: threading.Lock | None) -> threading.Thread | None:
+def give(share: realesp.Share, send_stop, gate: threading.Lock | None) -> threading.Thread | None:
     """One hold given up (`share.n` down by one). The last one out of a stream a recording turned on stops it on a thread of its own (returned):
     after the latest start and under the gate (after a tilt watch's read), sent (`send_stop`) only if no hold has been taken since."""
     with share.lock:

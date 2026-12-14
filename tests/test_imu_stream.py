@@ -299,3 +299,29 @@ def test_a_recording_that_begins_while_the_stop_is_sent_turns_the_stream_on_agai
     b.detach()
     cast(Any, b.imu).settle()
     assert sent[-1] == "imu 0" and esp.wire.rate == 0
+
+
+def test_a_recording_that_begins_just_after_another_ended_starts_the_stream_again(monkeypatch, tmp_path):
+    """#1069 (REAL 12-14): an explicit recording ended (its `imu 0` answered) and the watchdog's automatic one took over at once. The stream's last
+    samples were heard a moment ago, so it read as someone else's, still on: the automatic recording started none (52 s, 0 IMU rows). The ESP's own answer
+    (`ok imu rate=0`) says it is off: the next recording starts it."""
+    _setup(monkeypatch, tmp_path)
+    esp, sent = _esp(), []
+    monkeypatch.setattr(realesp, "send", _send(esp, sent, delay=0.0))
+    first = realrecord.ServedRecording("tour", "imu", {"kind": "script", "machine": "real:/dev/x"})
+    first.attach(host_stub(), cast(Any, esp.machine))
+    cast(Any, first.imu).starter.join()
+    _stream(esp, 10.0, 1.0)
+    first.detach()
+    cast(Any, first.imu).settle()
+    assert (
+        sent == [CFG, "imu 200", "imu 0"] and esp.wire.rate == 0 and realesp.streaming(esp.machine) is False
+    )  # (the answer heard: off, whatever the tail says)
+    auto = realrecord.ServedRecording("auto", "imu", {"kind": "session", "machine": "real:/dev/x"})
+    auto.attach(host_stub(), cast(Any, esp.machine))  # (at once: the clock has not moved since the last sample)
+    cast(Any, auto.imu).starter.join()
+    assert auto.meta["imu_stream"]["started"] is True and sent[3:] == [CFG, "imu 200"] and esp.wire.rate == 200
+    assert _stream(esp, 11.5, 0.5) > 0  # (and its samples come)
+    auto.detach()
+    cast(Any, auto.imu).settle()
+    assert sent[-1] == "imu 0" and esp.wire.rate == 0

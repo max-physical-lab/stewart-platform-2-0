@@ -24,6 +24,7 @@ from host.calrun import imuturn, imuwindow, restwindow, slipguard as SG, slipsol
 from host.link import wire
 from host.link.linkcore import LinkCore
 from host.machine import realesp
+from host.served import recimu
 from host.sense import imumount as IM
 from tests.built import fresh_rig
 from tests.livestub import live_stub
@@ -86,6 +87,11 @@ class Esp:
 
     def run_for(self, s: float) -> None:
         """The stream has been running for `s` (a recording's, already on)."""
+        self._pass(s)
+
+    def resume(self, s: float) -> None:
+        """A stalled stream (`stream` false, nothing sent) comes back and runs for `s`."""
+        self.stream, self._next = True, self.t
         self._pass(s)
 
     def esp(self, text: str, wait: float = 0.5) -> dict:
@@ -286,3 +292,42 @@ def test_the_cameras_claim_is_judged_against_the_plate_imu_through_the_open_stre
     assert tilts is not None
     reads, claimed = tilts
     assert reads < 0.1 and claimed > 3.0 and esp.sent == [] and esp.stream
+
+
+def test_a_stream_a_recording_holds_is_never_taken_over_when_its_samples_stall(monkeypatch, rig, tmp_path):
+    """Review of #1065: ownership was read from the heartbeat. A recording that holds the stream (its `Share`) and whose samples stall past STREAM_LIVE_S
+    (a link hiccup, the ESP busy) read as no stream: the reader sent `imu cfg`, `imu 100` over the recording's 200 Hz and `imu 0` after, ending the
+    recording's stream. The hold is the owner's word, not the samples: nothing is sent, the look is skipped as a stream's, and once the recording lets go
+    (and the stream is off) the reader owns the changeover again."""
+    q = np.zeros(6)
+    esp = Esp(counts_at(rig, q))
+    esp.run_for(0.5)
+    share = recimu.share_of(esp.on_aux)
+    share.n, share.ours = 1, True  # (a recording holds it, and turned it on)
+    esp.stream = False  # the samples stall; the recording never sent `imu 0`
+    esp.run_for(2 * realesp.STREAM_LIVE_S)
+    live, session, status, *_ = world(monkeypatch, rig, esp, q)
+    assert realesp.streaming(session.machine) is False  # (the samples alone say: none running)
+    assert restwindow.due(live, status) == "stream"
+    w = tiltwatch.TiltWatch(live, tmp_path)
+    assert w.sample() == tiltwatch.SKIPPED and w.last is not None and w.last["skipped"] == "stream"
+    assert restwindow.gravity_window(session, status) == "stream"
+    with pytest.raises(Refused, match="holds the stream"):
+        imuwindow.read_texts(session.machine)
+    assert esp.sent == []  # (nothing: not the ranges, not a rate, not a stop)
+    esp.resume(0.5)  # the recording's stream comes back: listened to, as ever
+    assert w.sample() == "ok" and esp.sent == [] and esp.stream
+    share.n, share.ours = 0, False  # the recording ended and stopped it
+    esp.stream = False
+    esp.run_for(2 * realesp.STREAM_LIVE_S)
+    assert w.sample() == "ok" and esp.sent == [IM.RANGE.command, f"imu {imuwindow.STREAM_HZ}", "imu 0"]
+
+
+def test_a_refused_window_is_a_skipped_look_with_its_reason_not_an_error(monkeypatch, rig, tmp_path):
+    """Review of #1065: `Refused` (a stream in other ranges) came out of the look as the watch's `error`, invisible in the skipped counts."""
+    q = np.zeros(6)
+    esp = Esp(counts_at(rig, q), cfg="ok imu accel=2g gyro=250dps dlpf=0")
+    esp.run_for(0.5)
+    live, *_ = world(monkeypatch, rig, esp, q)
+    w = tiltwatch.TiltWatch(live, tmp_path)
+    assert w.sample() == tiltwatch.SKIPPED and w.last is not None and "ranges" in w.last["skipped"] and w.error is None and esp.sent == []
