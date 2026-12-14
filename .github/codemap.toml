@@ -39,3 +39,75 @@ paths = ["host/emu", "firmware", "plant", "hw"]
 id = "around"
 caption = "5 · AROUND IT  周邊"
 paths = ["tests", "tools", "deploy", "core", "design", "docs", ".dependency-cruiser.cjs", ".dependency-cruiser.control.cjs", "eslint.config.mjs"]
+
+# Who answers for which code (codemap's Owners layer). The longest matching path wins; no paths = works across the whole map.
+# Roles: the user sets direction and approves; Agent0 judges and coordinates; jobdesk runs everything; A1–A10 develop.
+[[owner]]
+id = "A1"
+name = "實機操作員"
+summary = "唯一碰實機的人：上電、部署、跑平衡試驗；球偵測與相機也歸它"
+paths = ["vision", "host/camera"]
+
+[[owner]]
+id = "A2"
+name = "韌體＋開發工具"
+summary = "G474 韌體；lint 加速、掃描檢查、worktree 環境"
+paths = ["firmware", "tools"]
+
+[[owner]]
+id = "A3"
+name = "jobdesk 排程"
+summary = "排隊、選機器、雲端、land 佇列（jobdesk 本體在另一個 repo）；這裡管記錄器 tapes"
+paths = ["host/tapes"]
+
+[[owner]]
+id = "A4"
+name = "模擬＝實機"
+summary = "數位孿生、模擬器、模擬板子；預測與實測的誤差"
+paths = ["twin", "plant", "host/emu"]
+
+[[owner]]
+id = "A5"
+name = "姿態與校正"
+summary = "工作空間、校正、零點；IMU 滑齒偵測"
+paths = ["space", "host/calrun", "host/cal", "host/rules"]
+
+[[owner]]
+id = "A6"
+name = "代理介面"
+summary = "主機指令、session、client：讓代理少問、回覆好用"
+paths = ["host/served", "host/session", "host/client"]
+
+[[owner]]
+id = "A7"
+name = "測試轉綠"
+summary = "main 保持綠燈；刪重複測試、補假實作"
+paths = ["tests"]
+
+[[owner]]
+id = "A8"
+name = "技術債"
+summary = "全區掃債、程式量預算、每日 7 數字報告；評分卡 bench/card"
+paths = ["bench/card"]
+
+[[owner]]
+id = "A9"
+name = "代理測驗"
+summary = "agentbench：代理在模擬與實機上操作得好不好"
+paths = ["evals"]
+
+[[owner]]
+id = "A10"
+name = "容量與儲存"
+summary = "三台機器的磁碟容量、保留政策、冷藏碟搬移（資料本身在地圖外）"
+paths = ["deploy"]
+
+[[owner]]
+id = "你"
+name = "方向與授權"
+summary = "定目標、給每日雲端預算、核准不可逆的事、做要動手的步驟（換球、放校正板）"
+
+[[owner]]
+id = "A0"
+name = "協調者"
+summary = "拆工作、排優先、裁決代理間衝突、從數據找瓶頸；不寫程式"
