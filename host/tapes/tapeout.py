@@ -55,7 +55,7 @@ def _tick(run, i: int) -> dict:
     }
 
 
-def _detection(row) -> dict:
+def detection(row) -> dict:
     """The frame line's detection keys that were said (host/tapes/columns.py DET)."""
     said = {k: float(v) for k, v in zip(DET, row, strict=True) if not math.isnan(v)}
     if "acquire" in said:
@@ -69,7 +69,7 @@ def _frames(run) -> Iterator[dict]:
         px = run.frame_px[i]
         exp = json_safe(truth[i]) if i < len(truth) else None
         pose = poses[i] if i < len(poses) else None
-        said = _detection(run.frame_det[i]) if i < len(run.frame_det) else {}
+        said = detection(run.frame_det[i]) if i < len(run.frame_det) else {}
         yield {
             "kind": "event",
             "type": "frame",
