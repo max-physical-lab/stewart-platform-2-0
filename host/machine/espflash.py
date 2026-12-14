@@ -31,6 +31,7 @@ SECTOR = 4096  # the ESP writes its buffer to flash at each multiple of this (Up
 STALL = 0.5  # s with no K advancing before the lines from the last K go again
 RESENDS = 50  # stalls in a row, with the ESP's K not moving, before the update is given up (aborted on the ESP); a K that advances starts the count again
 FULL_WAIT = 0.002  # s before a line the G474 had no room for goes again
+FULL_MAX = 4 * STALL  # s (link time) a line may wait for room: the G474 drains toward the ESP in ms, so a buffer still full after this is not draining
 BOOT = 15.0  # s for the new image to answer after the reboot
 RELINK = 10.0  # s a data line waits for a lost link to come back (the hub reconnects in ~1-2 s: #315); the ESP keeps its update meanwhile
 MAGIC, DESC_ELF = 0xE9, 176  # an ESP image's first byte; its app description's ELF SHA-256 (esp_app_desc_t, after 24 + 8 header bytes)
@@ -53,11 +54,15 @@ def _answer(link: LinkCore, text: str, want: str, wait: float = 2.0) -> str:
 
 
 def _put(link: LinkCore, text: str) -> None:
+    """One line to the ESP; a full G474 buffer is waited out for FULL_MAX, then the update fails (ValueError): the hub's command loop never waits on it forever."""
+    deadline = link.clock.now() + FULL_MAX
     while True:
         try:
             return realesp.put(link, text)
         except realesp.Full:
-            time.sleep(FULL_WAIT)
+            if link.clock.now() >= deadline:
+                raise ValueError(f"esp flash: the G474's buffer toward the ESP stayed full for {FULL_MAX:g} s") from None
+            time.sleep(link.clock.wall(FULL_WAIT))
 
 
 def _ack(link: LinkCore, t0: float) -> int | None:

@@ -119,6 +119,7 @@ class _Link:
         self.stats: dict = {}
         self.log = _Log()
         self.lost, self.up = None, True
+        self.on_aux = None  # (realesp.send asks the link for its stream listener: none here)
 
     def stats_snapshot(self) -> dict:  # (LinkCore.stats_snapshot: a copy of the counters, as realesp reads them)
         return dict(self.stats)
@@ -140,6 +141,14 @@ def test_the_whole_image_arrives_in_order_and_the_new_image_is_confirmed(esp):
     img = _image()
     got = espflash.flash(link, img)
     assert e.flashed == img and got["elf"] == img[176:180].hex() and got["resent"] == 0 and got["slot"] == "app1"
+
+
+def test_a_buffer_that_never_drains_fails_the_update_instead_of_waiting_forever(esp):
+    """#1125: a G474 buffer toward the ESP that stays full ends the update (the ESP is told to abort); it does not hold the hub's command loop."""
+    link, e = esp(full=10**9)
+    with pytest.raises(ValueError, match="stayed full"):
+        espflash.flash(link, _image())
+    assert e.flashed is None
 
 
 def test_a_lost_line_is_sent_again_from_the_last_k(esp):
