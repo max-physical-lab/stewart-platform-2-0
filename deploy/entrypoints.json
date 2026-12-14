@@ -110,6 +110,7 @@
     "twin/drawing.py": {"role": "tool", "hardware": false, "owner_check": "n/a"},
     "twin/restamp.py": {"role": "tool", "hardware": false, "owner_check": "n/a"},
     "vision/plate.py": {"role": "tool", "hardware": false, "owner_check": "n/a"},
+    "vision/stickers.py": {"role": "tool", "hardware": false, "owner_check": "n/a"},
     "vision/remote.py": {"role": "client", "hardware": false, "owner_check": "n/a"},
     "vision/snap.py": {"role": "lab", "hardware": true, "owner_check": "camera"},
     "vision/validate.py": {"role": "analysis", "hardware": false, "owner_check": "n/a"}

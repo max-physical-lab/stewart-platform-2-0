@@ -21,6 +21,7 @@ from host.sense.marker import pixels
 from tests.test_ident_board import board_reference, board_world
 from tests.test_vision_markers import sticker_frame
 from vision import plate as P
+from vision import stickers as S
 from vision.intrinsics import Intrinsics
 from vision.target import Markers, nominal
 
@@ -39,7 +40,7 @@ def _inview(cam, px, margin=15.0):
 def world(rig_json):
     """The board's calibration from a session of reference poses, and a world the stickers live in that the fit knows nothing of: the print 0.2 % big
     and each corner stuck 0.4 mm off its design."""
-    cam0, t, m = Camera(rig_json), P.plate_target(), P.STICKERS
+    cam0, t, m = Camera(rig_json), P.plate_target(), S.STICKERS
     d, cam_b, local = board_world(cam0, t, 0)
     ids = np.flatnonzero(t.usable())
     cal = BF.fit(cam0, t, board_reference(cam_b, local, 0, ids=ids))
@@ -138,7 +139,7 @@ def test_a_fit_is_written_and_read_back(fit):
 def test_a_recording_of_frames_is_read_and_fits_the_stickers_where_they_were_printed(tmp_path, rig_json):
     """host/calrun/boardcal.py's recordings (rows.jsonl and a PNG a row) read by `frames_of`: stickers rendered at twelve poses with the board's corners
     as the row's pixels (raw OpenCV pixels, the lens ideal here). The calibration is the nominal one, so the fit must come back at the design."""
-    cam0, t, m = Camera(rig_json), P.plate_target(), P.STICKERS
+    cam0, t, m = Camera(rig_json), P.plate_target(), S.STICKERS
     cal = BF.BoardCal(np.zeros(10), None, 0.0, 24, t, True)
     ids, local, cam = np.flatnonzero(t.usable()), cal.local(cam0), cal.camera(cam0)
     intr = Intrinsics(np.array([[cam0.f, 0, cam0.cx - 0.5], [0, cam0.f, cam0.cy - 0.5], [0, 0, 1.0]]), np.zeros(5), (cam0.w, cam0.h), 0.0, 1, True)

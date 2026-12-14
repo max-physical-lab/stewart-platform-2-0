@@ -1,6 +1,6 @@
 """Where the plate's stickers are: fitted once with the board on, then they give the plate's pose from the camera alone.
 
-The board (vision/plate.py) hides the ball and is taken off for play; six small ArUco markers stuck on the plate's underside (`vision.plate.STICKERS`,
+The board (vision/plate.py) hides the ball and is taken off for play; six small ArUco markers stuck on the plate's underside (`vision.stickers.STICKERS`,
 vision/target.py `Markers`) stay. They are made exact by the board: each frame of a board calibration (host/calrun/boardcal.py; its recordings keep a
 still every few seconds) has the board's pose (host/cal/boardhome.py `plate_pose`, the camera and the placement the calibration fitted) and the stickers' corners
 at the same instant. Each corner's place on the plate (x, y; its height is the plate's underside) is then the least squares over the frames of where it
@@ -27,7 +27,7 @@ from core.gaussnewton import gauss_newton
 from core.rig import rig_bytes
 from hw.camera import Camera
 from vision.intrinsics import to_model
-from vision.plate import STICKERS
+from vision.stickers import STICKERS
 from vision.target import Markers, detect, nominal
 
 from host.cal import boardhome as BH, boardstore as BS

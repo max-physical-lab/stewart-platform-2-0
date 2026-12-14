@@ -59,7 +59,7 @@ def render(
     xb[lam <= 0] = -1e6
     if tex is None:
         if not isinstance(target, Target):
-            raise ValueError("render: single markers have no board texture: pass `tex` (vision/plate.py sticker_texture)")
+            raise ValueError("render: single markers have no board texture: pass `tex` (vision/stickers.py sticker_texture)")
         tex = texture(target)  # `tex`: the printed face at `texel` px/mm (vision/plate.py `texture`: a board printed in part)
     mx = (xb[:, 0] * texel - 0.5).reshape(h * ss, w * ss).astype(np.float32)
     my = (xb[:, 1] * texel - 0.5).reshape(h * ss, w * ss).astype(np.float32)
