@@ -208,7 +208,7 @@ def card_text(c: dict, res: dict, inputs: dict) -> str:
             f"worst window max {mrad(None if c['max'] is None else [c['max']])} mrad, median bias {mrad(None if c['bias_median'] is None else [c['bias_median']])} mrad",
             f"pose error, median over the windows (x y z mm, roll pitch yaw deg): {pose} ({c['pose_windows']} windows)",
             f"delay, real behind shadow: {delay}",
-            f"calibration: {cal_name}" + ("" if cal.get("later") is None else f" (revs written later in the log: {cal['later'] or 'none'})"),
+            f"calibration: {cal_name}" + (f" then {len(cal['switched'])} rev switch(es), last rev {cal['switched'][-1]}" if cal.get("switched") else ""),
             f"rig: {rig_name} (sha256 {rig['sha'][:12]})",
         )
     )

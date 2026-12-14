@@ -5,7 +5,6 @@ machine's residual, the reply barrier, the sign of the zero."""
 from typing import Any, cast
 
 import numpy as np
-import pytest
 
 from host.link import wire
 from host.base.rate import HOST_HZ
@@ -55,7 +54,7 @@ def real_run(seconds, f, cal=None, seed=SEED, extra=()):
 
 
 def replay(shadow, recs, theta, every=0.05):
-    """Feeds the records in groups of `every` s of link time, then lets the shadow catch up; -> the newest window after each call."""
+    """Feeds the records in groups of `every` s of link time; -> the newest window after each call."""
     out, i = [], 0
     while i < len(recs):
         t0 = recs[i][0]
@@ -65,17 +64,7 @@ def replay(shadow, recs, theta, every=0.05):
         shadow.feed(recs[i:j], theta)
         out.append(dict(shadow.win.last or {}))
         i = j
-    for _ in range(40):  # let it catch up to the last record
-        shadow.feed([], theta)
-        out.append(dict(shadow.win.last or {}))
     return out
-
-
-@pytest.fixture(autouse=True)
-def _unhurried(monkeypatch):
-    """A feed call simulates as far as its records reach: the engine's wall budget (BUDGET, 35 ms a call) is for a loaded box, and the C
-    machine (RTF ~1.7) on a loaded box falls behind it and masks the windows these tests score (12-01)."""
-    monkeypatch.setattr(engine, "BUDGET", 60.0)
 
 
 def shadow(seed=SEED, cal=None, **o):
@@ -148,3 +137,24 @@ def test_sign_of_zero():
     right = [w["rms"] for w in replay(shadow(cal=z, mode="free"), recs, theta) if w.get("rms")]
     wrong = [w["rms"] for w in replay(shadow(cal=-z, mode="free"), recs, theta) if w.get("rms")]
     assert right and wrong and min(wrong) > 10 * max(right), (right, wrong)
+
+
+def test_a_feed_call_reaches_its_newest_record_however_long_it_takes():
+    """What the shadow has simulated when the next records come is the log's alone, not the machine's speed (#1066: a 35 ms wall budget
+    a call left it wherever that box had got)."""
+    recs, theta, _ = real_run(1.2, hold(np.zeros(6)))  # (under CATCH_UP: one call, no skip)
+    sh = shadow()
+    sh.feed(recs, theta)
+    assert sh.t >= sh.latest - engine.LEAD
+
+
+def test_a_later_calibration_applies_at_its_link_time():
+    z = np.radians([1.0, -1.5, 2.0, -0.5, 1.2, -2.0])
+    recs, theta, _ = real_run(1.0, hold(np.zeros(6)), cal=z)
+    sh = shadow()
+    mid = (recs[0][0] + recs[-1][0]) / 2
+    sh.switch_cal(mid, z)
+    sh.feed([r for r in recs if r[0] < mid - 0.1], theta)
+    assert not sh.cal.any()
+    sh.feed([r for r in recs if r[0] >= mid - 0.1], theta)
+    assert np.array_equal(sh.cal, z) and np.array_equal(sh.m.zero, z)

@@ -296,6 +296,8 @@ def replay(base: str | Path) -> Iterator[tuple[float, int, object]]:
 
 
 class EventLog:
+    calib_rev: int | None = None  # the rev its last `calibration` line named
+
     def __init__(self, path: str | Path | None = None, clock: Clock | None = None, keep: int = 5000, raw: bool = False, raw_segment: int = SEGMENT):
         if clock is None:
             from .linkio import Clock  # linkio re-exports this module's classes: it cannot be imported at the top  # lazy: breaks import cycle
@@ -319,6 +321,13 @@ class EventLog:
     def _anchor(self, segment: int) -> None:
         """The pair that ties link time to the wall clock, one a raw segment (#1067)."""
         self.add("clock", wall=time.time(), mono=time.monotonic(), scale=self.clock.scale, segment=segment)
+
+    def calibration(self, calib) -> None:
+        """A `calibration` line when the session takes another rev, its opening one first: a shadow replay switches its zeros at these times
+        (#1063). A calibration built in code has no rev, so none: nothing a replay could look up."""
+        if (rev := calib.rev) != self.calib_rev:
+            self.calib_rev = rev
+            self.add("calibration", rev=rev, warnings=list(calib.warnings))
 
     def add(self, kind: str, **fields) -> dict:
         """Never raises (the safety path logs): a file that cannot be written is closed and counted (`errors`); the ring keeps the event."""

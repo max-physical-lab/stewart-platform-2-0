@@ -29,6 +29,16 @@ def test_the_sessions_calibration_is_the_machines():
     assert s.calib is newer  # (written on the machine: the session's)
 
 
+def test_the_link_log_names_each_rev_the_session_takes():
+    """#1063: a shadow replay switches its zeros where the log says the host did."""
+    from dataclasses import replace
+
+    s = Session(cast(Any, _Machine()), IDENTITY, LinkClock(), EventLog())
+    for rev in (7, 7, 8):
+        s.calib = replace(IDENTITY, rev=rev)
+    assert [e["rev"] for e in s.log.events("calibration")] == [7, 8]
+
+
 def _chained_calib_writes() -> list[str]:
     out = []
     for path in sorted((ROOT / "host").rglob("*.py")):

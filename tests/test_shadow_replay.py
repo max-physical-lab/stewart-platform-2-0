@@ -4,7 +4,6 @@ the emu test (not in the tree), which waits for the j8 assets."""
 
 import gzip
 import json
-import time
 from pathlib import Path
 
 import pytest
@@ -82,23 +81,22 @@ def test_a_catalog_id_is_a_log_under_the_state_dir_and_its_head_is_read(tmp_path
     base = replay.raw_base("links/link-20261214-000542.jsonl")
     assert base == f"{log}.raw"
     assert [e["kind"] for e in replay.events_of(base)] == ["session", "calibration"]
-    assert replay.span(base, 30.0) == (1797206742.0, 1797206772.0)  # (the name's stamp is UTC)
 
 
-def test_the_log_is_read_with_the_calibration_rev_it_names_and_the_revs_written_during_it_are_named(tmp_path, monkeypatch):
+def test_the_log_is_read_with_every_calibration_rev_it_names_however_late(tmp_path, monkeypatch):
     path = write_cal_file(tmp_path, monkeypatch)  # rev 1
-    CalStore(path).update("host:save", "later", lambda d: d.update(zero=[0.1] * 6))  # rev 2, written now
-    events = [{"kind": "calibration", "rev": 1}]
-    now = time.time()
-    zero, said = replay.calibration_of(events, None, (now - 60, now + 60))
-    assert zero.tolist() == GOOD["zero"] and said == {"rev": 1, "later": [2]}
-    assert replay.calibration_of(events, None, (now - 120, now - 60))[1]["later"] == []
-    assert replay.calibration_of(events, None, None)[1]["later"] is None  # (a log not named by its time: not known)
+    CalStore(path).update("host:save", "later", lambda d: d.update(zero=[0.1] * 6))  # rev 2
+    log = tmp_path / "link-1.jsonl"
+    lines = [{"t": 0.1, "kind": "calibration", "rev": 1}, *({"t": 1.0, "kind": "health"},) * replay.LOG_HEAD, {"t": 9.5, "kind": "calibration", "rev": 2}]
+    log.write_text("".join(json.dumps(e) + "\n" for e in lines))
+    zero, later, said = replay.calibration_of(replay.events_of(f"{log}.raw"), None)
+    assert zero.tolist() == GOOD["zero"] and said == {"rev": 1, "switched": [2]}
+    assert [(t, z.tolist()) for t, z in later] == [(9.5, [0.1] * 6)]
     with pytest.raises(SystemExit, match="rev 9 is not in this machine's history"):
-        replay.calibration_of([{"kind": "calibration", "rev": 9}], None, None)
+        replay.calibration_of([{"kind": "calibration", "rev": 9}], None)
     with pytest.raises(SystemExit, match="names no calibration rev"):
-        replay.calibration_of([], None, None)
-    assert replay.calibration_of([], str(path), None)[1] == {"file": str(path)}
+        replay.calibration_of([], None)
+    assert replay.calibration_of([], str(path))[1:] == ([], {"file": str(path)})
 
 
 def test_the_log_is_read_with_the_rig_it_names_and_one_this_machine_lacks_is_refused(tmp_path, monkeypatch):

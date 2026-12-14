@@ -10,8 +10,9 @@ query) is applied the same way, answered by its MPWRST (or a refusing REPLY); wi
 says what the G474 did with it (the HEALTH tail is not replayed). A reboot is skipped
 (the shadow has no per-leg boot) and noted. Anchors (host/shadow/anchor.py) pull the shadow onto the real readings; the plant
 runs PULL_S + HOLD_S meanwhile and the shift grows by it. Residuals (host/shadow/metrics.py) are scored at the real read
-times against the shadow's crank truth, recorded at every host tick. A call simulates for at most BUDGET wall s; a shadow
-more than CATCH_UP s behind skips ahead (masked `behind`) and anchors again.
+times against the shadow's crank truth, recorded at every host tick. A call simulates up to its newest record, however long that
+takes in wall time: the result is the log's alone (#1066). Across a gap of more than CATCH_UP s in the records it skips ahead (masked
+`behind`) and anchors again.
 Not replayed: after a silence fault the real G474 forgets every leg's q (`fw_q_forget`) and refuses enable/release
 with qok_bad until each leg reboots, and the shadow skips reboots. Those readings are masked (the machine is not on) until the next anchor."""
 
@@ -19,7 +20,6 @@ from __future__ import annotations
 
 import math
 import os
-import time
 from collections import deque
 
 import numpy as np
@@ -35,7 +35,6 @@ from .metrics import Windows
 from host.link import wire
 from host.link.linkcore import REPLY_TIMEOUT
 
-BUDGET = 0.035  # wall s a feed call may simulate
 LEAD = 0.02  # link s the plant stays behind the newest record (a STATUS in flight may still come)
 CHUNK = 0.01  # link s simulated between looks at the events
 TRUTH = 8192  # crank-truth samples kept (~10 s at 800 Hz)
@@ -77,6 +76,7 @@ class Shadow:
         self.fk = Host(rig).fk if rig else None
         self.events, self.anchors = Events(), Anchors(o["mode"], o["every"])
         self.win = Windows(fk=self.fk)
+        self.switches: deque[tuple[float, np.ndarray]] = deque()  # (link time, zero error): the host's later calibrations, by time
         self.started = self.met = False  # the link's first record seen; the real machine's first reading
         self.latest = -math.inf  # link s of the newest record
         self.commands: list[list] = []  # [Power or Supply, ok: bool | None, the real state before (a Power)]: applied once answered
@@ -137,6 +137,10 @@ class Shadow:
         self.tape.pull, self.recording = None, True
         self.tape.shift += PULL_S + HOLD_S
 
+    def switch_cal(self, t: float, cal) -> None:
+        """The host took another calibration at link time `t` (its `calibration` event): the zero error from then on. Given in time order."""
+        self.switches.append((t, np.asarray(cal, float)))
+
     # ---- the events ----
     def _take(self, e) -> None:
         if isinstance(e, Target):
@@ -174,8 +178,11 @@ class Shadow:
         return self.real is not None and self.real.state != before
 
     def _commands_due(self) -> float:
-        """Apply the commands that are due and answered; the link time the plant stops at next (inf: none)."""
-        barrier = math.inf
+        """Apply the calibrations and the answered commands that are due; the link time the plant stops at next (inf: none)."""
+        while self.switches and self.switches[0][0] <= self.t:
+            self.cal = self.switches.popleft()[1]
+            self.m.set_zero(self.cal)
+        barrier = self.switches[0][0] if self.switches else math.inf
         for c in list(self.commands):
             e, ok, _ = c
             if ok is None and self.latest - e.t >= REPLY_TIMEOUT:  # no reply: see _unanswered
@@ -199,8 +206,8 @@ class Shadow:
             self.win.add(s, theta, self.crank_at, self.cal, why)
 
     def feed(self, records, theta: float) -> None:
-        """Replays `records` (link time, direction, bytes) at host-to-link offset `theta`, then simulates up to the newest record (or
-        BUDGET wall s); the windows it completes are in `win`."""
+        """Replays `records` (link time, direction, bytes) at host-to-link offset `theta`, then simulates up to the newest record; the
+        windows it completes are in `win`."""
         if not self.started and records:
             self.tape.shift, self.started = self.p.t - records[0][0], True
         for e in self.events.feed(records):
@@ -222,8 +229,7 @@ class Shadow:
                 self.win.samples.masked["behind"] += 6
                 self.statuses.popleft()
             self.anchors.want(self.t, "behind")
-        w0 = time.perf_counter()
-        while time.perf_counter() - w0 < BUDGET:
+        while True:
             goal = min(self.latest - LEAD, self._commands_due())
             if self.t >= goal:
                 break

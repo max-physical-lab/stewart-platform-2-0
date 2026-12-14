@@ -6,19 +6,17 @@ newest record; every completed window is kept.
     uv run python -m host.shadow.replay LOG [--bench] [--mode window|free] [--calibration FILE] [--rig FILE]
 
 LOG: a link log's catalog id (bench/catalog.py `rel`, `links/link-….jsonl`; its segments are read on either disk), its path, or a raw
-base. The log is read with what it ran on (#1006, #1048): the calibration rev its `calibration` event names (from the calibration history:
-its zero error is the Shadow's cal) and the rig its `session` event names by sha (the served one, when it is that); a log that does not
-name one, or names one this machine lacks, is refused unless the file is given. Writes the result beside the raw base, as JSON named after it (in the state
-dir for an id): {windows, rt, skipped, masked, card, inputs}, and prints the card (host/shadow/metrics.py `card`). `--bench` adds the
+base. The log is read with what it ran on (#1006, #1048): the calibration revs its `calibration` events name (from the calibration history:
+the first one's zero error is the Shadow's cal, each later one is switched to at its time, #1063) and the rig its `session` event names by
+sha (the served one, when it is that); a log that does not name one, or names one this machine lacks, is refused unless the file is given.
+Writes the result beside the raw base, as JSON named after it (in the state dir for an id): {windows, skipped, masked, card, inputs}, the
+same every time (#1066), and prints the card (host/shadow/metrics.py `card`). `--bench` adds the
 simulated-per-wall rate. Run it through jobdesk (it simulates: the plant is heavy)."""
 
 from __future__ import annotations
 
 import argparse
-import calendar
-import itertools
 import json
-import re
 import sys
 import time
 from array import array
@@ -37,10 +35,8 @@ from host.shadow import events as ev
 from host.shadow.metrics import card, card_text
 from host.tapes import pins
 
-LOG_HEAD = 40  # lines: the session and calibration events come before the first health lines (as bench/catalog.py reads them)
-LINK_NAME = re.compile(r"link-(\d{8}-\d{6})\.jsonl")
+LOG_HEAD = 40  # lines: the session event and the opening calibration come before the first health lines (as bench/catalog.py reads them)
 CHUNK_S = 0.05  # s of link time per feed call (20 Hz)
-CATCH_UP_CALLS = 400  # feed calls per group at most (a bound: the budget per call is wall time, so a slow run needs many)
 
 
 def chunks(records: Iterable, dt: float = CHUNK_S) -> Iterator[list]:
@@ -81,12 +77,15 @@ def _theta_at(track, i: int, t: float) -> tuple[int, float]:
     return i, theta
 
 
-def replay(records: Iterable, rig: dict, cal=None, *, mode: str = "window", track: np.ndarray | None = None) -> dict:
+def replay(records: Iterable, rig: dict, cal=None, *, switches: Iterable = (), mode: str = "window", track: np.ndarray | None = None) -> dict:
     """Feed the records through one Shadow; -> {windows, rt, skipped, masked}. rt: simulated seconds per wall second. `track`: theta_track of
-    the same records, when read in a pass before (then `records` may be a fresh iterator over them); else `records` must be a list."""
-    from host.shadow.engine import LEAD, Shadow  # lazy: defers coal/mujoco/numba/scipy
+    the same records, when read in a pass before (then `records` may be a fresh iterator over them); else `records` must be a list.
+    `switches`: (link time, zero error) of the calibrations the host took later, in time order."""
+    from host.shadow.engine import Shadow  # lazy: defers coal/mujoco/numba/scipy
 
     sh = Shadow(rig, cal, {"mode": mode})
+    for t, later in switches:
+        sh.switch_cal(t, later)
     track, i, theta = theta_track(records) if track is None else track, 0, 0.0
     windows: list[dict] = []
     seen = None
@@ -95,13 +94,6 @@ def replay(records: Iterable, rig: dict, cal=None, *, mode: str = "window", trac
     for group in chunks(records):
         i, theta = _theta_at(track, i, group[-1][0])
         sh.feed(group, theta)
-        for _ in range(CATCH_UP_CALLS):  # caught up with the group before the next one (a call that moves nothing ends it)
-            if sh.latest - sh.t <= LEAD + CHUNK_S:
-                break
-            before = sh.t
-            sh.feed([], theta)
-            if sh.t == before:
-                break
         if sh.win.last is not None and sh.win.last is not seen:
             seen = sh.win.last
             windows.append(seen)
@@ -122,12 +114,12 @@ def raw_base(given: str) -> str:
 
 
 def events_of(base: str) -> list[dict]:
-    """The head of the event log beside the raw base (`<log>.raw` -> `<log>`, on either disk): its session and calibration lines."""
+    """The event log beside the raw base (`<log>.raw` -> `<log>`, on either disk): its head (the session line) and every `calibration` line."""
     log = Path(base.removesuffix(".raw"))
     for at in (log, *(f / log.name for f in storage.twins(log.parent))):
         try:
             with open(at, encoding="utf-8", errors="replace") as f:
-                return [d for line in itertools.islice(f, LOG_HEAD) if isinstance(d := _json(line), dict)]
+                return [d for n, line in enumerate(f) if (n < LOG_HEAD or '"kind": "calibration"' in line) and isinstance(d := _json(line), dict)]
         except OSError:
             continue
     return []
@@ -140,42 +132,27 @@ def _json(line: str) -> object:
         return None
 
 
-def span(base: str, last_t: float | None) -> tuple[float, float] | None:
-    """The log's wall-clock span (UTC epoch s): its name's stamp (link-YYYYMMDD-HHMMSS, UTC) to its last status (`last_t`, link s); None for a
-    log not so named, or one with no status."""
-    m = LINK_NAME.search(Path(base).name)
-    if m is None or last_t is None:
-        return None
-    start = calendar.timegm(time.strptime(m[1], "%Y%m%d-%H%M%S"))
-    return start, start + last_t
-
-
-def calibration_of(events: list[dict], given: str | None, during: tuple[float, float] | None) -> tuple[np.ndarray, dict]:
-    """(the zero error, how it was chosen): the file given, else the rev the log's `calibration` event names, from the history. The revs
-    written inside the log's span are named (`later`): the replay keeps the rev the session opened with (the log does not say when the host
-    took a later one)."""
+def calibration_of(events: list[dict], given: str | None) -> tuple[np.ndarray, list[tuple[float, np.ndarray]], dict]:
+    """(the zero error, the later ones [(link time, zero error)], how they were chosen): the file given, else the revs the log's
+    `calibration` events name, from the history: the first is the one the session opened with, each later one the host took at its time."""
     if given is not None:
-        return np.asarray(calib.load(given).zero_error, float), {"file": given}
-    rev = next((e.get("rev") for e in events if e.get("kind") == "calibration"), None)
-    if rev is None:
+        return np.asarray(calib.load(given).zero_error, float), [], {"file": given}
+    took = [e for e in events if e.get("kind") == "calibration" and e.get("rev") is not None]
+    if not took:
         raise SystemExit("the log names no calibration rev (no `calibration` event): give --calibration FILE")
     from host.cal.calstore import CalStore  # lazy: the store's module brings the link's calibration model
 
     store = CalStore()
-    try:
-        doc = store.snapshot(int(rev))
-    except KeyError:
-        raise SystemExit(f"the log's calibration rev {rev} is not in this machine's history ({store.history_dir}): give --calibration FILE") from None
-    later = (
-        None
-        if during is None
-        else [
-            e.rev
-            for e in store.history()
-            if e.import_seq is None and e.rev > rev and during[0] <= calendar.timegm(time.strptime(e.at, "%Y-%m-%dT%H:%M:%SZ")) <= during[1]
-        ]
-    )
-    return np.asarray(validate(doc).zero_error, float), {"rev": int(rev), "later": later}
+
+    def zero_of(rev: int) -> np.ndarray:
+        try:
+            doc = store.snapshot(rev)
+        except KeyError:
+            raise SystemExit(f"the log's calibration rev {rev} is not in this machine's history ({store.history_dir}): give --calibration FILE") from None
+        return np.asarray(validate(doc).zero_error, float)
+
+    first, later = int(took[0]["rev"]), took[1:]
+    return zero_of(first), [(float(e["t"]), zero_of(int(e["rev"]))) for e in later], {"rev": first, "switched": [int(e["rev"]) for e in later]}
 
 
 def rig_from(events: list[dict], given: str | None) -> tuple[dict, dict]:
@@ -207,13 +184,14 @@ def main(argv=None) -> int:
     events = events_of(base)
     rig, rig_said = rig_from(events, a.rig)
     track = theta_track(read_raw(base))  # (two passes over the log, the second the replay's own: its records are never all in memory)
-    cal, cal_said = calibration_of(events, a.calibration, span(base, float(track[-1][0]) if len(track) else None))
-    res = replay(read_raw(base), rig, cal, mode=a.mode, track=track)
+    cal, switches, cal_said = calibration_of(events, a.calibration)
+    res = replay(read_raw(base), rig, cal, switches=switches, mode=a.mode, track=track)
+    rt = res.pop("rt")  # (this run's speed: not part of the result)
     summary = card(res["windows"])
     out = Path(f"{base}.shadow.json")
     doc = {**res, "card": summary, "inputs": {"calibration": cal_said, "rig": rig_said}}
     durable.replace_file(out, json.dumps(doc, default=float).encode(), fullsync=False)  # a product: replay of the raw link log reproduces it
-    print(f"{out}: {len(res['windows'])} window(s)" + (f", rt {res['rt']:.2f}" if a.bench and res["rt"] else ""))
+    print(f"{out}: {len(res['windows'])} window(s)" + (f", rt {rt:.2f}" if a.bench and rt else ""))
     print(card_text(summary, res, doc["inputs"]))
     return 0
 
