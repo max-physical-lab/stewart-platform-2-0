@@ -8,6 +8,7 @@ from types import SimpleNamespace
 import pytest
 
 from host.client import prediction
+from host.routines.generators import waypoints
 
 GOT = {"track_mm": {"max": 0.9}, "segments": [{"n": 1, "track_mm_max": 0.4}, {"n": 2, "track_mm_max": 0.9}]}
 
@@ -66,3 +67,8 @@ def test_a_routine_too_long_to_predict_is_answered_at_once_with_how_long_it_woul
     got = prediction.of_compile(SimpleNamespace(url="http://hub"), msg, compiled, 0.5, 250.0, 30.0)
     assert not asked and got is not None and "750 s" in got["why"] and "--timeout 750" in got["why"]
     assert prediction.of_compile(SimpleNamespace(url="http://hub"), msg, compiled, 0.5, 800.0, 800.0) == {"track_mm": {"max": 0.1}}
+
+
+def test_the_help_gives_no_error_formula_and_the_margin_says_where_it_was_measured():
+    assert "1.875" not in waypoints.NOTE and "`predicted`" in waypoints.NOTE  # (the peak speed was read as the error in mm, #1140)
+    assert all(x in prediction.JUDGED for x in (f"{prediction.MARGIN:g}", "1.146", "0.946"))

@@ -19,7 +19,7 @@ MARGIN = 1.22
 WAIT_S = 90.0  # s waited for it at the least: a first call builds the hub's simulator, and the real hub's runs on the efficiency cores
 PER_S = 3.0  # s waited a second of the routine: computing takes 1.25-1.5 (6-10 s for 4-8 s routines), doubled for a loaded hub
 NOTE = "the simulated machine's run of this path, scored as a recording is; the real plate differs"
-JUDGED = "`holds` asks track_mm x margin <= tol_mm (emulator recordings have read that much above; a real machine's hub says its own allow_mm)"
+JUDGED = f"`holds` asks track_mm x margin <= tol_mm (margin {MARGIN:g}: of 7 emulator tour routines, the worst recorded 1.146 mm where 0.946 was predicted; a real machine's hub says its own allow_mm)"
 NO_SIM = "this hub serves no prediction (an older build): compile the same parameters with `--hub sim` to predict them"
 LONGER = "a segment over: lengthen its move about in proportion (track_mm_max x margin / tol_mm), then compile again"
 # the real machine's hub answers with `allow_mm` (host/routines/predict.py REAL_ALLOW_MM): added to its prediction, in place of MARGIN

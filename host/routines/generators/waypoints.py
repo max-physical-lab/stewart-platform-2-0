@@ -14,7 +14,7 @@ NAME, VERSION = "waypoints", 1
 DOC = "Poses in order from home: a smooth move to each, then a dwell"
 NOTE = (  # (the command line's alone, `routines compile --help`: what it takes to size a tour without spending a run per guess)
     "x y z are offsets from home (z 0 = home height), not the absolute pose `move --target` takes. The plate lags its setpoint: a move's worst tracking "
-    "error goes about in proportion to its peak speed (1.875 x distance / move). On a simulated hub the answer's `predicted` says it per segment before "
+    "error goes about in proportion to its speed (distance / move; no formula gives it in mm). On a simulated hub the answer's `predicted` says it per segment before "
     "any run: size each move by it (`--tol MM`: whether it holds, with a margin; new move = move x track_mm_max x margin / tol)"
 )
 _POSE = tuple(
