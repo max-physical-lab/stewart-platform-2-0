@@ -121,7 +121,7 @@ def test_a_json_argument_also_takes_key_value_pairs_and_compile_help_lists_every
     text = capsys.readouterr().out
     for g in generators.catalogue():
         assert f"  {g['name']}: " in text and all(f"{p['key']}=" in text for p in g["params"])
-    assert "secs=20.0 [1..600 s]" in text
+    assert "secs=20 [1..600 s]" in text  # (said once, short: #1022)
 
 
 def test_a_usage_error_says_how_the_command_is_written(capsys):
