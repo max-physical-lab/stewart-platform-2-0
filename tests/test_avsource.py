@@ -5,6 +5,8 @@ CVPixelBuffers, no camera) is `python -m vision.avprobe --selftest` (PyObjC is n
 from __future__ import annotations
 
 import sys
+from collections.abc import Callable
+from types import SimpleNamespace
 
 import numpy as np
 import pytest
@@ -68,21 +70,21 @@ class FakeSource(Source):
 
     info = {"size": (W, H), "fourcc": "fake", "capture": "fake"}
 
-    def __init__(self) -> None:
-        self.n = 0
+    def __init__(self, clock: list[float] | None = None) -> None:
+        self.n, self.clock = 0, [0.0] if clock is None else clock
 
     def read(self, want=lambda: True):
-        import time
-
-        time.sleep(0.005)
+        self.clock[0] += 0.005
         self.n += 1
         return Grab(np.full((H, W), 100, np.uint8) if want() else None, 0.0, None, self.n)
 
 
-def test_the_probes_idle_phase_decodes_nothing_and_the_wanted_one_decodes_at_its_rate():
-    idle = avprobe.phase(FakeSource(), 0.6, wanted=False)
-    assert idle["decoded"] == 0 and idle["_sum"] is None and idle["frames"] > 20
-    wanted = avprobe.phase(FakeSource(), 1.0, wanted=True)
+def test_the_probes_idle_phase_decodes_nothing_and_the_wanted_one_decodes_at_its_rate(monkeypatch):
+    now = [0.0]  # (the camera's frames are the clock: a loaded machine counts the same)
+    monkeypatch.setattr(avprobe, "time", SimpleNamespace(monotonic=lambda: now[0], process_time=lambda: 0.0))
+    idle = avprobe.phase(FakeSource(now), 0.6, wanted=False)
+    assert idle["decoded"] == 0 and idle["_sum"] is None and idle["frames"] == pytest.approx(120, abs=1)
+    wanted = avprobe.phase(FakeSource(now), 1.0, wanted=True)
     assert 0.5 * avprobe.WANTED_HZ <= wanted["decoded"] <= 1.5 * avprobe.WANTED_HZ  # (15 a second, whatever the camera's rate)
     assert np.allclose(wanted["_sum"] / wanted["decoded"], 100.0)
 
@@ -177,3 +179,107 @@ def test_an_av_capture_without_pyobjc_says_so_not_a_crash(monkeypatch):
     with pytest.raises(CameraError, match="no 1280x960 camera.*PyObjC"):
         camopen.open_camera(None, 120.0, "av:2vuy")
     avsource.frameworks.cache_clear()
+
+
+class MacCamera:
+    """The five frameworks AvSource opens through, as macOS behaves at the two points #1094 and its fix turn on: `setSessionPreset:` refuses
+    InputPriority, and a session started while the device is unlocked puts its own preset's mode (1920x1080) over the one set."""
+
+    def __init__(self, delivers: tuple[int, int] | None = None) -> None:
+        self.calls: list[str] = []
+        self.delivers, self.locked, self.size = delivers, False, (1920, 1080)
+        self.sink: Callable[[tuple[int, int]], None] = lambda _: None
+        mode = SimpleNamespace(formatDescription=lambda: (1280, 960), videoSupportedFrameRateRanges=lambda: (Range(120.0, 120.0),))
+
+        def lock(_):
+            self.locked = True
+            self.calls.append("lock")
+            return True, None
+
+        def unlock():
+            self.locked = False
+            self.calls.append("unlock")
+
+        def set_format(f):
+            self.size = f.formatDescription()
+            self.calls.append("format")
+
+        def add_input(_):
+            self.size = (1920, 1080)  # (the session sets its own mode on a device it takes in)
+            self.calls.append("addInput")
+
+        def refuse_preset(_):
+            raise ValueError("NSInvalidArgumentException - AVCaptureSessionPresetInputPriority is not a supported preset")
+
+        def start():
+            self.calls.append("start")
+            if not self.locked:
+                self.size = (1920, 1080)
+            self.sink(self.delivers or self.size)
+
+        device = SimpleNamespace(
+            formats=lambda: [mode],
+            lockForConfiguration_=lock,
+            unlockForConfiguration=unlock,
+            setActiveFormat_=set_format,
+            setActiveVideoMinFrameDuration_=lambda _: None,
+            setActiveVideoMaxFrameDuration_=lambda _: None,
+        )
+        capture = SimpleNamespace(
+            setSessionPreset_=refuse_preset,
+            beginConfiguration=lambda: None,
+            commitConfiguration=lambda: None,
+            canAddInput_=lambda _: True,
+            canAddOutput_=lambda _: True,
+            addInput_=add_input,
+            addOutput_=lambda _: None,
+            startRunning=start,
+            stopRunning=lambda: self.calls.append("stop"),
+        )
+        output = SimpleNamespace(
+            setAlwaysDiscardsLateVideoFrames_=lambda _: None,
+            setVideoSettings_=lambda _: None,
+            setSampleBufferDelegate_queue_=lambda d, q: setattr(self, "sink", d.sink),
+        )
+
+        def made(thing):
+            return SimpleNamespace(alloc=lambda: SimpleNamespace(init=lambda: thing))
+
+        av = SimpleNamespace(
+            AVMediaTypeVideo="vide",
+            AVCaptureSessionPresetInputPriority="InputPriority",
+            AVCaptureDevice=SimpleNamespace(devicesWithMediaType_=lambda _: [device]),
+            AVCaptureSession=made(capture),
+            AVCaptureDeviceInput=SimpleNamespace(deviceInputWithDevice_error_=lambda d, e: (object(), None)),
+            AVCaptureVideoDataOutput=made(output),
+        )
+        media = SimpleNamespace(
+            CMVideoFormatDescriptionGetDimensions=lambda d: SimpleNamespace(width=d[0], height=d[1]),
+            CMFormatDescriptionGetMediaSubType=lambda d: int.from_bytes(b"dmb1", "big"),
+            CMSampleBufferGetPresentationTimeStamp=lambda s: SimpleNamespace(value=1, timescale=1),
+            CMSampleBufferGetImageBuffer=lambda s: s,
+        )
+        quartz = SimpleNamespace(kCVPixelBufferPixelFormatTypeKey="fmt", CVPixelBufferGetWidth=lambda b: b[0], CVPixelBufferGetHeight=lambda b: b[1])
+        self.frameworks = (av, media, quartz, SimpleNamespace(dispatch_queue_create=lambda *a: None), None)
+
+    def install(self, monkeypatch) -> None:
+        delegate = SimpleNamespace(alloc=lambda: SimpleNamespace(initWithSink_=lambda sink: SimpleNamespace(sink=sink)))
+        monkeypatch.setattr(avsource, "frameworks", lambda: self.frameworks)
+        monkeypatch.setattr(avsource, "delegate_class", lambda: delegate)
+
+
+def test_the_mode_is_set_with_the_input_in_and_held_locked_until_the_session_runs(monkeypatch):
+    """#1094 (felix): all five AVFoundation paths died at `setSessionPreset(InputPriority)`; only cv2 was measured."""
+    mac = MacCamera()
+    mac.install(monkeypatch)
+    src = avsource.AvSource(0, pixel_format="2vuy")
+    assert src.info["size"] == (1280, 960)
+    assert mac.calls == ["addInput", "lock", "format", "start", "unlock"]
+
+
+def test_a_camera_that_delivers_another_size_is_refused_not_measured(monkeypatch):
+    mac = MacCamera(delivers=(1920, 1080))
+    mac.install(monkeypatch)
+    with pytest.raises(CameraError, match="delivers 1920x1080, not the 1280x960"):
+        avsource.AvSource(0, pixel_format="420v")
+    assert mac.calls[-1] == "stop"

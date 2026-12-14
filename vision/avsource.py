@@ -84,7 +84,7 @@ def frameworks() -> tuple[Any, Any, Any, Any, Any]:
 
 
 @functools.cache
-def _delegate_class():
+def delegate_class():
     objc = frameworks()[4]
     NSObject = objc.lookUpClass("NSObject")
 
@@ -146,15 +146,6 @@ class AvSource(Source):
         device = devices[index]
         chosen = _pick_format(device, width, height, fps, CoreMedia)
         frame = frame_duration(chosen, fps, CoreMedia)
-        ok, err = device.lockForConfiguration_(None)
-        if not ok:
-            raise CameraError(f"camera {index}: configuration refused ({err})")
-        try:
-            device.setActiveFormat_(chosen)
-            device.setActiveVideoMinFrameDuration_(frame)
-            device.setActiveVideoMaxFrameDuration_(frame)
-        finally:
-            device.unlockForConfiguration()
         self.cv, self.slot, self.seq, self.read_seq = threading.Condition(), None, 0, 0
         self.closed, self.index, self.stamps = False, 0, StampMap()
         session = AVFoundation.AVCaptureSession.alloc().init()
@@ -165,17 +156,15 @@ class AvSource(Source):
         out.setAlwaysDiscardsLateVideoFrames_(True)  # the newest frame, never a backlog (UsbSource: a one-frame buffer)
         out.setVideoSettings_({str(Quartz.kCVPixelBufferPixelFormatTypeKey): self.fmt.code})
         self._queue = dispatch.dispatch_queue_create(b"sp2.avsource", None)
-        self._delegate = _delegate_class().alloc().initWithSink_(self._arrived)
+        self._delegate = delegate_class().alloc().initWithSink_(self._arrived)
         out.setSampleBufferDelegate_queue_(self._delegate, self._queue)
         session.beginConfiguration()
-        session.setSessionPreset_(AVFoundation.AVCaptureSessionPresetInputPriority)  # the active format set above stays
         if not (session.canAddInput_(inp) and session.canAddOutput_(out)):
             raise CameraError(f"camera {index}: the session takes no input or output")
         session.addInput_(inp)
         session.addOutput_(out)
         session.commitConfiguration()
         self.session, self.out = session, out
-        session.startRunning()
         d = CoreMedia.CMVideoFormatDescriptionGetDimensions(chosen.formatDescription())
         self.info = {
             "source": f"usb:{index}",
@@ -188,6 +177,18 @@ class AvSource(Source):
             "auto_exposure": None,
             "exposure_asked_ms": None,
         }
+        # The mode is set with the input already in the session, and the device stays locked until the session runs: started unlocked, the session
+        # puts its preset's mode back. No preset is set: InputPriority cannot be (#1094). The order is ffmpeg's (libavdevice/avfoundation.m).
+        ok, err = device.lockForConfiguration_(None)
+        if not ok:
+            raise CameraError(f"camera {index}: configuration refused ({err})")
+        try:
+            device.setActiveFormat_(chosen)
+            device.setActiveVideoMinFrameDuration_(frame)
+            device.setActiveVideoMaxFrameDuration_(frame)
+            session.startRunning()
+        finally:
+            device.unlockForConfiguration()
         self._wait_first()
 
     def _arrived(self, sample) -> None:
@@ -203,6 +204,12 @@ class AvSource(Source):
             if not self.cv.wait_for(lambda: self.seq > 0, timeout=STALL_S * 2):
                 self.close()
                 raise CameraError(f"camera {self.info['source']}: no frame in {STALL_S * 2:g} s (no permission for this process, or the mode is not delivered)")
+            assert self.slot is not None  # (seq > 0: a frame is in)
+            buf = self.cm.CMSampleBufferGetImageBuffer(self.slot[0])
+            got = (int(self.q.CVPixelBufferGetWidth(buf)), int(self.q.CVPixelBufferGetHeight(buf)))
+            if got != self.info["size"]:  # (what is measured and detected on is the frame delivered, not the mode asked for)
+                self.close()
+                raise CameraError(f"camera {self.info['source']}: delivers {got[0]}x{got[1]}, not the {self.info['size'][0]}x{self.info['size'][1]} mode set")
 
     def read(self, want: Want = always) -> Grab | None:
         """The next frame, blocking; None: closed. The buffer is copied to gray only when `want()` says so (the callback never touches it)."""
