@@ -52,7 +52,7 @@ def leanness(used: float | None, ideal: float, cap: float) -> float:
 
 def give_usage(s: Score, usage: dict, ideal: dict, done: bool) -> None:
     """The calls, bytes read and failed calls of an agent that got the task done, against the oracle's own (`ideal`); nothing for one that did not."""
-    s.usage = {k: usage.get(k) for k in ("calls", "bytes", "failed", "violations", "secs")}
+    s.usage = {k: usage.get(k) for k in ("calls", "bytes", "failed", "violations", "secs", "out_tokens")}
     for name in ("calls", "bytes"):
         used = usage.get(name)
         frac = leanness(used, max(ideal[name], 1), USAGE_CAP[name]) if done else 0.0
@@ -67,7 +67,7 @@ def give_usage(s: Score, usage: dict, ideal: dict, done: bool) -> None:
     )
 
 
-COUNTS = ("calls", "bytes", "failed", "violations", "secs")
+COUNTS = ("calls", "bytes", "failed", "violations", "secs", "out_tokens")
 CORRECT_OF = 100 - sum(USAGE_WORTH.values())  # (every task is out of 100 and half of it is usage)
 
 

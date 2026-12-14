@@ -1,22 +1,14 @@
-"""The score per axis (correctness, calls, bytes, failed calls, wall time, rule violations): one implementation for an index row, the backfill of old rows and the summary.
-
-`uv run python -m evals.agentbench.axes [TASK] [--machine emu|real] [--by-commit] [--include-late] [--backfill]`: per task and machine, n and mean (min-max) of every axis over the agent trials in the index
-(inconclusive ones left out, and the late ones: a trial whose recording says its host loop ran late, `tracking.loop.valid` false, measured the loaded computer; `--include-late` keeps them)."""
+"""The index of trials: reading it, giving the old rows their axes (`backfill`), and the late rule. The summary is report.py (success and cost, apart)."""
 
 from __future__ import annotations
 
-import argparse
 import json
-import statistics
-from collections import Counter
 from pathlib import Path
 
 from .archive import KEPT
-from .score import COUNTS, axes
+from .score import axes
 from .tasks import IDEAL
 from .usage import measure
-
-AXES = ("correct", "calls_pts", "bytes_pts", "failed_pts", *COUNTS)
 
 
 def read_index(path: Path | None = None) -> list[dict]:
@@ -24,12 +16,14 @@ def read_index(path: Path | None = None) -> list[dict]:
 
 
 def backfill(path: Path | None = None) -> int:
-    """Give the agent rows that have a kept transcript but no axes their axes (measured again from the transcript); the number of rows filled."""
+    """Give the agent rows that have a kept transcript but no axes (or no output tokens) what is missing, measured again from the transcript; the number of rows filled."""
     index = path or KEPT / "index.jsonl"
     rows, filled = read_index(index), 0
     for row in rows:
         tr = row.get("transcript")
-        if row.get("who") == "agent" and "axes" not in row and tr and Path(tr).is_file() and row.get("total") is not None:
+        if row.get("who") == "agent" and row.get("axes") and "out_tokens" not in row["axes"] and tr and Path(tr).is_file():
+            row["axes"]["out_tokens"], filled = measure(tr).get("out_tokens"), filled + 1
+        elif row.get("who") == "agent" and "axes" not in row and tr and Path(tr).is_file() and row.get("total") is not None:
             ideal = IDEAL["recover:busy" if row["task"] == "recover" else row["task"]]
             row["axes"], filled = {**axes(row["total"], measure(tr), ideal=ideal), "backfilled": True}, filled + 1
     index.write_text("".join(json.dumps(r) + "\n" for r in rows))
@@ -46,47 +40,3 @@ def ran_late(row: dict) -> bool:
         if isinstance(loop, dict) and loop.get("valid") is False:
             return True
     return False
-
-
-def _stats(g: list[dict]) -> dict:
-    """n and, per axis, (mean, min, max) of a group's trials (None: no trial has it)."""
-    out: dict = {"n": len(g)}
-    for a in ("total", *AXES):
-        v = [x[a] for x in g if x.get(a) is not None]
-        out[a] = (round(statistics.mean(v), 1), min(v), max(v)) if v else None
-    return out
-
-
-def summary(rows: list[dict], task: str | None = None, machine: str | None = None, by_commit: bool = False, include_late: bool = False) -> dict:
-    """{(task, machine): {"n": trials, "late": left out, axis: (mean, min, max)}} over the agent rows with axes and a conclusive score; `by_commit`: one group per tree commit, key (task, machine, commit)."""
-    groups: dict[tuple[str | None, ...], list[dict]] = {}
-    late: Counter[tuple[str | None, ...]] = Counter()
-    for r in rows:
-        if r.get("who") != "agent" or not r.get("axes") or r.get("inconclusive") or task not in (None, r["task"]) or machine not in (None, r["machine"]):
-            continue
-        key = (r["task"], r["machine"], *([r.get("commit")] if by_commit else []))
-        if not include_late and ran_late(r):
-            late[key] += 1
-        else:
-            groups.setdefault(key, []).append({"total": r["total"], **r["axes"]})
-    return {key: {**_stats(groups.get(key, [])), "late": late[key]} for key in sorted(groups.keys() | late.keys(), key=str)}
-
-
-def main() -> None:
-    ap = argparse.ArgumentParser(prog="evals.agentbench.axes")
-    ap.add_argument("task", nargs="?")
-    ap.add_argument("--machine")
-    ap.add_argument("--by-commit", action="store_true", help="one line per tree commit: compare interface versions")
-    ap.add_argument("--include-late", action="store_true", help="count the trials whose host loop ran late too")
-    ap.add_argument("--backfill", action="store_true")
-    ns = ap.parse_args()
-    if ns.backfill:
-        print(f"backfilled {backfill()} rows")
-    for key, g in sorted(summary(read_index(), ns.task, ns.machine, ns.by_commit, ns.include_late).items(), key=str):
-        task, label = key[0], "/".join(key[1:])
-        cells = "  ".join(f"{a} {g[a][0]} ({g[a][1]}-{g[a][2]})" for a in ("total", *AXES) if g[a])
-        print(f"{task}/{label} n={g['n']}{f' (+{g["late"]} late, left out)' if g['late'] else ''}  {cells}")
-
-
-if __name__ == "__main__":
-    main()

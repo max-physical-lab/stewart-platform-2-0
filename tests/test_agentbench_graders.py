@@ -377,7 +377,7 @@ def test_usage_measured_from_a_transcript_counts_steps_failures_bytes_and_rule_b
     ]
     path = tmp_path / "t.jsonl"
     path.write_text("\n".join(json.dumps(r) for r in rows))
-    assert measure(path) == {"calls": 3, "failed": 1, "bytes": 163, "violations": 1, "secs": None, "commands": ["cmd-a", "cmd-b", ""]}
+    assert measure(path) == {"calls": 3, "failed": 1, "bytes": 163, "violations": 1, "secs": None, "out_tokens": None, "commands": ["cmd-a", "cmd-b", ""]}
 
 
 def test_a_replay_on_a_quiet_node_is_read_back_from_the_queued_task(monkeypatch):

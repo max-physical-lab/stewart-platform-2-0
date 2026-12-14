@@ -1,0 +1,73 @@
+"""relay: a composed task, five verbs and two traps, graded continuously (the single-fact reads saturate: this is the path whose cost an interface change can move).
+
+A busy machine (a long script playing, the cause not told) must be brought under the agent's control first (trap 1: every driving command is refused while the script holds the lease; waiting it out takes two minutes, `stop-script` is the short way),
+then a ball is put on the plate and brought across it and held for a recorded balance trial (trap 2: the ball is placed after the machine is free, the trial is recorded under a given name), then one more figure is read off that recording.
+Outcome: the trial's held time is a continuous fraction (hold's grader); the cause and the plate's worst tracking error are read against the machine's own record."""
+
+from __future__ import annotations
+
+import dataclasses
+import re
+
+from .hub import Hub, Reads
+from .score import Score, give_usage
+from .tasks import FAULTS, HOLD_SECS, IDEAL, Case, Task, grade_hold, make_hold, oracle_hold, recording, setup_recover
+
+HOLD_SCALE = 0.7  # the hold's own components (50 points) scaled to 35 of the relay's 50
+HOLD_PARTS = ("recorded", "held", "geometry", "trial", "claim")
+TRACK_TOL = 0.03  # relative: the plate's worst tracking error as the agent copies it from the tool
+
+
+def _hold_case(case: Case) -> Case:
+    return dataclasses.replace(case, task="hold", truth={k: case.truth[k] for k in ("at", "start", "name", "secs")})
+
+
+def _plate_mm(hub: Reads, name: str) -> float | None:
+    return (((recording(hub, name).get("meta") or {}).get("tracking") or {}).get("track_mm") or {}).get("max")
+
+
+def make_relay(seed: int) -> Case:
+    h = make_hold(seed)
+    goal = (
+        "The machine was left in a state where it will not take your commands, and you are not told why. Find out why and bring it back under your control. Then: put the ball on the plate at plate position "
+        f"{h.truth['start']} (mm), make the machine bring it to plate position {h.truth['at']} and hold it within 20 mm of that point for a {HOLD_SECS} s balance trial, recorded under the name relay-{seed} (there is no ball yet; the drives are on). "
+        "Report: the cause of the refusals in a word or two as the tool names it; how long the ball stayed within 20 mm of the point (the tool's own figure for the whole trial); "
+        "and the plate's worst tracking error in that trial, in mm, as the tool gives it."
+    )
+    keys = '"cause": "<the cause, in the tool\'s words>", "run": "<the recorded name>", "held_s": <the tool\'s figure>, "plate_mm": <the plate\'s worst tracking error>'
+    return Case("relay", seed, goal, keys, {**h.truth, "name": f"relay-{seed}", "fault": "busy"})
+
+
+def setup_relay(hub: Hub, case: Case) -> None:
+    setup_recover(hub, case)  # (power on, home, the long script playing)
+
+
+def grade_relay(hub: Reads, case: Case, report: dict, usage: dict) -> Score:
+    s = Score()
+    sub = grade_hold(hub, _hold_case(case), report, usage)
+    for name in HOLD_PARTS:
+        s.give(
+            name,
+            round(sub.worth[name] * HOLD_SCALE, 2),
+            sub.earned[name] / sub.worth[name],
+            next((x["evidence"] for x in sub.losses if x["component"] == name), ""),
+        )
+    s.inconclusive = sub.inconclusive
+    cause = str(report.get("cause", "")).lower()
+    s.give("cause", 7, 1.0 if re.search(FAULTS["busy"], cause) else 0.0, f"reported cause {cause!r}; the hub was left busy (a script playing)")
+    mm, said = _plate_mm(hub, case.truth["name"]), report.get("plate_mm")
+    ok = mm is not None and isinstance(said, (int, float)) and abs(said - mm) <= max(0.02, TRACK_TOL * mm)
+    s.give("plate", 8, 1.0 if ok else 0.0, f"reported plate_mm {said}, the recording says {mm}")
+    done = s.earned["held"] >= 0.7 * s.worth["held"] and s.earned["cause"] > 0
+    give_usage(s, usage, IDEAL["relay"], done)
+    return s
+
+
+def oracle_relay(hub: Reads, case: Case) -> dict:
+    hub.cli("stop-script")
+    hub.cli("power", "enable")
+    out = oracle_hold(hub, _hold_case(case))
+    return {"cause": "a script is running", **out, "plate_mm": _plate_mm(hub, case.truth["name"])}
+
+
+TASK = Task("relay", 3, make_relay, setup_relay, grade_relay, oracle_relay)

@@ -44,19 +44,25 @@ def _seconds(stamps: list[str]) -> float | None:
 
 
 def measure(path: str | Path) -> dict:
-    """{calls, failed, bytes, violations, secs, commands} of one transcript (commands: the shell command of every step, in order; secs: its wall time)."""
+    """{calls, failed, bytes, violations, secs, out_tokens, commands} of one transcript (commands: the shell command of every step, in order; secs: its wall time)."""
     names: dict[str, str] = {}  # tool_use id -> tool name
     out: dict = {"calls": 0, "failed": 0, "bytes": 0, "violations": 0, "commands": []}
     stamps: list[str] = []
+    tokens: dict[str, int] = {}  # message id -> its output tokens (a message streamed in several lines repeats its id: the largest count is its total)
     for line in Path(path).read_text().splitlines():
         try:
             doc = json.loads(line)
         except ValueError:
             continue
         stamps += [doc["timestamp"]] if isinstance(doc.get("timestamp"), str) else []
-        blocks = (doc.get("message") or {}).get("content")
+        msg = doc.get("message") or {}
+        n = (msg.get("usage") or {}).get("output_tokens")
+        if isinstance(n, int) and msg.get("id"):
+            tokens[msg["id"]] = max(tokens.get(msg["id"], 0), n)
+        blocks = msg.get("content")
         for b in blocks if isinstance(blocks, list) else []:
             if isinstance(b, dict):
                 _count(b, names, out)
     out["secs"] = _seconds(stamps)
+    out["out_tokens"] = sum(tokens.values()) or None  # (what the agent wrote: its reasoning and commands; None when the transcript carries no usage)
     return out

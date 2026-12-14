@@ -1,10 +1,8 @@
-"""The index row carries the score per axis, and the same function backfills old rows and summarises them."""
+"""The index row carries the score per axis, and the backfill fills the old rows (the summary is evals/agentbench/report.py: tests/test_agentbench_report.py)."""
 
 from __future__ import annotations
 
 import json
-
-import pytest
 
 from evals.agentbench import axes as axes_mod
 from evals.agentbench import tasks
@@ -47,38 +45,3 @@ def test_backfill_measures_the_transcript_including_its_wall_time_and_marks_the_
     done = axes_mod.read_index(index)
     assert done[0]["axes"]["secs"] == 42.5 and done[0]["axes"]["calls"] == 1 and done[0]["axes"]["backfilled"] is True
     assert "axes" not in done[1] and "axes" not in done[2]
-
-
-def test_the_summary_groups_by_task_and_machine_and_leaves_out_inconclusive_trials():
-    def row(total, machine="emu", inconclusive=""):
-        return {"task": "hold", "who": "agent", "machine": machine, "total": total, "inconclusive": inconclusive, "axes": axes(total, LEAN, {"calls": 20.0})}
-
-    got = axes_mod.summary([row(60.0), row(80.0), row(10.0, inconclusive="loaded"), row(90.0, machine="real")])
-    assert got[("hold", "emu")]["n"] == 2 and got[("hold", "emu")]["total"] == (70.0, 60.0, 80.0)
-    assert got[("hold", "real")]["n"] == 1
-    assert axes_mod.summary([row(60.0)], machine="real") == {}
-    assert got[("hold", "emu")]["correct"] == pytest.approx((50.0, 40.0, 60.0))
-
-
-def test_summary_by_commit_keeps_interface_versions_apart():
-    row = lambda c, t: {"who": "agent", "task": "hold", "machine": "emu", "commit": c, "total": t, "axes": {"correct": 50.0, "calls": 4}}
-    got = axes_mod.summary([row("aaa", 80.0), row("aaa", 90.0), row("bbb", 70.0)], by_commit=True)
-    assert got[("hold", "emu", "aaa")]["n"] == 2 and got[("hold", "emu", "aaa")]["total"][0] == 85.0 and got[("hold", "emu", "bbb")]["n"] == 1
-    assert axes_mod.summary([row("aaa", 80.0), row("bbb", 70.0)])[("hold", "emu")]["n"] == 2
-
-
-def test_a_trial_whose_host_loop_ran_late_does_not_count_unless_asked(tmp_path):
-    import json
-
-    from evals.agentbench import axes
-
-    def row(name: str, valid: bool | None) -> dict:
-        (tmp_path / name / "runs").mkdir(parents=True)
-        if valid is not None:
-            (tmp_path / name / "runs" / "r.json").write_text(json.dumps({"meta": {"tracking": {"loop": {"valid": valid}}}}))
-        return {"who": "agent", "task": "hold", "machine": "emu", "total": 80.0, "axes": {"correct": 50.0, "calls": 4}, "path": str(tmp_path / name)}
-
-    rows = [row("ok", True), row("late", False), row("unknown", None)]
-    got = axes.summary(rows, "hold", "emu")[("hold", "emu")]
-    assert got["n"] == 2 and got["late"] == 1
-    assert axes.summary(rows, "hold", "emu", include_late=True)[("hold", "emu")]["n"] == 3

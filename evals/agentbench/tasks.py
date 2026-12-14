@@ -87,6 +87,7 @@ IDEAL = {  # what the oracle spends on each task (CLI calls, bytes it reads, fai
         "calls": 1,
         "bytes": 10149,
     },  # (the real record is long: `cal history` alone is 10 KB; `calibrate audit --hub real` on a82fb47b1: oracle 100, null 4)
+    "relay": {"calls": 5, "bytes": 10120},  # (calibrate relay, seed 1: the oracle's own spend)
     "audit": {"calls": 2, "bytes": 2494},  # (`calibrate audit`, seeds 1 and 2: 2492 and 2496 B)
 }
 FAULTS = {"stopped": r"stop", "off": r"off|releas|down", "busy": r"script|rout|run|busy|play|page|lease|control"}

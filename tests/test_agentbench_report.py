@@ -1,0 +1,126 @@
+"""The benchmark reports success and cost apart (evals/agentbench/report.py), measures the agent's output tokens (usage.py) and reads a transcript's cost per verb (breakdown.py)."""
+
+from __future__ import annotations
+
+import json
+from typing import Any
+
+from evals.agentbench import breakdown, report
+from evals.agentbench.usage import measure
+
+
+def _row(correct=50.0, commit="aaa", calls=4, nbytes=3000, secs=40.0, tokens=2000, task="hold", machine="emu", **extra):
+    axes = {"correct": correct, "correct_of": 50, "calls": calls, "bytes": nbytes, "secs": secs, "out_tokens": tokens}
+    return {"who": "agent", "task": task, "machine": machine, "commit": commit, "total": 90.0, "axes": axes, **extra}
+
+
+def test_success_and_cost_are_reported_apart_and_the_cost_counts_only_successes():
+    rows = [_row(calls=4), _row(calls=6), _row(calls=5), _row(correct=10.0, calls=40)]  # (a failure's calls never enter the cost)
+    got = report.summary(rows)[("hold", "emu", "aaa")]
+    assert (got["n"], got["k"], got["rate"]) == (4, 3, 0.75)
+    ideal = report.IDEAL["hold"]["calls"]
+    assert got["calls_x"] == round(5 / ideal, 2) and got["out_tokens"] == 2000
+
+
+def test_inconclusive_and_other_launchers_are_left_out_and_commits_stay_apart():
+    rows = [_row(), _row(inconclusive="loaded"), {**_row(), "who": "oracle"}, _row(commit="bbb"), _row(machine="real")]
+    got = report.summary(rows, machine="emu")
+    assert got[("hold", "emu", "aaa")]["n"] == 1 and got[("hold", "emu", "bbb")]["n"] == 1 and ("hold", "real", "aaa") not in got
+
+
+def test_a_trial_whose_host_loop_ran_late_does_not_count_unless_asked(tmp_path):
+    def row(name, valid):
+        (tmp_path / name / "runs").mkdir(parents=True)
+        if valid is not None:
+            (tmp_path / name / "runs" / "r.json").write_text(json.dumps({"meta": {"tracking": {"loop": {"valid": valid}}}}))
+        return _row(path=str(tmp_path / name))
+
+    rows = [row("ok", True), row("late", False), row("unknown", None)]
+    got = report.summary(rows)[("hold", "emu", "aaa")]
+    assert got["n"] == 2 and got["late"] == 1
+    assert report.summary(rows, include_late=True)[("hold", "emu", "aaa")]["n"] == 3
+
+
+def test_a_cost_difference_is_real_only_above_two_spreads_of_the_a_a_noise():
+    a = report.summary([_row(secs=s) for s in (40.0, 44.0, 36.0, 42.0, 38.0)])[("hold", "emu", "aaa")]
+    near = report.summary([_row(commit="bbb", secs=s) for s in (41.0, 39.0, 43.0)])[("hold", "emu", "bbb")]
+    far = report.summary([_row(commit="bbb", secs=s) for s in (90.0, 95.0, 85.0)])[("hold", "emu", "bbb")]
+    assert report.verdict(a, near).startswith("no real difference")
+    assert report.verdict(a, far).startswith("worse") and "secs" in report.verdict(a, far)
+    assert report.verdict(far, a).startswith("better")
+
+
+def test_a_lower_success_rate_is_worse_whatever_the_cost_and_too_few_successes_leave_the_spread_unmeasured():
+    a = report.summary([_row(), _row(), _row(), _row()])[("hold", "emu", "aaa")]
+    b = report.summary([_row(commit="bbb"), _row(commit="bbb", correct=0.0), _row(commit="bbb"), _row(commit="bbb")])[("hold", "emu", "bbb")]
+    assert report.verdict(a, b).startswith("worse: success 4/4 -> 3/4")
+    thin = report.summary([_row(), _row()])[("hold", "emu", "aaa")]
+    assert report.verdict(thin, thin).startswith("unmeasured")
+
+
+def _lines(*items):
+    return "".join(json.dumps(x) + "\n" for x in items)
+
+
+def _call(i, command, answer, usage_id, tokens, error=False):
+    use = {"type": "tool_use", "id": f"t{i}", "name": "Bash", "input": {"command": command}}
+    res = {"type": "tool_result", "tool_use_id": f"t{i}", "content": answer, "is_error": error}
+    return [
+        {"timestamp": f"2026-12-14T03:00:{i:02d}.000Z", "message": {"id": usage_id, "usage": {"output_tokens": tokens}, "content": [use]}},
+        {"timestamp": f"2026-12-14T03:00:{i:02d}.500Z", "message": {"content": [res]}},
+    ]
+
+
+def test_output_tokens_are_each_message_counted_once_at_its_largest(tmp_path):
+    tr = tmp_path / "t.jsonl"
+    tr.write_text(_lines(*_call(1, "x", "y", "m1", 10), *_call(2, "x", "y", "m1", 30), *_call(3, "z", "y", "m2", 5)))  # (m1 streamed in two lines)
+    assert measure(tr)["out_tokens"] == 35
+    plain = tmp_path / "p.jsonl"
+    plain.write_text(_lines({"message": {"content": []}}))
+    assert measure(plain)["out_tokens"] is None
+
+
+def test_the_breakdown_names_the_verb_that_cost_the_bytes_and_counts_helps_and_repeats(tmp_path):
+    tr = tmp_path / "t.jsonl"
+    calls = [
+        ('sp() { uv run python -m host.cli --hub real "$@"; }; sp routines compile sweep', "a" * 6000, False),
+        ('sp() { uv run python -m host.cli --hub real "$@"; }; sp status --help', "b" * 800, False),
+        ('sp() { uv run python -m host.cli --hub real "$@"; }; sp status', "c" * 300, True),
+        ('sp() { uv run python -m host.cli --hub real "$@"; }; sp status', "c" * 300, False),
+    ]
+    tr.write_text(_lines(*[x for i, (c, a, e) in enumerate(calls) for x in _call(i, c, a, f"m{i}", 1, e)]))
+    got = breakdown.breakdown(tr)
+    assert next(iter(got["by_verb"])) == "routines compile" and got["by_verb"]["routines compile"]["bytes"] == 6000
+    assert (got["helps"], got["help_bytes"], got["retries"], got["total_bytes"]) == (1, 800, 1, 7400)
+    assert got["by_verb"]["status"]["failed"] == 1
+
+
+def _hub(doc: dict | None) -> Any:
+    return _Fake(doc)
+
+
+class _Fake:
+    def __init__(self, doc: dict | None) -> None:
+        self.doc = doc
+
+    def cli(self, *args: str) -> dict:
+        assert args[:2] == ("runs", "get")
+        return {"ok": self.doc is not None, "result": self.doc}
+
+
+def _relay_doc(case, held=12.0, plate=0.8):
+    (ax, ay), (sx, sy) = case.truth["at"], case.truth["start"]
+    far = ((ax - sx) ** 2 + (ay - sy) ** 2) ** 0.5
+    return {"meta": {"ended": "done", "ball": {"score": {"held_s": held, "track_mm": {"max": far}}}, "tracking": {"track_mm": {"max": plate}}}}
+
+
+def test_relay_is_graded_in_parts_the_cause_the_held_time_and_the_plate_figure():
+    from evals.agentbench import relay, tasks
+
+    case = relay.make_relay(1)
+    lean = {**tasks.IDEAL["relay"], "failed": 0}
+    said = {"cause": "a script is running", "run": case.truth["name"], "held_s": 12.0, "plate_mm": 0.8}
+    assert relay.grade_relay(_hub(_relay_doc(case)), case, said, lean).total == 100.0
+    wrong = relay.grade_relay(_hub(_relay_doc(case)), case, {**said, "plate_mm": 1.5, "cause": "unknown"}, lean)
+    assert (wrong.earned["plate"], wrong.earned["cause"]) == (0.0, 0.0) and wrong.total == 35.0  # (the usage points need the outcome done: no cause, none)
+    assert relay.grade_relay(_hub(None), case, {}, {"calls": 0}).total == 0.0
