@@ -1,6 +1,6 @@
 """The balancer scorecard.
 
-    uv run python -m bench.card measure TAPE... --radius MM [--source real|sim] [--group LABEL] [--variant NAME] [--swap-mm MM] -o ROWS.jsonl
+    uv run python -m bench.card measure TAPE... --radius MM [--source real|sim] [--group LABEL] [--variant NAME] [--swap-mm MM] [--rig FILE] [--calib FILE] -o ROWS.jsonl
     uv run python -m bench.card report ROWS.jsonl... [--axes a,b,…] [--same A,B] [--group LABEL] [-o FILE]
     uv run python -m bench.card plan ROWS.jsonl... --axis NAME --delta D [--power 0.8] [--group LABEL]
 
@@ -18,16 +18,13 @@ from typing import Any
 
 import numpy as np
 
+from bench import inputs
 from bench.card.card import aa_check, across, build, front
 from bench.card.plan import plan, text
 from bench.card.measure import measure
 from bench.card.read import from_tape, mark_swaps
 from bench.card.render import report
 from bench.card.trial import Trial
-from core import paths
-from core.rig import rig_of
-from host.rules.applied import Applied
-from hw.camera import Camera
 
 
 def load(files: list[Path]) -> list[dict]:
@@ -56,7 +53,7 @@ def parser() -> argparse.ArgumentParser:
         default=3.0,
         help="a tape whose ball was read this much larger or smaller than the one before (tapes in the order run) begins on a new ball",
     )
-    m.add_argument("--calib", type=Path, default=paths.calibration_path())
+    inputs.add_args(m)
     m.add_argument("-o", "--out", type=Path, required=True)
     r = sub.add_parser("report")
     r.add_argument("rows", nargs="+", type=Path)
@@ -80,12 +77,13 @@ def parser() -> argparse.ArgumentParser:
 
 
 def run_measure(a: argparse.Namespace) -> None:
-    """`measure`: the tapes, in the order given (the order run), as one record line each."""
-    rig = rig_of()
-    cam = Applied.load(a.calib).camera(Camera(rig))
-    center = np.asarray(rig["platform"]["center"], float)
+    """`measure`: the tapes, in the order given (the order run), as one record line each, each read with its run's rig and camera (its record's)."""
     extra = {k: v for k, v in {"group": a.group, "variant": a.variant, "source": a.source}.items() if v}
-    trials = [from_tape(name, cam, center, a.radius, extra, edge_mm=float(rig["platform"]["radius"])) for name in a.tape]
+    trials = []
+    for name in a.tape:
+        file, rig, cam = inputs.of(name, a.rig, a.calib)
+        center, edge = np.asarray(rig["platform"]["center"], float), float(rig["platform"]["radius"])
+        trials.append(from_tape(str(file), cam, center, a.radius, extra, edge_mm=edge))
     a.out.write_text("\n".join(json.dumps(measure(tr)) for tr in mark_swaps(trials, a.swap_mm)) + "\n")
 
 

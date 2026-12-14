@@ -1,7 +1,7 @@
 """A recorded Balance run read back: how far the ball was from its target, each goal step, each push and how it came back, what was pushed
 from outside, where the host stalled, and (with camd's video of the run) the video with those numbers on it.
 
-    uv run python -m bench.ballrun TAPE... [-o DIR] [--video BOARD_DIR] [--calib FILE] [--ball tennis]
+    uv run python -m bench.ballrun TAPE... [-o DIR] [--video BOARD_DIR] [--rig FILE] [--calib FILE] [--ball tennis]
     SP2_STATE_DIR=~/sp2-state uv run python -m bench.ballrun 'bal-12131839-*' -o DIR     # a whole session, in one call
 
 TAPE: a tape file, a record name of this state dir, or a pattern of record names. Distances are from the target in force (the centre until the
@@ -21,13 +21,10 @@ from typing import Any, NamedTuple
 
 import numpy as np
 
-from bench import ballplots
+from bench import ballplots, inputs
 from core import paths
-from core.rig import rig_of
 from core.units import G_M
 from host.base import tracking
-from host.rules.applied import Applied
-from host.served.runbundle import tape_file
 from host.served.recvideo import camd_name
 from host.tapes import tape
 from host.tapes.runlog import RunLog
@@ -367,7 +364,7 @@ class BallTape(NamedTuple):
 
 def read_ball(name: str, cam: Camera, center: np.ndarray, radius_mm: float) -> BallTape:
     """The one reader of a tape's ball (a file or a record name of this state dir): what `analyse` and the scorecard (bench/card) both read."""
-    file = Path(name) if Path(name).exists() else tape_file(name)
+    file = inputs.file_of(name)
     run, document = RunLog.read_tape(file)
     keep = ball_frames(run, float(tape.run_meta(document.header)["camera"]["tau_s"]))
     t, xy, pose = ball_path(run, cam, center, radius_mm, keep)
@@ -433,15 +430,15 @@ def main(argv: list[str] | None = None) -> None:
     ap.add_argument("tape", nargs="+", help="tape files, record names or patterns of them; several are also pooled (all.json and the session figures)")
     ap.add_argument("-o", "--out", type=Path, help="write summary.json and the figures here (and the annotated video, when there is one)")
     ap.add_argument("--video", type=Path, help="camd's video of the run (default: <board dir>/<name> when it is there)")
-    ap.add_argument("--calib", type=Path, default=paths.calibration_path())
+    inputs.add_args(ap)
     ap.add_argument("--ball", default="tennis", choices=list(BALLS))
     a = ap.parse_args(argv)
     runs, seen = [], []
-    rig = rig_of()
-    cam = Applied.load(a.calib).camera(Camera(rig))
     tapes = names(a.tape)
+    rig: dict[str, Any] = {}
     for name in tapes:
-        run, data = analyse(name, cam, np.asarray(rig["platform"]["center"], float), BALLS[a.ball].radius * 1000)
+        file, rig, cam = inputs.of(name, a.rig, a.calib)  # (the rig and camera this run had: its record's)
+        run, data = analyse(str(file), cam, np.asarray(rig["platform"]["center"], float), BALLS[a.ball].radius * 1000)
         runs.append(run)
         seen.append((placed(data[0], data[1]), np.isfinite(data[1][:, 0])))
         print(json.dumps(run.doc, indent=1))

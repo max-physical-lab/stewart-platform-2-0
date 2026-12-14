@@ -11,11 +11,13 @@ from pathlib import Path
 import numpy as np
 
 from bench import ballrun
+from core.rig import rig_of
 from control.balancer import Balancer, ControlSpec
 from host.machine.balllag import ball_lag
+from host.rules.applied import Applied
 from host.session.modes import Balance
 from host.tapes import tape
-from hw.camera import Frame
+from hw.camera import Camera, Frame
 from kin.crank import pose_rotation
 
 HERE = Path(__file__).parent
@@ -23,9 +25,9 @@ HERE = Path(__file__).parent
 
 def main() -> None:
     run, doc = ballrun.RunLog.read_tape(HERE / "s2-1212-i.tape.jsonl.gz")
-    rig = ballrun.rig_of()
-    applied = ballrun.Applied.load(HERE / "calibration.json")
-    cam, ball = applied.camera(ballrun.Camera(rig)), ballrun.BALLS["tennis"]
+    rig = rig_of()
+    applied = Applied.load(HERE / "calibration.json")
+    cam, ball = applied.camera(Camera(rig)), ballrun.BALLS["tennis"]
     radius, center = ball.radius * 1000, np.asarray(rig["platform"]["center"], float)
     keep = ballrun.ball_frames(run, float(tape.run_meta(doc.header)["camera"]["tau_s"]))
     t0 = float(run.frame_truth_t[keep][0])

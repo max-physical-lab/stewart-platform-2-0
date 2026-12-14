@@ -16,12 +16,14 @@ import cv2
 import numpy as np
 
 from bench import ballrun
+from core.rig import rig_of
 from control.balancer import Balancer, ControlSpec
 from control.ballgate import AIR_MM
 from host.machine.balllag import ball_lag
+from host.rules.applied import Applied
 from host.session.modes import Balance
 from host.tapes import tape
-from hw.camera import Frame
+from hw.camera import Camera, Frame
 from kin.crank import pose_rotation
 from vision import cli
 from vision.detect import Detector
@@ -104,9 +106,9 @@ def report(old: np.ndarray, new: np.ndarray, why: list, rel: np.ndarray, t0: flo
 
 def main(tape_path: str, calib: str, video: str, out: str | None = None, *at: str) -> None:  # at: run times to print the command at
     run, doc = ballrun.RunLog.read_tape(Path(tape_path))
-    rig = ballrun.rig_of()
-    applied = ballrun.Applied.load(calib)
-    cam, ball = applied.camera(ballrun.Camera(rig)), ballrun.BALLS["tennis"]
+    rig = rig_of()
+    applied = Applied.load(calib)
+    cam, ball = applied.camera(Camera(rig)), ballrun.BALLS["tennis"]
     center = np.asarray(rig["platform"]["center"], float)
     to_model = applied.pixel_map(cam)
     keep = ballrun.ball_frames(run, float(tape.run_meta(doc.header)["camera"]["tau_s"]))

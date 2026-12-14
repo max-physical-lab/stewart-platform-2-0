@@ -20,6 +20,9 @@ import cv2
 import numpy as np
 
 from bench import ballrun
+from core.rig import rig_of
+from host.rules.applied import Applied
+from hw.camera import Camera
 from vision import cli, detect
 
 W, H = 1280, 960
@@ -172,7 +175,7 @@ def main() -> None:
     ap.add_argument("--save", help="write the first misses and wrong ones as an image")
     a = ap.parse_args()
     D = load(a.det)
-    cam = ballrun.Applied.load(a.calib).camera(ballrun.Camera(ballrun.rig_of()))
+    cam = Applied.load(a.calib).camera(Camera(rig_of()))
     det = D.Detector(cli._spec({**cli.DEFAULTS, **cli.ball_gate(cam, ballrun.BALLS["tennis"].radius * 1000)}), cam.f, (cam.cx, cam.cy))
     z = np.load(a.cutouts)
     cuts = [(z[f"p{i}"], z[f"a{i}"], float(z["d"][i])) for i in range(len(z["d"]))]

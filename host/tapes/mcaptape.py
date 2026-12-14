@@ -17,6 +17,7 @@ from mcap.reader import NonSeekingReader
 from mcap.writer import CompressionType, Writer
 
 from core import durable
+from host.tapes import pins
 from host.tapes import sources as src
 from host.tapes.jsonsafe import json_safe
 from host.tapes.tapename import MCAP
@@ -94,6 +95,9 @@ class Stream:
         self.out = _Out(self.writer)
 
     def add(self, line: dict) -> None:
+        if line.get("kind") == "header":  # what the run ran on, kept with it (host/tapes/pins.py): before the first chunk, so a cut file keeps it
+            for name, data in pins.found(line):
+                self.writer.add_attachment(create_time=0, log_time=0, name=name, media_type=pins.MEDIA, data=data)
         self.out.add(line)
 
     def finish(self) -> None:

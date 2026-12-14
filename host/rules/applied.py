@@ -102,6 +102,11 @@ class Applied:
         return ap
 
     @classmethod
+    def of_store(cls, doc: dict | None) -> Applied:
+        """A hub's store given as its document (a record's own: host/tapes/pins.py); None, a run that had none: nothing is applied."""
+        return cls() if doc is None else cls._flat(doc)
+
+    @classmethod
     def _flat(cls, doc: dict) -> Applied:
         """A flat store: its zero, its identification, and its camera: the board's model with its lens, the camera the vision judge reads the same
         store with (boardstore.mounted, as `camera` below). Without it Balance read the ball with the CAD's camera, 240 deg off about

@@ -1,6 +1,6 @@
 """The SIM ball on a recorded REAL run's own plate motion, beside the real ball: does it roll and stay as the real one did?
 
-    uv run python -m bench.ballreplay TAPE... [-o DIR] [--calib FILE] [--level LX,LY]
+    uv run python -m bench.ballreplay TAPE... [-o DIR] [--rig FILE] [--calib FILE] [--level LX,LY]
 
 A plate body follows the tape's measured pose (encoders' FK + trim); the ball is the plant's own (plant/ballbody.py add_ball,
 plant/rolling.py), started from the measured one, open loop: every 0.5 s window in which the real ball rolls, and every rest of
@@ -22,12 +22,10 @@ from scipy.interpolate import CubicSpline
 from scipy.signal import savgol_filter
 from scipy.spatial.transform import Rotation
 
+from bench import inputs
 from bench.ballrun import ball_frames
-from core import paths
-from core.rig import rig_of
+from core.rig import physics
 from core.units import G_M, MM
-from host.rules.applied import Applied
-from host.served.runbundle import tape_file
 from host.session.host import Host
 from host.tapes import tape
 from host.tapes.runlog import RunLog
@@ -256,16 +254,18 @@ def main(argv: list[str] | None = None) -> None:
     ap = argparse.ArgumentParser(prog="bench.ballreplay", description="The SIM ball on a recorded run's plate motion.")
     ap.add_argument("tape", nargs="+", help="tape files or record names")
     ap.add_argument("-o", "--out", type=Path, help="write score.json and the figures here")
-    ap.add_argument("--calib", type=Path, default=paths.calibration_path())
+    inputs.add_args(ap)
     ap.add_argument("--ball", default="tennis", choices=list(BALLS))
     ap.add_argument("--level", default="0,0", help="deg about x,y")
     a = ap.parse_args(argv)
-    rig, ball = rig_of(), BALLS[a.ball]
-    cam = Applied.load(a.calib).camera(Camera(rig))
+    ball = BALLS[a.ball]
+    got = [inputs.of(n, a.rig, a.calib) for n in a.tape]  # (each run's rig and camera: its record's)
+    if len({json.dumps(physics(g.rig), sort_keys=True) for g in got}) > 1:
+        raise SystemExit("these tapes ran on different rigs: replay them apart (one plate per scene)")
     lx, ly = (float(x) for x in a.level.split(","))
     level = (lx, ly)
-    scene = Scene(ball, rig)
-    data = [load(Path(n) if Path(n).exists() else tape_file(n), cam, rig, ball.radius / MM) for n in a.tape]
+    scene = Scene(ball, got[0].rig)
+    data = [load(g.file, g.cam, g.rig, ball.radius / MM) for g in got]
     models: dict[str, tuple[str, tuple[float, float]]] = {"old": ("old", (0.0, 0.0)), "new, level plate": ("new", (0.0, 0.0))}
     if level != (0.0, 0.0):
         models[f"new, level ({level[0]:+.2f}, {level[1]:+.2f}) deg"] = ("new", level)
