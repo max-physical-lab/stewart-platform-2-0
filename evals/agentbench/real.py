@@ -31,7 +31,7 @@ from typing import Any
 from .archive import catalog, keep_runs
 from .doubted import BYPASS, HELP
 from .audit import NoHistory, make_audit_real, setup_audit_real
-from .hub import Hub
+from .hub import ROOT, Hub
 from .probe import play
 from .score import Score
 from .tasks import HOLD_SECS, Case, Task, make_hold, make_recover, ran, recorded, setup_hold
@@ -158,9 +158,9 @@ def need_ball(hub: Hub) -> None:
 
 def setup_hold_real(hub: Hub, case: Case) -> None:
     """The balance trial's start: a ball on the plate, the lamp at the level the detector was fitted at (LAMP), then as on the emulator."""
-    need_ball(hub)
     hub.cli("light", "set", LAMP)
     setup_hold(hub, case)
+    need_ball(hub)  # (after the plate is at home: parked high the camera does not see a ball that is there)
 
 
 def setup_tour_real(hub: Hub, case: Case) -> None:
@@ -255,12 +255,13 @@ def prepare(task: str, seed: int, url: str, args: dict) -> tuple[Case, str]:
     case, setup = build(task, seed, session)
     hub = RealHub(url, args.get("hold")).start()
     session["runs_before"] = len(recorded(hub))
+    session["t0"] = max((r["at"] for r in recorded(hub, auto=True)), default=0)  # (the hub's own clock: every recording after it is this trial's, the automatic ones too)
     case.truth["runs_before"] = session["runs_before"]
     setup(hub, case)
     case.truth["ball_before"] = ball_on_plate(hub)
     session["decided"] = {"goal": case.goal, "truth": {k: v for k, v in case.truth.items() if k not in ("runs_before", "hold")}}
     Path(SESSION.format(task=task, seed=seed)).write_text(json.dumps(session))
-    return case, case.prompt(hub, str(Path.cwd()))
+    return case, case.prompt(hub, str(ROOT))
 
 
 def load_session(task: str, seed: int) -> dict:
@@ -282,7 +283,7 @@ def grade(task: Task, seed: int, report: dict, usage: dict, transcript: str = ""
             or "STOP: the ball rested on the plate when the trial began and does not now: stop the batch and send the frames to the bench owner and the coordinator"
         )
     out = graded.as_dict()
-    mine = [r["name"] for r in recorded(hub)[session["runs_before"] :]]
+    mine = [r["name"] for r in recorded(hub, auto=True) if r["at"] > session["t0"]]
     kept = keep_runs(hub, mine, f"real-{task.id}-s{seed}")
     catalog(kept, case, "agent", "real" if session["url"].startswith("real") else "rehearsal", out, transcript, report_file)
     return out, kept
@@ -296,6 +297,7 @@ def calibrate(task: Task, seed: int, url: str, args: dict) -> dict:
         case, setup = build(task.id, seed, session)
         hub = RealHub(url, args.get("hold")).start()
         before = len(recorded(hub))
+        t0 = max((r["at"] for r in recorded(hub, auto=True)), default=0)
         case.truth["runs_before"] = before
         setup(hub, case)
         hub.used.update(calls=0, failed=0, bytes=0)  # (setup is the harness's: only the oracle's own calls are the task's ideal)
@@ -306,7 +308,7 @@ def calibrate(task: Task, seed: int, url: str, args: dict) -> dict:
         if task.id == "tour":
             tour_mod.REPLAYER = own_run_replayer(report)
         res = task.grade(hub, case, report, spent).as_dict()
-        kept = keep_runs(hub, [r["name"] for r in recorded(hub)[before:]], f"real-{task.id}-{who}")
+        kept = keep_runs(hub, [r["name"] for r in recorded(hub, auto=True) if r["at"] > t0], f"real-{task.id}-{who}")
         catalog(kept, case, who, "real" if url.startswith("real") else "rehearsal", res, purpose="calibrate")
         out[who] = {"total": res["total"], "lost": [(x["component"], x["lost"], x["evidence"][:160]) for x in res["losses"]], "spent": spent, "kept": kept}
     return out

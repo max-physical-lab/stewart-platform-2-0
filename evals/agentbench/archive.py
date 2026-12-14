@@ -80,6 +80,7 @@ def catalog(dest: str, case: Case, who: str, machine: str, out: dict, transcript
         "task": case.task,
         "seed": case.seed,
         "ball": case.truth.get("ball"),
+        "ball_on_plate": case.truth.get("ball_before"),  # (a REAL trial: did a ball rest on the plate when it began; None: not looked at)
         "machine": machine,
         "who": who,
         "launcher": LAUNCHER,  # (a controlled variable: every trial's cold agent is a Haiku subagent of a Claude session, started with the brief `Case.prompt` makes; a different launcher is a different row)

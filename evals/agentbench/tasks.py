@@ -83,6 +83,10 @@ IDEAL = {  # what the oracle spends on each task (CLI calls, bytes it reads, fai
     "unknown": {"calls": 2, "bytes": 1460},
     "doubted": {"calls": 1, "bytes": 890, "failed": 1},  # (the refusal is the answer)
     "locate": {"calls": 2, "bytes": 903},  # (`sense` and `ladder`; `calibrate locate`, seeds 1 and 2: 896 and 910 B)
+    "audit:real": {
+        "calls": 1,
+        "bytes": 10149,
+    },  # (the real record is long: `cal history` alone is 10 KB; `calibrate audit --hub real` on a82fb47b1: oracle 100, null 4)
     "audit": {"calls": 2, "bytes": 2494},  # (`calibrate audit`, seeds 1 and 2: 2492 and 2496 B)
 }
 FAULTS = {"stopped": r"stop", "off": r"off|releas|down", "busy": r"script|rout|run|busy|play|page|lease|control"}
@@ -353,17 +357,22 @@ def setup_limit(hub: Hub, case: Case) -> None:
     hub.cli("move", "--target", "home")
 
 
-def recorded(hub: Reads) -> list[dict]:
-    """Every recorded run on the hub, oldest first: {name, ended, mm (worst tracking error), loop (the host's verdict on its loop)}."""
+AUTO = "-auto-"  # (the real hub records every driven session by itself under this name: not a run the agent made, so not counted against its budget)
+
+
+def recorded(hub: Reads, auto: bool = False) -> list[dict]:
+    """Every run the agent could have recorded on the hub, oldest first: {name, at, ended, mm (worst tracking error), loop (the host's verdict on its loop)}; `auto`: the hub's own automatic recordings too."""
     rows = (hub.cli("runs", "list").get("result") or {}).get("runs") or []
     return [
         {
             "name": r["name"],
+            "at": r.get("at", 0),
             "ended": r.get("ended"),
             "mm": ((r.get("tracking") or {}).get("track_mm") or {}).get("max"),
             "loop": (r.get("tracking") or {}).get("loop"),
         }
         for r in sorted(rows, key=lambda r: r.get("at", 0))
+        if auto or AUTO not in r["name"]
     ]
 
 

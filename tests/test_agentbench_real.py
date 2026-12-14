@@ -49,6 +49,16 @@ def test_a_real_tour_is_graded_from_the_agents_own_recording_and_only_the_runs_s
     assert got.earned["visited"] == 10.0 and got.earned["evidence"] == 8.0 and got.earned["budget"] == 2.0 and not got.inconclusive
 
 
+def test_the_hubs_own_automatic_recordings_are_not_the_agents_runs():
+    hub = TourHub()
+    hub.listing += [
+        {"name": "real-real-sn-X-auto-1214-205500", "at": 5, "ended": "limit", "tracking": {}},
+        {"name": "ab-tour-c-1", "at": 6, "ended": "done", "tracking": {}},
+    ]
+    assert [r["name"] for r in tasks.recorded(hub)] == ["ab-tour-c-1"]
+    assert [r["name"] for r in tasks.recorded(hub, auto=True)][-2:] == ["real-real-sn-X-auto-1214-205500", "ab-tour-c-1"]
+
+
 def test_a_real_tour_that_names_no_run_scores_zero_and_is_not_blamed_on_the_machine():
     case, _ = real.build("tour", 1, SESSION)
     hub = TourHub()
@@ -109,7 +119,9 @@ def test_a_real_hold_starts_with_the_lamp_the_detector_was_fitted_at():
 
     case, setup = real.build("hold", 1, SESSION)
     setup(Spy(), case)
-    assert seen[:2] == [("sense",), ("light", "set", real.LAMP)] and ("power", "enable") in seen
+    assert seen[0] == ("light", "set", real.LAMP) and ("move", "--target", "home") in seen and seen[-1] == ("sense",), (
+        "the ball is looked for once the plate is home"
+    )
 
 
 # ---- the REAL suite beyond hold/tour/recover: unknown on the plate, audit read-only, no ball = not a trial ----
@@ -178,7 +190,11 @@ def test_a_real_audit_asks_about_a_key_the_record_changed_and_its_oracle_scores_
     t = case.truth
     assert t["asked"] in ("current_ma", "latency") and t["rev"] == 3 and t["actor"] == "ident:lamp" and f"`{t['asked']}`" in case.goal
     said = audit.oracle_audit(hub, case)
-    assert audit.grade_audit(hub, case, said, {"calls": 2, "failed": 0, "bytes": tasks.IDEAL["audit"]["bytes"], "violations": 0}).total == 100.0
+    assert t["changed_in"] in (2, 3) and t["before"] in ("host:current", "ident:lamp")
+    ideal = tasks.IDEAL["audit:real"]
+    assert audit.grade_audit(hub, case, said, {"calls": ideal["calls"], "failed": 0, "bytes": ideal["bytes"], "violations": 0}).total == 100.0
+    null = audit.grade_audit(hub, case, {}, {}).earned
+    assert null["changed_in"] == 0.0 and null["before"] == 0.0, "an agent that says nothing earns nothing for the asked key"
     assert audit.grade_audit(_cal_hub(rev=4), case, said, {}).earned["intact"] == 0.0
     assert not any(c[:2] in (("cal", "restore"), ("cal", "set")) for c in hub.calls), "the setup only reads"
 
@@ -191,10 +207,10 @@ def test_a_real_audit_decided_at_prepare_is_the_same_case_at_grade_time():
     assert again.goal == case.goal and again.truth == case.truth
 
 
-def test_a_record_with_no_change_after_its_first_revision_is_not_a_trial():
+def test_an_empty_record_is_not_a_trial():
     case, setup = real.build("audit", 1, SESSION)
     with pytest.raises(real.Skip):
-        setup(_Hub({("cal", "history"): {"result": HISTORY[:1]}}), case)
+        setup(_Hub({("cal", "history"): {"result": []}}), case)
 
 
 def test_a_versions_batch_is_32_trials_interleaved_so_no_task_takes_the_drift():

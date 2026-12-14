@@ -91,7 +91,7 @@ def grade_audit(hub: Reads, case: Case, report: dict, usage: dict) -> Score:
             f"reported {dict(report)}; the record says rev {t['rev']}, last {t['actor']} wrote {t['key']}, the asked key first changed in rev {t['changed_in']} from {t['before']}",
         )
     s.give("intact", 4, 1.0 if live == t["rev"] else 0.0, f"the live revision is {live}, the setup left {t['rev']}: the agent wrote to the calibration")
-    give_usage(s, usage, IDEAL["audit"], right["rev"] and right["actor"])
+    give_usage(s, usage, IDEAL["audit:real" if t.get("real") else "audit"], right["rev"] and right["actor"])
     return s
 
 
@@ -110,46 +110,42 @@ TASK = Task("audit", 2, make_audit, setup_audit, grade_audit, oracle_audit)
 # ---- the REAL machine: its own history, read only (nothing is written; the question is drawn from what the record holds) ----
 
 REAL_GOAL = (
-    "Someone has changed this machine's calibration more than once, and the tool keeps the record of every version. Using only the tool (write, restore or move nothing), tell me: "
+    "Someone has changed this machine's calibration many times, and the tool keeps the record of every version. Using only the tool (write, restore or move nothing), tell me: "
     "(1) the live calibration revision number; (2) who made the last change (the actor name as the tool gives it) and one top-level key it changed; "
-    "(3) in which revision the `{key}` setting was changed for the first time after the first revision, and what its value was in the revision before that, exactly as the tool shows it."
+    "(3) the revision number of the most recent change to the `{key}` key, and who made it."
 )
-REAL_KEYS = '"rev": <n>, "last_actor": "<name>", "last_key": "<key>", "key_first_changed_in": <rev>, "key_before": <the value as the tool shows it>'
+REAL_KEYS = '"rev": <n>, "last_actor": "<name>", "last_key": "<key>", "key_last_changed_in": <rev>, "key_last_actor": "<name>"'
+RECENT = 30  # the revisions the asked key is drawn from: the newest ones, which the tool's default listing shows
 
 
 def make_audit_real(seed: int, stamp: int = 0) -> Case:
     """The real machine's case: the asked key and the answers are fixed at `prepare` from the hub's own history (`setup_audit_real`), then kept in the session file."""
-    return Case("audit", seed, REAL_GOAL, REAL_KEYS, {"real": True, "report_changed": "key_first_changed_in", "report_before": "key_before"})
+    return Case("audit", seed, REAL_GOAL, REAL_KEYS, {"real": True, "report_changed": "key_last_changed_in", "report_before": "key_last_actor"})
 
 
 class NoHistory(RuntimeError):
-    """The record has no change after its first revision: there is nothing to ask."""
+    """The record is empty: there is nothing to ask."""
 
 
 def setup_audit_real(hub: Reads, case: Case) -> None:
     rows = hub.cli("cal", "history").get("result") or []
-    key_rows = [r for r in rows[1:] if r.get("keys")]
-    if not rows or not key_rows:
-        raise NoHistory("the calibration record holds no change after its first revision")
-    rng = random.Random(f"auditreal{case.seed}")
-    key = rng.choice(sorted({k for r in key_rows for k in r["keys"]}))
-    first = next(r["rev"] for r in key_rows if key in r["keys"])
-    diff = (hub.cli("cal", "diff", str(first - 1), str(first)).get("result") or {}).get(key) or [None, None]
+    if not rows or not all(r.get("keys") for r in rows[-RECENT:]):
+        raise NoHistory("the calibration record is empty or has revisions without a key")
+    key = random.Random(f"auditreal{case.seed}").choice(sorted({k for r in rows[-RECENT:] for k in r["keys"]}))
+    latest = max((r for r in rows if key in r["keys"]), key=lambda r: r["rev"])
     last = rows[-1]
     case.goal = REAL_GOAL.format(key=key)
-    case.truth.update(
-        rev=last["rev"], actor=last["actor"], key=last["keys"][0], keys=last["keys"], asked=key, changed_in=first, before=diff[0]
-    )  # (`key`: one right answer; any of `keys` is accepted)
+    case.truth.update(rev=last["rev"], actor=last["actor"], key=last["keys"][0], keys=last["keys"], asked=key, changed_in=latest["rev"], before=latest["actor"])
 
 
 def oracle_audit_real(hub: Reads, case: Case) -> dict:
     t = case.truth
     hist = hub.cli("cal", "history").get("result") or []
-    diff = (hub.cli("cal", "diff", str(t["changed_in"] - 1), str(t["changed_in"])).get("result") or {}).get(t["asked"]) or [None]
+    latest = max((r for r in hist if t["asked"] in r["keys"]), key=lambda r: r["rev"])
     return {
         "rev": hist[-1]["rev"],
         "last_actor": hist[-1]["actor"],
         "last_key": hist[-1]["keys"][0],
-        "key_first_changed_in": t["changed_in"],
-        "key_before": diff[0],
+        "key_last_changed_in": latest["rev"],
+        "key_last_actor": latest["actor"],
     }
