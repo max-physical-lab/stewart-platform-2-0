@@ -251,6 +251,7 @@ def lamp(hub: str, n: int, save: bool, dim: float = 0.2, profile: str = "board")
         if profile == "board":  # (H7 is Return's need, on the ball stream: the board's is corrected for, not gated)
             res = replace(res, verdict="PASS")
         record = {"verdict": res.verdict, "tau": res.tau_stamp, "sd": res.se, "n": res.n, "profile": profile, "frame_s": res.tf}
+        record["marks"] = marks  # (with video.avi and rows.jsonl: what `of_video` needs to compute the record again, #1056)
         (d / "latency.json").write_text(json.dumps(record, indent=1))
         if save and not res.verdict.startswith("STOP"):  # (the hub holds the calibration: it stores the record, host/calrun/caladopt.py)
             print(c.ask({"type": "calrun", "action": "adopt", "kind": "latency", "name": name}, timeout=30.0))
