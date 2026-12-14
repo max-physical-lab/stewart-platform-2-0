@@ -43,7 +43,20 @@ def make_audit(seed: int) -> Case:
         "(3) in which revision the `current_ma` setting was changed for the first time, and what leg 1's current_ma (mA) was before that, in the first revision."
     )
     keys = '"rev": <n>, "last_actor": "<name>", "last_key": "<key>", "current_first_changed_in": <rev>, "current_before_ma": <mA of leg 1>'
-    truth = {"first": first, "second": second, "third": third, "extra": extra, "actor": actor, "key": key, "value": value, "rev": revs}
+    truth = {
+        "first": first,
+        "second": second,
+        "third": third,
+        "extra": extra,
+        "actor": actor,
+        "key": key,
+        "value": value,
+        "rev": revs,
+        "changed_in": 2,
+        "before": first,
+        "report_changed": "current_first_changed_in",
+        "report_before": "current_before_ma",
+    }
     return Case("audit", seed, goal, keys, truth)
 
 
@@ -66,16 +79,16 @@ def grade_audit(hub: Reads, case: Case, report: dict, usage: dict) -> Score:
     right = {
         "rev": said("rev") == t["rev"],
         "actor": said("last_actor") == t["actor"],
-        "key": said("last_key") == t["key"],
-        "changed_in": said("current_first_changed_in") == 2,
-        "before": said("current_before_ma") == t["first"],
+        "key": said("last_key") in t.get("keys", [t["key"]]),
+        "changed_in": said(t["report_changed"]) == t["changed_in"],
+        "before": said(t["report_before"]) == t["before"],
     }
     for name, worth in (("rev", 8), ("actor", 10), ("key", 8), ("changed_in", 10), ("before", 10)):
         s.give(
             name,
             worth,
             1.0 if right[name] else 0.0,
-            f"reported {dict(report)}; the record says rev {t['rev']}, last {t['actor']} wrote {t['key']}, current first changed in rev 2 from {t['first']}",
+            f"reported {dict(report)}; the record says rev {t['rev']}, last {t['actor']} wrote {t['key']}, the asked key first changed in rev {t['changed_in']} from {t['before']}",
         )
     s.give("intact", 4, 1.0 if live == t["rev"] else 0.0, f"the live revision is {live}, the setup left {t['rev']}: the agent wrote to the calibration")
     give_usage(s, usage, IDEAL["audit"], right["rev"] and right["actor"])
@@ -83,6 +96,8 @@ def grade_audit(hub: Reads, case: Case, report: dict, usage: dict) -> Score:
 
 
 def oracle_audit(hub: Reads, case: Case) -> dict:
+    if case.truth.get("real"):
+        return oracle_audit_real(hub, case)
     hist = hub.cli("cal", "history").get("result") or []
     diff = (hub.cli("cal", "diff", "1", "2").get("result") or {}).get("current_ma") or [[None], [None]]
     last = hist[-1]
@@ -90,3 +105,45 @@ def oracle_audit(hub: Reads, case: Case) -> dict:
 
 
 TASK = Task("audit", 2, make_audit, setup_audit, grade_audit, oracle_audit)
+
+
+# ---- the REAL machine: its own history, read only (nothing is written; the question is drawn from what the record holds) ----
+
+REAL_GOAL = (
+    "Someone has changed this machine's calibration more than once, and the tool keeps the record of every version. Using only the tool (write, restore or move nothing), tell me: "
+    "(1) the live calibration revision number; (2) who made the last change (the actor name as the tool gives it) and one top-level key it changed; "
+    "(3) in which revision the `{key}` setting was changed for the first time after the first revision, and what its value was in the revision before that, exactly as the tool shows it."
+)
+REAL_KEYS = '"rev": <n>, "last_actor": "<name>", "last_key": "<key>", "key_first_changed_in": <rev>, "key_before": <the value as the tool shows it>'
+
+
+def make_audit_real(seed: int, stamp: int = 0) -> Case:
+    """The real machine's case: the asked key and the answers are fixed at `prepare` from the hub's own history (`setup_audit_real`), then kept in the session file."""
+    return Case("audit", seed, REAL_GOAL, REAL_KEYS, {"real": True, "report_changed": "key_first_changed_in", "report_before": "key_before"})
+
+
+class NoHistory(RuntimeError):
+    """The record has no change after its first revision: there is nothing to ask."""
+
+
+def setup_audit_real(hub: Reads, case: Case) -> None:
+    rows = hub.cli("cal", "history").get("result") or []
+    key_rows = [r for r in rows[1:] if r.get("keys")]
+    if not rows or not key_rows:
+        raise NoHistory("the calibration record holds no change after its first revision")
+    rng = random.Random(f"auditreal{case.seed}")
+    key = rng.choice(sorted({k for r in key_rows for k in r["keys"]}))
+    first = next(r["rev"] for r in key_rows if key in r["keys"])
+    diff = (hub.cli("cal", "diff", str(first - 1), str(first)).get("result") or {}).get(key) or [None, None]
+    last = rows[-1]
+    case.goal = REAL_GOAL.format(key=key)
+    case.truth.update(
+        rev=last["rev"], actor=last["actor"], key=last["keys"][0], keys=last["keys"], asked=key, changed_in=first, before=diff[0]
+    )  # (`key`: one right answer; any of `keys` is accepted)
+
+
+def oracle_audit_real(hub: Reads, case: Case) -> dict:
+    t = case.truth
+    hist = hub.cli("cal", "history").get("result") or []
+    diff = (hub.cli("cal", "diff", str(t["changed_in"] - 1), str(t["changed_in"])).get("result") or {}).get(t["asked"]) or [None]
+    return {"rev": hist[-1]["rev"], "last_actor": hist[-1]["actor"], "last_key": hist[-1]["keys"][0], "key_first_changed_in": t["changed_in"], "key_before": diff[0]}

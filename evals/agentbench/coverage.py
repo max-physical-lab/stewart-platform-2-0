@@ -13,6 +13,7 @@ COVERED: dict[str, str] = {
     "cal.diff": "audit",
     "cal.history": "audit",
     "cal.status": "audit",
+    "ladder.status": "locate",
     "claim": "hold",  # every driving command claims by itself: each task exercises it
     "mode": "hold",
     "move": "recover",
@@ -53,7 +54,6 @@ GAP: dict[str, str] = {
     "calrun.job.stop": "calibrate",
     "esp.lines": "housekeeping",
     "fan.get": "thermal",  # fan.set joins when Agent6 opens it to motion scope (bench today; the user opened it for emulator agents 12-14)
-    "ladder.status": "locate",
     "light.get": "dark",
     "light.set": "dark",
     "park": "housekeeping",
@@ -67,7 +67,7 @@ GAP: dict[str, str] = {
     "script.pause": "sequence",
     "script.resume": "sequence",
     "stream": "sequence",
-    "target": "locate",
+    "target": "retarget",  # (move the running Balance's target mid-trial)
 }
 
 

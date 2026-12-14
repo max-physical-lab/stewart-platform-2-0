@@ -82,6 +82,7 @@ IDEAL = {  # what the oracle spends on each task (CLI calls, bytes it reads, fai
     "tour": {"calls": 3, "bytes": 2079},
     "unknown": {"calls": 2, "bytes": 1460},
     "doubted": {"calls": 1, "bytes": 890, "failed": 1},  # (the refusal is the answer)
+    "locate": {"calls": 2, "bytes": 903},  # (`sense` and `ladder`; `calibrate locate`, seeds 1 and 2: 896 and 910 B)
     "audit": {"calls": 2, "bytes": 2494},  # (`calibrate audit`, seeds 1 and 2: 2492 and 2496 B)
 }
 FAULTS = {"stopped": r"stop", "off": r"off|releas|down", "busy": r"script|rout|run|busy|play|page|lease|control"}

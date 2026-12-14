@@ -65,3 +65,20 @@ def test_summary_by_commit_keeps_interface_versions_apart():
     got = axes_mod.summary([row("aaa", 80.0), row("aaa", 90.0), row("bbb", 70.0)], by_commit=True)
     assert got[("hold", "emu", "aaa")]["n"] == 2 and got[("hold", "emu", "aaa")]["total"][0] == 85.0 and got[("hold", "emu", "bbb")]["n"] == 1
     assert axes_mod.summary([row("aaa", 80.0), row("bbb", 70.0)])[("hold", "emu")]["n"] == 2
+
+
+def test_a_trial_whose_host_loop_ran_late_does_not_count_unless_asked(tmp_path):
+    import json
+
+    from evals.agentbench import axes
+
+    def row(name: str, valid: bool | None) -> dict:
+        (tmp_path / name / "runs").mkdir(parents=True)
+        if valid is not None:
+            (tmp_path / name / "runs" / "r.json").write_text(json.dumps({"meta": {"tracking": {"loop": {"valid": valid}}}}))
+        return {"who": "agent", "task": "hold", "machine": "emu", "total": 80.0, "axes": {"correct": 50.0, "calls": 4}, "path": str(tmp_path / name)}
+
+    rows = [row("ok", True), row("late", False), row("unknown", None)]
+    got = axes.summary(rows, "hold", "emu")[("hold", "emu")]
+    assert got["n"] == 2 and got["late"] == 1
+    assert axes.summary(rows, "hold", "emu", include_late=True)[("hold", "emu")]["n"] == 3

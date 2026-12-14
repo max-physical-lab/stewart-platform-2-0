@@ -16,8 +16,9 @@ from hw.ballsample import resolve
 
 from .hub import ROOT, Reads
 from .score import axes
-from .tasks import Case
+from .tasks import PREAMBLE, PREAMBLE_REAL, Case
 
+LAUNCHER = "subagent"
 KEPT = Path(
     os.environ.get("AGENTBENCH_KEPT") or Path.home() / "sp2-state" / "agentbench"
 )  # every trial's record stays here (user rule 12-14: no machine run is wasted)
@@ -66,7 +67,7 @@ def ball_params(spec: object) -> dict | None:
 
 
 def catalog(dest: str, case: Case, who: str, machine: str, out: dict, transcript: str = "", report: str = "", purpose: str = "grade") -> None:
-    """Index the kept record (one line in KEPT/index.jsonl, the full row in a meta file inside the record) by commit, task, seed, ball, machine kind, who ran (agent, oracle, null) and why (grade, calibrate, replay)."""
+    """Index the kept record (one line in KEPT/index.jsonl, the full row in a meta file inside the record) by commit, task, seed, ball, machine kind, who ran (agent, oracle, null), the launcher, the brief's version and why (grade, calibrate, replay)."""
     where = Path(dest)
     if not where.is_dir():
         return
@@ -81,6 +82,8 @@ def catalog(dest: str, case: Case, who: str, machine: str, out: dict, transcript
         "ball": case.truth.get("ball"),
         "machine": machine,
         "who": who,
+        "launcher": LAUNCHER,  # (a controlled variable: every trial's cold agent is a Haiku subagent of a Claude session, started with the brief `Case.prompt` makes; a different launcher is a different row)
+        "prompt_sha": hashlib.sha256((PREAMBLE + PREAMBLE_REAL).encode()).hexdigest()[:12],
         "total": out.get("total"),
         "inconclusive": out.get("inconclusive"),
         "axes": axes(out["total"], out.get("usage") or {}, out.get("earned")) if out.get("usage") and out.get("total") is not None else None,

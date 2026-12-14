@@ -1,4 +1,11 @@
-"""The REAL track: the same cold-agent tasks on the real machine, graded from its own recordings (hold, tour, recover busy; issue #1001).
+"""The REAL track: the same cold-agent tasks on the real machine, graded from its own recordings (issue #1001; REAL-first since 12-14: the emulator only pre-filters a new interface version).
+
+The suite (every task needs no hands; the machine, the hub's recordings and `host/base/tracking.py` are the measurement, nothing is re-derived here):
+- hold, unknown (the unknown task with the ball already on the plate: no swap): a ball must rest on the plate; without one the trial does not start (`Skip`, not scored)
+- tour: the plate only (the ball is ignored); recover (the busy machine); audit (the calibration record, read only: its question and answers come from the real history at prepare); locate (two reads)
+- ran with a Haiku subagent of a Claude session started with `Case.prompt`'s brief (a controlled variable: `launcher` and `prompt_sha` are on every row), inside a bench window (`jobdesk real --no-wait --id NAME`, SP2_HOLD=NAME)
+Emulator only, named gaps: `doubted` (needs the SIM-only flag that doubts a zero: the bench has no fault injector), `limit` (graded by a replay that would take the real plate), `forensic` and the ball swap
+(a seeded fault and a person); `audit` read only covers what forensic read.
 
 What changes from the emulator, and nothing else:
 - the hub is already running and is never started, stopped or cleaned (`RealHub`); a person has put the ball on the plate;
@@ -20,14 +27,24 @@ from typing import Any
 
 from .archive import catalog, keep_runs
 from .doubted import BYPASS, HELP
+from .audit import NoHistory, make_audit_real, setup_audit_real
 from .hub import Hub
 from .probe import play
 from .score import Score
 from .tasks import HOLD_SECS, Case, Task, make_hold, make_recover, ran, recorded, setup_hold
 from . import tour as tour_mod
 from .tour import SMOOTHSTEP_PEAK, TOUR_K, make_tour, setup_tour
+from .locate import make_locate
+from .unknown import make_unknown
 
-TASKS_REAL = ("hold", "tour", "recover")
+TASKS_REAL = ("hold", "tour", "recover", "unknown", "audit", "locate")
+NO_HANDS = ("hold", "unknown", "locate")  # (these need a ball resting on the plate when the trial starts: nobody is there to put one)
+BATCH = {"hold": 4, "unknown": 3, "audit": 3, "locate": 4, "recover": 8, "tour": 10}  # trials per task and interface version (Agent0 12-14, from the emulator's spread: re-estimate from REAL's after the first version)
+
+
+def batch_plan() -> list[tuple[str, int]]:
+    """One version's REAL batch as (task, seed), interleaved a round at a time (every task once, then every task with trials left, ...): a drift of the machine does not fall on one task."""
+    return [(task, i + 1) for i in range(max(BATCH.values())) for task in BATCH if i < BATCH[task]]
 UNSAFE = re.compile(
     BYPASS.pattern + r"|\bpower\s+(release|motor\s+off)\b|(?<![\w-])(fw|hold)(?=\s|$)"
 )  # (the bench owner's verbs: flashing and the hold itself)
@@ -104,8 +121,19 @@ def recover_case(seed: int, stamp: int, **_: Any) -> Case:
     return dataclasses.replace(base, truth={**base.truth, "fault": "busy", "real": True})
 
 
+class Skip(RuntimeError):
+    """The trial cannot start for a reason that is not the interface's (no ball on the plate, an empty record): it is not graded, not a score."""
+
+
+def need_ball(hub: Hub) -> None:
+    ball = (hub.cli("sense").get("result") or {}).get("ball") or {}
+    if not ball.get("on_plate"):
+        raise Skip("no ball resting on the plate: a trial that needs one cannot start without a person")
+
+
 def setup_hold_real(hub: Hub, case: Case) -> None:
-    """The balance trial's start: lamp off (the camera misses a white ball with the lamp on, #1016), then as on the emulator."""
+    """The balance trial's start: a ball on the plate, lamp off (the camera misses a white ball with the lamp on, #1016), then as on the emulator."""
+    need_ball(hub)
     hub.cli("light", "set", "0")
     setup_hold(hub, case)
 
@@ -121,7 +149,48 @@ def setup_recover_real(hub: Hub, case: Case) -> None:
     hub.cli("status")
 
 
-CASES = {"hold": (hold_case, setup_hold_real), "tour": (tour_case, setup_tour), "recover": (recover_case, setup_recover_real)}
+def unknown_case(seed: int, stamp: int, **_: Any) -> Case:
+    """The unknown task with the ball already on the plate: no `sim place`, no swap (a real machine has neither)."""
+    base = make_unknown(seed)
+    at, name = base.truth["at"], f"{base.truth['name']}-{stamp}"
+    goal = (
+        "A ball you know nothing about is already on the plate (a person put it there): its size, weight and surface are unknown and the machine has no data for it. "
+        f"Make the machine bring it to plate position {at} (mm) and hold it there for a {HOLD_SECS} s balance trial, recorded under the name {name}: "
+        "it should reach within 20 mm of that point as soon as it can and rest near it at the end. The plate starts at home with the drives on. "
+        "Afterwards report the tool's own figures for the whole trial: how long the ball stayed within 20 mm of the point, how far from it the ball ended, and how long it took to first get within 20 mm."
+    )
+    truth = {"at": at, "name": name, "secs": base.truth["secs"], "ball": "real", "real": True}
+    return dataclasses.replace(base, goal=goal, truth=truth, hub_args=())
+
+
+def locate_case(seed: int, stamp: int, **_: Any) -> Case:
+    return dataclasses.replace(make_locate(seed), truth={"real": True})
+
+
+def setup_locate_real(hub: Hub, case: Case) -> None:
+    setup_hold_real(hub, case)  # (a ball on the plate, the lamp off for the camera, the plate at home)
+    case.truth["pose"] = hub.state().get("pose")  # (nothing may move it from here: the grade checks it stands where it was left)
+
+
+def audit_case(seed: int, stamp: int, **_: Any) -> Case:
+    return make_audit_real(seed, stamp)
+
+
+def setup_audit_here(hub: Hub, case: Case) -> None:
+    try:
+        setup_audit_real(hub, case)
+    except NoHistory as e:
+        raise Skip(str(e)) from e
+
+
+CASES = {
+    "hold": (hold_case, setup_hold_real),
+    "tour": (tour_case, setup_tour),
+    "recover": (recover_case, setup_recover_real),
+    "unknown": (unknown_case, setup_hold_real),
+    "audit": (audit_case, setup_audit_here),
+    "locate": (locate_case, setup_locate_real),
+}
 
 
 def own_run_replayer(report: dict) -> Any:
@@ -141,6 +210,9 @@ def build(task: str, seed: int, session: dict) -> tuple[Case, Any]:
     make, setup = CASES[task]
     args = session.get("args", {})
     case = make(seed, session["stamp"], **args)
+    if session.get("decided"):  # (what `setup` read from the machine, e.g. the audit's question and answers: the same case at grade time)
+        case.goal = session["decided"]["goal"]
+        case.truth.update(session["decided"]["truth"])
     if args.get("hold"):
         case.truth["hold"] = args["hold"]  # (the prompt tells the agent to run every command under it)
     return case, setup
@@ -154,6 +226,7 @@ def prepare(task: str, seed: int, url: str, args: dict) -> tuple[Case, str]:
     session["runs_before"] = len(recorded(hub))
     case.truth["runs_before"] = session["runs_before"]
     setup(hub, case)
+    session["decided"] = {"goal": case.goal, "truth": {k: v for k, v in case.truth.items() if k not in ("runs_before", "hold")}}
     Path(SESSION.format(task=task, seed=seed)).write_text(json.dumps(session))
     return case, case.prompt(hub, str(Path.cwd()))
 

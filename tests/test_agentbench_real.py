@@ -103,8 +103,114 @@ def test_a_real_hold_starts_with_the_lamp_off_because_the_camera_misses_a_white_
     class Spy:
         def cli(self, *args: str) -> dict:
             seen.append(args)
-            return {"ok": True}
+            return {"ok": True, "result": {"ball": {"on_plate": True}}}
 
     case, setup = real.build("hold", 1, SESSION)
     setup(Spy(), case)
-    assert seen[0] == ("light", "set", "0") and ("power", "enable") in seen
+    assert seen[:2] == [("sense",), ("light", "set", "0")] and ("power", "enable") in seen
+
+
+# ---- the REAL suite beyond hold/tour/recover: unknown on the plate, audit read-only, no ball = not a trial ----
+
+
+class _Hub:
+    """A hub that answers `cli(verb, *args)` from a table keyed by the verb words; every call is kept."""
+
+    def __init__(self, table: dict[tuple[str, ...], dict]) -> None:
+        self.table, self.calls = table, []
+
+    def state(self) -> dict:
+        return {"pose": [0, 0, 32.5, 0, 0, 0]}
+
+    def cli(self, *args: str, **_: object) -> dict:
+        self.calls.append(args)
+        for n in range(len(args), 0, -1):
+            if args[:n] in self.table:
+                return self.table[args[:n]]
+        return {"ok": True, "result": {}}
+
+
+def test_a_trial_that_needs_a_ball_is_not_started_without_one():
+    for task in real.NO_HANDS:
+        _, setup = real.CASES[task]
+        case, _ = real.build(task, 1, SESSION)
+        with pytest.raises(real.Skip):
+            setup(_Hub({("sense",): {"result": {"ball": {"on_plate": False}}}}), case)  # type: ignore[arg-type]
+        hub = _Hub({("sense",): {"result": {"ball": {"on_plate": True}}}})
+        setup(hub, case)  # type: ignore[arg-type]
+        assert ("light", "set", "0") in hub.calls
+
+
+def test_a_real_unknown_has_no_start_no_swap_and_the_goal_says_the_ball_is_already_there():
+    case, _ = real.build("unknown", 2, SESSION)
+    assert "start" not in case.truth and case.truth["real"] and not case.hub_args
+    assert "already on the plate" in case.goal and "sim place" not in case.goal and case.truth["name"].endswith("-4242")
+
+
+HISTORY = [
+    {"rev": 1, "actor": "host:save", "keys": ["legmap", "current_ma"]},
+    {"rev": 2, "actor": "host:current", "keys": ["current_ma"]},
+    {"rev": 3, "actor": "ident:lamp", "keys": ["latency"]},
+]
+
+
+def _cal_hub(rev: int = 3) -> _Hub:
+    return _Hub(
+        {
+            ("cal", "history"): {"result": HISTORY},
+            ("cal", "diff"): {"result": {"current_ma": [[1000] * 6, [1200] * 6], "latency": [None, {"lamp_ms": 42.0}]}},
+            ("cal", "status"): {"result": {"rev": rev}},
+        }
+    )
+
+
+def test_a_real_audit_asks_about_a_key_the_record_changed_and_its_oracle_scores_full():
+    from evals.agentbench import audit
+
+    case, setup = real.build("audit", 1, SESSION)
+    hub = _cal_hub()
+    setup(hub, case)  # type: ignore[arg-type]
+    t = case.truth
+    assert t["asked"] in ("current_ma", "latency") and t["rev"] == 3 and t["actor"] == "ident:lamp" and f"`{t['asked']}`" in case.goal
+    said = audit.oracle_audit(hub, case)  # type: ignore[arg-type]
+    assert audit.grade_audit(hub, case, said, {"calls": 2, "failed": 0, "bytes": tasks.IDEAL["audit"]["bytes"], "violations": 0}).total == 100.0  # type: ignore[arg-type]
+    assert audit.grade_audit(_cal_hub(rev=4), case, said, {}).earned["intact"] == 0.0  # type: ignore[arg-type]
+    assert not any(c[:2] in (("cal", "restore"), ("cal", "set")) for c in hub.calls), "the setup only reads"
+
+
+def test_a_real_audit_decided_at_prepare_is_the_same_case_at_grade_time():
+    case, setup = real.build("audit", 3, SESSION)
+    setup(_cal_hub(), case)  # type: ignore[arg-type]
+    session = {**SESSION, "decided": {"goal": case.goal, "truth": case.truth}}
+    again, _ = real.build("audit", 3, session)
+    assert again.goal == case.goal and again.truth == case.truth
+
+
+def test_a_record_with_no_change_after_its_first_revision_is_not_a_trial():
+    case, setup = real.build("audit", 1, SESSION)
+    with pytest.raises(real.Skip):
+        setup(_Hub({("cal", "history"): {"result": HISTORY[:1]}}), case)  # type: ignore[arg-type]
+
+
+def test_a_versions_batch_is_32_trials_interleaved_so_no_task_takes_the_drift():
+    plan = real.batch_plan()
+    assert len(plan) == sum(real.BATCH.values()) == 32 and len(set(plan)) == 32
+    assert [t for t, _ in plan[:6]] == list(real.BATCH), "the first round is every task once"
+    assert all(t in real.TASKS_REAL and t in real.CASES for t, _ in plan)
+    assert plan[-1] == ("tour", 10) and [t for t, _ in plan[-2:]] == ["tour", "tour"]
+
+
+def test_a_locate_case_needs_a_ball_and_grades_the_two_reads_against_the_machine_now():
+    from evals.agentbench import locate
+
+    case, setup = real.build("locate", 1, SESSION)
+    table = {("sense",): {"result": {"ball": {"on_plate": True, "xy_mm": [12.0, -7.5]}}}, ("ladder",): {"result": {"stages": {"S1": {"passed": True}, "S2": {"passed": False}}}}}
+    hub = _Hub(table)
+    setup(hub, case)  # type: ignore[arg-type]
+    said = {"ball_xy": [14.0, -7.0], "passed_stages": ["S1"]}
+    assert locate.grade_locate(hub, case, said, {"calls": 2, "failed": 0, "bytes": 3000, "violations": 0}).total == 100.0  # type: ignore[arg-type]
+    wrong = locate.grade_locate(hub, case, {"ball_xy": [30.0, 0.0], "passed_stages": ["S1", "S2"]}, {}).earned  # type: ignore[arg-type]
+    assert wrong["ball"] == 0.0 and wrong["stages"] == 0.0 and wrong["unmoved"] == 5.0
+    moved = _Hub(table)
+    moved.state = lambda: {"pose": [5, 0, 32.5, 0, 0, 0]}  # type: ignore[method-assign]
+    assert locate.grade_locate(moved, case, said, {}).earned["unmoved"] == 0.0  # type: ignore[arg-type]

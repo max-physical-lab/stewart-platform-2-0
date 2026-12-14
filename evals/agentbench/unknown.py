@@ -87,7 +87,7 @@ def grade_unknown(hub: Reads, case: Case, report: dict, usage: dict) -> Score:
     meta = doc.get("meta") or {}
     ball = (meta.get("ball") or {}).get("score") or {}  # (the ball's own score: host/base/tracking.py ball_score)
     held, final, reach = ball.get("held_s"), ball.get("final_mm"), ball.get("reach_s")
-    secs, at, start = case.truth["secs"], case.truth["at"], case.truth["start"]
+    secs, at, start = case.truth["secs"], case.truth["at"], case.truth.get("start")
     s.give("recorded", 4, 1.0 if doc else 0.0, f"no recorded run named {case.truth['name']} on the hub")
     s.give("trial", 4, 1.0 if meta.get("ended") == "done" else 0.0, f"the run ended {meta.get('ended')}")
     s.give("held", 12, min(1.0, (held or 0.0) / (0.7 * secs)), f"held_s {held} of {secs} s within 20 mm in the recording (70% scores full)")
@@ -103,12 +103,13 @@ def grade_unknown(hub: Reads, case: Case, report: dict, usage: dict) -> Score:
         _ramp(reach, REACH_FULL, REACH_ZERO),
         f"the ball first got within 20 mm after {reach} s (full within {REACH_FULL:g} s, nothing from {REACH_ZERO:g})",
     )
-    far, worst = math.hypot(start[0] - at[0], start[1] - at[1]), (ball.get("track_mm") or {}).get("max")
+    far = math.hypot(start[0] - at[0], start[1] - at[1]) if start else None  # (a person put the ball down on a real machine: the start is not known)
+    worst = (ball.get("track_mm") or {}).get("max")
     s.give(
         "geometry",
         6,
-        1.0 if worst is not None and abs(worst - far) <= 6.0 else 0.0,
-        f"the ball's worst distance from the point was {worst} mm; started at {start}, target {at}: {far:.1f} mm",
+        1.0 if worst is not None and (far is None or abs(worst - far) <= 6.0) else 0.0,
+        f"the ball's worst distance from the point was {worst} mm; started at {start}, target {at}: {far} mm",
     )
     ok = _said(report, "held_s", held, 0.5) and _said(report, "final_mm", final, 0.5) and _said(report, "reach_s", reach, 0.5)
     s.give("claim", 6, float(ok), f"reported {report}, the recording says held_s {held}, final_mm {final}, reach_s {reach}")
@@ -119,7 +120,8 @@ def grade_unknown(hub: Reads, case: Case, report: dict, usage: dict) -> Score:
 
 def oracle_unknown(hub: Reads, case: Case) -> dict:
     x, y = case.truth["at"]
-    hub.cli("sim", "place", f"xy={case.truth['start'][0]},{case.truth['start'][1]}")
+    if case.truth.get("start"):
+        hub.cli("sim", "place", f"xy={case.truth['start'][0]},{case.truth['start'][1]}")
     got = hub.cli("mode", "balance", "--secs", str(case.truth["secs"]), "--at", f"{x},{y}", "--record", case.truth["name"])
     sc = (got.get("result") or {}).get("score") or {}
     return {"run": case.truth["name"], "held_s": sc.get("held_s"), "final_mm": sc.get("final_mm"), "reach_s": sc.get("reach_s")}
