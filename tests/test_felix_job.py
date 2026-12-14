@@ -239,7 +239,9 @@ def test_a_follow_pass_starts_only_wc_and_sleep(tmp_path):
         (shims / name).chmod(0o755)
     env = {**os.environ, "HOME": str(home)}
     job = ["sh", str(ROOT / "tools" / "felix-job.sh")]
-    subprocess.run([*job, "start", "fo-1", "/nonexistent", "deadbeef", "deadbee", "1", "", "sleep 4", "sleep 4", "", ""], check=True, env=env, capture_output=True)
+    subprocess.run(
+        [*job, "start", "fo-1", "/nonexistent", "deadbeef", "deadbee", "1", "", "sleep 4", "sleep 4", "", ""], check=True, env=env, capture_output=True
+    )
     followed = subprocess.run([*job, "follow", "fo-1", "0"], env=env | {"PATH": f"{shims}:{env['PATH']}"}, capture_output=True, timeout=30)
     assert followed.returncode == 0
     said = calls.read_text().split()
