@@ -89,6 +89,12 @@ def who(live, page) -> str | None:
     return _info(live.lease, page).get("who")
 
 
+def owner_meta(live, page) -> dict:
+    """The recording's `who` ({} when the page claimed under no name): who a run is found by (#1005)."""
+    name = who(live, page)
+    return {"who": name} if name else {}
+
+
 def gui_refusal(live, msg: dict, page) -> str | None:
     """Why a non-GUI connection may not send this (gui_only), or None."""
     v = verbs.find(msg)

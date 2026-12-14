@@ -46,7 +46,10 @@ def _sha256(path: Path) -> str:
     return h.hexdigest()
 
 
-def write_manifest(tape: Path, doc_path: Path, doc: dict, end: dict | None, into: Path | None = None) -> Path:
+PINS = ("git", "fw", "cfg", "calibration_sha", "rig_sha", "robot_hash", "machine")  # what a run is a run of, as its tape's header says
+
+
+def write_manifest(tape: Path, doc_path: Path, doc: dict, end: dict | None, into: Path | None = None, header: dict | None = None) -> Path:
     """The manifest of the bundle whose tape is `tape` and whose document `doc` was written to `doc_path`; written whole or not at all
     (a temporary file renamed). `end`: the tape's end line (None: a tape/0 file). `into`: the folder to write it in (default: beside the tape, where
     the catalogue reads it; an offline reader of someone else's tapes names its own, so it writes nothing there)."""
@@ -55,6 +58,8 @@ def write_manifest(tape: Path, doc_path: Path, doc: dict, end: dict | None, into
     m = {
         "schema": SCHEMA,
         "name": doc["name"],
+        "pins": {k: (header or {}).get(k) for k in PINS},  # (with `who`: the index a run is found by, #1005)
+        "who": ((header or {}).get("meta") or {}).get("who"),
         "label": doc.get("label", doc["name"]),
         "kind": meta.get("kind"),
         "machine": meta.get("machine"),

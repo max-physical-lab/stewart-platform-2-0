@@ -369,7 +369,7 @@ def export(path: str | Path, out_dir: str | Path | None = None, name: str | None
     out = Path(out_dir) if out_dir is not None else paths.runs_dir()
     out.mkdir(parents=True, exist_ok=True)
     written = write_doc(out, doc, rig)
-    runbundle.write_manifest(p, written, doc, rec.end, None if manifest_dir is None else Path(manifest_dir))
+    runbundle.write_manifest(p, written, doc, rec.end, None if manifest_dir is None else Path(manifest_dir), header=rec.header)
     return {"name": stem, "path": str(written), "samples": len(doc["t"]), "kind": kind, "tracking": doc["meta"].get("tracking"), "problems": []}
 
 

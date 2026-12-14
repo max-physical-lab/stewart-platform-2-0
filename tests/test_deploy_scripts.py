@@ -80,14 +80,21 @@ def test_sp2_host_execs_with_env(tmp_path):
     assert f"SP2_ROUTINES_DIR={tmp_path / 'state' / 'routines'}\n" in envs
 
 
-def test_sp2_host_sim_has_no_log_and_rotates(tmp_path):
+def hub_argv(tmp: Path, state: Path) -> list[str]:
+    """The host.server arguments the service shell ran, without the `--log` every hub gets: it names a file in that hub's own `state`."""
+    argv = (tmp / "uv-argv").read_text().split()[5:]
+    assert argv[-2] == "--log" and Path(argv[-1]).parent == state / "links" and Path(argv[-1]).name.startswith("link-"), argv
+    return argv[:-2]
+
+
+def test_sp2_host_sim_logs_in_its_own_state_and_rotates(tmp_path):
     env = host_env(tmp_path, "sim", "SP2_MACHINE=emu\nSP2_LOG_MAX_MB=0\n", ifconfig="echo 'inet 100.118.39.104 netmask 0xffffffff'", uv=UV_RECORD)
     logs = tmp_path / "state" / "logs"
     logs.mkdir()
     (logs / "sim.err.log").write_bytes(b"x" * 2048)
     r = subprocess.run(["sh", str(DEPLOY / "sp2-host.sh"), "sim"], env=env, capture_output=True, text=True, timeout=30)
     assert r.returncode == 0, r.stderr
-    assert (tmp_path / "uv-argv").read_text().split()[5:] == ["8730", "100.118.39.104", "--machine", "emu"]
+    assert hub_argv(tmp_path, tmp_path / "state" / "sim") == ["8730", "100.118.39.104", "--machine", "emu"]
     assert (logs / "sim.err.log").stat().st_size == 0 and (logs / "sim.err.log.1").stat().st_size == 2048
     envs = (tmp_path / "uv-env").read_text()  # its own state, not the real machine's (12-01: SIM's trims wrote the real calibration JSON)
     assert f"SP2_STATE_DIR={tmp_path / 'state' / 'sim'}\n" in envs and (tmp_path / "state" / "sim").is_dir()
@@ -96,12 +103,12 @@ def test_sp2_host_sim_has_no_log_and_rotates(tmp_path):
     )  # ... but the saved routines are the real hub's: one catalogue, whichever hub saved a routine
 
 
-def test_sp2_host_runs_the_sim_hub_on_the_emulator_with_its_camera_and_no_link_log(tmp_path):
-    """E3: the SIM hub is the C firmware's emulator (SP2_MACHINE=emu, SP2_CAMERA=emu); its run is reproduced, not logged."""
+def test_sp2_host_runs_the_sim_hub_on_the_emulator_with_its_camera(tmp_path):
+    """E3: the SIM hub is the C firmware's emulator (SP2_MACHINE=emu, SP2_CAMERA=emu); it keeps its event log like every hub (#1003)."""
     env = host_env(tmp_path, "sim", "SP2_MACHINE=emu\nSP2_CAMERA=emu\n", ifconfig="echo 'inet 100.118.39.104 netmask 0xffffffff'", uv=UV_RECORD)
     r = subprocess.run(["sh", str(DEPLOY / "sp2-host.sh"), "sim"], env=env, capture_output=True, text=True, timeout=30)
     assert r.returncode == 0, r.stderr
-    assert (tmp_path / "uv-argv").read_text().split()[5:] == ["8730", "100.118.39.104", "--machine", "emu", "--camera", "emu"]
+    assert hub_argv(tmp_path, tmp_path / "state" / "sim") == ["8730", "100.118.39.104", "--machine", "emu", "--camera", "emu"]
 
 
 def test_sp2_host_passes_the_stage_cap_the_env_file_sets_and_none_otherwise(tmp_path):
@@ -114,7 +121,7 @@ def test_sp2_host_passes_the_stage_cap_the_env_file_sets_and_none_otherwise(tmp_
             ["sh", str(DEPLOY / "sp2-host.sh"), "sim"], env=host_env(d, "sim", text, ifconfig=up, uv=UV_RECORD), capture_output=True, text=True, timeout=30
         )
         assert r.returncode == 0, r.stderr
-        assert (d / "uv-argv").read_text().split()[5:] == ["8730", "100.118.39.104", "--machine", "emu", *want]
+        assert hub_argv(d, d / "state" / "sim") == ["8730", "100.118.39.104", "--machine", "emu", *want]
 
 
 def test_install_refuses_real_when_gate_fails(tmp_path):

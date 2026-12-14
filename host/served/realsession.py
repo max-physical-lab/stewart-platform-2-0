@@ -1,9 +1,8 @@
 """The host driving a real (or emulated) machine, headless: the bring-up session.
 
 The same Host as the live session's (host/session/host.py), on the wall clock (host/served/realrun.py), over host/machine/realmachine.py.
-It is what bring-up needs before the pages do: connect (the
-calibration refused if absent: host/session/machsel.py), power (enable, release, stop, clear), hold, a certified way home and
-Balance, a status report, the event log. The real machine
+It is what bring-up needs before the pages do: connect (the calibration refused if absent: host/session/machsel.py), power (enable, release,
+stop, clear), hold, a certified way home and Balance, a status report, the event log. The real machine
 has no ball or camera here (the camera pipeline is its own), so Balance levels the plate about home.
 
 Safety: a release is not guarded on the pose (host/safety/powerrules.py: 2.0's gearbox holds a released plate by its friction). Enable is
@@ -28,6 +27,7 @@ from host.emu import geomsim
 from host.calrun import reconcile, zerocheck, zerostate
 from host.session import machsel
 from core import paths
+from source import provenance as code
 from ..safety import powerrules, powerview
 from host.rules.opening import Opening
 from host.machine.absent import AbsentMachine
@@ -172,12 +172,12 @@ class Session:
         twin = Twin(ball) if twin is None else twin
         with contextlib.ExitStack() as own, contextlib.ExitStack() as parts:  # own: until the open succeeds; parts: until the session has them
             clock = _clock(scale, spec.kind == "emu", parts)
-            log = EventLog(log_path, clock, raw=log_path is not None)
+            log = EventLog(log_path, clock, raw=spec.kind != "emu")  # (an emulator's wire bytes are its own model's, ~12 GB/day)
             own.callback(_quietly, log.close)
             own.callback(_quietly, _close_all, unread)
             geom = calgeom.geom_of(rig) if rig is not None else None
             try:
-                log.add("session", machine=str(spec), scale=scale, rate=rate, camera=camera)
+                log.add("session", machine=str(spec), git=code.commit(), scale=scale, rate=rate, camera=camera)
                 if prepare:
                     twin.get()  # (before the link opens: a host silent for 250 ms makes the G474 report host_quiet and hold at the measured pose)
                 if own_twin:

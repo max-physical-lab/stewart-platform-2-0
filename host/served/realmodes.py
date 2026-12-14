@@ -19,6 +19,7 @@ from core import paths
 
 from control.balancer import trial_overrides
 from host.base.policyhooks import Policed, Targets
+from host.session import leasing
 from host.session import modegate
 from host.session.policy import CERTIFY_S
 from ..safety.ladder import TOP, Evidence, Ladder, scale_ok, status
@@ -132,7 +133,14 @@ def start(live, page, msg: dict) -> None:
         realrecord.ServedRecording(
             p.request.record,
             f"trial {p.request.mode}",
-            {"mode": p.request.mode, "stage": p.stage, "scale": p.scale, "machine": str(live.spec), **({"ctl": p.request.ctl} if p.request.ctl else {})},
+            {
+                "mode": p.request.mode,
+                "stage": p.stage,
+                "scale": p.scale,
+                "machine": str(live.spec),
+                **({"ctl": p.request.ctl} if p.request.ctl else {}),
+                **leasing.owner_meta(live, page),
+            },
             video_s=min(p.request.secs + 30.0, 600.0),  # a trial is filmed: the trial and a margin (camd ends a video at 600 s at most)
         )
         if p.request.record is not None

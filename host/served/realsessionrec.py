@@ -9,6 +9,8 @@ the certify worker as a script's are (realrecord.save_soon)."""
 
 from __future__ import annotations
 
+from host.session import leasing
+
 from . import realrecord
 
 MAX_S = 120.0  # s: the longest session recording. The tap keeps its rows in memory until the files are made; tests/test_session_rec.py derives it from the
@@ -26,18 +28,18 @@ def state(live, now: float) -> dict | None:
 def verb(live, page, msg: dict) -> None:
     """The `rec` verb's handler: start (name?, label?) or end (named end, not stop: the page's gate treats a key that ends in `stop` as a Stop, never locked). Refused (ValueError) with the reason."""
     if msg.get("action") == "start":
-        start(live, msg.get("name"), msg.get("label"))
+        start(live, msg.get("name"), msg.get("label"), leasing.owner_meta(live, page))
     elif not finish(live, "ended"):  # (the verb table has these two rows)
         raise ValueError("rec end: no session recording is on")
 
 
-def start(live, name: str | None, label: str | None) -> None:
+def start(live, name: str | None, label: str | None, owner: dict | None = None) -> None:
     s = live.session
     if live.absent:
         raise ValueError("rec start: no device is plugged in: there is nothing to record")
     name = name or realrecord.stamp_name(str(live.spec), "session")
     label = label or f"{live.spec} machine: session"
-    rec = realrecord.ServedRecording(name, label, {"kind": "session", "machine": str(live.spec)})
+    rec = realrecord.ServedRecording(name, label, {"kind": "session", "machine": str(live.spec), **(owner or {})})
     with live.swap, s.runner.lock:  # (the swap, as demote takes it: a demote between the read above and here is seen, not attached to)
         if live.absent or live.session is not s:
             raise ValueError("rec start: the device went away: nothing to record")

@@ -16,11 +16,9 @@ else
   [ -z "${SP2_TRUTH_BALL:-}" ] || set -- "$@" --truth-ball "$SP2_TRUTH_BALL" # unset: the emulator's ball is the one the host believes (--ball)
   [ -z "${SP2_BALL:-}" ] || set -- "$@" --ball "$SP2_BALL" # unset: the bench's ball (hw/ball.py BENCH), for both hubs
   [ -z "${SP2_STAGE_MAX:-}" ] || set -- "$@" --stage-max "$SP2_STAGE_MAX"
-  case $machine in
-  real*)
-    mkdir -p "$state/links"
-    set -- "$@" --log "$state/links/link-$(date -u +%Y%m%d-%H%M%S).jsonl"
-    ;;
-  esac
+  # Every hub keeps its session's event log (#1003); the wire bytes go beside it for a real machine only (host/served/realsession.py).
+  links=${SP2_STATE_DIR:-$state}/links # this hub's own state: SIM's log never lands beside REAL's
+  mkdir -p "$links"
+  set -- "$@" --log "$links/link-$(date -u +%Y%m%d-%H%M%S).jsonl"
   module=host.server
 fi

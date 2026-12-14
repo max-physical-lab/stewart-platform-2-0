@@ -226,7 +226,13 @@ def record(live, page, msg: dict) -> None:
     ):  # a session recording is on: its tape holds this run (one bundle, never two taps: refuse_second_tap)
         realscripts.start(live, page, loaded, None)
         return
-    meta = {"script": realscripts.ROUTINE, "params": loaded.params, **loaded.meta, "machine": str(spec)}  # (the rate: ServedRecording.attach)
+    meta = {
+        "script": realscripts.ROUTINE,
+        "params": loaded.params,
+        **loaded.meta,
+        "machine": str(spec),
+        **leasing.owner_meta(live, page),
+    }  # (the rate: ServedRecording.attach)
     rec = realrecord.ServedRecording(msg.get("record") or routinerun.run_name(loaded.name), f"{spec} machine: {loaded.script().label}", meta)
     realmodes.refuse_second_tap(live, rec)  # (drive checks it again under the tick's lock)
     realscripts.start(live, page, loaded, rec)

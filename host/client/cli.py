@@ -97,7 +97,7 @@ def parser(full: bool = False) -> argparse.ArgumentParser:
     ap = AgentParser(prog="host.client", description=(__doc__ or "").splitlines()[0], epilog=NOTES)
     ap.add_argument("--hub", default="dev", help="dev (default) | sim | real | emu:<port> | URL")
     ap.add_argument("--timeout", type=float, default=30.0, help="s to connect, and for a command to take effect")
-    ap.add_argument("--who", help="what a claim calls this client (shown to the pages)")
+    ap.add_argument("--who", help="what a claim calls this client (shown to the pages, kept in recordings; default: SP2_WHO, else the Claude session id)")
     sub = ap.add_subparsers(dest="cmd", required=True)
     sub.add_parser("hello", help="machine, rig, home, modes, build").add_argument("--full", action="store_true", help="every key but verbs")
     _full(sub.add_parser("frame"))
@@ -477,7 +477,7 @@ def main(argv=None) -> None:
     try:
         if isinstance(row, Route):
             return _route(url, row, ns, ns.timeout)
-        with Client(url, ns.timeout, who=ns.who) as c:
+        with Client(url, ns.timeout, who=ns.who or os.environ.get("SP2_WHO") or os.environ.get("CLAUDE_CODE_SESSION_ID", "")[:8] or None) as c:
             _run(c, ns, row, msg, label)
     except (KeyboardInterrupt, Exception) as e:  # noqa: BLE001 whatever ends a command ends it with the one document (#640); SystemExit passes
         if envelope.emitted():  # (the command's document is out: a Ctrl-C or an error while the connection closes is not a second one, #670)
