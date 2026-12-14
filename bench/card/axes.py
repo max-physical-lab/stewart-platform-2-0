@@ -30,7 +30,9 @@ def quantile(v: list[float], q: float) -> float | None:
 
 
 def _pool(recs: Records, key: str, where: str = "steps") -> list[float]:
-    return [x[key] for r in recs for x in r.get(where, []) if x.get(key) is not None]
+    """The values of `key` over the pool `where` of the records. The step and push numbers are of the ball, so a trial that lost it (tracking lost: its
+    later steps are a plate holding at its cap over no ball) gives none: the loss is the tracking_lost_rate axis's to say."""
+    return [x[key] for r in recs if where == "swap" or not r["tracking_lost"] for x in r.get(where, []) if x.get(key) is not None]
 
 
 def _dist(key: str, q: float, where: str = "steps") -> Callable[[Records], float | None]:
@@ -39,8 +41,8 @@ def _dist(key: str, q: float, where: str = "steps") -> Callable[[Records], float
 
 def _ratio(num: str, den: str, scale: float = 1.0) -> Callable[[Records], float | None]:
     def f(recs: Records) -> float | None:
-        d = sum(s[den] for r in recs for s in r["steps"] if s.get(den) is not None and s.get(num) is not None)
-        n = sum(s[num] for r in recs for s in r["steps"] if s.get(den) is not None and s.get(num) is not None)
+        kept = [s for r in recs if not r["tracking_lost"] for s in r["steps"] if s.get(den) is not None and s.get(num) is not None]
+        d, n = sum(s[den] for s in kept), sum(s[num] for s in kept)
         return None if d <= 0 else scale * n / d
 
     return f

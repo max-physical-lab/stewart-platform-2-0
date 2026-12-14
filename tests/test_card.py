@@ -255,3 +255,12 @@ def test_swaps_are_marked_where_the_read_radius_changes_in_the_order_run():
         None,
         False,
     ]  # (a trial that says so itself keeps it; the first is not known to follow one)
+
+
+def test_the_step_axes_read_only_the_trials_that_kept_the_ball_and_the_loss_is_its_own_axis():
+    kept = measure(make(lambda t: (50.0 * math.exp(-t), 0.0)))
+    lost = measure(make(lambda t: (50.0 * math.exp(-t), 0.0) if t < 10 else (500.0, 0.0)))  # (the ball is off the plate at the end)
+    assert lost["tracking_lost"] and not kept["tracking_lost"]
+    assert BY_NAME["hold_mm_p50"].value([lost]) is None and BY_NAME["slips_per_min"].value([lost]) is None
+    assert BY_NAME["hold_mm_p50"].value([lost, kept]) == BY_NAME["hold_mm_p50"].value([kept])
+    assert BY_NAME["tracking_lost_rate"].value([lost, kept]) == 0.5
