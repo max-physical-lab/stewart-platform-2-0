@@ -138,7 +138,7 @@ def _history_row(e: calhist.Entry, files: dict[int, calhist.Entry], key: str | N
 def history(limit: int = 50, key: str | None = None) -> list[dict]:
     """cal.history: the newest `limit` revs (at most 200), oldest first: rev, time, actor, reason, the keys it wrote, and `changed`: {key: {from, to}}
     against the rev before for the values that fit (SHORT); `long` names the changed keys whose values do not. With `key`: the newest `limit` revs
-    that wrote it, `changed` holding that key alone, whole."""
+    that wrote it, `changed` holding that key alone, whole; the key's first write is marked `initial` (nothing before it was changed)."""
     if not 1 <= limit <= 200:
         raise ValueError("cal history: limit 1..200")
     every = store().history()
@@ -146,7 +146,10 @@ def history(limit: int = 50, key: str | None = None) -> list[dict]:
     wrote = every if key is None else [e for e in every if key in e.keys]
     if key is not None and not wrote:
         raise ValueError(f"cal history: no rev wrote the key {key!r}: one of {', '.join(sorted({k for e in every for k in e.keys}))}")
-    return [_history_row(e, files, key) for e in wrote[-limit:]]
+    rows = [_history_row(e, files, key) for e in wrote[-limit:]]
+    if key is not None and len(wrote) <= limit and rows[0].get("changed", {}).get(key, {}).get("from") is None:
+        rows[0]["initial"] = True
+    return rows
 
 
 def diff(a: int, b: int) -> dict:

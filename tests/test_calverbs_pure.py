@@ -97,6 +97,9 @@ def test_history_of_one_key_finds_its_revs_and_shows_a_long_value_whole(cal_file
     assert row["changed"] == {"pending": {"from": None, "to": long}} and "long" not in row
     assert [r["reason"] for r in calreads.history(1, key="current_ma")] == ["current 1200"]  # (the newest that wrote it, not the newest rev's row)
     assert [r["reason"] for r in calreads.history(50, key="current_ma")][-2:] == ["current 1100", "current 1200"]
+    first, *later = calreads.history(50, key="current_ma")
+    assert first["initial"] and not any("initial" in r for r in later)  # (rev 1 read as the key's first change, #1134)
+    assert "initial" not in calreads.history(1, key="current_ma")[0]
     with pytest.raises(ValueError, match="no rev wrote the key 'zeroz'.*current_ma"):
         calreads.history(50, key="zeroz")
 
