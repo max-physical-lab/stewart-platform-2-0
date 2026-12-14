@@ -79,7 +79,7 @@ def rest(machine, cal: imucal.Cal | None = None, between: Callable[[], None] | N
     """The plate IMU's mean specific force and mean rate at rest (reads of SECS link s until MIN_SAMPLES, WINDOWS at most; the stream stopped
     after), gravity's bias and gain removed by `cal`. A read can come back short: the listen ends at 50 ms of quiet (host/machine/realesp.py
     QUIET), and lines can be lost on the link (`lost`); which one cut REAL's probe read to 45 is in the refusal. `between`: called after each read
-    (the slip sentinel looks at the reads there: a move and back inside the window is seen, #541)."""
+    (the tilt watch looks at the reads there: a move and back inside the window is seen, #541)."""
     machine.esp(IM.RANGE.command)
     texts: list[str] = []
     reads: list[tuple[int, int]] = []  # (IMU samples, lines the link lost) per read

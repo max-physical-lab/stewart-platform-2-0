@@ -10,7 +10,7 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 
-from host.calrun import slipwatch
+from host.calrun import restwindow
 from host.link.calmodel import TURN
 from host.link.linkio import LinkError
 from host.safety import continuity as c
@@ -326,7 +326,7 @@ def test_decide_asks_each_leg_once_per_retry_period():
 
 
 def test_decide_with_no_fresh_pose_and_no_imu_refuses_each_named_leg_saying_so(monkeypatch):
-    monkeypatch.setattr(slipwatch, "gravity_window", lambda s, st: "no ESP")
+    monkeypatch.setattr(restwindow, "gravity_window", lambda s, st: "no ESP")
     s, _ = _session(fresh=False)
     t = Turns()
     t.applied = {2: 0.2}  # a reference the G474 holds: the refusal is the camera's, not the basis's
@@ -402,11 +402,9 @@ def test_no_seed_without_a_clean_verified_recovery(make):
 def test_the_last_pose_and_the_imu_together_confirm_a_leg_with_no_camera(monkeypatch, moved, tilt, confirmed):
     """A plate with no calibration board never gets a camera pose: the reads continuing the keeper's last pose and fitting the plate IMU confirm
     them with no person; either witness missing leaves them unconfirmed."""
-    from host.calrun import slipwatch
-
     keeper = SimpleNamespace(path="/x", frame=lambda: None)
     monkeypatch.setattr(c, "read_last_pose", lambda path, frame=None: SimpleNamespace(q=np.zeros(6), doubt=()))
-    monkeypatch.setattr(slipwatch, "rest_tilt", lambda s: tilt)
+    monkeypatch.setattr(restwindow, "rest_tilt", lambda s: tilt)
     s, _ = _session(fresh=False, keeper=keeper)
     t = Turns()
     t.gone = set(range(6))
@@ -417,12 +415,10 @@ def test_the_last_pose_and_the_imu_together_confirm_a_leg_with_no_camera(monkeyp
 def _imu_alone(monkeypatch, tilts):
     """A waiting session with no camera whose reads continue the last pose: only the plate IMU is left to answer, with `tilts` (deg) in turn.
     -> (the session, the answers not yet asked for)."""
-    from host.calrun import slipwatch
-
     keeper = SimpleNamespace(path="/x", frame=lambda: None)
     monkeypatch.setattr(c, "read_last_pose", lambda path, frame=None: SimpleNamespace(q=np.zeros(6), doubt=()))
     left = list(tilts)
-    monkeypatch.setattr(slipwatch, "rest_tilt", lambda s: left.pop(0))
+    monkeypatch.setattr(restwindow, "rest_tilt", lambda s: left.pop(0))
     return _session(fresh=False, keeper=keeper)[0], left
 
 

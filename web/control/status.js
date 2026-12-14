@@ -32,14 +32,14 @@ function detail(f) {
 
 export function status(f, { mode, goal = null, target, settle }) {
   const h = f.host, d = detail(f);
-  return slipped(f, hostLine(f, h, d) ?? modeLine(h, d, { mode, goal, target, settle, f }));
+  return doubted(f, hostLine(f, h, d) ?? modeLine(h, d, { mode, goal, target, settle, f }));
 }
 
-// the slip sentinel (host/calrun/slipwatch.py): at rest the plate IMU's gravity parts from the encoders' reads; told over whatever else is said
-function slipped(f, line) {
-  const slip = f.cal?.slip;
-  if (slip?.status !== 'slip') return line;
-  return { ...line, tone: 'alarm', say: `slip: the plate IMU disagrees with the encoders (CLI: ${slip.next}). ${line.say}` };
+// the IMU tilt watch (host/calrun/tiltwatch.py): at rest the plate IMU's tilt disagrees with the encoders' FK for CONFIRM_HOLDS looks in a row, so the zeros are doubted; told over whatever else is said
+function doubted(f, line) {
+  const tilt = f.cal?.tilt;
+  if (tilt?.status !== 'doubt') return line;
+  return { ...line, tone: 'alarm', say: `zeros doubted: the plate IMU's tilt disagrees with the encoders (CLI: ${tilt.next}). ${line.say}` };
 }
 
 // the host's own state, before any mode: booting, a fault (folded or lost pose), the drives off, planning a way; else null

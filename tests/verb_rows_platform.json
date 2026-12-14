@@ -1321,11 +1321,11 @@
   },
   {
     "type": "calrun",
-    "action": "slip.watch",
+    "action": "tilt.watch",
     "lease": "lease",
     "urgent": false,
     "widget": null,
-    "cli": "cal slip-watch --on|--no-on",
+    "cli": "cal tilt-watch --on|--no-on",
     "drives": true,
     "pausedOk": false,
     "stopNow": false,
@@ -1334,7 +1334,7 @@
     "args": {
       "on": "bool"
     },
-    "summary": "the slip sentinel, armed from the hub's start: at rest the plate IMU's gravity is held against the encoders' reads; K holds in a row off by more than the floor are a slip, told in status and on the page (detect only; logged whole to slipwatch.jsonl). --no-on disarms until the next start. No page control sends it (the CLI: cal slip-watch)"
+    "summary": "the IMU tilt watch (host/rules/zeroswatch.py), armed from the hub's start: at rest the plate IMU's tilt is held against the encoders' FK; CONFIRM_HOLDS looks in a row over the threshold doubt the zeros (Enable refused; the motor holds where it is while powered), told in status and on the page (logged whole to tiltwatch.jsonl). --no-on disarms until the next start. No page control sends it (the CLI: cal tilt-watch)"
   },
   {
     "type": "sim",

@@ -37,7 +37,7 @@ DOUBT = "doubt"  # CONFIRM_HOLDS holds over the threshold in a row
 UNCLOSED = "unclosed"  # the reads close no pose: no judgement about gravity
 
 THRESHOLD_DEG = 1.5  # deg: the residual a clean look may show (#992: healthy 3-in-a-row max 0.80 deg over 2821 looks, one IMU; 2.0 misses L2-22.5+L3-22.5)
-CONFIRM_HOLDS = 3  # holds in a row over the threshold that make a doubt (the slip sentinel's K, kept)
+CONFIRM_HOLDS = 3  # holds in a row over the threshold that make a doubt (the K of the 3-in-a-row rule)
 RATE_HZ = 200.0  # Hz: the uniform grid a look is judged on (#992's table is 200 Hz; the reads arrive at uneven times)
 EDGE = 8  # grid points cut at each end of a look (40 ms at 200 Hz): the one-sided ends of the second difference (#994)
 

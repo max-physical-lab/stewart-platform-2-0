@@ -10,6 +10,7 @@ from __future__ import annotations
 from types import SimpleNamespace
 from typing import Any
 
+import numpy as np
 import pytest
 
 from host.camera import visioncal
@@ -62,10 +63,55 @@ def test_a_platform_hub_that_started_absent_has_its_parts_and_serves_cal_vision(
     try:
         assert isinstance(live.vision, visioncal.VisionCal) and isinstance(live.wall, RealWall)
         names = _names(live)
-        for want in ("VisionCal", "RealWall", "Powerup", "Unplug", "Relink", "_Judge"):
+        for want in ("VisionCal", "RealWall", "Powerup", "Unplug", "Relink", "_Judge", "TiltWatch"):  # the tilt watch runs on REAL (#992, #1030)
             assert names.count(want) == 1, names
+        assert live.tilt is not None and live.tilt in live.companions  # (a platform hub's watch is attached: not only its class exists)
+        assert "SlipWatch" not in names  # (one IMU detector on the hub: the slip sentinel is gone)
         assert live.rig_kind == "platform" and live.rig_parts and all(c in live.companions for c in live.rig_parts)
         assert isinstance(visioncal.verb(live, {"action": "vision"}), dict)  # served: the refusal was "this machine has no vision calibration"
+    finally:
+        _close(live)
+
+
+def test_a_platform_hub_doubts_its_zeros_on_three_looks_over_the_threshold_and_refuses_enable(monkeypatch):
+    """#1033: the tilt watch runs on the hub it is attached to. A plate that disagrees with its encoders by 10° in three looks in a row doubts the zeros,
+    Enable is refused and the frame says so. With the attach removed `live.tilt` is None and this fails."""
+    import dataclasses
+
+    from kin.crank import CrankIK
+
+    from host.cal import imucal, zerogate
+    from host.calrun import tiltwatch
+    from host.machine import realesp
+    from tests.built import fresh_rig
+
+    r = fresh_rig()
+    ik, cal = CrankIK(r), dataclasses.replace(imucal.ideal(r), r_mm=np.zeros(3))  # (the lever arm is stored: the look needs it)
+    q_enc = np.zeros(6)
+    q_plate = q_enc.copy()
+    q_plate[0] = np.radians(10.0)
+    g = np.linalg.inv(cal.A) @ imucal.plate_vertical(ik, cal.up, q_plate)
+    machine = SimpleNamespace(
+        status=lambda: SimpleNamespace(q=q_enc, state="stopped", fault=""), link=None, zeros_unverified=None, zeros_injected=None, motor_supply=lambda: "off"
+    )
+    live = _absent_hub()
+    try:
+        fake = _fake_session()  # (session_stub's surface; the plate, its IMU and the encoders are the fields the watch reads)
+        fake.mode, fake.machine, fake.calib, fake.host = "idle", machine, SimpleNamespace(zero_error=np.zeros(6)), SimpleNamespace(ik=ik)
+        hub: Any = live  # (the hub's type does not admit a stand-in session: it is set through Any)
+        hub.session = fake
+        monkeypatch.setattr(tiltwatch, "store", lambda s: SimpleNamespace(read=lambda: {}, history=lambda: []))
+        monkeypatch.setattr(tiltwatch.imucal, "of", lambda doc: cal)
+        monkeypatch.setattr(tiltwatch.imucal, "stale", lambda history: False)
+        monkeypatch.setattr(tiltwatch, "samples", lambda m, between=None: (np.linspace(0.0, 1.0, 100), np.tile(g, (100, 1))))
+        monkeypatch.setattr(realesp, "streaming", lambda m: False)
+        monkeypatch.setattr(realesp, "stream_gate", lambda m: None)
+        monkeypatch.setattr(tiltwatch.zerocheck, "owe", lambda s, why: setattr(s.machine, "zeros_unverified", why))  # (the file write is zerocheck's)
+        tilt = live.tilt
+        assert tilt is not None  # (the attach: without it the hub has no watch and this fails here)
+        assert [tilt.sample() for _ in range(3)] == ["suspect", "suspect", "doubt"]
+        assert "tilt watch" in str(zerogate.gate(live))  # Enable is refused on the zeros the watch doubted
+        assert tilt.snapshot()["status"] == "doubt"  # (the frame's cal block carries this snapshot, and the page's alarm reads it)
     finally:
         _close(live)
 

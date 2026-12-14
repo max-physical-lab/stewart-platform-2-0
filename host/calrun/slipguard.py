@@ -21,11 +21,12 @@ import time
 import numpy as np
 
 from host import jsonlog
+from host.cal import imucal
 from host.cal.visionlimits import TRUST_PX
 from host.calrun import calreads, zerocheck
 
 K = 3  # rows in a row (Live: ~0.2 s at camd's 15 Hz): one row's bad pairing or a stray detection does not stop the machine
-CLAIM_X_CLEAN = 3.0  # at rest, a claim that puts the plate's tilt this many sentinel floors (slipsolve.CLEAN_DEG) from the IMU's gravity, the reads fitting it, is the camera's, not a slip
+CLAIM_X_CLEAN = 3.0  # at rest, a claim that puts the plate's tilt this many floors (slipsolve.CLEAN_DEG) from the IMU's gravity, the reads fitting it, is the camera's, not a slip
 DENY_S = 60.0  # s a denied claim is not asked of the IMU again (a board taken off the plate keeps claiming: one gravity window a minute, not one a row)
 SIGMAS = 3.0  # a row's error counts past SAFE_DEG only beyond this many of its own σ (the crank's speed times the time's uncertainty)
 
@@ -46,6 +47,7 @@ class SlipGuard:
         self.tripped: dict | None = None  # the last trip ({legs, e_deg, at}), for the page
         self.denied: dict | None = None  # the last claim the IMU's gravity denied ({legs, e_deg, reads_deg, claim_deg, at}): no trip, for the page
         self._denied_at = -math.inf  # monotonic s of that denial
+        self._held: tuple[float, tuple] | None = None  # (monotonic s, the still gravity window) of the last claim's read (imu_tilts)
         self.unwritten = False  # the last trip's marker did not reach the file: the file's `safe` is then not the flag's source (zerocheck follows the file only when this is false)
         self.lock = (
             threading.Lock()
@@ -92,16 +94,41 @@ class SlipGuard:
             )
         return True
 
+    def imu_tilts(self, e_deg) -> tuple[float, float] | None:
+        """The plate IMU against a camera's claim (#585):
+        one still gravity window now, or the last one while it still speaks (restwindow.REUSE_S, with the stream reading as running), then the tilt
+        residual of the reads and of the reads plus `e_deg` (the camera's per-leg offsets), inf where the claimed pose does not close. None: no window
+        to be had (the plate, the stream or the calibration is someone else's): the claim stands unjudged."""
+        from host.calrun import restwindow, slipsolve  # lazy: scipy, numba (the vision thread's module load stays light)
+
+        s = self.live.session
+        st = s.machine.status()
+        why, held = restwindow.due(self.live, st), None
+        if why is None and not imucal.stale(calreads.store(s).history()):
+            got = restwindow.gravity_window(s, st)
+            if isinstance(got, str):
+                why = got
+            else:
+                held = got
+                self._held = (time.monotonic(), got)
+        if held is None and why == "stream" and self._held is not None:  # the last window still speaks while the stream reads as running
+            at, last = self._held
+            moved = np.degrees(np.abs(np.asarray(st.q, float) + s.calib.zero_error - last[1])).max()
+            if time.monotonic() - at <= restwindow.REUSE_S and s.mode == "idle" and not st.fault and moved <= restwindow.STILL_DEG:
+                held = last
+        if held is None:
+            return None
+        cal, q1, f = held
+        obs = [slipsolve.Obs.of(cal, q1, f)]
+        return slipsolve.tilt_rms(s.host.ik, cal, obs), slipsolve.tilt_rms(s.host.ik, cal, obs, tuple(range(len(q1))), np.radians(np.asarray(e_deg, float)))
+
     def _imu_denies(self, hit: list[int], e: list[float]) -> bool:
         """The plate IMU against the camera's claim (#585: a person took the calibration board off, the camera read 11° or more off on two legs, the
-        plate and its reads had not moved, the machine was off). At rest, with the sentinel's gravity read: the reads fit gravity and the claimed pose
+        plate and its reads had not moved, the machine was off). At rest, with the IMU's still window (restwindow): the reads fit gravity and the claimed pose
         does not (a tilt-blind claim, yaw or height, the IMU cannot deny: it trips as before). While anything drives, or when no hold can be taken, the
         camera's word stands. True: the claim is denied (kept in `denied` for the page), nothing trips."""
         from host.calrun import slipsolve  # lazy: scipy, numba (the vision thread's module load stays light)
 
-        watch = self.live.slip  # the sentinel (host/calrun/slipwatch.py); the vision thread's `slip` is this guard
-        if watch is None:
-            return False
         now = time.monotonic()
         with self.lock:
             if (
@@ -109,7 +136,7 @@ class SlipGuard:
             ):  # (the same claim, still at rest: the last answer holds)
                 return self.live.session.mode == "idle"
         try:
-            tilts = watch.claim_tilts(e)
+            tilts = self.imu_tilts(e)
         except Exception:  # noqa: BLE001 the guard never takes the stream down: an IMU that cannot be read is no denial
             return False
         if tilts is None:

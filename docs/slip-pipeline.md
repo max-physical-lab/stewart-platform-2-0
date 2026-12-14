@@ -6,8 +6,8 @@
 
 | 層 | 檔案 | 做什麼 |
 |---|---|---|
-| 偵測 | `host/calrun/slipwatch.py` | 伴隨執行緒，hub 啟動即開（`cal slip-watch --no-on` 停到下次啟動），每 30 s（`suspect` 後 10 s）在靜止時取 1 s 重力，與讀數 FK 預測的板傾角比。連續 K=3 次超過 `CLEAN_DEG` 才報「滑」；讀數 FK 不閉合記 `unclosed`（不算滑、不動連續計數，#543）。靈敏度隨板傾角下降（容差隨傾角放大）：5° 單腿滑動的殘差水平 2.2°、5° 傾角 1.4°、10° 0.8°、15° 0.6°、20° 0.4°；可見的最小單腿滑動約 2.3°（水平）、6°（10°）、9°（15°）、12°（20°）；整圈 22.5° 在到得了的傾角都看得見（`tests/test_slipwatch.py`）。只偵測，不寫、不鎖 Enable；`slip` 時 `status` 的 `slip` 欄與控制頁狀態列告知修正指令。動詞 `calrun.slip.watch` |
-| 相機守衛的 IMU 否決 | `host/calrun/slipguard.py` `_imu_denies` | 相機連 K 列說某腿差 ≥ `SAFE_DEG` 要跳閘前，靜止（`mode idle`）時先用哨兵取 1 次重力：讀數貼合重力（≤ `CLEAN_DEG`）、相機宣稱的姿態不貼（≥ 3×`CLEAN_DEG` 或 FK 不閉合）→ 不跳閘（有人移動校正板，#585），同一宣稱 60 s 內不重問。取不到重力、機器在動、宣稱不改變傾角（yaw、高度）→ 照舊跳閘。frame 不顯示，`slipguard.denied` 留最近一次 |
+| 偵測 | `host/calrun/tiltwatch.py`（判定 `host/rules/zeroswatch.py`） | 伴隨執行緒，hub 啟動即開（`cal tilt-watch --no-on` 停到下次啟動），每 30 s（`suspect` 後 10 s）在靜止時取一次 IMU 視窗（`restwindow.still_read`，與錄製共用串流閘），以 200 Hz 網格算一次殘差（板傾角對讀數 FK）。連續 `CONFIRM_HOLDS`=3 次超過 `THRESHOLD_DEG`=1.5° 才 `doubt`：`zerocheck.owe` 欠零點（Enable 拒絕）；通電時板子原地保持、不釋放（fault-holds-power）。讀數 FK 不閉合記 `unclosed`（不算、不動連續計數，#543）。靈敏度隨板傾角下降，見 `tests/test_restwindow.py` 的 #543 下限。盲點：整齒三腿交替滑移時傾角恰為 0（#1030，由相機守衛補）。逐次記入 `tiltwatch.jsonl`；`cal.tilt` 欄與控制頁狀態列告知修正指令。動詞 `calrun.tilt.watch` |
+| 相機守衛的 IMU 否決 | `host/calrun/slipguard.py` `_imu_denies` | 相機連 K 列說某腿差 ≥ `SAFE_DEG` 要跳閘前，靜止（`mode idle`）時先用 `restwindow.gravity_window` 取 1 次重力（同一視窗在 `REUSE_S` 內可再用）：讀數貼合重力（≤ `CLEAN_DEG`）、相機宣稱的姿態不貼（≥ 3×`CLEAN_DEG` 或 FK 不閉合）→ 不跳閘（有人移動校正板，#585），同一宣稱 60 s 內不重問。取不到重力、機器在動、宣稱不改變傾角（yaw、高度）→ 照舊跳閘。frame 不顯示，`slipguard.denied` 留最近一次 |
 | 求解 | `host/calrun/slipsolve.py`（純函式） | 假說＝腿子集（≤3）＋曲柄偏移。逐腿數網格搜尋（`host/calrun/imusearch.py` 的核）再最小平方細化；分數＝n·misfit²/σ² ＋ `PENALTY`×腿數；活著的假說＝分數在最佳者 `LIKELY` 以內。只剩一個且 ≥2 姿態才是 `slip`。`plan_probe` 選能最大分開倖存者的相對動作 |
 | 流程 | `host/calrun/slipflow.py` | `zero.apply` 的來源 `slip`：取讀數→解→模糊就探測（六腿相對 `Nudge`，±`PROBE_DEG`，真姿態須留在 `TASK_BOX`）→最多 `ROUNDS` 輪→唯一且 ≤`APPLY_MAX_LEGS` 才經 `calwrites.zero_from_truth` 寫回。多腿、模糊、解不釋：`Refused … the camera's` |
 

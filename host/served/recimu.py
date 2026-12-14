@@ -39,10 +39,10 @@ class ImuStream:
             gate.release()  # (a stream that was on is not ours to change: nothing to guard)
 
     def _begin(self) -> None:
-        """The start on its own thread, under the gate: a sentinel's read in progress ends first (its `imu 0` cannot land after our start)."""
+        """The start on its own thread, under the gate: a tilt watch's read in progress ends first (its `imu 0` cannot land after our start)."""
         gate = self._gate
         if gate is not None and not self._held:
-            gate.acquire()  # (a sentinel read lasts at most WINDOWS s: this thread waits, the tick does not)
+            gate.acquire()  # (a tilt watch read lasts at most WINDOWS s: this thread waits, the tick does not)
         try:
             self._ask(IM.RANGE.command, "cfg")
             if self._start:

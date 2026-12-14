@@ -1,0 +1,191 @@
+"""The IMU tilt watch on the platform hub: host/rules/zeroswatch.py judges the REAL plate. It is the only IMU detector on the hub (one, so their
+statuses cannot disagree). Its blind spot (a whole-tooth slip on three alternating legs leaves the tilt at 0.00°) is #1030; the camera's SlipGuard
+stays the net for it.
+
+Every POLL_S (CONFIRM_S while it holds over the threshold) the thread takes one still window of the plate IMU's raw reads (imuturn.SECS at
+STREAM_HZ) when nothing else owns the plate or the ESP's stream (restwindow.due, the tilt watch's own gate), judges it as one look on the 200 Hz grid
+(zeroswatch.look_residual_deg, the crank held at the window's pose, which is still), and steps the watch. CONFIRM_HOLDS looks in a row over
+THRESHOLD_DEG are a doubt: zerocheck.owe doubts every leg's zeros, so Enable is refused and the file remembers it. While the motor is powered the
+plate holds where it is (fault-holds-power: a doubt never releases the drives). The watch never drives on its own.
+"""
+
+from __future__ import annotations
+
+import json
+import logging
+import math
+import threading
+import time
+from collections.abc import Callable
+from pathlib import Path
+from typing import Any
+
+import numpy as np
+
+from core import paths
+from host import jsonlog
+from host.base.stopthread import join as join_thread
+from host.cal import imucal
+from host.calrun import imuturn, restwindow, zerocheck
+from host.calrun.calreads import store
+from host.rules import zeros, zeroswatch
+from host.sense import imumount as IM
+
+POLL_S = 30.0  # s between looks: one look is SECS of the IMU stream (~3 % of the ESP's time)
+CONFIRM_S = 10.0  # s to the next look while the watch holds over the threshold: CONFIRM_HOLDS looks come in about 30 s
+LOG = "tiltwatch.jsonl"
+STALE, SKIPPED = "stale", "skipped"  # the watch's own statuses besides zeroswatch's (ok, suspect, doubt, unclosed)
+REMEASURE = "uv run python -m host.analysis.imurec level NAME"  # a stale IMU calibration judges nothing until measured again
+
+
+def samples(machine: Any, between: Callable[[], None] | None = None) -> tuple[np.ndarray, np.ndarray]:
+    """One still window of the plate IMU's raw reads: stamps (s, unwrapped across the ESP's wrap) and specific force (n, 3) g in the sensor's axes.
+    The reads run as imuturn.rest runs them (WINDOWS at most, until MIN_SAMPLES); `between` is called after each (restwindow.still_read: a move and back
+    inside the window is seen, #541). ValueError when too few samples came back (the ESP's IMU is not there, or the link lost them)."""
+    machine.esp(IM.RANGE.command)
+    stamps: list[float] = []
+    forces: list[np.ndarray] = []
+    try:
+        for _ in range(imuturn.WINDOWS):
+            got = machine.esp(f"imu {imuturn.STREAM_HZ}", wait=imuturn.SECS)
+            for p in (IM.parse(ln["text"], IM.RANGE) for ln in got["lines"]):
+                if p is not None:
+                    forces.append(p[0])
+                    stamps.append(p[3])
+            if between is not None:
+                between()
+            if len(forces) >= imuturn.MIN_SAMPLES:
+                break
+    finally:
+        machine.esp("imu 0")
+    if len(forces) < imuturn.MIN_SAMPLES:
+        raise ValueError(f"tilt watch: {len(forces)} IMU samples in {imuturn.SECS:g} s (≥ {imuturn.MIN_SAMPLES} wanted)")
+    t = np.unwrap(np.array(stamps, float), period=imuturn.STAMP_WRAP)
+    f = np.array(forces, float)
+    t, first = np.unique(t, return_index=True)  # strictly increasing for the look: a repeated stamp is one sample
+    return t, f[first]
+
+
+def window(s: Any, st: Any) -> tuple[np.ndarray, np.ndarray, np.ndarray] | str:
+    """One still window of raw reads: (stamps, specific force, the crank's pose after it), or why none was to be had (restwindow.still_read)."""
+    got = restwindow.still_read(s, st, lambda between: samples(s.machine, between))
+    if isinstance(got, str):
+        return got
+    (t, f), q1 = got
+    return t, f, q1
+
+
+def look(s: Any, t: np.ndarray, f: np.ndarray, q: np.ndarray) -> float:
+    """The look's residual (deg; inf: no pose closes) for one still window, with the IMU's stored calibration. The crank is held at its pose for every
+    sample (a still plate has no motion to subtract). `fresh` is True: the caller has checked the calibration against the zeros (imucal.stale)."""
+    cal = imucal.of(store(s).read())
+    return zeroswatch.look_residual_deg(cal, s.host.ik, t, np.tile(q, (len(t), 1)), f, fresh=True)
+
+
+class TiltWatch:
+    """The companion: the watch's state, its last look, its log and its thread (start/stop/ended). `doubts` counts the
+    doubts this hub raised; the `tilt_doubt` log line per doubt is the field count (doubts per hour)."""
+
+    def __init__(self, live: Any, log_dir: Path | None = None) -> None:
+        self.live = live
+        self.log = (log_dir or paths.board_dir()) / LOG
+        self.on = True
+        self.watch = zeroswatch.Watch()
+        self.status = "ok"
+        self.last: dict[str, Any] | None = None
+        self.doubts = 0
+        self.error: str | None = None
+        self._stop = threading.Event()
+        self._thread = threading.Thread(target=self._run, name="real-tilt", daemon=True)
+
+    def start(self) -> None:
+        self._thread.start()
+
+    def stop(self) -> bool:
+        """True when the thread has ended."""
+        self._stop.set()
+        return join_thread(self._thread, "tilt watch")
+
+    def ended(self) -> bool:
+        return not self._thread.is_alive()
+
+    def set(self, on: bool) -> None:
+        self.on = bool(on)
+        if not self.on:
+            self.watch, self.status = zeroswatch.Watch(), "ok"
+
+    def snapshot(self) -> dict:
+        out = {"on": self.on, "status": self.status, "streak": self.watch.streak, "error": self.error, "last": self.last}
+        todo = {zeroswatch.DOUBT: zeros.REMEDIES[zeros.DOUBT][1], STALE: REMEASURE}.get(self.status)
+        return {**out, "next": todo} if todo else out
+
+    def cadence(self) -> float:
+        """s to the next look."""
+        return CONFIRM_S if self.status == zeroswatch.SUSPECT else POLL_S
+
+    def _run(self) -> None:
+        while not self._stop.wait(self.cadence()):
+            if not self.on:
+                continue
+            try:
+                self.sample()
+                self.error = None
+            except Exception as e:  # noqa: BLE001 a failed look is reported; the watch lives
+                self.error = f"{type(e).__name__}: {e}"
+
+    def sample(self) -> str:
+        """One look, or the reason none was taken. Returns the look's status (zeroswatch's), `stale`, or `skipped` (`last` says why)."""
+        s = self.live.session
+        if s is None:
+            return self._skip("no session")
+        st = s.machine.status()
+        if (why := restwindow.due(self.live, st)) is not None:
+            return self._skip(why)
+        if imucal.stale(store(s).history()):  # the zeros changed since the IMU was measured: the change would read as tilt
+            self.status = STALE
+            return self._skip(STALE)
+        got = window(s, st)
+        if isinstance(got, str):
+            return self._skip(got)
+        t, f, q = got
+        try:
+            res = look(s, t, f, q)
+        except ValueError as e:  # (no lever arm stored, or too few samples: no judgement this look)
+            return self._skip(str(e))
+        self.watch, status = zeroswatch.step(self.watch, res)
+        self.status = status
+        self.last = {"at": time.time(), "residual_deg": None if math.isinf(res) else round(res, 4), "status": status, "streak": self.watch.streak}
+        self._log({**self.last, "state": st.state, "q": q.tolist()})
+        if status == zeroswatch.DOUBT and s.machine.zeros_unverified is None:  # (already doubted: the zero check owns the clear)
+            self._doubt(s, res)
+        return status
+
+    def _skip(self, why: str) -> str:
+        self.last = {"at": time.time(), "skipped": why}
+        return SKIPPED
+
+    def _log(self, row: dict) -> None:
+        """The look logged whole (`tiltwatch.jsonl`)."""
+        self.log.parent.mkdir(parents=True, exist_ok=True)
+        with self.log.open("a") as fh:
+            fh.write(json.dumps(row) + "\n")
+
+    def _doubt(self, s: Any, res: float) -> None:
+        why = (
+            f"tilt watch: the plate IMU's tilt is {res:.2f}° off the encoders' FK in {zeroswatch.CONFIRM_HOLDS} looks in a row over "
+            f"{zeroswatch.THRESHOLD_DEG:g}°; holding Enable until the zero check passes"
+        )
+        self.doubts += 1
+        jsonlog.event(logging.getLogger(__name__), logging.WARNING, "tilt_doubt", why)
+        zerocheck.owe(s, why)  # the zeros doubted: Enable refused at once, and the file remembers it
+        if s.machine.motor_supply() == "on":  # fault-holds-power: powered, the plate holds where it is (never a release)
+            self.live.hold(why)
+
+
+def verb(live: Any, msg: dict) -> dict:
+    """calrun.tilt.watch{on}: arm (or disarm) the tilt watch; the answer is its snapshot."""
+    w = live.tilt
+    if w is None:
+        raise ValueError("calrun.tilt.watch: this machine has no ESP IMU watcher")
+    w.set(bool(msg["on"]))
+    return w.snapshot()

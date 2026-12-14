@@ -135,12 +135,12 @@ def _around(frame: dict) -> dict[str, Any]:
     return out
 
 
-def _slip(frame: dict) -> dict | None:
-    """The slip sentinel's finding while it is not ok: the plate IMU's gravity against the encoders' reads (host/calrun/slipwatch.py)."""
-    w = (frame.get("cal") or {}).get("slip") or {}
+def _tilt(frame: dict) -> dict | None:
+    """The IMU tilt watch's finding while it is not ok: the plate IMU's tilt against the encoders' FK (host/calrun/tiltwatch.py)."""
+    w = (frame.get("cal") or {}).get("tilt") or {}
     if w.get("status", "ok") == "ok":
         return None
-    said = (("status", w["status"]), ("tilt_deg", (w.get("last") or {}).get("tilt_deg")), ("next", w.get("next")))
+    said = (("status", w["status"]), ("residual_deg", (w.get("last") or {}).get("residual_deg")), ("next", w.get("next")))
     return {k: v for k, v in said if v is not None}
 
 
@@ -183,8 +183,8 @@ def digest(frame: dict, hello: dict | None = None, me: int | None = None) -> dic
     if p.get("held"):
         out["held"] = p["held"]
     out.update(_facts(h))
-    if slip := _slip(frame):
-        out["slip"] = slip
+    if tilt := _tilt(frame):
+        out["tilt"] = tilt
     out.update(_around(frame))
     if lease := way_out(frame, me):
         out["lease"] = lease

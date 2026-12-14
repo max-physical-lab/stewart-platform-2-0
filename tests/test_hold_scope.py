@@ -32,8 +32,10 @@ REFUSED = {
     "calrun.trim",
     "calrun.current",
     "calrun.zero.apply",
+    "calrun.zeros.inject",
+    "calrun.zeros.clear",
     "calrun.adopt",
-    "calrun.slip.watch",
+    "calrun.tilt.watch",
 }
 
 

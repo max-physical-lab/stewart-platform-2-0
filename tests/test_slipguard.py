@@ -31,7 +31,7 @@ def live(tmp_path):
     held = []
     # (no calibration in memory: adopt_rev skips it; the guard's write is the file's)
     session = session_stub(machine=SimpleNamespace(zeros_unverified=None, zeros_injected=None), calib_path=str(path), calib=SimpleNamespace(rev=None))
-    return SimpleNamespace(session=session, slip=None, hold=held.append, held=held, path=path)
+    return SimpleNamespace(session=session, hold=held.append, held=held, path=path)
 
 
 def test_k_rows_of_one_leg_hold_refuse_and_mark_the_file(live):
@@ -92,11 +92,11 @@ def test_the_zero_checks_clear_takes_the_guards_lock_and_keeps_a_trip_made_meanw
     assert g.clear_if(m, "re-zeroed") and m.zeros_unverified is None
 
 
-def _with_imu(live, tilts, mode="idle"):
-    """A sentinel that answers `tilts` (reads, claim) to each ask (None: no hold), counting the asks."""
+def _with_imu(monkeypatch, live, tilts, mode="idle"):
+    """The plate IMU answers `tilts` (reads, claim) to each claim (None: no hold), counting the asks (SlipGuard.imu_tilts; restwindow's own tests)."""
     asked = []
     live.session.mode = mode
-    live.slip = SimpleNamespace(claim_tilts=lambda e: (asked.append(e), tilts)[1])
+    monkeypatch.setattr(SG.SlipGuard, "imu_tilts", lambda self, e: (asked.append(e), tilts)[1])
     return asked
 
 
@@ -104,9 +104,9 @@ def _rows(g, n=SG.K):
     return [g.consume(_row(SLIP)) for _ in range(n)]
 
 
-def test_a_claim_the_imu_denies_at_rest_trips_nothing_and_is_asked_once_a_minute(live):
+def test_a_claim_the_imu_denies_at_rest_trips_nothing_and_is_asked_once_a_minute(monkeypatch, live):
     """#585: the board was taken off, the camera read two legs 11°+ off, the plate and the reads had not moved, the machine was off."""
-    asked = _with_imu(live, (0.96, 19.76))
+    asked = _with_imu(monkeypatch, live, (0.96, 19.76))
     g = SG.SlipGuard(live)
     assert _rows(g, 2 * SG.K) == [False] * (2 * SG.K)
     assert (
@@ -115,30 +115,26 @@ def test_a_claim_the_imu_denies_at_rest_trips_nothing_and_is_asked_once_a_minute
     assert len(asked) == 1 and g.denied is not None and g.denied["legs"] == [2] and g.denied["claim_deg"] == 19.76
 
 
-def test_a_denied_claim_trips_once_the_machine_moves(live):
-    asked = _with_imu(live, (0.5, 19.8))
+def test_a_denied_claim_trips_once_the_machine_moves(monkeypatch, live):
+    asked = _with_imu(monkeypatch, live, (0.5, 19.8))
     g = SG.SlipGuard(live)
     _rows(g)
     live.session.mode = "run"
     assert g.consume(_row(SLIP)) and len(live.held) == 1 and len(asked) == 1  # (the camera's word stands while anything drives; no second gravity window)
 
 
-def test_a_claim_the_imu_does_not_deny_trips(live):
-    """The reads do not fit gravity (a real slip), or the claim fits it as well as they do (a tilt-blind claim: the IMU cannot deny), or no hold could be taken."""
+def test_a_claim_the_imu_does_not_deny_trips(monkeypatch, live):
+    """The reads do not fit gravity (a real slip), or the claim fits it as well as they do (a tilt-blind claim: the IMU cannot deny), or the IMU reads
+    nothing (no window: the camera's word stands)."""
     for tilts in ((18.0, 0.4), (0.5, 0.8), None):
         live.held.clear()
         live.session.machine.zeros_unverified = None
-        _with_imu(live, tilts)
+        _with_imu(monkeypatch, live, tilts)
         g = SG.SlipGuard(live)
         assert _rows(g)[-1] and len(live.held) == 1, tilts
 
 
-def test_a_claim_that_closes_no_pose_is_denied_when_the_reads_fit_gravity(live):
-    _with_imu(live, (0.4, float("inf")))
+def test_a_claim_that_closes_no_pose_is_denied_when_the_reads_fit_gravity(monkeypatch, live):
+    _with_imu(monkeypatch, live, (0.4, float("inf")))
     g = SG.SlipGuard(live)
     assert _rows(g) == [False] * SG.K and g.denied is not None and g.denied["claim_deg"] is None
-
-
-def test_a_guard_with_no_sentinel_trips_as_before(live):
-    g = SG.SlipGuard(live)
-    assert _rows(g)[-1] and len(live.held) == 1

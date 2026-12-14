@@ -229,10 +229,10 @@ def _by_gravity(s, turns: Turns, delta: dict[int, float], legs: list[int]) -> di
         was_legs, was, said = turns.judged
         if was_legs == tuple(legs) and np.abs(q - was).max() < SAME_POSE_RAD:
             return said
-    from host.calrun import slipwatch  # lazy: defers scipy
+    from host.calrun import restwindow  # lazy: defers scipy
 
     try:
-        held = slipwatch.gravity_window(s, s.machine.status())
+        held = restwindow.gravity_window(s, s.machine.status())
     except ValueError as e:  # (too few IMU samples, or the ESP's refusal: Refused is one; the next look asks again)
         return str(e)
     if isinstance(held, str):  # (the IMU's stream is someone else's, or a crank moved: the next look asks again)
@@ -351,9 +351,9 @@ def vouch_at_rest(s, turns: Turns, st) -> None:
     last = c.read_last_pose(s.keeper.path, s.keeper.frame())
     if last is None or len(last.doubt) > 1 or any(v.holds for i, v in enumerate(c.classify(last.q, st.q, TURN)) if i not in turns.verified):
         return  # (a leg already given its turn differs from the last pose by design; the IMU's tilt below is over every read, it included)
-    from host.calrun import slipsolve, slipwatch  # lazy: defers scipy
+    from host.calrun import restwindow, slipsolve  # lazy: defers scipy
 
-    tilt = slipwatch.rest_tilt(s)
+    tilt = restwindow.rest_tilt(s)
     if tilt is None:  # (the IMU's stream is someone else's: the next look asks again)
         return
     turns.rested = reads

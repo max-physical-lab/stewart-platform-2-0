@@ -7,7 +7,7 @@ import numpy as np
 import pytest
 
 from core.rig import rig_of
-from host.calrun import imuturn, slipwatch, zerocheck
+from host.calrun import imuturn, restwindow, zerocheck
 from host.link.calmodel import TURN
 from host.safety import continuity as c
 from host.served import realturn
@@ -34,7 +34,7 @@ def session(tmp_path, ik, monkeypatch, refs: dict[int, float]):
     calls: list = []
     f = imuturn.vertical(ik, TRUE + ZERO, EYE)
     windows: list = []
-    monkeypatch.setattr(slipwatch, "gravity_window", lambda s, st: windows.append(1) or (EYE, np.asarray(st.q), f))
+    monkeypatch.setattr(restwindow, "gravity_window", lambda s, st: windows.append(1) or (EYE, np.asarray(st.q), f))
     monkeypatch.setattr(zerocheck, "owe", lambda s, why: calls.append("owe"))
     s = SimpleNamespace(
         machine=SimpleNamespace(
@@ -105,7 +105,7 @@ def test_the_imu_chooses_nothing_while_a_camera_re_zero_is_under_way(tmp_path, i
 def test_a_leg_given_its_turn_does_not_stop_the_others_being_vouched(tmp_path, ik, monkeypatch):
     s, _, _, _ = session(tmp_path, ik, monkeypatch, {0: math.degrees(TRUE[0]) - 22.5})
     s.machine.status = lambda: SimpleNamespace(q=list(TRUE))
-    monkeypatch.setattr(slipwatch, "rest_tilt", lambda s: 0.1)
+    monkeypatch.setattr(restwindow, "rest_tilt", lambda s: 0.1)
     turns = realturn.Turns()
     turns.verified.add(0)
     turns.unconfirmed = {leg: f"leg {leg}: unconfirmed" for leg in (2, 3, 4, 5)}
@@ -118,7 +118,7 @@ def test_two_legs_that_jumped_under_drive_are_never_vouched_by_the_imu(tmp_path,
     """#929: two legs a turn off can lean the plate too little for the IMU, and their reads match the file either way."""
     s, _, _, _ = session(tmp_path, ik, monkeypatch, {})
     c.write_last_pose(s.keeper.path, list(TRUE), FRAME, 2, 0.0, doubt=doubt)
-    monkeypatch.setattr(slipwatch, "rest_tilt", lambda s: 0.1)
+    monkeypatch.setattr(restwindow, "rest_tilt", lambda s: 0.1)
     turns = realturn.Turns()
     turns.unconfirmed = {leg: f"leg {leg}: unconfirmed" for leg in range(6)}
     realturn.vouch_at_rest(s, turns, s.machine.status())

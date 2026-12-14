@@ -858,7 +858,7 @@
   }
  },
  {
-  "verb": "calrun.slip.watch",
+  "verb": "calrun.tilt.watch",
   "widget": null,
   "args": {
    "on": {

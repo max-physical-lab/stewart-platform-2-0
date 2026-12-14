@@ -1,0 +1,175 @@
+"""host/calrun/tiltwatch.py: the tilt watch judges each still window as one look (host/rules/zeroswatch.py); CONFIRM_HOLDS looks in a row over the threshold
+doubt the zeros once, through zerocheck.owe (which refuses Enable), and while the motor is powered the plate holds where it is. A healthy plate doubts
+nothing; a busy, faulted, streamed, moving or stale one is not read."""
+
+from __future__ import annotations
+
+import dataclasses
+import json
+import threading
+from types import SimpleNamespace
+
+import numpy as np
+import pytest
+from kin.crank import CrankIK
+
+from host.cal import imucal, zerogate
+from host.calrun import tiltwatch
+from host.machine import realesp
+from host.rules import zeroswatch
+from tests.built import fresh_rig
+from tests.livestub import live_stub
+
+
+@pytest.fixture
+def rig():
+    r = fresh_rig()
+    return CrankIK(r), dataclasses.replace(imucal.ideal(r), r_mm=np.zeros(3))  # the lever arm is stored (the look needs it)
+
+
+def sensor_g(rig, q):
+    """What the plate IMU feels when the plate is at the crank pose `q` (the sensor's frame, g)."""
+    ik, cal = rig
+    return np.linalg.inv(cal.A) @ imucal.plate_vertical(ik, cal.up, q)
+
+
+def watch_of(monkeypatch, rig, tmp_path, q_reported, g_reads, *, mode="idle", fault="", streaming=False, stale=False, powered=False, move=None):
+    """A tilt watch on a session whose encoders read `q_reported` and whose IMU reads `g_reads`. `move(status, between)` (optional) runs inside the
+    window's reads and may move the crank. The file is stubbed; owe is recorded and sets the flag as the file write would; `held` records the holds."""
+    ik, cal = rig
+    status = SimpleNamespace(q=np.asarray(q_reported, float), state="stopped", fault=fault)
+    machine = SimpleNamespace(status=lambda: status, link=None, zeros_unverified=None, zeros_injected=None, motor_supply=lambda: "on" if powered else "off")
+    session = SimpleNamespace(mode=mode, machine=machine, calib=SimpleNamespace(zero_error=np.zeros(6)), host=SimpleNamespace(ik=ik))
+    held: list[str] = []
+    live = live_stub(session=session, hold=held.append)
+    monkeypatch.setattr(tiltwatch, "store", lambda s: SimpleNamespace(read=lambda: {}, history=lambda: []))
+    monkeypatch.setattr(tiltwatch.imucal, "of", lambda doc: cal)
+    monkeypatch.setattr(tiltwatch.imucal, "stale", lambda history: stale)
+    monkeypatch.setattr(realesp, "streaming", lambda m: streaming)
+    monkeypatch.setattr(realesp, "stream_gate", lambda m: None)
+
+    def samples(m, between=None):
+        if move is not None:
+            move(status, between)
+        elif between is not None:
+            between()
+        return np.linspace(0.0, 1.0, 100), np.tile(np.asarray(g_reads, float), (100, 1))
+
+    monkeypatch.setattr(tiltwatch, "samples", samples)
+    owed: list[str] = []
+
+    def owe(s, why):
+        owed.append(why)
+        s.machine.zeros_unverified = why
+
+    monkeypatch.setattr(tiltwatch.zerocheck, "owe", owe)
+    return tiltwatch.TiltWatch(live, tmp_path), session, owed, held
+
+
+def ten_degrees_off(rig):
+    """The encoders read zero; the plate sits 10° of crank away: (encoder reads, the IMU's gravity)."""
+    q_enc = np.zeros(6)
+    q_plate = q_enc.copy()
+    q_plate[0] = np.radians(10.0)
+    return q_enc, sensor_g(rig, q_plate)
+
+
+def test_a_still_plate_that_agrees_with_its_encoders_reads_ok_and_doubts_nothing(monkeypatch, rig, tmp_path):
+    q = np.zeros(6)
+    w, session, owed, held = watch_of(monkeypatch, rig, tmp_path, q, sensor_g(rig, q))
+    assert [w.sample() for _ in range(4)] == ["ok"] * 4
+    assert owed == [] and held == [] and session.machine.zeros_unverified is None
+    logged = [json.loads(ln) for ln in (tmp_path / tiltwatch.LOG).read_text().splitlines()]
+    assert len(logged) == 4 and logged[0]["q"] == q.tolist() and logged[0]["status"] == "ok"
+
+
+def test_three_looks_in_a_row_over_the_threshold_doubt_the_zeros_once_and_refuse_enable(monkeypatch, rig, tmp_path):
+    ik, cal = rig
+    q_enc, g = ten_degrees_off(rig)
+    # the precondition is the look itself: this window is over the threshold at its own pose
+    t = np.linspace(0.0, 1.0, 100)
+    assert zeroswatch.look_residual_deg(cal, ik, t, np.tile(q_enc, (100, 1)), np.tile(g, (100, 1)), fresh=True) > zeroswatch.THRESHOLD_DEG
+    w, session, owed, held = watch_of(monkeypatch, rig, tmp_path, q_enc, g)
+    assert [w.sample() for _ in range(3)] == ["suspect", "suspect", "doubt"]
+    assert len(owed) == 1 and "tilt watch" in owed[0] and "3 looks in a row" in owed[0]
+    assert w.doubts == 1 and "next" in w.snapshot()  # (the snapshot names the CLI remedy)
+    assert w.sample() == "doubt" and len(owed) == 1  # (already doubted: the zero check owns the clear, no second write)
+    assert "tilt watch" in str(zerogate.gate(w.live))  # Enable is refused on the zeros the watch doubted
+
+
+@pytest.mark.parametrize(("powered", "holds"), [(True, 1), (False, 0)])
+def test_a_doubt_while_powered_holds_the_plate_where_it_is_and_an_unpowered_one_does_not(monkeypatch, rig, tmp_path, powered, holds):
+    q_enc, g = ten_degrees_off(rig)
+    w, session, owed, held = watch_of(monkeypatch, rig, tmp_path, q_enc, g, powered=powered)
+    [w.sample() for _ in range(3)]
+    assert len(owed) == 1 and session.machine.zeros_unverified is not None
+    assert len(held) == holds and all("tilt watch" in why for why in held)
+
+
+@pytest.mark.parametrize(
+    ("kw", "why"), [({"mode": "run"}, "busy: run"), ({"fault": "x"}, "fault: x"), ({"streaming": True}, "stream"), ({"streaming": None}, "no ESP")]
+)
+def test_a_plate_or_stream_that_is_someone_elses_is_not_read(monkeypatch, rig, tmp_path, kw, why):
+    q = np.zeros(6)
+    w, _, owed, held = watch_of(monkeypatch, rig, tmp_path, q, sensor_g(rig, q), **kw)
+    assert w.sample() == tiltwatch.SKIPPED and w.last is not None and w.last["skipped"] == why
+    assert owed == [] and held == [] and not (tmp_path / tiltwatch.LOG).exists()
+
+
+def test_a_plate_that_moves_in_the_window_is_not_judged(monkeypatch, rig, tmp_path):
+    q = np.zeros(6)
+
+    def move(st, between):
+        st.q = q + np.radians(1.0)
+
+    w, _, owed, _ = watch_of(monkeypatch, rig, tmp_path, q, sensor_g(rig, q), move=move)
+    assert w.sample() == tiltwatch.SKIPPED and w.last is not None and w.last["skipped"] == "moved" and owed == []
+
+
+def test_a_plate_that_moves_and_comes_back_inside_the_window_is_not_judged(monkeypatch, rig, tmp_path):
+    """#541: the window's two ends agree, a read between them does not: the plate moved."""
+    q = np.zeros(6)
+
+    def move(st, between):
+        st.q = q + np.radians(1.0)
+        between()  # (a read between: away)
+        st.q = q  # (back before the window ends)
+
+    w, _, owed, _ = watch_of(monkeypatch, rig, tmp_path, q, sensor_g(rig, q), move=move)
+    assert w.sample() == tiltwatch.SKIPPED and w.last is not None and w.last["skipped"] == "moved" and owed == []
+
+
+def test_a_hold_is_skipped_when_a_recording_is_turning_the_stream_on(monkeypatch, rig, tmp_path):
+    """#541: the watch and a recording's start share the stream's gate; a held gate makes the watch skip, never turn the stream off under it."""
+    q = np.zeros(6)
+    w, _, _, _ = watch_of(monkeypatch, rig, tmp_path, q, sensor_g(rig, q))
+    gate = threading.Lock()
+    monkeypatch.setattr(realesp, "stream_gate", lambda m: gate)
+    gate.acquire()  # (a recording's start in progress)
+    assert w.sample() == tiltwatch.SKIPPED and w.last is not None and w.last["skipped"] == "stream"
+    gate.release()
+    assert w.sample() == "ok" and gate.acquire(blocking=False)  # (taken for the read, given back after)
+    gate.release()
+
+
+def test_a_stale_calibration_judges_nothing_and_says_so(monkeypatch, rig, tmp_path):
+    q = np.zeros(6)
+    w, _, owed, _ = watch_of(monkeypatch, rig, tmp_path, q, sensor_g(rig, q), stale=True)
+    assert w.sample() == tiltwatch.SKIPPED and w.status == tiltwatch.STALE and owed == []
+    assert w.snapshot()["next"] == tiltwatch.REMEASURE
+
+
+def test_the_watch_is_polled_slowly_and_a_suspect_is_looked_at_again_soon(tmp_path):
+    w = tiltwatch.TiltWatch(SimpleNamespace(), tmp_path)
+    assert w.on and w.cadence() == tiltwatch.POLL_S
+    w.status = zeroswatch.SUSPECT
+    assert w.cadence() == tiltwatch.CONFIRM_S < tiltwatch.POLL_S
+
+
+def test_the_verb_arms_and_disarms(monkeypatch, rig, tmp_path):
+    q = np.zeros(6)
+    w, _, _, _ = watch_of(monkeypatch, rig, tmp_path, q, sensor_g(rig, q))
+    live = live_stub(tilt=w)
+    assert tiltwatch.verb(live, {"on": False})["on"] is False and tiltwatch.verb(live, {"on": True})["on"] is True
+    with pytest.raises(ValueError, match="no ESP IMU watcher"):
+        tiltwatch.verb(live_stub(tilt=None), {"on": True})

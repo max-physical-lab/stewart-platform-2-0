@@ -203,22 +203,22 @@ def test_a_machine_with_no_esp_link_starts_nothing(monkeypatch, tmp_path):
     assert "imu_stream" not in rec.meta and sent == []
 
 
-@pytest.mark.timing  # a latency claim: attach does not wait for the sentinel's gate on the tick (a speed)
-def test_a_recording_that_begins_inside_a_sentinel_read_starts_the_stream_after_it(monkeypatch, tmp_path):
-    """#541: the slip sentinel's gravity read holds the stream's gate. A recording attaching meanwhile does not block the tick, reads the stream
-    as off (it is the sentinel's), and starts its own once the sentinel is done, so the sentinel's `imu 0` cannot land after the start."""
+@pytest.mark.timing  # a latency claim: attach does not wait for the tilt watch's gate on the tick (a speed)
+def test_a_recording_that_begins_inside_a_tilt_watch_read_starts_the_stream_after_it(monkeypatch, tmp_path):
+    """#541: the tilt watch's gravity read holds the stream's gate. A recording attaching meanwhile does not block the tick, reads the stream
+    as off (it is the tilt watch's), and starts its own once the tilt watch is done, so the tilt watch's `imu 0` cannot land after the start."""
     _setup(monkeypatch, tmp_path)
     esp, sent = _esp(), []
     monkeypatch.setattr(realesp, "send", _send(esp, sent, delay=0.01))
     gate = cast(Any, esp.heard).gate
-    gate.acquire()  # (the sentinel's read in progress)
+    gate.acquire()  # (the tilt watch's read in progress)
     rec = realrecord.ServedRecording("imu-gate", "imu", {"kind": "script", "machine": "real:/dev/x"})
     t0 = time.monotonic()
     rec.attach(host_stub(), cast(Any, esp.machine))
-    assert time.monotonic() - t0 < 0.2, "attach waited for the sentinel's gate on the tick"
+    assert time.monotonic() - t0 < 0.2, "attach waited for the tilt watch's gate on the tick"
     time.sleep(0.1)
-    assert sent == [], "the start went in while the sentinel held the stream"
-    gate.release()  # (the sentinel's read ends: its `imu 0` is already sent)
+    assert sent == [], "the start went in while the tilt watch held the stream"
+    gate.release()  # (the tilt watch's read ends: its `imu 0` is already sent)
     cast(Any, rec.imu).starter.join(2.0)
     assert sent == [CFG, "imu 200"] and rec.meta["imu_stream"]["started"] is True
     assert gate.acquire(blocking=False), "the gate was not given back after the start"

@@ -51,6 +51,7 @@ from .realend import SessionEnd
 
 if TYPE_CHECKING:
     from .realwall import RealWall
+    from ..calrun.tiltwatch import TiltWatch
     from ..camera.visioncal import VisionCal
 
 FRAME_FAILS = 12  # frames that fail in a row before the session is given up (fatal)
@@ -92,7 +93,9 @@ class RealLive:
         self.current_trial = None  # a drive current published and not written (host/calrun/calcurrent.py Trial)
         self.rig_kind = PLATFORM  # the served rig (host/served/realbuild.attach sets it); crank: self.crank is its Engine (host/cranklevel/rigengine.py)
         self.crank = None
-        self.slip = None  # the slip sentinel (host/calrun/slipwatch.py): the platform rig's (host/served/realbuild.py attach)
+        self.tilt: TiltWatch | None = (
+            None  # the IMU tilt watch (host/calrun/tiltwatch.py, host/rules/zeroswatch.py): the platform rig's (host/served/realbuild.py attach)
+        )
         self.wall: RealWall | None = (
             None  # the collision wall a non-crank rig's Stream and ranges walk (host/served/realwall.py RealWall, host/served/realbuild.py attach): None on a crank rig
         )

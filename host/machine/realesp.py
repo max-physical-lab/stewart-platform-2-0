@@ -25,7 +25,7 @@ from host.sense.imumount import parse_cfg
 if TYPE_CHECKING:
     from host.link.linkcore import LinkCore
 
-STREAM_LIVE_S = 1.0  # s: a sample heard this recently means a stream is running (a recording's or the sentinel's to leave alone)
+STREAM_LIVE_S = 1.0  # s: a sample heard this recently means a stream is running (a recording's or the tilt watch's to leave alone)
 QUIET = 0.05  # s of silence after a line that ends an answer (the ESP's one-line answer is back within ~1 ms at 1 Mbaud)
 WAIT_MAX = 5.0  # s an answer may be listened for (the verb's `wait`)
 IMU_RATE_MAX = 200  # Hz an `imu <hz>` stream may ask (#333): the G474 forwards each ESP line as its own AUXLINE, and at 1 kHz that raised
@@ -139,8 +139,8 @@ def streaming(machine) -> bool | None:
 
 
 def stream_gate(machine) -> threading.Lock | None:
-    """The lock that makes the ESP's IMU stream one owner's at its changeovers (#541): the slip sentinel's 1 s gravity read (stream on, then off)
-    and a recording's start of the stream both hold it, so a recording that begins inside a sentinel read neither mistakes the sentinel's stream
+    """The lock that makes the ESP's IMU stream one owner's at its changeovers (#541): the tilt watch's 1 s gravity read (stream on, then off)
+    and a recording's start of the stream both hold it, so a recording that begins inside a tilt watch read neither mistakes the tilt watch's stream
     for one that was on nor has it turned off under it. None: no ESP link (the in-process simulator)."""
     link = machine.link
     heard = None if link is None else link.on_aux
@@ -176,7 +176,7 @@ class Heard:
         self.pong_us = -1  # the last pong's µs since boot: lower next time means the ESP restarted and its `boot` line was lost
         self.imu_at = -math.inf  # link s of the last `imu` sample heard: a stream is running while these come (host/served/recimu.py)
         self.asked = 0  # answers awaited to single samples (`sample`): they are no stream
-        self.gate = threading.Lock()  # the stream's changeover: held while a sampler (the slip sentinel) or a recording's start turns it on or off (#541)
+        self.gate = threading.Lock()  # the stream's changeover: held while a sampler (the tilt watch) or a recording's start turns it on or off (#541)
         meter.reset("esp", self.REBASE)
 
     def __call__(self, now: float, m, lost: int) -> None:

@@ -166,8 +166,8 @@ def frame(live) -> dict:
 
 
 def _cal_block(live) -> dict:
-    """The frame's `cal` block: the slip sentinel's snapshot, when the rig has one (none: no block)."""
-    parts = {k: w.snapshot() for k, w in (("slip", live.slip),) if w is not None}
+    """The frame's `cal` block: the IMU tilt watch's snapshot, when the rig has one (none: no block)."""
+    parts = {k: w.snapshot() for k, w in (("tilt", live.tilt),) if w is not None}
     return {"cal": parts} if parts else {}
 
 
