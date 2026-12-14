@@ -65,7 +65,7 @@ def ball_params(spec: object) -> dict | None:
 
 
 def catalog(dest: str, case: Case, who: str, machine: str, out: dict, transcript: str = "", report: str = "", purpose: str = "grade") -> None:
-    """Index the kept record (one line in KEPT/index.jsonl, the full row in the record's own meta.json) by commit, task, seed, ball, machine kind, who ran (agent, oracle, null) and why (grade, calibrate, replay)."""
+    """Index the kept record (one line in KEPT/index.jsonl, the full row in a meta file inside the record) by commit, task, seed, ball, machine kind, who ran (agent, oracle, null) and why (grade, calibrate, replay)."""
     where = Path(dest)
     if not where.is_dir():
         return
