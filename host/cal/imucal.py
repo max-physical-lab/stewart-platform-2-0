@@ -23,8 +23,8 @@ from dataclasses import dataclass, field
 import numpy as np
 from numpy.typing import ArrayLike
 
-from host.base.rigdata import FK_SEEDS
-from kin.crank import forward_any
+from host.base.rigdata import FK_STARTS
+from kin.crank import forward_unique
 
 ACTOR = "ident:imu"
 KEY = "imu"
@@ -62,20 +62,20 @@ def ideal(rig: dict | None = None) -> Cal:
     return Cal(IM.sensor_axes(rig), np.ones(3), np.zeros(3), np.zeros(2))
 
 
-def attitude(ik, q, guess=None) -> np.ndarray:
+def attitude(ik, q) -> np.ndarray:
     """The plate's rotation matrix (plate to base) the FK of the crank angles `q` (rad, calibrated) gives. ValueError: no pose closes. The route
     the IMU's checks take from the reads to an attitude (host/calrun/slipsolve.py `tilt_rms`, imuturn.py).
     Other modules build rotations from scipy directly (bench/ballreplay.py, host/emu/imusim.py, host/analysis/imuana.py): not routed here (#858)."""
     from scipy.spatial.transform import Rotation  # lazy: scipy
 
-    pose = forward_any(ik, np.asarray(q, float), (np.zeros(6) if guess is None else guess, np.zeros(6), *FK_SEEDS))
+    pose = forward_unique(ik, np.asarray(q, float), FK_STARTS)  # (pose 0 and the far seeds: a function of q alone, #1085, #1093)
     return Rotation.from_euler("ZYX", pose[[5, 4, 3]], degrees=True).as_matrix()
 
 
-def plate_vertical(ik, up, q, guess=None) -> np.ndarray:
+def plate_vertical(ik, up, q) -> np.ndarray:
     """The unit vertical (`up`: the true one in the base's frame, `Cal.up`, or `EZ` for a level base) the FK of `q` puts in the plate's frame.
     ValueError: no pose closes."""
-    return attitude(ik, q, guess).T @ up
+    return attitude(ik, q).T @ up
 
 
 def put_level(section: dict, doc: dict, source: str, at: str) -> None:

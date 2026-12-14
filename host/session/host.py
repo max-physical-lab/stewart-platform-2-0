@@ -37,7 +37,7 @@ from typing import Any, Protocol
 import numpy as np
 
 from control.estimator import HISTORY
-from kin.crank import ZERO, CrankIK, forward_any, pose_rotation
+from kin.crank import ZERO, CrankIK, forward_unique, pose_rotation
 from kin.lash import crank_ik
 
 from host.clock.latency import LatencyMeter
@@ -343,9 +343,9 @@ class Host:
         return pose
 
     def _fk_fixed(self, q: np.ndarray) -> np.ndarray | None:
-        """FK from pose 0 and the far seeds, Newton alone (the answer a function of q only); none: no pose closes."""
+        """FK from pose 0 and the far seeds, Newton alone (the answer a function of q only); none: no pose closes, or two do (kin/crank.py forward_unique)."""
         try:
-            return forward_any(self.ik, q, (ZERO, *FAR_SEEDS))
+            return forward_unique(self.ik, q, (ZERO, *FAR_SEEDS))
         except ValueError:
             return None
 

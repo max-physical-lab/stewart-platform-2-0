@@ -57,20 +57,32 @@ def pose_of(R: np.ndarray, offset_mm) -> np.ndarray:
     return np.array([*offset_mm, *euler_of(R)])
 
 
+SAME_POSE = 1e-3  # mm and deg: two Newton answers this close are one pose (each converges to ~1e-8; two assembly modes stand mm apart)
+
+
 class Forward(Protocol):
-    """Any kinematics with Newton FK from a guess (CrankIK, kin.lash's): what `forward_any` tries its starts with."""
+    """Any kinematics with Newton FK from a guess (CrankIK, kin.lash's): what `forward_unique` tries its starts with."""
 
     def forward(self, q: np.ndarray, guess: np.ndarray, /) -> np.ndarray: ...
 
 
-def forward_any(ik: Forward, q: ArrayLike, guesses: Sequence[ArrayLike]) -> np.ndarray:
-    """FK of crank angles q from the first of `guesses` Newton converges from (`ik.forward`: any kinematics); ValueError if none does."""
-    for guess in guesses:
+def forward_unique(ik: Forward, q: ArrayLike, starts: Sequence[ArrayLike]) -> np.ndarray:
+    """The one pose crank angles q close, Newton (`ik.forward`: any kinematics) from every one of `starts`: a function of q and the starts alone.
+    ValueError: no start converges, or two converge on different poses (two assembly modes close q on the same leg branches: the reads alone do
+    not say which, so neither is taken; #1093: sampled, every such q lay past the task workspace, as far as 17° of tilt or 34 mm aside)."""
+    q = np.asarray(q, float)
+    got: list[np.ndarray] = []
+    for start in starts:
         try:
-            return ik.forward(np.asarray(q, float), np.asarray(guess, float))
+            pose = ik.forward(q, np.asarray(start, float))
         except ValueError:
-            pass
-    raise ValueError(f"FK did not converge for q = {list(np.asarray(q, float))} from any of {len(guesses)} starts")
+            continue
+        if got and np.abs(pose - got[0]).max() > SAME_POSE:
+            raise ValueError(f"FK is ambiguous for q = {list(q)}: two poses close it ({list(np.round(got[0], 2))} and {list(np.round(pose, 2))})")
+        got.append(pose)
+    if not got:
+        raise ValueError(f"FK did not converge for q = {list(q)} from any of {len(starts)} starts")
+    return got[0]
 
 
 class CrankIK:

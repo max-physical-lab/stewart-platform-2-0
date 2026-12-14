@@ -29,8 +29,8 @@ from numpy.typing import NDArray
 
 from core.units import G_MM
 from host.cal import imucal
-from host.base.rigdata import FK_SEEDS
-from kin.crank import forward_any, pose_rotation
+from host.base.rigdata import FK_STARTS
+from kin.crank import forward_unique, pose_rotation
 
 OK = "ok"
 SUSPECT = "suspect"  # over the threshold, not yet confirmed
@@ -144,13 +144,8 @@ def look_residual_deg(
     tg, qg, fg = _on_grid(t, q, f)
     if len(tg) <= 2 * EDGE:
         raise ValueError(f"a look needs more than {2 * EDGE} grid points at {RATE_HZ:.0f} Hz: this one spans {t[-1] - t[0]:.3f} s")
-    try:
-        poses: list[NDArray[np.float64]] = []
-        prev: NDArray[np.float64] = np.zeros(6)
-        for qi in qg:  # CAD FK: [x, y, z mm, roll, pitch, yaw deg] per grid point, each from the one before, else pose 0 and the far seeds (#1085)
-            prev = forward_any(ik, qi, (prev, np.zeros(6), *FK_SEEDS))
-            poses.append(prev)
-        grid = np.array(poses)
+    try:  # CAD FK: [x, y, z mm, roll, pitch, yaw deg] per grid point, from pose 0 and the far seeds (#1085), the one pose they agree on (#1093)
+        grid = np.array([forward_unique(ik, qi, FK_STARTS) for qi in qg])
     except ValueError:
         return math.inf
     rot = np.stack([pose_rotation(p[3], p[4], p[5]) for p in grid])  # (n, 3, 3): plate -> base

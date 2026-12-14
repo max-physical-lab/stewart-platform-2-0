@@ -2,9 +2,11 @@
 rig JSON (generated in web/assets/): a missing one fails the tests that read it, with `npm run assets`). The fixed-seed contract of FAR_SEEDS needs no rig."""
 
 import numpy as np
+import pytest
 
+from host.base.rigdata import FK_STARTS
 from host.session.host import FAR_SEEDS, NEAR_STEP, Host
-from kin.crank import ZERO
+from kin.crank import ZERO, CrankIK, forward_unique
 from tests.built import rig
 
 
@@ -97,3 +99,23 @@ def test_a_folded_platform_reports_its_legs_and_the_pose_on_the_other_branch(mon
     pose, why = h.solve_fk(np.zeros(6))
     assert np.array_equal(pose, folded_pose) and h.folded == [2]
     assert why is not None and "leg 2 is folded" in why
+
+
+def test_fk_of_q_alone_refuses_angles_two_starts_close_on_two_poses():
+    """kin/crank.py forward_unique (#1093): every start is tried and the answers must agree. This pose, past the task workspace (24° of roll), has a
+    second pose on the same leg branches that one start reaches; a first-converged answer would take whichever start came first."""
+    ik = CrankIK(rig())
+    pose = np.array([-1.36, 39.48, 51.45, 24.07, -22.08, 27.07])
+    q = ik.solve(pose)
+    got = []
+    for s in FK_STARTS:
+        try:
+            got.append(ik.forward(q, np.asarray(s)))
+        except ValueError:
+            pass
+    assert any(np.abs(g - pose).max() < 1e-3 for g in got) and any(np.abs(g - pose).max() > 1.0 for g in got)  # (the premise: two poses close q)
+    with pytest.raises(ValueError, match="ambiguous"):
+        forward_unique(ik, q, FK_STARTS)
+    assert _host()._fk_fixed(q) is None  # (the host's FK of q alone takes neither)
+    home = ik.solve(np.array([0.0, 0.0, 32.5, 3.0, -2.0, 4.0]))
+    assert np.abs(forward_unique(ik, home, FK_STARTS) - [0.0, 0.0, 32.5, 3.0, -2.0, 4.0]).max() < 1e-6  # and one pose is taken where all agree

@@ -90,56 +90,58 @@ def _home() -> tuple[np.ndarray, np.ndarray]:
     raise AssertionError("no level home pose closes")
 
 
-def _residual(q0, pose0, q1) -> float:
+def _residual(q0, q1) -> float:
     """The tilt the watch would see: the angle between the vertical the reads' FK gives and the true one (deg); inf: the reads close no pose."""
     from host.cal import imucal
 
     try:
-        v1 = imucal.plate_vertical(ik, EZ, q1, guess=pose0)
+        v1 = imucal.plate_vertical(ik, EZ, q1)
     except ValueError:
         return float("inf")
-    v0 = imucal.plate_vertical(ik, EZ, q0, guess=pose0)
+    v0 = imucal.plate_vertical(ik, EZ, q0)
     return float(np.degrees(np.arccos(np.clip(np.dot(v0, v1), -1.0, 1.0))))
 
 
 def test_a_single_leg_whole_turn_tilts_the_plate_where_it_closes():
-    q0, pose0 = _home()
+    q0, _ = _home()
     # the directions that close at this pose; the others read as unclosed (the next test)
     seen = {}
     for leg in range(6):
         for sgn in (+1, -1):
             d = np.zeros(6)
             d[leg] = sgn * WHOLE_TURN
-            r = _residual(q0, pose0, q0 + d)
+            r = _residual(q0, q0 + d)
             if np.isfinite(r):
                 seen[(leg, sgn)] = r
     assert len(seen) >= 3, f"too few closing single-leg whole turns to test: {seen}"
     assert all(r > 1.0 for r in seen.values()), f"a closing single-leg whole turn should tilt the plate: {seen}"
 
 
-def test_a_whole_turn_that_closes_no_pose_is_unclosed_not_ok():
-    q0, pose0 = _home()
+def test_a_slip_that_closes_no_pose_is_unclosed_not_ok():
+    """Since the FK also starts from the far seeds (#1085) every single whole turn at this home closes a pose (and tilts it); two whole turns
+    the cranks cannot fold through close none in half the directions: those read as unclosed, never as ok."""
+    q0, _ = _home()
     closed, unclosed = [], []
     for leg in range(6):
         for sgn in (+1, -1):
             d = np.zeros(6)
-            d[leg] = sgn * WHOLE_TURN
-            (closed if np.isfinite(_residual(q0, pose0, q0 + d)) else unclosed).append((leg, sgn))
-    assert unclosed, "expected some whole-turn directions to close no pose at this home"
+            d[leg] = sgn * 2 * WHOLE_TURN
+            (closed if np.isfinite(_residual(q0, q0 + d)) else unclosed).append((leg, sgn))
+    assert unclosed, "expected some two-turn directions to close no pose at this home"
     w = zeroswatch.Watch(threshold_deg=0.5)
     for leg, sgn in unclosed:
         d = np.zeros(6)
-        d[leg] = sgn * WHOLE_TURN
-        _, status = zeroswatch.step(w, _residual(q0, pose0, q0 + d))
+        d[leg] = sgn * 2 * WHOLE_TURN
+        _, status = zeroswatch.step(w, _residual(q0, q0 + d))
         assert status == zeroswatch.UNCLOSED, (leg, sgn, status)
 
 
 def test_alternating_and_tri_symmetric_patterns_are_tilt_blind():
     """The plate's vertical is unchanged by these whole-turn patterns at level: pure height or yaw. Only continuity sees them."""
-    q0, pose0 = _home()
+    q0, _ = _home()
     for pattern in ([1, -1, 1, -1, 1, -1], [1, 0, 1, 0, 1, 0]):
         d = WHOLE_TURN * np.array(pattern, float)
-        r = _residual(q0, pose0, q0 + d)
+        r = _residual(q0, q0 + d)
         assert np.isfinite(r) and r < 0.01, f"{pattern} should be invisible to tilt: {r}"
         _, status = zeroswatch.step(zeroswatch.Watch(threshold_deg=0.5), r)
         assert status == zeroswatch.OK
