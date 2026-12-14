@@ -19,12 +19,17 @@ GAIN = np.array([1.002, 0.989, 1.019])
 LEVEL = np.radians([0.17, -0.85])
 
 
-def report(A) -> dict:
-    """An identification report's fields (host/cal/imureport.py summary) that the section takes."""
+def stored(A, source: str = "test") -> dict:
+    """The `imu` section as the store holds it (host/cal/imucal.py section_of_identity writes it)."""
     return {
-        "gyro": {"A": np.asarray(A).tolist(), "joint": {"k": [0.97, 1.02, 1.01], "bias_dps": [5.1, 1.2, -1.6], "tau_ms": 10.5, "rms_dps": 1.02}},
-        "static": {"k": GAIN.tolist(), "bias_g": BIAS.tolist(), "level_deg": np.degrees(LEVEL).tolist(), "tilt_vs_encoders_deg": [0.05, 0.15]},
-        "lever": {"r_mm": [120.0, -40.0, -20.0]},
+        "A": np.asarray(A).tolist(),
+        "gyro": {"k": [0.97, 1.02, 1.01], "bias_rad_s": np.radians([5.1, 1.2, -1.6]).tolist(), "tau_s": 0.0105},
+        "accel": {"k": GAIN.tolist(), "bias_g": BIAS.tolist()},
+        "level_rad": LEVEL.tolist(),
+        "r_mm": [120.0, -40.0, -20.0],
+        "source": source,
+        "at": "now",
+        "rms": {"tilt_deg": 0.11, "gyro_dps": 1.02},
     }
 
 
@@ -33,7 +38,7 @@ def setup():
     rig = fresh_rig()
     ik = CrankIK(rig)
     A = IM.sensor_axes(rig) @ Rotation.from_rotvec(np.radians([0.7, -1.7, 0.4])).as_matrix()
-    cal = imucal.of({"imu": imucal.section(report(A), "test", "now"), "rev": 7}, rig)
+    cal = imucal.of({"imu": stored(A), "rev": 7}, rig)
     pose = POSE + np.array([0, 0, ik.forward(np.zeros(6), np.zeros(6))[2], 0, 0, 0])
     q = ik.solve(pose)
     R = Rotation.from_euler("ZYX", pose[[5, 4, 3]], degrees=True).as_matrix()
@@ -49,15 +54,10 @@ def test_section_round_trip(setup):
     assert ideal.rev is None and np.allclose(ideal.A, IM.sensor_axes(rig)) and np.allclose(ideal.up, imucal.EZ)
 
 
-def test_section_needs_the_static_fit():
-    with pytest.raises(ValueError, match="static fit"):
-        imucal.section({"gyro": report(np.eye(3))["gyro"]}, "x", "now")
-
-
 def test_one_writer(tmp_path):
     store = CalStore(tmp_path / "calibration.json", fullsync=False)
     store.update("bringup:test", "seed", lambda d: d.update({"version": 1}), create=True)
-    store.update(imucal.ACTOR, "sweep", lambda d: d.update({imucal.KEY: imucal.section(report(np.eye(3)), "sweep", "now")}))
+    store.update(imucal.ACTOR, "sweep", lambda d: d.update({imucal.KEY: stored(np.eye(3), "sweep")}))
     assert store.read()["imu"]["source"] == "sweep" and store.read()["imu"]["accel"]["bias_g"] == BIAS.tolist()
     with pytest.raises(ValueError, match="may not change"):
         store.update("host:trim", "x", lambda d: d["imu"].update({"source": "other"}))

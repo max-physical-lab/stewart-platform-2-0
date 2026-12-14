@@ -1,4 +1,4 @@
-"""The plate IMU's identified calibration: the calibration file's `imu` section, built here (`section`) and read here (`of`); its one writer is
+"""The plate IMU's identified calibration: the calibration file's `imu` section, built here (`section_of_identity`) and read here (`of`); its one writer is
 the hub's adopt (`calrun.adopt`, host/calrun/caladopt.py; actor `ident:imu`, host/cal/calrules.py: no other actor may change the section).
 Offline analysis (host/analysis/imuana.py) writes no store. An agent reads it back with `cal status` (`imu`: the lean, its sds, `fresh`).
 
@@ -171,28 +171,3 @@ def section_of_identity(doc: dict, source: str, at: str, r_mm=None) -> dict:
             "stills": doc["stills"],
         },
     }
-
-
-def section(report: dict, source: str, at: str) -> dict:
-    """The `imu` section from an identification report (host/cal/imureport.py summary: `gyro`, `static`, `lever`). ValueError without the
-    static fit (fewer than 4 holds: no accelerometer bias)."""
-    g, st = report["gyro"], report.get("static")
-    if st is None:
-        raise ValueError("the report has no static fit (fewer than 4 holds): no accelerometer bias to store")
-    j = g["joint"]
-    out = {
-        "A": np.asarray(g["A"], float).tolist(),
-        "gyro": {"k": list(map(float, j["k"])), "bias_rad_s": np.radians(j["bias_dps"]).tolist(), "tau_s": float(j["tau_ms"]) * 1e-3},
-        "accel": {"k": list(map(float, st["k"])), "bias_g": list(map(float, st["bias_g"]))},
-        "level_rad": np.radians(st["level_deg"]).tolist(),
-        "r_mm": list(map(float, report["lever"]["r_mm"])) if "lever" in report else None,
-        "source": source,
-        "at": at,
-        "rms": {"tilt_deg": float(np.sqrt(np.mean(np.square(st["tilt_vs_encoders_deg"])))), "gyro_dps": float(j["rms_dps"])},
-    }
-    for k in ("k", "bias_g"):
-        if len(out["accel"][k]) != 3:
-            raise ValueError(f"accel.{k}: want 3 values")
-    if np.asarray(out["A"]).shape != (3, 3):
-        raise ValueError("A: want 3×3")
-    return out
