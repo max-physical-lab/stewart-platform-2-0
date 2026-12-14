@@ -183,15 +183,26 @@ def test_the_link_reader_line_is_linkstalls_own_and_an_unreadable_log_leaves_the
     seen = []
     monkeypatch.setattr(dr.linkstall, "daily", lambda root: seen.append(root) or got)
     assert dr.link_stall(tmp_path) == got and seen == [tmp_path]
-    text = "\n".join(dr._link_stall({"link_stall": got}))
-    assert text.endswith(dr.linkstall.line(got)) and "longest 8850 ms" in text
+    base = {
+        "date": "2026-12-15",
+        "state": "/s",
+        "waits": None,
+        "land": None,
+        "lint": None,
+        "issues": {"opened": 0, "closed": 0, "open": 0},
+        "size": None,
+        "card": None,
+        "bench": {},
+    }
+    text = "\n".join(dr.render(base | {"link_stall": got}, {}))
+    assert dr.linkstall.line(got) in text and "longest 8850 ms" in text
 
     def broken(_root):
         raise OSError("the logs are not there")
 
     monkeypatch.setattr(dr.linkstall, "daily", broken)
     assert dr.link_stall(tmp_path) is None and "link stall not read" in capsys.readouterr().err
-    assert dr.NOT_YET in "\n".join(dr._link_stall({"link_stall": None}))
+    assert "link reader (metric 8): " + dr.NOT_YET in "\n".join(dr.render(base | {"link_stall": None}, {}))
 
 
 @pytest.mark.parametrize("xs,q,want", [([1.0, 2.0, 3.0, 4.0, 5.0], 0.9, 5.0), ([7.0], 0.9, 7.0), ([1.0, 2.0], 0.5, 1.0)])
