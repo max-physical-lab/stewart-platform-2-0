@@ -330,7 +330,7 @@ class Recorder:
             else:
                 px = marks if marks is not None else (None if f.px is None else np.asarray(f.px)[None])
                 self.ball_head = self.ball_head or not isinstance(f, MarkFrame)
-            self.frames.add(f.ready, px, f.t, None, det_row(f.d_px, f.det))
+            self.frames.add(f.ready, px, f.t, None, det_row(f.d_px, f.conf, f.det))
             return frame(f)
 
         host.tick, host.frame = tick_, frame_
@@ -396,7 +396,7 @@ def _frame_fields(frame_events: list[dict]) -> dict:
         "frame_truth_t": np.array(truth, float) if frame_events and all(t is not None for t in truth) else np.zeros(0),
         "frame_pose": pose if any(p is not None for p in pose) else [],
         "frame_simulated": bool(frame_events) and all(e.get("simulated") for e in frame_events),
-        "frame_det": np.array([det_row(e.get("d_px"), e) for e in frame_events], float).reshape(-1, len(DET)),
+        "frame_det": np.array([det_row(e.get("d_px"), e.get("conf"), e) for e in frame_events], float).reshape(-1, len(DET)),
     }
 
 

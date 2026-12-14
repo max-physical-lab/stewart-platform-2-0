@@ -69,10 +69,10 @@ DET = ("d_px", "conf", "acquire", "drop_q", "drop_drv")  # a frame's detection c
 _NO_DET = (math.nan,) * len(DET)
 
 
-def det_row(d_px: float | None, det: dict | None) -> tuple[float, ...]:
+def det_row(d_px: float | None, conf: float | None, det: dict | None) -> tuple[float, ...]:
     said = det or {}
     mode = said.get("mode")
-    values = (d_px, said.get("conf"), None if mode is None else mode == "acquire", said.get("drop_q"), said.get("drop_drv"))
+    values = (d_px, conf, None if mode is None else mode == "acquire", said.get("drop_q"), said.get("drop_drv"))
     return tuple(math.nan if v is None else float(v) for v in values)
 
 
