@@ -45,6 +45,13 @@ class IdlePark:
     def pin(self, why: str) -> None:
         self.pinned, self.after = why, None
 
+    def taken(self, epoch: int) -> None:
+        """`power enable`, admitted at Stop count `epoch`: the machine is taken again by hand, and nothing before it pins the hold. Said by the verb: the
+        watchdog's passes are 50 ms apart and a `power stop`, `power enable` pair can fall between two."""
+        if self._stops != epoch:
+            self.after = None
+        self._stops, self.pinned = epoch, None
+
     def _wait(self) -> float:
         return PARK_AFTER if self.after is None else self.after
 

@@ -54,7 +54,7 @@ def test_only_the_holder_drives_and_an_ended_hold_leaves_the_drives_holding(tmp_
             await asyncio.sleep(1.0)  # (the watchdog's passes: WATCH_HZ)
             assert not (tmp_path / holding.FILE).exists()
             assert live.session.status().state == "on"  # the end of work holds; the idle park counts (host/served/idlepark.py)
-            assert live.idle.view(live.session)["after_s"] == idlepark.PARK_AFTER
+            assert (said := live.idle.view(live.session) or {}).get("after_s") == idlepark.PARK_AFTER, said
 
             await say(a, type="hold", why="left behind", ttl_s=8, id="cli-4")
             await next_msg(a, "hold", action=None)

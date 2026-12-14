@@ -127,6 +127,14 @@ def test_a_stop_pins_the_hold_until_the_machine_is_off_and_on_again_or_works(mon
     assert len(f.after(idlepark.PARK_AFTER)) == 1
 
 
+def test_power_enable_takes_the_machine_again_even_when_no_pass_saw_it_off(monkeypatch):
+    f = Fake(monkeypatch)
+    f.idle.watch()
+    f.live.stops.epoch = 1  # `power stop`, `power enable`, both between two passes
+    f.idle.taken(1)
+    assert len(f.after(idlepark.PARK_AFTER)) == 1
+
+
 def test_after_takes_no_speed(monkeypatch):
     with pytest.raises(ValueError, match="only sets the wait"):
         idlepark.park(None, None, {"type": "park", "after": 5, "speed": 0.5})
