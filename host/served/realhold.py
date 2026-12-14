@@ -52,7 +52,13 @@ def _moved(s, m) -> dict | None:
         return None
     try:
         return realmove.ended(s, m)
-    except Exception as e:  # (any failure of the read: the hold is already in, what is left to do must not be skipped)
+    except (
+        ArithmeticError,
+        AttributeError,
+        LookupError,
+        TypeError,
+        ValueError,
+    ) as e:  # (a failed read of the arrays: the hold is already in, the rest must run)
         s.log.add("move_end_unread", error=repr(e))
         return {"outcome": "stale", "t": round(s.runner.clock.now(), 6)}
 
