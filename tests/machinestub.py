@@ -1,0 +1,63 @@
+"""`MachineStub`: a RealMachine with no link, the base of every machine double. A test subclasses it and writes only what it drives.
+
+Built by RealMachine's own constructor, so a field the product adds is on every double in the same commit (#1179). The facts a RealMachine reads
+from its link are answered here by a healthy, idle G474 that is off; tests/test_stub_conformance.py refuses a new link-backed property that
+is not, and an override that does not take the method's arguments. `send`, `power` and `motor_power` are not answered: a double that is driven
+writes them."""
+
+from __future__ import annotations
+
+import time
+from types import SimpleNamespace
+from typing import Any, cast
+from unittest import mock
+
+import numpy as np
+
+from host.link import wire
+from host.link.wiremsg import Status
+from host.machine import realmachine
+
+
+class MachineStub(realmachine.RealMachine):
+    link = None  # no device (ServedMachine.link)
+    msg = None  # no STATUS message kept
+    lost = None
+    qok = wire.QOK_ALL
+    has_firmware = False
+    stats: Any = {}
+    expect = 0
+    clock: Any = SimpleNamespace(now=time.monotonic, sleep=time.sleep)
+    log: Any = SimpleNamespace(add=lambda *a, **k: None)
+    jumps = 0
+    driven_jumps = ()
+    rx = 0.0
+    calib: Any = None
+    adoptable: Any = frozenset()
+    lock_wait = 0.0
+
+    def __init__(self) -> None:
+        with mock.patch.object(realmachine, "LinkCore", lambda *a: SimpleNamespace()), mock.patch.object(realmachine, "Supervisor", lambda link: None):
+            super().__init__(cast(Any, None), cast(Any, None))
+        del self.link  # (the class's answers: None, or the double's own class attribute)
+
+    def status(self) -> Status:
+        return Status(np.zeros(6), np.zeros(6), state="off")
+
+    def holds(self, cfg: int) -> bool:
+        return False
+
+    def health(self) -> list:
+        return []
+
+    def host_silence(self) -> None:
+        return None
+
+    def motor_supply(self) -> None:
+        return None  # no switch, as AbsentMachine answers
+
+    def hear(self, meter) -> None:
+        pass
+
+    def close(self, stop: bool = True) -> None:
+        pass

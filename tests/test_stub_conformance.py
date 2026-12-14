@@ -91,7 +91,7 @@ def test_a_stand_in_is_built_by_its_class() -> None:
     reaches = {
         name: {n.id if isinstance(n, ast.Name) else n.attr for n in ast.walk(f) if isinstance(n, (ast.Name, ast.Attribute))} for name, f in builders.items()
     }
-    built = {name for name, used in reaches.items() if STUBS[name][1] in used}
+    built = {name for name, used in reaches.items() if STUBS[name][1] in used or "MachineStub" in used}  # (MachineStub is a RealMachine)
     built |= {name for name, used in reaches.items() if used & built}  # (live_stub and power_live build on double_live)
     assert built == set(STUBS), f"not built from the product class (a hand-written shape drifts): {sorted(set(STUBS) - built)}"
 
@@ -124,6 +124,55 @@ def test_a_stand_in_has_every_field_of_a_new_object() -> None:
     }
     missing = {name: sorted(_fresh(*STUBS[name]) - set(dir(stub))) for name, stub in made.items()}
     assert not any(missing.values()), missing
+
+
+MACHINE = STUBS["resting_machine"]
+
+
+def _methods(cls: ast.ClassDef) -> dict[str, ast.FunctionDef]:
+    return {n.name: n for n in cls.body if isinstance(n, ast.FunctionDef)}
+
+
+def _decorated(f: ast.FunctionDef, name: str) -> bool:
+    return any(isinstance(d, ast.Name) and d.id == name for d in f.decorator_list)
+
+
+def test_the_machine_stub_answers_every_fact_a_real_machine_reads_from_its_link() -> None:
+    facts = {name for name, f in _methods(class_def(*MACHINE)).items() if _decorated(f, "property")}
+    missing = facts - _class_names(class_def("tests/machinestub.py", "MachineStub"))
+    assert not missing, f"tests/machinestub.py MachineStub does not answer (a double would fail reading them, after the merge): {sorted(missing)}"
+
+
+def _refuses(real: ast.arguments, mine: ast.arguments) -> list[str]:
+    """What a call the product's method takes would fail on in this override."""
+    have = [a.arg for a in [*mine.posonlyargs, *mine.args]]
+    bad = [] if mine.vararg else [f"takes no `{a.arg}`" for a in real.args[len(have) :]]
+    required = len(have) - len(mine.defaults)
+    return bad + [f"requires `{name}`" for name in have[len(real.args) - len(real.defaults) : required]]
+
+
+def _drifted(tree: ast.AST, real: dict[str, ast.FunctionDef]) -> list[str]:
+    """`line Class.method why` for each override of a `MachineStub` subclass whose arguments are not the product method's."""
+    doubles = [n for n in ast.walk(tree) if isinstance(n, ast.ClassDef) and any(isinstance(b, ast.Name) and b.id == "MachineStub" for b in n.bases)]
+    return [
+        f"{f.lineno} {cls.name}.{name} {why}"
+        for cls in doubles
+        for name, f in _methods(cls).items()
+        if name in real and name != "__init__" and not _decorated(f, "property")
+        for why in _refuses(real[name].args, f.args)
+    ]
+
+
+def test_a_machine_doubles_methods_take_the_product_methods_arguments() -> None:
+    real = _methods(class_def(*MACHINE))
+    bad = {p.name: b for p in sorted((ROOT / "tests").glob("*.py")) if (b := _drifted(ast.parse(p.read_text(encoding="utf-8")), real))}
+    assert not bad, f"a double's method does not take what the product passes it: {bad}"
+
+
+def test_a_drifted_signature_is_seen() -> None:
+    real = _methods(ast.parse("class R:\n    def power(self, action, leg=None): ...\n").body[0])  # type: ignore[arg-type]  # a class by construction
+    src = "class A(MachineStub):\n    def power(self, action): ...\nclass B(MachineStub):\n    def power(self, action, leg, extra): ...\nclass C(MachineStub):\n    def power(self, *a): ...\n"
+    assert _drifted(ast.parse(src), real) == ["2 A.power takes no `leg`", "4 B.power requires `leg`", "4 B.power requires `extra`"]
 
 
 def test_a_removed_name_is_seen() -> None:

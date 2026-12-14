@@ -104,19 +104,11 @@ def host_stub(**fields: Any) -> Any:
 
 
 def resting_machine(**fields: Any) -> Any:
-    """A RealMachine with nothing wrong, built by its own constructor, with no link (no ESP): no hold, the zeros trusted, and (there being no
-    link to read) a `status` of drives off."""
-    from unittest import mock  # lazy: only the stub needs it
+    """A RealMachine with nothing wrong and no link (tests/machinestub.py MachineStub), the test's own fields and methods beside it."""
+    from tests.machinestub import MachineStub  # lazy: the link's import is heavy
 
-    from host.machine import realmachine  # lazy: the link's import is heavy
-
-    cls = type("MachineStub", (realmachine.RealMachine,), {"msg": None})  # (read from the link there: a test's own value stands instead)
-    with mock.patch.object(realmachine, "LinkCore", lambda *a: SimpleNamespace()), mock.patch.object(realmachine, "Supervisor", lambda link: None):
-        machine = cls(cast(Any, None), cast(Any, None))
-    from host.link.wiremsg import Status  # lazy: with the link's import above
-
-    off = Status(np.zeros(6), np.zeros(6), state="off")
-    for name, value in {"link": None, "status": lambda: off, **fields}.items():
+    machine = MachineStub()
+    for name, value in fields.items():
         setattr(machine, name, value)
     return machine
 
