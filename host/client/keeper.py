@@ -120,6 +120,9 @@ def main(argv: list[str] | None = None) -> int:
     os.environ[holding.ENV] = hold_id  # (the client's URL names it, and so do the command's)
 
     def stop(signum, _frame):
+        # once: a TERM to the task's whole tree (jobdesk kill, felix-run's cancel) reaches this process twice, since `uv run` passes its own
+        # on; the second cut the release short and the hold ran out, a fault (#1171: 9 of 10 releases lost to a group TERM, 0 of 10 to one)
+        signal.signal(signal.SIGTERM, signal.SIG_IGN)
         raise SystemExit(128 + signum)
 
     signal.signal(signal.SIGTERM, stop)
