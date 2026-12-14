@@ -15,7 +15,7 @@ import numpy as np
 from host.calrun import boardrec
 from host.served import realcmd
 from host.session import powerverb, scriptverb, streamverb
-from tests.livestub import real_live, session_stub
+from tests.livestub import real_live, resting_machine, session_stub
 from tests.test_calwrites import Machine, engine
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -91,7 +91,7 @@ def _served(tmp_path, machine: Machine):
     host = SimpleNamespace(trim_frozen=False, mode=None, cal=None, trim=None, setpoint=np.zeros(6))
     live.session = session_stub(
         host=host,
-        machine=None,
+        machine=resting_machine(),  # (the driving gate reads its holds and zeros)
         calib=SimpleNamespace(rev=7),
         geom=None,
     )

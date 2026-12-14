@@ -18,6 +18,7 @@ def crank_live():
         rig_kind="crank-level",
         crank=SimpleNamespace(lock=threading.Lock(), note=None),
         stops=SimpleNamespace(check=lambda epoch: None),
+        session=session_stub(),  # (a served crank rig has a session: the driving gate reads its machine)
         admitted_epoch=lambda: 0,
     )
 
@@ -51,7 +52,7 @@ def test_a_retarget_of_a_running_stream_walks_under_the_runner_lock(monkeypatch)
     seen: list[bool] = []
     lock = threading.Lock()
     wall = SimpleNamespace(mode=mode, stream=lambda target: seen.append(lock.locked()))
-    s = session_stub(runner=runner_stub(lock=lock), host=SimpleNamespace(mode=mode))
+    s = session_stub(runner=runner_stub(lock=lock), host=SimpleNamespace(mode=mode), require_on=lambda *a, **k: None)
     live = live_stub(wall=wall, session=s, crank=None, stops=SimpleNamespace(check=lambda epoch: None), admitted_epoch=lambda: 0)
     monkeypatch.setattr(streamverb, "as_pose", lambda t: t)
     streamverb.stream(live, "page", {"target": [0.0]})

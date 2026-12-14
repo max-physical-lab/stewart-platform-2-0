@@ -26,7 +26,7 @@ def crank_live(calls):
         rig_kind="crank-level",
         crank=crank,
         stops=SimpleNamespace(check=lambda epoch: None),
-        session=None,
+        session=session_stub(),  # (a served crank rig has a session: the driving gate reads its machine)
         admitted_epoch=lambda: 0,
     )
 

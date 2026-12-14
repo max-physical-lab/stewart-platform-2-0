@@ -11,7 +11,7 @@ import time
 import pytest
 
 from host.safety import recover as recover_mod
-from tests.livestub import CommandEpoch, double_live
+from tests.livestub import CommandEpoch, double_live, session_stub
 from host.served import realcmd
 from host.session import powerverb, scriptverb, streamverb
 
@@ -51,6 +51,7 @@ def _live(crank):
     cmd = CommandEpoch()
     live = double_live(lambda msg: None, cmd=cmd)
     live.crank, live.stops.epoch = crank, 0
+    live.session = session_stub()  # (a served crank rig has a session: the driving gate reads its machine)
     return live, cmd
 
 

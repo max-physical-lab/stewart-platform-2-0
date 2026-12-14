@@ -76,7 +76,7 @@ def test_a_higher_bandwidth_reaches_a_held_target_sooner():
 
 
 def _platform(mode, rec=None):
-    session = session_stub(host=SimpleNamespace(mode=mode), clock=SimpleNamespace(now=lambda: 3.0))
+    session = session_stub(host=SimpleNamespace(mode=mode), clock=SimpleNamespace(now=lambda: 3.0), require_on=lambda *a, **k: None)
     walked = []
     wall = SimpleNamespace(mode=mode, stream=lambda t: walked.append(np.asarray(t).tolist()))
     live = live_stub(recs=RecordingState(session_rec=rec), crank=None, session=session, wall=wall, admitted_epoch=lambda: 0)

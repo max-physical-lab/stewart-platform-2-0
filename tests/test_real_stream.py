@@ -99,7 +99,7 @@ def test_a_stream_starts_where_the_host_rests_on_the_filter_it_was_given(monkeyp
 def test_a_running_stream_sends_a_retarget_to_the_wall_not_to_the_host():
     """The host follows only what the wall certified (host/served/realwall.py): a new target is walked, never set on the mode directly."""
     mode = Stream(crank_filter(), t0=0.0)
-    session = session_stub(host=SimpleNamespace(mode=mode))
+    session = session_stub(host=SimpleNamespace(mode=mode), require_on=lambda *a, **k: None)
     walked = []
     wall = SimpleNamespace(mode=mode, stream=lambda t: walked.append(np.asarray(t).tolist()))
     live = live_stub(
@@ -120,7 +120,7 @@ def test_a_session_recording_keeps_each_stream_target_as_it_arrived():
     from host.served.realrecord import ServedRecording
 
     mode = Stream(crank_filter(), t0=0.0)
-    session = session_stub(host=SimpleNamespace(mode=mode), clock=SimpleNamespace(now=lambda: 12.5))
+    session = session_stub(host=SimpleNamespace(mode=mode), clock=SimpleNamespace(now=lambda: 12.5), require_on=lambda *a, **k: None)
     wall = SimpleNamespace(mode=mode, stream=lambda t: None)
     rec = ServedRecording("r390", "session", {})
     live = live_stub(recs=RecordingState(session_rec=rec), crank=None, session=session, wall=wall, admitted_epoch=lambda: 0)

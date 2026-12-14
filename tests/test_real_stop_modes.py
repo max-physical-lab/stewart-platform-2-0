@@ -170,10 +170,11 @@ def test_a_stream_retarget_admitted_before_a_stop_is_voided_even_while_the_strea
 
 
 def test_the_hold_is_installed_before_the_moves_verdict_is_worked_out(monkeypatch):
-    """#1117: the verdict was computed first, so a verdict that raised left the move driving after a Stop."""
+    """#1117: the verdict was computed first, so a verdict that raised left the move driving after a Stop. Now it raises into the hold no more:
+    the hold is in, and the verdict that could not be read is `stale` (#1166)."""
     live, _said, msg = _setup(monkeypatch, "go")
     admit_and_serve(live, msg, 1)
     monkeypatch.setattr(realmove, "ended", lambda s, go: 1 / 0)
-    with pytest.raises(ZeroDivisionError):
-        live.hold()
+    live.hold()
     assert isinstance(live.session.host.mode, Hold)
+    assert live.idle.moved is not None and live.idle.moved["outcome"] == "stale"
