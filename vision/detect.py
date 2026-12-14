@@ -50,6 +50,8 @@ class DetectorSpec:
 TRIPLES = np.random.default_rng(0).random((160, 3))  # the RANSAC's samples (fixed: a frame is read the same way every time)
 ALIGN = np.cos(np.radians(35))  # an edge of the outline has its gradient within this of the ray (the seed's offset bends it)
 GAP = np.radians(150)  # the widest arc of the outline that may be missing
+FAINT_SIGMAS = 3.0  # where no outline of strong edges (min_contrast) is found, one is looked for in every edge over this many noise sigmas:
+# a white ball on a lit ceiling is fainter than any fixed gray floor, and dimples and lamp streaks were fitted instead (REAL 2026-12-14, #1016)
 SURE = 0.85  # a seed refined to this confidence ends the acquisition
 HOUGH_D = 40.0  # px: a spec whose smallest ball is at least this acquires by Hough circles. The hat filters need a background that is
 # flat across a kernel wider than the ball; a tennis ball near the lens (300 px) against a ceiling panel and a wall gave no seed at all
@@ -241,7 +243,32 @@ class Detector:
         patch = cv2.GaussianBlur(gray[y0:y1, x0:x1].astype(np.float32), (0, 0), sp.edge_sigma)
         grad = (cv2.Sobel(patch, cv2.CV_32F, 1, 0, scale=1 / 8), cv2.Sobel(patch, cv2.CV_32F, 0, 1, scale=1 / 8))
         sig = self._noise(grad, cx - x0, cy - y0, r0)
-        floor = max(4 * sig, sp.min_contrast / 8)  # gray levels per px
+        best = None
+        for floor in (max(4 * sig, sp.min_contrast / 8), FAINT_SIGMAS * sig):  # gray levels per px: strong edges first
+            det = self._outline(grad, (x0, y0), (cx, cy), d0, sig, floor, mode, tol, gray.shape)
+            if det is not None and (best is None or det.conf > best.conf):
+                best = det
+            if best is not None and best.conf >= sp.min_conf:
+                break
+        return best
+
+    def _outline(
+        self,
+        grad: tuple[np.ndarray, np.ndarray],
+        origin: tuple[int, int],
+        seed: tuple[float, float],
+        d0: float,
+        sig: float,
+        floor: float,
+        mode: str,
+        tol: float,
+        shape: tuple[int, ...],
+    ) -> Detection | None:
+        """The sphere's outline among the edges over `floor` (grad: the patch at `origin` of a frame of `shape`), around `seed` of diameter `d0`."""
+        sp = self.spec
+        H, W = shape
+        (x0, y0), (cx, cy) = origin, seed
+        r0 = d0 / 2
         first = self._first_fit(grad, cx - x0, cy - y0, r0, floor, self._shape(cx, cy))
         if first is None:
             return None

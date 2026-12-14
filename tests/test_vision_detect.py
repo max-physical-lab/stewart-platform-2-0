@@ -1,6 +1,7 @@
 """The ball detector on frames drawn from the camera model (vision/synth.py): accuracy against `Camera.project` /
 `Camera.diameter`, the sphere's-center-from-the-outline recovery, the printed markers, the glare, no ball."""
 
+import cv2
 import numpy as np
 import pytest
 
@@ -157,3 +158,21 @@ def test_a_spot_of_the_room_is_left_out_and_only_that_spot(cam):
     assert det.detect(img, spots=[(u, v)]) is None
     assert det.detect(img, (u, v, found.d_px), spots=[(u, v)]) is None  # (the track on it too)
     assert det.detect(img, spots=[(u + 3 * STILL_PX, v)]) is not None
+
+
+def test_a_ball_hardly_brighter_than_the_ceiling_is_tracked_through_a_lamps_reflection(cam):
+    """A white dimpled ball on a lit ceiling (REAL 2026-12-14, #1016): the outline is 6 gray levels, under the fixed floor of an edge, while the
+    dimples and the lamp's reflection across it are not. With no outline of strong edges, the edges over the noise are what is looked at."""
+    d, at = 200.0, np.array([700.0, 450.0])
+    v, u = np.mgrid[0 : cam.h, 0 : cam.w].astype(np.float32)
+    inside = np.hypot(u - at[0], v - at[1]) < d / 2
+    det = Detector(DetectorSpec(d_min=60.0, d_max=330.0, d_expect=d, polarity="either"))
+    for seed in range(8):
+        rng = np.random.default_rng(seed)
+        bumps = cv2.GaussianBlur(rng.normal(0, 1, u.shape).astype(np.float32), (0, 0), 3.0)
+        img = 175.0 + 8.0 * (u / cam.w - 0.5) + np.where(inside, 6.0 + 3.0 * bumps / bumps.std(), 0.0)
+        img = cv2.GaussianBlur(img.astype(np.float32), (0, 0), 1.5)
+        cv2.line(img, (560, 560), (690, 400), 255.0, 9)
+        frame = np.clip(np.rint(img + rng.normal(0, 1.0, img.shape)), 0, 255).astype(np.uint8)
+        r = det.detect(frame, prior=(at[0] + 0.5, at[1] + 0.5, d))
+        assert r is not None and r.conf >= det.spec.min_conf and np.hypot(*(r.px - (at + 0.5))) < 3.0, seed
