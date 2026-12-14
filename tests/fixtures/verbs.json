@@ -593,6 +593,9 @@
   "args": {
    "limit": {
     "type": "int"
+   },
+   "key": {
+    "type": "str"
    }
   }
  },
