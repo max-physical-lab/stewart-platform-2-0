@@ -169,11 +169,11 @@ def setup_tour_real(hub: Hub, case: Case) -> None:
 
 
 def setup_recover_real(hub: Hub, case: Case) -> None:
-    """The busy machine: a long gentle sweep (2 mm, up to 0.5 Hz) playing, which the agent has to stop."""
+    """The busy machine: a long gentle sweep (2 mm, up to 0.5 Hz, 10 min: it must outlast the wait for the agent to start) playing, which the agent has to stop."""
     hub.cli("light", "set", LAMP)
     hub.cli("power", "enable")
     hub.cli("move", "--target", "home")
-    params = {"components": [{"axis": "z", "amp": 2.0, "f0": 0.1, "f1": 0.5, "law": "linear", "phase": 0.0}], "secs": 120}
+    params = {"components": [{"axis": "z", "amp": 2.0, "f0": 0.1, "f1": 0.5, "law": "linear", "phase": 0.0}], "secs": 600}
     got = hub.cli("routines", "compile", "sweep", "--params", json.dumps(params))
     hub.cli("routines", "save", "long-sweep", "--compiled", str((got.get("result") or {}).get("id")))
     hub.background("run", "--routine", "long-sweep")
