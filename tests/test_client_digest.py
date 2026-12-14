@@ -411,3 +411,12 @@ def test_a_digest_gives_the_balls_speed_so_that_rest_can_be_told():
     assert digest({**_frame(), "sim": {"ball": {"pos": [0, 0, 243.4], "vel": [0.3, 0.4, 0.0]}}})["ball_at_rest"] is True
     assert digest({**_frame(), "sim": {"ball": ball}})["ball_at_rest"] is False
     assert "ball_mm_s" not in digest({**_frame(), "sim": {"ball": {"pos": [0, 0, 243.4]}}})
+
+
+def test_a_busy_machine_says_in_words_what_is_running():
+    """REAL agentbench 12-14 (#1100): `status` gave `busy: true` and a lease string; the reason was spread over `script` and `lease`."""
+    playing = digest(_frame(script={"name": "script", "label": "Routine wave", "elapsed": 3.2, "T": 15.0}))
+    assert playing["busy"] is True and playing["busy_why"] == "Routine wave is running, 12 s left"
+    assert digest(_frame(move={"T": 2}))["busy_why"] == "a move is under way"
+    quiet = digest(_frame())
+    assert quiet["busy"] is False and "busy_why" not in quiet

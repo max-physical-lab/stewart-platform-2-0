@@ -8,6 +8,7 @@ import pytest
 from host.base.refused import Refused
 from host.client import asks, prediction, reasons, trials
 from host.client.api import Client
+from host.contract import verbtable
 
 
 def _ask(msg: dict, answer: object) -> object:
@@ -142,3 +143,17 @@ def test_a_wait_for_the_drives_names_the_command_that_turns_them_on():
     frame = {"t": 1.0, "host": {"power": {"state": "stopped", "next": ["power enable"]}, "mode": "idle"}, "lease": {}}
     c = cast(Client, SimpleNamespace(frame=lambda: frame, you=None))
     assert "does not turn the drives on: `power enable`" in asks.wait_late(c, "on", 15.0)
+
+
+def test_readiness_says_what_is_running_with_or_without_another_holder():
+    view = {"ok": False, "missing": [{"code": "busy", "why": "a move or a script is running"}]}
+    what = "Routine wave is running, 12 s left"
+    assert asks.readiness_holder(view, "balance", None, what)["missing"][0]["why"] == f"a move or a script is running: {what}"
+    both = asks.readiness_holder(view, "balance", "page #6 holds the lease", what)["missing"][0]["why"]
+    assert both == f"a move or a script is running: {what}: page #6 holds the lease"
+
+
+def test_run_help_names_the_way_home_before_a_run_is_refused_for_it():
+    """#1102: a run ends at its last pose, so the next one is refused until the plate is home."""
+    [row] = [v for v in verbtable.VERBS if v.cli and v.cli.startswith("run [NAME]")]
+    assert "a run ends at its last pose: `move --target home`" in row.summary

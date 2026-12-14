@@ -32,7 +32,7 @@ import host.client.envelope as envelope  # (the module itself: `from host.client
 from .argtypes import TYPES, JsonOrPairs, bounded, json_file, blob_file, params
 from .api import Client, Refused
 from .asks import WAIT_STATES, ask, hello_said, new_emulator, readiness_holder, readiness_power, route_brief, wait_answer
-from .digest import digest, way_out
+from .digest import busy_why, digest, way_out
 from .envelope import Fail
 from .help import BUILTIN_USAGE, NOTES, STATUS_HELP, about, command_words, grouped_usage, help_with_generators, unsplit, usage_hint
 from .trials import DISTURB_MIN, claim_for, run_script, run_trial, timed_trial
@@ -289,7 +289,7 @@ def _readiness(x: Ctx) -> object:
     doc = x.c.readiness(x.timeout)
     f = x.c.frame()
     p = f["host"]["power"]
-    out = readiness_holder(doc["modes"][mode] if (mode := x.msg.get("mode")) else doc, mode, way_out(f, x.c.you))
+    out = readiness_holder(doc["modes"][mode] if (mode := x.msg.get("mode")) else doc, mode, way_out(f, x.c.you), busy_why(f["host"]))
     return readiness_power(out, mode, p["state"], list(p.get("next", [])))
 
 

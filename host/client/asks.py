@@ -242,13 +242,15 @@ def hello_said(hello: dict, full: bool) -> dict:
     return {"rig": rig_of_hello(hello), **{k: doc[k] for k in HELLO_BRIEF if k in doc}, "omitted": rest, "note": "`hello --full` prints them"}
 
 
-def readiness_holder(out: Any, mode: str | None, holder: str | None) -> Any:
-    """`readiness` naming who is busy: its `busy` item says only that something runs; the lease line says whose and the way past (digest.way_out)."""
-    if holder is None or not isinstance(out, dict):
+def readiness_holder(out: Any, mode: str | None, holder: str | None, what: str | None = None) -> Any:
+    """`readiness` naming what is busy and whose: its `busy` item says only that something runs; `what` is the motion (digest.busy_why), the lease
+    line says whose and the way past (digest.way_out)."""
+    said = [x for x in (what, holder) if x]
+    if not said or not isinstance(out, dict):
         return out
 
     def named(view: dict) -> dict:
-        missing = [{**m, "why": f"{m['why']}: {holder}"} if m.get("code") == "busy" else m for m in view.get("missing", [])]
+        missing = [{**m, "why": ": ".join([m["why"], *said])} if m.get("code") == "busy" else m for m in view.get("missing", [])]
         return {**view, "missing": missing} if "missing" in view else view
 
     return named(out) if mode else {**out, "modes": {m: named(v) for m, v in out.get("modes", {}).items()}}

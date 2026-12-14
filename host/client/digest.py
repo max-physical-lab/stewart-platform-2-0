@@ -19,9 +19,22 @@ POSE_DIGITS = 3  # mm and deg: the machine's own resolution is far coarser
 SHOWN = ("move", "script", "stream", "limit", "recording", "park")  # the host block's keys an agent sees while they are not null
 
 
+def busy_why(h: dict) -> str | None:
+    """What motion is under way, in words: a script, a move, a stream still moving, or a balance trial (None: nothing moves; the mode alone stays
+    after a motion has ended). `status` and `readiness` say this."""
+    if script := h.get("script"):
+        left = f", {max(script['T'] - script['elapsed'], 0.0):.0f} s left" if "T" in script and "elapsed" in script else ""
+        return f"{script.get('label') or script.get('name') or 'a script'} is running{left}"
+    if h.get("move"):
+        return "a move is under way"
+    if (h.get("stream") or {}).get("moving"):
+        return "a stream is moving the plate"
+    return "a balance trial is running" if h["mode"] == "balance" else None
+
+
 def busy(h: dict) -> bool:
-    """A motion is under way: a move, a script, a stream still moving, or a balance trial (the mode alone stays after a motion has ended)."""
-    return bool(h.get("move") or h.get("script") or (h.get("stream") or {}).get("moving") or h["mode"] == "balance")
+    """A motion is under way (busy_why says which)."""
+    return busy_why(h) is not None
 
 
 def _facts(h: dict) -> dict[str, Any]:
@@ -178,6 +191,8 @@ def digest(frame: dict, hello: dict | None = None, me: int | None = None) -> dic
         "pose": [round(float(x), POSE_DIGITS) for x in h["pose"]],
         "driver": frame.get("driver"),
     }
+    if why := busy_why(h):
+        out["busy_why"] = why
     out.update(_reference(hello or {}))
     if len(set(drives)) > 1:  # (six alike say nothing the state does not)
         out["drives"] = drives
