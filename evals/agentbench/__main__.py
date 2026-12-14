@@ -98,7 +98,7 @@ def attached(ns: argparse.Namespace, task: Task) -> int:
         sys.stdout.flush()
         os._exit(0)  # (a background command setup left running stays up for the agent)
     else:
-        out, kept = real.grade(task, ns.seed, _report(ns.report), _usage(ns.usage))
+        out, kept = real.grade(task, ns.seed, _report(ns.report), _usage(ns.usage), ns.usage if Path(ns.usage).is_file() else "", ns.report or "")
         print(json.dumps({**out, "kept": kept}, indent=1))
         return 3 if out["inconclusive"] else 0
     return 0

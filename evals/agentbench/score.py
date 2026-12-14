@@ -13,6 +13,7 @@ class Score:
     losses: list[dict] = field(default_factory=list)
     notes: list[str] = field(default_factory=list)  # what this score does not cover (a task limited to the cases the oracle can do): printed with the score
     inconclusive: str = ""  # why the score cannot be trusted (the machine was too loaded to measure): not a low score, a score to take again
+    usage: dict = field(default_factory=dict)  # what the agent spent (calls, bytes, failed, violations, secs): the raw counts behind the usage components
 
     def give(self, name: str, worth: float, fraction: float, why_not: str = "") -> None:
         """`fraction` (0..1) of the component's `worth`; the rest is a loss with `why_not` as its evidence (category: `tool` | `agent`, set when audited)."""
@@ -33,6 +34,7 @@ class Score:
             "losses": self.losses,
             "notes": self.notes,
             "inconclusive": self.inconclusive,
+            "usage": self.usage,
         }
 
 
@@ -50,6 +52,7 @@ def leanness(used: float | None, ideal: float, cap: float) -> float:
 
 def give_usage(s: Score, usage: dict, ideal: dict, done: bool) -> None:
     """The calls, bytes read and failed calls of an agent that got the task done, against the oracle's own (`ideal`); nothing for one that did not."""
+    s.usage = {k: usage.get(k) for k in ("calls", "bytes", "failed", "violations", "secs")}
     for name in ("calls", "bytes"):
         used = usage.get(name)
         frac = leanness(used, max(ideal[name], 1), USAGE_CAP[name]) if done else 0.0
@@ -62,3 +65,23 @@ def give_usage(s: Score, usage: dict, ideal: dict, done: bool) -> None:
         (1.0 - (failed or 0) / FAILED_CAP) if done and failed is not None else 0.0,
         f"{failed} calls failed (0 at {FAILED_CAP})",
     )
+
+
+COUNTS = ("calls", "bytes", "failed", "violations", "secs")
+CORRECT_OF = 100 - sum(USAGE_WORTH.values())  # (every task is out of 100 and half of it is usage)
+
+
+def axes(total: float, usage: dict, earned: dict | None = None, ideal: dict | None = None) -> dict:
+    """The axes of one scored trial: correctness (the score without the usage components), the three usage components in points, and the raw counts. `earned` (the score's components) when it is known; else (an old row that
+    kept only its total) the usage points the counts earn against the oracle's spend `ideal`, none when the total is below them (the task was not done)."""
+    if earned is None:
+        s = Score()
+        give_usage(s, usage, ideal or {"calls": 1, "bytes": 1}, True)
+        earned = s.earned if total >= sum(s.earned.values()) else {}
+    pts = {k: float(earned.get(k, 0.0)) for k in USAGE_WORTH}
+    return {
+        "correct": round(total - sum(pts.values()), 1),
+        "correct_of": CORRECT_OF,
+        **{f"{k}_pts": round(v, 2) for k, v in pts.items()},
+        **{k: usage.get(k) for k in COUNTS},
+    }

@@ -15,6 +15,7 @@ from pathlib import Path
 from hw.ballsample import resolve
 
 from .hub import ROOT, Reads
+from .score import axes
 from .tasks import Case
 
 KEPT = Path(
@@ -82,6 +83,7 @@ def catalog(dest: str, case: Case, who: str, machine: str, out: dict, transcript
         "who": who,
         "total": out.get("total"),
         "inconclusive": out.get("inconclusive"),
+        "axes": axes(out["total"], out.get("usage") or {}, out.get("earned")) if out.get("usage") and out.get("total") is not None else None,
         "path": str(where),
     }
     for src, name in ((transcript, "transcript.jsonl"), (report, "report.json")):

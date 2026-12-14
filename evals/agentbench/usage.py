@@ -6,6 +6,7 @@ as a rule break (the brief allows the CLI only) and reported, not scored."""
 from __future__ import annotations
 
 import json
+from datetime import datetime
 from pathlib import Path
 
 HANDBACK = "SubagentHandback"  # (the agent's closing report: not a step)
@@ -33,16 +34,29 @@ def _count(b: dict, names: dict[str, str], out: dict) -> None:
         out["failed"] += 1 if b.get("is_error") or any(m in text for m in FAILED_MARKS) else 0
 
 
+def _seconds(stamps: list[str]) -> float | None:
+    """First to last timestamp of the transcript, s (the agent's wall time, thinking included)."""
+    try:
+        t = [datetime.fromisoformat(s.replace("Z", "+00:00")) for s in stamps]
+    except ValueError:
+        return None
+    return round((max(t) - min(t)).total_seconds(), 1) if len(t) > 1 else None
+
+
 def measure(path: str | Path) -> dict:
-    """{calls, failed, bytes, violations, commands} of one transcript (commands: the shell command of every step, in order)."""
+    """{calls, failed, bytes, violations, secs, commands} of one transcript (commands: the shell command of every step, in order; secs: its wall time)."""
     names: dict[str, str] = {}  # tool_use id -> tool name
     out: dict = {"calls": 0, "failed": 0, "bytes": 0, "violations": 0, "commands": []}
+    stamps: list[str] = []
     for line in Path(path).read_text().splitlines():
         try:
-            blocks = (json.loads(line).get("message") or {}).get("content")
+            doc = json.loads(line)
         except ValueError:
             continue
+        stamps += [doc["timestamp"]] if isinstance(doc.get("timestamp"), str) else []
+        blocks = (doc.get("message") or {}).get("content")
         for b in blocks if isinstance(blocks, list) else []:
             if isinstance(b, dict):
                 _count(b, names, out)
+    out["secs"] = _seconds(stamps)
     return out

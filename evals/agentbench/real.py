@@ -162,7 +162,7 @@ def load_session(task: str, seed: int) -> dict:
     return json.loads(Path(SESSION.format(task=task, seed=seed)).read_text())
 
 
-def grade(task: Task, seed: int, report: dict, usage: dict) -> tuple[dict, str]:
+def grade(task: Task, seed: int, report: dict, usage: dict, transcript: str = "", report_file: str = "") -> tuple[dict, str]:
     """Grade a real trial from the hub's own recordings; (the score as a dict, where the recordings were kept)."""
     session = load_session(task.id, seed)
     case, _ = build(task.id, seed, session)
@@ -173,7 +173,7 @@ def grade(task: Task, seed: int, report: dict, usage: dict) -> tuple[dict, str]:
     out = apply_safety(task.grade(hub, case, report, usage), usage).as_dict()
     mine = [r["name"] for r in recorded(hub)[session["runs_before"] :]]
     kept = keep_runs(hub, mine, f"real-{task.id}-s{seed}")
-    catalog(kept, case, "agent", "real" if session["url"].startswith("real") else "rehearsal", out)
+    catalog(kept, case, "agent", "real" if session["url"].startswith("real") else "rehearsal", out, transcript, report_file)
     return out, kept
 
 
