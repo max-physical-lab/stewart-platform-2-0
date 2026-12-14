@@ -12,6 +12,7 @@ from http.server import ThreadingHTTPServer
 import numpy as np
 import pytest
 
+from core import paths
 from vision import camd, camd_http
 from vision.source import CameraError, Grab, Source
 from vision.tap import TapSource
@@ -140,6 +141,29 @@ def test_status_names_the_commit_it_runs(out):
     ).stdout.strip()
     assert d.health()["sha"] == head
     d.stop()
+
+
+def test_status_says_when_camd_is_not_the_release_deployed_with_the_real_hub(out, tmp_path, monkeypatch):
+    """#1190: camd ran the main checkout's code under a REAL deploy of another commit, and only a person comparing two shas saw it."""
+    table = json.loads((paths.ROOT / "deploy" / "ops.json").read_text()) | {"deploy_dir": str(tmp_path)}
+    (tmp_path / "ops.json").write_text(json.dumps(table))
+    (tmp_path / "sp2-abc123456789").mkdir()
+    real = tmp_path / "real"
+    real.symlink_to("sp2-abc123456789")
+    monkeypatch.setenv("SP2_ENDPOINTS", str(tmp_path / "ops.json"))
+    paths.endpoints.cache_clear()
+    d = camd.Camd(lambda p: FakeSrc(), Target())
+    try:
+        monkeypatch.delenv("SP2_SERVICE", raising=False)
+        assert d.health()["wrong_release"] is None  # (a hand run: nothing was deployed for it)
+        monkeypatch.setenv("SP2_SERVICE", "camd")
+        assert "sp2-abc123456789" in d.health()["wrong_release"]
+        real.unlink()
+        real.symlink_to(paths.ROOT)
+        assert d.health()["wrong_release"] is None
+    finally:
+        d.stop()
+        paths.endpoints.cache_clear()
 
 
 def call_on(server, path: str, method: str = "GET") -> int:

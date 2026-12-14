@@ -6,7 +6,7 @@ import shutil
 import subprocess
 from pathlib import Path
 
-from tests.deploy_harness import DEPLOY, shims
+from tests.deploy_harness import DEPLOY, ops_sh, shims
 
 HOOK = DEPLOY / "hooks" / "launcher.sh"
 LAUNCHER = DEPLOY / "camd.command"
@@ -77,3 +77,50 @@ def test_the_loop_reads_the_launcher_again_at_its_next_restart(tmp_path):
     subprocess.run(["zsh", str(launcher)], env=env, capture_output=True, text=True, timeout=60)
     out = (home / "sp2-state" / "logs" / "camd.out.log").read_text()
     assert out.count("camd start (") == 1 and out.count("camd START (") == 1, out
+
+
+def release(tmp: Path, name: str) -> Path:
+    """A checkout as a deploy leaves it: the service wrapper, the table, and a `.hwc-ops` whose service-host.sh says where it was sent."""
+    r = tmp / "home" / "deploy" / name
+    (r / "deploy").mkdir(parents=True)
+    (r / "tools").mkdir()
+    shutil.copy(DEPLOY / "sp2-host.sh", r / "deploy" / "sp2-host.sh")
+    shutil.copy(DEPLOY / "ops.json", r / "deploy" / "ops.json")
+    shutil.copy(DEPLOY.parent / "tools" / "plat.sh", r / "tools" / "plat.sh")
+    shutil.copytree(ops_sh(), r / ".hwc-ops")
+    (r / ".hwc-ops" / "service-host.sh").write_text(
+        '. "$HWC_OPS_SH/ops-lib.sh"\necho "tools=$HWC_OPS_SH root=$(ops_root)"\nenv | grep -E "^(HWC_|SP2_|UV_|VIRTUAL_ENV|JOBDESK_)"\n'
+    )
+    return r
+
+
+def test_camd_runs_the_deploy_whatever_checkout_its_window_inherited(tmp_path):
+    """#1190: the Terminal window was opened from a jobdesk task of the main checkout, so HWC_OPS_FILE / HWC_OPS_SH / UV_* named that one, and
+    every restart ran its code instead of ~/deploy/real's."""
+    real, other = release(tmp_path, "sp2-abc123456789"), release(tmp_path, "sp2-000000000000")
+    home = tmp_path / "home"
+    (home / "deploy" / "real").symlink_to("sp2-abc123456789")
+    (home / "sp2-state" / "logs").mkdir(parents=True)
+    env = {
+        **shims(tmp_path, lsof="exit 1"),
+        "HOME": str(home),
+        "HWC_OPS_FILE": str(other / "deploy" / "ops.json"),
+        "HWC_OPS_SH": str(other / ".hwc-ops"),
+        "HWC_ROOT": str(other),
+        "HWC_STATE_DIR": str(other / "state"),
+        "SP2_STATE_DIR": str(other / "state"),
+        "UV_PROJECT_ENVIRONMENT": str(other / ".venv"),
+        "JOBDESK_TASK": "21a3ab56b188",
+    }
+    subprocess.run(["zsh", str(LAUNCHER), "--once"], env=env, capture_output=True, text=True, timeout=30)
+    out = (home / "sp2-state" / "logs" / "camd.out.log").read_text()
+    assert f"tools={real.resolve()}/.hwc-ops root={real.resolve()}\n" in out, out
+    assert str(other) not in out and "JOBDESK_TASK" not in out, out
+
+
+def test_a_service_wrapper_runs_its_own_checkout_by_itself(tmp_path):
+    """The same from any caller (a hand run, `open`, launchd): the wrapper alone decides, not the launcher above."""
+    real, other = release(tmp_path, "sp2-abc123456789"), release(tmp_path, "sp2-000000000000")
+    env = {**os.environ, "HWC_OPS_FILE": str(other / "deploy" / "ops.json"), "HWC_OPS_SH": str(other / ".hwc-ops"), "HWC_ROOT": str(other)}
+    r = subprocess.run(["sh", str(real / "deploy" / "sp2-host.sh"), "camd"], env=env, capture_output=True, text=True, timeout=30)
+    assert f"tools={real.resolve()}/.hwc-ops root={real.resolve()}\n" in r.stdout, r.stdout + r.stderr

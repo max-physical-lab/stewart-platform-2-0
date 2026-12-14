@@ -113,6 +113,19 @@ def endpoints() -> dict:
     return table
 
 
+def wrong_release(root: Path = ROOT) -> str | None:
+    """Why this process does not run the release deployed for its service (SP2_SERVICE, set by deploy/sp2-host.sh), or None: it does, or it was
+    started by hand. A service restarted after another's deploy (the table's `post_deploy`: camd, after real) runs that one's release."""
+    if not (service := os.environ.get("SP2_SERVICE")):
+        return None
+    table = endpoints()
+    owner = next((name for name, row in table["services"].items() if row.get("post_deploy") == service), service)
+    link = Path(table["deploy_dir"]).expanduser() / owner
+    if link.resolve() == root.resolve():
+        return None
+    return f"{service} runs {root.resolve()}, not the deployed {link.resolve()} ({link}): restart it"
+
+
 def deployable() -> tuple[str, ...]:
     """The names the deploy scripts accept (hwc ops_services): the services with a launchd label, in table order."""
     return ep.deployable(endpoints())

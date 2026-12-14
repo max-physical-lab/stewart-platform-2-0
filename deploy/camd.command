@@ -19,6 +19,8 @@ if [ "${1:-}" != --once ]; then
     sleep 5
   done
 fi
+# the service's environment is its own (launchd gives one nothing either): a window opened from a job or a checkout's shell hands down theirs (#1190)
+unset -m 'HWC_*' 'SP2_*' 'JOBDESK_*' 'UV_*' VIRTUAL_ENV
 if lsof -nP -iTCP:8751 -sTCP:LISTEN >/dev/null 2>&1; then exit 0; fi
 echo "$(date "+%F %T") camd start ($(readlink ~/deploy/real))" >> ~/sp2-state/logs/camd.out.log
 (cd ~/deploy/real && sh deploy/sp2-host.sh camd) >> ~/sp2-state/logs/camd.out.log 2>> ~/sp2-state/logs/camd.err.log

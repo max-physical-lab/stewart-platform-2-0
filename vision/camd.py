@@ -4,8 +4,7 @@ camera only to a process a person allowed: click Allow), leave it open: `uv run 
 
 A camera that fails or ends marks camd dead and the process exits EXIT_DEAD (launchd KeepAlive restarts it). The board head
 detects at MAX_FPS while recording or watched (a /detections that asks to watch), 1 a second otherwise; each frame goes to every tap. A frame is decoded only when a
-consumer wants it (the head's next detection is due, a snap or a stream asks): idle, that is about 2 frames a second (#491).
-Recordings: <board_dir>/<name>/ (mode video: vision/camd_video.py).
+consumer wants it (the head's next detection is due, a snap or a stream asks): idle, that is about 2 frames a second (#491). Recordings: <board_dir>/<name>/.
 """
 
 from __future__ import annotations
@@ -380,6 +379,7 @@ class Camd:
                 "subscribers": sum(t is not self.board_tap for t in self.taps),
                 "video": {"name": self.video.dir.name, "frames": self.video.frames} if self.video and self.video.running() else None,
                 "sha": sha,
+                "wrong_release": paths.wrong_release(),  # (read each time: a deploy moves the link under a running camd)
             }
 
     def detections(self, since: int | None = None, wait: float = 0.0, watch: bool = True) -> dict:
@@ -472,6 +472,9 @@ def main() -> None:
         )
     )
     print(f"camd: {camd.src.info['size']} {camd.src.info['fourcc']} {camd.src.info['fps']:g} fps; http://{a.bind}:{a.port}/status", flush=True)
+
+    if why := paths.wrong_release():
+        event(_LOG, logging.ERROR, "wrong_release", why)
 
     def watch() -> None:  # the process ends when the camera died: launchd restarts it
         while True:
