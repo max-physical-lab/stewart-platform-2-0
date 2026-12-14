@@ -208,6 +208,7 @@ strict = [
     "tests/test_canbits_kernel.py",
     "tests/test_certify_limit.py",
     "tests/test_cite_guard_docs.py",
+    "tests/test_cli_machine_reads.py",
     "tests/test_clock_shared.py",
     "tests/test_emu_child_imports.py",
     "tests/test_envvars.py",
