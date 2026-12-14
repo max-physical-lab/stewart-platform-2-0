@@ -181,3 +181,36 @@ def test_a_drill_image_that_did_not_write_ends_the_drill_and_the_good_one_is_wri
 def test_the_drill_is_not_started_without_the_good_image(tmp_path):
     p, written = _drill(tmp_path, good=False)
     assert p.returncode == 1 and written == [] and "no such file" in p.stderr, (p.stdout, p.stderr, written)
+
+
+@pytest.mark.parametrize("sig", [signal.SIGINT, signal.SIGTERM, signal.SIGHUP], ids=["int", "term", "hup"])
+def test_a_drill_cut_between_the_two_flashes_writes_the_good_image_back(tmp_path, sig):
+    """(#1128) a signal while the drill image is on the board left it there. flash.sh is a stub here: no port of this machine is ever written."""
+    fw, bindir, log, back = tmp_path / "fw", tmp_path / "bin", tmp_path / "flash.log", tmp_path / "dfu-back"
+    fw.mkdir()
+    bindir.mkdir()
+    (fw / "bootdrill.sh").write_text((ROOT / "firmware/g474/bootdrill.sh").read_text())
+    (fw / "flash.sh").write_text(f'for f in "$@"; do :; done\nn=$(basename "$f")\necho "start $n" >> {log}\nsleep 1\necho "done $n" >> {log}\n')
+    _stub(bindir, "dfu-util", f'[ ! -e {back} ] || echo "Found DFU: [0483:df11]"\n')  # the board is silent until the run is cut
+    drill, image = tmp_path / "drill.bin", tmp_path / "good.bin"
+    drill.write_text("drill")
+    image.write_text("good")
+    env = {**os.environ, "PATH": f"{bindir}:{os.environ['PATH']}", "HOME": str(tmp_path)}
+    p = subprocess.Popen(
+        ["sh", str(fw / "bootdrill.sh"), str(drill), str(image)],
+        env=env,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        start_new_session=True,
+        preexec_fn=lambda: signal.signal(sig, signal.SIG_DFL),  # (a background runner may hand down an ignored signal, which no shell can trap)
+    )
+    assert _until(lambda: log.exists() and "done drill.bin" in log.read_text())
+    assert p.stdout is not None
+    p.stdout.close()  # (the terminal is gone with the caller)
+    os.killpg(p.pid, sig)
+    back.touch()
+    assert _until(lambda: "start good.bin" in log.read_text() or p.poll() is not None)
+    if p.poll() is None:
+        os.killpg(p.pid, sig)  # nor does a second one cut the write back
+    assert p.wait(timeout=30) != 0
+    assert "done good.bin" in log.read_text(), log.read_text()
