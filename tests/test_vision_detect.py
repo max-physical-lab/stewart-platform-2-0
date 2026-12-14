@@ -176,3 +176,18 @@ def test_a_ball_hardly_brighter_than_the_ceiling_is_tracked_through_a_lamps_refl
         frame = np.clip(np.rint(img + rng.normal(0, 1.0, img.shape)), 0, 255).astype(np.uint8)
         r = det.detect(frame, prior=(at[0] + 0.5, at[1] + 0.5, d))
         assert r is not None and r.conf >= det.spec.min_conf and np.hypot(*(r.px - (at + 0.5))) < 3.0, seed
+
+
+def test_a_search_takes_no_outline_of_faint_edges_before_a_ball(cam):
+    """A round thing of the expected size whose outline is strong over only part of the way (the rest 3 gray levels) beside a clear ball of
+    another size: the faint edges of a track, used in a search, took the thing and never looked at the ball (REAL 2026-12-14, #1032)."""
+    thing, ball = np.array([380.0, 330.0]), np.array([900.0, 620.0])
+    v, u = np.mgrid[0 : cam.h, 0 : cam.w].astype(np.float32)
+    round_at = np.degrees(np.arctan2(v - thing[1], u - thing[0])) % 360
+    img = 100.0 + np.where(np.hypot(u - thing[0], v - thing[1]) < 100, np.where(round_at < 200, 60.0, 3.0), 0.0)
+    img = cv2.GaussianBlur((img + np.where(np.hypot(u - ball[0], v - ball[1]) < 65, 70.0, 0.0)).astype(np.float32), (0, 0), 1.5)
+    det = Detector(DetectorSpec(d_min=60.0, d_max=330.0, d_expect=200.0, polarity="either"))
+    for seed in range(8):
+        frame = np.clip(np.rint(img + np.random.default_rng(seed).normal(0, 1.0, img.shape)), 0, 255).astype(np.uint8)
+        r = det.detect(frame)
+        assert r is not None and np.hypot(*(r.px - (ball + 0.5))) < 3.0, seed
