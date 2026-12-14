@@ -11,10 +11,11 @@ import pytest
 from host import client as hc
 from core import paths
 from core.rig import rig_of
+from host.client import cli
 from host.routines import compiled, store
 from host.rules.dynamics import model_for
 from host.safety import certify
-from host.served import runbundle
+from host.served import realscripts, runbundle
 from host.session.scriptrun import ScriptRun
 from host.tapes.runlog import RunLog
 
@@ -141,8 +142,7 @@ def test_a_routine_compiled_for_another_machine_is_refused_at_once_and_a_recompi
                 old = await off_loop(lambda: cl.ask(compile_msg("waypoints", LIFT), 120.0))
                 await off_loop(lambda: cl.ask({"type": "routines", "action": "save", "name": "lift", "compiled": old["id"]}))
                 files = {f.name: f.read_bytes() for f in (tmp_path / "routines").iterdir() if f.name != ".lock"}
-                await enable_when_allowed(cl)
-                await move_home(cl, live)
+                await enable_when_allowed(cl)  # (asked from away from home: a routine that cannot run says so before anyone would move for it)
                 monkeypatch.setattr(compiled, "rig_hash", lambda: "f" * 64)  # this machine's rig or drive fit is not the one the routine was stamped under
                 real_worker = certify.planner
 
@@ -159,6 +159,7 @@ def test_a_routine_compiled_for_another_machine_is_refused_at_once_and_a_recompi
                 seen["refuse_s"] = time.monotonic() - began
                 assert live.session.host.mode is mode and not isinstance(mode, ScriptRun), refused  # nothing started
                 monkeypatch.setattr(certify, "planner", real_worker)  # (a compile is the one walker)
+                await move_home(cl, live)
                 new = await off_loop(
                     lambda: cl.ask(compile_msg("waypoints", LIFT), 120.0)
                 )  # (the recompile on this machine, whose conditions are now different)
@@ -209,3 +210,27 @@ def test_a_routine_that_needs_the_crank_past_its_limits_is_reported_by_the_compi
                 await off_loop(cl.close)
 
     run(go(), 400)
+
+
+def test_run_takes_the_plate_home_first_by_the_move_home_path(tmp_path, monkeypatch, capsys):
+    """User 12-14, a start goes home: `run` with the plate elsewhere sends `move --target home`, then the routine; it used to be refused."""
+    monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path / "state"))
+    monkeypatch.setenv("SP2_ROUTINES_DIR", str(tmp_path / "routines"))
+
+    async def go():
+        async with emu_server(booted=True) as (c, hub, live):
+            cl = await off_loop(hc.Client, client_url(c))
+            try:
+                await off_loop(cl.claim)
+                done = await off_loop(lambda: cl.ask(compile_msg("waypoints", LIFT), 120.0))
+                await off_loop(lambda: cl.ask({"type": "routines", "action": "save", "name": "lift", "compiled": done["id"]}))
+                await enable_when_allowed(cl)
+            finally:
+                await off_loop(cl.close)
+            assert realscripts.at_home(live.session) is not None  # (a booted machine rests at pose 0)
+            capsys.readouterr()
+            await off_loop(cli.main, ["--hub", client_url(c), "run", "lift"])
+
+    run(go(), 500)
+    said = json.loads(capsys.readouterr().out)
+    assert said["ok"] and said["result"]["done"] == "lift" and said["result"]["moved_home_first"]["outcome"] == "done", said

@@ -40,19 +40,20 @@ def locked(live, why: str | None, stopped: bool, session=None, label: str | None
     if rec is not None:
         rec.detach()  # (under the tick's lock: no tick is half through the tap)
     # After the Hold is in: stopping never waits on the verdict. Still under the lock, so no frame shows the Hold without it.
-    moved = _moved(s, m)
+    moved = _moved(s, m, stopped)
     if moved is not None:
         live.idle.moved = moved
     return done, tr, mt, mark, sig, kind, trial_done, rec, m if isinstance(m, Balance) else None, moved
 
 
-def _moved(s, m) -> dict | None:
+def _moved(s, m, stopped: bool) -> dict | None:
     """How the move `m` ended (realmove.ended), None for a mode that is no move or a park. A verdict that cannot be read is `stale` (where the plate is
     is not known) and is logged: `after` still runs, the trial's finish and the recording's save too, and the idle park stays pinned (#1117)."""
     if not isinstance(m, realmove.Go) or m.park:
         return None
     try:
-        return realmove.ended(s, m)
+        # (`stopped`: a Stop ended it; a `run` that was on its way home with it does not start, host/client/trials.py)
+        return {**realmove.ended(s, m), **({"stopped": True} if stopped else {})}
     except Exception as e:  # noqa: BLE001 whatever the read raises: the hold is already in, so `after` (the trial's finish, the recording, the pin) must still run
         s.log.add("move_end_unread", error=repr(e))
         return {"outcome": "stale", "t": round(s.runner.clock.now(), 6)}

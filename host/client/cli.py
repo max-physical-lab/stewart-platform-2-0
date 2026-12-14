@@ -21,7 +21,7 @@ import time
 import urllib.error
 import urllib.request
 from collections.abc import Callable
-from typing import Any
+from typing import Any, cast
 
 import aiohttp
 
@@ -332,7 +332,7 @@ HANDLERS: dict[str, Callable[[Ctx], object]] = {
     "readiness": _readiness,
     "mode": _mode,
     "stopScript": _stop_script,
-    "script": lambda x: run_script(x.c, routine_named(x), x.timeout),
+    "script": lambda x: run_script(x.c, routine_named(x), x.timeout, lambda: cast(dict, _verb(x.c, {"type": "move", "target": "home"}, x.timeout))),
     **{k: (lambda x: ask(x.c, x.msg, x.timeout, x.opts)) for k in ANSWERED},
 }
 
@@ -450,8 +450,7 @@ def failure_doc(label: str, e: BaseException, c: Client | None) -> dict:
     if isinstance(e, Fail):
         return envelope.failure(label, e.code, e.message, state, result=e.result, **e.extra)
     if isinstance(e, Refused):
-        home = c.hello().get("home") if c is not None and "Move home first" in str(e) else None  # (a routine starts at home: say where that is)
-        return envelope.failure(label, "refused", str(e), state, re=e.re, cause=e.code, home=home)
+        return envelope.failure(label, "refused", str(e), state, re=e.re, cause=e.code)
     if isinstance(e, TimeoutError):
         return envelope.failure(label, "timeout", str(e), state)
     if isinstance(e, KeyboardInterrupt):

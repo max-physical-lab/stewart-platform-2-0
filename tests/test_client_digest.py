@@ -6,7 +6,6 @@ from typing import cast
 
 import pytest
 
-from host.base.refused import Refused
 from host.client import cli, envelope
 from host.client.api import Client
 from host.client.digest import PARK_THEN, STOPPED, digest
@@ -121,21 +120,7 @@ def test_a_move_that_stops_short_says_so_and_why():
     assert short["score"]["settle_s"] is None and short["score"]["late_s"] is None  # (never settled at the target: said so, not estimated)
 
 
-def test_a_refused_routine_names_the_home_pose_and_move_takes_home_for_a_target():
-    class Hub:
-        you = who = None
-
-        def hello(self):
-            return {"home": home_pose().tolist()}
-
-        def frame(self, fresh=False, timeout=5.0):
-            return _frame()
-
-    refused = Refused("not at home: Move home first (a crank is 12.41° from its home)", re="script")
-    doc = cli.failure_doc("run", refused, cast(Client, Hub()))
-    assert doc["error"]["home"] == home_pose().tolist()
-    other = cli.failure_doc("run", Refused("no lease", re="script"), cast(Client, Hub()))
-    assert "home" not in other["error"]
+def test_move_takes_home_for_a_target():
     msg = cli.message(cli.parser().parse_args(["move", "--target", "home"]))
     assert msg["target"] == "home"
 
@@ -356,7 +341,6 @@ def test_a_recording_without_out_is_its_facts_and_score_not_its_megabytes():
 
 def test_a_run_whose_score_rests_on_old_reads_is_marked():
     """#683: `run` handed on the recording's score with no word that it cannot be judged."""
-    from typing import cast
 
     from host.client import trials
     from host.client.api import Client

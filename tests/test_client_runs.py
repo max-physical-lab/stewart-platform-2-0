@@ -7,7 +7,7 @@ from typing import cast
 import pytest
 
 from host.client import cli, trials
-from host.client.api import Client
+from host.client.api import Client, Refused
 from host.client.envelope import Fail
 from tests.client_box import Runner, ended_with, install, refused
 
@@ -195,3 +195,25 @@ def test_a_run_whose_recording_never_comes_says_so_in_its_result():
 
     done = trials.run_script(cast(Client, Gone(None)), {"type": "script", "routine": "wobble", "record": "mine"}, 5.0)
     assert done["recorded"] is None and "no `recorded`" in done["recorded_why"] and done["done"] == "wobble"
+
+
+@pytest.mark.parametrize(("move", "kind", "said"), [("stopped", Fail, "Stop was pressed"), ("refused", Refused, "the move home first was refused: no walk")])
+def test_a_way_home_that_is_stopped_or_refused_leaves_the_routine_unstarted(move, kind, said):
+    sent: list = []
+
+    class Away:
+        def command(self, msg, until=None, timeout=5.0):
+            sent.append(msg)
+            raise Refused("not at home: Move home first: `move --target home`", re="script")
+
+        def frame(self, fresh=False, timeout=5.0):
+            return {"host": {"moved": {"outcome": "done", "stopped": True}}}
+
+    def go_home() -> dict:
+        if move == "refused":
+            raise Refused("no walk", re="move")
+        return {"outcome": "done", "T": 1.0}
+
+    with pytest.raises(kind, match=said):
+        trials.run_script(cast(Client, Away()), {"type": "script", "routine": "wobble"}, 5.0, go_home)
+    assert len(sent) == 1

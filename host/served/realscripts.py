@@ -6,7 +6,8 @@ judged it. The machine runs it as `ScriptRun` (host/session/scriptrun.py) from t
 is held to, at its start (`start`):
 
 - the machine is on and its pose known (Session.require_on); the zeros are checked (host/calrun/zerocheck.py); no script is already running;
-- the plate is at home (`at_home`): a routine starts from home, and bringing it there is a Move, certified on its own, not part of a run;
+- the plate is at home (`at_home`): a routine starts from home, and bringing it there is a Move, certified on its own, not part of a run (`host.client run`
+  sends that Move first: host/client/trials.py);
 - the routine was compiled for this machine (`compiled.refusal`: the space signature, rig, tick rate, home and judge it was stamped with are this machine's),
   else "compiled for another machine: recompile" (never a walk, never a rewrite: the compile is the only walker, host/served/realroutines.py);
 - its stored verdict passed and is never slowed: a pose outside the motion space, or a crank past its speed or acceleration limit, refuses it
@@ -75,7 +76,7 @@ def home_offset(session) -> float | None:
     return float(np.degrees(np.abs(np.asarray(q) - np.asarray(q0)).max()))
 
 
-HOME_WAY = "Move home first: `move --target home`"  # (the page's button and the command line's verb; host/client/cli.py matches the first words)
+HOME_WAY = "Move home first: `move --target home`"  # (the page's button and the command line's verb; host/client/trials.py matches the first words)
 
 
 def at_home(session) -> str | None:
@@ -105,8 +106,8 @@ def _ease_in(s, p, since: np.ndarray):
 
 
 def start(live, page, loaded: routinerun.Loaded, recording) -> None:
-    """A routine's start, refused (ValueError) before anything changes: the machine on, its zeros checked, nothing running, the plate at home, the routine
-    compiled for this machine and its stored verdict a pass (never slowed: routinerun.refuse). Then it is the host's from the next tick, under `page`'s lease,
+    """A routine's start, refused (ValueError) before anything changes: the machine on, its zeros checked, nothing running, the routine
+    compiled for this machine and its stored verdict a pass, the plate at home (never slowed: routinerun.refuse). Then it is the host's from the next tick, under `page`'s lease,
     and `recording` (a routine is always recorded: host/served/realcmd.py record makes it; None only while a session recording is on, whose tape holds the
     run) taps the host. Nothing here waits for a worker: the start is the host's own few milliseconds.
     `loaded` is read once by the command (routinerun.resolve)."""
@@ -116,12 +117,12 @@ def start(live, page, loaded: routinerun.Loaded, recording) -> None:
     s.require_on(settle=True)
     if (why := zerogate.drive_gate(live)) is not None:  # a routine drives: its zeros are checked first (host/calrun/zerocheck.py)
         raise ValueError(f"script: {why}")
-    if (why := at_home(s)) is not None:
-        raise ValueError(f"script: {why}")
     p = s.ready()[0]
     if (why := compiled.refusal(loaded.stamp, compiled.conditions(p.signature, s.runner.rate, p.home))) is not None:
         raise ValueError(f"{loaded.script().label}: {why}")
     routinerun.refuse(loaded)
+    if (why := at_home(s)) is not None:  # (last: the one refusal `host.client run` answers by moving, so nothing moves for a routine that cannot run)
+        raise ValueError(f"script: {why}")
     epoch = live.admitted_epoch()  # (a Stop after this command was admitted voids this run, even after an Enable: `drive`)
     with s.runner.lock:
         since = s.host.setpoint.copy()  # (`drive` looks at it again: a setpoint that moved since voids the start)

@@ -178,3 +178,11 @@ def test_the_hold_is_installed_before_the_moves_verdict_is_worked_out(monkeypatc
     live.hold()
     assert isinstance(live.session.host.mode, Hold)
     assert live.idle.moved is not None and live.idle.moved["outcome"] == "stale"
+
+
+@pytest.mark.parametrize("stopped", [True, False])
+def test_a_moves_verdict_says_a_stop_ended_it(monkeypatch, stopped):
+    live, _said, msg = _setup(monkeypatch, "go")
+    admit_and_serve(live, msg, 1)
+    live.hold(stopped=stopped)
+    assert live.idle.moved is not None and live.idle.moved.get("stopped", False) is stopped
