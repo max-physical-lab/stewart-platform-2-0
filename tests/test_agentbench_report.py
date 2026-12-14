@@ -50,12 +50,19 @@ def test_a_cost_difference_is_real_only_above_two_spreads_of_the_a_a_noise():
     assert report.verdict(far, a).startswith("better")
 
 
-def test_a_lower_success_rate_is_worse_whatever_the_cost_and_too_few_successes_leave_the_spread_unmeasured():
-    a = report.summary([_row(), _row(), _row(), _row()])[("hold", "emu", "aaa")]
-    b = report.summary([_row(commit="bbb"), _row(commit="bbb", correct=0.0), _row(commit="bbb"), _row(commit="bbb")])[("hold", "emu", "bbb")]
-    assert report.verdict(a, b).startswith("worse: success 4/4 -> 3/4")
+def test_a_success_rate_difference_is_real_only_above_two_spreads_and_too_few_successes_leave_the_cost_spread_unmeasured():
+    a = report.summary([_row() for _ in range(20)])[("hold", "emu", "aaa")]
+    half = report.summary([_row(commit="bbb", correct=0.0 if i % 2 else 50.0) for i in range(20)])[("hold", "emu", "bbb")]
+    assert report.verdict(a, half).startswith("worse: success 20/20 -> 10/20") and report.verdict(half, a).startswith("better: success 10/20 -> 20/20")
+    four = report.summary([_row() for _ in range(4)])[("hold", "emu", "aaa")]
+    drop = report.summary([_row(commit="bbb"), _row(commit="bbb", correct=0.0), _row(commit="bbb"), _row(commit="bbb")])[("hold", "emu", "bbb")]
+    assert not report.verdict(four, drop).startswith(("worse", "better"))  # (3/4 against 4/4 is within the noise of four trials)
     thin = report.summary([_row(), _row()])[("hold", "emu", "aaa")]
     assert report.verdict(thin, thin).startswith("unmeasured")
+
+
+def test_the_trials_per_version_a_success_difference_needs_follow_from_two_spreads():
+    assert report.n_for(0.2) == 25 and report.n_for(0.3) == 12 and report.n_for(0.5) == 4
 
 
 def _lines(*items):

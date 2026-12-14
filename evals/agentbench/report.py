@@ -9,12 +9,13 @@ if its success rate holds and a cost median falls by more than 2 spreads (SPREAD
 from __future__ import annotations
 
 import argparse
+import math
 import statistics
 
 from .axes import ran_late, read_index
 from .tasks import IDEAL
 
-PASS_FRAC = 0.8  # of the correctness points: the outcome is right, with room for one small slip
+PASS_FRAC = 0.9  # of the correctness points: every reported fact right (one wrong fact of a 50-point outcome costs 8-15 points: 16-30%); only a partial credit inside a measured figure (a ball held 60% of the asked time) passes
 SPREAD_K = 2.0  # a cost difference is real above this many spreads
 MIN_AA = 3  # successes in a group before its spread means anything
 COSTS = ("calls_x", "bytes_x", "out_tokens", "secs")
@@ -41,6 +42,19 @@ def costs(row: dict) -> dict:
         "out_tokens": a.get("out_tokens"),
         "secs": a.get("secs"),
     }
+
+
+def rate_sd(k: int, n: int) -> float:
+    """The binomial spread of a success rate (p clamped to 0.1..0.9: a 5/5 run does not make the noise zero)."""
+    if not n:
+        return float("inf")
+    p = min(0.9, max(0.1, k / n))
+    return (p * (1 - p) / n) ** 0.5
+
+
+def n_for(delta: float, p: float = 0.5) -> int:
+    """Trials per version for a success-rate difference of `delta` to exceed SPREAD_K spreads (one version's spread; the worst case p = 0.5)."""
+    return math.ceil(round(SPREAD_K * SPREAD_K * p * (1 - p) / (delta * delta), 6))
 
 
 def _med(v: list[float]) -> float | None:
@@ -80,8 +94,9 @@ def verdict(a: dict, b: dict) -> str:
     """B against A (summaries of one task on two commits): success first, then each cost against A's own spread."""
     if not a["n"] or not b["n"]:
         return "no trials"
-    if b["rate"] < a["rate"]:
-        return f"worse: success {a['k']}/{a['n']} -> {b['k']}/{b['n']}"
+    d_rate = b["rate"] - a["rate"]
+    if abs(d_rate) > SPREAD_K * rate_sd(a["k"], a["n"]):
+        return f"{'worse' if d_rate < 0 else 'better'}: success {a['k']}/{a['n']} -> {b['k']}/{b['n']}"
     moves, unmeasured = [], 0
     for c in COSTS:
         if a[c] is None or b[c] is None:
@@ -112,7 +127,11 @@ def main() -> None:
         return
     for (task, machine, commit), g in s.items():
         cost = "  ".join(f"{c} {g[c]}" + (f"±{g[c + '_sd']}" if g[f"{c}_sd"] is not None else "") for c in COSTS if g[c] is not None)
-        print(f"{task}/{machine}/{commit} success {g['k']}/{g['n']}{f' (+{g["late"]} late, left out)' if g['late'] else ''}  {cost}")
+        mdd = f"  detects: success ±{SPREAD_K * rate_sd(g['k'], g['n']):.2f}" + "".join(
+            f", {c} ±{SPREAD_K * g[c + '_sd']:.2f}" for c in COSTS if g[f"{c}_sd"] is not None
+        )
+        print(f"{task}/{machine}/{commit} success {g['k']}/{g['n']}{f' (+{g["late"]} late, left out)' if g['late'] else ''}  {cost}{mdd}")
+    print(f"(trials per version for a ±0.2 success-rate difference to exceed {SPREAD_K:g} spreads: {n_for(0.2)}; for ±0.3: {n_for(0.3)})")
 
 
 if __name__ == "__main__":
