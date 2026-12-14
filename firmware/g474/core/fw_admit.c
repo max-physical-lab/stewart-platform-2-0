@@ -2,6 +2,8 @@
  * tests/test_g474c_scenarios.py) takes every frame. The real build admits a frame only if it is
  *   in order      a tag not after the last admitted one is a late or replayed frame: dropped, counted, and it does
  *                 not feed the silence watchdog (a stuck host replaying one frame must not keep the machine ON);
+ *   current       a frame that arrives later than FW_PLAY_AGE after the host made it (its clock held against the least latency) is a backlog:
+ *                 dropped like a late one; without it a frame 1 s late was taken as a new host clock and the stale pose played as now;
  *   finite        a NaN or Inf angle is a fault (the host is broken), the targets held;
  *   in envelope   every crank inside its certified range (fw_cfg.h FW_Q_*): outside is a fault, the targets held;
  *   slew-limited  a step faster than the host's own certified motor speed (FW_SLEW) is cut to it, counted: the first
@@ -84,6 +86,10 @@ bool fw_usb(fw_t *f, double now, const double *q, double tag, bool tagged) {
     bool chained = tagged && !isnan(f->last_tag);
     if (chained && !(tag > f->last_tag)) { /* late or repeated: not applied, and not a sign the host is alive */
         rejected(f, &f->usb_late, "dropped: late or replayed");
+        return false;
+    }
+    if (chained && fw_play_age(&f->play, now, tag) > FW_PLAY_AGE) { /* a backlog (the host was held, its writes came late): not what it says now, and no sign it is alive (#1116) */
+        rejected(f, &f->usb_late, "dropped: older than the host's silence budget");
         return false;
     }
     if (!valid(f, q)) {

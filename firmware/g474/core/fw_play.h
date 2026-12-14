@@ -14,6 +14,8 @@ typedef struct {
 void fw_play_init(fw_play *p);
 void fw_play_reset(fw_play *p);                                     /* forget the frames (off and seen stay) */
 void fw_play_put(fw_play *p, double local, double tag, const double *q);
+/* how much later than the least latency a frame the host made at `tag` arrives at `local` (NaN: no offset held yet) */
+static inline double fw_play_age(const fw_play *p, double local, double tag) { return local - tag - p->off; }
 static inline bool fw_play_on(const fw_play *p) { return p->count > 0; }
 /* the curve through the frames at host time h: drive i's angle and rate (Playout._curve) */
 void fw_play_curve(const fw_play *p, int i, double h, double *q, double *qd);

@@ -174,6 +174,28 @@ static void a_host_clock_that_starts_again_moves_the_playout_offset_but_a_latenc
     CHECK(fabs(p.off - 88.0) < 1e-6);
 }
 
+/* #1116: a frame that arrives past FW_PLAY_AGE after the host made it is a backlog. Before, one 1 s late was taken as a new host clock (the
+ * offset moved to it) and the stale pose played as the present */
+static void a_backlog_is_dropped_and_not_taken_as_a_new_host_clock(void) {
+    double q[FW_N];
+    on();
+    zeros(q);
+    int k = 0;
+    for (; k < 40; k++) send(q, k);
+    double off = w.f.play.off, t0 = w.f.usb_t;
+    uint32_t late = w.f.usb_late;
+    ud_run(&w, &b, w.now + 5.0); /* the host is held 5 s (a starved computer: #1109) */
+    CHECK(w.f.host_quiet);
+    q[2] = 0.3; /* the pose it meant 5 s ago */
+    CHECK(!fw_usb(&w.f, w.now, q, tag_of(k), true)); /* a 5 s old frame: dropped, not counted... */
+    CHECK(w.f.usb_late == late + 1 && w.f.usb_t == t0 && w.f.host_quiet && w.f.play.off == off); /* ...no sign of life, and the offset is the old one */
+    int stale = 0;
+    for (int j = 1; j < 100; j++) stale += !fw_usb(&w.f, w.now, q, tag_of(k + j), true); /* its backlog, delivered at once */
+    CHECK(stale >= 99 && w.f.host_quiet && w.f.play.off == off && fabs(w.f.leg[2].cmd) < 1e-9); /* none taken: the machine stays held, nothing walks to 0.3 */
+    zeros(q);
+    CHECK(fw_usb(&w.f, w.now, q, tag_of(k + 4000), true) && !w.f.host_quiet); /* the host's clock goes on: its frame of now is current, and is taken */
+}
+
 static void the_return_value_is_what_tgt_counts(void) {
     double q[FW_N];
     on();
@@ -222,6 +244,7 @@ static void the_playout_never_extrapolates_past_the_certified_range(void) {
 void ut_admit(void) {
     the_certified_envelope_is_pinned_and_the_odd_legs_mirror_it();
     the_return_value_is_what_tgt_counts();
+    a_backlog_is_dropped_and_not_taken_as_a_new_host_clock();
     the_playout_never_extrapolates_past_the_certified_range();
     nan_inf_huge_and_out_of_envelope_are_faults_with_the_reason();
     the_envelope_edges_are_inside_and_the_mirror_legs_mirror();
