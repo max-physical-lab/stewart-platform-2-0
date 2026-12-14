@@ -18,16 +18,10 @@ from host.cal import imucal
 from host.calrun import imuturn, slipsolve
 from host.calrun.calreads import store
 from host.machine import realesp
-from host.session.basicmodes import Hold
+from host.session.basicmodes import at_rest
 
 STILL_DEG = 0.1  # crank deg: the reads may not move more than this across the window
 REUSE_S = 2 * realesp.STREAM_LIVE_S  # s: one window also answers a claim made just after it at the same reads (REAL 12-13: tripped on it)
-
-
-def at_rest(s: Any) -> bool:
-    """The host drives nothing: it holds. Said by what the host does, not by the mode's name: a finished move's hold keeps the label `move`, and holding
-    is how every piece of work ends (#1084: the tilt watch never looked at a powered plate). A hold still slowing (its Brake) is `still_read`'s to refuse."""
-    return isinstance(s.host.mode, Hold)
 
 
 def due(live: Any, st: Any) -> str | None:

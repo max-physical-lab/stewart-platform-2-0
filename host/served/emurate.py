@@ -19,6 +19,7 @@ import threading
 import time
 
 from host import jsonlog
+from host.session.basicmodes import at_rest
 
 IDLE_S = 60.0  # s of the idle state before the clock slows
 IDLE_K = 0.05  # link s per wall s while idle (a twentieth of the work; nothing moves); also the floor under a slow emulator's rate
@@ -38,7 +39,7 @@ def idle(live) -> bool:
     s = live.session
     if s.emulator is None or live.lease.holder is not None or live.started_by is not None or live.recs.recording is not None:
         return False
-    if s.mode != "idle":
+    if not at_rest(s):
         return False
     st = s.status()
     return st.state in RESTING

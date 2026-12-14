@@ -17,6 +17,7 @@ from host.machine import mpwr
 from host.cal import zerogate
 from host.base.rigdata import CRANK
 from host.session.backends import rig_kind_of
+from host.session.basicmodes import at_rest
 
 
 # A crank power Stop returns after: the G474 has answered its stop (request_stop: up to the link's REPLY_TIMEOUT, 0.5 s, before any lock wait),
@@ -97,10 +98,10 @@ _LOG = logging.getLogger("host.session.powerverb")
 
 
 def _motor_on_refused(s) -> str | None:
-    """Why the motor power may not go on now (None: it may): a mode runs (a run, a script, the ball's trial, a move: its drives are held by it), or a
+    """Why the motor power may not go on now (None: it may): the host drives (a run, a script, the ball's trial, a move under way: not at_rest), or a
     drive is on while the supply is on (a held drive's supply is not cut under it; with the supply OFF no drive can be on, whatever the last read said:
     that read is stale, and refusing on it would keep the supply off for ever)."""
-    if s.mode != "idle":
+    if not at_rest(s):
         return f"the {s.mode} mode is running: stop or hold it first (the G474 is not asked)"
     if "on" in s.status().drives and s.machine.motor_supply() != "off":
         return "a drive is on: release it first"

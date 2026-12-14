@@ -26,6 +26,7 @@ from host import jsonlog
 from host.cal import imucal
 from host.cal.visionlimits import TRUST_PX
 from host.calrun import calreads, consistency, zerocheck
+from host.session.basicmodes import at_rest
 
 K = 3  # rows in a row (Live: ~0.2 s at camd's 15 Hz): one row's bad pairing or a stray detection does not stop the machine
 CLAIM_X_CLEAN = 3.0  # at rest, a claim that puts the plate's tilt this many floors (slipsolve.CLEAN_DEG) from the IMU's gravity, the reads fitting it, is the camera's, not a slip
@@ -80,11 +81,9 @@ class SlipGuard:
             if not hit or s is None or s.machine.zeros_unverified is not None:  # (already refused: the check that clears it is the zero check's)
                 return False
         e = [round(float(x), 2) for x in row["e_deg"]]
-        from host.calrun import restwindow  # lazy: as _imu_denies
-
         if self._denied_recently(hit):  # (the same claim the IMU denied, still at rest: no second hold, no second window)
             return False
-        rest = restwindow.at_rest(s)  # (before the hold: a claim made while something drove is the camera's, as it always was)
+        rest = at_rest(s)  # (before the hold: a claim made while something drove is the camera's, as it always was)
         self.live.hold(f"legs {hit}: the camera reads them {zerocheck.SAFE_DEG:g}° or more off their encoders ({e}); holding while the plate IMU judges it")
         if rest and self._imu_denies(hit, e):  # (after the hold, outside the lock: a gravity window is about a second, unbounded under load)
             return False
@@ -128,7 +127,7 @@ class SlipGuard:
         if held is None and why == "stream" and self._held is not None:  # the last window still speaks while the stream reads as running
             at, last = self._held
             moved = np.degrees(np.abs(np.asarray(st.q, float) + s.calib.zero_error - last[1])).max()
-            if time.monotonic() - at <= restwindow.REUSE_S and restwindow.at_rest(s) and not st.fault and moved <= restwindow.STILL_DEG:
+            if time.monotonic() - at <= restwindow.REUSE_S and at_rest(s) and not st.fault and moved <= restwindow.STILL_DEG:
                 held = last
         if held is None:
             return None
@@ -139,11 +138,9 @@ class SlipGuard:
     def _denied_recently(self, hit: list[int]) -> bool:
         """The same claim the IMU denied less than DENY_S ago, and the plate still at rest: the last answer holds (a board taken off the plate
         keeps claiming: one hold and one gravity window a minute, not one a row)."""
-        from host.calrun import restwindow  # lazy: as _imu_denies
-
         with self.lock:
             same = time.monotonic() - self._denied_at < DENY_S and self.denied is not None and self.denied["legs"] == hit
-        return same and restwindow.at_rest(self.live.session)
+        return same and at_rest(self.live.session)
 
     def _imu_denies(self, hit: list[int], e: list[float]) -> bool:
         """The plate IMU against the camera's claim (#585: a person took the calibration board off, the camera read 11° or more off on two legs, the

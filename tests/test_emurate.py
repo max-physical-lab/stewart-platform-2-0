@@ -8,13 +8,15 @@ import pytest
 
 from host.link.linkio import Clock
 from host.served import emurate
+from host.session.basicmodes import Hold
 from host.served.emurate import RateGovernor
 from tests.livestub import LeaseStub
 
 
 def _live(clock: Clock, **over):
     st = SimpleNamespace(state="off", drives=("off",) * 6)
-    session = SimpleNamespace(clock=clock, emulator=object(), waiting=None, mode="idle", status=lambda: st, st=st)
+    host = SimpleNamespace(mode=Hold())
+    session = SimpleNamespace(clock=clock, emulator=object(), waiting=None, mode="idle", host=host, status=lambda: st, st=st)
     live = live_stub(session=session, lease=LeaseStub(holder=None), started_by=None)
     for k, v in over.items():
         setattr(live, k, v)
@@ -35,12 +37,22 @@ def test_an_unused_emulated_hub_slows_after_its_idle_time_and_is_restored_when_u
     assert clock.scale == 1.0 and not t.slowed  # a claim: the user's rate again
 
 
+def test_the_hold_a_finished_move_leaves_is_idle_though_it_keeps_the_moves_name():
+    clock = Clock(1.0)
+    live = _live(clock)
+    live.session.mode, live.session.host.mode = "move", Hold(label="move")  # (#1086)
+    t = RateGovernor(live, idle_s=0.0, k=0.05)
+    t.look(0.0)
+    t.look(1.0)
+    assert clock.scale == 0.05 and t.slowed
+
+
 @pytest.mark.parametrize(
     "use",
     [
         lambda live: setattr(live.lease, "holder", "page"),
         lambda live: setattr(live.session.st, "state", "enabling"),
-        lambda live: setattr(live.session, "mode", "script"),
+        lambda live: setattr(live.session.host, "mode", object()),  # (a script, a stream, a trial: anything but a hold)
         lambda live: setattr(live, "started_by", "page"),
         lambda live: setattr(live.recs, "recording", object()),
     ],

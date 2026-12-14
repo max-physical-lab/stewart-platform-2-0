@@ -23,11 +23,13 @@ from host.machine import mpwr
 from host.served.realpowerup import Powerup
 from host.served.realsession import Session
 from host.served.realtwin import Twin
+from host.session.basicmodes import Hold
+from host.session.powerverb import restore_supply
 from host.session import machsel, powerverb
 from tests.emufix import SCALE
 from tests.realws import enable_at_rest
 from tests.livestub import LeaseStub
-from tests.livestub import live_stub
+from tests.livestub import live_stub, session_stub
 
 UP_MAX = 3.5  # s after the switch-on by which every leg has its origin: a literal, not the firmware's own wait (#523: FW_UP_READY grown to 3.0 passed
 # a bound derived from it). Bench 12-11: 3.12-3.23 s after the command (drives enabled to 1.04 s, FW_UP_READY 2.0 more, the boot); 3.5 leaves the margin
@@ -428,3 +430,19 @@ def test_frames_no_powered_drive_acknowledges_are_retransmitted_then_cancelled(m
     _run(m, emu_world.UP_READY[1] + 1.0)
     assert w.tec == [0, 0] and not any(w.stuck)
     assert m.status().state == "off" and m.qok == 63
+
+
+@pytest.mark.parametrize(("driving", "asked"), [(Hold(label="move"), [wire.MPWR_ON]), (object(), [])], ids=["a finished move's hold", "driving"])
+def test_the_supply_is_restored_while_the_host_only_holds_whatever_the_mode_is_called(driving, asked):
+    """#1086: a finished move's hold keeps the label `move`, and that name alone kept a supply asked on from coming back."""
+    sent: list[int] = []
+    machine = SimpleNamespace(lost=None, motor_supply=lambda: "off", motor_power=sent.append)
+    session = session_stub(
+        supply=SimpleNamespace(due=lambda supply, now: True),
+        machine=machine,
+        mode="move",
+        host=SimpleNamespace(mode=driving),
+        status=lambda: SimpleNamespace(drives=("off",) * 6),
+    )
+    restore_supply(session)
+    assert sent == asked

@@ -25,6 +25,7 @@ from host.rules import robotjson
 from host.session import modegate
 from host.session.ready import unread
 from host.machine.absent import AbsentMachine
+from host.session.basicmodes import at_rest
 from host.session.host import Hold
 from host.session.modectx import level_said, tilt_cap
 from . import realroutines, realsessionrec, realturn
@@ -114,7 +115,9 @@ def frame(live) -> dict:
         lost = s.machine.lost  # (host/machine/realmachine.py: why the link is down, None while it is up)
         states = mode_states(h)
         tripped = run.tripped
-        board = stopnote.noted(boardstate.classify(facts(s.machine, is_absent, st, lost, failed, mode, h.lost, tripped, motor)), s.machine)
+        board = stopnote.noted(
+            boardstate.classify(facts(s.machine, is_absent, st, lost, failed, "idle" if at_rest(s) else mode, h.lost, tripped, motor)), s.machine
+        )
     waiting = realturn.waiting_view(s)  # (off the tick's lock as the joints are: it solves the camera's pose; Session.report reads it the same way)
     blk["power"]["next"] = realturn.next_commands(blk["power"]["next"], waiting, st.back)
     blk["power"]["waiting"] = waiting

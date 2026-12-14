@@ -9,6 +9,7 @@ import pytest
 from host.link import wire
 from host.served import realcmd
 from host.session import powerverb
+from host.session.basicmodes import Hold
 from tests.livestub import live_stub, session_stub, stops_for
 from tests.livestub import LeaseStub
 
@@ -63,7 +64,7 @@ def test_recover_is_the_crank_rigs_ladder_and_refused_elsewhere(monkeypatch):
     assert live.crank.note == "recover begun"
 
 
-def motor_live(*, drives, supply, mode="idle", **fields):
+def motor_live(*, drives, supply, **fields):
     sent = []
 
     def motor_power(level):
@@ -71,7 +72,7 @@ def motor_live(*, drives, supply, mode="idle", **fields):
         return wire.MpwrState(on=level == powerverb.mpwr.LEVEL["on"], ms=40, dwell_ms=900)
 
     machine = SimpleNamespace(motor_power=motor_power, motor_supply=lambda: supply)
-    session = session_stub(machine=machine, mode=mode, status=lambda: SimpleNamespace(drives=drives))
+    session = session_stub(machine=machine, host=SimpleNamespace(mode=Hold()), status=lambda: SimpleNamespace(drives=drives))
     live = live_stub(rig_kind="platform", crank=None, session=session, hold=lambda: None, lease=LeaseStub(holder="t"), **fields)
     live.stops = stops_for(live)
     return live, sent

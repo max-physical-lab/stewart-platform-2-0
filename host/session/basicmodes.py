@@ -4,6 +4,8 @@ a mode that names Host here would close a cycle (host.py imports this module).""
 
 from __future__ import annotations
 
+from typing import Any
+
 import numpy as np
 from numpy.typing import ArrayLike
 
@@ -21,6 +23,12 @@ class Hold:
 
     def pose(self, t: float, host: object) -> np.ndarray:
         return self.target
+
+
+def at_rest(session: Any) -> bool:
+    """The host drives nothing: it holds. Said by what the host does, not by the mode's name: a finished move's hold keeps the label `move`, and holding
+    is how every piece of work ends (#1084, #1086). A brake to rest is a Hold too (host/session/brake.py)."""
+    return isinstance(session.host.mode, Hold)
 
 
 class Follow:

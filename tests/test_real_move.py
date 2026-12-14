@@ -49,7 +49,8 @@ def test_move_is_refused_cold_and_out_of_range_then_a_dry_plan_drives_nothing_an
             assert "still moving" in (await next_msg(a, "refused", re="move"))["message"]
             await until(lambda: isinstance(live.session.host.mode, Hold) and live.started_by is None, 120)  # it ran its length: held, by the watchdog
             assert live.session.mode == "move"  # still Move, the move over
-            await frame_where(a, lambda m: m.get("mode") == "move" and m["host"]["move"] is None)
+            f = await frame_where(a, lambda m: m.get("mode") == "move" and m["host"]["move"] is None)
+            assert f["board"]["state"] == "on"  # it only holds: the board does not say `running move` (#1086)
             assert abs(live.session.host.setpoint[2] - (z0 + 4)) < 0.05
             await a.close()
 
