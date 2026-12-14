@@ -25,7 +25,7 @@
 2.0 實機（REAL）上，相機由棋盤格板反推的曲柄角，與編碼器讀數每腿差 2–4.4°。動手修之前先問：這是隨機的（皮帶打滑、齒輪跳齒）還是系統性的？
 
 - **重複性**（rep-1201，使用者設計：5 個姿態，各隨機往返約 20 次，§4.1）：同一姿態的離散每腿 0.02–0.13°。唯一例外是 k30 的腿 3：標準差 0.21°、全距 0.93°，它的負載正在換邊（§4.3）。相機自己不動時只抖 0.002–0.004°。**誤差是系統性的，可以校正。**
-- **先前「打滑事件」是假象**：前導實驗用最近鄰巡迴，相鄰姿態相似，姿態區域的效應看起來就像時間上的事件。之後的錄製一律**隨機順序**（`host/analysis/geomrec.py` `design`）。
+- **先前「打滑事件」是假象**：前導實驗用最近鄰巡迴，相鄰姿態相似，姿態區域的效應看起來就像時間上的事件。之後的錄製一律**隨機順序**（錄製器 `geomrec` 已退役，見 tag `archive/calib-pre-rewrite`）。
 - **像素層**（pilot-1201，59 張）：只擬合鏡頭與板子的 3D 角點（姿態自由、不含機構），留出的像素誤差見下。四筆合併的主擬合中，鏡頭焦距相對手持標定只修正 +0.29 %（§4.5）。
 
 <!-- geomstudy:pilot -->
@@ -48,7 +48,7 @@
 
 ## 3. 資料（錄製協定與每筆的結果）
 
-**錄製協定**（`host/analysis/geomrec.py`）：hub 的客戶端，每一步都是 hub 認證過的 Go；每張靜照是 `cal.vision.still`（camd 的偵測與曝光時刻的編碼器配對，24 幀平均）。
+**錄製協定**（錄製器 `geomrec` 已退役，見 tag `archive/calib-pre-rewrite`）：hub 的客戶端，每一步都是 hub 認證過的 Go；每張靜照是 `cal.vision.still`（camd 的偵測與曝光時刻的編碼器配對，24 幀平均）。
 - 姿態隨機抽於盒子 BOX：x、y ±40 mm，z 0–80 mm，roll、pitch ±15°，yaw ±30°。條件是看得到 ≥ 70 個角點、每腿負載離換邊 ≥ 4（CLEAR_LOAD），且每腿 ≥ 6 個姿態的負載在 home 的另一側（才分得出背隙與零點）。
 - 每個姿態先到「每根曲柄低 2°」的位置再上來：同一方向進入，背隙停在負載決定的那一側。
 - 每 8 張回一次 home（量漂移與重複性）。train／test 交錯標記，test 完全不參與擬合。
@@ -436,7 +436,7 @@ uv run python -m ident.geomstudy summary                                       #
 
 | 東西 | 位置 |
 |---|---|
-| 錄製器（姿態設計、區域錄製 `--rho`） | `host/analysis/geomrec.py` |
+| 錄製器（姿態設計、區域錄製 `--rho`） | 已退役（tag `archive/calib-pre-rewrite`） |
 | 擬合、評分卡、區域、驗收（已退役，見 tag archive/calib-pre-rewrite） | — |
 | 捆集調整（相機、鏡頭、板子、零點、背隙；先驗放寬 `widen`） | `host/cal/geomsolve.py` |
 | 背隙模型與負載靜力學 | `kin/lash.py` |
@@ -453,7 +453,7 @@ uv run python -m ident.geomstudy summary                                       #
 
 1. 改 `BOARD`，push，先部署 SIM 再部署 REAL（部署 REAL 時 camd 會自動重啟，換成新板的字典）。
 2. 零點檢查（`cal vision`，或嘗試 Enable 時 hub 自己拍檢查靜照）：store 的模型是舊板時，judge 用舊板的相機與鏡頭，新板放在三個面向上逐一試，取 rms 最小的（`boardstore.mounted`、`skipwatch.Model.flats`）。另外兩個面向沒有任何腿到得了，所以不會選錯。
-3. `geomrec record <name>`：header 記下 `target`。
+3. 靜照錄製（當時的 `geomrec record`，已退役）：header 記下 `target`。
 4. `geomfit geom <dir>`：新板的 map 從 0 開始，place 由 home 靜照從三個面向起點求出、取最好的（`geomstore.seed_place`；12-05 合成靜照實測只從 0° 起點也收斂到 ±120°，另外兩個起點是保險）；不同板的錄製不能混在一起擬合（`record_target`）。
 5. 擬合被接受後，下次 hub 啟動時生效（judge 改用 `GeomModel`）。
 

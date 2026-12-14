@@ -103,7 +103,7 @@ CAL_ROWS: tuple[Verb, ...] = (
         lease="free",
         args=args("frames?:int"),
         cli="cal vision-still [--frames N]",
-        summary="one still now, not judged: the encoders (rad) and camd's raw corners (ids, px) over N frames at rest (8..48; host/analysis/geomrec.py's stills), or why there is none",
+        summary="one still now, not judged: the encoders (rad) and camd's raw corners (ids, px) over N frames at rest (8..48; host/analysis/imurec.py's holds), or why there is none",
     ),
     Verb(
         "cal",

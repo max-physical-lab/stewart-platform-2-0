@@ -33,7 +33,7 @@ from pathlib import Path
 import numpy as np
 
 from core import paths
-from host.analysis import runname
+from host.analysis import recdrive, runname
 from host.served import runbundle
 from space.scene import home_pose
 
@@ -136,10 +136,9 @@ def current_of(c) -> list[int]:
 
 def _boot(c, want: list[int], log, **cmd) -> None:
     """Released first, then `calrun.current` with `cmd`, the G474's boot of the drives waited out; the current read back is `want`."""
-    from .geomrec import _state, release  # lazy: defers numba
 
-    if _state(c) != "off":
-        release(c)
+    if recdrive.state(c) != "off":
+        recdrive.release(c)
     c.calrun("current", **cmd)
     time.sleep(2.0)  # (the CONFIG goes at once; the G474's boot starts within a tick)
     if not c.wait_for(lambda f: f["host"]["power"]["state"] == "off" and f["board"]["state"] == "off", BOOT_WAIT_S):
@@ -212,13 +211,12 @@ def healthy(c) -> str | None:
 
 def _holds(c, ma: int, out, hold_s: float, log, res: dict) -> None:
     """Each pose held and sampled on the static tape; `res["fault"]` set where the machine stopped driving."""
-    from .geomrec import _go, _space_refusal  # lazy: defers numba
 
     for name, _ in POSES:
         try:
-            _go(c, pose_of(name))
+            recdrive.go(c, pose_of(name))
         except Exception as e:
-            if _space_refusal(e) and name != "home":  # (a pose the space does not certify is skipped)
+            if recdrive.space_refusal(e) and name != "home":  # (a pose the space does not certify is skipped)
                 log({"ma": ma, "pose": name, "skipped": str(e)[:200]})
                 continue
             raise
@@ -247,11 +245,10 @@ def _static(c, ma: int, name: str, out, hold_s: float, log, res: dict) -> None:
 
 def _dynamic(c, ma: int, name: str, log, res: dict) -> None:
     """Each chirp as a recorded script, until one leaves the machine not driving (`res["dyn_fault"]`)."""
-    from .geomrec import _go  # lazy: defers numba
     from .imurec import run_motion  # lazy: defers numba
 
     for motion, params in MOTIONS:
-        _go(c, pose_of("home"))
+        recdrive.go(c, pose_of("home"))
         tag = tag_of(name, ma, motion)
         try:
             ran, rec = run_motion(c, tag, "chirp", dict(params), log=lambda s: print(s, flush=True))
@@ -268,10 +265,9 @@ def _dynamic(c, ma: int, name: str, log, res: dict) -> None:
 
 def _leave(c, res: dict, log) -> None:
     """Home if the level was clean, released: each step tried."""
-    from .geomrec import _go, release  # lazy: defers numba
 
-    steps = [] if res["fault"] or res["dyn_fault"] else [lambda: _go(c, pose_of("home"))]
-    for step in (*steps, lambda: release(c)):
+    steps = [] if res["fault"] or res["dyn_fault"] else [lambda: recdrive.go(c, pose_of("home"))]
+    for step in (*steps, lambda: recdrive.release(c)):
         try:
             step()
         except Exception as e:  # noqa: BLE001 each way out step is tried; the record says what failed
@@ -280,13 +276,12 @@ def _leave(c, res: dict, log) -> None:
 
 def level(c, ma: int, name: str, out, hold_s: float, log, moving: bool) -> dict:
     """One level from off to off: {ma, tape, holds: {pose: stats}, motions: [...], fault (holds), dyn_fault (chirps)}; `moving`: run the chirps."""
-    from .geomrec import _go  # lazy: defers numba
 
     res: dict = {"ma": ma, "tape": None, "holds": {}, "motions": [], "fault": None, "dyn_fault": None}
     set_current(c, [ma] * 6, log)
     try:
         enable(c)
-        _go(c, pose_of("home"))
+        recdrive.go(c, pose_of("home"))
         _static(c, ma, name, out, hold_s, log, res)
         if res["fault"] is None and moving:
             _dynamic(c, ma, name, log, res)

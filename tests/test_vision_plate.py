@@ -186,18 +186,6 @@ def test_a_synthetic_view_of_the_plate_prints_only_the_printed_squares():
     assert (tex[:k, :k] == 255).all() and (boardsynth.texture(Target())[:10, :10] != 255).any()  # the paper board is printed to its corner
 
 
-def test_the_pose_plan_counts_only_printed_corners(rig_json):
-    from host.analysis import geomrec as G
-    from host.sense.board import VisionBoard
-    from host.sense.lens import Lens
-
-    cam = Camera(rig_json)
-    vb = VisionBoard(rig_json, P.PLATE_TARGET, Lens(np.array([[cam.f, 0, cam.cx], [0, cam.f, cam.cy], [0, 0, 1.0]]), np.zeros(5)))
-    values = vb.zeros()
-    assert G.in_view(vb, values, np.zeros(6), 130, 20.0)  # a home view holds 134 of the 137 printed corners
-    assert not G.in_view(vb, values, np.zeros(6), 138, 20.0)  # more than are printed: unprinted corners project into the image too, and must not count
-
-
 def test_a_recording_of_another_board_is_refused(tmp_path):
     from dataclasses import asdict
     import json

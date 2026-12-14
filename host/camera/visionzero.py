@@ -10,7 +10,7 @@ Computes what the judge does not: the two-still agreement, which legs to write, 
     apply              the legs with |e| ≥ zerocheck.threshold() (the camera model's residual plus one still's noise: the bound the zero check
                        passes a zero by). A smaller offset is inside the model's own error and is reported, not written: two stills at one pose
                        agree however wrong the model is, so writing it puts the model's error into the zero (07:59 REAL, #878: a model a remount
-                       had made stale, legs 0–2 rewritten by 0.7–2.0°; the identification, `geomrec` and `geomfit`, is what corrects those).
+                       had made stale, legs 0–2 rewritten by 0.7–2.0°; the geometric identification corrected those, docs/geometric-identification.md).
                        Re-zeroed to that truth (host/calrun/calwrites.py _zero: off or stopped; an `on` machine is refused, not stopped: the
                        row says off-or-stopped, tests/test_gate_rows.py probes it). Refused too when what turns a read into a crank angle
                        (_frame) was rewritten since the first still; the file's other writes (the slip guard's zeros marker) do not void the

@@ -19,18 +19,6 @@
   "cc": 25,
   "stmts": 0
  },
- "host/analysis/geomrec.py::main": {
-  "cc": 17,
-  "stmts": 53
- },
- "host/analysis/geomrec.py::record": {
-  "cc": 17,
-  "stmts": 0
- },
- "host/analysis/geomrec.py::scan_line": {
-  "cc": 17,
-  "stmts": 0
- },
  "host/base/worker.py::Worker._read": {
   "cc": 21,
   "stmts": 0

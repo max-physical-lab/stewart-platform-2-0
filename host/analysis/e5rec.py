@@ -23,6 +23,7 @@ from pathlib import Path
 import numpy as np
 
 from core.rig import rig_of
+from host.analysis import recdrive
 from hw.params import drive
 from space.scene import home_pose
 
@@ -61,7 +62,6 @@ def _log(c, fh, k: int, phase: str, secs: float) -> None:
 
 def record(c, out: Path, log=print) -> str:
     """The poses (client `c` holds the lease, the machine on). -> how it ended: done | stopped: <why>."""
-    from host.analysis.geomrec import _go, _state, release  # lazy: numba (geomrec's fit; the certified Go, the power state, a release past a late read)
 
     out.mkdir(parents=True, exist_ok=True)
     home = np.asarray(home_pose(), float)
@@ -69,12 +69,12 @@ def record(c, out: Path, log=print) -> str:
         for k, d in enumerate(POSES):
             target = (home + np.asarray(d, float)).tolist()
             try:
-                if _state(c) != "on":
+                if recdrive.state(c) != "on":
                     c.power("enable", timeout=20)
-                _go(c, target)
+                recdrive.go(c, target)
                 time.sleep(SETTLE_S)
                 _log(c, fh, k, "on", BEFORE_S)
-                release(c)
+                recdrive.release(c)
                 t_rel = time.time()
                 _log(c, fh, k, "released", HOLD_S)
             except Exception as e:  # noqa: BLE001 a step refused ends the record (what it has is kept)
@@ -83,7 +83,7 @@ def record(c, out: Path, log=print) -> str:
             ph.flush()
             log(json.dumps({"k": k, "from_home": d}))
         c.power("enable", timeout=20)
-        _go(c, home.tolist())
+        recdrive.go(c, home.tolist())
     return "done"
 
 

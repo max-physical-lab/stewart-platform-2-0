@@ -41,12 +41,12 @@ from host.sense import imumount as IM
 from space.scene import home_pose
 
 from . import runname
-from .geomrec import _go, _power, _space_refusal, _state, release, still
+from . import recdrive
 
 HOLD_SPAN = np.array([15, 15, 10, 12, 12, 15.0])  # mm, deg about home: the holds' box (the task space's ±25 mm, ±15°, yaw ±20°, kept in)
 WIDE_SPAN = np.array([25, 25, 15, 14, 14, 20.0])  # mm, deg: --wide's holds, the task space's box (a pose the space refuses is skipped)
 HOME_EVERY = 6
-SETTLE, FRAMES = 1.0, 24  # s held before a still; frames a still is made of (~1.6 s at 15 fps)
+SETTLE = 1.0  # s held before a still
 HOLD_READ = 2.0  # s of the encoders read at a hold without the camera (--no-camera: the board off the plate)
 STREAM_HZ = 200  # Hz: 1 kHz lines load the G474 (2026-12-04 A/B, held on: tx_refused 17-33/s -> 152-168/s, f5_deferred x1.8; 200 Hz as off)
 SEQ_MOD = 1 << 16  # the hub's line seq: 16 bits (it wraps every 65536 lines: 65 s at 1 kHz)
@@ -200,17 +200,17 @@ def holds(c, rows: list[dict], out: Path, log=print, camera: bool = True) -> str
     with out.open("a") as fh:
         for r in rows:
             try:
-                _go(c, r["target"])
+                recdrive.go(c, r["target"])
             except Exception as e:  # noqa: BLE001 a pose the space does not certify is skipped; anything else ends the record
-                if _space_refusal(e) and not r["home"]:
+                if recdrive.space_refusal(e) and not r["home"]:
                     log(json.dumps({"k": r["k"], "skip": f"{type(e).__name__}: {e}"[:200]}))
                     continue
                 return f"stopped: {type(e).__name__}: {e}"
             time.sleep(SETTLE)
             m0 = time.monotonic()
-            st = still(c, FRAMES) if camera else read_still(c)
+            st = recdrive.still(c) if camera else read_still(c)
             m1 = time.monotonic()
-            if (pw := _power(c)).get("state") != "on":
+            if (pw := recdrive.power_block(c)).get("state") != "on":
                 return f"stopped: power {json.dumps(pw)} at hold {r['k']}"
             fh.write(json.dumps({**r, "mono0": m0, "mono1": m1, **(st if isinstance(st, dict) else {"no_still": st})}) + "\n")
             fh.flush()
@@ -288,7 +288,7 @@ def motions(c, name: str, out: Path, todo: tuple = MOTIONS, camera: bool = False
             try:
                 ran, rec = run_motion(c, tag, script, params, log)
             except Exception as e:  # noqa: BLE001 a script the hub refuses is skipped (the machine stays on); anything else ends the campaign
-                if type(e).__name__ == "Refused" and _state(c) == "on":
+                if type(e).__name__ == "Refused" and recdrive.state(c) == "on":
                     log(json.dumps({"motion": i, "skip": f"{e}"[:200]}))
                     continue
                 return f"stopped: {script} {i}: {type(e).__name__}: {e}"
@@ -299,8 +299,8 @@ def motions(c, name: str, out: Path, todo: tuple = MOTIONS, camera: bool = False
             fh.write(json.dumps(row) + "\n")
             fh.flush()
             log(json.dumps({"motion": i, "script": script, "ended": rec.get("ended")}))
-            if _state(c) != "on":
-                return f"stopped: power {json.dumps(_power(c))} after motion {i}"
+            if recdrive.state(c) != "on":
+                return f"stopped: power {json.dumps(recdrive.power_block(c))} after motion {i}"
     return "done"
 
 
@@ -328,19 +328,19 @@ def _campaign(c, a: argparse.Namespace, rows: list[dict], todo: tuple, d: Path) 
     """The stream on, Enable, the holds, the motions, home and Release: how it ended. Raises what the hub raised (main stops the drives)."""
     with Tap(c, d) as tap:
         esp(c, f"imu {STREAM_HZ}")
-        if _state(c) != "on":
+        if recdrive.state(c) != "on":
             c.power("enable", timeout=20)
             time.sleep(1.0)
         log = lambda s: print(s, flush=True)
         ended = holds(c, rows, d / "holds.jsonl", log, camera=not a.no_camera)
         if ended == "done":
-            _go(c, home_pose())
+            recdrive.go(c, home_pose())
             ended = motions(c, a.name, d / "motions.jsonl", todo, camera=a.wide and not a.no_camera, log=log)
         if ended == "done":
-            _go(c, home_pose())
-            _go(c, np.zeros(6))
+            recdrive.go(c, home_pose())
+            recdrive.go(c, np.zeros(6))
             time.sleep(1.0)
-            release(c)
+            recdrive.release(c)
         time.sleep(2 * POLL)
     return ended + f"; tap: {tap.n} lines" + (f", its last error {tap.err}" if tap.err else "")
 
