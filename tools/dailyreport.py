@@ -204,22 +204,75 @@ def size(now: datetime) -> dict[str, Any] | None:
     return {"lines": lines, "left": left, "net": dict(sorted(net.items(), key=lambda kv: -abs(kv[1]))[:4])}
 
 
-def card(root: Path) -> dict[str, Any] | None:
-    """6: the newest card file of the state dir: per ball group, the REAL front with each variant's trials."""
-    files = sorted((root / "card").glob("*.json"), key=lambda p: p.stat().st_mtime) if (root / "card").is_dir() else []
-    for p in reversed(files):
+SHOW = "@@card-file "
+KEEP_FILES = 8  # per machine, newest first
+
+
+def local_cards(root: Path) -> list[tuple[str, float, str]]:
+    """(name, mtime, text) of this machine's newest card files under <state>/card."""
+    files = sorted((root / "card").glob("*.json"), key=lambda p: p.stat().st_mtime, reverse=True)[:KEEP_FILES] if (root / "card").is_dir() else []
+    return [(p.name, p.stat().st_mtime, p.read_text()) for p in files]
+
+
+def remote_cards(ssh: str) -> list[tuple[str, float, str]]:
+    """The same from another Mac of deploy/ops.json over ssh (the card files are written by whichever Mac ran the trial, mostly felix).
+    TODO: replace by butler's catalog resolve (catalog id -> readable path on any machine) when it lands, so this does not need to know where a file is (#1052)."""
+    script = f'cd ~/sp2-state/card 2>/dev/null && for f in $(ls -t *.json | head -{KEEP_FILES}); do printf "{SHOW}%s\\n" "$f"; cat "$f"; echo; done'
+    proc = subprocess.run(["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=5", ssh, script], capture_output=True, text=True)
+    if proc.returncode != 0:
+        return []
+    out = []
+    for i, part in enumerate(proc.stdout.split(SHOW)[1:]):  # newest first: a file's rank stands in for its time
+        name, _, text = part.partition("\n")
+        out.append((name.strip(), -float(i), text))
+    return out
+
+
+def macs() -> list[str]:
+    """The ssh address of every host of deploy/ops.json; reading this Mac's own files twice over ssh is harmless (a group takes its first card)."""
+    return [h["ssh"] for h in json.loads((ROOT / "deploy" / "ops.json").read_text()).get("hosts", {}).values() if h.get("ssh")]
+
+
+def card_groups(texts: list[tuple[str, float, str]]) -> dict[str, dict[str, Any]]:
+    """Per ball group the REAL front with each variant's trials, from each file (the newest first); a group that two files score (two sources of one
+    ball) is listed once per file, named `group @ file`. A file that does not parse is skipped."""
+    per_file: list[tuple[str, dict[str, Any]]] = []
+    for name, _, text in texts:
         try:
-            doc = json.loads(p.read_text())
+            doc = json.loads(text)
             cells, checks = doc["card"], doc["checks"]
-        except (OSError, ValueError, KeyError, TypeError):
+            found = {
+                g: {"front": checks[g]["real"]["front"]["front"], "trials": {v: by["real"][v]["trials"] for v in by["real"]}, "file": name}
+                for g, by in cells.items()
+                if "real" in by
+            }
+        except (ValueError, KeyError, TypeError):
             continue
-        groups = {}
-        for g, by in cells.items():
-            if "real" in by:
-                front = checks[g]["real"]["front"]["front"]
-                groups[g] = {"front": front, "trials": {v: by["real"][v]["trials"] for v in by["real"]}}
-        return {"file": p.name, "date": datetime.fromtimestamp(p.stat().st_mtime).strftime("%m-%d"), "groups": groups}
-    return None
+        per_file.append((name, found))
+    seen = [g for _, found in per_file for g in found]
+    groups: dict[str, dict[str, Any]] = {}
+    for name, found in per_file:
+        for g, v in found.items():
+            groups.setdefault(g if seen.count(g) == 1 else f"{g} @ {name.removesuffix('.json')}", v)
+    return groups
+
+
+def card(root: Path, remotes: list[str] | None = None) -> dict[str, Any] | None:
+    """6: the newest card files (`bench.card report -o <state>/card/NAME.json`) of this Mac and of the Macs of deploy/ops.json:
+    per ball group the REAL front and each variant's trials."""
+    found = [("here", c) for c in local_cards(root)]
+    for ssh in macs() if remotes is None else remotes:
+        found += [(ssh, c) for c in remote_cards(ssh)]
+    found.sort(key=lambda x: x[1][1], reverse=True)  # local by mtime, remote by rank: only ties between them are arbitrary
+    groups = card_groups([c for _, c in found])
+    if not groups:
+        return None
+    newest = max((c[1] for h, c in found if h == "here"), default=None)
+    return {
+        "files": sorted({v["file"] for v in groups.values()}),
+        "date": datetime.fromtimestamp(newest).strftime("%m-%d") if newest else "?",
+        "groups": groups,
+    }
 
 
 def bench(root: Path) -> dict[str, Any] | None:
@@ -295,9 +348,9 @@ def _size(d: dict[str, Any], prev: dict[str, Any]) -> list[str]:
 def _card(d: dict[str, Any], prev: dict[str, Any]) -> list[str]:
     c = d["card"]
     if not c:
-        return ["6 REAL scorecard: " + NOT_YET + f" (no card file in {d['state']}/card)"]
+        return ["6 REAL scorecard: " + NOT_YET + f" (no card file in {d['state']}/card, nor on the other Macs)"]
     pg = (prev.get("card") or {}).get("groups") or {}
-    out = [f"6 REAL scorecard: {c['file']} ({c['date']})"]
+    out = [f"6 REAL scorecard: {len(c['groups'])} ball groups from {len(c['files'])} card files"]
     for g, v in c["groups"].items():
         changed = "" if g not in pg else (" (front unchanged)" if pg[g]["front"] == v["front"] else f" (front was {', '.join(pg[g]['front'])})")
         out.append(f"    {g}: front {', '.join(v['front'])}; trials " + ", ".join(f"{k} {n}" for k, n in v["trials"].items()) + changed)
