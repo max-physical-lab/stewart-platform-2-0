@@ -29,6 +29,7 @@ WIDE = np.array([-20.0, 15.0, 30.0, -6.0, 5.0, -12.0])
 HIGH = np.array([8.0, -6.0, 62.0, 4.0, -6.0, 10.0])  # (the plate raised past home: where the recovery looks, every rim sticker in view)
 ALT = np.r_[0:4, 8:12, 16:20]  # corners of three markers spread round the rim (0°, 156°, 240°)
 ADJ = np.arange(8)  # of the two closest (0° and 24°: the worst two)
+TURNS = np.array([180.0, -86.0, 0.0, 0.0, 0.0, 0.0])  # deg each sticker is turned in the plate from its printed layout
 CAM_OFF = np.array(
     [1.5, -2.0, 1.0, 0.4, -0.3, 0.6]
 )  # the camera's pose against the rig's (mm, deg): the board's fit knows it, the stickers' fit only through it
@@ -47,13 +48,17 @@ def _doc(rig, camera):
 
 @pytest.fixture(scope="module")
 def world(rig_json):
-    """The store's board, and a world the stickers live in that the fit knows nothing of: the print 0.2 % big and each corner stuck 0.4 mm off its
-    design."""
+    """The store's board, and a world the stickers live in that the fit knows nothing of: the print 0.2 % big, two stickers stuck on turned (TURNS:
+    by hand, at any angle; the bench's are turned 180°, −86°, ...) and each corner 0.4 mm off."""
     doc = _doc(rig_json, CAM_OFF)
     vb_b, p_b = GS.board(doc, rig_json)
     vb, p = GS.stickers(doc, rig_json)
     design = vb.base[:, :2]
-    truth = design * 1.002 + np.random.default_rng(50).normal(0, 0.4, design.shape)
+    sq = design.reshape(-1, 4, 2)
+    c = sq.mean(1, keepdims=True)
+    a = np.radians(TURNS)[:, None]
+    rot = np.stack([np.cos(a) * (sq - c)[..., 0] - np.sin(a) * (sq - c)[..., 1], np.sin(a) * (sq - c)[..., 0] + np.cos(a) * (sq - c)[..., 1]], -1)
+    truth = ((c + rot) * 1.002).reshape(-1, 2) + np.random.default_rng(50).normal(0, 0.4, design.shape)
     p_true = {**p, "map": np.column_stack([truth - design, np.zeros(len(design))]).ravel()}
     return {"cam0": Camera(rig_json), "doc": doc, "vb_b": vb_b, "p_b": p_b, "vb": vb, "p": p, "p_true": p_true, "ik": CrankIK(rig_json)}
 
@@ -78,8 +83,9 @@ def test_the_stickers_are_fitted_from_the_board_and_then_give_the_plates_pose(wo
     assert fit.frames == len(POSES) and fit.seen.min() >= 12 and fit.rms < 0.4  # px (0.3 of noise); (the rim's stickers leave the view at oblique poses)
     truth, design = w["p_true"]["map"].reshape(-1, 3)[:, :2], np.zeros((w["vb"].n, 2))
     err, off = np.linalg.norm(fit.map.reshape(-1, 3)[:, :2] - truth, axis=1), np.linalg.norm(design - truth, axis=1)
-    assert np.sqrt(np.mean(err**2)) < 0.12 < 0.4 < np.sqrt(np.mean(off**2))  # mm: from 0.6 off the design to under 0.12
-    assert fit.sd.max() < 0.05 and (fit.shift > 0.2).any() and abs(fit.side.mean() - S.STICKERS.side * 1.002) < 0.15  # the print's scale is read off
+    assert np.sqrt(np.mean(err**2)) < 0.12 < 0.4 < np.sqrt(np.mean(off**2))  # mm: from the design (turns and 0.4 mm off) to under 0.12
+    assert fit.sd.max() < 0.05 and abs(fit.side.mean() - S.STICKERS.side * 1.002) < 0.15  # the print's scale is read off
+    assert np.abs((fit.turn - TURNS + 180) % 360 - 180).max() < 5.0  # deg: each turn read off (0.4 mm per corner at 8.5 mm out: 1σ ~1.3°)
     fitted, designed = {**w["p"], "map": fit.map}, w["p"]
     rng, ids = np.random.default_rng(8), np.arange(w["vb"].n)
     for pose in (home_pose(), WIDE, HIGH):  # what it is for: the pose from the stickers alone, the board off (where the recovery looks: all six in view)

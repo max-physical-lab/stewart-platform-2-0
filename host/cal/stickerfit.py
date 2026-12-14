@@ -51,6 +51,7 @@ class StickerFit:
     seen: np.ndarray  # (4n,) frames each corner was seen in
     sd: np.ndarray  # (4n, 2) 1σ of each corner's x, y (mm)
     side: np.ndarray  # (n,) mean side of each fitted square (mm): the print's scale
+    turn: np.ndarray  # (n,) deg each fitted square is turned in the plate from the printed layout (stuck on by hand: any angle)
 
     @property
     def shift(self) -> np.ndarray:
@@ -58,13 +59,11 @@ class StickerFit:
         return np.linalg.norm(self.map.reshape(-1, 3)[:, :2], axis=1)
 
     def report(self, ids, side: float) -> str:
-        lines = [
-            f"stickers: {self.frames} frames, rms {self.rms:.2f} px; the corners moved ≤ {self.shift.max():.2f} mm from the design, 1σ ≤ {self.sd.max():.3f} mm"
-        ]
+        lines = [f"stickers: {self.frames} frames, rms {self.rms:.2f} px; each corner 1σ ≤ {self.sd.max():.3f} mm"]
         for i, mid in enumerate(ids):
             c = self.map.reshape(-1, 4, 3)[i, :, :2].mean(0)
             lines.append(
-                f"  id {mid}: moved {np.hypot(*c):.2f} mm ({c[0]:+.2f}, {c[1]:+.2f}), side {self.side[i]:.3f} mm (printed {side:g}),"
+                f"  id {mid}: centre moved {np.hypot(*c):.2f} mm ({c[0]:+.2f}, {c[1]:+.2f}), turned {self.turn[i]:+.1f}°, side {self.side[i]:.3f} mm (printed {side:g}),"
                 f" seen {int(self.seen[4 * i : 4 * i + 4].min())}–{int(self.seen[4 * i : 4 * i + 4].max())} frames"
             )
         return "\n".join(lines)
@@ -143,7 +142,10 @@ def fit(vb, p: dict, poses, obs, sd_px: float = 0.3, iters: int = ITERS) -> Stic
     sd = np.sqrt(np.diagonal(np.linalg.inv(jtj), axis1=1, axis2=2)) * np.maximum(sd_px, np.sqrt(r2 / k))[:, None]
     sq = (vb.base[:, :2] + m[:, :2]).reshape(-1, 4, 2)
     side = np.linalg.norm(sq - np.roll(sq, -1, axis=1), axis=-1).mean(-1)
-    return StickerFit(m.ravel(), float(np.sqrt(np.mean(np.concatenate(res) ** 2))), len(poses), seen, sd, side)
+    d0 = vb.base[:, :2].reshape(-1, 4, 2)
+    e0, e1 = d0 - d0.mean(1, keepdims=True), sq - sq.mean(1, keepdims=True)  # each square's corners about its centre, printed and fitted
+    turn = np.degrees(np.arctan2((e0[..., 0] * e1[..., 1] - e0[..., 1] * e1[..., 0]).sum(1), (e0 * e1).sum((1, 2))))  # (the 2-D Procrustes angle)
+    return StickerFit(m.ravel(), float(np.sqrt(np.mean(np.concatenate(res) ** 2))), len(poses), seen, sd, side, turn)
 
 
 def frames_of(rec: Path, markers) -> list:
