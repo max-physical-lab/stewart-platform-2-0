@@ -108,7 +108,9 @@ class RealHub(Hub):
         return got
 
     def start(self) -> RealHub:
-        if not self.cli("status", timeout=30).get("ok"):
+        if not self.cli("status", timeout=120).get(
+            "ok"
+        ):  # (a loaded oscar needs more than 30 s for `uv run` to start the client: the 12-15 audit window failed here as bench_timeout)
             raise RuntimeError(f"no answer from the hub {self.hub_url!r}")
         return self
 
