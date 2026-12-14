@@ -16,7 +16,12 @@ read's is.
 With the drives on nothing is excused: a half-turn step is a relabel however long the gap (#934: a gap that long can hide a turn the drive has
 started turning back, and no drive takes a crank half a turn between two reads: a driven leg is read at most 30 ms apart (firmware FW_READ_MAX),
 and the largest motion across one on the bench was 3.1 deg, 368k reads of 12-13). The bound above is for a crank something else moves. A turn
-the drive has turned back below half before the next read leaves no step: no rule on the reads can see it."""
+the drive has turned back below half before the next read leaves no step: no rule on the reads can see it.
+
+That holds for reads the host saw in a row. When STATUS frames were lost between two reads (`lost`: the seq skipped, or the host flushed its input),
+the G474 read the leg every 30 ms inside the stretch the host did not see, and the step is motion over that stretch: judged at the drive's
+fastest like a crank something else moves (#1109: 72 % of the STATUS frames were lost for 40 s, a planned 98 deg/s move stepped 11.3 deg between
+two received reads and read as a relabel, and the guard stopped the machine on it)."""
 
 from __future__ import annotations
 
@@ -44,9 +49,10 @@ class TurnJumps:
         self.until = [-math.inf] * n
 
     def judge(
-        self, qok: int, q: Sequence[float] | NDArray[np.float64], t: Sequence[float] | NDArray[np.float64], driven: bool = False
+        self, qok: int, q: Sequence[float] | NDArray[np.float64], t: Sequence[float] | NDArray[np.float64], driven: bool = False, lost: bool = False
     ) -> list[tuple[int, float]]:
-        """One STATUS: the legs it relabelled, each with its read before (rad). `driven`: the drives are on."""
+        """One STATUS: the legs it relabelled, each with its read before (rad). `driven`: the drives are on. `lost`: STATUS frames went missing
+        between this one and the one before it (the step spans reads the host never saw)."""
         out: list[tuple[int, float]] = []
         for i, prev in enumerate(self.last):
             if not (qok >> i & 1 and math.isfinite(q[i]) and math.isfinite(t[i])):
@@ -56,7 +62,7 @@ class TurnJumps:
             fresh = prev is None or self.gap[i] or ti < prev[1]  # a repeated stamp is no going back: the G474's 800 Hz STATUS repeats one (#943)
             if prev is not None:
                 step, dt = abs(float(q[i]) - prev[0]), ti - prev[1]
-                if step >= TURN / 2 and (driven or fresh or ti < self.until[i] or step > V_MAX * dt):
+                if step >= TURN / 2 and ((driven and not lost) or fresh or ti < self.until[i] or step > V_MAX * dt):
                     out.append((i, prev[0]))
             if fresh:
                 self.until[i] = ti + SETTLE

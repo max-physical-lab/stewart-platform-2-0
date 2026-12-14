@@ -43,6 +43,7 @@ REAL_WRITE_TIMEOUT = math.floor((FW_SILENCE_S - WORST_LOOP_GAP_S) / 2 * 100) / 1
 WRITE_STALL_S = WRITE_TIMEOUT  # a write slower than this is counted (write_stall_n, write_stall_max_ms in the link's status and log), not a fault
 GATHER_S = 0.0005  # s a read that ends mid-frame waits for the rest of the frame (#634). USB CDC hands over 64 bytes at a time, ~0.12 ms apart (felix raw
 # log, p50), and a STATUS is four such packets (244-247 bytes): without the wait the pump woke 2,146 times a second for 810 frames
+FULL_READ = 2000  # B: a read this big came off a full buffer (macOS hands over at most 2040 B at a read; more is waiting: no wait for the frame's rest, #1115)
 REAL_LOCK_WAIT = REAL_WRITE_TIMEOUT  # s a command waits for another thread's write to the real port (LinkCore.lock_wait). The holder's write may take
 # REAL_WRITE_TIMEOUT, so the wait is that same bound: one derivation, not two numbers kept equal by hand
 
@@ -405,7 +406,7 @@ class SerialTransport:
             if not ready:
                 return b""
             data = self.port.read(self.port.in_waiting or 1)
-            if data and data[-1]:  # no 0x00 delimiter at the end: the frame's other packets are still coming
+            if data and data[-1] and len(data) < FULL_READ:  # no 0x00 delimiter at the end: the frame's other packets are still coming
                 time.sleep(GATHER_S)
                 data += self.port.read(self.port.in_waiting)
         except (OSError, ValueError, TypeError, self._serial.SerialException) as e:  # (TypeError: select on a fileno() that is no int, #414)
@@ -413,6 +414,9 @@ class SerialTransport:
         if not data:  # readable, nothing there: the device went (a CDC port hangs up that way)
             raise LinkClosed(f"{self.device}: hung up")
         return data
+
+    def flush_input(self) -> None:  # throw away what the port received and the host has not read (the reader is behind: host/link/lagwatch.py)
+        self.port.reset_input_buffer()
 
     def write(self, data: bytes) -> None:
         """All of `data` on the port's fd (write_within: not pyserial's write, which calls a write that went out a timeout when its thread got

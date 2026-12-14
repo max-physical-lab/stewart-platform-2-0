@@ -19,8 +19,8 @@ from . import linkrx, stopnote, wire
 from .calmodel import Calib
 from .faulttext import FaultText
 from .linkio import REAL_LOCK_WAIT, WRITE_STALL_S, Clock, EventLog, LinkBusy, LinkClosed, LinkError, Transport
+from .lagwatch import LagWatch, flush
 from .linkwatch import LinkWatch
-from .fwcfg import const
 from .rtt import Rtt
 from .slowwrite import SlowWrites
 from .targetgap import TargetGap
@@ -40,7 +40,6 @@ DRAIN = 64  # reads one `pump` takes at most while the pipe still has bytes (a b
 DEAF_STALL = 0.04  # link s the G474's applied-TARGET count may stand still while we send before it is deaf
 DEAF_WINDOW = 0.01  # s a TARGET is given to be applied before it counts as sent-and-ignored
 DEAF_FRAMES = 16  # TARGETs written (and old enough) during a stall that make it deaf
-RISE = const("RISE")  # s per s a least latency may rise (the crystals drift either way; host/clock/model.py, fw_cfg.h)
 
 
 HEALTH_KEEP = 4096  # HEALTH frames kept (10 Hz)
@@ -86,7 +85,7 @@ class LinkCore:
         self.jumps, self.driven_jumps = 0, (0,) * wire.N
         self.turns = TurnJumps(wire.N)  # each leg's reads judged for a whole-turn relabel (host/link/turnjump.py)
         self.tgt_last, self.tgt_changed, self.tgt_changed_g = -1, -math.inf, math.nan  # the G474's applied-TARGET count; when it last moved (link s, G474 s)
-        self.up_least, self.up_g = math.nan, math.nan  # s: the least STATUS arrival − its G474 time (all connections), and the last G474 time
+        self.lagwatch = LagWatch()  # how late the STATUS are read, and the least STATUS arrival − its G474 time (all connections)
         self.trouble: str | None = None  # a reason the reader must declare the link lost (a deaf G474, a foreign firmware)
         self.enable_seq: int | None = None  # the last `enable` written and not yet seen processed (STATUS.ack): the state it left is unknown
         self.stopped: stopnote.Stop | None = None  # who stopped the machine and when, since it was last driven (#777)
@@ -120,6 +119,7 @@ class LinkCore:
             "write_stall_max_ms": 0.0,
             "log_errors": 0,
             "raw_dropped": 0,
+            "lag_flushes": 0,  # times the input was thrown away because the reader was not catching up (host/link/lagwatch.py)
             "enables_acked": 0,  # the Enables the G474 has processed (STATUS.ack passed their seq): a client tells its Enable was answered by this rising (#984)
         }  # write stalls past WRITE_STALL_S: counted, never a fault
         self.gap = TargetGap()  # the largest gap between two TARGETs while on (/api/deploy `loop`); under _stats_lock
@@ -156,6 +156,7 @@ class LinkCore:
             self.enable_seq = None
             self.rtt.reset()  # X47b: a new connection re-aligns the TARGET count and drops the old seqs (host/link/rtt.py)
             self._bad_crc = None
+            self.lagwatch.reset()
             with self._stats_lock:
                 self.sent_times.clear()
                 self.gap.last = None
@@ -360,6 +361,8 @@ class LinkCore:
             for m in self.dec.feed(data):
                 got = self.on_frame(m, now) or got
             data = tp.read(0.0)
+        if self.lagwatch.act:
+            self._catch_up()
         self.slow.due()  # (#495: a window of slow writes is written when it is over, even if no write comes after it)
         health = self.log.health()  # (#325: what the logs lost, in the frame as it happens, not only at close)
         with self._stats_lock:
@@ -396,15 +399,15 @@ class LinkCore:
         if m.fw != old_fw:
             self.log.add("firmware", fw=m.fw, was=old_fw, expected=self.expect_fw)
         self.fault.log(m, old_state, old_fault, self.log, self.watch)
-        self.track_turns(m, old_state)
+        self.track_turns(m, old_state, miss > 0)
         if self.up:
             self.supervise_status(m, now)
         return True
 
-    def track_turns(self, m: wire.StatusMsg, old_state: str | None) -> None:
-        """A relabel (host/link/turnjump.py) counts a jump and is logged; with the drives on, this STATUS or the one before, it counts per leg too."""
+    def track_turns(self, m: wire.StatusMsg, old_state: str | None, lost: bool = False) -> None:
+        """A relabel (host/link/turnjump.py) counts a jump and is logged; with the drives on it counts per leg too. `lost`: STATUS went missing before this one."""
         driven = "on" in (old_state, m.status.state)
-        if got := self.turns.judge(m.qok, m.status.q, m.status.t, driven):
+        if got := self.turns.judge(m.qok, m.status.q, m.status.t, driven, lost):
             self.jumps += 1
             if driven:
                 self.driven_jumps = tuple(n + any(i == leg for leg, _ in got) for i, n in enumerate(self.driven_jumps))
@@ -437,14 +440,15 @@ class LinkCore:
         Only the TARGETs due are counted: those at or before the emulator's published world. A TARGET past the world is not yet owed
         (an emulator held behind the cap has not reached it), so it cannot make a G474 look deaf; a live emulator under load still applies
         every due TARGET as its world passes it, and a deaf one does not, whether or not it is held."""
-        made = self._made(m.status.now, now)
+        made = self.lagwatch.made(m.status.now, now)
+        self.lagwatch.note(now, max(0.0, now - made))
         if m.tgt != self.tgt_last:
             self.tgt_last, self.tgt_changed, self.tgt_changed_g = m.tgt, now, m.status.now
             return
         stood = m.status.now - self.tgt_changed_g
         if self.deaf or (stood if math.isfinite(stood) else now - self.tgt_changed) < DEAF_STALL:
             return
-        changed = self.tgt_changed_g + self.up_least
+        changed = self.tgt_changed_g + self.lagwatch.least
         lo, hi = (changed if math.isfinite(changed) else self.tgt_changed), made - DEAF_WINDOW
         due = self.clock.world_link()  # None: a real machine, every TARGET is owed
         with self._stats_lock:
@@ -454,23 +458,6 @@ class LinkCore:
             self.deaf = True
             self.trouble = f"the G474 applied none of our last {n} TARGETs (tgt stands at {m.tgt}): its USB receive hears nothing"
             self.log.add("deaf", tgt=m.tgt, sent=n, stalled=round(now - self.tgt_changed, 4), state=m.status.state, late=round(now - made, 4))
-
-    def _made(self, g: float, now: float) -> float:
-        """The link time a STATUS stamped `g` (G474 s) left, as the least arrival − G474 time puts it: `now` less how late this one is. The
-        deaf check counts the TARGETs written before then, not before it was read: a host whose reader fell behind (a hub starting on a
-        loaded felix read STATUS up to 2.3 s old, 12-04, #315) reads counts from before its TARGETs went out, and until 12-04 that was a
-        deaf G474 and a reconnect, whose stale STATUS made the next one (5–64 losses in a hub's first 30 s). The least is kept across
-        connections (a reconnect's first STATUS may be its oldest) and leaks up RISE s per s (the crystals drift); a G474 time that goes
-        back is a G474 that restarted: anew. No G474 time: `now`."""
-        if not math.isfinite(g):
-            return now
-        d = now - g
-        if math.isnan(self.up_least) or not g >= self.up_g:
-            self.up_least = d
-        else:
-            self.up_least = min(self.up_least + RISE * (g - self.up_g), d)
-        self.up_g = g
-        return g + self.up_least
 
     def crc_witness(self, m: wire.HealthMsg) -> None:
         """X47b: the G474 rejected `bad_crc - last` of our frames since the last health frame (10 Hz): corroboration, logged in the
@@ -483,9 +470,31 @@ class LinkCore:
             with self._stats_lock:
                 self.stats.update(fields)
 
+    @property
+    def lag(self) -> float:  # s: how far behind real time the newest STATUS was read (host/link/lagwatch.py)
+        return self.lagwatch.lag
+
+    @property
+    def blind(self) -> bool:  # read later than the link's own timeout after the G474 sent it: a judgment from it (no reply, no ack) is not a finding
+        return self.lag > self.link_timeout
+
+    def _catch_up(self) -> None:
+        """The reader is not catching up (host/link/lagwatch.py): throw the input away, or, after the flush did not help, lose the link."""
+        act, lag = self.lagwatch.take(), self.lag
+        if act == "give_up":
+            self.trouble = f"the host reads the G474 {lag:.1f} s late and flushing its input did not bring it back"
+            self.log.add("lag_give_up", lag=round(lag, 3))
+        elif flush(self.tp):
+            self.dec.buf.clear()  # (a frame cut by the flush must not be glued to the next bytes)
+            with self._stats_lock:
+                self.stats["lag_flushes"] += 1
+            self.log.add("lag_flush", lag=round(lag, 3))
+
     def ack_note(self, seq: int) -> str:
         """Why a command got no REPLY, from the G474's own `ack`: it processed it (the answer was lost) or it did not hear it."""
         msg = self.msg
+        if self.blind:  # (#1109: the last STATUS read was 13 s old; its ack said 194 while the G474 had processed 196)
+            return f"unknown: the host reads the G474 {self.lag:.1f} s late (the STATUS it has says ack {msg.ack if msg else '?'}, command {seq})"
         if msg is not None and msg.ack == seq:
             return "the G474 processed it (STATUS.ack) but the REPLY did not arrive"
         return f"the G474 never processed it (STATUS.ack {msg.ack if msg else '?'}, command {seq}): its USB receive may be deaf"

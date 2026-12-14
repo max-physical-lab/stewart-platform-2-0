@@ -4,7 +4,7 @@
 The fixture is 0.1 s of healthy reads (the lag baseline) and 0.76 s around the trip, cut from `link-20261214-122446.jsonl.raw.16`. It is
 fed to a LinkCore at the times the host read it, so it is host logic only: it says nothing about the G474's timing (the bench check does).
 
-The strict xfails are the defects (#1115): each fails until the host is fixed, and then fails the run until its mark is removed."""
+Each test below failed on the host before #1115's fix (the recording is the evidence)."""
 
 from __future__ import annotations
 
@@ -13,7 +13,6 @@ import math
 from itertools import pairwise
 from pathlib import Path
 
-import pytest
 
 from host.link import wire
 from host.link.calmodel import IDENTITY, TURN
@@ -59,7 +58,7 @@ def replay(until: float = math.inf) -> tuple[LinkCore, list[tuple[float, wire.St
 
 
 def test_the_recording_is_a_move_the_board_ran_on_time_and_the_host_read_13_s_late():
-    """The control the xfails rest on: the lag and the loss are in these bytes, and by the G474's own stamps every step is motion."""
+    """The control the tests below rest on: the lag and the loss are in these bytes, and by the G474's own stamps every step is motion."""
     _, seen = replay()
     late = [t - m.status.now for t, m in seen]
     assert max(late) - min(late) > 13.0, "the fixture holds the lagged stretch and the healthy baseline"
@@ -74,20 +73,17 @@ def test_the_recording_is_a_move_the_board_ran_on_time_and_the_host_read_13_s_la
     assert max(abs(float(b.status.q[0]) - float(a.status.q[0])) for a, b in pairwise(moving)) >= TURN / 2
 
 
-@pytest.mark.xfail(strict=True, reason="#1115: turnjump calls every half-turn step under drive a relabel, however old the read before it")
 def test_motion_across_lost_status_is_no_turn_jump():
     core, _ = replay()
     assert core.jumps == 0, f"turn_jump on legs that only moved: {core.driven_jumps}"
 
 
-@pytest.mark.xfail(strict=True, reason="#1115: the `ack` it judges by is 13 s old, and it says the G474 never processed the stop")
 def test_a_stop_is_not_called_unheard_while_the_reads_are_behind():
     core, _ = replay(until=UNANSWERED)
     note = core.ack_note(STOP_SEQ)
     assert "never processed" not in note, note  # (the G474 had processed it: the first STATUS after the reconnect said ack 196)
 
 
-@pytest.mark.xfail(strict=True, reason="#1115: nothing measures how old the newest STATUS is (only how long since one arrived)")
 def test_the_link_reports_how_far_behind_it_reads():
     core, _ = replay(until=UNANSWERED)
-    assert core.lag > 10.0  # pyright: ignore[reportAttributeAccessIssue]  # (the attribute #1115 adds)
+    assert core.lag > 10.0

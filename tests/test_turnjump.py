@@ -11,10 +11,10 @@ N = 6
 ALL = (1 << N) - 1
 
 
-def _judge(tj: TurnJumps, q0: float, t: float, qok: int = ALL) -> list[int]:
+def _judge(tj: TurnJumps, q0: float, t: float, qok: int = ALL, driven: bool = False, lost: bool = False) -> list[int]:
     q = np.zeros(N)
     q[0] = q0
-    return [i for i, _ in tj.judge(qok, q, np.full(N, t))]
+    return [i for i, _ in tj.judge(qok, q, np.full(N, t), driven, lost)]
 
 
 def test_a_turn_one_status_after_a_gap_is_a_relabel_though_the_crank_could_move_it():
@@ -58,3 +58,19 @@ def test_a_repeated_stamp_is_no_going_back_so_it_does_not_reopen_the_settle():
                 _judge(tj, 0.0, 2.1)  # settled, and its stamp repeated
             verdicts.append(_judge(tj, TURN, 2.1 + gap))
         assert verdicts == [[], []], f"gap {gap}: {verdicts}"
+
+
+def test_a_driven_step_across_lost_status_is_motion_when_the_crank_could_make_it():
+    """#1109: 72 % of the STATUS were lost; a planned 98 deg/s move stepped 11.3 deg (half a turn) between two received reads 115 ms apart."""
+    for lost, want in ((False, [0]), (True, [])):
+        tj = TurnJumps(N)
+        _judge(tj, 0.0, 1.0)
+        _judge(tj, 0.0, 1.0 + SETTLE + 0.1, driven=True)
+        assert _judge(tj, TURN / 2, 1.0 + SETTLE + 0.215, driven=True, lost=lost) == want, lost
+
+
+def test_lost_status_excuse_only_what_the_crank_could_have_moved():
+    tj = TurnJumps(N)
+    _judge(tj, 0.0, 1.0)
+    _judge(tj, 0.0, 1.0 + SETTLE + 0.1, driven=True)
+    assert _judge(tj, TURN, 1.0 + SETTLE + 0.1 + 0.001, driven=True, lost=True) == [0]  # 22.5 deg in 1 ms: no crank does that

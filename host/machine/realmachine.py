@@ -267,7 +267,7 @@ class RealMachine:
             raise ValueError(why)
         if action == "reboot" and msg.status.state not in ("off", "fault"):
             raise ValueError(f"reboot: not while {msg.status.state} (off or fault only)")
-        self._command(action, leg)
+        self.write_power(action, leg)
 
     def set_calib(self, new) -> None:
         """The calibration the host holds from now (a `calrun.current`: the file's new keys). Its CONFIG is expected from now on, and an off
@@ -363,7 +363,7 @@ class RealMachine:
         if now - link.rx > link.link_timeout:
             raise LinkError(f"{what}: the G474's status is {(now - link.rx) * 1e3:.0f} ms old (> {link.link_timeout * 1e3:.0f} ms)")
 
-    def _command(self, action: str, leg: int | None = None) -> None:
+    def write_power(self, action: str, leg: int | None = None) -> None:
         link = self.link
         seq = link._next()
         link._mark_waiting(seq)
@@ -389,10 +389,10 @@ class RealMachine:
         except LinkError as e:
             if link.lost is None:  # the link looks alive (STATUS flows) and the command was not answered
                 note = link.ack_note(seq)
-                if action != "reboot":  # (a reboot acts on one disabled leg and nothing is driving: an unanswered one is no reason to drop the link, the
-                    # host asks again each period while the drives give no read: host/served/realpowerup.py; the others: the G474 does not hear us)
-                    link.log.add("no_reply", action=action, seq=seq, note=note)
-                    self.supervisor.lose(f"no reply to power {action}: {note}", force_stop=action == "enable")  # (it may have been enabling)
+                if action != "reboot":  # (a reboot acts on one disabled leg, nothing drives: asked again, host/served/realpowerup.py)
+                    link.log.add("no_reply", action=action, seq=seq, note=note, blind=link.blind)
+                    if not link.blind or action == "enable":  # (a host that reads the G474 late has no finding in a missing reply; the G474 holds by itself)
+                        self.supervisor.lose(f"no reply to power {action}: {note}", force_stop=action == "enable")  # (it may have been enabling)
                 else:
                     self.silent_reboots += 1
                     if self.silent_reboots & (self.silent_reboots - 1) == 0:  # (said at the 1st, 2nd, 4th, 8th ...: the event ring keeps its history)
@@ -411,7 +411,7 @@ class RealMachine:
         if link.tp is None:
             raise LinkError(f"power stop: no pipe to the G474 ({link.lost}); it holds by itself while the host is silent (T_release lets it go)")
         if link.lost is None:
-            self._command("stop")
+            self.write_power("stop")
             return
         seq = link._next()
         try:
