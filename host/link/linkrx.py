@@ -25,7 +25,7 @@ def on_other(core: LinkCore, m, now: float) -> None:
         with core.cond:
             core.health_rx.append((now, m))
         core.watch.on_health(now, m)
-        core.crc_witness(m)
+        crc_witness(core, m)
 
 
 def on_aux(core: LinkCore, m: wire.AuxLine, now: float) -> None:
@@ -57,3 +57,15 @@ def on_reply(core: LinkCore, m: wire.Answer) -> None:
         core.log.add("config_reply", seq=m.seq, ok=m.ok, text=m.text)
     else:
         core.log.add("reply_unclaimed", seq=m.seq, ok=m.ok, text=m.text)  # (a late answer to a command that timed out, …)
+
+
+def crc_witness(core: LinkCore, m: wire.HealthMsg) -> None:
+    """X47b: the G474 rejected `bad_crc - last` of our frames since the last health frame (10 Hz): corroboration, logged in the
+    round-trip counters, never a shift of the TARGET pairing (host/link/rtt.py). A counter that went back is a G474 reset."""
+    last = core._bad_crc
+    core._bad_crc = m.bad_crc
+    if last is not None and m.bad_crc > last:
+        core.rtt.crc_seen(m.bad_crc - last)
+        fields = core.rtt.fields()
+        with core._stats_lock:
+            core.stats.update(fields)

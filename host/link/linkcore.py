@@ -465,17 +465,6 @@ class LinkCore:
             self.trouble = f"the G474 applied none of our last {n} TARGETs (tgt stands at {m.tgt}): its USB receive hears nothing"
             self.log.add("deaf", tgt=m.tgt, sent=n, stalled=round(now - self.tgt_changed, 4), state=m.status.state, late=round(now - made, 4))
 
-    def crc_witness(self, m: wire.HealthMsg) -> None:
-        """X47b: the G474 rejected `bad_crc - last` of our frames since the last health frame (10 Hz): corroboration, logged in the
-        round-trip counters, never a shift of the TARGET pairing (host/link/rtt.py). A counter that went back is a G474 reset."""
-        last = self._bad_crc
-        self._bad_crc = m.bad_crc
-        if last is not None and m.bad_crc > last:
-            self.rtt.crc_seen(m.bad_crc - last)
-            fields = self.rtt.fields()
-            with self._stats_lock:
-                self.stats.update(fields)
-
     @property
     def lag(self) -> float:  # s: how far behind real time the newest STATUS was read (host/link/lagwatch.py)
         return self.lagwatch.lag

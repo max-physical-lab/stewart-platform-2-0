@@ -183,6 +183,7 @@ def test_the_reader_batches_only_while_the_tick_rests(idle):
         idle=idle,
         clock=SimpleNamespace(sleep=slept.append),
         slow=SimpleNamespace(due=lambda: None),
+        lagwatch=SimpleNamespace(act=None),
         log=SimpleNamespace(health=lambda: {}),
         _stats_lock=threading.Lock(),
         stats={},

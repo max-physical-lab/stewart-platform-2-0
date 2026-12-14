@@ -13,6 +13,7 @@ from host.link import wire
 from host.link.calmodel import IDENTITY
 from host.link.linkcore import LinkCore
 from host.link.linkio import Clock, EventLog
+from host.link.linkrx import crc_witness
 from host.link.rtt import RES_S, AckRtt, Rtt
 from tests.linkkit import StubPipe
 
@@ -56,9 +57,9 @@ def test_fields_carry_the_ack_round_trip_and_the_corroboration():
 
 def test_the_corroboration_counts_a_bad_crc_growth_and_never_samples_or_shifts():
     core = _core()
-    core.crc_witness(types.SimpleNamespace(bad_crc=4))  # pyright: ignore[reportArgumentType]  # (crc_witness reads only bad_crc: a stub, not a full HealthMsg)
+    crc_witness(core, types.SimpleNamespace(bad_crc=4))  # pyright: ignore[reportArgumentType]  # (crc_witness reads only bad_crc: a stub, not a full HealthMsg)
     core.rtt.ack.sent(7, 0.0)
-    core.crc_witness(types.SimpleNamespace(bad_crc=5))  # pyright: ignore[reportArgumentType]  # (as above)
+    crc_witness(core, types.SimpleNamespace(bad_crc=5))  # pyright: ignore[reportArgumentType]  # (as above)
     assert core.rtt.crc_frames == 1 and core.rtt.crc_while_waiting == 1
     assert core.stats["rtt_crc_frames"] == 1 and core.rtt.ack.summary()["n"] == 0
 
