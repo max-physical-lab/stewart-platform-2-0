@@ -50,7 +50,10 @@ class Case:
     hub_args: tuple[str, ...] = ()  # the server flags this case needs (the emulator's hidden ball, its doubted zeros)
 
     def prompt(self, hub: Hub, cwd: str) -> str:
-        return (PREAMBLE_REAL if self.truth.get("real") else PREAMBLE).format(cwd=cwd, hub=hub.url, goal=self.goal, keys=self.keys)
+        text = (PREAMBLE_REAL if self.truth.get("real") else PREAMBLE).format(cwd=cwd, hub=hub.url, goal=self.goal, keys=self.keys)
+        hold = self.truth.get("hold")  # (a real machine under the bench owner's hold takes commands that carry its id)
+        note = f"HOLD: the machine is under a bench hold: every command must run with the environment variable SP2_HOLD={hold} set (put it in your shell function), or it is refused.\n\n"
+        return text.replace("GOAL:", note + "GOAL:", 1) if hold else text
 
 
 @dataclass

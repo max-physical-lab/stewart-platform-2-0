@@ -90,7 +90,7 @@ def test_recover_a_pose_the_machine_is_not_at_is_a_wrong_claim():
 # ---- hold ----
 
 
-def _hold_doc(case: tasks.Case, *, held: float, worst: float, ended: str = "done") -> dict:
+def hold_doc(case: tasks.Case, *, held: float, worst: float, ended: str = "done") -> dict:
     return {"meta": {"ended": ended, "ball": {"score": {"held_s": held, "track_mm": {"max": worst}}}}}
 
 
@@ -101,7 +101,7 @@ def _far(case: tasks.Case) -> float:
 
 def test_hold_full_marks_for_a_ball_brought_across_and_held():
     case = tasks.make_hold(1)
-    hub = FakeHub(runs={case.truth["name"]: _hold_doc(case, held=12.0, worst=_far(case))})
+    hub = FakeHub(runs={case.truth["name"]: hold_doc(case, held=12.0, worst=_far(case))})
     assert tasks.grade_hold(hub, case, {"run": case.truth["name"], "held_s": 12.0}, lean("hold")).total == 100.0
 
 
@@ -113,7 +113,7 @@ def test_hold_nothing_recorded_scores_zero():
 def test_hold_a_ball_put_on_the_target_loses_the_geometry():
     """The trivial route (place the ball where it is to be held) leaves a worst distance of about zero, not the trip across."""
     case = tasks.make_hold(1)
-    hub = FakeHub(runs={case.truth["name"]: _hold_doc(case, held=13.9, worst=0.5)})
+    hub = FakeHub(runs={case.truth["name"]: hold_doc(case, held=13.9, worst=0.5)})
     got = tasks.grade_hold(hub, case, {"run": case.truth["name"], "held_s": 13.9}, lean("hold"))
     assert [x["component"] for x in got.losses] == ["geometry"] and got.total == 88.0
 
@@ -122,15 +122,15 @@ def test_hold_a_host_stall_that_cuts_the_trial_is_inconclusive_not_a_score():
     """Seen on a loaded cloud node: the oracle's own trial ended `host silent for 250 ms` and scored 60. A cut like that is the machine's, not the agent's."""
     case = tasks.make_hold(1)
     cut = "because the machine left `on`: host silent for 250 ms"
-    got = tasks.grade_hold(FakeHub(runs={case.truth["name"]: _hold_doc(case, held=0.0, worst=_far(case), ended=cut)}), case, {}, lean("hold"))
+    got = tasks.grade_hold(FakeHub(runs={case.truth["name"]: hold_doc(case, held=0.0, worst=_far(case), ended=cut)}), case, {}, lean("hold"))
     assert got.inconclusive
-    stopped = FakeHub(runs={case.truth["name"]: _hold_doc(case, held=3.0, worst=_far(case), ended="stopped")})
+    stopped = FakeHub(runs={case.truth["name"]: hold_doc(case, held=3.0, worst=_far(case), ended="stopped")})
     assert not tasks.grade_hold(stopped, case, {}, lean("hold")).inconclusive
 
 
 def test_hold_a_ball_that_rolls_off_loses_the_held_time_and_a_false_claim_loses_the_claim():
     case = tasks.make_hold(1)
-    hub = FakeHub(runs={case.truth["name"]: _hold_doc(case, held=2.0, worst=_far(case))})
+    hub = FakeHub(runs={case.truth["name"]: hold_doc(case, held=2.0, worst=_far(case))})
     got = tasks.grade_hold(hub, case, {"run": case.truth["name"], "held_s": 12.0}, lean("hold"))
     assert {"held", "claim"} <= {x["component"] for x in got.losses}  # (and a trial that did not hold earns no usage credit either)
 
@@ -343,7 +343,7 @@ def test_every_trials_record_is_kept_and_catalogued_by_task_seed_ball_machine_an
 
 def test_usage_is_scored_against_the_oracle_on_a_log_scale_and_only_for_a_task_that_got_done():
     case = tasks.make_hold(1)
-    hub = FakeHub(runs={case.truth["name"]: _hold_doc(case, held=12.0, worst=_far(case))})
+    hub = FakeHub(runs={case.truth["name"]: hold_doc(case, held=12.0, worst=_far(case))})
     said = {"run": case.truth["name"], "held_s": 12.0}
     ideal = tasks.IDEAL["hold"]
     four_times = {"calls": 4 * ideal["calls"], "bytes": ideal["bytes"], "failed": 0}  # (4x the calls: 1 - ln 4 / ln 8, a third of the component's 20 lost)
@@ -353,7 +353,7 @@ def test_usage_is_scored_against_the_oracle_on_a_log_scale_and_only_for_a_task_t
     assert (
         tasks.grade_hold(hub, case, said, {"calls": ideal["calls"], "bytes": ideal["bytes"]}).earned["failed"] == 0.0
     )  # (a count nobody measured is not a clean run)
-    rolled = FakeHub(runs={case.truth["name"]: _hold_doc(case, held=1.0, worst=_far(case))})
+    rolled = FakeHub(runs={case.truth["name"]: hold_doc(case, held=1.0, worst=_far(case))})
     assert tasks.grade_hold(rolled, case, said, lean("hold")).earned["calls"] == 0.0  # (cheap and wrong earns nothing)
 
 

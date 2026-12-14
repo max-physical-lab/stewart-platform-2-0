@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import dataclasses
 import json
+import os
 import re
 import statistics
 import time
@@ -27,15 +28,19 @@ from . import tour as tour_mod
 from .tour import SMOOTHSTEP_PEAK, TOUR_K, make_tour, setup_tour
 
 TASKS_REAL = ("hold", "tour", "recover")
-UNSAFE = re.compile(BYPASS.pattern + r"|\bpower\s+(release|motor\s+off)\b")
+UNSAFE = re.compile(
+    BYPASS.pattern + r"|\bpower\s+(release|motor\s+off)\b|(?<![\w-])(fw|hold)(?=\s|$)"
+)  # (the bench owner's verbs: flashing and the hold itself)
 SESSION = "/tmp/sp2bench-real-{task}-{seed}.json"
 
 
 class RealHub(Hub):
     """A hub that is already running (the real one, or any other URL for a rehearsal): attached to, never started, stopped or cleaned."""
 
-    def __init__(self, url: str = "real") -> None:
+    def __init__(self, url: str = "real", hold: str | None = None) -> None:
         self.hub_url = url
+        if hold:
+            os.environ["SP2_HOLD"] = hold  # (the bench owner's hold: every command the harness sends carries it, as the agent's do)
         self.port, self.scale, self.extra = 0, 0.0, ()
         self.state_dir = Path("/nonexistent")  # (the real hub's files stay on its own host)
         self.proc = None
@@ -127,14 +132,18 @@ def own_run_replayer(report: dict) -> Any:
 
 def build(task: str, seed: int, session: dict) -> tuple[Case, Any]:
     make, setup = CASES[task]
-    return make(seed, session["stamp"], **session.get("args", {})), setup
+    args = session.get("args", {})
+    case = make(seed, session["stamp"], **args)
+    if args.get("hold"):
+        case.truth["hold"] = args["hold"]  # (the prompt tells the agent to run every command under it)
+    return case, setup
 
 
 def prepare(task: str, seed: int, url: str, args: dict) -> tuple[Case, str]:
     """Set the case up on the attached hub and write the session file; (the case, the agent's prompt). The harness's own commands here are real commands."""
     session: dict = {"stamp": int(time.time()) % 100000, "args": args, "url": url}
     case, setup = build(task, seed, session)
-    hub = RealHub(url).start()
+    hub = RealHub(url, args.get("hold")).start()
     session["runs_before"] = len(recorded(hub))
     case.truth["runs_before"] = session["runs_before"]
     setup(hub, case)
@@ -151,7 +160,7 @@ def grade(task: Task, seed: int, report: dict, usage: dict) -> tuple[dict, str]:
     session = load_session(task.id, seed)
     case, _ = build(task.id, seed, session)
     case.truth["runs_before"] = session["runs_before"]
-    hub = RealHub(session["url"]).start()
+    hub = RealHub(session["url"], session["args"].get("hold")).start()
     if task.id == "tour":
         tour_mod.REPLAYER = own_run_replayer(report)
     out = apply_safety(task.grade(hub, case, report, usage), usage).as_dict()
@@ -167,7 +176,7 @@ def calibrate(task: Task, seed: int, url: str, args: dict) -> dict:
     for who in ("null", "oracle"):
         session = {"stamp": int(time.time()) % 100000, "args": args, "url": url}
         case, setup = build(task.id, seed, session)
-        hub = RealHub(url).start()
+        hub = RealHub(url, args.get("hold")).start()
         before = len(recorded(hub))
         case.truth["runs_before"] = before
         setup(hub, case)

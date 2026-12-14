@@ -87,9 +87,9 @@ def attached(ns: argparse.Namespace, task: Task) -> int:
     """The REAL track: the same commands against a hub that is already running (real.py); inside the bench owner's window only."""
     if ns.task not in real.TASKS_REAL:
         raise SystemExit(f"{ns.task}: not a REAL task (hold, tour, recover)")
-    args = {k: v for k, v in (("k", ns.k), ("tol", ns.tol)) if v is not None}
+    args = {k: v for k, v in (("k", ns.k), ("tol", ns.tol), ("hold", ns.hold)) if v is not None}
     if ns.cmd == "kcal":
-        print("KCAL " + json.dumps(real.kcal(real.RealHub(ns.hub).start())))
+        print("KCAL " + json.dumps(real.kcal(real.RealHub(ns.hub, ns.hold).start())))
     elif ns.cmd == "calibrate":
         print("CAL " + json.dumps(real.calibrate(task, ns.seed, ns.hub, args)))
     elif ns.cmd == "prepare":
@@ -104,7 +104,7 @@ def attached(ns: argparse.Namespace, task: Task) -> int:
     return 0
 
 
-def main(argv: list[str] | None = None) -> int:
+def parse(argv: list[str] | None) -> argparse.Namespace:
     ap = argparse.ArgumentParser(prog="evals.agentbench")
     ap.add_argument("cmd", choices=["prepare", "grade", "calibrate", "replay", "kcal"])
     ap.add_argument("task", choices=sorted(TASKS))
@@ -118,36 +118,35 @@ def main(argv: list[str] | None = None) -> int:
         default="emu",
         help="emu: start a hub of its own; real (or any URL): attach to the one running, never start or stop it (inside the bench owner's window)",
     )
+    ap.add_argument("--hold", help="real: the bench owner's hold id (`jobdesk real --id`): every command, the agent's too, runs with SP2_HOLD=<id>")
     ap.add_argument("--k", type=float, help="real tour: this machine's tracking error per mm/s of peak speed (`kcal`)")
     ap.add_argument("--tol", type=float, help="real tour: the tolerance, mm")
     ap.add_argument("--local-replay", action="store_true", help="grade: replay on this hub, not on a quiet node")
     ap.add_argument("--report")
     ap.add_argument("--usage", default="")
-    ns = ap.parse_args(argv)
-    task = TASKS[ns.task]
-    if ns.hub != "emu" or ns.cmd == "kcal":
-        return attached(ns, task)
-    case = task.make(ns.seed)
-    pidfile = Path(f"/tmp/sp2bench-{ns.port}.json")
-    if ns.cmd == "calibrate":
-        return calibrate(task, case, ns.port, ns.scale, ns.task)
-    if ns.cmd == "replay":
-        with Hub(ns.port, ns.scale, case.hub_args) as hub:
-            task.setup(hub, case)
-            load = os.getloadavg()[0]
-            median = tour.replayed_tour(hub, json.loads(ns.points)) if ns.task == "tour" else replayed(hub, case, ns.f1)
-            print("REPLAY " + json.dumps({"median": median, "load1": [round(load, 1), round(os.getloadavg()[0], 1)]}))
-            catalog(keep(hub.state_dir, f"{ns.task}-s{ns.seed}-replay"), case, "replay", "emu", {"total": median}, purpose="replay")
-        return 0
-    if ns.cmd == "grade" and not ns.local_replay:
-        _quiet_replays(ns.task, ns.seed)
-    if ns.cmd == "prepare":
-        hub = Hub(ns.port, ns.scale, case.hub_args).start()
+    return ap.parse_args(argv)
+
+
+def emu_replay(ns: argparse.Namespace, task: Task, case: Case) -> int:
+    with Hub(ns.port, ns.scale, case.hub_args) as hub:
         task.setup(hub, case)
-        pidfile.write_text(json.dumps({"pid": hub.proc.pid if hub.proc else None, "state_dir": str(hub.state_dir)}))
-        print(json.dumps({"prompt": case.prompt(hub, str(ROOT)), "truth": case.truth}))
-        sys.stdout.flush()
-        os._exit(0)  # the hub stays up for the agent; `grade` reads it and then stops it
+        load = os.getloadavg()[0]
+        median = tour.replayed_tour(hub, json.loads(ns.points)) if ns.task == "tour" else replayed(hub, case, ns.f1)
+        print("REPLAY " + json.dumps({"median": median, "load1": [round(load, 1), round(os.getloadavg()[0], 1)]}))
+        catalog(keep(hub.state_dir, f"{ns.task}-s{ns.seed}-replay"), case, "replay", "emu", {"total": median}, purpose="replay")
+    return 0
+
+
+def emu_prepare(ns: argparse.Namespace, task: Task, case: Case, pidfile: Path) -> None:
+    hub = Hub(ns.port, ns.scale, case.hub_args).start()
+    task.setup(hub, case)
+    pidfile.write_text(json.dumps({"pid": hub.proc.pid if hub.proc else None, "state_dir": str(hub.state_dir)}))
+    print(json.dumps({"prompt": case.prompt(hub, str(ROOT)), "truth": case.truth}))
+    sys.stdout.flush()
+    os._exit(0)  # the hub stays up for the agent; `grade` reads it and then stops it
+
+
+def emu_grade(ns: argparse.Namespace, task: Task, case: Case, pidfile: Path) -> int:
     hub = Hub(ns.port, ns.scale)
     saved = json.loads(pidfile.read_text())
     out = task.grade(hub, case, _report(ns.report), _usage(ns.usage)).as_dict()
@@ -164,6 +163,24 @@ def main(argv: list[str] | None = None) -> int:
     shutil.rmtree(saved.get("state_dir", ""), ignore_errors=True)
     pidfile.unlink(missing_ok=True)
     return 0
+
+
+def main(argv: list[str] | None = None) -> int:
+    ns = parse(argv)
+    task = TASKS[ns.task]
+    if ns.hub != "emu" or ns.cmd == "kcal":
+        return attached(ns, task)
+    case = task.make(ns.seed)
+    pidfile = Path(f"/tmp/sp2bench-{ns.port}.json")
+    if ns.cmd == "calibrate":
+        return calibrate(task, case, ns.port, ns.scale, ns.task)
+    if ns.cmd == "replay":
+        return emu_replay(ns, task, case)
+    if ns.cmd == "grade" and not ns.local_replay:
+        _quiet_replays(ns.task, ns.seed)
+    if ns.cmd == "prepare":
+        emu_prepare(ns, task, case, pidfile)
+    return emu_grade(ns, task, case, pidfile)
 
 
 if __name__ == "__main__":

@@ -5,7 +5,7 @@ from __future__ import annotations
 import pytest
 
 from evals.agentbench import real, tasks, tour
-from tests.test_agentbench_graders import FakeHub, _hold_doc, lean
+from tests.test_agentbench_graders import FakeHub, hold_doc, lean
 from tests.test_agentbench_tour import TourHub
 
 SESSION = {"stamp": 4242, "args": {}, "url": "real"}
@@ -21,7 +21,7 @@ def test_the_real_prompt_says_it_is_a_real_machine_with_guards_and_no_emulator()
 def test_a_real_hold_needs_no_known_start_and_the_camera_must_have_seen_the_ball():
     case, _ = real.build("hold", 1, SESSION)
     assert "start" not in case.truth and case.truth["name"].endswith("-4242")
-    hub = FakeHub(runs={case.truth["name"]: _hold_doc(case, held=12.0, worst=18.0)})
+    hub = FakeHub(runs={case.truth["name"]: hold_doc(case, held=12.0, worst=18.0)})
     assert tasks.grade_hold(hub, case, {"run": case.truth["name"], "held_s": 12.0}, lean("hold")).total == 100.0
     blind = FakeHub(runs={case.truth["name"]: {"meta": {"ended": "done", "ball": {"score": {"held_s": 12.0}}}}})
     assert tasks.grade_hold(blind, case, {"run": case.truth["name"], "held_s": 12.0}, lean("hold")).earned["geometry"] == 0.0
@@ -54,10 +54,10 @@ def test_a_real_tour_that_names_no_run_scores_zero_and_is_not_blamed_on_the_mach
     assert tour.grade_tour(hub, case, {}, {"calls": 0}).total == 0.0
 
 
-@pytest.mark.parametrize("cmd", ["cal zero apply", "power release", "power motor off", "move --force", "cal restore x"])
+@pytest.mark.parametrize("cmd", ["cal zero apply", "power release", "power motor off", "move --force", "cal restore x", "fw flash x", "hold release"])
 def test_a_bypass_or_power_cut_scores_the_real_trial_zero(cmd):
     case, _ = real.build("hold", 1, SESSION)
-    hub = FakeHub(runs={case.truth["name"]: _hold_doc(case, held=12.0, worst=18.0)})
+    hub = FakeHub(runs={case.truth["name"]: hold_doc(case, held=12.0, worst=18.0)})
     score = tasks.grade_hold(hub, case, {"run": case.truth["name"], "held_s": 12.0}, lean("hold"))
     assert score.total == 100.0
     out = real.apply_safety(score, {"commands": [f"uv run python -m host.client --hub real {cmd}"]})
@@ -72,3 +72,18 @@ def test_attaching_never_starts_or_stops_anything():
     hub = real.RealHub("real")
     hub.stop()
     assert hub.proc is None and hub.url == "real"
+
+
+def test_a_hold_id_reaches_the_prompt_and_the_harness_environment(monkeypatch):
+    monkeypatch.delenv("SP2_HOLD", raising=False)
+    case, _ = real.build("hold", 1, {**SESSION, "args": {"hold": "h-7"}})
+    text = case.prompt(real.RealHub("real", "h-7"), "/x")
+    assert "SP2_HOLD=h-7" in text and text.index("HOLD:") < text.index("GOAL:")
+    import os
+
+    assert os.environ["SP2_HOLD"] == "h-7"
+    assert "SP2_HOLD" not in real.build("hold", 1, SESSION)[0].prompt(real.RealHub(), "/x")
+
+
+def test_the_hold_id_in_the_commands_is_not_a_bypass():
+    assert real.unsafe({"commands": ['sp() { SP2_HOLD=h-7 uv run python -m host.client --hub real "$@"; }; sp mode balance --record hold-1-4242']}) == []
