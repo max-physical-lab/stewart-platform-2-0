@@ -103,4 +103,15 @@ def test_the_card_is_the_median_and_p90_window_and_counts_what_each_part_was_mea
     assert c["max"] == pytest.approx(0.02) and c["bias_median"] == pytest.approx(-5.5e-4)
     assert c["pose_windows"] == 3 and c["pose_median"] == pytest.approx([0.2] * 6)
     assert c["delay_windows"] == 5 and c["delay_ms_median"] == pytest.approx(5.0) and c["delay_ms_p90"] == pytest.approx(8.2)
+    assert c["q_windows"] == [10] * 6
     assert mx.card([])["q_median"] is None
+
+
+def test_a_leg_unscored_in_some_windows_is_summed_over_the_windows_that_scored_it():
+    """per_leg_rms gives None for a leg with no scored reading in a window; the card took the whole log's replay down with it (#1076)."""
+    win = [{"q": [k * 1e-3, None if k % 2 else k * 1e-3, None, *[k * 1e-3] * 3]} for k in range(1, 11)]
+    c = mx.card(win)
+    assert c["q_median"][0] == pytest.approx(5.5e-3) and c["q_median"][1] == pytest.approx(6e-3) and c["q_median"][2] is None
+    assert c["q_p90"][1] == pytest.approx(9.2e-3) and c["q_windows"] == [10, 5, 0, 10, 10, 10]
+    text = mx.card_text(c, {"skipped": 0, "masked": {}}, {"calibration": {"rev": 1}, "rig": {"sha": "0" * 64}})
+    assert "median 5.50 6.00 - 5.50 5.50 5.50;" in text and "(windows per leg 10 5 0 10 10 10)" in text, text

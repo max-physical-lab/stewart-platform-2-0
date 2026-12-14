@@ -155,16 +155,28 @@ def _q(values: list[float], q: float) -> float | None:
     return float(np.quantile(values, q)) if values else None
 
 
+def _per_leg(windows: list[dict]) -> tuple[list[float | None] | None, list[float | None] | None, list[int]]:
+    """Each leg's rms residual (rad) at the median and p90 of the windows that scored it, and how many did: a leg with no scored reading
+    in a window is None there (per_leg_rms; #1076)."""
+    q = [w["q"] for w in windows if w.get("q") is not None]
+    if not q:
+        return None, None, []
+    legs = [[row[i] for row in q if row[i] is not None] for i in range(len(q[0]))]
+    return [_q(v, 0.5) for v in legs], [_q(v, 0.9) for v in legs], [len(v) for v in legs]
+
+
 def card(windows: list[dict]) -> dict:
-    """A replay's windows summed up: per leg the residual rms (rad) at the median and p90 window, the worst window's max, the median bias,
-    the pose error (mm, deg) per axis at the median window, and the delay (ms) at the median and p90 of the windows that measured one."""
-    q = np.array([w["q"] for w in windows if w.get("q") is not None])
+    """A replay's windows summed up: per leg the residual rms (rad) at the median and p90 of the windows that scored that leg, the worst
+    window's max, the median bias, the pose error (mm, deg) per axis at the median window, and the delay (ms) at the median and p90 of the
+    windows that measured one."""
+    q_median, q_p90, q_windows = _per_leg(windows)
     pose = np.array([w["pose"] for w in windows if w.get("pose")])
     delay = [w["delay_ms"] for w in windows if w.get("delay_ms") is not None]
     return {
         "windows": len(windows),
-        "q_median": np.median(q, 0).tolist() if len(q) else None,
-        "q_p90": np.quantile(q, 0.9, 0).tolist() if len(q) else None,
+        "q_median": q_median,
+        "q_p90": q_p90,
+        "q_windows": q_windows,
         "max": max((w["max"] for w in windows if w.get("max") is not None), default=None),
         "bias_median": _q([w["bias"] for w in windows if w.get("bias") is not None], 0.5),
         "pose_median": np.median(pose, 0).tolist() if len(pose) else None,
@@ -178,8 +190,8 @@ def card(windows: list[dict]) -> dict:
 def card_text(c: dict, res: dict, inputs: dict) -> str:
     """The card as the replay prints it: residuals in mrad."""
 
-    def mrad(v: list[float] | None) -> str:
-        return "-" if v is None else " ".join(f"{1e3 * x:.2f}" for x in v)
+    def mrad(v: list[float | None] | None) -> str:
+        return "-" if v is None else " ".join("-" if x is None else f"{1e3 * x:.2f}" for x in v)
 
     masked = ", ".join(f"{k} {n}" for k, n in res.get("masked", {}).items() if n)
     pose = "-" if c["pose_median"] is None else " ".join(f"{x:.3f}" for x in c["pose_median"])
@@ -192,7 +204,7 @@ def card_text(c: dict, res: dict, inputs: dict) -> str:
     return "\n".join(
         (
             f"windows {c['windows']} ({WINDOW_S:g} s), skipped {res.get('skipped')}, masked: {masked or 'none'}",
-            f"residual rms per leg, mrad: median {mrad(c['q_median'])}; p90 {mrad(c['q_p90'])}",
+            f"residual rms per leg, mrad: median {mrad(c['q_median'])}; p90 {mrad(c['q_p90'])} (windows per leg {' '.join(map(str, c['q_windows']))})",
             f"worst window max {mrad(None if c['max'] is None else [c['max']])} mrad, median bias {mrad(None if c['bias_median'] is None else [c['bias_median']])} mrad",
             f"pose error, median over the windows (x y z mm, roll pitch yaw deg): {pose} ({c['pose_windows']} windows)",
             f"delay, real behind shadow: {delay}",
