@@ -4,7 +4,9 @@ One look is a window of reads: each read's crank angles (the encoders) and the a
 (deg) between the look's mean gravity as the plate IMU sees it and the look's mean gravity the FK of the reads predicts, both in the plate
 frame. The look is judged on a uniform RATE_HZ grid, and the grid's EDGE points at each end are cut (the second difference's one-sided ends).
 The prediction uses the CAD FK (the rig's geometry, never the zeros) and subtracts the IMU's own acceleration (the second difference of its
-place along the FK), so a moving plate does not read as tilt. A residual over the threshold is a hold over; CONFIRM_HOLDS in a row is a doubt.
+place along the FK), so a moving plate does not read as tilt. A residual over the threshold is a hold over; CONFIRM_HOLDS holds in a row is a doubt. A slip is a doubt
+after 3 consecutive looks over 2.0 deg, and one look at or under 2.0 resets the streak. At rare extreme poses a 10 deg one-leg error reads under
+2.0 and is not seen until the pose changes (#992: 3 of 36000 pose/leg/sign samples; the smallest reading 1.61 with noise).
 The watch never gates or drives: the machine's zeros state (host/rules/zeros.py) is what it feeds. A look where the reads close no pose says
 nothing about gravity: it is `unclosed`, and it neither counts as clean nor resets.
 
