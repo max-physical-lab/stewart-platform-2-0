@@ -24,6 +24,8 @@ if TYPE_CHECKING:
 from host.base.rigdata import PLATFORM
 from host.cal.calstore import CalStore
 from host.safety.ladder import FIRST_SCALE, Ladder, scale_ok, signature, stage_of
+from host.machine.machine import zeros_refusal
+from host.rules.zeros import DOUBT, INJECTED, REMEDIES
 from host.machine.timing import BUILT, FILES, FIRMWARE
 from source.assetsfresh import delivery_check
 from host.link.wiremsg import Status
@@ -35,7 +37,7 @@ CODES = {
     "kind": "the machine's kind is unknown (not emu or real)",
     "rig": "the legs' rig is not the platform's (or its crank lengths do not match the CAD or the calibration's stamp)",
     "delivery": "delivery.json is missing or stale: no motion can be planned",
-    "zeros": "the zeros are doubted: Enable is refused until a camera still verifies them (host/rules/zeros.py; the reason is the why)",
+    "zeros": "the zeros are doubted: Enable is refused until the doubt is lifted (host/rules/zeros.py REMEDIES: the why names the remedy)",
     "power": "the machine is not on",
     "pose": "the pose is unknown",
     "lease": "this page does not hold the lease",
@@ -49,10 +51,7 @@ CODES = {
     "lag": "the ball's lag fit failed",
     "unreadable": "a file or the session could not be read (the read error is the reason): the rule cannot be judged",
 }
-HINTS: dict[str, str] = {  # code -> a host.client command line that resolves it (test_every_hint_parses checks each one)
-    # zeros: after the board is placed in the camera's view (the why says so); the verb's own refusal names what it still lacks
-    "zeros": "uv run python -m host.client cal vision-apply",
-}
+HINTS: dict[str, str] = {}  # code -> a host.client command line that resolves it (test_every_hint_parses checks each one); zeros' is its kind's (REMEDIES)
 STEP_NEEDS: dict[str, tuple[str, ...]] = {}  # mode -> calibration steps it needs; balance (S2) runs at its bring-up tier without them
 BALLS: dict[str, tuple[str, ...]] = {}  # mode -> the balls it takes (unlisted: any)
 
@@ -129,9 +128,10 @@ class HostLike(Protocol):
 
 
 class ZerosHolderLike(Protocol):
-    """The machine's zeros refusal: the flag Enable reads (host/machine/realmachine.py power), None when the zeros are trusted."""
+    """The machine's zeros refusal: the flags Enable reads (host/machine/realmachine.py power), None when the zeros are trusted."""
 
     zeros_unverified: str | None
+    zeros_injected: str | None
 
 
 class SessionLike(Protocol):
@@ -162,6 +162,7 @@ class Snapshot:
     planner: bool = False  # the twin (plan and lag fit) is built
     zero: ZeroFact | None = None  # where the encoders' zero came from (the readiness shows it: zero_fact)
     zeros: str | None = None  # the machine's zeros refusal (host/rules/zeros.py), the same text Enable gives; None: trusted
+    zeros_kind: str | None = None  # the kind of that refusal (zeros.DOUBT | zeros.INJECTED): its remedy is the zeros blocker's hint
     sig: str = "none"  # the calibration signature the ladder's evidence must match (host/safety/ladder.py signature)
     ladder: Ladder | None = None
     delivery: str | None = None  # why no motion can be planned on the delivery measurement (the planner's own refusal, delivery_fault), or None
@@ -177,8 +178,17 @@ def _missing(code: str, why: str | None = None, step: str | None = None) -> Miss
 
 
 def _zeros_blocker(snap: Snapshot) -> list[Missing]:
-    """The zeros refusal as the mode's first blocker when the zeros are doubted; none when trusted."""
-    return [] if snap.zeros is None else [_missing("zeros", snap.zeros)]
+    """The zeros refusal as the mode's first blocker when the zeros are doubted (its hint: its kind's remedy command); none when trusted."""
+    if snap.zeros is None:
+        return []
+    out = _missing("zeros", snap.zeros)
+    out["hint"] = REMEDIES[snap.zeros_kind or DOUBT][1]
+    return [out]
+
+
+def zeros_kind_of(unverified: str | None, injected: str | None) -> str | None:
+    """The kind of the zeros refusal the machine shows (a real doubt first, as zeros_refusal): DOUBT or INJECTED; None when trusted."""
+    return DOUBT if unverified is not None else INJECTED if injected is not None else None
 
 
 def _rank(stage: str | None) -> int:
@@ -296,7 +306,8 @@ def _session_snapshot(snap: Snapshot, s: SessionLike, kind: str) -> Snapshot:
         tilt_cap=cap,
         tilt_why=why,
         zero=zero_fact(doc),
-        zeros=s.machine.zeros_unverified,  # (the flag Enable reads: one source for the refusal and this report)
+        zeros=zeros_refusal(s.machine.zeros_unverified, s.machine.zeros_injected),  # (what Enable reads: one source for the refusal and this report)
+        zeros_kind=zeros_kind_of(s.machine.zeros_unverified, s.machine.zeros_injected),
         sig=signature(doc.get("legmap"), doc.get("sign"), doc.get("turns"), doc.get("zero"), doc.get("current_ma")),
     )
 

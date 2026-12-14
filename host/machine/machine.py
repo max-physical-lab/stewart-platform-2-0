@@ -88,6 +88,12 @@ def enable_refusal(qok: int, owed: tuple | None) -> str | None:
     return None
 
 
+def zeros_refusal(unverified: str | None, injected: str | None) -> str | None:
+    """The zeros' refusal now, from the machine's two flags: a real doubt (`zeros_unverified`) first, else an injected one (`zeros_injected`, set by
+    calrun.zeros.inject); None when neither. The one rule Enable, the zero gate, readiness and frames all read through."""
+    return unverified or injected
+
+
 class MachineView(Protocol):
     """The machine as the host and its consumers see it: the three calls, and the facts read on it (read-only).
 

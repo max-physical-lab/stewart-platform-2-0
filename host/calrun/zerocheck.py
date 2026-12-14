@@ -30,6 +30,7 @@ from host.calrun.trusted import trusted_still
 from host.cal.camnoise import SIGMA_STILL_DEG, STILL
 from host.link.calmodel import TURN, TURN_DEG
 from host.link.wire import N
+from host.machine.machine import zeros_refusal
 from host.rules import zeros
 from space.scene import home_pose
 
@@ -127,7 +128,8 @@ def restore_flags(machine, store_of: Callable[[], _Reader]) -> None:
 
 def frame_block(live) -> dict:
     m = live.session.machine
-    return {"unverified": m.zeros_unverified is not None, "reason": m.zeros_unverified}
+    why = zeros_refusal(m.zeros_unverified, m.zeros_injected)
+    return {"unverified": why is not None, "reason": why, "injected": m.zeros_injected is not None}
 
 
 def run(vc) -> dict:

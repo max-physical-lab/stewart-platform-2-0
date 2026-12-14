@@ -30,7 +30,7 @@ def live(tmp_path):
     )
     held = []
     # (no calibration in memory: adopt_rev skips it; the guard's write is the file's)
-    session = session_stub(machine=SimpleNamespace(zeros_unverified=None), calib_path=str(path), calib=SimpleNamespace(rev=None))
+    session = session_stub(machine=SimpleNamespace(zeros_unverified=None, zeros_injected=None), calib_path=str(path), calib=SimpleNamespace(rev=None))
     return SimpleNamespace(session=session, slip=None, hold=held.append, held=held, path=path)
 
 

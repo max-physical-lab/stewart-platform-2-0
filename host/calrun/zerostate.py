@@ -1,12 +1,16 @@
 """The board calibration's own proof of its zeros (the calibration rewrite, phase 2): a successful board vision calibration writes the trusted zeros
 state (vision, rev). Its camera fit is the verification, so no separate still is taken after it; the operator's zero check (zerocheck.run) stays
-for a check the operator asks for. The write is one store write under the actor `host:zeros`, whose one key is `zeros`."""
+for a check the operator asks for. The write is one store write under the actor `host:zeros`, whose one key is `zeros`.
+
+The injected doubt (calrun.zeros.inject, `cal zeros-inject`; the emulator's launch flag --zeros-doubted is the same call) is an overlay in memory:
+it refuses exactly as a real doubt and shows as injected, but writes no store and is gone on a restart. Only calrun.zeros.clear lifts it."""
 
 from __future__ import annotations
 
 from host.cal.calstore import Conflict, origin_of
 from host.calrun import calreads
 from host.calrun.zerocheck import adopt_rev
+from host.machine.machine import zeros_refusal
 from host.rules import zeros
 
 ACTOR = "host:zeros"
@@ -33,10 +37,30 @@ def _trust(doc: dict) -> None:
     doc["zeros"] = zeros.Zeros(zeros.TRUSTED, source=zeros.VISION, rev=int(doc.get("rev", 0)) + 1).to_doc()
 
 
-def seed_doubted(s, reason: str | None):
-    """The eval hook (host/server.py --zeros-doubted; the emulated machine only): the machine's zeros doubted at its launch, refused with the text
-    a failed re-zero shows (zeros.REFUSAL). In memory only: the calibration file is left as it is (a zeros block written alone would not read as
-    the calibration), and the launch flag seeds it again on every start, so a restart does not clear it. Returns the session for the caller."""
-    if reason is not None:
-        s.machine.zeros_unverified = zeros.Zeros(zeros.DOUBTED, reason=reason).refusal()
+def seed_doubted(s, detail: str | None):
+    """The launch flag (--zeros-doubted, the eval hook; the emulated machine only): the same injection as calrun.zeros.inject, at the hub's start,
+    so a restart seeds it again. Returns the session for the caller."""
+    if detail is not None:
+        inject(s, detail)
     return s
+
+
+def inject(s, detail: str = "", legs: tuple[int, ...] = ()) -> dict:
+    """calrun.zeros.inject: the machine's zeros doubted by injection. The refusal is the real doubt's text with reason `injected` (and `: detail`
+    when given), so Enable and the drives refuse it as they would a real doubt. Only the machine's overlay is set: the store and the real flag are
+    not written, so no check or restart writes trusted. Returns what Enable says now."""
+    m = s.machine
+    named = legs or tuple(range(6))
+    reason = zeros.INJECTED if not detail else f"{zeros.INJECTED}: {detail}"
+    m.zeros_injected = zeros.Zeros(zeros.DOUBTED, reason=reason, legs=named, kind=zeros.INJECTED).refusal()
+    return {"ok": True, "msg": m.zeros_injected, "legs": list(named)}
+
+
+def clear(s) -> dict:
+    """calrun.zeros.clear: lifts an injected doubt and nothing else. With no injection it does nothing. A real doubt still refuses after it: the
+    clear removes the overlay and never writes trusted; what is left is the real state."""
+    m = s.machine
+    if m.zeros_injected is None:
+        return {"ok": False, "msg": "no injected doubt to clear", "refusal": zeros_refusal(m.zeros_unverified, m.zeros_injected)}
+    m.zeros_injected = None
+    return {"ok": True, "msg": "injected doubt cleared", "refusal": zeros_refusal(m.zeros_unverified, m.zeros_injected)}

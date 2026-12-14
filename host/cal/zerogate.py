@@ -1,17 +1,22 @@
-"""The zeros gate: a zero-dependent act (enable, a move that drives, a script) is refused while the machine's zeros are doubted
-(`zeros_unverified`, host/rules/zeros.py). Only a camera still trusts a zero (host/calrun/zerocheck.py, or the board vision calibration). The
-check is asked for from the vision thread; with no camera still it falls back to the plate IMU, which can refuse a zero but never trust one
-(camd down, the dark)."""
+"""The zeros gate: a zero-dependent act (enable, a move that drives, a script) is refused while the machine's zeros are doubted: by a real doubt
+(`zeros_unverified`) or an injected one (`zeros_injected`; host/machine/machine.py zeros_refusal). Only a camera still trusts a zero (host/calrun/
+zerocheck.py, or the board vision calibration), and only a real doubt: an injected one is lifted by calrun.zeros.clear alone. The check is asked
+for from the vision thread; with no camera still it falls back to the plate IMU, which can refuse a zero but never trust one (camd down, the dark)."""
 
 from __future__ import annotations
+
+from host.machine.machine import zeros_refusal
 
 
 def gate(live) -> str | None:
     """Why a zero-dependent act (enable, a move that drives, a script) is refused now, or None. Asks for the check when camd is up; the
     refusal names what is missing when it is not."""
-    why = live.session.machine.zeros_unverified
+    m = live.session.machine
+    why = zeros_refusal(m.zeros_unverified, m.zeros_injected)
     if why is None:
         return None
+    if m.zeros_unverified is None:  # an injected doubt: its refusal names calrun.zeros.clear, the only lift; no check lifts it
+        return why
     kick(live)
     if live.vision is None:
         return f"{why}; camd is not running (no camera): start it, the hub then takes the check still itself"

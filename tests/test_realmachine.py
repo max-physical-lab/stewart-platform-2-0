@@ -11,6 +11,7 @@ from host.link import wire
 from host.link.calmodel import IDENTITY, Calib
 from host.link.linkio import Clock, EventLog, LinkError, SerialTransport
 from host.machine.realmachine import RealMachine
+from host.rules import zeros
 from tests.waiting import holds_within
 from tests.fake_g474 import FakeG474
 
@@ -172,3 +173,12 @@ def test_the_same_link_over_pyserial(fake):
         assert wire.STATES.index(m.status().state) >= 0 and m.stats["bad"] == 0
     finally:
         m.close()
+
+
+def test_an_injected_zeros_doubt_refuses_enable_as_a_real_one_before_the_link_is_touched(fake):
+    """The Enable gate reads the zeros' refusal before any link: an injected doubt refuses with the real doubt's text and is lifted only by its clear."""
+    m = _machine(fake)  # (not opened: the refusal is the first thing Enable reads)
+    m.zeros_injected = zeros.Zeros(zeros.DOUBTED, reason=zeros.INJECTED, kind=zeros.INJECTED).refusal()
+    with pytest.raises(ValueError, match=r"enable: enable refused: zeros doubted \(injected\)"):
+        m.power("enable")
+    m.zeros_injected = None

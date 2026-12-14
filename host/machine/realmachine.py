@@ -26,7 +26,7 @@ import numpy as np
 from host.base.threadguard import guarded
 from host.link import wire
 from host.machine import espflash, fan, light, mpwr, realdiag, realesp, silence
-from host.machine.machine import check_enable, enable_refusal
+from host.machine.machine import check_enable, enable_refusal, zeros_refusal
 from host.link.calmodel import Calib
 from host.link.wiremsg import MAX_TURNS, Status
 from host.link.linkcore import LINK_TIMEOUT, Q_MAX, REPLY_TIMEOUT, LinkCore
@@ -55,6 +55,7 @@ class RealMachine:
         self.reader_failed: str | None = None  # the reader thread's death (host/base/threadguard.py): the host's tick ends the session on it
         self.hold_enable: str | None = None  # set when the calibration journal holds an operation whose outcome is unknown (host/calrun/rezero.py)
         self.zeros_unverified: str | None = None  # set after a re-zero until a still checks it (host/calrun/zerocheck.py): Enable and driving are refused
+        self.zeros_injected: str | None = None  # a live test's doubt (calrun.zeros.inject, host/calrun/zerostate.py): refused as a real one, never in the store
         self.enable_check: Callable[[], None] | None = None  # called at each Enable, before the hold (host/safety/lastpose.py: the whole-turn check)
 
     def adopt(self, calib: Calib) -> bool:
@@ -257,8 +258,8 @@ class RealMachine:
             return self._stop()
         if action == "enable":
             check_enable(self)  # the Enable gate (host/machine/machine.py): the whole-turn check, then the hold; CMachine.power runs the same
-        if action == "enable" and self.zeros_unverified:  # (the hub's own check clears it; the page's gate asks for it first)
-            raise ValueError(f"enable: {self.zeros_unverified}")
+        if action == "enable" and (why := zeros_refusal(self.zeros_unverified, self.zeros_injected)):
+            raise ValueError(f"enable: {why}")  # (a real doubt: the hub's own check clears it; an injected one: calrun.zeros.clear)
         self._require_live(f"power {action}")
         msg = self.link.msg
         assert msg is not None

@@ -19,9 +19,17 @@ SOURCES = (VISION,)
 NO_ZEROS = "no zeros written yet: the board calibration has not run"
 STATE_MISSING = "the zeros block has no state: the store predates the zeros state (cal migrate-zeros rewrites it)"
 MIGRATED_UNVERIFIED = "migrated: the zeros were not verified by a camera still after their last zero write"
-REMEDY = "place the board and run the board vision calibration (calrun.vision.apply)"
-# The text Enable and status show for a doubted zero (the agentbench grader imports it): {reason} is the doubt's reason.
-REFUSAL = "enable refused: zeros doubted ({reason}): " + REMEDY
+# The kinds of doubt, and the one table of what each names as its remedy: the words the refusal and readiness show, and the host.client command
+# that resolves it. A real doubt is lifted by a camera still or the board's vision calibration; an injected one (a live test's, calrun.zeros.inject)
+# by calrun.zeros.clear alone. No other module owns these texts.
+DOUBT = "doubt"
+INJECTED = "injected"
+REMEDIES: dict[str, tuple[str, str]] = {
+    DOUBT: ("place the board and run the board vision calibration (calrun.vision.apply)", "uv run python -m host.client cal vision-apply"),
+    INJECTED: ("run `cal zeros-clear` (calrun.zeros.clear): this doubt is injected, and only that clears it", "uv run python -m host.client cal zeros-clear"),
+}
+# The text Enable and status show for a doubted zero (the agentbench grader imports it): {reason} is the doubt's reason, {remedy} its kind's remedy.
+REFUSAL = "enable refused: zeros doubted ({reason}): {remedy}"
 
 
 @dataclass(frozen=True)
@@ -32,6 +40,7 @@ class Zeros:
     reason: str = ""  # doubted: why, as the detector said it
     legs: tuple[int, ...] = ()  # doubted: the legs the detector named (the remedy does not depend on them)
     pose_deg: tuple[float, ...] | None = None  # doubted: the crank read the zeros were taken at (a camera still at that pose agrees with itself)
+    kind: str = DOUBT  # doubted: which kind of doubt (REMEDIES): its remedy is the refusal's
 
     def __post_init__(self) -> None:
         if self.state == TRUSTED:
@@ -42,6 +51,8 @@ class Zeros:
         elif self.state == DOUBTED:
             if not self.reason:
                 raise ValueError("doubted zeros name their reason")
+            if self.kind not in REMEDIES:
+                raise ValueError(f"unknown doubt kind {self.kind!r}: one of {', '.join(REMEDIES)}")
         else:
             raise ValueError(f"unknown zeros state {self.state!r}")
 
@@ -49,7 +60,7 @@ class Zeros:
         """What Enable says: None when trusted; doubted refuses, with its reason and the one remedy."""
         if self.state == TRUSTED:
             return None
-        return REFUSAL.format(reason=self.reason)
+        return REFUSAL.format(reason=self.reason, remedy=REMEDIES[self.kind][0])
 
     def to_doc(self) -> dict:
         if self.state == TRUSTED:

@@ -14,7 +14,9 @@ from tests.livestub import live_stub, session_stub, stops_for
 
 def platform_live(calls):
     write = lambda action, leg=None: calls.append(("session", action, leg))
-    session = session_stub(drive_power=write, power_rules=lambda action, leg=None: None, send_power=write, machine=SimpleNamespace(zeros_unverified=None))
+    session = session_stub(
+        drive_power=write, power_rules=lambda action, leg=None: None, send_power=write, machine=SimpleNamespace(zeros_unverified=None, zeros_injected=None)
+    )
     live = live_stub(rig_kind="platform", crank=None, session=session, hold=lambda: calls.append(("hold",)))
     live.stops = stops_for(live)
     return live

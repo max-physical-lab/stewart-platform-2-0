@@ -184,8 +184,8 @@ def test_the_readiness_says_where_the_zero_came_from_and_moves_its_rev_with_it()
 def test_doubted_zeros_are_named_before_power_with_the_one_next_step():
     """The zeros refusal (the text Enable gives) is the first blocker a mode names, with the vision calibration as its one next step; a trusted
     zero (None) names nothing. Enable refuses the zeros whatever the power, so `power` alone was the wrong blocker (agentbench round 2)."""
-    doubted = zeros.REFUSAL.format(reason="the legs' reads disagree with the plate's level by 3.1 deg")
+    doubted = zeros.Zeros(zeros.DOUBTED, reason="the legs' reads disagree with the plate's level by 3.1 deg").refusal()
     miss = modegate.missing(_ready(power="off", zeros=doubted), "balance")
     assert [x["code"] for x in miss] == ["zeros", "power"]
-    assert miss[0]["why"] == doubted and miss[0]["hint"] == modegate.HINTS["zeros"]
+    assert miss[0]["why"] == doubted and miss[0]["hint"] == zeros.REMEDIES[zeros.DOUBT][1]
     assert _codes(_ready(zeros=None), "balance") == []

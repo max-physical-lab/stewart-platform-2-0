@@ -59,7 +59,7 @@ def test_accuracy_threshold_is_the_pose_zero_residual_plus_three_noise_sd_and_cl
     assert zerocheck.MODEL_RESIDUAL_DEG + 3 * 0.16 <= t < zerocheck.MODEL_RESIDUAL_DEG + 3 * 0.16 + 0.1
     assert 3.46 > t  # the 12-04 at-home error the same-pose check let through
     doubted = zeros.Zeros(zeros.DOUBTED, reason="test reason").to_doc()
-    assert zerocheck.flags(doubted) == f"enable refused: zeros doubted (test reason): {zeros.REMEDY}"
+    assert zerocheck.flags(doubted) == f"enable refused: zeros doubted (test reason): {zeros.REMEDIES[zeros.DOUBT][0]}"
     assert zerocheck.flags(zeros.Zeros(zeros.TRUSTED, source=zeros.VISION, rev=7).to_doc()) is None
 
 
@@ -72,7 +72,7 @@ def test_rezero_leaves_the_zeros_doubted_in_file_and_machine(tmp_path, monkeypat
         assert z.pose_deg is not None  # the truth pose the re-zero made
         assert s.machine.zeros_unverified == z.refusal()
         # a restart reads the same state back from the file
-        m2 = SimpleNamespace(zeros_unverified=None)
+        m2 = SimpleNamespace(zeros_unverified=None, zeros_injected=None)
         zerocheck.restore_flags(m2, lambda: CalStore(path))
         assert m2.zeros_unverified == s.machine.zeros_unverified
     finally:

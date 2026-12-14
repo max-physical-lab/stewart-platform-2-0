@@ -142,6 +142,26 @@ CAL_ROWS: tuple[Verb, ...] = (
     ),
     Verb(
         "calrun",
+        "zeros.inject",
+        rigs=BOTH,
+        drives=True,
+        lease="lease",
+        args=args("legs?:legs reason?:str"),
+        cli="cal zeros-inject [--legs L] [--reason TEXT]",
+        summary="the zeros doubted by injection (host/calrun/zerostate.py): Enable and the drives refuse it as a real doubt, shown as injected in "
+        "readiness and frames; the store is not written; lifted by `cal zeros-clear` or a hub restart (every machine kind)",
+    ),
+    Verb(
+        "calrun",
+        "zeros.clear",
+        rigs=BOTH,
+        drives=True,
+        lease="lease",
+        cli="cal zeros-clear",
+        summary="lift an injected zeros doubt (calrun.zeros.inject) and nothing else: a real doubt still refuses; with no injection it does nothing",
+    ),
+    Verb(
+        "calrun",
         "job.stop",
         rigs=BOTH,
         drives=True,

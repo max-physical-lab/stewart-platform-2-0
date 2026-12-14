@@ -23,4 +23,6 @@ class Opening:
     truth: str | None = (
         None  # the emulator's physical ball when it is not the one the host believes (hw/ballsample.py spec: rand:<seed>, tennis:roll_s=..): None, `ball` itself
     )
-    zeros_doubted: str | None = None  # the eval hook (host/server.py --zeros-doubted): the emulated machine's zeros doubted at its launch, with this reason
+    zeros_doubted: str | None = (
+        None  # the eval hook (host/server.py --zeros-doubted): the emulated machine's zeros injected-doubted at its launch (calrun.zeros.inject), with this detail
+    )

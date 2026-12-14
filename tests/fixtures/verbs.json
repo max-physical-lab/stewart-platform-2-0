@@ -669,6 +669,23 @@
   }
  },
  {
+  "verb": "calrun.zeros.inject",
+  "widget": null,
+  "args": {
+   "legs": {
+    "type": "legs"
+   },
+   "reason": {
+    "type": "str"
+   }
+  }
+ },
+ {
+  "verb": "calrun.zeros.clear",
+  "widget": null,
+  "args": {}
+ },
+ {
   "verb": "calrun.job.stop",
   "widget": "cal-job-stop",
   "args": {}

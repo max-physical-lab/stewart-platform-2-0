@@ -10,7 +10,7 @@ from concurrent.futures import Future
 
 from host import jsonlog
 from host.session import leasing
-from host.calrun import calcurrent, calreads, calwrites
+from host.calrun import calcurrent, calreads, calwrites, zerostate
 from host.cal import calib as _calib
 from host.cal import zerogate
 from host.cal.calstore import origin_of
@@ -190,6 +190,19 @@ def slip_watch(live, page, msg: dict) -> None:
     calreads.answer(live, page, msg, slipwatch.verb(live, msg))
 
 
+def zeros_inject(live, page, msg: dict) -> None:
+    """calrun.zeros.inject {legs?, reason?}: the zeros doubted by injection (host/calrun/zerostate.py); the answer is what Enable says now."""
+    from host.cranklevel.rigverbs import legs_of  # (the legs' vocabulary: 'all', one, a list)  # lazy: defers numba
+
+    legs = tuple(legs_of(msg["legs"])) if msg.get("legs") is not None else ()
+    calreads.answer(live, page, msg, zerostate.inject(live.session, msg.get("reason") or "", legs))
+
+
+def zeros_clear(live, page, msg: dict) -> None:
+    """calrun.zeros.clear: lifts an injected zeros doubt and nothing else (host/calrun/zerostate.py)."""
+    calreads.answer(live, page, msg, zerostate.clear(live.session))
+
+
 # the registry's rows (name -> handler) for the calibration verbs, read by host/served/realcmd.py REAL_HANDLERS
 REAL = {
     "cal": read,
@@ -199,6 +212,8 @@ REAL = {
     "calrun.restore": restore,
     "calrun.adopt": adopt,
     "calrun.vision.apply": vision_apply,
+    "calrun.zeros.inject": zeros_inject,
+    "calrun.zeros.clear": zeros_clear,
     "calrun.vision.follow": vision_follow,
     "calrun.lens.record": lens_record,
     "calrun.fit": fit,

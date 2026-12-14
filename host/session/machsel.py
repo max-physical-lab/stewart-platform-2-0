@@ -155,7 +155,7 @@ def server_cli(argv) -> tuple[int, str, MachineSpec, Opening]:
         "--zeros-doubted",
         default=None,
         metavar="REASON",
-        help="(the eval hook, --machine emu only) the emulated machine's zeros doubted at its launch with this reason: Enable is refused with the remedy",
+        help="(the eval hook, --machine emu only) the emulated machine's zeros injected-doubted at its launch with this detail (calrun.zeros.inject): Enable is refused",
     )
     args = ap.parse_args(argv)
     try:

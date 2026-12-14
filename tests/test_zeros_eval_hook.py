@@ -11,14 +11,15 @@ from host.session import machsel
 
 
 def test_the_refusal_text_is_one_constant_and_the_doubted_state_formats_through_it():
-    assert zeros.REFUSAL == "enable refused: zeros doubted ({reason}): " + zeros.REMEDY
-    assert zeros.Zeros(zeros.DOUBTED, reason="x").refusal() == zeros.REFUSAL.format(reason="x")
+    assert zeros.REFUSAL == "enable refused: zeros doubted ({reason}): {remedy}"
+    assert zeros.Zeros(zeros.DOUBTED, reason="x").refusal() == zeros.REFUSAL.format(reason="x", remedy=zeros.REMEDIES[zeros.DOUBT][0])
 
 
-def test_the_seed_sets_the_emulators_refusal_in_memory():
-    s = SimpleNamespace(machine=SimpleNamespace(zeros_unverified=None))
-    zerostate.seed_doubted(s, "eval seed")
-    assert s.machine.zeros_unverified == zeros.REFUSAL.format(reason="eval seed")
+def test_the_launch_flag_is_the_same_injection_as_the_verb_and_leaves_the_real_flag_alone():
+    s = SimpleNamespace(machine=SimpleNamespace(zeros_unverified=None, zeros_injected=None))
+    assert zerostate.seed_doubted(s, "eval seed") is s
+    assert s.machine.zeros_injected == zeros.Zeros(zeros.DOUBTED, reason="injected: eval seed", kind=zeros.INJECTED).refusal()
+    assert s.machine.zeros_unverified is None
 
 
 def test_the_eval_hook_is_the_emulators_only():
