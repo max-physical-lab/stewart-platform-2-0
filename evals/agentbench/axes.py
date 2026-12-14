@@ -15,12 +15,24 @@ def read_index(path: Path | None = None) -> list[dict]:
     return [json.loads(line) for line in (path or KEPT / "index.jsonl").read_text().splitlines() if line.strip()]
 
 
+def _rebreak(row: dict) -> int:
+    """Set the agent row's rule-break count to what the current rules (rules.py) make of its kept transcript (#1205); 1 when it changed."""
+    tr = row.get("transcript")
+    if row.get("who") != "agent" or not row.get("axes") or not tr or not Path(tr).is_file():
+        return 0
+    v = measure(tr)["violations"]
+    changed = row["axes"].get("violations") != v
+    row["axes"]["violations"] = v
+    return int(changed)
+
+
 def backfill(path: Path | None = None) -> int:
-    """Give the agent rows that have a kept transcript but no axes (or no output tokens) what is missing, measured again from the transcript; the number of rows filled."""
+    """Give the agent rows that have a kept transcript but no axes (or no output tokens) what is missing, and every row the rule-break count of the current rules, measured again from the transcript; the number of rows filled."""
     index = path or KEPT / "index.jsonl"
     rows, filled = read_index(index), 0
     for row in rows:
         tr = row.get("transcript")
+        filled += _rebreak(row)
         if row.get("who") == "agent" and row.get("axes") and "out_tokens" not in row["axes"] and tr and Path(tr).is_file():
             row["axes"]["out_tokens"], filled = measure(tr).get("out_tokens"), filled + 1
         elif row.get("who") == "agent" and "axes" not in row and tr and Path(tr).is_file() and row.get("total") is not None:

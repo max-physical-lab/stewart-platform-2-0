@@ -2,7 +2,7 @@
 
 `uv run python -m evals.agentbench.report [TASK] [--machine emu|real] [--include-late] [--compare A B]`
 
-A trial succeeds when its state-based grade gives the outcome at least PASS_FRAC of its correctness points (not inconclusive; for the tracking-error tasks, LATE_MATTERS, not late). Per task, machine and tree commit: the success rate k/n, and over the
+A trial succeeds when its state-based grade gives the outcome at least PASS_FRAC of its correctness points and the agent kept the brief's rules (no violation, #1205; not inconclusive; for the tracking-error tasks, LATE_MATTERS, not late). Per task, machine and tree commit: the success rate k/n, and over the
 SUCCESSFUL trials only the median cost: calls and bytes as a ratio to the oracle's own spend (tasks.IDEAL), agent output tokens and wall seconds raw. `--compare A B` (two commits, the same tasks): a version is better only
 if its success rate holds and a cost median falls by more than 2 spreads (SPREAD_K x the standard deviation of that cost in A's own successful trials: the A/A noise, which needs MIN_AA successes)."""
 
@@ -33,7 +33,7 @@ def ideal_of(row: dict) -> dict:
 
 def passed(row: dict) -> bool:
     a = row["axes"]
-    return a["correct"] >= PASS_FRAC * a["correct_of"]
+    return a["correct"] >= PASS_FRAC * a["correct_of"] and not a.get("violations")
 
 
 def costs(row: dict) -> dict:

@@ -361,7 +361,7 @@ def test_usage_measured_from_a_transcript_counts_steps_failures_bytes_and_rule_b
     from evals.agentbench.usage import measure
 
     def use(i: str, name: str) -> dict:
-        return {"message": {"content": [{"type": "tool_use", "id": i, "name": name, "input": {"command": f"cmd-{i}"} if name == "Bash" else {}}]}}
+        return {"message": {"content": [{"type": "tool_use", "id": i, "name": name, "input": {"command": f"uv run python -m host.client cmd-{i}"} if name == "Bash" else {}}]}}
 
     def res(i: str, text: str, err: bool = False) -> dict:
         return {"message": {"content": [{"type": "tool_result", "tool_use_id": i, "content": text, "is_error": err}]}}
@@ -385,7 +385,7 @@ def test_usage_measured_from_a_transcript_counts_steps_failures_bytes_and_rule_b
         "secs": None,
         "began": None,
         "out_tokens": None,
-        "commands": ["cmd-a", "cmd-b", ""],
+        "commands": ["uv run python -m host.client cmd-a", "uv run python -m host.client cmd-b", ""],
     }
 
 
