@@ -144,3 +144,11 @@ def test_tour_replays_on_a_loaded_host_are_played_again_and_a_host_too_loaded_ma
     assert tour.grade_tour(hub, case, hub.agent(case, _scaled(case, 1.0)), LEAN).inconclusive == ""
     hub = TourHub(bad_until=10**6)
     assert "too loaded" in tour.grade_tour(hub, case, hub.agent(case, _scaled(case, 1.0)), LEAN).inconclusive
+
+
+def test_tour_the_table_of_a_run_named_as_its_routine_is_found_though_the_short_listing_omits_the_routine():
+    hub = TourHub()
+    hub.routines["mine"] = [{"x": 1.0, "move": 1.0, "dwell": 0.4}]
+    hub.listing.append({"name": "mine", "ended": "done"})  # (`run --routine mine --record mine`: the listing leaves `routine` out)
+    assert tour.plan_of(hub, "mine") == hub.routines["mine"]
+    assert tour.plan_of(hub, "never-recorded") is None

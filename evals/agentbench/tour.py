@@ -87,9 +87,9 @@ def plan_of(hub: Reads, run_name: Any) -> list[dict] | None:
     """The points table of the waypoints routine a recorded run played (None: not a waypoints routine, or not readable)."""
     rows = (hub.cli("runs", "list").get("result") or {}).get("runs") or []
     row = next((r for r in rows if r.get("name") == run_name), None)
-    routine = ((row or {}).get("routine") or {}).get("name")
-    if not routine:
+    if row is None:
         return None
+    routine = (row.get("routine") or {}).get("name") or row.get("name")  # (the short listing leaves `routine` out when the run is named as its routine)
     recipe = ((hub.cli("routines", "get", routine).get("result") or {}).get("routine") or {}).get("recipe") or {}
     pts = (recipe.get("params") or {}).get("points") if recipe.get("gen") == "waypoints" else None
     return pts if isinstance(pts, list) else None
