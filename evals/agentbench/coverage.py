@@ -10,6 +10,9 @@ from host.contract import verbs
 
 # verb -> the registered task (evals/agentbench/registry.py) whose oracle runs it or whose grader checks it
 COVERED: dict[str, str] = {
+    "cal.diff": "audit",
+    "cal.history": "audit",
+    "cal.status": "audit",
     "claim": "hold",  # every driving command claims by itself: each task exercises it
     "mode": "hold",
     "move": "recover",
@@ -43,9 +46,6 @@ EXEMPT: dict[str, str] = {
 
 # verb -> the task still to write (named in the plan the user approved, 12-14)
 GAP: dict[str, str] = {
-    "cal.diff": "audit",
-    "cal.history": "audit",
-    "cal.status": "audit",
     "cal.job": "calibrate",
     "cal.next": "calibrate",
     "cal.vision": "calibrate",
