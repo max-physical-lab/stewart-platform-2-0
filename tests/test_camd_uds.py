@@ -90,6 +90,22 @@ def test_a_subscription_is_refused_while_recording(sock, tmp_path):
     d.stop()
 
 
+def test_a_video_keeps_the_ball_profile_when_its_subscriber_leaves_and_board_returns_when_it_ends(sock):
+    """#1180 (REAL vid1168-20261214t183257z: a 761 ms hole, then 30 fps instead of 120): the last subscriber leaving mid-video must not reopen
+    the camera; the board profile it asked for is taken when the video ends."""
+    d, path = sock
+    s, rd = subscribe(path)
+    json.loads(rd.readline())
+    assert d.profile == "ball" and d.record("vid", "video", 60)["ok"]
+    gen = d.gen
+    rd.close()
+    s.close()
+    assert not holds_within(lambda: d.profile != "ball" or d.gen != gen, 1.0)  # (the camera was not reopened: the old code did, within ms)
+    assert d.home == "board"  # (the leave was heard, and its ask kept for the video's end)
+    d.stop("video")
+    assert d.profile == "board" and d.home is None
+
+
 def test_the_hosts_spot_reaches_the_sensor(sock, monkeypatch):
     """#630: `{"op":"spot"}` sent after the subscription, in two pieces."""
     heard: list[tuple] = []

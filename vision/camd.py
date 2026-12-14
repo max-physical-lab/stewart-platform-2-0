@@ -103,6 +103,7 @@ class Camd:
         self.next_due, self.snap_until = 0.0, 0.0  # monotonic: the head's next detection is due; a snap is asked until (read lock-free)
         self.rec: dict | None = None
         self.video: Video | None = None
+        self.home: str | None = None  # "board", asked while recording (the last ball subscriber left): taken when the recording ends (#1180)
         self.seq = 0  # the last detection's number (consumers ask for the ones after theirs)
         self.dets: deque[dict] = deque(maxlen=DET_KEEP)  # {seq, mono (the grab's arrival, host monotonic), wall, ids, px, sids, spx}
         self.cv = threading.Condition(self.lock)  # a detection notifies: /detections waits on it
@@ -210,14 +211,10 @@ class Camd:
         (else none). The board is the primary whenever it shows SEEN corners, the stickers when they do and it does not."""
         none = (np.zeros(0, int), np.zeros((0, 2)))
         probe = now >= self.probe_due
-        if probe:
-            self.probe_due = now + PROBE_S
+        self.probe_due = now + PROBE_S if probe else self.probe_due
         board = detect(self.target, img, self.det) if self.primary == "board" or probe else none
         stick = detect(STICKERS, img, self.sdet) if self.primary == "stickers" or probe else none
-        if len(board[0]) >= SEEN:
-            self.primary = "board"
-        elif len(stick[0]) >= SEEN:
-            self.primary = "stickers"
+        self.primary = "board" if len(board[0]) >= SEEN else "stickers" if len(stick[0]) >= SEEN else self.primary
         return board, stick
 
     def _png_writer(self) -> None:
@@ -315,16 +312,27 @@ class Camd:
         self.video = Video(self, d, seconds)
         return {"ok": True, "msg": f"recording {d} for {seconds:g} s (video)"}
 
+    def recording(self) -> bool:
+        """A board recording, or a video still running: the camera's profile is theirs until they end (#1180)."""
+        return self.rec is not None or (self.video is not None and self.video.running())
+
+    def settle(self) -> None:
+        """A recording ended: the profile asked meanwhile (`home`) is taken now, when nothing records any more."""
+        with self.lock:
+            home, self.home = (None, self.home) if self.recording() else (self.home, None)
+        if home:
+            self.set_profile(home)
+
     def stop(self, mode: str | None = None) -> dict:
         """Ends the board recording and the video; mode "video": the video only."""
-        video, self.video = self.video, None
+        video, self.video, r = self.video, None, None
         said = video.stop() if video else None
-        if mode == "video":
-            return {"ok": True, "msg": said or "no video"}
-        with self.lock:
-            r, self.rec = self.rec, None
+        if mode != "video":
+            with self.lock:
+                r, self.rec = self.rec, None
+        self.settle()
         if r is None:
-            return {"ok": True, "msg": said or "not recording"}
+            return {"ok": True, "msg": said or ("no video" if mode == "video" else "not recording")}
         r["fh"].close()
         return {"ok": True, "msg": f"{r['dir']}: {r['count']} frames"}
 
@@ -332,12 +340,14 @@ class Camd:
         if name not in PROFILES:
             raise BadRequest("profile: " + " | ".join(PROFILES))
         with self.lock:
-            if self.rec:
-                raise Busy("recording: stop it first")
             if name == self.profile and not self.dead:
                 return {"ok": True, "msg": f"already {name}"}
+            if self.recording():  # (#1180: a video too; board, asked by nobody waiting, is kept for the end: a refused ball asker asks again)
+                self.home = "board" if name == "board" else self.home
+                raise Busy("recording: stop it first")
             self.gen += 1
-            gen, old, self.profile = self.gen, self.src, name
+            gen, old, self.profile, was = self.gen, self.src, name, self.profile
+        event(_LOG, logging.INFO, "profile", f"camera profile {was} -> {name}")
         old.close()
         try:
             src = self.open_src(name)

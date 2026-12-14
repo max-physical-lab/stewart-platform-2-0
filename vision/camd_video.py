@@ -23,12 +23,13 @@ class Video:
     def __init__(self, camd: Camd, d: Path, seconds: float):
         self.camd, self.dir, self.frames = camd, d, 0
         self.until = time.monotonic() + seconds
+        self.done = False  # the run's end: set before it asks camd to settle the profile (the thread is still alive then)
         self.tap = camd.tap()
         self.thread = threading.Thread(target=self._run, daemon=True, name="video")
         self.thread.start()
 
     def running(self) -> bool:
-        return self.thread.is_alive()
+        return self.thread.is_alive() and not self.done
 
     def stop(self) -> str:
         self.camd.untap(self.tap)  # closes it: the reader leaves its wait and closes the files
@@ -53,3 +54,5 @@ class Video:
             if out is not None:
                 out.release()
             self.camd.untap(self.tap)  # (the time ran out: no more decoding for it)
+            self.done = True
+            self.camd.settle()  # (a board profile asked while it ran: #1180)
