@@ -32,7 +32,7 @@ def test_land_reads_asked_landed_wait_and_redone_pushes(monkeypatch):
     monkeypatch.setattr(dr, "run", lambda *cmd: out)
     got = dr.land()
     assert got == {"asked": 2, "landed": 2, "rejected": 0, "wait_median_s": 214, "wait_p90_s": 300, "gate_runs": 3, "redone": 1}
-    text = "\n".join(dr._land({"land": got}, {"land": {"redone": 4}}))
+    text = "\n".join(dr.land_block({"land": got}, {"land": {"redone": 4}}))
     assert "pushes redone 1 (-3)" in text and "wait median 214 s" in text
     monkeypatch.setattr(dr, "run", lambda *cmd: None)
     assert dr.land() is None

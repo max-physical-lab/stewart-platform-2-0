@@ -79,7 +79,7 @@ def land() -> dict[str, Any] | None:
     }
 
 
-def _land(d: dict[str, Any], prev: dict[str, Any]) -> list[str]:
+def land_block(d: dict[str, Any], prev: dict[str, Any]) -> list[str]:
     n, pn = d["land"], prev.get("land") or {}
     if n is None:
         return ["2 Push-to-main retries: " + NOT_YET + " (no `jobdesk land --report`)"]
@@ -239,7 +239,7 @@ def _bench(d: dict[str, Any], prev: dict[str, Any]) -> list[str]:
 def render(d: dict[str, Any], prev: dict[str, Any]) -> list[str]:
     """One page: a block per number; `(+x)` is the change from the previous day's file."""
     head = [f"Daily report {d['date']} (change vs {prev.get('date', 'no earlier file')})", ""]
-    return [*head, *_waits(d, prev), *_land(d, prev), *_lint(d, prev), *_issues(d, prev), *_size(d, prev), *_card(d, prev), *_bench(d, prev)]
+    return [*head, *_waits(d, prev), *land_block(d, prev), *_lint(d, prev), *_issues(d, prev), *_size(d, prev), *_card(d, prev), *_bench(d, prev)]
 
 
 def collect(root: Path) -> dict[str, Any]:
