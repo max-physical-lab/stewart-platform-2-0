@@ -1,5 +1,6 @@
 """What the link stands on (host/link/linkio.py, host/link/linklog.py): one process on the port, a short write timeout, the raw log."""
 
+import gzip
 import os
 import threading
 import time
@@ -78,9 +79,9 @@ def test_a_write_to_a_full_pipe_gives_up_within_20_write_timeouts():
         os.close(w)
 
 
-def test_the_raw_log_keeps_every_frame_both_ways_rotates_and_replays(tmp_path):
+def test_the_raw_log_keeps_every_frame_both_ways_across_rotations_and_replays(tmp_path):
     clock = Clock()
-    log = EventLog(tmp_path / "link.jsonl", clock, raw=True, raw_segment=2000, raw_keep=3)
+    log = EventLog(tmp_path / "link.jsonl", clock, raw=True, raw_segment=2000)
     assert log.raw is not None
     msgs = [wire.Target(i * 1e-3, np.full(6, 0.001 * i)) for i in range(120)]
     for m in msgs:
@@ -88,14 +89,12 @@ def test_the_raw_log_keeps_every_frame_both_ways_rotates_and_replays(tmp_path):
     log.raw.up(wire.encode(wire.Reply(1, True)) + b"\x13\x37")  # (what the pipe gave: garbage kept too)
     log.close()
     segs = segments(tmp_path / "link.jsonl.raw")
-    assert 2 <= len(segs) <= 3 and int(segs[-1].suffix[1:]) >= 3  # rotated; the oldest are gone
-    assert all(s.stat().st_size <= 2000 + 100 for s in segs)
+    assert len(segs) > 3 and all(s.name.endswith(f".raw.{n}.gz") for n, s in enumerate(segs))  # every segment stays (#1002), closed ones compressed
+    assert not list(tmp_path.glob("*.part"))
     got = [(t, d, m) for t, d, m in replay(tmp_path / "link.jsonl.raw")]
     assert got[-1][1] == UP and isinstance(got[-1][2], wire.Reply)
     downs = [m for _, d, m in got if d == DOWN]
-    assert 0 < len(downs) < 120 and cast(wire.Target, downs[-1]).tag == pytest.approx(
-        msgs[-1].tag, abs=1e-9
-    )  # the newest frames are all there, oldest rotated away
+    assert len(downs) == 120 and cast(wire.Target, downs[-1]).tag == pytest.approx(msgs[-1].tag, abs=1e-9)
     raw = list(read_raw(tmp_path / "link.jsonl.raw"))
     assert [t for t, _, _ in raw] == sorted(t for t, _, _ in raw)
 
@@ -110,7 +109,9 @@ def test_a_restarted_log_appends_new_segments_and_a_cut_record_is_skipped(tmp_pa
     b.close()
     assert [(d, x) for _, d, x in read_raw(tmp_path / "r")] == [(DOWN, b"one"), (UP, b"two")]
     seg = segments(tmp_path / "r")[-1]
-    seg.write_bytes(seg.read_bytes() + b"\x00" * 5)  # a header cut mid-record by a crash
+    plain = seg.with_suffix("")  # a crashed host's last segment: never compressed, its last header cut mid-record
+    plain.write_bytes(gzip.decompress(seg.read_bytes()) + b"\x00" * 5)
+    seg.unlink()
     assert [x for _, _, x in read_raw(tmp_path / "r")] == [b"one", b"two"]
 
 

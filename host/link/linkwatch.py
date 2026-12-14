@@ -7,8 +7,7 @@ minutes, one leg or all six went silent first, or the board had rebooted).
   `g474_boot`     the first HEALTH of a connection, and any HEALTH whose up_ms is lower than the last one's (a reboot the link
                   never saw): the reset cause (wire.RESETS) and the uptime
   `fault_snapshot` the moment the G474 enters `fault` or the link is lost: the last HEALTH rows at full rate (TAIL_S) and the
-                  minutes before at 1 Hz (TREND_S), the status, the link counters, and the raw log's segments pinned
-                  (hard-linked: rotation cannot delete them), so the bytes around the event stay until PIN_SETS newer ones push them out
+                  minutes before at 1 Hz (TREND_S), the status and the link counters (the bytes around the event are in the raw log, at its `t`)
 Rows are plain dicts of numbers (a log line is read with grep and jq, not with this code). Nothing here raises into the link."""
 
 from __future__ import annotations
@@ -114,8 +113,7 @@ class LinkWatch:
                 if TAIL_S < now - t <= TREND_S and t - last_sec >= 1.0:
                     trend.append(row(t, m))
                     last_sec = t
-            pinned = self.log.pin_raw(f"{self.snaps}")
             snap = self.stats() if callable(self.stats) else dict(self.stats)
-            self.log.add("fault_snapshot", cause=kind, **why, health_tail=tail, health_trend=trend, link=snap, pinned_raw=pinned)
+            self.log.add("fault_snapshot", cause=kind, **why, health_tail=tail, health_trend=trend, link=snap)
         except Exception as e:  # noqa: BLE001 logged in the link log
             self.log.add("linkwatch_error", where="snapshot", error=repr(e))

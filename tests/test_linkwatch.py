@@ -1,6 +1,5 @@
-"""host/link/linkwatch.py and linklog.pin: what the link keeps so that a fault can be explained afterwards. The unit rules against a hand-fed
-LinkWatch (health lines on change and on the baseline, the boot event, the snapshot's tail and trend, its rate limit), the raw segments
-that survive rotation, and the whole path against the scripted G474 (a host that goes silent: fault, snapshot, pinned bytes)."""
+"""host/link/linkwatch.py and linklog: what the link keeps so that a fault can be explained afterwards. The unit rules against a hand-fed
+LinkWatch (health lines on change and on the baseline, the boot event, the snapshot's tail and trend, its rate limit), and the whole path against the scripted G474 (a host that goes silent: fault, snapshot, the bytes)."""
 
 import time
 from dataclasses import replace
@@ -9,7 +8,7 @@ import pytest
 
 from host.link import wire
 from host.link.linkio import Clock
-from host.link.linklog import EventLog, read_raw, replay, segments
+from host.link.linklog import EventLog, replay
 from host.link.linkwatch import BASELINE, SNAP_GAP, TAIL_S, TREND_S, LinkWatch, row
 from tests.fake_g474 import FakeG474
 from tests.linkkit import machine
@@ -153,44 +152,6 @@ def test_the_downlink_drops_by_cause_are_in_the_row_and_a_drop_is_logged_once_a_
     assert len(log.events("health")) == n + 1 and log.events("health")[-1]["down"] == [0, 1, 0, 0]
 
 
-# ---- the raw bytes ----
-def test_pinned_segments_survive_the_rotation_that_deletes_the_raw_names(tmp_path):
-    log = EventLog(tmp_path / "link.jsonl", Clk(), raw=True, raw_segment=300, raw_keep=2)
-    raw = log.raw
-    assert raw is not None
-    for k in range(20):
-        raw.up(bytes([k]) * 40)
-    time.sleep(0.3)
-    names = log.pin_raw("1")
-    assert names and all(".pin1." in n for n in names)
-    before = [d for _, _, d in read_raw(tmp_path / "link.jsonl.pin1")]
-    for k in range(20, 80):  # many rotations: keep=2 deletes every segment that was there at the pin
-        raw.up(bytes([k]) * 40)
-    time.sleep(0.5)
-    log.close()
-    assert [p.name for p in segments(tmp_path / "link.jsonl.raw")] != [n.replace(".pin1.", ".raw.") for n in names]  # the raw names are gone
-    pinned = [d for _, _, d in read_raw(tmp_path / "link.jsonl.pin1")]
-    assert pinned[: len(before)] == before and len(before) >= 4  # (the segment being written at the pin has grown: its link is the same file)
-
-
-def test_only_the_newest_pin_sets_are_kept(tmp_path):
-    log = EventLog(tmp_path / "link.jsonl", Clk(), raw=True, raw_segment=300, raw_keep=2)
-    raw = log.raw
-    assert raw is not None
-    for k in range(10):
-        raw.up(bytes([k]) * 40)
-    time.sleep(0.2)
-    for n in range(1, 6):
-        log.pin_raw(str(n))
-    log.close()
-    sets = {p.name.split(".pin")[1].split(".")[0] for p in tmp_path.glob("link.jsonl.pin*.*")}
-    assert sets == {"3", "4", "5"}
-
-
-def test_pinning_with_no_raw_log_is_an_empty_list_not_an_error():
-    assert EventLog().pin_raw("1") == []
-
-
 # ---- the whole path against the scripted G474 ----
 PATIENT = 0.05  # link s per wall s: the host waits for the G474's answers, not for a speed (#378)
 
@@ -202,7 +163,7 @@ def g():
     f.close()
 
 
-def test_a_host_gone_silent_ends_in_a_snapshot_with_the_health_before_it_and_the_bytes_pinned(g, tmp_path):
+def test_a_host_gone_silent_ends_in_a_snapshot_with_the_health_before_it_and_the_bytes_in_the_raw_log(g, tmp_path):
     log = EventLog(tmp_path / "link.jsonl", raw=True)
     m = machine(g, log=log, scale=PATIENT).open()  # (the G474's 300 ms is its own wall clock; the host's deadlines wait for it, whatever the load)
     try:
@@ -217,8 +178,7 @@ def test_a_host_gone_silent_ends_in_a_snapshot_with_the_health_before_it_and_the
         ev = log.events("fault_snapshot")[0]
         assert ev["cause"] == "fault" and "host silent" in ev["fault"] and ev["was"] == "on"
         assert ev["health_tail"] and ev["health_tail"][-1]["tec"][1] == 87 and ev["health_tail"][-1]["reset"] == "watchdog"
-        assert ev["pinned_raw"] and all((tmp_path / n).exists() for n in ev["pinned_raw"])
-        assert any(isinstance(msg, wire.HealthMsg) for _, _, msg in replay(tmp_path / "link.jsonl.pin1"))
+        assert any(isinstance(msg, wire.HealthMsg) for _, _, msg in replay(tmp_path / "link.jsonl.raw"))
         assert log.events("g474_boot")[0]["reset"] == "watchdog" and log.events("health")
     finally:
         m.close()
