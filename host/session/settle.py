@@ -43,7 +43,9 @@ def settle(live, release, wait_s: float = SETTLE_WAIT_S) -> dict:
         if keeper is None:
             out["why"] = "no last-pose keeper in this session"
             return out
-        if st.state not in IDLE_STATES or "on" in st.drives:  # (off, or booting with no drive on: nothing holds, and a release would be refused while the wait holds legs; a sag still in progress is waited for below)
+        if (
+            st.state not in IDLE_STATES or "on" in st.drives
+        ):  # (off, or booting with no drive on: nothing holds, and a release would be refused while the wait holds legs; a sag still in progress is waited for below)
             release()
             out["released"] = True
             _until_not_on(s.machine, OFF_WAIT_S)
