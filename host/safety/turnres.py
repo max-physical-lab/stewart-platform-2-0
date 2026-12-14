@@ -15,9 +15,8 @@ The sources:
     last pose the G474's refusal is measured from the same pose (the file holds what the reads said before the gap), so a file that agrees
              with the residue within a quarter turn could never have been refused, and one that does not is stale. It is the basis of the residue
              (the reference Δ is measured from), never a candidate for the whole turn. Its age does not enter: a stale file cannot bound the turn.
-    IMU      without a camera pose only (#907, `pick_gravity`): gravity carries tilt only (#340), so it chooses every ambiguous leg's turn at once and
-             only when one choice fits alone (host/calrun/imuturn.py `choose`: its OK_DEG and APART_DEG). Two legs a turn off the same way can lean
-             the plate by about a degree, which it refuses. A turn it did choose is proven by the zero check, whose probes move the legs, before Enable.
+    IMU      none: it only detects (host/calrun/tiltwatch.py). Gravity carries tilt only (#340), so it cannot tell whole turns apart; with no camera
+             pose a leg is refused and waits for the board (#909, #938).
     turns    the calibration's window is the G474's own prior: the refusal says it was wrong for that leg. Not a source.
 
 Derived margins (every number is measured or a firmware constant):
@@ -62,21 +61,10 @@ class Pick:
     why: str = ""
     z: float = math.nan
     slip: float | None = None
-    by: str = "camera"  # which source chose it: "camera", or "imu" (the zero check then has to pass before Enable)
 
     @property
     def accepted(self) -> bool:
         return self.q_ref is not None
-
-
-def pick_gravity(leg: int, chosen: float | str) -> Pick:
-    """The q_ref for `leg` with no camera pose: the angle (G474 frame, rad) the plate IMU chose for it among every ambiguous leg's turns at once
-    (realturn: imuturn.choose), or why it chose none."""
-    if isinstance(chosen, str):
-        return Pick(leg, None, f"leg {leg}: no fresh trusted camera pose, and the plate IMU chooses no whole turn: {chosen}", by="imu")
-    if abs(chosen) > QREF_MAX:
-        return Pick(leg, None, f"leg {leg}: the IMU's crank {math.degrees(chosen):.1f}° is beyond what a CONFIG can name", by="imu")
-    return Pick(leg, chosen, by="imu")
 
 
 def pick(leg: int, reference: float | None, delta: float | None, camera: float | None, rezeroing: bool = False) -> Pick:

@@ -334,7 +334,6 @@ def test_one_power_handler():
 MOTION_INSTALLS = {
     "host/served/reallive.py": "Live.drive: stream, move, park, script",
     "host/served/realmodes.py": "the balance trial",
-    "host/calrun/imuturn.py": "zero.apply's IMU probe: the one motion made while the zeros are unverified (a move is refused then)",
 }
 DRIVERS = {"host/session/streamverb.py", "host/served/realmove.py", "host/served/realscripts.py"}  # the callers of Live.drive: the three kinds
 ENGINE_STARTS = {"host/cranklevel/rigverbs.py", "host/calrun/boardrec.py"}  # the crank-level rig's engine: its verbs, and its board record

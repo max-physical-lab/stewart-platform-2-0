@@ -73,7 +73,7 @@ WORDS = {  # code -> the static text the pages show for a refusal drawn from the
     "state_not_allowed": "not in this state",
     "tripped": "legs are tripped (0x3E): Clear first",
     "pose_unknown": "the platform's pose is unknown",
-    "turn_doubt": "a leg's whole turn (22.5° of crank) is in doubt (no reference, or it moved while off): confirm the landing, or let the IMU choose",
+    "turn_doubt": "a leg's whole turn (22.5° of crank) is in doubt (no reference, or it moved while off): confirm the landing, or calibrate from the board (cal vision-apply)",
     "cal_pending": "a calibration write's outcome is unknown: restart the server (its open reconciles the journal)",
     "no_motor_power": "no encoder read from the drives (the motor supply is off, or they do not answer): the host asks them again by itself",
     "drives_off": "legs are disabled: Release, then Enable",
@@ -88,7 +88,7 @@ WORDS = {  # code -> the static text the pages show for a refusal drawn from the
 # an Enable hold's code is its message's prefix: the whole-turn keeper's (host/safety/lastpose.py) or the calibration journal's
 # (host/calrun/rezero.py, calwrites.py); a hold that names neither is the journal's, the stricter way out
 HELD_HINTS = {
-    "turn_doubt": "fix the whole turns first: cal zero --source imu|landing|manual (host/calrun/rezero.py)",
+    "turn_doubt": "fix the whole turns first: cal vision-apply (the board in view), or cal zero --source landing|manual (host/calrun/rezero.py)",
     "cal_pending": "restart the server: its open reconciles the journal (host/calrun/rezero.py reconcile; still held: the log says why it could not)",
 }
 
@@ -217,7 +217,7 @@ def _only_step(v: View, c: Ctx) -> list[str] | None:
         return ["power clear"] if "tripped" in v.drives and verdict("clear", v, c).ok else ["power motor on"]
     if _turns_doubted(v, c):
         if v.recal is not None:
-            return [f"cal zero --source imu --legs {','.join(map(str, v.recal or range(N)))}"]
+            return ["cal vision-apply"]
         if c.kind == "emu":  # (no calibration file to re-zero: a new emulator is the way, #866)
             return ["sim reset"]
     return None

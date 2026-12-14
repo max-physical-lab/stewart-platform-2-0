@@ -75,8 +75,6 @@ export function powerCard(desk, send, { clock = () => performance.now(), later =
   const sayNo = (code) => (code == null ? null : wordsOf[code] ?? (code === 'no_report' ? 'no frame from the host yet' : code));
   // the host's words for a whole turn in doubt (host.power.held: which legs, how far; its code's own words when a frame carries none), else null
   const turnDoubt = () => (no('enable') === 'turn_doubt' ? (p0?.held || sayNo('turn_doubt')) : null);
-  // the legs in doubt as data (host.power.doubted, #392): what "Let the IMU choose" asks about, with the hold; none otherwise
-  const doubtedLegs = () => (no('enable') === 'turn_doubt' && Array.isArray(p0?.doubted) ? p0.doubted : []);
 
   // the state as the card shows it: the word, its say-line, a cell and a dot per drive (none without a state: p null)
   function showState(p) {
@@ -104,9 +102,8 @@ export function powerCard(desk, send, { clock = () => performance.now(), later =
     lockNode(release, relBlock ? (held || sayNo(no('release')) || NO_REASON) : null);
     busyOr(release, 'power.release', 'releasing…', live('release') ? 'Confirm release' : 'Release', 'Release');
     busyOr(park, 'park', 'parking…', 'Park', 'Park');
-    landing.show(turnDoubt(), doubtedLegs());
+    landing.show(turnDoubt());
     landing.btn.textContent = live('land') ? 'Yes: it stands as drawn' : 'Confirm landing';
-    landing.imu.textContent = live('imu') ? 'Yes: the IMU\'s turns' : 'Let the IMU choose';
     motor.paint(p0, switches, why);
     rebootRow.paint(can?.reboot, legs, why);
   }

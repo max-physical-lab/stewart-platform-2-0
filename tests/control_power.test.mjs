@@ -450,21 +450,3 @@ test('stop cues: one store keyed by stop kind; a Script-mode Stop cue survives a
     assert.equal(alertText(pw.root), '', 'a stopped frame with no script running confirms both Stops: the one area is empty');
   } finally { restore(); }
 });
-
-test("Let the IMU choose: the host's doubted legs go to zero.apply source imu (#392); no legs in doubt, no IMU button", () => {
-  const facts = { up: true, paused: false, lead: null, readiness: null, state: 'stopped' };
-  const gate = createGate(() => ({ ...facts, off: facts.state !== 'on', row: rowOf }));
-  const sent = [];
-  const c = powerCard(desk, (m) => sent.push(withoutAsk(m)), { clock: () => 0, later: () => 0, gate });
-  c.hello(HELLO);
-  c.frame({ ...P('stopped'), doubted: [1, 4, 5] }, { ...ON, enable: 'turn_doubt' }); // the hold names three legs as data
-  const imu = byLabel(c.root, 'Let the IMU choose');
-  assert.equal(imu.hidden, false, 'the IMU button shows with the doubted legs');
-  const FOLLOWING = 4; // (Node.DOCUMENT_POSITION_FOLLOWING: the confirm button comes after the IMU's)
-  assert.ok(imu.compareDocumentPosition(byLabel(c.root, 'Confirm landing')) & FOLLOWING, 'the IMU choice comes first');
-  imu.dispatchEvent(new Event('click')); // the first press arms (two-press)
-  byLabel(c.root, "Yes: the IMU's turns").dispatchEvent(new Event('click'));
-  assert.deepEqual(sent.map((m) => [m.type, m.action, m.source, m.legs]), [['calrun', 'zero.apply', 'imu', [1, 4, 5]]]);
-  c.frame({ ...P('stopped'), doubted: [] }, { ...ON, enable: 'turn_doubt' }); // a hold with no doubted leg (a reference never written): nothing to ask the IMU
-  assert.equal(byLabel(c.root, 'Let the IMU choose').hidden, true, 'no doubted legs: the IMU button is hidden');
-});

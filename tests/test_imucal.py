@@ -1,14 +1,13 @@
-"""host/cal/imucal.py (#418): the plate IMU's stored calibration, its one writer, and the whole-turn resolver reading the IMU through it."""
+"""host/cal/imucal.py (#418): the plate IMU's stored calibration, its one writer, and the rest reader taking the IMU through it."""
 
 import numpy as np
 import pytest
 from scipy.spatial.transform import Rotation
 
-from host.base.refused import Refused
 from host.cal import imucal
 from host.cal.calstore import CalStore
 from host.calrun import imuturn
-from host.link.calmodel import TURN
+from host.calrun.imuwindow import MIN_SAMPLES
 from host.sense import imumount as IM
 from kin.crank import CrankIK
 from tests.built import fresh_rig
@@ -64,24 +63,10 @@ def test_one_writer(tmp_path):
         store.update("host:trim", "x", lambda d: d["imu"].update({"source": "other"}))
 
 
-def test_the_bias_refused_without_the_calibration_resolved_with_it(setup):
-    """#418's floor: read as the CAD's frame with no bias, the 146 mg z bias puts gravity degrees off and every choice is refused; through the
-    stored calibration a leg a turn off is put back."""
-    rig, ik, cal, q, raw = setup
-    off = q.copy()
-    off[2] += TURN
-    naive = raw / np.linalg.norm(raw)
-    with pytest.raises(Refused, match="no whole turns fit alone"):
-        imuturn.choose(ik, off, [2], IM.sensor_axes(rig), naive)
-    f = cal.specific_force(raw)
-    out, table = imuturn.choose(ik, off, [2], cal, f / np.linalg.norm(f))
-    assert np.allclose(out, q) and table[0][0] < 0.01 and table[1][0] >= imuturn.APART_DEG
-
-
 def test_mean_gravity_removes_bias_and_gain(setup):
     _, _, cal, _, raw = setup
     counts = np.round(raw * 8192).astype(int)  # ±4 g: 8192 counts a g
     line = f"imu {counts[0]} {counts[1]} {counts[2]} 0 0 0 0 1234567"
-    g = imuturn.mean_gravity([line] * imuturn.MIN_SAMPLES, cal)
+    g = imuturn.mean_gravity([line] * MIN_SAMPLES, cal)
     want = cal.specific_force(counts / 8192)
     assert np.allclose(g, want / np.linalg.norm(want))

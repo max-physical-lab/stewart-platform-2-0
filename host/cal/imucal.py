@@ -61,7 +61,7 @@ def ideal(rig: dict | None = None) -> Cal:
 
 def attitude(ik, q, guess=None) -> np.ndarray:
     """The plate's rotation matrix (plate to base) the FK of the crank angles `q` (rad, calibrated) gives. ValueError: no pose closes. The route
-    the IMU's checks take from the reads to an attitude (host/calrun/slipsolve.py `tilt_rms`, imuturn.py; imusearch.py is the same in a compiled loop).
+    the IMU's checks take from the reads to an attitude (host/calrun/slipsolve.py `tilt_rms`, imuturn.py).
     Other modules build rotations from scipy directly (bench/ballreplay.py, host/emu/imusim.py, host/analysis/imuana.py): not routed here (#858)."""
     from scipy.spatial.transform import Rotation  # lazy: scipy
 

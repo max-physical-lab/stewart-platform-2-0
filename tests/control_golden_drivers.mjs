@@ -254,7 +254,6 @@ export const drivers = {
   'power.motor-off': () => powerDriver('on', ON, (r) => { const b = buttonNamed(r, 'Motor off'); b.dispatchEvent(new Event('click')); b.dispatchEvent(new Event('click')); }, { motor: 'on' }),
   'power.reboot': () => powerDriver('fault', { ...ON, reboot: { legs: [2, 4] } }, (r) => click(r, 'Reboot L4')),
   'power.landing': () => powerDriver('off', { ...ON, enable: 'turn_doubt' }, (r) => { const b = buttonNamed(r, 'Confirm landing'); b.dispatchEvent(new Event('click')); b.dispatchEvent(new Event('click')); }),
-  'power.landing-imu': () => powerDriver('off', { ...ON, enable: 'turn_doubt' }, (r) => { const b = buttonNamed(r, 'Let the IMU choose'); b.dispatchEvent(new Event('click')); b.dispatchEvent(new Event('click')); }, { doubted: [1, 4, 5] }),
 
   'script.run': () => {
     const { link, wire } = line();

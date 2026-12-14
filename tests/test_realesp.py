@@ -93,16 +93,13 @@ def test_the_emulated_esp_answers_through_the_whole_path(emu):
     assert emu.machine.status().state in ("off", "stopped", "booting", "fault")  # (the lines changed nothing)
 
 
-def test_the_sim_plate_imu_resolves_a_leg_a_turn_off_as_the_bench_does(emu):
-    """#311 in the sim: the IMU's gravity (the emulated plate's) and the reads, through imuturn's one judge, put back a whole turn."""
+def test_the_sim_plate_imu_gravity_matches_the_reads_as_the_bench_does(emu):
+    """The IMU's gravity (the emulated plate's) fits the vertical of the FK of the reads: the same residue the tilt watch judges."""
     from host.calrun import imuturn
-    from host.link.calmodel import TURN
+    from host.cal import imucal
     from host.sense import imumount as IM
 
     st = emu.machine.status()
     q = np.asarray(st.q, float) + emu.calib.zero_error
-    f = imuturn.gravity(emu.machine)
-    off = q.copy()
-    off[2] += TURN
-    out, table = imuturn.choose(emu.host.ik, off, [2], IM.sensor_axes(), f)
-    assert np.allclose(out, q) and table[0][0] < 1.0, table
+    v = imucal.plate_vertical(emu.host.ik, np.array([0.0, 0.0, 1.0]), q)
+    assert imucal.angle_deg(v, IM.sensor_axes() @ imuturn.gravity(emu.machine)) < 1.0

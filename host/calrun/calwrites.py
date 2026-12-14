@@ -30,9 +30,9 @@ from host.rules.rigmap import to_crank
 from host.cranklevel.rigengine import Engine
 
 MINJERK_PEAK = min_jerk(0.5)[1]  # 1.875: the min-jerk profile's peak speed (du/dτ at τ = ½): a ramp of `dq` lasts `MINJERK_PEAK·|dq|/peak`
-# calrun.zero.apply's sources: manual; landing (the reads confirmed); imu (host/calrun/imuturn.py: the whole turns by the plate IMU)
+# calrun.zero.apply's sources: manual; landing (the reads confirmed)
 # The one table: each source and the machines that take it. (`fold` is the crank rig's own, written by `fold` below, never asked for.)
-SOURCE_ON = {"manual": ("platform", "crank"), "landing": ("platform", "crank"), "imu": ("platform",)}
+SOURCE_ON = {"manual": ("platform", "crank"), "landing": ("platform", "crank")}
 ZERO_SOURCES = tuple(SOURCE_ON)
 
 
@@ -317,19 +317,12 @@ def zero_from_truth(
         raise Refused(f"the machine is {st.state}: zero it off or stopped")
     if s.calib.rev is None:
         raise _no_file()
-    if expect_rev is None and source not in ("landing", "imu"):
+    if expect_rev is None and source != "landing":
         raise Refused("zero.apply: expect_rev (the calibration rev the page saw) is needed")
     if expect_rev is not None and expect_rev != s.calib.rev:
         raise Refused(f"calibration rev {s.calib.rev}, the page has {expect_rev}: reload")
     if source == "landing":
         truth, keep_fraction = np.asarray(st.q, float) + s.calib.zero_error, True  # (rezero's own `have`: the reads, as calibrated)
-    elif source == "imu":
-        from host.calrun import imuturn  # lazy: scipy
-
-        truth, keep_fraction = (
-            imuturn.truth(s, legs, lambda: stops is not None and stops.came_since(epoch)),
-            True,
-        )  # (the reads, the doubted legs' whole turns the IMU's gravity chose: #311)
     elif truth_deg is None or len(truth_deg) != 6:
         raise Refused("zero.apply: truth_deg (six crank values, deg) is needed for source manual")
     else:

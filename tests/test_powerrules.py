@@ -153,7 +153,7 @@ def test_a_continuity_hold_is_drawn_before_enable_is_pressed():
     v = View("off", ("off",) * 6, held="turn_doubt: continuity leg 4 k=+1 Δ=22.5°")
     got = can_all(v, Ctx("real"))["enable"]
     assert not got["ok"] and got["code"] == "turn_doubt" and "leg 4" in str(got["message"])
-    assert "imu" in R.verdict("enable", v, Ctx("real")).hint
+    assert "vision-apply" in R.verdict("enable", v, Ctx("real")).hint
     assert can_all(View("off", ("off",) * 6), Ctx("real"))["enable"]["ok"]
 
 
@@ -203,12 +203,12 @@ def test_a_platform_still_settling_keeps_its_way_back():
     assert R.next_steps(stuck, Ctx("emu", R.PLATFORM)) == ["power release (once at rest)"]
 
 
-def test_whole_turns_that_cannot_be_trusted_name_the_imu_re_zero():
+def test_whole_turns_that_cannot_be_trusted_name_the_board_re_zero():
     """#729: off with no platform pose, or held in `turn_doubt`, `next` was []: no power verb mends a turn read wrong."""
-    ctx, all_legs = Ctx("real", R.PLATFORM), ["cal zero --source imu --legs 0,1,2,3,4,5"]
+    ctx, all_legs = Ctx("real", R.PLATFORM), ["cal vision-apply"]
     for state in ("off", "stopped"):
         assert R.next_steps(v(state=state, pose_lost="no pose", recal=()), ctx) == all_legs, state
-        assert R.next_steps(v(state=state, held="turn_doubt: continuity leg 3 k=-1", recal=(3,)), ctx) == ["cal zero --source imu --legs 3"], state
+        assert R.next_steps(v(state=state, held="turn_doubt: continuity leg 3 k=-1", recal=(3,)), ctx) == ["cal vision-apply"], state
     assert R.next_steps(v(state="off", pose_lost="no pose"), ctx) == []  # (no calibration file: the re-zero is refused)
     assert R.next_steps(v(state="off", held="cal_pending: rev 3", recal=()), ctx) == []  # (the journal's: restart the server)
     assert R.next_steps(v(state="fault", pose_lost="no pose", recal=()), ctx) == ["power release"]  # (a re-zero is off or stopped)

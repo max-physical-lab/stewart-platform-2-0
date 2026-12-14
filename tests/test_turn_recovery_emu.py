@@ -1,19 +1,15 @@
 """#929's recovery end to end on the emulated G474 with its plate IMU (#935): a jump under drive holds Enable for the leg that jumped, a
-re-zero of another leg and a hub restart leave it held, and the way back needs no person: `cal zero --source imu` of the doubted leg, then the
-hub's zero check with no camera still."""
-
-import math
-from types import SimpleNamespace
-from unittest import mock
+re-zero of another leg and a hub restart leave it held. The way back is the doubted leg's own re-zero from the board (host/camera/visionzero.py:
+tests/test_visionzero.py); the plate IMU no longer chooses a turn (#958)."""
 
 import numpy as np
 import pytest
 
-from host.calrun import calwrites, rezero, zerocheck
+from host.calrun import rezero
 from host.calrun.rezero import TURN
 from host.served.realsession import Session
 from host.session import machsel
-from tests.calfixtures import check_vc, verify_zeros
+from tests.calfixtures import verify_zeros
 from tests.emufix import jump_one_status, powered, restart_keeper
 
 
@@ -44,7 +40,7 @@ def _refused(s) -> None:
     assert "continuity leg 0" in str(err.value) and s.keeper.doubted == (0,), err.value
 
 
-def test_a_leg_that_jumped_under_drive_stays_held_until_itself_re_zeroed_and_checked_with_no_person(emu):
+def test_a_leg_that_jumped_under_drive_stays_held_after_another_legs_re_zero_and_a_restart(emu):
     s = emu
     s.clock.sleep(5.0)
     truth = _read(s)
@@ -69,19 +65,3 @@ def test_a_leg_that_jumped_under_drive_stays_held_until_itself_re_zeroed_and_che
     restart_keeper(s)
     s.clock.sleep(0.3)
     _refused(s)
-
-    eng = SimpleNamespace(s=s, m=s.machine, ramp_deg=None, log=lambda _m: None, lock=s.runner.lock)
-    calwrites.zero_apply(eng, [0], None, None, source="imu")  # pyright: ignore[reportArgumentType] — a stand-in engine
-    s.clock.sleep(0.3)
-    assert np.abs(_read(s) - truth).max() < math.radians(1.0), np.degrees(_read(s) - truth)  # no leg a turn (22.5 deg) off; they rest a sag away
-    with mock.patch.object(zerocheck, "trusted_still", side_effect=ValueError("no board in view")):
-        out = zerocheck.run(check_vc(s))
-    assert not out["ok"] and out["by"] == "imu", out  # no leg a turn off, but the IMU never trusts a zero: doubted until a camera still does
-    assert s.machine.zeros_unverified is not None
-    verify_zeros(s)  # the camera still verifies them (the hub's own check, no person)
-    s.clock.sleep(0.3)
-    assert s.keeper.held is None and s.machine.hold_enable is None, (s.keeper.held, s.machine.hold_enable)
-    s.drive_power("enable")
-    assert s.wait("on", 10.0), (s.status().state, s.status().fault)
-    s.drive_power("stop")
-    assert s.wait("stopped", 10.0)

@@ -316,14 +316,13 @@ def _dark(monkeypatch):
 
 
 def test_without_a_still_the_zeros_stay_doubted_and_refused_and_the_check_never_clears_them(tmp_path, monkeypatch):
-    """#586: the check with no still answered not-ok and never cleared the machine's refusal. Only a camera still trusts a zero: the plate IMU
-    may refuse one but never clears it."""
+    """#586: the check with no still answered not-ok and never cleared the machine's refusal. Only a camera still trusts a zero."""
     s, path = rezero_once(tmp_path, monkeypatch)
     try:
         s.machine.zeros_unverified = "zeros rev 2 unverified: stale"  # (what a restore or a restart left in memory)
         _dark(monkeypatch)
         out = zerocheck.run(check_vc(s))
-        assert out["ok"] is False and out.get("by") == "imu"
+        assert out["ok"] is False and "no camera still" in out["msg"]
         assert s.machine.zeros_unverified == "zeros rev 2 unverified: stale"
         assert _zeros(path).state == zeros.DOUBTED
     finally:

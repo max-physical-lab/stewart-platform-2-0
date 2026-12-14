@@ -95,7 +95,7 @@ EXEMPT = {
     (
         "host/calrun/zerocheck.py",
         "owe",
-    ): "a whole turn the plate IMU chose with no camera (#907): Enable is refused at once, then mark_unsafe; no zero angle or current is written and no leg moves, so a Stop has nothing to void",
+    ): "the tilt watch doubts the zeros (host/calrun/tiltwatch.py): Enable is refused at once, then mark_unsafe; no zero angle or current is written and no leg moves, so a Stop has nothing to void",
     (
         "host/calrun/zerostate.py",
         "trust_by_board",

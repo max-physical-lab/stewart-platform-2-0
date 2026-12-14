@@ -11,8 +11,7 @@ half turn is the midpoint between the two, so it needs no pose.
 Accuracy (trusted): a still near home (NEAR_HOME_RHO, the accepted region of docs/geometric-identification.md §7), from a pose other than the
 re-zero's own truth source (`pose_deg`: a still at that pose agrees with itself).
 
-Without a camera still, the plate IMU can refuse a zero (`run_imu`, detect only) but never trusts one: the zeros stay doubted until a camera
-still verifies them."""
+Without a camera still the zeros stay doubted: the plate IMU only detects (host/calrun/tiltwatch.py), the board's vision calibration is the one truth."""
 
 from __future__ import annotations
 
@@ -22,13 +21,12 @@ from typing import Any, Protocol
 
 import numpy as np
 
-from host.base.refused import Refused
 from host.cal import calib as _calib
 from host.cal.calstore import CalStore, Conflict, origin_of
 from host.calrun import calreads
 from host.calrun.trusted import trusted_still
 from host.cal.camnoise import SIGMA_STILL_DEG, STILL
-from host.link.calmodel import TURN, TURN_DEG
+from host.link.calmodel import TURN_DEG
 from host.link.wire import N
 from host.machine.machine import zeros_refusal
 from host.rules import zeros
@@ -134,8 +132,7 @@ def frame_block(live) -> dict:
 
 def run(vc) -> dict:
     """The check, on the vision thread: one trusted still taken now. Safety first (a leg a half turn off refuses it); then accuracy (near home,
-    not the re-zero's pose, within threshold()). Trusted only when both pass (`_mark`). Without a camera still the plate IMU can refuse the zeros
-    but never trust them. Never raises."""
+    not the re-zero's pose, within threshold()). Trusted only when both pass (`_mark`). Without a camera still the zeros stay doubted. Never raises."""
     s = vc.live.session
     store = calreads.store(s)
     before = s.machine.zeros_unverified  # (the refusal this check may clear: one set after this, the slip guard's, is not it)
@@ -147,14 +144,7 @@ def run(vc) -> dict:
     except ValueError as err:
         if vc.stopping():
             return {"ok": False, "rev": z.get("rev"), "msg": f"zero check: {err}"}
-        if refused := run_imu(vc, z, f"no camera still ({err})"):
-            return refused
-        return {
-            "ok": False,
-            "rev": z.get("rev"),
-            "by": "imu",
-            "msg": f"the IMU found no leg a whole turn off, but the zeros stay doubted until a camera still verifies them ({err})",
-        }
+        return {"ok": False, "rev": z.get("rev"), "msg": f"zero check: no camera still ({err}): the zeros stay doubted until a camera still verifies them"}
     e = np.asarray(row["e_deg"], float)
     if refused := _camera_refusal(e, z):
         return refused
@@ -181,32 +171,6 @@ def _camera_refusal(e, z: dict) -> dict | None:
             "legs": off,
             "e_deg": [round(float(x), 3) for x in e],
             "msg": f"legs {off} read {SAFE_DEG:g}° or more off the camera: a whole turn is wrong, the zeros stay doubted",
-        }
-    return None
-
-
-def run_imu(vc, z: dict, why_not_camera: str) -> dict | None:
-    """The safety half of the check by the plate IMU, detect only (see the module): never raises. A refusal, or None when the IMU finds no leg a
-    whole turn off (the zeros still stay doubted: only a camera still trusts them)."""
-    from host.calrun import imuturn  # lazy: scipy
-
-    live = vc.live
-    s, epoch = live.session, live.stops.epoch
-    q = np.asarray(s.machine.status().q, float) + s.calib.zero_error
-    try:
-        out = imuturn.truth(s, list(z.get("legs") or range(len(q))), lambda: vc.stopping() or live.stops.came_since(epoch), writes=False)
-    except (Refused, ValueError) as e:  # (ValueError: the machine's own refusals, e.g. a power command)
-        return {"ok": False, "rev": z.get("rev"), "by": "imu", "msg": f"zero check: {why_not_camera}; the IMU: {e}"}
-    now = np.asarray(s.machine.status().q, float) + s.calib.zero_error  # (the probes put the legs back: the reads after them)
-    k = np.rint((out - now) / TURN).astype(int)
-    if off := [int(i) for i in np.flatnonzero(k)]:
-        return {
-            "ok": False,
-            "rev": z.get("rev"),
-            "by": "imu",
-            "legs": off,
-            "turns": k.tolist(),
-            "msg": f"the IMU puts legs {off} a whole turn off ({k.tolist()}): the zeros stay doubted (the board calibration fixes them)",
         }
     return None
 
@@ -267,7 +231,7 @@ def mark_unsafe(store: CalStore, e, why: str) -> dict:
 
 
 def owe(s, why: str) -> None:
-    """Every leg's zeros doubted until a camera still verifies them (a turn the plate IMU picked with no camera, #907): the machine refuses at
+    """Every leg's zeros doubted until a camera still verifies them (the zero tilt watch doubts them, host/calrun/tiltwatch.py): the machine refuses at
     once, then the file's state, so a restart refuses too."""
     with s.runner.lock:
         s.machine.zeros_unverified = why
