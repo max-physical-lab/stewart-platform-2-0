@@ -351,7 +351,7 @@ def _builtin(c: Client, ns: argparse.Namespace) -> object:
         print(json.dumps(c.frame()))
     elif ns.cmd == "verbs":
         rows = c.hello().get("verbs") or verbs.hello_verbs(kind_of(c.hello())[0], verbs.rig_of_hello(c.hello()))
-        print(json.dumps(rows if ns.full else grouped_usage(rows), indent=1))
+        print(json.dumps(rows if ns.full else {"state": _state(c), **grouped_usage(rows)}, indent=1))  # (the state: no `status` needed first)
     elif ns.cmd == "watch":
         end = time.monotonic() + ns.secs
         while time.monotonic() < end:

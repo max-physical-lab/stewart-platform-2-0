@@ -435,7 +435,7 @@ def test_verbs_are_the_usage_lines_and_the_hello_leaves_them_out(fake, capsys, m
     capsys.readouterr()
     cli.main(["verbs"])
     said = json.loads(capsys.readouterr().out)
-    assert said["recordings, routines, devices"] == ["power enable"] and "watch [SECS]" in said["reads"] and "function" in said["note"]  # (and zsh)
+    assert said["recordings, routines, devices"] == "power enable" and said["state"]["power"] and "watch" in said["reads"] and "function" in said["note"]
     cli.main(["verbs", "--full"])
     assert json.loads(capsys.readouterr().out) == rows
     cli.main(["hello"])

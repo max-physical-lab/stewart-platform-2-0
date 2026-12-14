@@ -29,22 +29,58 @@ STATUS_HELP = "the machine as an agent needs it: t (the machine's own clock, s; 
 ZSH_NOTE = (
     'zsh does not split a variable into words: keep this client in a function, `h() { uv run python -m host.client --hub HUB "$@"; }`, not in `H="..."; $H`'
 )
-NOTES = f"A reply says what the next step needs: `--full` on any command prints all of it (with `--help`: the long explanations). {ZSH_NOTE}"
+NOTES = f"`<command> --help`: its flags and meaning (`--full`: all of it). A command claims by itself; its reply says the state after. {ZSH_NOTE}"
+
+
+# what `verbs` says in full, by (type, action): the commands a task is made of, each with what its `--help` was asked for (agentbench 12-14: an agent
+# read `--help` and the state before acting). tests/test_client_hub.py holds every word and flag to the verb row.
+EVERYDAY: dict[tuple[str, str | None], str] = {
+    ("mode", None): "mode balance --secs S [--at X,Y] [--record ID]  (a timed trial, the ball on the plate first: `sense` says; mode idle stops it)",
+    ("move", None): "move --target x,y,z,roll,pitch,yaw|home [--speed S] [--dry]  (moves unless --dry; an absolute pose, home's z included)",
+    ("routines", "compile"): "routines compile GEN --params JSON|FILE|k=v [--tol MM]  (predicts the tracking error per segment; `--help`: GEN)",
+    ("routines", "save"): "routines save NAME --compiled ID",
+    ("script", None): "run NAME [--record ID]  (a saved routine, from home; the reply is its score)",
+    ("sim", "place"): "sim place xy=X,Y  (put the emulated ball there)",
+}
+BY_HELP = "cal"  # (some forty calibration verbs, the bench owner's: said once by their head, but a stop is always named)
+
+
+def _folded(lines: list[str]) -> str:
+    """Command lines as one: words and positionals (flags are `--help`'s), a head said once: `power enable, release; target X Y`."""
+    heads: dict[str, list[str]] = {}
+    for cli in lines:
+        words = list(itertools.takewhile(lambda w: not w.startswith(("[", "--")), cli.split()))
+        heads.setdefault(words[0], []).append(" ".join(words[1:]))
+    return "; ".join(" ".join(filter(None, (head, ", ".join(filter(None, rest))))) for head, rest in heads.items())
+
+
+GROUPS = ("moves or powers", "stops (no lease needed)", "reads", "simulated world", "recordings, routines, devices")
+
+
+def _group(row: dict, reads: set) -> str:
+    """What a command does to the machine (GROUPS)."""
+    if row.get("stop"):
+        return GROUPS[1]
+    if row["type"] == "sim":
+        return GROUPS[3]
+    if row.get("drives"):
+        return GROUPS[0]
+    return GROUPS[2] if (row["type"], row.get("action")) in reads else GROUPS[4]
 
 
 def grouped_usage(rows: list[dict]) -> dict:
-    """`verbs`: every command's usage line (the hub's verb rows, the HTTP routes of host/tools/routetable.py, the client's own), by what it does to the
-    machine."""
+    """`verbs`: the everyday commands in full (EVERYDAY), then the names of the rest (the hub's verb rows, the HTTP routes of host/tools/routetable.py,
+    the client's own), by what each does to the machine."""
     reads = {(v.type, v.action) for v in verbs.rows() if v.observe}
-    keys = ("moves, powers or calibrates the machine", "stops (no lease needed)", "reads", "simulated world", "recordings, routines, devices")
-    out: dict[str, Any] = {k: [] for k in keys}
-    for r in rows:
-        if not r.get("cli"):
-            continue
-        key = 1 if r.get("stop") else 3 if r["type"] == "sim" else 0 if r.get("drives") else 2 if (r["type"], r.get("action")) in reads else 4
-        out[keys[key]].append(r["cli"])
-    out["reads"] += [*(r.cli for r in ROUTES if r.cli), *BUILTIN_USAGE]
-    return {**out, "note": NOTES}
+    rest: dict[str, list[str]] = {k: [] for k in GROUPS}
+    everyday = []
+    for r in (r for r in rows if r.get("cli")):
+        if (said := EVERYDAY.get((r["type"], r.get("action")))) is not None:
+            everyday.append(said)
+        elif r.get("stop") or r["cli"].split()[0] != BY_HELP:
+            rest[_group(r, reads)].append(r["cli"])
+    rest[GROUPS[2]] += [*(r.cli for r in ROUTES if r.cli), *BUILTIN_USAGE]
+    return {"everyday": everyday, **{k: _folded(v) for k, v in rest.items() if v}, "calibration": f"`{BY_HELP} --help`", "note": NOTES}
 
 
 def _default(p: dict) -> str:
