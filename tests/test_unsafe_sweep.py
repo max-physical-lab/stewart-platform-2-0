@@ -19,6 +19,7 @@ MOVES_NOTHING = {
     "script.pause": "holds the run where it stands",
     "target": "names the point of a running trial: with none there is nothing to drive",
     "script.resume": "a case of its own below: it needs a paused run",
+    "link.inject": "faults the TARGET stream of what already drives (drop, delay, repeat); it commands no pose",
 }
 MARK = "SC9-unsafe"
 

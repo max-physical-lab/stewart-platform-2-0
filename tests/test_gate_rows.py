@@ -11,7 +11,7 @@ from __future__ import annotations
 import threading
 from types import SimpleNamespace
 
-from tests.livestub import live_stub, session_stub, snapshot_of, stops_for
+from tests.livestub import live_stub, resting_machine, session_stub, snapshot_of, stops_for
 from typing import Any, cast
 
 import numpy as np
@@ -21,7 +21,8 @@ from host.calrun import calcurrent, calwrites, caltrim
 from host.cal import calib as calmod
 from host.cranklevel import rigengine
 from host.contract import verbs
-from host.served import realsession
+from host.link.wiremsg import Status
+from host.served import realcmd, realsession
 
 STATES = ("on", "off", "stopped", "fault")
 
@@ -205,6 +206,23 @@ def _probe_crank_run(monkeypatch, tmp_path):
     return fn
 
 
+def _probe_link_inject(monkeypatch, tmp_path=None):
+    # link.inject (realcmd.link_inject): refused unless the G474's own last STATUS says on; past the check it arms the fault: the sentinel
+    def fn(state):
+        def arm(*_a):
+            raise Reached()
+
+        link = SimpleNamespace(
+            msg=SimpleNamespace(status=Status(np.zeros(6), np.zeros(6), state=state)),
+            inject=SimpleNamespace(arm=arm),
+            clock=SimpleNamespace(now=lambda: 0.0),
+        )
+        live = live_stub(session=session_stub(machine=resting_machine(link=link)))
+        realcmd.link_inject(live, 0, {"mode": "drop", "secs": 1.0})
+
+    return fn
+
+
 # (type, action, rig or None): the probe; None: the same probe on every rig. A rig-keyed probe names the rig it reads (platform, crank-level)
 PROBES = {
     ("calrun", "restore", None): _probe_restore,
@@ -220,6 +238,7 @@ PROBES = {
     ("script", None, "crank-level"): _probe_crank_run,
     ("script", "pause", None): _probe_require_on,
     ("script", "resume", None): _probe_require_on,
+    ("link", "inject", None): _probe_link_inject,
 }
 # the states a probe models: the crank engine's fault tick is not probed (what it leaves in c_deg is the tick's own), so the two crank
 # probes name on / off / stopped and the fault is a gap in the test, not a claim
