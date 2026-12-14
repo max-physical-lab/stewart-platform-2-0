@@ -157,8 +157,12 @@ def look_residual(
     predicted = np.einsum("nji,nj->ni", rot, cal.up + accel)  # R^T (up + a/g): what the accelerometer reads, in the plate frame
     measured = cal.specific_force(fg) @ cal.A.T  # the same, from the reading: (A s) in the plate frame
     k = slice(EDGE, -EDGE)
-    p, m = predicted[k].mean(0), measured[k].mean(0)
-    turn = np.degrees(np.cross(p / np.linalg.norm(p), m / np.linalg.norm(m)))[:2]  # (small angles: the cross product's x, y are the rotation's)
+    p: NDArray[np.float64] = np.asarray(predicted[k].mean(0), float)
+    m: NDArray[np.float64] = np.asarray(measured[k].mean(0), float)
+    u, v = p / np.linalg.norm(p), m / np.linalg.norm(m)
+    turn: NDArray[np.float64] = np.degrees(
+        np.array([u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2]])
+    )  # (small angles: the cross product's x, y are the rotation's)
     return float(_angle_deg(p[None], m[None])[0]), turn
 
 

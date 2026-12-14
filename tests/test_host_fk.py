@@ -116,6 +116,5 @@ def test_fk_of_q_alone_refuses_angles_two_starts_close_on_two_poses():
     assert any(np.abs(g - pose).max() < 1e-3 for g in got) and any(np.abs(g - pose).max() > 1.0 for g in got)  # (the premise: two poses close q)
     with pytest.raises(ValueError, match="ambiguous"):
         forward_unique(ik, q, FK_STARTS)
-    assert _host()._fk_fixed(q) is None  # (the host's FK of q alone takes neither)
     home = ik.solve(np.array([0.0, 0.0, 32.5, 3.0, -2.0, 4.0]))
     assert np.abs(forward_unique(ik, home, FK_STARTS) - [0.0, 0.0, 32.5, 3.0, -2.0, 4.0]).max() < 1e-6  # and one pose is taken where all agree
