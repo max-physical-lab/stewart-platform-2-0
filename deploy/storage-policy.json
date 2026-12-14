@@ -1,0 +1,47 @@
+{
+  "schema": "sp2.storage/1",
+  "about": "The one place that says what keeps what, where, and for how long. Caps and rules live where they are enforced (deploy/ops.json backup.retain, the gc tools named below); this file names each producer, its layer and its enforcer, and tests/test_storage_policy.py fails when a state-dir folder, a retain rule or a named tool is missing from it. Read it with `uv run python -m core.storage report`.",
+  "layers": {
+    "kept": "hot on the host, then moved to the cold drive once its hash is proven there (hwc ops retain; the hash stays in RETAINED.sha256). Never deleted on the drive.",
+    "regenerable": "can be built again from the repo and recorded inputs; a cache or a SIM/emu product; deleted by its own gc, never copied twice.",
+    "working": "a person's or an agent's own files; mirrored to the drive, never removed automatically; the owner clears it.",
+    "garbage": "scratch with no reader after its job; removed by age."
+  },
+  "state": {
+    "root": "~/sp2-state",
+    "cold": "/Volumes/TOSHIBA EXT/sp2-state",
+    "producers": [
+      {"path": "board", "layer": "kept", "real": true, "what": "trial recordings: camera video, tapes, analysis inputs (REAL and SIM trials)", "hot": "retain board/* cap_mb", "cold": "forever", "enforcer": "retain"},
+      {"path": "links", "layer": "kept", "real": true, "what": "hub link logs: raw records and pinned logs", "hot": "archive.globs after local_h, retain links/*.raw.* cap_mb", "cold": "forever", "enforcer": "retain"},
+      {"path": "tapes", "layer": "kept", "real": true, "what": "recorder tapes (*.tape.mcap)", "hot": "retain tapes/* cap_mb", "cold": "forever", "enforcer": "retain"},
+      {"path": "runs", "layer": "kept", "real": true, "what": "hwc.run/1 recordings", "hot": "retain runs/* keep_newest", "cold": "forever", "enforcer": "retain"},
+      {"path": "sim", "layer": "regenerable", "real": false, "what": "SIM hub tapes and runs", "hot": "retain sim/tapes/* sim/runs/* cap_mb", "cold": "mirrored; no prune yet", "enforcer": "retain"},
+      {"path": "agentbench", "layer": "regenerable", "real": false, "what": "agent benchmark trials and index.jsonl", "hot": "retain agentbench/* cap_mb", "cold": "mirrored; no prune yet", "enforcer": "retain"},
+      {"path": "logs", "layer": "garbage", "real": false, "what": "service logs", "hot": "backup.log_max_mb rotation (.1 .2 .3)", "cold": "mirrored", "enforcer": "backup"},
+      {"path": "raw-keep", "layer": "working", "real": true, "what": "raw records kept by hand", "hot": "none", "cold": "mirrored", "enforcer": "owner"},
+      {"path": "drill", "layer": "working", "real": true, "what": "drill measurements", "hot": "none", "cold": "mirrored", "enforcer": "owner"},
+      {"path": "bench", "layer": "working", "real": true, "what": "bench measurements", "hot": "none", "cold": "mirrored", "enforcer": "owner"},
+      {"path": "analysis-*", "layer": "working", "real": false, "what": "analysis outputs of one issue", "hot": "none", "cold": "mirrored", "enforcer": "owner"},
+      {"path": "brk-*", "layer": "working", "real": true, "what": "break-in measurements", "hot": "none", "cold": "mirrored", "enforcer": "owner"},
+      {"path": "imu", "layer": "working", "real": true, "what": "IMU captures", "hot": "none", "cold": "mirrored", "enforcer": "owner"},
+      {"path": "emuprof", "layer": "working", "real": false, "what": "emulator profiles", "hot": "none", "cold": "mirrored", "enforcer": "owner"},
+      {"path": "archive", "layer": "working", "real": false, "what": "moved-aside files", "hot": "none", "cold": "mirrored", "enforcer": "owner"},
+      {"path": "calibration*", "layer": "working", "real": true, "what": "calibration.json and its history", "hot": "none", "cold": "mirrored", "enforcer": "owner"},
+      {"path": "routines", "layer": "working", "real": false, "what": "saved routines", "hot": "none", "cold": "mirrored", "enforcer": "owner"},
+      {"path": "*", "layer": "working", "real": false, "what": "loose files and small folders at the root (fw, e5, deploy-*.log, scripts); a folder over 100 MB without its own row above is reported as UNOWNED", "hot": "none", "cold": "mirrored", "enforcer": "owner"}
+    ]
+  },
+  "elsewhere": [
+    {"path": "~/.cache/sp2-mjb", "layer": "regenerable", "what": "compiled MuJoCo models", "enforcer": "plant/mjb.py gc (2 days plus a cap, on compile)"},
+    {"path": "~/.cache/sp2-venv", "layer": "regenerable", "what": "per-task virtual environments", "enforcer": "tools/felix-venv.sh gc (idle for 2 days, on each felix-run)"},
+    {"path": "~/.cache/uv", "layer": "regenerable", "what": "uv package cache", "enforcer": "none yet (uv cache prune by hand)"},
+    {"path": "~/.cache/sp2-products", "layer": "regenerable", "what": "built products", "enforcer": "none yet"},
+    {"path": "~/.cache/sp2-assets-pulled", "layer": "regenerable", "what": "assets pulled from the other host", "enforcer": "none yet"},
+    {"path": "~/.cache/sp2-build", "layer": "regenerable", "what": "per-commit build trees", "enforcer": "none yet"},
+    {"path": "~/.cache/jobdesk-ship", "layer": "regenerable", "what": "trees shipped to run a job on another machine", "enforcer": "jobdesk"},
+    {"path": "~/deploy", "layer": "regenerable", "what": "deploy releases and their venvs", "enforcer": "hwc ops prune (keeps live, legacy and the newest 3)"},
+    {"path": "jobdesk output store", "layer": "regenerable", "what": "job output", "enforcer": "jobdesk store.py OUTPUT_BUDGET 2 GB"},
+    {"path": "/private/tmp/sp2-*", "layer": "garbage", "what": "scratch trees and run folders", "enforcer": "none yet"},
+    {"path": "worktrees (.wt-*, .claude/worktrees)", "layer": "garbage", "what": "branch checkouts; about 2 GB by du each, little real after APFS clones", "enforcer": "its owner removes it after merging"}
+  ]
+}

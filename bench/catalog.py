@@ -6,7 +6,9 @@
 One row for each tape (what its header pins: commit, firmware, calibration, rig, machine) and for each link log (the powered periods no tape
 covers, #1004). Why a run was made, by whom and on which ball is joined on where someone wrote it down: the REAL windows noted in
 <root>/windows.jsonl (by time) and agentbench's <root>/agentbench/index.jsonl (by record folder). `--root` adds a copy kept elsewhere (the cold
-drive); without it the state dir is read."""
+drive); without it the state dir is read, then its cold copy when the drive is mounted (`--no-cold` leaves the drive asleep). The first root is
+the state dir and the rest are copies of it: every row says where its record is (`where`: local | cold | both), its `rel` (the id for
+core.storage.resolve, which finds it wherever retention moved it) and its `sha256` where a ledger holds one."""
 
 from __future__ import annotations
 
@@ -20,7 +22,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
-from core import paths
+from core import paths, storage
 from host.tapes import tape, tapename
 
 Row = dict[str, Any]
@@ -96,7 +98,7 @@ def _records(root: Path) -> Iterator[Row]:
             row = _link(path, link[1]) if link else _tape(path)
         except Exception as e:  # noqa: BLE001 (a torn or foreign file is listed with what was wrong: a catalogue that stops at it hides the rest)
             row = {"kind": "link" if link else "tape", "name": path.name, "start": at.st_mtime, "end": at.st_mtime, "error": f"{type(e).__name__}: {e}"}
-        yield {**row, "path": str(path)}
+        yield {**row, "path": str(path), "rel": str(path.relative_to(root))}
 
 
 def _epoch(text: str) -> float:
@@ -126,11 +128,22 @@ def _note(row: Row, trials: dict[str, Row], windows: list[tuple[float, float, Ro
     return {**row, "window": w.get("window"), "purpose": w.get("purpose"), "ball": w.get("ball"), "who": row.get("who") or w.get("by")}
 
 
+def _where(in_roots: set[int]) -> str:
+    return "both" if 0 in in_roots and len(in_roots) > 1 else "local" if 0 in in_roots else "cold"
+
+
 def rows(roots: list[Path]) -> list[Row]:
-    """Every record under `roots`, oldest first, with what was noted about it."""
+    """Every record under `roots` (the state dir first, then its copies), oldest first, with what was noted about it. A record kept in two roots
+    is one row (the first root's file), `where` both."""
     windows = [w for root in roots for w in _windows(root)]
     trials = {Path(str(t["path"])).name: t for root in roots for t in _json_lines(root / "agentbench" / "index.jsonl") if t.get("path")}
-    return sorted((_note(r, trials, windows) for root in roots for r in _records(root)), key=lambda r: r["start"])
+    found: dict[str, tuple[Row, set[int]]] = {}
+    for i, root in enumerate(roots):
+        for r in _records(root):
+            found.setdefault(r["rel"], (r, set()))[1].add(i)
+    hashes = storage.ledger(roots[0], roots[1] if len(roots) > 1 else None) if roots else {}
+    out = [{**_note(r, trials, windows), "where": _where(at), "sha256": hashes.get(r["rel"])} for r, at in found.values()]
+    return sorted(out, key=lambda r: r["start"])
 
 
 TEXT_IN = ("name", "label", "purpose", "ball", "window", "task")
@@ -159,6 +172,7 @@ def line(r: Row) -> str:
         str(r.get("machine") or "-").split(":")[0],
         str(r.get("git") or "-").rsplit("-", 1)[-1][:12],
         str(r.get("fw") or "-"),
+        str(r.get("where") or "-"),
         str(r.get("who") or "-"),
         str(r.get("ball") or "-")[:30],
         str(r.get("error") or r.get("purpose") or "")[:60],
@@ -168,7 +182,8 @@ def line(r: Row) -> str:
 
 def main(argv: list[str] | None = None) -> None:
     ap = argparse.ArgumentParser(prog="python -m bench.catalog", description="every record kept on disk, by what it was a run of")
-    ap.add_argument("--root", action="append", default=[], help="also read this copy (the state dir is read when none is given)")
+    ap.add_argument("--root", action="append", default=[], help="the state dir, then copies of it (default: the state dir and the cold drive's copy)")
+    ap.add_argument("--no-cold", action="store_true", help="do not read the cold drive")
     ap.add_argument("--commit")
     ap.add_argument("--fw", type=int)
     ap.add_argument("--machine", help="real | emu")
@@ -177,7 +192,9 @@ def main(argv: list[str] | None = None) -> None:
     ap.add_argument("--since", help="YYYY-MM-DD[THH:MM], local time")
     ap.add_argument("--json", action="store_true", help="one JSON object a line, every field")
     a = ap.parse_args(argv)
-    for r in select(rows([Path(x).expanduser() for x in a.root] or [paths.state_dir()]), a):
+    cold = None if a.no_cold else storage.cold_root()
+    roots = [Path(x).expanduser() for x in a.root] or [paths.state_dir(), *([cold] if cold is not None and cold.is_dir() else [])]
+    for r in select(rows(roots), a):
         print(json.dumps(r) if a.json else line(r))
 
 

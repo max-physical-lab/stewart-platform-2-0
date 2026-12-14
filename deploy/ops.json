@@ -48,7 +48,8 @@
     "dest": "/Volumes/TOSHIBA EXT/sp2-state",
     "log_max_mb": 20,
     "alert_cmd": "$HOME/.local/bin/desk alert --kind backup --key sp2-backup \"$BACKUP_ALERT_TEXT\"",
-    "archive": {"globs": ["links/*.raw.*", "links/*.pin*"], "local_h": 4, "index": "links/ARCHIVED.sha256"},
+    "volume": {"sentinel": "/Volumes/TOSHIBA EXT/.kg-storage-volume.json"},
+    "archive": {"globs": ["links/*.raw.*", "links/*.pin*"], "local_h": 4},
     "retain": [
       {"glob": "board/*", "cap_mb": 6144},
       {"glob": "runs/*", "keep_newest": 50},

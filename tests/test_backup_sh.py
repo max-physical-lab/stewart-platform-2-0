@@ -42,6 +42,7 @@ def run_backup(tmp: Path, state: Path, dest: Path, rsync_opts: str = "", path: s
         **os.environ,
         "SP2_STATE_DIR": str(state),
         "SP2_BACKUP_DEST": str(dest),
+        "SP2_BACKUP_VOLUME_SENTINEL": "-",  # (the table names the real drive's sentinel: a test copies to a temp folder)
         "SP2_DEPLOY_DIR": str(tmp / "no-deploys"),
         "SP2_BACKUP_RSYNC_OPTS": rsync_opts,
         "PATH": f"{path}{os.environ['PATH']}",
@@ -200,7 +201,7 @@ def test_a_quote_or_backslash_in_a_path_keeps_the_log_line_valid_json(tmp_path):
 
 
 def test_closed_raw_link_records_leave_the_state_dir_only_once_their_drive_copy_hashes_right(tmp_path):
-    """#349: an old raw record whose drive copy matches the manifest goes locally (its hash line kept in links/ARCHIVED.sha256); a fresh
+    """#349: an old raw record whose drive copy matches the manifest goes locally (its hash line kept in RETAINED.sha256); a fresh
     one stays, and so does an old one whose drive copy is wrong. The drive keeps every record."""
     state, dest, content = make_state(tmp_path, small=("link-a.jsonl.raw.0", "link-b.jsonl.raw.0", "link-c.jsonl.raw.0", "link-a.jsonl"))
     old = 1_000_000_000  # 2001
@@ -212,8 +213,8 @@ def test_closed_raw_link_records_leave_the_state_dir_only_once_their_drive_copy_
     assert (state / "links" / "link-b.jsonl.raw.0").exists()  # fresh: kept
     assert (state / "links" / "link-a.jsonl").exists()  # not a raw record
     assert (dest / "links" / "link-a.jsonl.raw.0").read_bytes() == content["link-a.jsonl.raw.0"]
-    assert "links/link-a.jsonl.raw.0" in (state / "links" / "ARCHIVED.sha256").read_text()
-    assert [e["step"] for e in read_log(state)][-3:] == ["archive", "retain", "done"]
+    assert "links/link-a.jsonl.raw.0" in (state / "RETAINED.sha256").read_text()
+    assert [e["step"] for e in read_log(state)][-2:] == ["retain", "done"]
 
 
 def test_an_old_raw_record_whose_drive_copy_differs_stays(tmp_path):
@@ -228,4 +229,4 @@ def test_an_old_raw_record_whose_drive_copy_differs_stays(tmp_path):
     r = run_backup(tmp_path, state, dest, path=f"{path}:")
     assert r.returncode == 0, r.stdout + r.stderr
     assert (state / "links" / "link-c.jsonl.raw.0").exists()
-    assert "0 record(s) archived" in r.stdout and "1 kept" in r.stdout
+    assert "removed 0 entr" in r.stdout
