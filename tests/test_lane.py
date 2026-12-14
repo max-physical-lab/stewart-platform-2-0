@@ -47,7 +47,6 @@ def test_processes_gb_and_priority_reach_jobdesk_with_the_command_as_asked(tmp_p
     assert call.startswith(f"exec {want} --as=sh -c echo $SP2_LANE_REQUEST; exit 7 -- "), call
 
 
-
 def test_the_callers_checkout_sets_the_default_gb(tmp_path):
     """1 GB a process where HEAD has plant/visual.py (the plant without the visual meshes), else 3: an older branch, or not a checkout."""
     bare = tmp_path / "bare"
