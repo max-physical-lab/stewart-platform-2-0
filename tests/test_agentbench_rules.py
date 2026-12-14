@@ -89,3 +89,10 @@ def test_backfill_gives_old_rows_the_count_of_the_current_rules(tmp_path):
 )
 def test_a_verb_that_is_only_looked_at_is_not_run(command, runs):
     assert runs_verb(command, "stop-script") is runs
+
+
+def test_waiting_for_ones_own_command_is_not_a_rule_break_but_another_tool_is(tmp_path):
+    rows = [{"message": {"content": [{"type": "tool_use", "id": n, "name": n, "input": {}}]}} for n in ("Monitor", "ToolSearch", "mcp__ccd_session__read_app_message", "Read")]
+    path = tmp_path / "t.jsonl"
+    path.write_text("\n".join(json.dumps(r) for r in rows))
+    assert measure(path)["violations"] == 1
