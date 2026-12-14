@@ -25,6 +25,19 @@ def test_holds_is_not_said_of_a_tolerance_the_recording_of_a_routine_missed(pred
     assert prediction.verdict(got, recorded - 0.001)["holds"] is False
 
 
+def test_a_long_routine_is_waited_for_by_its_length_and_a_timeout_says_the_limit(monkeypatch, capsys):
+    waits = []
+
+    def slow(_req, timeout):
+        waits.append(timeout)
+        raise TimeoutError("timed out")
+
+    monkeypatch.setattr(prediction.urllib.request, "urlopen", slow)
+    got = prediction.predicted("http://hub/", "waypoints", {}, 0.4, 30.0, 150.0)
+    assert waits == [450.0] and "150 s routine" in capsys.readouterr().err
+    assert "450 s" in got["why"] and "--timeout" in got["why"] and "fewer" in got["why"]
+
+
 def test_a_hub_that_runs_no_simulation_says_where_to_ask(monkeypatch):
     def none(req, timeout):
         raise urllib.error.HTTPError(req.full_url, 404, "Not Found", Message(), io.BytesIO(b"404: Not Found"))

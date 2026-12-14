@@ -5,6 +5,7 @@ whether a tolerance holds. Every hub serves it, the real machine's too (nothing 
 from __future__ import annotations
 
 import json
+import sys
 import urllib.error
 import urllib.request
 from typing import Any
@@ -14,6 +15,7 @@ AUTO_S = 20.0  # s: a routine up to this long is predicted unasked
 # tour routines. `holds` is judged on predicted x MARGIN: a "holds" that then misses costs a recorded run.
 MARGIN = 1.22
 WAIT_S = 90.0  # s waited for it at the least: a first call builds the hub's simulator, and the real hub's runs on the efficiency cores
+PER_S = 3.0  # s waited a second of the routine: computing takes 1.25-1.5 (6-10 s for 4-8 s routines), doubled for a loaded hub
 NOTE = "the simulated machine's run of this path, scored as a recording is; the real plate differs"
 JUDGED = "`holds` asks track_mm x margin <= tol_mm (emulator recordings have read that much above the prediction; the real plate's is not measured)"
 NO_SIM = "this hub serves no prediction (an older build): compile the same parameters with `--hub sim` to predict them"
@@ -26,15 +28,18 @@ def of_compile(client: Any, msg: dict, got: dict, tol: float | None, timeout: fl
         return None
     if tol is None and got["duration"] > AUTO_S:
         return {"why": f"a routine over {AUTO_S:g} s is predicted only when asked: `--tol MM`"}
-    return predicted(client.url, msg["gen"], msg["params"], tol, timeout)
+    return predicted(client.url, msg["gen"], msg["params"], tol, timeout, got["duration"])
 
 
-def predicted(url: str, gen: str, params: dict, tol: float | None, timeout: float) -> dict:
-    """The prediction, else {why}: a compile's answer stands without it."""
+def predicted(url: str, gen: str, params: dict, tol: float | None, timeout: float, duration: float = 0.0) -> dict:
+    """The prediction of a routine `duration` s long, else {why}: a compile's answer stands without it."""
+    wait = max(timeout, WAIT_S, duration * PER_S)
+    if duration > AUTO_S:
+        print(f"predicting a {duration:g} s routine: it takes about that long or longer to compute (waits {wait:.0f} s)", file=sys.stderr, flush=True)
     body = json.dumps({"predict": {"gen": gen, "params": params}}).encode()
     req = urllib.request.Request(url.rstrip("/") + "/api/simulate", data=body, headers={"Content-Type": "application/json"})
     try:
-        with urllib.request.urlopen(req, timeout=max(timeout, WAIT_S)) as resp:
+        with urllib.request.urlopen(req, timeout=wait) as resp:
             got = json.load(resp)
     except urllib.error.HTTPError as e:
         if e.code in (404, 405):
@@ -44,6 +49,9 @@ def predicted(url: str, gen: str, params: dict, tol: float | None, timeout: floa
         except (ValueError, KeyError, TypeError):
             return {"why": str(e)}
     except (OSError, ValueError) as e:  # (no answer in time, a connection lost, not JSON)
+        if isinstance(getattr(e, "reason", e), TimeoutError):
+            late = f"no answer in {wait:.0f} s for this {duration:g} s routine (the hub may still be computing it)"
+            return {"why": f"not predicted: {late}: `host.client --timeout S routines compile ...` waits longer, or compile fewer of its points at a time"}
         return {"why": f"not predicted: {e}"}
     return verdict(got, tol)
 

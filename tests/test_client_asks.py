@@ -27,7 +27,7 @@ def test_a_compiled_routines_plot_data_is_said_as_its_size_not_sent_to_an_agent(
 
 def test_a_compile_answers_with_what_to_do_next_and_the_predicted_error(monkeypatch):
     asked: list = []
-    monkeypatch.setattr(prediction, "predicted", lambda url, gen, params, tol, wait: asked.append((url, gen, params, tol)) or {"holds": True})
+    monkeypatch.setattr(prediction, "predicted", lambda url, gen, params, tol, wait, secs: asked.append((url, gen, params, tol)) or {"holds": True})
     answer = {"id": "c1", "duration": 6.0, "peak": [1.0], "check": {"bad": None}, "conditions": "sim", "preview": [[0]] * 601, "recipe": {}}
     c = cast(Client, SimpleNamespace(ask=lambda m, wait: answer, url="http://hub"))
     msg = {"type": "routines", "action": "compile", "gen": "waypoints", "params": {"points": []}}

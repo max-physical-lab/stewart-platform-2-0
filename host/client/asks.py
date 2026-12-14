@@ -22,8 +22,17 @@ ESP_FLASH_S = 120.0  # s an `esp flash` may take (espflash.flash: ~15 s to send,
 
 
 QUICK = frozenset(
-    {("sense", None), ("runs", "list"), ("runs", "delete"), ("routines", "list"), ("routines", "get"), ("routines", "save"), ("routines", "delete")}
-)  # answered at once: no estimate line (its "N runs on oscar" is the run history's, not the catalogue's)
+    {
+        ("sense", None),
+        ("runs", "list"),
+        ("runs", "delete"),
+        ("routines", "list"),
+        ("routines", "get"),
+        ("routines", "save"),
+        ("routines", "delete"),
+        ("routines", "compile"),
+    }
+)  # no estimate line: answered at once, or (compile) the time is the prediction's, which says its own (host/client/prediction.py)
 
 DRIVES_ON = ("move", "stream", "script")  # modes whose verbs need the drives on, which hello.readiness does not say
 WAIT_STATES = ("on", "off", "stopped", "fault", "ball_at_rest", "idle")  # what `wait` takes: the power states, the ball's rest, no motion (Client.wait)
