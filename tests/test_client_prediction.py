@@ -19,6 +19,14 @@ def test_a_tolerance_is_said_to_hold_or_the_segments_over_it_are_named():
     assert (over["holds"], over["over"], over["tol_mm"]) == (False, [2], 0.5) and "lengthen" in over["note"]
 
 
+def test_the_real_hubs_allowance_is_added_and_a_slower_move_is_not_advised_under_it():
+    got = {**GOT, "allow_mm": 0.26}
+    assert prediction.verdict(got, 1.17)["holds"] is True and "margin" not in prediction.verdict(got, 1.17)
+    over = prediction.verdict(got, 1.0)  # (0.9 + 0.26 is over; segment 1 with it is under)
+    assert (over["holds"], over["over"]) == (False, [2]) and "tol_mm - allow_mm" in over["note"]
+    assert "no move holds" in prediction.verdict(got, 0.2)["note"]
+
+
 @pytest.mark.parametrize(("predicted", "recorded"), [(0.946, 1.146), (0.826, 0.901)])  # the two tour routines predicted low
 def test_holds_is_not_said_of_a_tolerance_the_recording_of_a_routine_missed(predicted, recorded):
     got = {"track_mm": {"max": predicted}, "segments": [{"n": 1, "track_mm_max": predicted}]}

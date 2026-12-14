@@ -25,6 +25,19 @@ def test_a_routines_tracking_error_is_predicted_per_segment_and_grows_with_its_s
         sim.close()
 
 
+def test_the_real_machines_hub_answers_the_same_prediction_with_its_allowance():
+    points = [{"x": 12, "move": 0.8, "dwell": 0.3}]
+    ask = {"predict": {"gen": "waypoints", "params": {"points": points}}}
+    twin, real = Simulator(runs=predict.RUNS), predict.simulator(True)
+    try:
+        a, b = predict.post(twin, ask), predict.post(real, ask)
+    finally:
+        twin.close()
+        real.close()
+    assert "allow_mm" not in a and b["allow_mm"] == predict.REAL_ALLOW_MM
+    assert b["track_mm"] == a["track_mm"]
+
+
 # (waypoint offsets mm, move s, the worst error mm its recorded run read on the emulator): the two tour routines the twin predicts low
 RECORDED_LOW = [
     ([(15, -9, -10.5), (-13.5, 13, -8.5), (-4.5, 16, 11), (14, -4.5, 4)], 0.8, 1.146),

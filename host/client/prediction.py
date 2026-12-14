@@ -17,9 +17,13 @@ MARGIN = 1.22
 WAIT_S = 90.0  # s waited for it at the least: a first call builds the hub's simulator, and the real hub's runs on the efficiency cores
 PER_S = 3.0  # s waited a second of the routine: computing takes 1.25-1.5 (6-10 s for 4-8 s routines), doubled for a loaded hub
 NOTE = "the simulated machine's run of this path, scored as a recording is; the real plate differs"
-JUDGED = "`holds` asks track_mm x margin <= tol_mm (emulator recordings have read that much above the prediction; the real plate's is not measured)"
+JUDGED = "`holds` asks track_mm x margin <= tol_mm (emulator recordings have read that much above; a real machine's hub says its own allow_mm)"
 NO_SIM = "this hub serves no prediction (an older build): compile the same parameters with `--hub sim` to predict them"
 LONGER = "a segment over: lengthen its move about in proportion (track_mm_max x margin / tol_mm), then compile again"
+# the real machine's hub answers with `allow_mm` (host/routines/predict.py REAL_ALLOW_MM): added to its prediction, in place of MARGIN
+REAL_JUDGED = "`holds` asks track_mm + allow_mm <= tol_mm (95% of 112 recorded real moves read no more; a slower move does not shrink allow_mm)"
+REAL_LONGER = "a segment over: lengthen its move about in proportion (track_mm_max / (tol_mm - allow_mm)), then compile again"
+NEVER = "no move holds a tol_mm at or under allow_mm on the real machine"
 
 
 def of_compile(client: Any, msg: dict, got: dict, tol: float | None, timeout: float) -> dict | None:
@@ -57,10 +61,14 @@ def predicted(url: str, gen: str, params: dict, tol: float | None, timeout: floa
 
 
 def verdict(got: dict, tol: float | None) -> dict:
-    """The prediction with `tol`'s verdict, on the cautious side (MARGIN): `holds`, and the segments `over`."""
+    """The prediction with `tol`'s verdict, on the cautious side (MARGIN, or the real hub's allow_mm): `holds`, and the segments `over`."""
     out = {**got, "note": NOTE}
     if tol is None:
         return out
-    over = [s["n"] for s in got["segments"] if s["track_mm_max"] * MARGIN > tol]
-    out |= {"tol_mm": tol, "margin": MARGIN, "holds": got["track_mm"]["max"] * MARGIN <= tol, "note": f"{NOTE}. {JUDGED}"}
-    return out if out["holds"] else out | {"over": over, "note": f"{NOTE}. {JUDGED}. {LONGER}"}
+    add = got.get("allow_mm")
+    factor, judged, longer = (1.0, REAL_JUDGED, REAL_LONGER if tol > add else NEVER) if add else (MARGIN, JUDGED, LONGER)
+    extra = add or 0.0
+    over = [s["n"] for s in got["segments"] if s["track_mm_max"] * factor + extra > tol]
+    out |= {"tol_mm": tol, "holds": got["track_mm"]["max"] * factor + extra <= tol, "note": f"{NOTE}. {judged}"}
+    out |= {} if add else {"margin": MARGIN}
+    return out if out["holds"] else out | {"over": over, "note": f"{NOTE}. {judged}. {longer}"}

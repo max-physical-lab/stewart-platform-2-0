@@ -17,7 +17,12 @@ from host.routines import generators
 from host.session import simulate
 
 RUNS = "host.routines.predict:Runs"  # the simulator's child, when it predicts too (host/server.py hands it to the mount)
+REAL_RUNS = "host.routines.predict:RealRuns"  # the real hub's: the same run, with what its recordings read above it
 IDLE_S = 120.0  # s the real hub's child is kept after its last prediction: its memory is back between a compile session's and the next
+# mm a recorded real move's worst has read above this prediction, 95th percentile: 112 moves of 40 recordings (all but two of a calibration fault;
+# 0.34 without the moves whose reads stalled, #788). Added, not a factor: much of it is the error the plate already stands at. Provisional, over
+# several builds; the model's own gap (the real drives' play and delay) is #1029.
+REAL_ALLOW_MM = 0.41
 
 
 def simulator(real: bool) -> simulate.Simulator:
@@ -25,12 +30,17 @@ def simulator(real: bool) -> simulate.Simulator:
     (so the 800 Hz tick keeps the fast cores: #807, #945) that ends when idle."""
     if not real:
         return simulate.Simulator(runs=RUNS)
-    return simulate.Simulator(runs=RUNS, qos=UTILITY, idle=IDLE_S, plays=False)
+    return simulate.Simulator(runs=REAL_RUNS, qos=UTILITY, idle=IDLE_S, plays=False)
 
 
 class Runs(simulate.Runs):
     def predict(self, call, gen: str, params: dict) -> dict:
         return predict(gen, params, self.spaces)
+
+
+class RealRuns(Runs):
+    def predict(self, call, gen: str, params: dict) -> dict:
+        return {**predict(gen, params, self.spaces), "allow_mm": REAL_ALLOW_MM}
 
 
 def post(simulator: simulate.Simulator, body: dict) -> dict:
