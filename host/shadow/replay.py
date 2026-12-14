@@ -19,7 +19,7 @@ from pathlib import Path
 import numpy as np
 
 from core import durable
-from host.link.linklog import read_raw
+from host.link.linklog import read_raw, segments
 from host.shadow import events as ev
 from core import paths
 from core.rig import rig_of
@@ -97,6 +97,15 @@ def replay(records: list, rig: dict, cal=None, *, mode: str = "window") -> dict:
     return {"windows": windows, "rt": (sh.t - simulated0) / wall if wall > 0 else None, "skipped": len(sh.skipped), "masked": dict(sh.win.samples.masked)}
 
 
+def raw_base(given: str) -> str:
+    """The raw log's base from what was named: the base itself, or the event log it sits beside (`link-….jsonl` -> `link-….jsonl.raw`).
+    No segment there is SystemExit: a replay of nothing wrote "0 window(s)" and exit 0, as if the machine had done nothing (#1048)."""
+    for base in (given, f"{given}.raw"):
+        if segments(base):
+            return base
+    raise SystemExit(f"{given}: no raw segments (<base>.<n>[.gz]) here or at {given}.raw")
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(prog="python -m host.shadow.replay", description=(__doc__ or "").splitlines()[0])
     ap.add_argument("base", help="the raw log's base (RAWBASE: the .raw.N segments)")
@@ -109,8 +118,9 @@ def main(argv=None) -> int:
     path = Path(a.calibration) if a.calibration else paths.calibration_path()
     if path.exists():
         cal = np.asarray(calib.load(str(path)).zero_error, float)
-    res = replay(list(read_raw(a.base)), rig_of(), cal, mode=a.mode)
-    out = Path(f"{a.base}.shadow.json")
+    base = raw_base(a.base)
+    res = replay(list(read_raw(base)), rig_of(), cal, mode=a.mode)
+    out = Path(f"{base}.shadow.json")
     body = json.dumps({"windows": res["windows"], "rt": res["rt"], "skipped": res["skipped"], "masked": res["masked"]}, default=float)
     durable.replace_file(out, body.encode(), fullsync=False)  # a product: replay of the raw link log reproduces it
     print(f"{out}: {len(res['windows'])} window(s)" + (f", rt {res['rt']:.2f}" if a.bench and res["rt"] else ""))

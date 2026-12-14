@@ -5,6 +5,8 @@ the emu test (not in the tree), which waits for the j8 assets."""
 import json
 from pathlib import Path
 
+import pytest
+
 from host.clock.model import ClockModel
 from host.link.fwcfg import const
 from host.shadow import events as ev
@@ -17,6 +19,15 @@ UPWARD = {"reply", "status", "health"}
 
 def records(frames, t0=1.0, step=1e-3):
     return [(t0 + k * step, UP if f["fields"]["type"] in UPWARD else DOWN, bytes.fromhex(f["hex"])) for k, f in enumerate(frames)]
+
+
+def test_the_event_log_names_its_raw_segments_and_nothing_is_refused(tmp_path):
+    (tmp_path / "link-1.jsonl").write_text("")
+    (tmp_path / "link-1.jsonl.raw.0").write_bytes(b"")
+    assert replay.raw_base(str(tmp_path / "link-1.jsonl")) == str(tmp_path / "link-1.jsonl.raw")
+    assert replay.raw_base(str(tmp_path / "link-1.jsonl.raw")) == str(tmp_path / "link-1.jsonl.raw")
+    with pytest.raises(SystemExit, match="no raw segments"):
+        replay.raw_base(str(tmp_path / "link-2.jsonl"))
 
 
 def test_chunks_group_by_link_time_and_keep_order():
