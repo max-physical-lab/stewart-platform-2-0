@@ -10,8 +10,9 @@ from __future__ import annotations
 
 import json
 import re
-import subprocess
 from pathlib import Path
+
+from tests.helpers import tracked
 
 SELECTED_BY = ("*.py", "*.sh", "docs/entrypoints.md", "deploy/*")
 ROOT = Path(__file__).resolve().parent.parent  # not tests.conftest: that imports the plant, and its warm-up needs fresh assets
@@ -43,8 +44,7 @@ def text(rel: str) -> str:
 
 def tracked_py() -> list[str]:
     """The repo's .py files outside tests/ (git's list: a .claude worktree or a build product is not an entrypoint)."""
-    out = subprocess.run(["git", "ls-files", "*.py"], cwd=ROOT, capture_output=True, text=True, check=True).stdout
-    return [p for p in out.splitlines() if not p.startswith("tests/")]
+    return [p for p in tracked(".py") if not p.startswith("tests/")]
 
 
 def test_every_listener_is_registered():
