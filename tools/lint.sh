@@ -21,7 +21,7 @@
 #   rules, ratchets, guards, hub-imports, real-imports
 #                           the source-scanning repo-rule tests (main went red on them when a push skipped them: private_reach, handler_registry,
 #                           import cycles, the 500-line cap). rules: test_repo_rules (27 s, as long as basedpyright); ratchets: getattr,
-#                           handler_registry, private_reach, session_stub, import_cycles, entrypoints; guards: lazy_imports, skip_rules,
+#                           handler_registry, private_reach, session_stub, import_cycles, entrypoints; guards: cli_machine_reads, lazy_imports, skip_rules,
 #                           wallclock_rules, one_implementation, legs_retired, jitcache_guard, plan_ids, vendor_three, emu_child_imports;
 #                           hub-imports and real-imports: a fresh process imports the hub / the real modules and names what got loaded
 #                           (17 s each, so one stage each). They see no built products (SP2_ASSETS_DIR). Left out: test_write_path_guard (85 s), the tests that need built web/assets
@@ -112,7 +112,7 @@ step suppression uv run python -I tools/suppression_gate.py
 pt='env SP2_STAGED=1 uv run pytest -q -p no:cacheprovider'  # (SP2_STAGED: a gate's run is not an estimate sample, tests/conftest.py)
 step rules $pt tests/test_repo_rules.py
 step ratchets $pt tests/test_getattr_ratchet.py tests/test_handler_registry.py tests/test_private_reach_ratchet.py tests/test_session_stub_ratchet.py tests/test_stub_conformance.py tests/test_import_cycles.py tests/test_entrypoints.py
-step guards $pt tests/test_lazy_imports.py tests/test_skip_rules.py tests/test_wallclock_rules.py tests/test_one_implementation.py tests/test_legs_retired.py tests/test_jitcache_guard.py tests/test_plan_ids.py tests/test_vendor_three.py tests/test_emu_child_imports.py
+step guards $pt tests/test_lazy_imports.py tests/test_skip_rules.py tests/test_wallclock_rules.py tests/test_one_implementation.py tests/test_legs_retired.py tests/test_jitcache_guard.py tests/test_plan_ids.py tests/test_vendor_three.py tests/test_emu_child_imports.py tests/test_cli_machine_reads.py
 step hub-imports $pt tests/test_hub_startup_heavy_imports.py
 step real-imports $pt tests/test_real_no_sim_imports.py
 

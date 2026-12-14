@@ -46,7 +46,7 @@ CELLS: dict[str, tuple[list[str], list[str]]] = {
 
 async def client(port: int, command: str) -> dict:
     """`python -m host.client --hub emu:<port> <command>`: the one document it ends with, and its exit code as `rc`."""
-    argv = [sys.executable, "-m", "host.client", "--hub", f"emu:{port}", *command.split()]
+    argv = [sys.executable, "-m", "host.client", "--hub", f"emu:{port}", *command.split(), "--full"]
     p = await asyncio.to_thread(subprocess.run, argv, capture_output=True, text=True, timeout=180)
     lines = p.stdout.strip().splitlines()
     assert lines, f"{command}: no document (rc {p.returncode}): {p.stderr[-2000:]}"

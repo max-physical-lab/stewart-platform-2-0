@@ -33,6 +33,7 @@ class Hub:
         self.proc: subprocess.Popen | None = None
         self.later: list[subprocess.Popen] = []  # (commands setup left running: stopped with the hub)
         self.used = {"calls": 0, "failed": 0, "bytes": 0}  # what the CLI calls through this object cost: the oracle's are the task's ideal
+        self.agent = False  # (True while the oracle plays the agent: it reads the short reply an agent reads; setup and grading read `--full`, #997)
 
     @property
     def url(self) -> str:
@@ -79,7 +80,7 @@ class Hub:
         raise TimeoutError(f"no answer from the hub within {START_S:g} s: {(self.state_dir / 'hub.log').read_text()[-600:]}")
 
     def argv(self, *args: str) -> list[str]:
-        return ["uv", "run", "python", "-m", "host.client", "--hub", self.url, *args]
+        return ["uv", "run", "python", "-m", "host.client", "--hub", self.url, *args, *([] if self.agent else ["--full"])]
 
     def cli(self, *args: str, timeout: float = 300.0) -> dict:
         """The CLI's own closing JSON document ({ok: false, error} when it printed none)."""

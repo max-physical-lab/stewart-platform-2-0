@@ -26,7 +26,7 @@ async def a_running_routine(port: int) -> subprocess.Popen[str]:
         assert doc["ok"], (command, doc["error"])
     saved = await client(port, f"routines save long-sweep --compiled {doc['result']['id']}")
     assert saved["ok"] or "is taken" in saved["error"]["message"], saved  # (the state dir outlives a run)
-    argv = [sys.executable, "-m", "host.client", "--hub", f"emu:{port}", "run", "--routine", "long-sweep"]
+    argv = [sys.executable, "-m", "host.client", "--hub", f"emu:{port}", "run", "--routine", "long-sweep", "--full"]
     run = subprocess.Popen(argv, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
     for _ in range(120):
         if (at := await status(port)).get("script"):

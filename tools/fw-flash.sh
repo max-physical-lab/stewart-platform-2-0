@@ -27,7 +27,7 @@ poll=${SP2_FLASH_POLL:-3}
 state=${SP2_STATE_DIR:-$HOME/sp2-state}/fw-flash
 pend=$state/pending # the image of a flash that began and has not ended: the hub is stopped for it
 log=$state/last.log
-C() { uv run --frozen --no-sync python -m host.client --hub "$hub" "$@" 2>&1 | tail -1; }
+C() { uv run --frozen --no-sync python -m host.client --hub "$hub" "$@" --full 2>&1 | tail -1; } # (--full: the short reply is free to change, #997)
 
 settle_plate() {
     st=$(C status)
@@ -91,7 +91,7 @@ flash_and_restart() {
         while [ $i -lt 40 ]; do
             i=$((i + 1))
             sleep "$poll"
-            s=$(C status --full) # (the brief status has neither motor nor fault: #996)
+            s=$(C status)
             case "$s" in *'"motor": "on"'*'"fault": null'*) break ;; esac
         done
         echo "hub after the flash: $(echo "$s" | cut -c1-300)"
