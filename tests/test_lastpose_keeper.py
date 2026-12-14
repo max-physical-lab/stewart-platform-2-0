@@ -14,7 +14,6 @@ from host.safety.lastpose import HOUSEKEEP, Keeper
 from host.calrun.rezero import TURN  # one crank turn (the single definition, host/calrun/rezero.py)
 
 
-
 class _Clock:
     t = 0.0
 
