@@ -437,7 +437,7 @@ def render(d: dict[str, Any], prev: dict[str, Any]) -> list[str]:
         *_real_trials(d),
         *_link_stall(d),
         *ops.render_cpu(d.get("suite_cpu"), prev.get("suite_cpu"), delta),
-        *ops.render_felix(d.get("felix_ops")),
+        *ops.render_felix(d.get("felix_out_of_pool")),
     ]
 
 
@@ -456,7 +456,7 @@ def collect(root: Path, cards: list[tuple[str, float, str]] | None = None) -> di
         "real_trials": real_per_day(root),
         "link_stall": link_stall(root),
         "suite_cpu": ops.suite_cpu(now.timestamp()),
-        "felix_ops": ops.felix_only(now.timestamp()),
+        "felix_out_of_pool": ops.pool_exit(now.timestamp()),
     }
 
 

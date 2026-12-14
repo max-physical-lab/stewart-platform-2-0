@@ -1,5 +1,5 @@
 """tools/dailyops.py: the daily report's numbers read off the scheduler's records: suite CPU-seconds, the short tasks' wait and the cloud dollars before and after
-the felix-only change, and the issues' net change per label."""
+felix leaving the jobdesk executor pool, and the issues' net change per label."""
 
 from __future__ import annotations
 
@@ -48,7 +48,7 @@ def test_cloud_dollars_are_the_hourly_price_times_the_part_of_a_node_life_inside
 
 
 def test_felix_load_reads_the_bench_samples_of_the_span_over_ssh_and_none_when_it_cannot(monkeypatch):
-    samples = "".join(json.dumps({"t": t, "load": [v, 0, 0]}) + "\n" for t, v in ((10.0, 4.0), (20.0, 8.0), (30.0, 100.0)))
+    samples = "".join(json.dumps({"t": t, "dt": 5.0, "load": [v, 0, 0], "cpu": []}) + "\n" for t, v in ((10.0, 4.0), (20.0, 8.0), (30.0, 100.0)))
     seen = []
 
     class Done:
@@ -61,18 +61,18 @@ def test_felix_load_reads_the_bench_samples_of_the_span_over_ssh_and_none_when_i
     assert ops.felix_load(5.0, 25.0) is None
 
 
-def test_the_felix_only_change_splits_the_day_before_from_the_time_since(monkeypatch):
-    cut = ops.FELIX_ONLY_AT.timestamp()
+def test_the_pool_exit_change_splits_the_day_before_from_the_time_since(monkeypatch):
+    cut = ops.POOL_EXIT_AT.timestamp()
     monkeypatch.setattr(ops, "felix_load", lambda a, b: {"n": 1, "median": a, "p90": b, "max": b})
     monkeypatch.setattr(ops, "cloud_usd", lambda a, b: round((b - a) / 3600, 3))
     rows = [_row(cut - 10, 5.0, wait_s=30.0), _row(cut + 10, 5.0, wait_s=2.0)]
-    got = ops.felix_only(cut + 3600, rows)
+    got = ops.pool_exit(cut + 3600, rows)
     assert got["before"]["hours"] == 24.0 and got["after"]["hours"] == 1.0
     assert got["before"]["short_wait"]["median_s"] == 30.0 and got["after"]["short_wait"]["median_s"] == 2.0
     assert got["after"]["cloud_usd"] == 1.0
     text = "\n".join(ops.render_felix(got))
     assert "before (24 h)" in text and "after (1 h)" in text and "cloud $1.00" in text
-    assert ops.render_felix(None) == ["  felix-ops-only change: not yet measured"]
+    assert ops.render_felix(None) == ["  felix out of the jobdesk executor pool: not yet measured"]
 
 
 def _issue(created, closed=None, labels=("x",)):

@@ -38,12 +38,12 @@ PROCESS = "(process)"  # the key of the process's own run gaps (`process_stall`:
 
 @dataclass
 class Session:
-    """One REAL event log: its wall span, its silences [(wall s, ms, open)] by watched name, and the `ticks` it closed with (None: still open)."""
+    """One REAL event log: its wall span, its silences [(wall s, ms, open, thermal level or None)] by watched name, and the `ticks` it closed with (None: still open)."""
 
     name: str
     start: float
     end: float
-    silences: dict[str, list[tuple[float, float, bool]]] = field(default_factory=dict)
+    silences: dict[str, list[tuple[float, float, bool, int | None]]] = field(default_factory=dict)
     ticks: dict[str, Any] | None = None
     ticks_at: float | None = None
     git: str = ""  # the deploy the hub ran (`deploy/<UTC stamp>-<sha>`, the session line's `git`)
@@ -77,12 +77,18 @@ def _last_t(path: Path) -> float | None:
     return None
 
 
+def _level(e: dict[str, Any]) -> int | None:
+    """The SoC thermal pressure level a stall event carries (`thermal`: 0 nominal, 1 moderate, 2 heavy; host/base/stallctx.py); None: an older hub or not macOS."""
+    level = e.get("thermal")
+    return level if isinstance(level, int) else None
+
+
 def _record(out: Session, e: dict[str, Any], wall: float) -> None:
     """One event of a session's log: a silence of a thread or of the whole process, or the ticks line it closed with."""
     if e["kind"] == "thread_stall" and isinstance(e.get("ms"), (int, float)):
-        out.silences.setdefault(str(e.get("thread")), []).append((wall, float(e["ms"]), bool(e.get("open"))))
+        out.silences.setdefault(str(e.get("thread")), []).append((wall, float(e["ms"]), bool(e.get("open")), _level(e)))
     elif e["kind"] == "process_stall" and isinstance(e.get("ms"), (int, float)):
-        out.silences.setdefault(PROCESS, []).append((wall, float(e["ms"]), False))
+        out.silences.setdefault(PROCESS, []).append((wall, float(e["ms"]), False, _level(e)))
     elif e["kind"] == "ticks" and e.get("n"):
         out.ticks, out.ticks_at = e, wall
 
@@ -134,10 +140,23 @@ def _hours(of: Iterable[Session], since: float, until: float) -> float:
 
 def _silences(of: list[Session], name: str, since: float, until: float) -> dict[str, Any]:
     """The silences of `name` inside [since, until) over the sessions `of`: those of STALL_MS or more that ended (count, per hub hour) and the longest."""
-    inside = [(ms, opened) for s in of for wall, ms, opened in s.silences.get(name, []) if since <= wall < until]
+    inside = [(ms, opened) for s in of for wall, ms, opened, _ in s.silences.get(name, []) if since <= wall < until]
     n = sum(1 for ms, opened in inside if ms >= STALL_MS and not opened)
     h = _hours(of, since, until)
     return {"n": n, "per_hour": round(n / h, 2) if h > 0 else None, "max_ms": max((ms for ms, _ in inside), default=0.0)}
+
+
+def _by_thermal(kept: list[Session], name: str, since: float, until: float) -> dict[str, dict[str, Any]]:
+    """The ended silences of STALL_MS or more of `name`, counted and with the longest, per thermal pressure level at the time ("?": none recorded). A
+    correlation, not a cause: the level is what the OS posted, and the hub's own load moves it too."""
+    out: dict[str, dict[str, Any]] = {}
+    for s in kept:
+        for wall, ms, opened, level in s.silences.get(name, []):
+            if since <= wall < until and ms >= STALL_MS and not opened:
+                row = out.setdefault("?" if level is None else str(level), {"n": 0, "max_ms": 0.0})
+                row["n"] += 1
+                row["max_ms"] = max(row["max_ms"], ms)
+    return dict(sorted(out.items()))
 
 
 def _deploys(kept: list[Session], since: float, until: float) -> list[dict[str, Any]]:
@@ -179,6 +198,7 @@ def health(sessions: Iterable[Session], since: float, until: float) -> dict[str,
         "reader": _silences(kept, READER, since, until),
         "target": _silences(kept, TARGET, since, until),
         "process": _silences(kept, PROCESS, since, until),
+        "thermal": {"reader": _by_thermal(kept, READER, since, until), "process": _by_thermal(kept, PROCESS, since, until)},
         "deploys": _deploys(kept, since, until),
         "ticks": _ticks(kept, since, until),
     }
@@ -211,7 +231,13 @@ def line(d: dict[str, Any]) -> str:
         f"process {x['process']['n']} ({x['process']['per_hour']}/h, max {x['process']['max_ms']:.0f} ms)"
         for x in d["deploys"]
     ]
-    return "\n".join([head, *rows])
+    th = d.get("thermal") or {}
+    heat = [
+        f"    thermal level at the stall ({k}): " + (", ".join(f"{lv}: {v['n']} (max {v['max_ms']:.0f} ms)" for lv, v in th[k].items()) or "none")
+        for k in ("reader", "process")
+        if k in th
+    ]
+    return "\n".join([head, *rows, *heat])
 
 
 def main(argv: list[str] | None = None) -> int:

@@ -1,11 +1,12 @@
 """The daily report's numbers that read the scheduler's own records (tools/dailyreport.py): what the test suite cost in CPU-seconds, how the queue
-and the machines did before and after the felix-only change (FELIX_ONLY_AT), and the issues' net change per label. One source each: the jobdesk
+and the machines did before and after felix leaving the jobdesk executor pool (POOL_EXIT_AT), and the issues' net change per label. One source each: the jobdesk
 ledger (`~/.local/state/jobdesk/ledger.jsonl`), its cloud ledger (`cloud-costs.jsonl`), felix's hourly bench logs (`bench/felix-<hour>.jsonl[.gz]`,
 read over ssh: they live where the load is) and the issues swept by number (tools/debtreport.py)."""
 
 from __future__ import annotations
 
 import json
+import re
 import shlex
 import statistics
 import subprocess
@@ -15,10 +16,13 @@ from pathlib import Path
 from typing import Any
 
 
-FELIX_ONLY_AT = datetime(2026, 12, 14, 22, 40, tzinfo=UTC)  # the user's change of 12-15 (local): heavy work only on felix (Agent0, 2026-12-15)
+POOL_EXIT_AT = datetime(
+    2026, 12, 14, 22, 40, tzinfo=UTC
+)  # the user's change of 12-15 (local): felix is out of the jobdesk executor pool, temporarily: it keeps its services and takes no executions (Agent0, 2026-12-15)
 SHORT_RUN_S = 180.0  # "short" tasks: the ones whose queue wait is felt (3 min)
 FELIX = "chenliangyu@100.118.39.104"
 HOUR = 3600
+SAMPLE = re.compile(r'"t": ([0-9.]+), "dt": [0-9.]+, "load": \[([0-9.]+)')  # what the ssh read keeps of each bench line: its time and the 1-minute load
 
 
 def _state() -> Path:
@@ -77,31 +81,28 @@ def cloud_usd(since: float, until: float) -> float:
 def felix_load(since: float, until: float) -> dict[str, Any] | None:
     """felix's 1-minute load over [since, until): median, p90 and max of the bench log's samples; None when felix cannot be read."""
     days = sorted({datetime.fromtimestamp(t, UTC).strftime("%Y%m%d") for t in (since, until - 1)})  # (a file is named for the hour or the restart it began at)
-    script = "cd ~/.local/state/jobdesk/bench && for f in " + " ".join(f"felix-{d}T*" for d in days) + '; do [ -f "$f" ] && zcat -f "$f"; done'
+    script = (
+        "cd ~/.local/state/jobdesk/bench && for f in "
+        + " ".join(f"felix-{d}T*" for d in days)
+        + '; do [ -f "$f" ] && zcat -f "$f" | grep -ao \'^{"t": [0-9.]*, "dt": [0-9.]*, "load": \\[[0-9.]*\'; done'
+    )
     try:
         out = subprocess.run(
             ["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=8", FELIX, "sh -c " + shlex.quote(script)], capture_output=True, text=True, timeout=60
         ).stdout
     except (OSError, subprocess.TimeoutExpired):
         return None
-    loads: list[float] = []
-    for line in out.splitlines():
-        try:
-            r = json.loads(line)
-            if since <= r["t"] < until:
-                loads.append(float(r["load"][0]))
-        except (ValueError, KeyError, TypeError, IndexError):
-            continue
+    loads = [float(m[2]) for m in SAMPLE.finditer(out) if since <= float(m[1]) < until]
     return {"n": len(loads), "median": round(statistics.median(loads), 1), "p90": round(_p90(loads), 1), "max": round(max(loads), 1)} if loads else None
 
 
-def felix_only(now: float, rows: list[dict[str, Any]] | None = None) -> dict[str, Any]:
-    """Before = the 24 h up to FELIX_ONLY_AT, after = since it: felix's load, the short tasks' wait, the cloud dollars (after: so far)."""
+def pool_exit(now: float, rows: list[dict[str, Any]] | None = None) -> dict[str, Any]:
+    """Before = the 24 h up to POOL_EXIT_AT, after = since it: felix's load, the short tasks' wait, the cloud dollars (after: so far)."""
     rows = ledger() if rows is None else rows
-    cut = FELIX_ONLY_AT.timestamp()
+    cut = POOL_EXIT_AT.timestamp()
     spans = {"before": (cut - 86400, cut), "after": (cut, max(now, cut))}
     return {
-        "cut": FELIX_ONLY_AT.isoformat(),
+        "cut": POOL_EXIT_AT.isoformat(),
         **{
             k: {"hours": round((b - a) / HOUR, 1), "load1": felix_load(a, b), "short_wait": short_waits(rows, a, b), "cloud_usd": cloud_usd(a, b)}
             for k, (a, b) in spans.items()
@@ -138,8 +139,8 @@ def render_cpu(d: dict[str, Any] | None, prev: dict[str, Any] | None, delta: Any
 
 def render_felix(d: dict[str, Any] | None) -> list[str]:
     if d is None:
-        return ["  felix-ops-only change: not yet measured"]
-    out = [f"  felix-ops-only change at {d['cut'][:16]}Z (before = 24 h up to it, after = since it):"]
+        return ["  felix out of the jobdesk executor pool: not yet measured"]
+    out = [f"  felix out of the jobdesk executor pool (temporary) since {d['cut'][:16]}Z (before = 24 h up to it, after = since it):"]
     for k in ("before", "after"):
         x = d[k]
         ld = "load1 not read" if x["load1"] is None else f"load1 median {x['load1']['median']:g} p90 {x['load1']['p90']:g} max {x['load1']['max']:g}"

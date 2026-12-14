@@ -117,3 +117,23 @@ def test_process_stalls_are_counted_apart_from_the_reader_and_split_by_deploy(tm
     assert (a["git"], a["reader"]["n"], a["process"]["n"]) == ("deploy/A-aaa", 1, 1)
     assert (b["git"], b["reader"]["n"], b["process"]["n"], b["process"]["max_ms"]) == ("deploy/B-bbb", 0, 1, 300.0)
     assert "deploy deploy/B-bbb" in linkstall.line(d)
+
+
+def test_stalls_are_counted_per_thermal_level_and_an_older_hub_counts_as_unknown(tmp_path):
+    hot = _stall(100.0, 400.0) | {"thermal": 2}
+    events = [
+        hot,
+        _stall(200.0, 500.0) | {"thermal": 0},
+        _stall(300.0, 900.0),
+        _process_stall(400.0, 2000.0) | {"thermal": 2},
+        _stall(500.0, 100.0) | {"thermal": 2},
+    ]
+    _log(tmp_path / "links", "link-20261214-000000.jsonl", events)
+    d = linkstall.daily(tmp_path, now=WALL + 3600, hours=1)
+    assert d["thermal"]["reader"] == {
+        "0": {"n": 1, "max_ms": 500.0},
+        "2": {"n": 1, "max_ms": 400.0},
+        "?": {"n": 1, "max_ms": 900.0},
+    }  # (100 ms is under STALL_MS)
+    assert d["thermal"]["process"] == {"2": {"n": 1, "max_ms": 2000.0}}
+    assert "thermal level at the stall (reader): 0: 1 (max 500 ms), 2: 1 (max 400 ms), ?: 1 (max 900 ms)" in linkstall.line(d)
