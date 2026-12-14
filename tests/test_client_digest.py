@@ -177,6 +177,14 @@ def test_a_digest_carries_a_stream_limit_and_what_the_drives_wait_for_only_while
     assert "limit" not in quiet and "waiting" not in quiet
 
 
+def test_the_idle_parks_wait_on_a_pages_lease_is_left_out_and_on_a_bench_hold_is_said():
+    """Three agents met `park.waits_for: page #N has control` after their own `sim place` and could not tell whether it blocked them."""
+    assert "park" not in digest(_frame(park={"waits_for": "page #4 (a1b2) has control", "after_s": 600}))
+    held = {"waits_for": "the bench is held by me (hands on the plate)", "after_s": 600}
+    assert digest(_frame(park=held))["park"] == held
+    assert digest(_frame(park={"in_s": 12, "after_s": 600}))["park"] == {"in_s": 12, "after_s": 600}
+
+
 def test_a_stopped_or_tripped_machine_says_what_that_is_and_the_way_on():
     """(#744: this test was deleted by 16d7ccefd without a word, and nothing else read the line an agent gets at a stop.) The stopped text names the
     agent's verbs (`power enable`, `power release`), the page's words for the same state are host/safety/boardstate.py's."""

@@ -35,6 +35,10 @@ def _facts(h: dict) -> dict[str, Any]:
     for key in SHOWN:
         if h.get(key):
             out[key] = h[key]
+    # the idle park waiting on a page's lease is no news (leasing.holder words it): the caller's own, or another's that `lease` already says. On a
+    # hold of the bench it stays: that one refuses commands
+    if str((out.get("park") or {}).get("waits_for", "")).startswith("page #"):
+        del out["park"]
     if (z := h.get("zeros") or {}).get("unverified"):
         out["zeros"] = z["reason"]
     return out
