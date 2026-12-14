@@ -198,6 +198,11 @@ def _tilt(pose: np.ndarray) -> np.ndarray:
     return np.array([lean(p) if np.isfinite(p[3:5]).all() else np.nan for p in pose])
 
 
+def _jumps(ts: np.ndarray, off: np.ndarray, cuts: list[float]) -> int:
+    """Frames that moved over 30 mm within 30 ms (no ball does), counted between target moves: the offset from the target jumps with the target."""
+    return sum(int(((np.diff(ts[a:b]) < 0.03) & (np.hypot(*np.diff(off[a:b], axis=0).T) > 30.0)).sum()) for a, b in between(ts, cuts))
+
+
 def summary(t: np.ndarray, off: np.ndarray, pose: np.ndarray, cuts: list[float] | None = None) -> dict[str, Any]:
     """The run from the ball's offset to its target (`off`, mm), `cuts` the target moves (s since t[0])."""
     ok = np.isfinite(off[:, 0])
@@ -219,7 +224,7 @@ def summary(t: np.ndarray, off: np.ndarray, pose: np.ndarray, cuts: list[float] 
         "centred_after_s": None if start is None else round(start, 2),
         "quiet": _quiet(ts, r, spans),
         "max_tilt_deg": round(float(np.nanmax(tilt)), 2),
-        "detector_jumps": int(((np.diff(ts) < 0.03) & (np.hypot(*np.diff(off[ok], axis=0).T) > 30.0)).sum()),  # (30 mm a frame: no ball)
+        "detector_jumps": _jumps(ts, off[ok], cuts or []),
         "pushes": [_push(t - t[0], tilt, ts, r, *one) for one in found],
     }
 

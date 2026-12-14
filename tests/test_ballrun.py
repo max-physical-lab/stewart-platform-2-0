@@ -47,8 +47,10 @@ def test_a_goal_step_is_no_push_and_distances_are_from_the_target_in_force():
     t = np.arange(0.0, 12.0, 0.01)
     x = np.interp(t, [0, 4, 4.8, 8, 8.2, 9, 12], [0, 0, 100, 100, 180, 100, 100])  # (a step to 100 mm at 4 s, a push to 180 at 8 s)
     off = np.stack([x, np.zeros_like(x)], 1) - goals_at(t, [(4.0, 100.0, 0.0)])
-    (push,) = summary(t, off, np.zeros((len(t), 6)), [4.0])["pushes"]
+    got = summary(t, off, np.zeros((len(t), 6)), [4.0])
+    (push,) = got["pushes"]
     assert push["peak_mm"] == 80 and 8.0 < push["t_s"] < 8.2 and push["back_s"] is not None
+    assert got["detector_jumps"] == 0  # (the offset jumps 100 mm in one frame with the target; the ball did not)
 
 
 def test_only_a_velocity_change_the_plate_could_not_give_is_an_outside_force():
