@@ -2,6 +2,7 @@
 
 import json
 import os
+import shutil
 import subprocess
 import time
 from pathlib import Path
@@ -120,3 +121,23 @@ def test_the_process_tree_is_the_descendants_parents_first_and_its_rss_a_sum(tmp
             q.kill()
             q.wait()
     assert plat(f"plat_pstart {p.pid}") == ""  # reaped
+
+
+def test_a_release_runs_the_tools_it_was_prepared_with_and_no_other_checkouts(tmp_path):
+    """#1091: under ~/deploy/<svc> -> sp2-<sha12> the shell tools are the release's own `.hwc-ops`, even though the main checkout's `.venv` has hwc;
+    a release with none (not prepared, no venv of its own) is status 78 and the remedy, never the main checkout's version."""
+    from tests.deploy_harness import ops_sh
+
+    env = {k: v for k, v in os.environ.items() if k not in ("HWC_OPS_SH", "UV_PROJECT_ENVIRONMENT", "HWC_ROOT")}
+    bare, prepared = (tmp_path / "deploy" / f"sp2-{n * 12}" for n in "ab")
+    for r in (bare, prepared):
+        r.mkdir(parents=True)
+    shutil.copytree(ops_sh(), prepared / ".hwc-ops")
+    (tmp_path / "deploy" / "sim").symlink_to(prepared)  # the service link, as launchd and the backup see it
+    run = lambda root: subprocess.run(
+        ["sh", "-c", f'. "{ROOT}/tools/plat.sh" || exit $?; echo "$HWC_OPS_SH"'], cwd=root, env={**env, "HWC_ROOT": str(root)}, capture_output=True, text=True
+    )
+    ok = run(tmp_path / "deploy" / "sim")
+    assert ok.returncode == 0 and ok.stdout.strip() == f"{tmp_path / 'deploy' / 'sim'}/.hwc-ops", ok.stderr
+    no = run(bare)
+    assert no.returncode == 78 and "prepare" in no.stderr and not no.stdout, (no.stdout, no.stderr)
