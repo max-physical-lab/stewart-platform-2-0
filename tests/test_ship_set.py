@@ -81,6 +81,14 @@ def test_a_transfer_that_dies_places_nothing(tmp_path):
     assert not (theirs(tmp_path) / "abc123").exists()
 
 
+def test_a_set_this_mac_could_not_archive_whole_places_nothing(tmp_path):
+    e = a_set(tmp_path)
+    (e / "web/assets/rig.json").chmod(0)  # tar skips it, goes on, and exits non-zero
+    r = ship(tmp_path, e)
+    assert r.returncode == 1 and "could not archive" in r.stderr, r.stdout + r.stderr
+    assert not (theirs(tmp_path) / "abc123").exists()
+
+
 def test_felix_not_answering_is_69(tmp_path):
     r = ship(tmp_path, a_set(tmp_path), ssh="exit 255")
     assert r.returncode == 69 and "does not answer ssh" in r.stderr, r.stderr

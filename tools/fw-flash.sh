@@ -2,6 +2,7 @@
 # A planned G474 reset, the one way (#938): settle the plate, stop the real hub, flash, start the hub, wait for it to be up.
 #   sh tools/fw-flash.sh <firmware.bin>     (the caller's env: UV_PROJECT_ENVIRONMENT / SP2_STATE_DIR of the deploy, as for any host.client)
 #   sh tools/fw-flash.sh                    (no image: finish a flash that was cut: its recorded image is written again and the hub started)
+# Exit: the flasher's status; 1 too when the hub did not come back (launchd did not start it, or never motor on with no fault) | 2 usage.
 # Every reset cuts the drives' supply, so a plate still holding or still sagging then sags unseen and its whole turns cannot be told apart (the
 # hub's `fw settle`, host/session/settle.py: release, wait for rest, write the pose), after a move home when the drives are on (gravity's torque on the
 # legs is lowest there: #938's 10.3 deg sag was from a sweep pose; the gearbox holds a released plate, backlash at home <= 0.7 deg). Settling is a
@@ -50,6 +51,7 @@ flash_and_restart() {
     mkdir -p "$state"
     booted_out=0
     stale=0
+    down= # why the hub is not back up: the run then fails even when the flash did not (#1089)
     if [ -f "$pend" ]; then
         stale=1
         booted_out=1
@@ -84,17 +86,24 @@ flash_and_restart() {
         if launchctl bootstrap "gui/$(id -u)" "$plist"; then
             rm -f "$pend"
         else
+            down="launchd did not start it"
             echo "the hub did not start again: launchctl bootstrap $plist (sh tools/fw-flash.sh tries again)" >&2
         fi
         s=
+        healthy=
         i=0
         while [ $i -lt 40 ]; do
             i=$((i + 1))
             sleep "$poll"
             s=$(C status)
-            case "$s" in *'"motor": "on"'*'"fault": null'*) break ;; esac
+            case "$s" in *'"motor": "on"'*'"fault": null'*) healthy=1 && break ;; esac
         done
         echo "hub after the flash: $(echo "$s" | cut -c1-300)"
+        [ -n "$healthy" ] || down=${down:-never motor on with no fault}
+    fi
+    if [ -n "$down" ]; then
+        echo "the hub is not healthy after the flash: $down" >&2
+        [ $rc -ne 0 ] || rc=1
     fi
     return $rc
 }

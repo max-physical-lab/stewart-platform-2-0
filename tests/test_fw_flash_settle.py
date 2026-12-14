@@ -20,7 +20,7 @@ def _stub(d: Path, name: str, body: str) -> None:
     p.chmod(p.stat().st_mode | stat.S_IEXEC)
 
 
-def _run(tmp_path: Path, settle_answer: str, flasher_rc: int = 0, loaded: bool = True, power: str = "off"):
+def _run(tmp_path: Path, settle_answer: str, flasher_rc: int = 0, loaded: bool = True, power: str = "off", bootstrap_rc: int = 0, fault: str = "null"):
     bindir, log = tmp_path / "bin", tmp_path / "calls.log"
     bindir.mkdir()
     # uv: `fw settle` answers what the test says (a non-zero exit with no words: no hub), `status` says the machine is up
@@ -28,14 +28,25 @@ def _run(tmp_path: Path, settle_answer: str, flasher_rc: int = 0, loaded: bool =
         bindir,
         "uv",
         f'echo "uv $*" >> {log}\ncase "$*" in *"fw settle"*) {settle_answer} ;; *"move --target home"*) echo \'{{"ok": true}}\' ;; '
-        f'*status*--full*) echo \'{{"motor": "on", "fault": null, "power": "{power}"}}\' ;; '
+        f'*status*--full*) echo \'{{"motor": "on", "fault": {fault}, "power": "{power}"}}\' ;; '
         f'*status*) echo \'{{"state": {{"power": "{power}", "mode": "idle"}}}}\' ;; esac\n',  # (the client's answer is the brief one: motor and fault only with --full, #996)
     )
-    _stub(bindir, "launchctl", f'echo "launchctl $*" >> {log}\n[ "$1" != print ] || {"exit 0" if loaded else "exit 1"}\n')
+    _stub(
+        bindir,
+        "launchctl",
+        f'echo "launchctl $*" >> {log}\n[ "$1" != bootstrap ] || exit {bootstrap_rc}\n[ "$1" != print ] || {"exit 0" if loaded else "exit 1"}\n',
+    )
     _stub(bindir, "pgrep", "exit 1\n")
     flasher = tmp_path / "flasher.sh"
     flasher.write_text(f'echo "flash $*" >> {log}\nexit {flasher_rc}\n')
-    env = {**os.environ, "PATH": f"{bindir}:{os.environ['PATH']}", "SP2_FLASHER": str(flasher), "SP2_FLASH_POLL": "0", "HOME": str(tmp_path)}
+    env = {
+        **os.environ,
+        "PATH": f"{bindir}:{os.environ['PATH']}",
+        "SP2_FLASHER": str(flasher),
+        "SP2_FLASH_POLL": "0",
+        "HOME": str(tmp_path),
+        "SP2_STATE_DIR": str(tmp_path / "state"),
+    }
     p = subprocess.run(["sh", str(ROOT / "tools/fw-flash.sh"), "fw.bin"], capture_output=True, text=True, env=env, cwd=ROOT, timeout=60, check=False)
     return p, log.read_text().splitlines() if log.exists() else []
 
@@ -82,6 +93,16 @@ def test_a_settled_plate_is_said_and_the_hub_stops_for_the_flash_and_starts_agai
 def test_a_failed_flash_still_starts_the_hub_and_keeps_its_exit_status(tmp_path):
     p, calls = _run(tmp_path, "exit 1", flasher_rc=3)
     assert p.returncode == 3 and _kinds(calls) == ["bootout", "flash", "bootstrap"]
+
+
+def test_a_hub_launchd_will_not_start_again_fails_the_run(tmp_path):
+    p, _ = _run(tmp_path, "exit 1", bootstrap_rc=5)
+    assert p.returncode == 1 and "did not start again" in p.stdout, p.stdout
+
+
+def test_a_hub_that_comes_back_unhealthy_fails_the_run(tmp_path):
+    p, _ = _run(tmp_path, "exit 1", fault='"link lost"')
+    assert p.returncode == 1 and "not healthy" in p.stdout, p.stdout
 
 
 def test_no_launchd_hub_leaves_launchd_alone(tmp_path):
