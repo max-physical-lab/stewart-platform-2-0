@@ -1,10 +1,17 @@
 """The ball detector on frames drawn from the camera model (vision/synth.py): accuracy against `Camera.project` /
 `Camera.diameter`, the sphere's-center-from-the-outline recovery, the printed markers, the glare, no ball."""
 
+import os
+from pathlib import Path
+
 import cv2
 import numpy as np
 import pytest
 
+from core.rig import rig_of
+from host.rules.applied import Applied
+from hw.ball import BALLS
+from hw.camera import Camera
 from kin.crank import pose_rotation
 from vision import ellipse, markers, synth
 from vision.cli import ball_gate
@@ -180,14 +187,37 @@ def test_a_ball_hardly_brighter_than_the_ceiling_is_tracked_through_a_lamps_refl
 
 def test_a_search_takes_no_outline_of_faint_edges_before_a_ball(cam):
     """A round thing of the expected size whose outline is strong over only part of the way (the rest 3 gray levels) beside a clear ball of
-    another size: the faint edges of a track, used in a search, took the thing and never looked at the ball (REAL 2026-12-14, #1032)."""
+    another size: the faint edges of a track, used in a search, took the thing and never looked at the ball (REAL 2026-12-14, #1032).
+    With no ball there yet, nothing is found; once it is, it is the first thing found."""
     thing, ball = np.array([380.0, 330.0]), np.array([900.0, 620.0])
     v, u = np.mgrid[0 : cam.h, 0 : cam.w].astype(np.float32)
     round_at = np.degrees(np.arctan2(v - thing[1], u - thing[0])) % 360
-    img = 100.0 + np.where(np.hypot(u - thing[0], v - thing[1]) < 100, np.where(round_at < 200, 60.0, 3.0), 0.0)
-    img = cv2.GaussianBlur((img + np.where(np.hypot(u - ball[0], v - ball[1]) < 65, 70.0, 0.0)).astype(np.float32), (0, 0), 1.5)
+    empty = 100.0 + np.where(np.hypot(u - thing[0], v - thing[1]) < 100, np.where(round_at < 200, 60.0, 3.0), 0.0)
+    full = empty + np.where(np.hypot(u - ball[0], v - ball[1]) < 65, 70.0, 0.0)
     det = Detector(DetectorSpec(d_min=60.0, d_max=330.0, d_expect=200.0, polarity="either"))
     for seed in range(8):
-        frame = np.clip(np.rint(img + np.random.default_rng(seed).normal(0, 1.0, img.shape)), 0, 255).astype(np.uint8)
-        r = det.detect(frame)
+        noise = np.random.default_rng(seed).normal(0, 1.0, u.shape)
+        before, after = (np.clip(np.rint(cv2.GaussianBlur(x.astype(np.float32), (0, 0), 1.5) + noise), 0, 255).astype(np.uint8) for x in (empty, full))
+        assert det.detect(before) is None, seed
+        r = det.detect(after)
         assert r is not None and np.hypot(*(r.px - (ball + 0.5))) < 3.0, seed
+
+
+REAL_FRAMES = Path(os.environ.get("SP2_DETECT_FRAMES", "~/sp2-state/fixtures/detect")).expanduser()
+
+
+@pytest.mark.skipif(not (REAL_FRAMES / "calibration.json").exists(), reason="no saved REAL frames on this machine")
+def test_a_search_of_saved_trial_starts_reports_only_the_ball(rig_json):
+    """Trial-start frames of REAL runs, kept outside the repo (they show the room), each searched with no prior: what is found is the ball.
+    PNGs named <run>_<frame>_<u>_<v> (half size; u, v the ball's full-size px) beside the calibration of the camera that took them (#1032)."""
+    cam = Applied.load(REAL_FRAMES / "calibration.json").camera(Camera(rig_of()))
+    det = Detector(DetectorSpec(**ball_gate(cam, BALLS["tennis"].radius * 1000)), cam.f, (cam.cx, cam.cy))
+    wrong = []
+    for path in sorted(REAL_FRAMES.glob("*.png")):
+        half = cv2.imread(str(path), cv2.IMREAD_GRAYSCALE)
+        assert half is not None, path
+        img = cv2.resize(half, None, fx=2, fy=2, interpolation=cv2.INTER_CUBIC)
+        at = np.array(path.stem.split("_")[-2:], float)
+        if (r := det.detect(img)) is not None and np.hypot(*(r.px - at)) > 60.0:
+            wrong.append((path.name, r.px.round().tolist(), round(float(r.d_px))))
+    assert not wrong
