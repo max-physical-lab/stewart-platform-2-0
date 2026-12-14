@@ -199,6 +199,8 @@ def _start(live, page, p, rec, snap, ctx, hold) -> None:
         with realsessionrec.handover(live, s) as given, s.runner.lock:
             live.stops.check(epoch)  # (a Stop during the build holds the machine: the way home must not be installed over that Hold)
             s.require_on()  # (again, under the lock: the tick that takes an Enable in cannot run now, and would drop this install if it had not)
+            if (why := zerogate.drive_gate(live, installing=True)) is not None:
+                raise ValueError(f"not run: {why}")
             if not np.allclose(s.host.setpoint, since):  # (a Balance still running or going level: the way home would start with a jump)
                 raise ValueError(f"mode {p.request.mode}: not run: the machine moved while it was certified")
             if p.request.at is not None:

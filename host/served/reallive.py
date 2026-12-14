@@ -33,6 +33,7 @@ import numpy as np
 from hwc.serve.inbox import Inbox
 
 from host.base.rigdata import PLATFORM
+from host.cal import zerogate
 from host.session import leasing, machsel
 from host.contract import verbs
 from host import jsonlog
@@ -445,10 +446,9 @@ class RealLive:
     # ---- the drive: a mode a page started runs on the host under its lease (the watchdog holds it when that page lets go) ----
 
     def drive(self, page, mode, recording: realrecord.ServedRecording | None = None, since=None, epoch: int | None = None) -> None:
-        """A mode the page `page` started (a script): the host's from now, under that page's lease; `recording` taps the host from the same tick.
-        `since` (a certified start: the setpoint it was certified from) has what the certification (up to 2·policy.CERTIFY_S s) assumed looked at again
-        under the tick's lock, ValueError if not: the machine still on, the lease still the page's, no script running, the setpoint where it was;
-        `epoch` (the Stop count taken before certifying): no Stop since (check_stop)."""
+        """A mode the page `page` started, the host's from now under that page's lease; `recording` taps the host from the same tick. `since` (the setpoint
+        a start was certified from) has what certification assumed looked at again under the tick's lock (ValueError): on, the gate, the lease, no
+        script, the setpoint where it was; `epoch` (the Stop count taken before certifying): no Stop since (check_stop)."""
         s, _ = self.snapshot()
         with realsessionrec.handover(self, s) as given, s.runner.lock:
             h = s.host
@@ -456,6 +456,8 @@ class RealLive:
             seen = self.stops.epoch  # (the thaw below is kept only if no Stop came since: thaw_if_no_stop)
             if since is not None:
                 s.require_on()
+                if (why := zerogate.drive_gate(self, installing=True)) is not None:
+                    raise ValueError(f"not run: {why}")
                 if page is not None and self.lease.holder != page:
                     raise ValueError("not run: the lease moved on while it was certified")
                 if page is None and not isinstance(h.mode, Hold):  # (the idle park gives way to whatever was started meanwhile)
@@ -469,10 +471,8 @@ class RealLive:
                 realsessionrec.yield_auto(self, recording, given)
                 recording.attach(h, s.machine, s.runner, camera=realrecord.camera_of(self))
             h.mode, self.started_by, self.recs.recording = mode, page, recording  # (the mode carries the session's label: Move, Script, Stream, #199, #843)
-            # the last step: a NEW drive is installed, so the trim follows its target again (a Stop froze it: _stop_everything_trim). Only here,
-            # after every fallible step above, so a failed install leaves the freeze as it was (round 7 P1, P2); and only if no Stop came since
-            # (docs/pitfalls.md#trim-freeze-rule)
-            # (round 10: the Stop's freeze is written under the admission lock alone, so the thaw is ordered by it, not by the runner's lock)
+            # a NEW drive thaws the trim a Stop froze: last, after every fallible step, and only if no Stop came since (docs/pitfalls.md#trim-freeze-rule;
+            # the Stop writes its freeze under the admission lock alone, so that lock orders the thaw, not the runner's)
             self.stops.thaw_if_no_stop(seen)
 
     def start_trial(self, page, p, rec, sig: str, epoch: int | None = None) -> None:

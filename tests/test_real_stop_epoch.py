@@ -294,3 +294,28 @@ def test_a_stop_between_the_two_checks_refuses_start_trial_and_installs_no_trial
             epoch,
         )
     assert stub.trials.trial is None and stub.trials.meter is None, "a refused trial installed bookkeeping"
+
+
+@pytest.mark.parametrize("which", ["move", "balance"])
+def test_a_hold_that_arose_while_the_start_was_certified_or_built_refuses_the_install(monkeypatch, which):
+    """#1163: the gate at admission says nothing of what arose while the way was certified or the mode built (seconds): both install points ask again."""
+    import host.session.automodes as automodes
+
+    live, _ = make_live(monkeypatch, lambda live_: None)
+    installed: list = []
+
+    def arise():
+        live.session.machine.hold_enable = "cal_pending: test hold"
+
+    if which == "move":
+        live.planning = None
+        monkeypatch.setattr(realmove, "ask", lambda walks, name, *a, watch=None: arise() or SimpleNamespace(T=1.0, Tmin=1.0, binding="x"))
+        cmd, start = GO, realmove.start
+    else:
+        balance_fakes(monkeypatch, live)
+        monkeypatch.setattr(automodes, "build", lambda ctx, mode, way: arise() or SimpleNamespace(label="balance"))
+        monkeypatch.setattr(live, "start_trial", lambda *a, **k: installed.append(a))
+        cmd, start = {"type": "mode", "mode": "balance", "secs": 1.0}, realmodes.start
+    with pytest.raises(ValueError, match="not run: cal_pending: test hold"):
+        start(live, 1, cmd)
+    assert live.session.host.mode is None and not installed, "nothing is installed"

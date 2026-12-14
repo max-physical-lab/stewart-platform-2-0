@@ -32,12 +32,16 @@ def gate(live) -> str | None:
     return f"{why}; the hub takes a camera still itself (the plate IMU can only confirm a doubt, never lift it; nothing moves)"
 
 
-def drive_gate(live) -> str | None:
+def drive_gate(live, installing: bool = False) -> str | None:
     """Why a verb that moves the plate is refused now, or None: an Enable hold stands (a whole turn or a calibration write in doubt: the power rules
     refuse Enable for it in the same words, and a plate already on must not move either), a stall, `gate`, or an unchecked state (`unseen`). Every
-    driving verb asks here (SC9, #1110)."""
-    if (held := live.session.machine.hold_enable) is not None:
+    driving verb asks here (SC9, #1110), and the two install points ask again (`installing`, #1163) for what arose while the way was certified or the
+    mode built: under the runner's lock, so from memory alone, nothing read or asked for; freshness is the admission's."""
+    m = live.session.machine
+    if (held := m.hold_enable) is not None:
         return f"{held}; {HELD_HINTS[held_code(held)]}"
+    if installing:
+        return stalled(live) or zeros_refusal(m.zeros_unverified, m.zeros_injected)
     return stalled(live) or gate(live) or unseen(live)
 
 
