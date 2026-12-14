@@ -1,6 +1,7 @@
 """deploy/cloud/ and tools/cloud.py fetch with a fake `aws` on PATH (no AWS is reached). Proves: down.sh and up.sh change only the
 template's MaxvCpus parameter (one owner of maxvCpus, through deploy); the job role writes runs/ only and reads bundles/ only; the
-budget action (the spend guard) is in the template; fetch refuses an unfinished job, a missing exit_code and an empty out/ for a job
+budget action (the spend guard) is in the template; the region is one setting and only the home region's stack takes the guard's
+parameters and refuses --delete; fetch refuses an unfinished job, a missing exit_code and an empty out/ for a job
 that declared outputs."""
 
 import json
@@ -16,10 +17,12 @@ ROOT = Path(__file__).resolve().parent.parent
 CLOUD = ROOT / "deploy" / "cloud"
 TOOLS = ROOT / "tools"
 JOB = "0f1e2d3c-4b5a-4968-8777-665544332211"
+HOME = {"SP2_CLOUD_REGION": "ap-northeast-1"}
 FAKE_AWS = """#!/bin/sh
 # records each call (one line per argv word, then <<END>>); answers from $FAKE_AWS_DIR/<service>_<op>.out / .rc
-[ "$1" = --region ] && shift 2
-{ for a in "$@"; do printf '%s\\n' "$a"; done; echo '<<END>>'; } >> "$FAKE_AWS_LOG"
+region=
+if [ "$1" = --region ]; then region=$2; shift 2; fi
+{ for a in "$@"; do printf '%s\\n' "$a"; done; [ -z "$region" ] || printf '%s\\n' --region "$region"; echo '<<END>>'; } >> "$FAKE_AWS_LOG"
 key="$1_$2"
 [ ! -e "$FAKE_AWS_DIR/$key.out" ] || cat "$FAKE_AWS_DIR/$key.out"
 [ ! -e "$FAKE_AWS_DIR/$key.rc" ] || exit "$(cat "$FAKE_AWS_DIR/$key.rc")"
@@ -45,6 +48,8 @@ class Fake:
             "SP2_CLOUD_ALERT_EMAIL": "alert@example.invalid",
             "SP2_CLOUD_CREDIT_BALANCE_USD": "100",
         }  # up.sh has no default: the test names its own
+        self.answer("ec2_describe-vpcs", "vpc-1\n")
+        self.answer("ec2_describe-subnets", "subnet-a\tsubnet-b\n")
 
     def answer(self, key: str, text: str, rc: int | None = None) -> None:
         (self.dir / f"{key}.out").write_text(text)
@@ -102,14 +107,59 @@ def test_up_restores_the_maxvcpus_parameter_after_down(tmp_path):
 def test_up_refuses_without_the_alert_address(tmp_path):
     f = Fake(tmp_path)
     f.env.pop("SP2_CLOUD_ALERT_EMAIL")
-    assert sh(f, "up.sh").returncode != 0 and not f.find("cloudformation", "deploy")
+    assert sh(f, "up.sh", extra=HOME).returncode != 0 and not f.find("cloudformation", "deploy")
+
+
+# -- the region: one setting ---------------------------------------------------------------------------------------------------
+
+
+def test_up_deploys_to_the_region_file_and_takes_no_guard_parameters_outside_home(tmp_path):
+    f = Fake(tmp_path)
+    f.env.pop("SP2_CLOUD_REGION", None)
+    f.env.pop("SP2_CLOUD_ALERT_EMAIL")
+    r = sh(f, "up.sh")
+    assert r.returncode == 0, r.stderr
+    deploy = f.find("cloudformation", "deploy")[-1]
+    assert deploy[deploy.index("--region") + 1] == (CLOUD / "region").read_text().strip() != "ap-northeast-1"
+    assert {"VpcId=vpc-1", "SubnetIds=subnet-a,subnet-b"} <= set(deploy_overrides(f))
+    assert not [w for w in deploy_overrides(f) if w.startswith(("AlertEmail=", "CreditBalanceUsd="))]
+
+
+def test_the_home_stack_takes_the_guard_parameters_and_is_never_deleted(tmp_path):
+    f = Fake(tmp_path)
+    assert sh(f, "up.sh", extra=HOME).returncode == 0
+    guard = f.find("cloudformation", "deploy")[-1]
+    assert "guard.yaml" in guard and "AlertEmail=alert@example.invalid" in guard and "CreditBalanceUsd=100" in guard
+    assert sh(f, "down.sh", "--delete", extra=HOME).returncode != 0 and not f.find("cloudformation", "delete-stack")
+
+
+@pytest.mark.parametrize("env", [{}, HOME])
+def test_the_tool_and_the_scripts_read_the_same_region(env):
+    want = env.get("SP2_CLOUD_REGION") or (CLOUD / "region").read_text().strip()
+    base = {k: v for k, v in os.environ.items() if k != "SP2_CLOUD_REGION"}
+    got = subprocess.run(
+        [sys.executable, "-c", "import cloud_aws; print(cloud_aws.REGION)"], cwd=TOOLS, env={**base, **env}, capture_output=True, text=True, timeout=60
+    )
+    assert got.stdout.strip() == want, got.stderr
+
+
+def test_the_template_of_every_region_has_no_budget_type():
+    assert "AWS::Budgets::" not in "".join(x for x in _template().splitlines() if not x.lstrip().startswith("#"))
+
+
+def test_every_account_wide_resource_is_the_home_regions_only():
+    t = _template()
+    for name in ("SpotFleetRole", "InstanceRole", "InstanceProfile", "BatchServiceLinkedRole", "SpendGuardPolicy", "BudgetActionRole", "ParkQueueRole"):
+        assert "Condition: Home" in _resource(t, name), name
+    for name in ("Bucket", "JobRole", "ComputeEnvironment", "JobQueue", "JobDefinition"):
+        assert "Condition: Home" not in _resource(t, name), name
 
 
 # -- the template: job role and spend guard -----------------------------------------------------------------------------------
 
 
-def _template() -> str:
-    return (CLOUD / "batch.yaml").read_text()
+def _template(name: str = "batch.yaml") -> str:
+    return (CLOUD / name).read_text()
 
 
 def test_job_role_writes_runs_only_and_reads_bundles_only():
@@ -131,12 +181,12 @@ def _resource(t: str, name: str) -> str:
 def test_spend_guard_is_a_budget_action_on_the_existing_budget():
     """Two budget actions on the stack's own credit budget: ACTUAL at the guard threshold, FORECASTED at 100 %. Both attach the spend-guard policy."""
     t = _template()
-    assert "BudgetName: mpl-credit-guard" in _resource(t, "CreditBudget")
+    assert "BudgetName: mpl-credit-guard" in _resource(_template("guard.yaml"), "CreditBudget")
     for name, notification, threshold in (
         ("SpendGuardActionActual", "ACTUAL", "!Ref GuardThresholdPercent"),
         ("SpendGuardActionForecast", "FORECASTED", "100"),
     ):
-        action = _resource(t, name)
+        action = _resource(_template("guard.yaml"), name)
         assert "Type: AWS::Budgets::BudgetsAction" in action, name
         assert "BudgetName: !Ref CreditBudget" in action, name
         assert "ActionType: APPLY_IAM_POLICY" in action and "ApprovalModel: AUTOMATIC" in action, name

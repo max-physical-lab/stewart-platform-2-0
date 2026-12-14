@@ -1,5 +1,5 @@
-"""tools/cloud.py's AWS side: every call is the `aws` CLI (the lab's one configured profile) in ap-northeast-1. Nothing here decides
-anything; it runs the command and parses the answer. Stack name and region are the deploy/cloud/ constants."""
+"""tools/cloud.py's AWS side: every call is the `aws` CLI (the lab's one configured profile) in the region of deploy/cloud/region (one line;
+SP2_CLOUD_REGION overrides it). Nothing here decides anything; it runs the command and parses the answer."""
 
 from __future__ import annotations
 
@@ -10,7 +10,7 @@ import subprocess
 from pathlib import Path
 from typing import Any
 
-REGION = "ap-northeast-1"
+REGION = os.environ.get("SP2_CLOUD_REGION") or (Path(__file__).resolve().parent.parent / "deploy" / "cloud" / "region").read_text().strip()
 STACK = os.environ.get("SP2_CLOUD_STACK", "max-physical-lab-cloud")
 LOG_GROUP = "/aws/batch/max-physical-lab"
 LAB_TAG = {"lab": "max-physical-lab"}

@@ -1,16 +1,16 @@
 # The lab's cloud tier: AWS Batch on Spot, scale-to-zero. Deployed by deploy/cloud/up.sh, parked by down.sh.
 # Money rules (CLAUDE.md, user): Spot only; no NAT, load balancer, on-demand, Elastic IP or always-on resource; the default VPC's public
 # subnets with public IPs; everything tagged lab=max-physical-lab; logs and every object expire after 14 days.
+# One stack per region. What the account has once (IAM roles, the service-linked role, the spend guard) is in the home region's stack only
+# (condition Home); another region's stack names those roles and adds only its own bucket, job role, queue and compute environment.
 AWSTemplateFormatVersion: "2010-09-09"
 Description: max-physical-lab cloud compute (AWS Batch, Spot, minvCpus 0)
 
 Parameters:
   VpcId:
     Type: AWS::EC2::VPC::Id
-    Default: vpc-033fcbefb86a1d0ad
   SubnetIds:
     Type: List<AWS::EC2::Subnet::Id>
-    Default: subnet-033f0e87dab409f61,subnet-04c47220dddfa853e,subnet-0c292071ecafa51e6
   MaxvCpus:
     Type: Number
     Default: 32
@@ -23,23 +23,13 @@ Parameters:
     Type: Number
     Default: 3600
     Description: Default cap per attempt (a submit may set its own); a hung job cannot hold the box past it.
-  AlertEmail:
-    Type: String
-    Description: "Address the spend guard budget action notifies. No default; up.sh passes SP2_CLOUD_ALERT_EMAIL."
-  CreditBalanceUsd:
-    Type: Number
-    MinValue: 1
-    Description: "The AWS credit balance left, in USD, that the spend guard protects (gross spend is compared with it). No default: set it to the balance on the Billing console when deploying, and again when it changes."
-  GuardThresholdPercent:
-    Type: Number
-    Default: 90
-    MinValue: 10
-    MaxValue: 100
-    Description: "Percent of CreditBalanceUsd at which the guard fires (ACTUAL). The margin covers Budgets' data lag (hours)."
   SubmitterUserName:
     Type: String
     Default: MaxChen228
     Description: "The IAM user that submits jobs (tools/cloud.py); the spend guard denies it batch:SubmitJob and ec2:RunInstances."
+
+Conditions:
+  Home: !Equals [!Ref "AWS::Region", ap-northeast-1]  # deploy/cloud/region.sh HOME_REGION
 
 Resources:
   LogGroup:
@@ -56,7 +46,7 @@ Resources:
     DeletionPolicy: Retain
     UpdateReplacePolicy: Retain
     Properties:
-      BucketName: !Sub max-physical-lab-cloud-${AWS::AccountId}
+      BucketName: !If [Home, !Sub "max-physical-lab-cloud-${AWS::AccountId}", !Sub "max-physical-lab-cloud-${AWS::AccountId}-${AWS::Region}"]
       PublicAccessBlockConfiguration:
         BlockPublicAcls: true
         BlockPublicPolicy: true
@@ -78,11 +68,13 @@ Resources:
           Value: max-physical-lab
 
   BatchServiceLinkedRole:
+    Condition: Home
     Type: AWS::IAM::ServiceLinkedRole
     Properties:
       AWSServiceName: batch.amazonaws.com
 
   SpotFleetRole:
+    Condition: Home
     Type: AWS::IAM::Role
     Properties:
       RoleName: mpl-batch-spot-fleet
@@ -100,6 +92,7 @@ Resources:
           Value: max-physical-lab
 
   InstanceRole:
+    Condition: Home
     Type: AWS::IAM::Role
     Properties:
       RoleName: mpl-batch-instance
@@ -117,6 +110,7 @@ Resources:
           Value: max-physical-lab
 
   InstanceProfile:
+    Condition: Home
     Type: AWS::IAM::InstanceProfile
     Properties:
       InstanceProfileName: mpl-batch-instance
@@ -126,7 +120,7 @@ Resources:
   JobRole:
     Type: AWS::IAM::Role
     Properties:
-      RoleName: mpl-batch-job
+      RoleName: !If [Home, mpl-batch-job, !Sub "mpl-batch-job-${AWS::Region}"]
       AssumeRolePolicyDocument:
         Version: "2012-10-17"
         Statement:
@@ -151,58 +145,8 @@ Resources:
         - Key: lab
           Value: max-physical-lab
 
-  # Spend guard (credits only). Budgets measures GROSS spend (IncludeCredit false: the credits do not net it out), against a limit equal to the
-  # AWS credit balance left (parameter CreditBalanceUsd). Gross spend reaches the limit only once the credits are used up, so the guard fires
-  # at GuardThresholdPercent of it (default 90, the margin for Budgets' data lag of hours), before any charge is billed. Two triggers: ACTUAL
-  # (at the threshold) and FORECASTED (the forecast reaches 100%). Each does two things: the budget action attaches SpendGuardPolicy to the
-  # submitter (denies batch:SubmitJob and ec2:RunInstances: built-in, no code), and the budget's SNS topic runs ParkQueue (below), which stops
-  # Batch's own scaling, which the user policy cannot reach: MaxvCpus 0, job queue DISABLED, RUNNABLE/PENDING/SUBMITTED jobs terminated.
-  # Running jobs end at their attempt timeout (JobTimeoutSeconds, at most 6 h). Re-arm after a deliberate decision (runbook: docs/compute.md).
-  CreditBudget:
-    Type: AWS::Budgets::Budget
-    Properties:
-      Budget:
-        BudgetName: mpl-credit-guard
-        BudgetType: COST
-        TimeUnit: MONTHLY
-        BudgetLimit:
-          Amount: !Ref CreditBalanceUsd
-          Unit: USD
-        CostTypes:
-          IncludeCredit: false
-          IncludeRefund: false
-          IncludeTax: true
-          IncludeSubscription: true
-          IncludeSupport: true
-          IncludeRecurring: true
-          IncludeOtherSubscription: true
-          IncludeUpfront: true
-          IncludeDiscount: true
-          UseBlended: false
-          UseAmortized: false
-      NotificationsWithSubscribers:
-        - Notification:
-            NotificationType: ACTUAL
-            ComparisonOperator: GREATER_THAN
-            Threshold: !Ref GuardThresholdPercent
-            ThresholdType: PERCENTAGE
-          Subscribers:
-            - SubscriptionType: EMAIL
-              Address: !Ref AlertEmail
-            - SubscriptionType: SNS
-              Address: !Ref SpendAlertTopic
-        - Notification:
-            NotificationType: FORECASTED
-            ComparisonOperator: GREATER_THAN
-            Threshold: 100
-            ThresholdType: PERCENTAGE
-          Subscribers:
-            - SubscriptionType: EMAIL
-              Address: !Ref AlertEmail
-            - SubscriptionType: SNS
-              Address: !Ref SpendAlertTopic
-
   SpendGuardPolicy:
+    Condition: Home
     Type: AWS::IAM::ManagedPolicy
     Properties:
       ManagedPolicyName: mpl-spend-guard
@@ -215,6 +159,7 @@ Resources:
             Resource: "*"
 
   BudgetActionRole:
+    Condition: Home
     Type: AWS::IAM::Role
     Properties:
       RoleName: mpl-budget-action
@@ -240,51 +185,8 @@ Resources:
         - Key: lab
           Value: max-physical-lab
 
-  SpendGuardActionActual:
-    Type: AWS::Budgets::BudgetsAction
-    Properties:
-      BudgetName: !Ref CreditBudget
-      NotificationType: ACTUAL
-      ActionType: APPLY_IAM_POLICY
-      ApprovalModel: AUTOMATIC
-      ActionThreshold:
-        ActionThresholdType: PERCENTAGE
-        ActionThresholdValue: !Ref GuardThresholdPercent
-      ExecutionRoleArn: !GetAtt BudgetActionRole.Arn
-      Definition:
-        IamActionDefinition:
-          PolicyArn: !Ref SpendGuardPolicy
-          Users: [!Ref SubmitterUserName]
-      Subscribers:
-        - SubscriptionType: EMAIL
-          Address: !Ref AlertEmail
-      ResourceTags:
-        - Key: lab
-          Value: max-physical-lab
-
-  SpendGuardActionForecast:
-    Type: AWS::Budgets::BudgetsAction
-    Properties:
-      BudgetName: !Ref CreditBudget
-      NotificationType: FORECASTED
-      ActionType: APPLY_IAM_POLICY
-      ApprovalModel: AUTOMATIC
-      ActionThreshold:
-        ActionThresholdType: PERCENTAGE
-        ActionThresholdValue: 100
-      ExecutionRoleArn: !GetAtt BudgetActionRole.Arn
-      Definition:
-        IamActionDefinition:
-          PolicyArn: !Ref SpendGuardPolicy
-          Users: [!Ref SubmitterUserName]
-      Subscribers:
-        - SubscriptionType: EMAIL
-          Address: !Ref AlertEmail
-      ResourceTags:
-        - Key: lab
-          Value: max-physical-lab
-
   SpendAlertTopic:
+    Condition: Home
     Type: AWS::SNS::Topic
     Properties:
       TopicName: mpl-spend-alert
@@ -293,6 +195,7 @@ Resources:
           Value: max-physical-lab
 
   SpendAlertTopicPolicy:
+    Condition: Home
     Type: AWS::SNS::TopicPolicy
     Properties:
       Topics: [!Ref SpendAlertTopic]
@@ -309,6 +212,7 @@ Resources:
                 aws:SourceAccount: !Ref AWS::AccountId
 
   ParkQueueRole:
+    Condition: Home
     Type: AWS::IAM::Role
     Properties:
       RoleName: mpl-park-queue
@@ -334,6 +238,7 @@ Resources:
           Value: max-physical-lab
 
   ParkQueue:
+    Condition: Home
     Type: AWS::Lambda::Function
     Properties:
       FunctionName: mpl-park-queue
@@ -380,6 +285,7 @@ Resources:
           Value: max-physical-lab
 
   ParkQueueSubscription:
+    Condition: Home
     Type: AWS::SNS::Subscription
     Properties:
       TopicArn: !Ref SpendAlertTopic
@@ -387,6 +293,7 @@ Resources:
       Endpoint: !GetAtt ParkQueue.Arn
 
   ParkQueuePermission:
+    Condition: Home
     Type: AWS::Lambda::Permission
     Properties:
       FunctionName: !Ref ParkQueue
@@ -405,7 +312,9 @@ Resources:
 
   ComputeEnvironment:
     Type: AWS::Batch::ComputeEnvironment
-    DependsOn: BatchServiceLinkedRole
+    Metadata:
+      # (a Ref orders creation after the role where this stack makes it; DependsOn cannot name a resource a condition leaves out)
+      After: !If [Home, !Ref BatchServiceLinkedRole, account]
     Properties:
       Type: MANAGED
       State: ENABLED
@@ -421,8 +330,8 @@ Resources:
         Subnets: !Ref SubnetIds
         SecurityGroupIds:
           - !Ref SecurityGroup
-        InstanceRole: !GetAtt InstanceProfile.Arn
-        SpotIamFleetRole: !GetAtt SpotFleetRole.Arn
+        InstanceRole: !If [Home, !GetAtt InstanceProfile.Arn, !Sub "arn:${AWS::Partition}:iam::${AWS::AccountId}:instance-profile/mpl-batch-instance"]
+        SpotIamFleetRole: !If [Home, !GetAtt SpotFleetRole.Arn, !Sub "arn:${AWS::Partition}:iam::${AWS::AccountId}:role/mpl-batch-spot-fleet"]
         Tags:
           lab: max-physical-lab
 

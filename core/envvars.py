@@ -29,6 +29,7 @@ REGISTRY: dict[str, str] = {
     "SP2_TRUTH_BALL": "the emulated hub's physical ball when the host should not know it (rand:<seed>, tennis:roll_s=3e-3, ...: hw/ballsample.py); unset: the ball it believes (host.server --truth-ball)",
     "SP2_BALL": "Balance's ball on a hub (golf, tennis, ...: hw/ball.py BALLS); unset: the bench's ball, hw/ball.py BENCH (host.server --ball)",
     "SP2_CAMERA": "camera source a hub takes: none, emu, usb:<i>, video:<f> (host.server --camera)",
+    "SP2_CLOUD_REGION": "the AWS region of the cloud tier for one command (default: the line in deploy/cloud/region)",
     "SP2_CLOUD_ALERT_EMAIL": "address the cloud spend guard's budget action notifies; required by deploy/cloud/up.sh, no default",
     "SP2_CLOUD_CREDIT_BALANCE_USD": "AWS credit balance left in USD that the cloud spend guard protects; required at deploy, no default",
     "SP2_CLOUD_JOB_TIMEOUT_S": "time limit of one cloud batch job in seconds (default 3600)",

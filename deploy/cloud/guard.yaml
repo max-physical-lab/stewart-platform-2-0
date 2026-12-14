@@ -1,0 +1,119 @@
+# The spend guard's budget and its two actions, in the home region only: CloudFormation outside it does not know the AWS::Budgets types,
+# condition or not. Deployed by up.sh after batch.yaml, whose names (policy, role, topic) it uses.
+AWSTemplateFormatVersion: "2010-09-09"
+Description: max-physical-lab cloud spend guard (AWS Budgets)
+
+Parameters:
+  AlertEmail:
+    Type: String
+    Description: "The address the spend guard budget action notifies (up.sh passes SP2_CLOUD_ALERT_EMAIL)."
+  CreditBalanceUsd:
+    Type: Number
+    MinValue: 1
+    Description: "The AWS credit balance left, in USD, that the spend guard protects (gross spend is compared with it; up.sh passes SP2_CLOUD_CREDIT_BALANCE_USD)."
+  GuardThresholdPercent:
+    Type: Number
+    Default: 90
+    MinValue: 10
+    MaxValue: 100
+    Description: "Percent of CreditBalanceUsd at which the guard fires (ACTUAL). The margin covers Budgets' data lag (hours)."
+  SubmitterUserName:
+    Type: String
+    Default: MaxChen228
+    Description: "The IAM user that submits jobs (tools/cloud.py); the spend guard denies it batch:SubmitJob and ec2:RunInstances."
+
+Resources:
+  # Spend guard (credits only). Budgets measures GROSS spend (IncludeCredit false: the credits do not net it out), against a limit equal to the
+  # AWS credit balance left (parameter CreditBalanceUsd). Gross spend reaches the limit only once the credits are used up, so the guard fires
+  # at GuardThresholdPercent of it (default 90, the margin for Budgets' data lag of hours), before any charge is billed. Two triggers: ACTUAL
+  # (at the threshold) and FORECASTED (the forecast reaches 100%). Each does two things: the budget action attaches SpendGuardPolicy to the
+  # submitter (denies batch:SubmitJob and ec2:RunInstances: built-in, no code), and the budget's SNS topic runs ParkQueue (below), which stops
+  # Batch's own scaling, which the user policy cannot reach: MaxvCpus 0, job queue DISABLED, RUNNABLE/PENDING/SUBMITTED jobs terminated.
+  # Running jobs end at their attempt timeout (JobTimeoutSeconds, at most 6 h). Re-arm after a deliberate decision (runbook: docs/compute.md).
+  CreditBudget:
+    Type: AWS::Budgets::Budget
+    Properties:
+      Budget:
+        BudgetName: mpl-credit-guard
+        BudgetType: COST
+        TimeUnit: MONTHLY
+        BudgetLimit:
+          Amount: !Ref CreditBalanceUsd
+          Unit: USD
+        CostTypes:
+          IncludeCredit: false
+          IncludeRefund: false
+          IncludeTax: true
+          IncludeSubscription: true
+          IncludeSupport: true
+          IncludeRecurring: true
+          IncludeOtherSubscription: true
+          IncludeUpfront: true
+          IncludeDiscount: true
+          UseBlended: false
+          UseAmortized: false
+      NotificationsWithSubscribers:
+        - Notification:
+            NotificationType: ACTUAL
+            ComparisonOperator: GREATER_THAN
+            Threshold: !Ref GuardThresholdPercent
+            ThresholdType: PERCENTAGE
+          Subscribers:
+            - SubscriptionType: EMAIL
+              Address: !Ref AlertEmail
+            - SubscriptionType: SNS
+              Address: !Sub arn:${AWS::Partition}:sns:${AWS::Region}:${AWS::AccountId}:mpl-spend-alert
+        - Notification:
+            NotificationType: FORECASTED
+            ComparisonOperator: GREATER_THAN
+            Threshold: 100
+            ThresholdType: PERCENTAGE
+          Subscribers:
+            - SubscriptionType: EMAIL
+              Address: !Ref AlertEmail
+            - SubscriptionType: SNS
+              Address: !Sub arn:${AWS::Partition}:sns:${AWS::Region}:${AWS::AccountId}:mpl-spend-alert
+
+  SpendGuardActionActual:
+    Type: AWS::Budgets::BudgetsAction
+    Properties:
+      BudgetName: !Ref CreditBudget
+      NotificationType: ACTUAL
+      ActionType: APPLY_IAM_POLICY
+      ApprovalModel: AUTOMATIC
+      ActionThreshold:
+        ActionThresholdType: PERCENTAGE
+        ActionThresholdValue: !Ref GuardThresholdPercent
+      ExecutionRoleArn: !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:role/mpl-budget-action
+      Definition:
+        IamActionDefinition:
+          PolicyArn: !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:policy/mpl-spend-guard
+          Users: [!Ref SubmitterUserName]
+      Subscribers:
+        - SubscriptionType: EMAIL
+          Address: !Ref AlertEmail
+      ResourceTags:
+        - Key: lab
+          Value: max-physical-lab
+
+  SpendGuardActionForecast:
+    Type: AWS::Budgets::BudgetsAction
+    Properties:
+      BudgetName: !Ref CreditBudget
+      NotificationType: FORECASTED
+      ActionType: APPLY_IAM_POLICY
+      ApprovalModel: AUTOMATIC
+      ActionThreshold:
+        ActionThresholdType: PERCENTAGE
+        ActionThresholdValue: 100
+      ExecutionRoleArn: !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:role/mpl-budget-action
+      Definition:
+        IamActionDefinition:
+          PolicyArn: !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:policy/mpl-spend-guard
+          Users: [!Ref SubmitterUserName]
+      Subscribers:
+        - SubscriptionType: EMAIL
+          Address: !Ref AlertEmail
+      ResourceTags:
+        - Key: lab
+          Value: max-physical-lab
