@@ -36,7 +36,7 @@ def backfill(path: Path | None = None) -> int:
 
 def summary(rows: list[dict], task: str | None = None, machine: str | None = None, by_commit: bool = False) -> dict:
     """{(task, machine): {"n": trials, axis: (mean, min, max)}} over the agent rows with axes and a conclusive score; `by_commit`: one group per tree commit, key (task, machine, commit)."""
-    groups: dict[tuple[str, str], list[dict]] = {}
+    groups: dict[tuple[str | None, ...], list[dict]] = {}
     for r in rows:
         if r.get("who") == "agent" and r.get("axes") and not r.get("inconclusive") and task in (None, r["task"]) and machine in (None, r["machine"]):
             groups.setdefault((r["task"], r["machine"], *([r.get("commit")] if by_commit else [])), []).append({"total": r["total"], **r["axes"]})

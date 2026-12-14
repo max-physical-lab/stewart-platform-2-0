@@ -211,6 +211,7 @@ strict = [
     "tests/lane_box.py",
     "tests/rays.py",
     "tests/stories.py",
+    "tests/test_agentbench_coverage.py",
     "tests/test_allowance_gate.py",
     "tests/test_balancer.py",
     "tests/test_ballbody.py",
