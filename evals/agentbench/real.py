@@ -255,7 +255,9 @@ def prepare(task: str, seed: int, url: str, args: dict) -> tuple[Case, str]:
     case, setup = build(task, seed, session)
     hub = RealHub(url, args.get("hold")).start()
     session["runs_before"] = len(recorded(hub))
-    session["t0"] = max((r["at"] for r in recorded(hub, auto=True)), default=0)  # (the hub's own clock: every recording after it is this trial's, the automatic ones too)
+    session["t0"] = max(
+        (r["at"] for r in recorded(hub, auto=True)), default=0
+    )  # (the hub's own clock: every recording after it is this trial's, the automatic ones too)
     case.truth["runs_before"] = session["runs_before"]
     setup(hub, case)
     case.truth["ball_before"] = ball_on_plate(hub)
