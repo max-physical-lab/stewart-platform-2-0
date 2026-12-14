@@ -86,7 +86,7 @@ def test_a_wait_that_times_out_says_who_holds_it_up_and_which_wait_would_work():
     frame = {"t": 80.0, "host": host, "lease": {"holder": 6, "who": "run long-sweep", "ttl": 3.0}}
     c = cast(Client, SimpleNamespace(frame=lambda: frame, you=3))
     said = asks.wait_late(c, "stopped", 30.0)
-    assert "`wait idle`" in said and "`--timeout S`" in said and "page #6 running `run long-sweep`" in said
+    assert "`wait idle`" in said and "`--timeout S`" in said and "another page (#6, `run long-sweep`)" in said
     assert "power state (now on" in said and "101 s of state.t left" in said
     # state.t ran 18 s in 30 s of wall clock: the 101 s left need 202 s of --timeout
     assert "`--timeout 202` covers it" in asks.wait_late(c, "idle", 30.0, 62.0)

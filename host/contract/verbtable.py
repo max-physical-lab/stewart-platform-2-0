@@ -288,7 +288,7 @@ _ROWS: tuple[Verb, ...] = (
         stop=True,
         widget="script.stop",
         cli="stop-script",
-        summary="end the running script",
+        summary="end the running script, another page's too",
     ),
     Verb(
         "ranges",

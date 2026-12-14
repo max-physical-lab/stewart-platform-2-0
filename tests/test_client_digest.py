@@ -164,7 +164,7 @@ def test_drives_are_said_only_when_they_differ_and_what_holds_or_blocks_is_said_
     loud["host"]["power"] = {**loud["host"]["power"], "held": "turn_doubt: leg 3"}
     loud["lease"] = {"holder": "abc", "who": "agent-7", "ttl": 4.0}
     d = digest(loud)
-    assert d["held"] == "turn_doubt: leg 3" and d["zeros"] == "the zeros are not checked" and "running `agent-7`" in d["lease"]
+    assert d["held"] == "turn_doubt: leg 3" and d["zeros"] == "the zeros are not checked" and "another page (#abc, `agent-7`)" in d["lease"]
     assert "zeros" not in digest(_frame(zeros={"unverified": False, "reason": None}))
 
 

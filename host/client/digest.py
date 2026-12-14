@@ -129,12 +129,12 @@ def way_out(frame: dict, me: int | None = None) -> str | None:
     lease = frame.get("lease") or {}
     if (page := lease.get("holder")) in (None, me) or not lease.get("ttl"):
         return None
-    who = f" running `{lease['who']}`" if lease.get("who") else ""
+    who = f", `{lease['who']}`" if lease.get("who") else ""  # (a name, a session or what it runs: as claimed)
     h = frame["host"]
-    end = "`stop-script` ends its script" if h.get("script") else "`power stop` stops what it drives" if busy(h) else None
+    end = "`stop-script` ends that page's script" if h.get("script") else "`power stop` stops what that page drives" if busy(h) else None
     idle = f"it drives nothing now, and its lease lapses in {lease['ttl']:g} s unless renewed (a command of yours waits that out)"
-    past = f"wait for it, or {end} (every page's)" if end else idle
-    return f"page #{page}{who} holds the lease until that command ends or its page closes: {past}"
+    past = f"wait for it, or {end}" if end else idle
+    return f"another page (#{page}{who}) holds the lease until that command ends or its page closes: {past}"
 
 
 def _around(frame: dict) -> dict[str, Any]:

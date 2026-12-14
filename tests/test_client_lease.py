@@ -22,11 +22,12 @@ def test_who_holds_the_lease_what_it_runs_and_the_way_past_it_are_said_while_ano
     f = _frame()
     f["lease"] = {"holder": 18, "who": "run long-sweep", "ttl": 4.6}
     said = digest(f)["lease"]
-    assert "page #18 running `run long-sweep`" in said and "`" not in said.split(": ", 1)[1]  # (nothing to stop)
+    assert "another page (#18, `run long-sweep`) holds" in said and "`" not in said.split(": ", 1)[1]  # (nothing to stop)
     assert said.endswith("its lease lapses in 4.6 s unless renewed (a command of yours waits that out)")
     f["host"]["mode"] = "balance"
     assert "`power stop`" in digest(f)["lease"]
     f["host"]["script"] = {"name": "routine", "routine": "long-sweep"}
+    assert "`stop-script` ends that page's script" in digest(f)["lease"]  # (it ends another's, #1135)
     assert "`stop-script`" in digest(f)["lease"]  # (a script runs: its own stop is the way)
     assert "lease" not in digest(f, me=18)  # (my own)
     f["lease"] = {"holder": 18, "who": None, "ttl": 0.0}
@@ -55,7 +56,7 @@ def test_a_refused_claim_is_the_refusal_of_the_verb_that_was_typed_and_says_the_
     with pytest.raises(Refused) as e:
         trials.claim_for(cast(Client, held), "move", 5.0, "move")
     assert e.value.re == "move" and held.doing == "move"
-    assert str(e.value).startswith("another page (#18) has control; page #18 running `run long-sweep` holds the lease")
+    assert str(e.value).startswith("another page (#18) has control; another page (#18, `run long-sweep`) holds the lease")
 
 
 class _Holder:
