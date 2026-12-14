@@ -64,15 +64,17 @@ needs = ["darwin"]
 cmd = "sh deploy/deploy-felix.sh"
 needs = ["felix"]
 
-# jobdesk real [--why "..."] [-- sh script.sh], or jobdesk real --no-wait --id NAME (a window of one's own, then SP2_HOLD=NAME): a REAL run is a job like any other. One at a time has the bench (the resource), on felix (the hub and
-# camd are there); the keeper takes the hub's hold, renews it while the script runs, and releases it (host/client/keeper.py). Without a script
-# it holds for --for minutes; cancelling the task lets the bench go.
+# jobdesk real [--why "..."] -- sh script.sh: a REAL run is a job like any other. One at a time has the bench (the resource), on felix (the hub and
+# camd are there); the keeper takes the hub's hold, renews it while the script runs, and releases it (host/client/keeper.py).
+# jobdesk real --id NAME [--for MIN]: a window of one's own (salloc): it returns once the hold is taken (`granted`), printing
+# `export SP2_HOLD=NAME`; every command run with that holds the bench, until --for runs out, 10 min pass with no command, or `jobdesk kill ID`.
 [task.real]
 cmd = "uv run --frozen python -m host.client.keeper"
 needs = ["felix"]
 exclusive = "bench"
-cpu = 3
-gb = 2
+granted = "^export SP2_HOLD="
+cpu = 1   # the keeper and its client: 60 runs 12-13/14 used 0.23 cores (max 0.84), 0.36 GB (max 0.55); the hub and camd are services, already
+gb = 0.6  # counted on felix, and the bench's own reserve (jobdesk hosts.json) keeps their headroom (jobdesk#81: asking 3 cpu 2 GB kept runs waiting 591 s)
 
 # Any command, `jobdesk run -- ...` too, that touches felix's state or the bench is placed there without anyone saying so.
 [[rule]]

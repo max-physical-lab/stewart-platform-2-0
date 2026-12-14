@@ -103,7 +103,7 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="python -m host.client.keeper", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     # (not required: `jobdesk real --why` is jobdesk's own label and does not reach the task's command)
     ap.add_argument("--why", help="what the bench is for (shown to whoever is refused; default: the command)")
-    ap.add_argument("--id", help="the hold's id, chosen by the caller: an interactive window sent with --no-wait knows it without reading the task's output")
+    ap.add_argument("--id", help="the hold's id, chosen by the caller: an interactive window (`jobdesk real --id NAME`) knows it before it is granted")
     ap.add_argument(
         "--scope",
         choices=SCOPES,
