@@ -6,7 +6,8 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from host.link import wire
-from host.link.linkio import LinkBusy, LinkClosed, LinkError
+from host.link.ask import ask as ask_link
+from host.link.ask import per_mille as per_mille_of
 
 if TYPE_CHECKING:
     from host.link.linkcore import LinkCore
@@ -16,9 +17,7 @@ NO_LIGHT = "no answer: the G474's firmware may have no light command (flash firm
 
 def per_mille(level: float) -> int:
     """The wire's level for a level 0-1."""
-    if not 0.0 <= level <= 1.0:
-        raise ValueError(f"light: level {level!r}: 0 <= level <= 1")
-    return round(level * wire.LIGHT_LEVEL_MAX)
+    return per_mille_of(level, wire.LIGHT_LEVEL_MAX, "light")
 
 
 def state(s: wire.LightState) -> dict:
@@ -27,22 +26,9 @@ def state(s: wire.LightState) -> dict:
 
 def ask(link: LinkCore, level: int) -> wire.LightState:
     """One LIGHT (`level` per mille, or wire.LIGHT_QUERY to only ask) and the LIGHTST the G474 answers. ValueError: refused, not answered, or not carried."""
-    seq = link._next()
-    link._mark_waiting(seq)
-    try:
-        link.write(wire.LightCmd(seq, level))
-        rep = link._await_answer(seq)
-    except (LinkBusy, LinkClosed) as e:
-        link._unmark_waiting(seq)
-        raise ValueError(f"light: not sent ({e})") from e
-    except LinkError as e:
-        link._unmark_waiting(seq)
-        raise ValueError(f"light: {NO_LIGHT} ({e})") from e
-    if isinstance(rep, wire.Reply):
-        raise ValueError(rep.text if rep.text.startswith("light:") else f"light: {rep.text}")
-    if not isinstance(rep, wire.LightState):
-        raise ValueError(f"light: the G474 answered a LIGHT with {type(rep).__name__}")
-    return rep
+    return ask_link(
+        link, lambda seq: wire.LightCmd(seq, level), wire.LightState, who="light", cmd="LIGHT", own="light:", unanswered=lambda e: f"{NO_LIGHT} ({e})"
+    )
 
 
 def get(machine) -> dict:

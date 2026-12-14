@@ -11,7 +11,9 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from host.link import wire
-from host.link.linkio import LinkBusy, LinkClosed, LinkError
+from host.link.ask import ask as ask_link
+from host.link.ask import per_mille as per_mille_of
+from host.link.linkio import LinkError
 
 if TYPE_CHECKING:
     from host.link.linkcore import LinkCore
@@ -21,9 +23,7 @@ NO_FAN = "the G474's firmware has no fan command (flash firmware/g474: fw flash)
 
 def per_mille(level: float) -> int:
     """The wire's level for a page level 0-1 (per mille of the window: 0 off, 1000 the top)."""
-    if not 0.0 <= level <= 1.0:
-        raise ValueError(f"fan: level {level!r}: 0 <= level <= 1")
-    return round(level * wire.FAN_LEVEL_MAX)
+    return per_mille_of(level, wire.FAN_LEVEL_MAX, "fan")
 
 
 def state(s: wire.FanState) -> dict:
@@ -34,23 +34,12 @@ def state(s: wire.FanState) -> dict:
 def ask(link: LinkCore, level: int) -> wire.FanState:
     """One FAN (`level` per mille of the window, or wire.FAN_QUERY to only ask) and the FANST the G474 answers. ValueError: the G474 refused it, did not answer (its firmware has no
     fan: HEALTH's fan tail says so, or it is not answering), or the link did not carry it."""
-    seq = link._next()
-    link._mark_waiting(seq)
-    try:
-        link.write(wire.FanCmd(seq, level))
-        rep = link._await_answer(seq)
-    except (LinkBusy, LinkClosed) as e:
-        link._unmark_waiting(seq)
-        raise ValueError(f"fan: not sent ({e})") from e
-    except LinkError as e:
-        link._unmark_waiting(seq)
+
+    def unanswered(e: LinkError) -> str:
         health = link.health()
-        raise ValueError(f"fan: {NO_FAN}" if health and health[-1][1].fan is None else f"fan: the G474 did not answer ({e})") from e
-    if isinstance(rep, wire.Reply):
-        raise ValueError(rep.text if rep.text.startswith("fan:") else f"fan: {rep.text}")
-    if not isinstance(rep, wire.FanState):
-        raise ValueError(f"fan: the G474 answered a FAN with {type(rep).__name__}")
-    return rep
+        return NO_FAN if health and health[-1][1].fan is None else f"the G474 did not answer ({e})"
+
+    return ask_link(link, lambda seq: wire.FanCmd(seq, level), wire.FanState, who="fan", cmd="FAN", own="fan:", unanswered=unanswered)
 
 
 def get(machine) -> dict:

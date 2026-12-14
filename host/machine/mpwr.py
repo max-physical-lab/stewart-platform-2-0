@@ -16,7 +16,8 @@ from typing import TYPE_CHECKING
 
 from host.link import wire
 from host.link.fwcfg import const
-from host.link.linkio import LinkBusy, LinkClosed, LinkError
+from host.link.ask import ask as ask_link
+from host.link.linkio import LinkError
 
 if TYPE_CHECKING:
     from host.link.linkcore import LinkCore
@@ -42,20 +43,9 @@ def state(s: wire.MpwrState) -> dict:
 def ask(link: LinkCore, level: int) -> wire.MpwrState:
     """One MPWR (`level` wire.MPWR_ON / MPWR_OFF, or MPWR_QUERY to only ask) and the MPWRST the G474 answers. ValueError: the G474 refused it (its words),
     did not answer (its firmware has no switch: HEALTH's tail says so, or it is not answering), or the link did not carry it."""
-    seq = link._next()
-    link._mark_waiting(seq)
-    try:
-        link.write(wire.MpwrCmd(seq, level))
-        rep = link._await_answer(seq)
-    except (LinkBusy, LinkClosed) as e:
-        link._unmark_waiting(seq)
-        raise ValueError(f"power motor: not sent ({e})") from e
-    except LinkError as e:
-        link._unmark_waiting(seq)
+
+    def unanswered(e: LinkError) -> str:
         health = link.health()
-        raise ValueError(f"power motor: {NO_MOTOR}" if health and health[-1][1].mpwr is None else f"power motor: the G474 did not answer ({e})") from e
-    if isinstance(rep, wire.Reply):
-        raise ValueError(rep.text if rep.text.startswith("motor power") else f"power motor: {rep.text}")
-    if not isinstance(rep, wire.MpwrState):
-        raise ValueError(f"power motor: the G474 answered an MPWR with {type(rep).__name__}")
-    return rep
+        return NO_MOTOR if health and health[-1][1].mpwr is None else f"the G474 did not answer ({e})"
+
+    return ask_link(link, lambda seq: wire.MpwrCmd(seq, level), wire.MpwrState, who="power motor", cmd="MPWR", own="motor power", unanswered=unanswered)
