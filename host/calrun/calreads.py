@@ -99,12 +99,18 @@ def status(kind: str | None = None) -> dict:
     }
 
 
-def applied_view(file_rev: int | None, applied_rev: int | None) -> dict:
+APPLY_EMU = "takes effect at the emulator's next session (a session reads the store when it opens): `sim reset` starts one"
+
+
+def applied_view(file_rev: int | None, applied_rev: int | None, kind: str | None = "real") -> dict:
     """The live session's part of cal.status: the rev it applied (read when it opened) against the file's. A write after that leaves the file
-    ahead, and only a new session applies it (APPLY_NEXT). `stale` says the file moved since the session opened: a trim the session applied
+    ahead, and only a new session applies it (APPLY_NEXT; on an emulator APPLY_EMU). `stale` says the file moved since the session opened: a trim the session applied
     live moves it too, so the restart is what `applies` names for every write, not a verdict on the legs."""
     stale = file_rev != applied_rev
-    return {"applied_rev": applied_rev, "stale": stale, "applies": APPLY_NEXT if stale else None}
+    how = APPLY_EMU if kind == "emu" else APPLY_NEXT
+    if applied_rev is None:
+        how = f"applied_rev null: the session found no file when it opened; {how}"
+    return {"applied_rev": applied_rev, "stale": stale, "applies": how if stale else None}
 
 
 STAMPS = ("rev", "write", "host_writes")  # the store's own record of each write (a history row's rev, actor, reason and at say it)

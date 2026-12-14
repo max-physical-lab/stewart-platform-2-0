@@ -33,7 +33,7 @@ CAL_ROWS: tuple[Verb, ...] = (
         args=args("limit?:int"),
         widget="cal-history",
         cli="cal history [--limit N]",
-        summary="the file's revs, newest last: actor, reason, keys written, and `changed` ({key: {from, to}} against the rev before, where the values are short)",
+        summary="the file's revs, newest last (`--limit N`: the newest N, 50 unless said, at most 200): actor, reason, keys written, and `changed` ({key: {from, to}} against the rev before, where the values are short)",
     ),
     Verb(
         "cal",

@@ -38,7 +38,7 @@ def read(live, page, msg: dict) -> None:
             out = {
                 **out,
                 "current_live_ma": list(s.calib.current_ma),
-                **calreads.applied_view(out["rev"], s.applied.rev),
+                **calreads.applied_view(out["rev"], s.applied.rev, None if live.spec is None else live.spec.kind),
                 "board": visioncal.board_view(live),  # (whether the camera sees the board now: read-only, no lease)
             }
         calreads.answer(live, page, msg, out)
