@@ -5,7 +5,7 @@ records, the bench's npz and json, the owner note. Regenerable build products go
 
 STREAMING writers are the deliberate exceptions: they append as they go, so a crash keeps every record written before it (a rename at the
 end would lose the whole stream). They are not whole-document writes, and each keeps its own flush discipline:
-  - host/tapes/tape.py RunWriter: the run tape, created exclusively at start, one line appended and flushed at a time;
+  - host/tapes/tape.py RunWriter: the run tape (MCAP), created exclusively at start, written a chunk (tape.CHUNK) at a time;
   - host/link/linklog.py: the raw link log, appended by its writer thread (rotated by size);
   - vision/camd.py rows.jsonl: one row per frame, appended;
   - host/cal/calhist.py append_index: an append-only log with a torn-tail repair, an append plus fsync (a rename would rewrite the log per row).

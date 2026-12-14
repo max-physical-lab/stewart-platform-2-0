@@ -1,6 +1,6 @@
 """The run tape, `sp2.tape/1`: the one format a recorded run is written in, read back and replayed from.
 
-JSON lines: a `header` (what was asked, and the identity of what did it: one builder, `header`, for every writer), `tick` lines (one per
+Lines (MCAP, host/tapes/mcaptape.py; JSON lines in files from before #1046): a `header` (what was asked, and the identity of what did it: one builder, `header`, for every writer), `tick` lines (one per
 control tick, unrounded), `event` lines, an `end` (how it ended, its drop count), and a `stat` line after it (tapestat).
 A tape/0 file (the first legs runs: no `schema` key) reads as LEGACY, its gaps filled in `_tape0`. The replay labels its traj with the
 hash of the run it replays (`cmd_sha1`, `replay_of`); `command_hash` is the hash of the executed path. No simulator is imported here."""
@@ -37,26 +37,50 @@ SCHEMA, LEGACY = "sp2.tape/1", "sp2.tape/0"
 PROVENANCE_KEYS = ("machine", "fw", "cfg", "git", "calibration_sha")
 REPLAY_DT = 0.005  # s: the sampling of a replayed command (prog axis)
 QUEUE = 8192  # lines: about 40 s of 200 Hz ticks in hand before a line is dropped (the drop is counted, never silent)
+CHUNK = 32 * 1024  # bytes of lines in one MCAP chunk: what a kill can lose (about 0.15 s of a REAL run's lines)
+STAT_WAIT = 30.0  # s the file stays open after its end line for the run's stat (`join` gives it); then it is finished without one
+
+
+class _Sink:
+    """The MCAP writer's file: whatever the RunWriter's `fh` is at the time (a test swaps it for a failing one)."""
+
+    def __init__(self, w: RunWriter):
+        self.w = w
+
+    def write(self, data: bytes) -> int:
+        return self.w.fh.write(data)
+
+    def flush(self) -> None:
+        self.w.fh.flush()
+
+    def tell(self) -> int:
+        return self.w.fh.tell()
 
 
 class RunWriter:
-    """One tape's file, written as a stream: created exclusively at start (`open(path, "x")`: a taken name is refused before the run
-    begins), then one line appended and flushed at a time by a writer thread, so a crash keeps every line written before it (the tape is
-    the raw record: "keep all raw data"). The control tick only queues lines (`line`, `close`) and never waits on the disk; a full queue
-    drops the line and counts it. A write that fails is recorded in `error` and passed to `on_error` (ScriptRun's run state): the rest of
-    the lines are dropped and counted, and the end line is still tried, carrying `write_error`. `join` returns the error."""
+    """One tape's file, written as a stream (MCAP, mcaptape.Stream): created exclusively at start (`open(path, "xb")`: a taken name is
+    refused before the run begins), the lines handed to the file by a writer thread, a CHUNK at a time, so a crash keeps every chunk
+    written before it (the tape is the raw record: "keep all raw data"). The control tick only queues lines (`line`, `close`) and never
+    waits on the disk; a full queue drops the line and counts it. A write that fails is recorded in `error` and passed to `on_error`
+    (ScriptRun's run state): the rest of the lines are dropped and counted, and the end line is still tried, carrying `write_error`.
+    `join(stat=...)` puts the run's stat after the end line, finishes the file and returns the error."""
 
     def __init__(self, path: str, on_error: Callable[[str], None] | None = None):
+        from host.tapes import mcaptape  # lazy: the first run loads the mcap package, not the hub's start
+
         self.path = path
-        self._fh = open(path, "x", encoding="utf-8")  # FileExistsError: a taken name is refused here, before the run starts
+        self._fh = open(path, "xb")  # FileExistsError: a taken name is refused here, before the run starts
         self.dropped = 0
         self.error = ""  # the first write that failed (repr); "" while the file is whole
         self._on_error = on_error
         self._q: queue.Queue = queue.Queue(maxsize=QUEUE)
         self._closing = threading.Event()
         self._final: tuple[str, dict] = ("end", {})
+        self._stat: dict | None = None
+        self._stat_given = threading.Event()
         self._thread = threading.Thread(target=self._write, name="run-writer", daemon=True)
         try:
+            self._stream = mcaptape.Stream(_Sink(self), CHUNK)
             self._thread.start()
         except BaseException:  # a run that never started leaves no record: the empty file is ours
             self._fh.close()
@@ -65,9 +89,9 @@ class RunWriter:
 
     @classmethod
     def create(cls, directory: str, stamp: str, on_error: Callable[[str], None] | None = None) -> RunWriter:
-        """`run-<stamp>.jsonl` in `directory`; a second run in the same second gets `-2`, `-3`... (never overwrites a record)."""
+        """`run-<stamp>.mcap` in `directory`; a second run in the same second gets `-2`, `-3`... (never overwrites a record)."""
         for n in range(1, 1000):
-            path = os.path.join(directory, f"run-{stamp}.jsonl" if n == 1 else f"run-{stamp}-{n}.jsonl")
+            path = os.path.join(directory, f"run-{stamp}.mcap" if n == 1 else f"run-{stamp}-{n}.mcap")
             try:
                 return cls(path, on_error)
             except FileExistsError:
@@ -86,9 +110,12 @@ class RunWriter:
         self._final = (kind, fields)
         self._closing.set()
 
-    def join(self, timeout: float | None = None) -> str:
-        """Wait for the writer to finish (after `close`). Returns the write error ('' when every line is on the file); 'still writing'
-        when the writer has not finished by the timeout."""
+    def join(self, timeout: float | None = None, stat: dict | None = None) -> str:
+        """Finish the file (after `close`): `stat` (tapestat's, when given) is its last line. Returns the write error ('' when every line
+        is on the file); 'still writing' when the writer has not finished by the timeout."""
+        if not self._stat_given.is_set():
+            self._stat = stat
+            self._stat_given.set()
         self._thread.join(timeout)
         return self.error if self.done else "still writing"
 
@@ -126,8 +153,7 @@ class RunWriter:
             self.dropped += 1
             return
         try:
-            self._fh.write(json.dumps({"kind": kind, **fields}) + "\n")
-            self._fh.flush()
+            self._stream.add({"kind": kind, **fields})
         except Exception as e:  # noqa: BLE001 recorded in `error` (the first failure)
             self._fail(repr(e))
 
@@ -146,16 +172,18 @@ class RunWriter:
                 self.emit(kind, fields)
             kind, fields = self._final
             self.emit(kind, {**fields, "dropped": self.dropped, **({"write_error": self.error} if self.error else {})}, final=True)
+            self._stat_given.wait(STAT_WAIT)
+            if self._stat is not None:
+                self.emit("stat", self._stat, final=True)
+            try:
+                self._stream.finish()
+            except Exception as e:  # noqa: BLE001 recorded in `error` (the first failure)
+                self._fail(repr(e))
         finally:
             try:
                 self._fh.close()
             except Exception as e:  # noqa: BLE001 recorded in `error` (the first failure)
                 self._fail(repr(e))
-
-
-def append_stat(path: str, res: dict) -> None:
-    with open(path, "a") as f:
-        f.write(json.dumps({"kind": "stat", **res}) + "\n")
 
 
 @dataclass

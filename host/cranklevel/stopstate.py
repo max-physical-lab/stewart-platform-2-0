@@ -9,7 +9,7 @@ import threading
 from collections.abc import Callable
 from typing import Any
 
-from host.tapes import tape as record, tapestat as runstat
+from host.tapes import tapestat as runstat
 
 Tail = Callable[[], None]  # a state's I/O, run after the engine's lock is released
 
@@ -35,16 +35,16 @@ def run_end_state(eng, phase: str, why: str = "") -> Tail:
 
 
 def run_stat(eng, run: Any) -> None:
-    """runstat.stat of the run's ticks -> run.stat, one {"kind": "stat"} line at the end of its file."""
+    """runstat.stat of the run's ticks -> run.stat, one {"kind": "stat"} line at the end of its file (which this finishes)."""
+    res = None
     try:
         res = runstat.stat([b[0] for b in run.buf], [b[1] for b in run.buf], [b[2] for b in run.buf])
-        assert run.file is not None
-        run.settle()  # the writer has the end line down: the stat goes after it
-        record.append_stat(run.file, res)
         run.stat = res
     except Exception as e:  # noqa: BLE001 logged, and kept in the run's stat
         run.stat = {"slow": True, "error": repr(e)}
         eng.log("run stat failed:", repr(e))
+    finally:
+        run.settle(stat=res)
 
 
 def script_stop_state(eng, why: str) -> tuple[bool, Tail]:

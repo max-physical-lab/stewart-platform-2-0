@@ -13,3 +13,9 @@ OLD_SUFFIX = ".tape.jsonl.gz"  # a recording from before MCAP: read, never writt
 def stem_of(path: str | Path) -> str:
     """The recording's name in a tape file's name (x.tape.mcap, x.tape.jsonl.gz, x.jsonl)."""
     return Path(path).name.removesuffix(MCAP).removesuffix(".gz").removesuffix(".jsonl").removesuffix(".tape")
+
+
+def run_files(directory: str | Path) -> list[str]:
+    """A script run's files in `directory` (host/tapes/tape.py RunWriter: run-*.mcap; run-*.jsonl before #1046), by name."""
+    d = Path(directory)
+    return sorted(str(p) for p in (*d.glob("run-*.mcap"), *d.glob("run-*.jsonl")))

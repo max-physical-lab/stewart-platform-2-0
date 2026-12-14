@@ -7,10 +7,12 @@ messages, /encoder and /command, paired by `sequence`. A line no source declares
 from __future__ import annotations
 
 import json
+import struct
 from collections.abc import Iterable, Iterator
 from pathlib import Path
 from typing import IO
 
+from mcap.exceptions import McapError
 from mcap.reader import NonSeekingReader
 from mcap.writer import CompressionType, Writer
 
@@ -41,7 +43,12 @@ class _Out:
         return cid
 
     def _write(self, topic: str, payload: dict, sequence: int) -> None:
-        data = json.dumps(payload, allow_nan=False).encode()
+        try:
+            data = json.dumps(payload, allow_nan=False).encode()
+        except ValueError:  # a NaN or inf: null, as JSON has it (the check costs a pass only for the lines that have one)
+            from host.tapes.tape import json_safe  # lazy: the tape module is heavier than this one
+
+            data = json.dumps(json_safe(payload), allow_nan=False).encode()
         ns = self.ns or 0
         self.writer.add_message(self._channel(topic), log_time=ns, publish_time=ns, data=data, sequence=sequence)
 
@@ -77,6 +84,24 @@ class _Out:
             self._put("other", line)
 
 
+class Stream:
+    """Tape lines into an MCAP file as they come (the one writer: a recording's `write`, a script run's host/tapes/tape.py RunWriter).
+    A chunk reaches the file when it holds `chunk_size` bytes: a process killed before `finish` loses only the chunk it was filling,
+    and `lines` reads the rest."""
+
+    def __init__(self, raw: IO[bytes], chunk_size: int | None = None):
+        self.writer = Writer(raw, compression=CompressionType.ZSTD, **({"chunk_size": chunk_size} if chunk_size else {}))
+        self.writer.start(profile=PROFILE, library="sp2 host.tapes.mcaptape")
+        self.out = _Out(self.writer)
+
+    def add(self, line: dict) -> None:
+        self.out.add(line)
+
+    def finish(self) -> None:
+        self.out.flush()
+        self.writer.finish()
+
+
 def write(path: Path, lines: Iterable[dict]) -> Path:
     """`lines` (tape line dicts, in their order) as one MCAP file, committed atomically; an existing `path` is FileExistsError."""
     path = Path(path)
@@ -84,25 +109,30 @@ def write(path: Path, lines: Iterable[dict]) -> Path:
         raise ValueError(f"{path}: a tape is written as a {MCAP} file")
 
     def body(raw: IO[bytes]) -> None:
-        writer = Writer(raw, compression=CompressionType.ZSTD)
-        writer.start(profile=PROFILE, library="sp2 host.tapes.mcaptape")
-        out = _Out(writer)
+        stream = Stream(raw)
         for line in lines:
-            out.add(line)
-        out.flush()
-        writer.finish()
+            stream.add(line)
+        stream.finish()
 
     durable.write_file(path, body, exclusive=True)
     return path
 
 
+def _until_cut(messages: Iterator) -> Iterator:
+    try:
+        yield from messages
+    except (McapError, struct.error):  # (the record the kill cut off)
+        return
+
+
 def lines(path: str | Path) -> Iterator[dict]:
-    """The tape line dicts of an MCAP file, in the order they were written."""
+    """The tape line dicts of an MCAP file, in the order they were written. A file cut short (its writer was killed: no footer, a chunk
+    half there) reads up to the cut; the missing `end` line says it is not whole."""
     kind_of_topic = {topic: kind for kind, topic in _PLAIN.items()}
     with open(path, "rb") as f:
         tick: dict | None = None  # an /encoder message waiting for its /command
         sequence = -1
-        for _, channel, message in NonSeekingReader(f, validate_crcs=True).iter_messages(log_time_order=False):
+        for _, channel, message in _until_cut(NonSeekingReader(f, validate_crcs=True).iter_messages(log_time_order=False)):
             topic, d = channel.topic.removeprefix("/"), json.loads(message.data)
             if tick is not None:
                 if topic == src.COMMAND.topic and message.sequence == sequence:

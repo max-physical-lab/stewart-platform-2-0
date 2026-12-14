@@ -241,9 +241,9 @@ class ScriptRun:
         """The writer thread's callback: the file is not whole from here on (the run itself goes on)."""
         self.tape_error = err
 
-    def settle(self, timeout: float | None = None) -> bool:
-        """Wait until the file's writer has written its end line (the stat line goes after it); True when it has (or there is none)."""
+    def settle(self, timeout: float | None = None, stat: dict | None = None) -> bool:
+        """Finish the ended run's file, `stat` its last line when given; True when it is written (or there is none)."""
         if self._closed_w is None:
             return True
-        self._closed_w.join(timeout)
+        self._closed_w.join(timeout, stat)
         return self._closed_w.done

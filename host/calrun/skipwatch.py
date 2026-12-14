@@ -11,7 +11,6 @@ from __future__ import annotations
 
 import argparse
 import copy
-import glob
 import json
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
@@ -31,6 +30,7 @@ from host.sense.geometry import lens, pnp_pose
 from host.sense.geometry import moved
 from host.sense.marker import BOARD, pixels
 from host.cal.calstore import CalStore, Conflict
+from host.tapes import tapename
 
 ROD_STEP = 1e-3  # mm
 
@@ -80,10 +80,10 @@ def fit_baseline(rig: dict, recs: list[tuple[list[BC.Still], Intrinsics]], targe
 
 
 def recording(d: Path) -> list[BC.Still]:
-    """A camd recording's stills: <d>/rows.jsonl, with the run files (<d>/runs/*.jsonl) when there are any. The lens is the
+    """A camd recording's stills: <d>/rows.jsonl, with the run files (<d>/runs/run-*, tapename.run_files) when there are any. The lens is the
     calibration store's, not the recording's."""
     rows = BC.load(d)
-    runs = sorted(glob.glob(str(d / "runs" / "*.jsonl")))
+    runs = tapename.run_files(d / "runs")
     if runs:
         rows = BC.retime(rows, *BC.ticks(runs))
     return [s for s in BC.stills(BC.rows_q(rows)) if s.frames >= 8]

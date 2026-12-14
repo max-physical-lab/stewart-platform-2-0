@@ -97,7 +97,7 @@ def test_run_files_are_never_overwritten(tmp_path):
     a, b = tape.RunWriter.create(str(tmp_path), "S"), tape.RunWriter.create(str(tmp_path), "S")
     a.close()
     b.close()
-    assert sorted(os.listdir(tmp_path)) == ["run-S-2.jsonl", "run-S.jsonl"]
+    assert sorted(os.listdir(tmp_path)) == ["run-S-2.mcap", "run-S.mcap"]
 
 
 # ---- the start checks ----

@@ -48,6 +48,7 @@ from host.sense.geometry import moved
 from host.sense.marker import BOARD, pixels
 from host.cal.stills import Still, rows_q, stills  # the still helpers' home: host/cal/stills.py
 from host.cal.calstore import CalStore, Conflict
+from host.tapes import lineio
 
 STEP = np.r_[FIT_STEP, [1e-5] * 6]
 
@@ -81,11 +82,10 @@ def load(rec: Path) -> list[dict]:
 
 
 def ticks(files) -> tuple[np.ndarray, np.ndarray]:
-    """The arrive run files (~/tmp/sp2/runs/run-*.jsonl) -> (wall s, theta_read deg (n, 6)), every 5 ms tick, in time order."""
+    """The arrive run files (tapename.run_files) -> (wall s, theta_read deg (n, 6)), every 5 ms tick, in time order."""
     w, th = [], []
     for f in files:
-        for ln in Path(f).read_text().splitlines():
-            r = json.loads(ln)
+        for r in lineio.lines(f):
             if r.get("kind") == "tick" and r.get("theta_read") is not None:
                 w.append(r["wall"])
                 th.append(r["theta_read"])
