@@ -29,33 +29,30 @@ def test_fresh_passes(ok):
     assert assetsfresh.stale() is None
 
 
-def test_motion_space_refusal_names_the_check_and_space(ok, monkeypatch):
-    def refuse(xml):
-        raise RuntimeError("stewart.xml is not constrained by assets/motion_space.json (old vs new): run `npm run space`")
+REFUSALS = {  # id: (what refuses, its message, the check the line names, the command it names)
+    "motion space": ((assetsfresh, "constrained"), "stewart.xml is not constrained by assets/motion_space.json (old vs new): run `npm run space`",
+                     "stale assets (check: motion space", "npm run space"),
+    "build": ((provenance, "check"), "assets/build is stale (cad/hardware.json changed since abc made it): run `npm run assets`",
+              "build content hashes", "npm run assets"),
+    # a display model baked from another model GLB, or under other terms: the pages would draw what was never judged (#488)
+    "display model": ((assetsfresh, "display_check"), "model_display.glb is stale (the model GLB changed since it was baked): run `npm run display`",
+                      "stale assets (check: display model", "npm run display"),
+    # a firmware commit makes the delivery JSON stale: the gate says so once (before, every plant test errored)
+    "delivery": ((assetsfresh, "delivery_check"), "delivery.json is stale (the timing model changed): run `uv run python -m host.session.delivery`",
+                 "stale assets (check: delivery", "npm run delivery"),
+    # a missing or stale ball lag product refuses the delivery: the real path reads its lag from it and fits nothing (#293)
+    "ball lag": ((assetsfresh, "lag_check"), "no assets/ball_lag.json: run `npm run lag`", "stale assets (check: ball lag", "npm run lag"),
+}  # fmt: skip
 
-    monkeypatch.setattr(assetsfresh, "constrained", refuse)
+
+@pytest.mark.parametrize(("broken", "message", "check", "command"), list(REFUSALS.values()), ids=list(REFUSALS))
+def test_a_refusal_names_the_check_and_the_command(ok, monkeypatch, broken, message, check, command):
+    def refuse(*a, **k):
+        raise RuntimeError(message)
+
+    monkeypatch.setattr(*broken, refuse)
     line = assetsfresh.stale() or ""
-    assert line.startswith("stale assets (check: motion space") and "npm run space" in line and "\n" not in line
-
-
-def test_build_refusal_names_the_check_and_assets(ok, monkeypatch):
-    def refuse(product, path=None, **k):
-        raise RuntimeError("assets/build is stale (cad/hardware.json changed since abc made it): run `npm run assets`")
-
-    monkeypatch.setattr(provenance, "check", refuse)
-    line = assetsfresh.stale() or ""
-    assert "build content hashes" in line and "npm run assets" in line and "\n" not in line
-
-
-def test_display_refusal_names_the_check_and_the_command(ok, monkeypatch):
-    """A display model baked from another model GLB, or under other terms, refuses the gate: the pages would draw what was never judged (#488)."""
-
-    def refuse(assets):
-        raise RuntimeError("model_display.glb is stale (the model GLB changed since it was baked): run `npm run display`")
-
-    monkeypatch.setattr(assetsfresh, "display_check", refuse)
-    line = assetsfresh.stale() or ""
-    assert line.startswith("stale assets (check: display model") and "npm run display" in line and "\n" not in line
+    assert check in line and command in line and line.startswith("stale assets (check: ") and "\n" not in line
 
 
 def test_repair_measures_delivery_again_when_it_is_the_only_stale_product(ok, monkeypatch):
@@ -92,28 +89,6 @@ def test_repair_measures_both_cheap_products_when_both_are_stale(ok, monkeypatch
     monkeypatch.setattr(assetsfresh, "lag_code_moved", lambda: False)
     assert assetsfresh.repair() == []
     assert [c[-1] for c in calls] == ["host.session.delivery", "host.session.balllag"]
-
-
-def test_delivery_refusal_names_the_check_and_the_command(ok, monkeypatch):
-    """A firmware commit makes delivery JSON stale: the gate says so once (before, every plant test errored)."""
-
-    def refuse(path=None):
-        raise RuntimeError("delivery.json is stale (the timing model changed): run `uv run python -m host.session.delivery`")
-
-    monkeypatch.setattr(assetsfresh, "delivery_check", refuse)
-    line = assetsfresh.stale() or ""
-    assert line.startswith("stale assets (check: delivery") and "npm run delivery" in line and "\n" not in line
-
-
-def test_ball_lag_refusal_names_the_check_and_the_command(ok, monkeypatch):
-    """A missing or stale ball lag product refuses the delivery: the real path reads its lag from it and fits nothing (#293)."""
-
-    def refuse(path=None):
-        raise RuntimeError("no assets/ball_lag.json: run `npm run lag`")
-
-    monkeypatch.setattr(assetsfresh, "lag_check", refuse)
-    line = assetsfresh.stale() or ""
-    assert line.startswith("stale assets (check: ball lag") and "npm run lag" in line and "\n" not in line
 
 
 def test_repair_fits_the_ball_lag_again_when_its_code_moved(ok, monkeypatch):

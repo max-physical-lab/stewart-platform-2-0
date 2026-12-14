@@ -171,6 +171,7 @@ OWNERS: dict[str, str | None] = {
     "REPLY_LATE": "hw/drive.py",
     "PLATFORM": "host/base/rigdata.py",
     "CRANK": "host/base/rigdata.py",
+    "ACTIONS": "host/link/wiremsg.py",
 }
 # names that still have a second copy: the strict xfail states the copy (it fails once the copy is gone).
 LATER: dict[str, str] = {}

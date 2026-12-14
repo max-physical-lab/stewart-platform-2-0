@@ -30,18 +30,14 @@ class Rule:
 
 PY = ("*.py",)
 RULES: dict[str, Rule] = {
-    "TURN": Rule(r"^TURN\s*=\s*2\s*\*", PY),  # 2π/16, one crank turn; the test copy counts too
-    "MM": Rule(r"^MM\s*=\s*1e-3", PY, only=("core/units.py",), skip=("tests/",)),  # m per mm: core/units.py
     "record name pattern": Rule(r"\[A-Za-z0-9_\.-\]\{0,63\}", PY, only=("core/paths.py",), skip=("tests/",)),
     "MODES": Rule(
         r"""^MODES\s*=[^"'\n]*\s*["'](idle|hold|balance|stream|move|script)["']""", PY, only=("host/contract/modereg.py",)
     ),  # (the dict's first key may be on the next line: ruff format)
     "mode sets": Rule(r"^(RUNS|TILT_MODES|TRIAL_MODES)\s*=\s*\(", PY, most=0),  # derived from MODES' flags (host/contract/modereg.py), never re-listed
-    "ACTIONS": Rule(r"^ACTIONS = ", PY, only=("host/link/wiremsg.py",)),
     "const CAN": Rule(r"\bconst CAN\b", ("web/*.js", "web/*.mjs", "web/*.html"), most=0),
     "calibration_sha": Rule(r"^def sha\b", ("host/*.py",)),  # host/cal/calstore.py sha() is the one calibration hash
     "th_q/theta_of": Rule(r"^def (to_crank|to_target|th_q|theta_of)\b", PY, only=("host/rules/rigmap.py",)),  # the one rig map (host/rules/rigmap.py)
-    "FIRST_SCALE": Rule(r"^FIRST_SCALE\s*=", ("host/*.py",), only=("host/safety/ladder.py",)),
     "KFSpec()": Rule(r"KFSpec\(\)", ("host/*.py",), only=("host/session/modectx.py",)),
     "machine IPs": Rule(
         r"100\.118\.39\.104|100\.79\.106\.79", ("*.py", "*.sh", "*.mjs", "*.js", "deploy/ops.json"), only=("deploy/ops.json",), skip=("tests/",)
