@@ -2,6 +2,7 @@
 by one thread from a bounded queue; the ring keeps every event; what the file could not take is counted."""
 
 import json
+import logging
 import threading
 import time
 from typing import Any, cast
@@ -96,3 +97,23 @@ def test_a_log_without_a_file_has_no_writer(path):
     log.add("x")
     assert log.thread is None and log.events("x")
     log.close()
+
+
+def test_close_counts_and_says_the_lines_a_stuck_writer_left_queued(tmp_path, monkeypatch, caplog):
+    monkeypatch.setattr(linklog, "CLOSE_WAIT", STALL_S / 50)
+    log = EventLog(tmp_path / "events.jsonl")
+    stalled = _Stalled()
+    log.file = cast(Any, stalled)
+    log.add("first")  # (taken by the writer, which then blocks in its write)
+    deadline = time.monotonic() + 5.0
+    while log.q.qsize() and time.monotonic() < deadline:
+        time.sleep(0.01)
+    for i in range(4):
+        log.add("tick", i=i)
+    with caplog.at_level(logging.ERROR, logger="host.link"):
+        log.close()
+    assert log.health()["log_errors"] == 4, "the lines the stuck writer left queued were dropped without being counted"
+    assert any("4 queued line" in r.getMessage() for r in caplog.records), [r.getMessage() for r in caplog.records]
+    stalled.release.set()
+    if log.thread is not None:
+        log.thread.join(STALL_S)  # (the writer ends on the sentinel close left)

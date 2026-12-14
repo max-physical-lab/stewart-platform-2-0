@@ -52,6 +52,9 @@ SEGMENT = 32 << 20
 BATCH = 512  # records the raw writer joins into one write at most
 QUEUE = 8192  # records the raw writer may be behind by (~4 s of a streaming link) before it drops, counted
 EVENT_QUEUE = 4096  # event lines the event log's writer may be behind by (events are tens a second, so a disk stalled for minutes) before it drops, counted
+CLOSE_WAIT = (
+    5.0  # s the event log's close waits for its writer, once to hand it the end and once to join it: a writer still stuck then is abandoned, its queue counted
+)
 
 
 _LOG = logging.getLogger("host.link")
@@ -406,14 +409,34 @@ class EventLog:
                 except OSError:  # the file failed on the write above (said there): a close that fails too changes nothing
                     pass
 
+    def _abandon(self) -> None:
+        """The writer is stuck in a write that did not end within CLOSE_WAIT: the lines still queued are counted in `errors` and said once, with their
+        count (the ring and the raw log have them; the file does not). A sentinel is left, so the writer ends when its disk answers."""
+        lost = 0
+        while True:
+            try:
+                lost += self.q.get_nowait() is not None
+            except queue.Empty:
+                break
+        with self.lock:
+            self.errors += lost
+        try:
+            self.q.put_nowait(None)
+        except queue.Full:  # (a producer filled the room meanwhile: its lines are the writer's to find when it wakes; close does not wait for it)
+            pass
+        if lost:
+            io_error("the event log", f"stuck: {lost} queued line(s) not written", OSError("writer did not end within close"))
+
     def close(self) -> None:
         thread = self.thread
         if thread is not None and thread.is_alive():
             try:
-                self.q.put(None, timeout=5.0)  # (waits only while the writer is behind: close is not on the tick)
+                self.q.put(None, timeout=CLOSE_WAIT)  # (waits only while the writer is behind: close is not on the tick)
             except queue.Full:
                 pass
-            thread.join(5.0)
+            thread.join(CLOSE_WAIT)
+            if thread.is_alive():
+                self._abandon()
         with self.lock:
             file, self.file = self.file, None
         if file is not None and (thread is None or not thread.is_alive()):
