@@ -87,14 +87,14 @@ def build(records: Records) -> dict[str, Any]:
     return out
 
 
-def _tol(a: dict[str, Any], b: dict[str, Any]) -> float:
-    """The tolerance of two values of one axis: the larger half-width of their intervals (0 where there is none: a count)."""
+def _tol(a: dict[str, Any], b: dict[str, Any], floor: float) -> float:
+    """The tolerance of two values of one axis: the larger half-width of their intervals, and no less than the axis's resolution."""
 
     def half(x: dict[str, Any]) -> float:
         lo, hi = x.get("lo"), x.get("hi")
         return 0.0 if lo is None or hi is None or not (math.isfinite(lo) and math.isfinite(hi)) else (hi - lo) / 2
 
-    return max(half(a), half(b))
+    return max(half(a), half(b), floor)
 
 
 def beats(a: dict[str, Any], b: dict[str, Any], axes: tuple[Axis, ...]) -> list[str] | None:
@@ -102,10 +102,10 @@ def beats(a: dict[str, Any], b: dict[str, Any], axes: tuple[Axis, ...]) -> list[
     better: list[str] = []
     for ax in axes:
         x, y = a["axes"].get(ax.name), b["axes"].get(ax.name)
-        if x is None or y is None:
+        if x is None or y is None or x["lo"] is None or y["lo"] is None:  # (an axis too few trials give: no claim either way)
             continue
         d = 0.0 if x["value"] == y["value"] else (x["value"] - y["value"]) * ax.better  # (> 0: a is better; inf - inf is no difference)
-        t = _tol(x, y)
+        t = _tol(x, y, ax.floor)
         if d < -t:
             return None
         if d > t:

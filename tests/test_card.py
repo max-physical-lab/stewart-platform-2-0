@@ -6,7 +6,7 @@ import math
 import numpy as np
 import pytest
 
-from bench.card.axes import AXES, BY_NAME, Axis, passed, quantile, share_within
+from bench.card.axes import AXES, BY_NAME, Axis, interval, passed, quantile, share_within
 from bench.card.card import ball_group, beats, build, front, gap, stratum
 from bench.card.measure import measure
 from bench.card.render import report
@@ -167,7 +167,7 @@ def test_the_gap_is_the_real_value_over_the_sim_value_per_variant_on_both_machin
 
 
 def test_the_report_prints_every_axis_it_has_and_the_front():
-    text = report(build([rec_of([1.0, 1.0], variant="a"), rec_of([5.0, 5.0], variant="b")]))
+    text = report(build([rec_of([1.0, 1.0], variant="a") for _ in range(3)] + [rec_of([5.0, 5.0], variant="b") for _ in range(3)]))
     assert "Pareto front" in text and "settle_s_p50" in text and "b is beaten by a" in text
 
 
@@ -184,3 +184,17 @@ def test_a_trial_survives_its_json_and_scores_the_same():
     for x, y in zip(a["steps"], b["steps"], strict=True):
         assert {k: v for k, v in x.items() if k != "jitter_dps"} == pytest.approx({k: v for k, v in y.items() if k != "jitter_dps"}, abs=0.02)
         assert x["jitter_dps"] == pytest.approx(y["jitter_dps"], rel=0.01)
+
+
+def test_a_difference_under_the_axis_resolution_is_a_tie_and_an_axis_with_no_interval_makes_no_claim():
+    a, b = cell(near_cap_pct=(0.0, 0.0)), cell(near_cap_pct=(0.4, 0.0))  # (0.4 percentage points: under the 1 % the share is read at)
+    assert beats(a, b, (BY_NAME["near_cap_pct"],)) == [] and beats(b, a, (BY_NAME["near_cap_pct"],)) == []
+    few = {"trials": 2, "steps": 8, "axes": {"push_back_s_p90": {"value": 0.2, "lo": None, "hi": None}}}
+    many = {"trials": 8, "steps": 40, "axes": {"push_back_s_p90": {"value": 9.0, "lo": None, "hi": None}}}
+    assert beats(few, many, (BY_NAME["push_back_s_p90"],)) == []
+
+
+def test_two_trials_give_no_interval_and_three_do():
+    recs = [rec_of([1.0]) for _ in range(3)]
+    ax = BY_NAME["final_mm_p50"]
+    assert interval(ax, recs[:2]) is None and interval(ax, recs) is not None

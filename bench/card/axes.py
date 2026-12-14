@@ -17,6 +17,10 @@ from typing import Any
 import numpy as np
 
 BOOT = 400
+MIN_UNITS = 3  # trials an axis needs before its interval means anything (fewer: no interval, and no claim is made on that axis)
+# The smallest difference an axis can tell, its measurement's resolution (not a goodness tolerance): camera noise at rest is under 1 mm,
+# a settle time is read at the step score's sample rate, a rate of tilt over a 0.1 s window, a share of time in whole percent.
+RESOLUTION = {"mm": 0.5, "s": 0.1, "1/min": 0.5, "deg/s": 0.5, "deg": 0.2, "%": 1.0, "1": 0.1, "share": 0.0}
 Records = list[dict[str, Any]]
 
 
@@ -64,6 +68,10 @@ class Axis:
     value: Callable[[Records], float | None]
     front: bool  # in the Pareto comparison
 
+    @property
+    def floor(self) -> float:
+        return RESOLUTION[self.unit]
+
 
 AXES: tuple[Axis, ...] = (
     Axis("pass_rate", "share", +1, _trial_rate(passed), True),
@@ -96,8 +104,8 @@ def share_within(recs: Records, tol_mm: float, key: str = "final_mm") -> float |
 
 
 def interval(axis: Axis, recs: Records, seed: int = 0) -> tuple[float, float] | None:
-    """The axis's 95 % cluster-bootstrap interval over the trials (None: the axis has no values)."""
-    if axis.value(recs) is None:
+    """The axis's 95 % cluster-bootstrap interval over the trials (None: the axis has no values, or fewer than MIN_UNITS trials give it one)."""
+    if sum(axis.value([r]) is not None for r in recs) < MIN_UNITS:
         return None
     rng = np.random.default_rng(seed)
     draws = [x for _ in range(BOOT) if (x := axis.value([recs[i] for i in rng.integers(0, len(recs), len(recs))])) is not None]
