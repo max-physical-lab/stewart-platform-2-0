@@ -132,7 +132,7 @@ def test_the_lost_report_is_structured_the_camera_pose_its_crank_angles_and_age(
 
 
 class _Machine:
-    zeros_unverified = None  # (the zeros are checked)
+    zeros_unverified = zeros_injected = None  # (the zeros are checked)
 
     def status(self):
         return SimpleNamespace(state="on")

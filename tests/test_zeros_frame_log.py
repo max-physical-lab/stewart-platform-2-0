@@ -20,9 +20,9 @@ def test_frame_host_carries_the_zeros_state(tmp_path, monkeypatch):
         s.clock.sleep(5.0)
         live = reallive.RealLive(cast(Any, s), machsel.parse("emu"), {}, lambda m: None, None, 1.0)
         s.machine.zeros_unverified = "zeros rev 3 unverified: a still is needed"
-        assert realframe.frame(live)["host"]["zeros"] == {"unverified": True, "reason": "zeros rev 3 unverified: a still is needed"}
+        assert realframe.frame(live)["host"]["zeros"] == {"unverified": True, "reason": "zeros rev 3 unverified: a still is needed", "injected": False}
         s.machine.zeros_unverified = None
-        assert realframe.frame(live)["host"]["zeros"] == {"unverified": False, "reason": None}
+        assert realframe.frame(live)["host"]["zeros"] == {"unverified": False, "reason": None, "injected": False}
     finally:
         s.close()
 
