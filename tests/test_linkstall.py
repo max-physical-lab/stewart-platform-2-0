@@ -1,0 +1,100 @@
+"""host/analysis/linkstall.py: health metric #8 (#1110 SC7), the REAL link reader's silences per hub hour, read once from the event logs."""
+
+from __future__ import annotations
+
+import json
+import os
+
+import pytest
+
+from host.analysis import linkstall
+
+WALL = 1_797_000_000.0  # the log's clock: link time 0 is this wall second
+
+
+def _log(folder, name, events, machine="real:sn:X", mtime=None):
+    folder.mkdir(parents=True, exist_ok=True)
+    head = [{"t": 0.0, "kind": "clock", "wall": WALL, "mono": 1.0, "scale": 1.0, "segment": 0}, {"t": 0.05, "kind": "session", "machine": machine}]
+    path = folder / name
+    path.write_text("".join(json.dumps(e) + "\n" for e in head + events) + '{"t": 9, "kind": "thread_st\n')  # (a torn last line)
+    os.utime(path, (mtime or WALL + 7200, mtime or WALL + 7200))
+    return path
+
+
+def _stall(t, ms, thread="real-link", opened=False):
+    return {"t": t, "kind": "thread_stall", "thread": thread, "ms": ms, "load1": 12.0, "stacks": {}} | ({"open": True} if opened else {})
+
+
+def _session_hours_2(tmp_path):
+    events = [
+        {"t": 10.0, "kind": "health", "seq": 1},
+        _stall(100.0, 120.0),  # under STALL_MS: the longest only
+        _stall(1000.0, 1000.0, opened=True),  # still open at 1 s ...
+        _stall(1002.0, 2905.0),  # ... and its end: one silence
+        _stall(3000.0, 300.0),
+        _stall(3100.0, 400.0, thread="target"),
+        {"t": 3500.0, "kind": "clock", "wall": WALL + 3600.0, "mono": 3601.0, "scale": 1.0, "segment": 1},  # (link time drifts 100 s behind)
+        _stall(5000.0, 260.0),  # wall + 5100
+        {"t": 7100.0, "kind": "ticks", "n": 5_000_000, "p50_ms": 0.03, "p99_ms": 0.4, "max_ms": 12.0, "overruns": 3, "skipped": 0},
+    ]
+    return _log(tmp_path / "links", "link-20261214-000000.jsonl", events)
+
+
+def test_one_silence_is_counted_once_per_hub_hour_and_the_ticks_are_listed_beside(tmp_path):
+    d = linkstall.daily(tmp_path, now=WALL + 7201, hours=2)  # (the ticks line is at wall + 7200)
+    assert d["sessions"] == 0  # (the log is not there yet)
+    _session_hours_2(tmp_path)
+    _log(tmp_path / "links", "link-20261214-000001.jsonl", [_stall(50.0, 9000.0)], machine="emu")  # another machine's: not this metric
+    d = linkstall.daily(tmp_path, now=WALL + 7201, hours=2)  # (the ticks line is at wall + 7200)
+    assert d["sessions"] == 1 and d["hours"] == 2.0
+    assert d["reader"] == {"n": 3, "per_hour": 1.5, "max_ms": 2905.0}
+    assert d["target"] == {"n": 1, "per_hour": 0.5, "max_ms": 400.0}
+    assert d["ticks"] == {"sessions": 1, "p50_ms": 0.03, "p99_ms": 0.4, "max_ms": 12.0}
+    assert "3 (1.5/h, longest 2905 ms) over 2 h of 1 session(s)" in linkstall.line(d)
+
+
+def test_only_the_span_asked_is_counted_by_wall_time(tmp_path):
+    _session_hours_2(tmp_path)
+    first = linkstall.daily(tmp_path, now=WALL + 3600, hours=1)  # [WALL, WALL + 3600): the open/end pair and the 300 ms one
+    assert first["reader"]["n"] == 2 and first["hours"] == 1.0 and first["ticks"] is None
+    later = linkstall.daily(tmp_path, now=WALL + 7200, hours=1)  # the 260 ms one at wall + 5100 (its clock line, not link time 5000)
+    assert later["reader"] == {"n": 1, "per_hour": 1.0, "max_ms": 260.0}
+
+
+def test_a_log_from_before_the_clock_lines_is_put_on_the_wall_by_its_name(tmp_path):
+    """12-14: every REAL log before 2167b803e has no clock line; the name is the UTC second its link time began."""
+    path = _session_hours_2(tmp_path)
+    lines = [line for line in path.read_text().splitlines(keepends=True) if '"kind": "clock"' not in line]
+    path.write_text("".join(lines))
+    named = path.rename(path.with_name("link-20261213-140000.jsonl"))  # 1797170400: 13 h 20 min before WALL
+    begun = 1_797_170_400.0
+    os.utime(named, (begun + 7200, begun + 7200))
+    d = linkstall.daily(tmp_path, now=begun + 3600, hours=1)
+    assert d["sessions"] == 1 and d["reader"]["n"] == 2  # the open/end pair and the 300 ms one, by link time alone
+
+
+def test_a_live_session_counts_its_hours_to_its_last_line(tmp_path):
+    """12-14: the hub's own log had no event of the kinds read for 71 min while its health lines ran on: its hours were short by that."""
+    health = [{"t": float(t), "kind": "health", "seq": t} for t in range(1200, 3601, 600)]
+    _log(tmp_path / "links", "link-20261214-000000.jsonl", [_stall(1000.0, 600.0), *health])
+    d = linkstall.daily(tmp_path, now=WALL + 3600.05, hours=1)
+    assert d["hours"] == 1.0 and d["reader"]["per_hour"] == 1.0
+
+
+def test_a_log_last_written_before_the_span_is_not_opened(tmp_path, monkeypatch):
+    path = _session_hours_2(tmp_path)
+    os.utime(path, (WALL, WALL))
+    monkeypatch.setattr(linkstall, "session", lambda p: pytest.fail(f"opened {p}"))
+    assert linkstall.daily(tmp_path, now=WALL + 86400 * 2, hours=24)["sessions"] == 0
+
+
+def test_a_log_moved_to_the_offload_disk_is_read_there_once(tmp_path, monkeypatch):
+    state, offload = tmp_path / "state", tmp_path / "offload"
+    _session_hours_2(offload)
+    _session_hours_2(state)  # (both disks hold it while retention checks the copy)
+    monkeypatch.setattr(linkstall.storage, "offload_root", lambda: offload)
+    monkeypatch.setattr(linkstall.storage.paths, "state_dir", lambda: state)
+    assert [p.parent.parent for p in linkstall.logs(state)] == [state]
+    (state / "links" / "link-20261214-000000.jsonl").unlink()
+    assert [p.parent.parent for p in linkstall.logs(state)] == [offload]
+    assert linkstall.daily(state, now=WALL + 7200, hours=2)["reader"]["n"] == 3
