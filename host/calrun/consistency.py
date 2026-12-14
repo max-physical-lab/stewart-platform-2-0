@@ -32,6 +32,7 @@ class Consistency:
         self.clock = clock
         self._looks: dict[str, tuple[float, bool]] = {}  # watch -> (monotonic s, agreed) of its last look
         self._agreed: dict[str, float] = {}  # watch -> monotonic s of its last agreeing look (one disagreeing row before a trip does not age the verdict)
+        self._excused = False  # the last admission passed a stale verdict because no watch could look then (`refusal`)
 
     def look(self, watch: str, agreed: bool) -> None:
         """One judged look of `watch` (CAMERA, IMU): agreed with the encoders or not. A look that judged nothing (no fit, no rest window) is not one."""
@@ -58,16 +59,22 @@ class Consistency:
             "by": {w: {"agreed": agreed, "age_s": round(now - t, 1)} for w, (t, agreed) in sorted(looks.items())},
         }
 
-    def refusal(self, live: Any) -> str | None:
+    def refusal(self, live: Any, installing: bool = False) -> str | None:
         """SC6 (#1120), asked by the driving gate (host/cal/zerogate.py): from rest, a motion starts only on a fresh verdict; a stale one is asked for
         again now. While something already drives no host look bounds it (the board does), and where no watch can look nothing could ever refresh it
-        (a re-measure of the IMU itself drives). The crank rig has no plate for the watches to judge."""
+        (a re-measure of the IMU itself drives). The crank rig has no plate for the watches to judge.
+
+        `installing` (#1185): from admission to install a way is certified for up to CERTIFY_S, longer than FRESH_S, so it is asked again. That is under
+        the runner's lock, so from memory alone: the admission's excuse stands, and no file is read and no look asked for."""
         if live.crank is not None or not at_rest(live.session):
             return None
         v = self.view(live.session.machine)
-        if v["fresh"] or blind(live) is not None:
+        if not installing:
+            self._excused = not v["fresh"] and blind(live) is not None
+        if v["fresh"] or self._excused:
             return None
-        kick(live)
+        if not installing:
+            kick(live)
         age = "no watch has agreed yet" if v["age_s"] is None else f"the last agreeing look is {v['age_s']:.0f} s old"
         return f"the encoders, IMU and camera are not freshly checked ({age}, at most {FRESH_S:.0f} s); a look is asked for: send it again in a moment"
 

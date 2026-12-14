@@ -103,3 +103,24 @@ def test_the_crank_rig_has_no_plate_to_check(monkeypatch):
     live, _, asked = _resting()
     live.crank = SimpleNamespace()
     assert live.consistency.refusal(live) is None and not asked
+
+
+def test_a_verdict_that_went_stale_while_the_start_was_certified_refuses_the_install(monkeypatch):
+    """#1185: admission to install can take CERTIFY_S (120 s) against FRESH_S (~30 s): a camera or IMU that went quiet meanwhile is not driven on."""
+    monkeypatch.setattr(consistency, "blind", lambda live: None)
+    live, now, asked = _resting(looks=(("imu", True),))
+    live.spec, live.vision = SimpleNamespace(kind="emu"), None
+    assert zerogate.drive_gate(live) is None
+    now[0] += consistency.FRESH_S + 1
+    why = zerogate.drive_gate(live, installing=True)
+    assert why is not None and "not freshly checked" in why and not asked, "refused from memory: nothing is asked for under the lock"
+
+
+def test_an_install_keeps_the_admissions_excuse_where_no_watch_can_look(monkeypatch):
+    """#1185: where admission passed because no watch can look (a re-measure of the IMU itself drives), the install passes too, and reads nothing."""
+    monkeypatch.setattr(consistency, "blind", lambda live: "the IMU is not calibrated")
+    live, _, _ = _resting()
+    live.spec, live.vision = SimpleNamespace(kind="emu"), None
+    assert zerogate.drive_gate(live) is None
+    monkeypatch.setattr(consistency, "blind", lambda live: pytest.fail("read under the runner's lock"))
+    assert zerogate.drive_gate(live, installing=True) is None

@@ -34,12 +34,12 @@ def drive_gate(live, installing: bool = False) -> str | None:
     """Why a verb that moves the plate is refused now, or None: an Enable hold stands (a whole turn or a calibration write in doubt: the power rules
     refuse Enable for it in the same words, and a plate already on must not move either), a stall, `gate`, or a state not freshly checked (host/calrun/consistency.py). Every
     driving verb asks here (SC9, #1110), and the two install points ask again (`installing`, #1163) for what arose while the way was certified or the
-    mode built: under the runner's lock, so from memory alone, nothing read or asked for; freshness is the admission's."""
+    mode built: under the runner's lock, so from memory alone, nothing read or asked for."""
     m = live.session.machine
     if (held := m.hold_enable) is not None:
         return f"{held}; {HELD_HINTS[held_code(held)]}"
     if installing:
-        return stalled(live) or zeros_refusal(m.zeros_unverified, m.zeros_injected)
+        return stalled(live) or zeros_refusal(m.zeros_unverified, m.zeros_injected) or live.consistency.refusal(live, installing=True)
     return stalled(live) or gate(live) or live.consistency.refusal(live)
 
 
