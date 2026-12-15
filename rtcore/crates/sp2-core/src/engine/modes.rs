@@ -163,8 +163,8 @@ pub struct PoseFilter {
     pub v: [f64; LEGS],
 }
 
-const STREAM_OMEGA: f64 = 100.0; // rad/s (~16 Hz bandwidth, ~35 ms settling)
-const STREAM_A_MAX: [f64; LEGS] = [2000.0, 2000.0, 2000.0, 400.0, 400.0, 400.0]; // mm/s² and deg/s²
+const STREAM_OMEGA: f64 = 130.0; // rad/s (~20 Hz bandwidth)
+const STREAM_A_MAX: [f64; LEGS] = [3000.0, 3000.0, 3000.0, 800.0, 800.0, 800.0]; // mm/s² and deg/s²
 
 impl Default for PoseFilter {
     fn default() -> Self {

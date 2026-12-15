@@ -22,7 +22,7 @@ from host.session.host import Reading
 
 from .realrun import RealRunner
 
-KEEP, SYNC_HZ, POSE_TTL_S = 8192, 120.0, 0.05
+KEEP, SYNC_HZ, POSE_TTL_S = 8192, 200.0, 0.05
 
 
 class _RtLoopStats:
@@ -57,8 +57,8 @@ class RtRunner:
         self.lock = threading.RLock()
         self.ticks = self.overruns = self.skipped = self.trips = self.trips_held = 0
         self.late_by: dict[str, int] = {"lock": 0, "work": 0, "wake": 0}
-        self.late, self.idle, self.period = np.zeros(KEEP), False, _RtLoopStats(self.rate)
-        self.stalls = self.period
+        self.late, self.idle = np.zeros(KEEP), False
+        self.period = self.stalls = _RtLoopStats(self.rate)
         self.failed: str | None = None
         self.tripped: str | None = None
         self.sent_log: Any = None
@@ -140,7 +140,6 @@ class RtRunner:
                 self.host.sync.theta = 0.0
 
     def _loop(self) -> None:
-        period = 1.0 / SYNC_HZ
         while not self._stop.is_set():
             self.beat_at = time.perf_counter()
             if (err := self.machine.reader_failed) is not None:
@@ -153,7 +152,7 @@ class RtRunner:
             except RtError as e:
                 self.failed = str(e)
                 break
-            self._stop.wait(period)
+            self._stop.wait(1.0 / SYNC_HZ)
 
     def _sync_cal_if_changed(self) -> None:
         if (client := self.machine.client) is None or not client.connected:
@@ -172,11 +171,12 @@ class RtRunner:
         with self.lock:
             mode = self.host.mode
             if isinstance(mode, Hold):
-                if mode is not self._held:
+                if mode.label != "idle" and self.host.power == "on" and np.abs(self.host.setpoint - mode.target).max() > 0.05:
+                    self._held, pose_vec = None, [float(x) for x in mode.target]
+                elif mode is not self._held:
                     self._held, send_hold = mode, True
             elif self.host.power == "on":
-                self._held = None
-                pose_vec = [float(x) for x in mode.pose(self.clock.now(), self.host)]
+                self._held, pose_vec = None, [float(x) for x in mode.pose(self.clock.now(), self.host)]
         if send_hold:
             client.rpc("hold", timeout_s=1.0)
         elif pose_vec is not None:
