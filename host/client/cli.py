@@ -31,7 +31,7 @@ from host.tools.routetable import ROUTES, Route
 import host.client.envelope as envelope  # (the module itself: `from host.client import` would make the package and this module import each other)
 from .argtypes import TYPES, JsonOrPairs, bounded, json_file, blob_file, params
 from .api import Client, Refused
-from .asks import WAIT_STATES, ask, hello_said, new_emulator, readiness_holder, readiness_power, route_brief, wait_answer
+from .asks import WAIT_STATES, Unsaid, ask, hello_said, new_emulator, readiness_holder, readiness_power, route_brief, wait_answer
 from .digest import busy_why, digest, way_out
 from .envelope import Fail
 from .help import BUILTIN_USAGE, NOTES, STATUS_HELP, about, command_words, grouped_usage, help_with_generators, unsplit, usage_hint
@@ -96,7 +96,7 @@ def parser(full: bool = False) -> argparse.ArgumentParser:
     """`full`: the command line says --full, so --help prints the long explanations too (host/client/help.py)."""
     ap = AgentParser(prog="host.client", description=(__doc__ or "").splitlines()[0], epilog=NOTES)
     ap.add_argument("--hub", default="dev", help="dev (default) | sim | real | emu:<port> | URL")
-    ap.add_argument("--timeout", type=float, default=30.0, help="s to connect, and for a command to take effect")
+    ap.add_argument("--timeout", type=float, default=Unsaid(30.0), help="s to connect, and for a command to take effect")
     ap.add_argument("--who", help="what a claim calls this client (shown to the pages, kept in recordings; default: SP2_WHO, else the Claude session id)")
     sub = ap.add_subparsers(dest="cmd", required=True)
     sub.add_parser("hello", help="machine, rig, home, modes, build").add_argument("--full", action="store_true", help="every key but verbs")
@@ -106,7 +106,7 @@ def parser(full: bool = False) -> argparse.ArgumentParser:
     _full(watch)
     wait = sub.add_parser("wait", help="until the power state is STATE (ball_at_rest: the ball rests; idle: nothing moves), within --timeout")
     wait.add_argument("state", choices=WAIT_STATES, help="on/off/stopped/fault: the drives' power state; idle: no motion (a script has ended); ball_at_rest")
-    wait.add_argument("--timeout", type=float, default=argparse.SUPPRESS, help="s to wait (default 30)")
+    wait.add_argument("--timeout", type=float, default=argparse.SUPPRESS, help="s to wait (default 30; `idle` waits out a running script)")
     _full(wait)
     _full(sub.add_parser("status", description=STATUS_HELP))
     sub.add_parser("verbs", help="what this hub takes: each command's usage line (`<command> --help`: its summary; --full: the wire rows)").add_argument(

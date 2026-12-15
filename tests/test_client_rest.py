@@ -118,3 +118,36 @@ def test_wait_ball_at_rest_counts_the_hold_inclusive_of_its_last_instant():
     hold = RestHold()
     assert hold(frame(2.0)) is False and hold(frame(2.0 + BALL_REST_HOLD_S - 1e-3)) is False
     assert hold(frame(2.0 + BALL_REST_HOLD_S)) is True
+
+
+def test_wait_idle_goes_on_while_the_running_script_goes_on_unless_a_timeout_was_said():
+    """#1210: the refusals say `wait idle`; its 30 s default failed for 15 of 20 cold agents whose other script had 120 s left."""
+
+    class Stub:
+        you, who = 3, None
+
+        def __init__(self, elapsed: list) -> None:
+            self.elapsed, self.waits = elapsed, 0
+
+        def wait(self, state: str, timeout: float) -> bool:
+            self.waits += 1
+            return self.waits > 3
+
+        def frame(self) -> dict:
+            script = {"T": 120.0, "elapsed": self.elapsed[min(self.waits, len(self.elapsed) - 1)]}
+            return {"t": 1.0, "host": {"mode": "script", "script": script}}
+
+    def run(stub: Stub, *argv: str) -> object:
+        return cli.wait_answer(cast(Any, stub), cli.parser().parse_args(list(argv)))
+
+    going = Stub([0.0, 30.0, 60.0, 90.0])
+    assert run(going, "wait", "idle") is None and going.waits == 4
+    for argv in (["wait", "idle", "--timeout", "30"], ["--timeout", "30", "wait", "idle"]):
+        said = Stub([0.0, 30.0, 60.0, 90.0])
+        with pytest.raises(envelope.Fail, match="after 30 s of wall clock"):
+            run(said, *argv)
+        assert said.waits == 1
+    paused = Stub([5.0, 35.0, 35.0])  # (a script that stands still is not waited for)
+    with pytest.raises(envelope.Fail, match="after 60 s of wall clock"):
+        run(paused, "wait", "idle")
+    assert paused.waits == 2

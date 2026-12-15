@@ -79,11 +79,25 @@ def _longer(script: dict | None, t: float | None, t0: float | None, timeout: flo
     return f"{said}: `--timeout {math.ceil(1.2 * left / pace)}` covers it" if pace > 0 else f"{said}: `--timeout S` waits longer"
 
 
+class Unsaid(float):
+    """`--timeout`'s default, told apart from the same number said on the command line (`wait idle`)."""
+
+
+def _elapsed(c: Client) -> float | None:
+    """How far the running script is; None: no script."""
+    return (c.frame()["host"].get("script") or {}).get("elapsed")
+
+
 def wait_answer(c: Client, ns: Any) -> object:
-    """`wait STATE`: until the machine is; for the ball's rest, the answer says when (state.t) it came to rest, BALL_REST_HOLD_S before `wait` returned."""
+    """`wait STATE`: until the machine is; for the ball's rest, the answer says when (state.t) it came to rest, BALL_REST_HOLD_S before `wait` returned.
+    `wait idle` with no `--timeout` of its own goes on as long as a running script goes on: the refusals say `wait idle`, so that has to do it (#1210)."""
     t0 = c.frame().get("t")
-    if not c.wait(ns.state, ns.timeout):
-        raise Fail("timeout", wait_late(c, ns.state, ns.timeout, t0))
+    seen, waited = _elapsed(c), ns.timeout
+    while not c.wait(ns.state, ns.timeout):
+        now = _elapsed(c)
+        if not (ns.state == "idle" and isinstance(ns.timeout, Unsaid) and now is not None and (seen is None or now > seen)):
+            raise Fail("timeout", wait_late(c, ns.state, waited, t0))
+        seen, waited = now, waited + ns.timeout
     return {"ball_at_rest_since_t": c.rest_since, "seen_moving": c.rest_moving} if ns.state == "ball_at_rest" else None
 
 
