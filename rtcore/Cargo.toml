@@ -1,0 +1,25 @@
+[workspace]
+resolver = "3"
+members = [
+    "crates/sp2-core",
+    "crates/sp2-daemon",
+    "crates/sp2-py",
+]
+default-members = [
+    "crates/sp2-core",
+    "crates/sp2-daemon",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+
+[workspace.lints.rust]
+unsafe_op_in_unsafe_fn = "deny"
+
+[workspace.lints.clippy]
+all = { level = "warn", priority = -1 }
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"

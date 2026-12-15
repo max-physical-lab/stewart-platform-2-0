@@ -1,0 +1,11 @@
+[package]
+name = "sp2-daemon"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+sp2-core = { path = "../sp2-core" }
+
+[lints]
+workspace = true

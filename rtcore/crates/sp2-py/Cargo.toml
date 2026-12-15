@@ -1,0 +1,20 @@
+[package]
+name = "sp2-py"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lib]
+name = "sp2_core"
+crate-type = ["cdylib", "rlib"]
+
+[features]
+default = []
+extension-module = ["pyo3/extension-module"]
+
+[dependencies]
+pyo3 = { version = "0.25", default-features = false, features = ["macros"] }
+sp2-core = { path = "../sp2-core" }
+
+[lints]
+workspace = true

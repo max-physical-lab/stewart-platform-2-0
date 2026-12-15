@@ -16,6 +16,12 @@ gb = 2.1   # tier 2 holds the type check (1.4 GB warm) and the rule tests (0.6) 
 [task.fw-test]          # the G474 core's C unit tests: a change under firmware/g474 needs them, no pytest file runs them
 cmd = "make -s -C firmware/g474 test"
 
+[task.rust-test]        # the Rust hard-real-time core's unit tests (rtcore/)
+cmd = "cargo test --manifest-path rtcore/Cargo.toml"
+
+[task.rust-lint]        # the Rust hard-real-time core's fmt + clippy gate (rtcore/)
+cmd = "cargo fmt --manifest-path rtcore/Cargo.toml --all -- --check && cargo clippy --manifest-path rtcore/Cargo.toml --all-targets -- -D warnings"
+
 [task.assets-fresh]     # are this checkout's built products stale for its sources
 cmd = "uv run python -m source.assetsfresh"
 
@@ -34,7 +40,7 @@ here = true
 [[rule]]
 # These read no built product: tools/run.sh copies none to another Mac for them (SP2_ASSETS=0; a lint waited 15 min on assets it never read, 12-13).
 # Anchored: a command chaining one of them with a step that does read the products still gets the copy.
-match = '^(sh tools/lint\.sh|npm run lint|make -s -C firmware/g474 test)$'
+match = '^(sh tools/lint\.sh|npm run lint|make -s -C firmware/g474 test|cargo (test|fmt|clippy) --manifest-path rtcore/Cargo\.toml)'
 needs = []
 assets = false
 

@@ -86,6 +86,7 @@ npm run serve          # http://127.0.0.1:8710 → /control.html（你的操作�
 | 項目 | 內容 | 說明 |
 |---|---|---|
 | `host/` | 唯一控制器 `host.server`：動詞表、模式、安全閘、校正、錄製、主機端的 `host.client` | [`architecture.md`](docs/architecture.md)（主機、實機與模擬機、停止） |
+| `rtcore/` | Rust 硬即時控制核心工作區（`sp2-core`、`sp2-daemon`、`sp2-py`）：800 Hz 無鎖控制迴圈與單一實作核心 | [`architecture.md`](docs/architecture.md) |
 | `web/` | 頁面（`index.html` 實機監控、`agent.html` 唯讀、`control.html` 操作、`replay.html` 回放、`script.html` Routine 規劃）與其模組 | [`architecture.md`](docs/architecture.md)（介面、viewer、控制頁） |
 | `twin/` | CAD → 資產與 MJCF：STEP 讀取、零件分類、關節量測、GLB、碰撞網格 | [`architecture.md`](docs/architecture.md)（CAD → 資產管線） |
 | `space/` | 動作空間與碰撞：IK 分支追蹤、精確網格碰撞、`motion_space.json` 的生成 | [`architecture.md`](docs/architecture.md)（動作空間的 Python 實作） |
@@ -113,6 +114,7 @@ npm run serve          # http://127.0.0.1:8710 → /control.html（你的操作�
 | `.github/` | CI 設定：`tests.yml`（push 與每晚在 GitHub hosted Linux；Mac 限定的檔每晚在 felix）、`suite-hosted.yml`（手動分片）、`codemap.yml`（地圖）與 `codemap.toml` | [`workflow.md`](docs/workflow.md)、[`compute.md`](docs/compute.md) |
 | `.gitignore` | 不進版控的生成物與本地目錄（`cad/out/`、`web/assets/`、`.venv/`、`node_modules/`、`.pio/`） | [`workflow.md`](docs/workflow.md)（生成物） |
 | `.python-version` | uv 使用的 Python 版本（3.13） | README〈快速開始〉（`uv sync`） |
+| `rust-toolchain.toml` | Rust 硬即時核心鎖定的工具鏈版本與元件（`rustfmt`、`clippy`） | `rtcore/Cargo.toml` |
 | `.basedpyright/` | basedpyright 的 baseline（`baseline.json`，目前沒有任何債） | [`workflow.md`](docs/workflow.md)（推送閘） |
 | `.claude/` | 專案層 Claude Code 設定（`launch.json`：`twin` 預覽埠 8710） | [`workflow.md`](docs/workflow.md)（伺服器、預覽） |
 | `knip.json` | knip 的入口清單：未使用 export 檢查的 entry 點 | [`architecture.md`](docs/architecture.md)（守衛表）、[`workflow.md`](docs/workflow.md)（推送閘） |

@@ -147,6 +147,16 @@ step knip npx --no-install knip --include exports,types,nsExports --no-progress 
 step eslint npx --no-install eslint web
 # firmware/g474 core and src function-size gate (#164, a ratchet: CCN 15 and 50 lines; firmware/g474/whitelizard.txt, whose list may only shrink)
 step lizard uvx lizard==1.26.1 -W firmware/g474/whitelizard.txt firmware/g474/core firmware/g474/src -C 15 -L 50 -w
+# rtcore/ Rust fmt + clippy gate when rtcore/ or rust-toolchain.toml changed (or --all); skipped with a notice on nodes without cargo
+rs_changed=$( { git diff --name-only --no-renames "$base" -- 'rtcore/**' 'rust-toolchain.toml'; git ls-files --others --exclude-standard -- 'rtcore/**' 'rust-toolchain.toml'; } | head -n 1)
+if [ -n "$all" ] || [ -n "$rs_changed" ]; then
+  if command -v cargo >/dev/null 2>&1; then
+    step rust-fmt cargo fmt --manifest-path rtcore/Cargo.toml --all -- --check
+    step rust-clippy cargo clippy --manifest-path rtcore/Cargo.toml --all-targets -- -D warnings
+  else
+    echo "lint: rust skipped (cargo not installed on this node; .github/workflows/rtcore.yml gates it)" >&2
+  fi
+fi
 pt='env SP2_STAGED=1 uv run pytest -q -p no:cacheprovider'  # (SP2_STAGED: a gate's run is not an estimate sample, tests/conftest.py)
 # hub-imports and real-imports: a fresh process imports the hub / the real modules and names what got loaded
 step hub-imports $pt tests/test_hub_startup_heavy_imports.py
