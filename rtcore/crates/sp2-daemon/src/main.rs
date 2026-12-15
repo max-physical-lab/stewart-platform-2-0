@@ -168,6 +168,7 @@ fn run(args: &[String]) -> ExitCode {
                 turns: [0; 6],
                 current: [CURRENT_DEFAULT; 6],
                 q_ref: None,
+                adoptable: Vec::new(),
                 link_timeout_s,
             },
             None,

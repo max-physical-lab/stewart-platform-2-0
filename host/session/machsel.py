@@ -20,6 +20,7 @@ from pathlib import Path
 
 from core import paths
 from host.base.rigdata import CRANK, PLATFORM
+from host.safety import continuity as cont
 from host.safety.ladder import STAGES
 from hw.ball import BALLS, BENCH
 from host.emu.process import launch  # (the host's side of the emulator's process: nothing of the simulator loads here)
@@ -221,12 +222,15 @@ def open_machine(
 def _open_link(spec: MachineSpec, calib: Calib, clock: Clock, log: EventLog | None, device: str | None, link_timeout: float | None, adoptable: frozenset[int]):
     if link_timeout is None and spec.kind == "emu":
         link_timeout = EMU_LINK_TIMEOUT
-    if rtenv.enabled():
+    if rtenv.enabled(spec.kind):
         if device is None:
             raise MachineRefused(f"rtcore requires a concrete serial device for {spec}")
-        if adoptable:
-            raise MachineRefused("rtcore does not yet settle an unfinished calibration journal; unset SP2_RTCORE once to reconcile")
         rt_machine = RtMachine(device, calib, rtenv.daemon_bin(), clock, log, link_timeout=link_timeout)
+        rt_machine.adoptable = adoptable
+        if spec.kind == "real":
+            lp = cont.read_last_pose(str(paths.state_dir() / "last_pose.json"), {"sign": list(calib.sign), "turns": list(calib.turns), "cal_rev": calib.rev})
+            if lp is not None:
+                rt_machine.boot_ref = lambda _c, q=lp.q: q
         rt_machine.open()
         return rt_machine
     kw = {} if link_timeout is None else {"link_timeout": link_timeout}

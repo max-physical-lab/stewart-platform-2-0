@@ -308,6 +308,12 @@ fn dispatch_json_cmd(
         IpcCommand::Origin { id, turns } => {
             forward_serial(stream, id, IpcToSerial::Origin { ipc_id: id, turns }, ch)
         }
+        IpcCommand::Config { id, cfg } => {
+            forward_serial(stream, id, IpcToSerial::Config { ipc_id: id, cfg }, ch)
+        }
+        IpcCommand::Diag { id, wait_s } => {
+            forward_serial(stream, id, IpcToSerial::Diag { ipc_id: id, wait_s }, ch)
+        }
         IpcCommand::Fan { id, level } => {
             forward_serial(stream, id, IpcToSerial::Fan { ipc_id: id, level }, ch)
         }

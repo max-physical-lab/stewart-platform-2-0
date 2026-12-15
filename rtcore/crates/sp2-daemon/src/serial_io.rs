@@ -16,8 +16,11 @@ use sp2_core::engine::StatusSnapshot;
 use sp2_core::wire::*;
 
 use crate::os_rt::elapsed_s;
-use crate::protocol::IpcEvent;
-use crate::serial_handshake::{handshake, maybe_resend_config};
+use crate::protocol::{ConfigPatch, IpcEvent};
+use crate::serial_handshake::{
+    ConnState, expire_pending, fail_pending, handle_wire_msg, handshake, maybe_resend_config,
+    read_diag_log,
+};
 use crate::serial_port::PortFd;
 
 pub const LINK_TIMEOUT_S: f64 = 0.05;
@@ -35,6 +38,7 @@ pub struct SerialConfig {
     pub turns: [i16; LEGS],
     pub current: [u16; LEGS],
     pub q_ref: Option<[Option<f32>; LEGS]>,
+    pub adoptable: Vec<u32>,
     pub link_timeout_s: f64,
 }
 
@@ -62,6 +66,14 @@ pub enum IpcToSerial {
     Origin {
         ipc_id: u64,
         turns: [i16; LEGS],
+    },
+    Config {
+        ipc_id: u64,
+        cfg: ConfigPatch,
+    },
+    Diag {
+        ipc_id: u64,
+        wait_s: f64,
     },
     Fan {
         ipc_id: u64,
@@ -115,7 +127,7 @@ pub struct SerialChannels {
 }
 
 pub fn run_serial_thread(
-    cfg: SerialConfig,
+    mut cfg: SerialConfig,
     origin: Instant,
     shutdown: Arc<AtomicBool>,
     power_stop_pending: Arc<AtomicBool>,
@@ -161,7 +173,7 @@ pub fn run_serial_thread(
                 }
                 let why = pump_connected(
                     &port,
-                    &cfg,
+                    &mut cfg,
                     &mut dec,
                     &mut seq,
                     origin,
@@ -206,6 +218,8 @@ fn ipc_id_of(rpc: &IpcToSerial) -> u64 {
     match rpc {
         IpcToSerial::Power { ipc_id, .. }
         | IpcToSerial::Origin { ipc_id, .. }
+        | IpcToSerial::Config { ipc_id, .. }
+        | IpcToSerial::Diag { ipc_id, .. }
         | IpcToSerial::Fan { ipc_id, .. }
         | IpcToSerial::Light { ipc_id, .. }
         | IpcToSerial::Mpwr { ipc_id, .. }
@@ -234,7 +248,7 @@ fn sleep_interruptible(shutdown: &AtomicBool, total_ms: u64) {
 #[allow(clippy::too_many_arguments)]
 fn pump_connected(
     port: &PortFd,
-    cfg: &SerialConfig,
+    cfg: &mut SerialConfig,
     dec: &mut Decoder,
     seq: &mut u16,
     origin: Instant,
@@ -243,14 +257,26 @@ fn pump_connected(
     ch: &mut SerialChannels,
 ) -> String {
     let mut buf = [0u8; 4096];
-    let mut last_rx = elapsed_s(origin);
-    let mut last_cfg_sent = f64::NEG_INFINITY;
-    let want_crc = cfg.expected_crc();
-    let mut pending: HashMap<u16, (u64, f64)> = HashMap::new();
+    let mut st = ConnState {
+        pending: HashMap::new(),
+        pending_origins: HashMap::new(),
+        last_rx: elapsed_s(origin),
+        last_cfg_sent: f64::NEG_INFINITY,
+        driving: false,
+    };
 
     while !shutdown.load(Ordering::Relaxed) {
-        if let Err(why) = flush_outbound(port, seq, origin, power_stop_pending, ch, &mut pending) {
-            fail_pending(&mut pending, &mut ch.event_tx, &why);
+        if let Err(why) = flush_outbound(
+            port,
+            cfg,
+            seq,
+            origin,
+            shutdown,
+            power_stop_pending,
+            ch,
+            &mut st,
+        ) {
+            fail_pending(&mut st.pending, &mut ch.event_tx, &why);
             return why;
         }
         match port.poll_read(1) {
@@ -259,52 +285,57 @@ fn pump_connected(
                     for msg in dec.feed(&buf[..n]) {
                         if let WireMsg::Status(ref s) = msg {
                             let rx_now = elapsed_s(origin);
-                            last_rx = rx_now;
+                            st.last_rx = rx_now;
+                            st.driving = s.status.state == BoardState::On
+                                || s.status.drives.contains(&DriveState::On);
                             maybe_resend_config(
                                 port,
                                 cfg,
-                                want_crc,
+                                cfg.expected_crc(),
                                 s,
                                 seq,
                                 rx_now,
-                                &mut last_cfg_sent,
+                                &mut st.last_cfg_sent,
                             );
                         }
-                        handle_wire_msg(msg, ch, &mut pending);
+                        handle_wire_msg(msg, cfg, ch, &mut st);
                     }
                 }
                 Ok(_) => {}
                 Err(e) => {
                     let why = format!("read: {e}");
-                    fail_pending(&mut pending, &mut ch.event_tx, &why);
+                    fail_pending(&mut st.pending, &mut ch.event_tx, &why);
                     return why;
                 }
             },
             Ok(false) => {}
             Err(e) => {
                 let why = format!("poll: {e}");
-                fail_pending(&mut pending, &mut ch.event_tx, &why);
+                fail_pending(&mut st.pending, &mut ch.event_tx, &why);
                 return why;
             }
         }
         let now = elapsed_s(origin);
-        expire_pending(&mut pending, now, &mut ch.event_tx);
-        if now - last_rx > cfg.link_timeout_s {
+        expire_pending(&mut st.pending, now, &mut ch.event_tx);
+        if now - st.last_rx > cfg.link_timeout_s {
             let why = format!("STATUS silence > {:.0} ms", cfg.link_timeout_s * 1e3);
-            fail_pending(&mut pending, &mut ch.event_tx, &why);
+            fail_pending(&mut st.pending, &mut ch.event_tx, &why);
             return why;
         }
     }
     "shutdown".to_string()
 }
 
+#[allow(clippy::too_many_arguments)]
 fn flush_outbound(
     port: &PortFd,
+    cfg: &mut SerialConfig,
     seq: &mut u16,
     origin: Instant,
+    shutdown: &AtomicBool,
     power_stop_pending: &AtomicBool,
     ch: &mut SerialChannels,
-    pending: &mut HashMap<u16, (u64, f64)>,
+    st: &mut ConnState,
 ) -> Result<(), String> {
     let mut latest_target: Option<(f64, [f64; LEGS])> = None;
     let mut stop_now = power_stop_pending.swap(false, Ordering::AcqRel);
@@ -333,6 +364,26 @@ fn flush_outbound(
             .map_err(|e| format!("write TARGET: {e}"))?;
     }
     while let Ok(rpc) = ch.ipc_rx.pop() {
+        if let IpcToSerial::Diag { ipc_id, wait_s } = rpc {
+            let (ok, text) = if st.driving {
+                (
+                    false,
+                    "streaming: Release first (console is read with drives off)".to_string(),
+                )
+            } else {
+                match read_diag_log(port, wait_s, origin, shutdown) {
+                    Ok(t) => (true, t),
+                    Err(e) => (false, e),
+                }
+            };
+            st.last_rx = elapsed_s(origin);
+            let _ = ch.event_tx.push(IpcEvent::Reply {
+                id: ipc_id,
+                ok,
+                text,
+            });
+            continue;
+        }
         *seq = seq.wrapping_add(1);
         let s = *seq;
         let (ipc_id, msg) = match rpc {
@@ -349,7 +400,27 @@ fn flush_outbound(
                 }),
             ),
             IpcToSerial::Origin { ipc_id, turns } => {
+                st.pending_origins.insert(s, turns);
                 (ipc_id, WireMsg::Origin(OriginCmd { seq: s, turns }))
+            }
+            IpcToSerial::Config { ipc_id, cfg: patch } => {
+                cfg.addr = patch.addr;
+                cfg.sign = patch.sign;
+                cfg.turns = patch.turns;
+                cfg.current = patch.current;
+                cfg.q_ref = patch.q_ref;
+                st.last_cfg_sent = elapsed_s(origin);
+                (
+                    ipc_id,
+                    WireMsg::Config(ConfigCmd {
+                        seq: s,
+                        addr: patch.addr,
+                        sign: patch.sign,
+                        turns: patch.turns,
+                        current: patch.current,
+                        q_ref: patch.q_ref,
+                    }),
+                )
             }
             IpcToSerial::Fan { ipc_id, level } => (ipc_id, WireMsg::Fan(FanCmd { seq: s, level })),
             IpcToSerial::Light { ipc_id, level } => {
@@ -359,14 +430,17 @@ fn flush_outbound(
                 (ipc_id, WireMsg::Mpwr(MpwrCmd { seq: s, level }))
             }
             IpcToSerial::Aux { ipc_id, text } => (ipc_id, WireMsg::Aux(AuxCmd { seq: s, text })),
+            IpcToSerial::Diag { .. } => unreachable!(),
         };
         match encode(&msg) {
             Ok(bytes) => {
                 port.write_all_bounded(&bytes, 80)
                     .map_err(|e| format!("write RPC: {e}"))?;
-                pending.insert(s, (ipc_id, elapsed_s(origin) + REPLY_TIMEOUT_S));
+                st.pending
+                    .insert(s, (ipc_id, elapsed_s(origin) + REPLY_TIMEOUT_S));
             }
             Err(e) => {
+                st.pending_origins.remove(&s);
                 let _ = ch.event_tx.push(IpcEvent::Reply {
                     id: ipc_id,
                     ok: false,
@@ -376,100 +450,4 @@ fn flush_outbound(
         }
     }
     Ok(())
-}
-
-fn handle_wire_msg(msg: WireMsg, ch: &mut SerialChannels, pending: &mut HashMap<u16, (u64, f64)>) {
-    match msg {
-        WireMsg::Status(s) => {
-            let _ = ch.rt_tx.push(SerialToRt {
-                link_up: true,
-                status: Some(to_snapshot(&s)),
-            });
-        }
-        WireMsg::Health(h) => {
-            if let Some(m) = h.mpwr {
-                let _ = ch.event_tx.push(IpcEvent::MotorSupply { on: m.on });
-            }
-        }
-        WireMsg::Reply(r) => {
-            if let Some((ipc_id, _)) = pending.remove(&r.seq) {
-                let _ = ch.event_tx.push(IpcEvent::Reply {
-                    id: ipc_id,
-                    ok: r.ok,
-                    text: r.text,
-                });
-            }
-        }
-        WireMsg::FanState(f) => {
-            if let Some((ipc_id, _)) = pending.remove(&f.seq) {
-                let _ = ch.event_tx.push(IpcEvent::Reply {
-                    id: ipc_id,
-                    ok: true,
-                    text: format!(
-                        "level={} pm={} duty={} kick={}",
-                        f.level, f.pm, f.duty, f.kick
-                    ),
-                });
-            }
-        }
-        WireMsg::LightState(l) => {
-            if let Some((ipc_id, _)) = pending.remove(&l.seq) {
-                let _ = ch.event_tx.push(IpcEvent::Reply {
-                    id: ipc_id,
-                    ok: true,
-                    text: format!("level={}", l.level),
-                });
-            }
-        }
-        WireMsg::MpwrState(m) => {
-            let _ = ch.event_tx.push(IpcEvent::MotorSupply { on: m.on });
-            if let Some((ipc_id, _)) = pending.remove(&m.seq) {
-                let _ = ch.event_tx.push(IpcEvent::Reply {
-                    id: ipc_id,
-                    ok: true,
-                    text: format!("on={} ms={} dwell_ms={}", m.on, m.ms, m.dwell_ms),
-                });
-            }
-        }
-        WireMsg::AuxLine(a) => {
-            let _ = ch.event_tx.push(IpcEvent::AuxLine {
-                seq: a.seq,
-                text: a.text,
-            });
-        }
-        _ => {}
-    }
-}
-
-fn expire_pending(
-    pending: &mut HashMap<u16, (u64, f64)>,
-    now: f64,
-    event_tx: &mut Producer<IpcEvent>,
-) {
-    pending.retain(|_, (ipc_id, deadline)| {
-        if now >= *deadline {
-            let _ = event_tx.push(IpcEvent::Reply {
-                id: *ipc_id,
-                ok: false,
-                text: "reply timeout".to_string(),
-            });
-            false
-        } else {
-            true
-        }
-    });
-}
-
-fn fail_pending(
-    pending: &mut HashMap<u16, (u64, f64)>,
-    event_tx: &mut Producer<IpcEvent>,
-    why: &str,
-) {
-    for (_, (ipc_id, _)) in pending.drain() {
-        let _ = event_tx.push(IpcEvent::Reply {
-            id: ipc_id,
-            ok: false,
-            text: format!("link lost: {why}"),
-        });
-    }
 }

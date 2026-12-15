@@ -115,6 +115,7 @@ fn daemon_drives_fake_g474_and_brakes_on_client_eof() {
         turns: [0; LEGS],
         current: [CURRENT_DEFAULT; LEGS],
         q_ref: None,
+        adoptable: Vec::new(),
         link_timeout_s: 0.2,
     };
     let want_crc = serial_cfg.expected_crc();

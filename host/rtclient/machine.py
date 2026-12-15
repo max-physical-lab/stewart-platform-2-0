@@ -3,6 +3,9 @@
 from __future__ import annotations
 
 import contextlib
+from collections import deque
+from dataclasses import replace
+import threading
 import time
 from collections.abc import Callable
 from pathlib import Path
@@ -17,6 +20,7 @@ from host.link.calmodel import Calib
 from host.link.linkio import Clock, EventLog, LinkError
 from host.link.wiremsg import MpwrState, Status
 from host.machine.machine import check_enable, enable_refusal, zeros_refusal
+from host.machine.realmachine import DiagRefused
 from host.machine.silence import HostSilence
 
 from .conn import RtClient, RtDaemonProcess, RtError, RtRpcRefused
@@ -25,19 +29,26 @@ from .protocol import TapeSample, Telemetry
 _DEFAULT_TTL_S = 0.05
 
 
-def _calib_to_daemon_config(calib: Calib, link_timeout_s: float | None, q_ref: tuple[float | None, ...] | None = None) -> dict[str, Any]:
-    cfg: dict[str, Any] = {
+def _cfg_patch(calib: Calib, q_ref: tuple[float | None, ...] | None = None) -> dict[str, Any]:
+    return {
         "addr": [*map(int, calib.legmap)],
         "sign": [*map(int, calib.sign)],
         "turns": [*map(int, calib.turns)],
         "current": [*map(int, calib.current_ma)],
+        "q_ref": None if q_ref is None else [None if (x is None or not np.isfinite(x)) else float(x) for x in q_ref],
     }
+
+
+def _calib_to_daemon_config(
+    calib: Calib, link_timeout_s: float | None, q_ref: tuple[float | None, ...] | None = None, adoptable: frozenset[int] = frozenset()
+) -> dict[str, Any]:
+    cfg = _cfg_patch(calib, q_ref)
     if calib.expected_fw is not None:
         cfg["expected_fw"] = int(calib.expected_fw)
     if link_timeout_s is not None:
         cfg["link_timeout_s"] = float(link_timeout_s)
-    if q_ref is not None:
-        cfg["q_ref"] = [None if (x is None or not np.isfinite(x)) else float(x) for x in q_ref]
+    if adoptable:
+        cfg["adoptable"] = [int(x) for x in sorted(adoptable)]
     return cfg
 
 
@@ -70,11 +81,13 @@ class RtMachine:
         self._rig_path, self.calib, self.clock = rig_path or (paths.ASSETS / "rig.json"), calib, clock or Clock()
         self.log, self._link_lost = log or EventLog(None, self.clock, raw=False), "not opened"
         self.lock_wait, self.silent_reboots, self.rx, self.jumps, self.driven_jumps = 0.0, 0, 0.0, 0, (0,) * 6
+        self._aux_lock, self._aux = threading.Lock(), deque[tuple[float, int, str]](maxlen=256)
 
     def open(self) -> RtMachine:
         if self._client is not None:
             raise LinkError("RtMachine already open")
-        cfg = _calib_to_daemon_config(self.calib, self._link_timeout, self.boot_ref(self.calib) if self.boot_ref else None)
+        ref = (self.boot_ref(self.calib) if self.boot_ref else None) or self.calib.home_crank()
+        cfg = _calib_to_daemon_config(self.calib, self._link_timeout, ref, self.adoptable)
         try:
             self._proc = RtDaemonProcess(self._binary, self._device, self._rig_path, cfg, self._rate_hz, self._link_timeout)
             self._client = RtClient(self._proc.sock_path, self._handle_telemetry, self._handle_tape, self._handle_event)
@@ -185,6 +198,59 @@ class RtMachine:
         p = {"action": action} if leg is None else {"action": action, "leg": int(leg)}
         self._call_rpc("stop") if (action == "stop" and leg is None) else self._call_rpc("power", p)
 
+    def origin(self, turns: dict[int, int], origin: dict[str, Any] | None = None) -> None:
+        del origin
+        if not turns or any(not 0 <= i < wire.N or type(k) is not int or abs(k) > 500 for i, k in turns.items()):
+            raise ValueError(f"origin: invalid turns {turns!r}")
+        self._call_rpc("origin", {"turns": [turns.get(i, wire.NO_TURN) for i in range(wire.N)]})
+        self.calib = replace(self.calib, turns=tuple(turns.get(i, self.calib.turns[i]) for i in range(wire.N)))
+
+    def set_calib(self, new: Calib) -> None:
+        turns_changed = tuple(new.turns) != tuple(self.calib.turns)
+        self.calib = new
+        ref = (self.boot_ref(new) if self.boot_ref else None) or new.home_crank()
+        if turns_changed and self.qok == 0x3F:
+            with contextlib.suppress(ValueError, LinkError):
+                self._call_rpc("origin", {"turns": [int(k) for k in new.turns]})
+        with contextlib.suppress(ValueError, LinkError):
+            self._call_rpc("config", {"cfg": _cfg_patch(new, ref)})
+
+    def config_ref(self, q_ref: dict[int, float]) -> None:
+        if not q_ref or any(not 0 <= i < wire.N for i in q_ref):
+            raise ValueError(f"config q_ref: invalid {q_ref!r}")
+        ref = tuple(q_ref.get(i) for i in range(wire.N))
+        self._call_rpc("config", {"cfg": _cfg_patch(self.calib, ref)})
+
+    def diag(self, wait: float = 1.0) -> dict[str, Any]:
+        if not 0 < wait <= 5:
+            raise ValueError(f"fw log: wait {wait!r} s: 0 < wait <= 5")
+        try:
+            text = self._require_client().rpc("diag", {"wait_s": float(wait)}, timeout_s=wait + 2.0)
+        except RtRpcRefused as e:
+            raise DiagRefused("streaming" if "streaming" in str(e) else "refused", str(e)) from e
+        except RtError as e:
+            raise DiagRefused("no_link", str(e)) from e
+        return {"text": text, "complete": "LOG end\n" in text, "wait": wait}
+
+    def esp(self, text: str, wait: float = 0.5) -> dict[str, Any]:
+        t0 = self.clock.now()
+        self._call_rpc("aux", {"text": text})
+        end = time.monotonic() + max(0.0, min(5.0, float(wait)))
+        last_n, quiet_at = 0, end
+        while time.monotonic() < min(end, quiet_at):
+            with self._aux_lock:
+                got = [r for r in self._aux if r[0] >= t0]
+            if len(got) > last_n:
+                last_n, quiet_at = len(got), time.monotonic() + 0.05
+            time.sleep(0.005)
+        with self._aux_lock:
+            rows = [{"t": round(t - t0, 4), "seq": sq, "text": tx} for t, sq, tx in self._aux if t >= t0]
+        return {"sent": text, "lines": rows, "lost": 0}
+
+    def esp_lines(self, n: int = 20) -> list[dict[str, Any]]:
+        with self._aux_lock:
+            return [{"t": round(t, 4), "seq": sq, "text": tx} for t, sq, tx in list(self._aux)[-n:]]
+
     def _kv(self, cmd: str, params: dict[str, Any]) -> dict[str, str]:
         return dict(tok.split("=", 1) for tok in self._call_rpc(cmd, params).split() if "=" in tok)
 
@@ -231,6 +297,9 @@ class RtMachine:
             self.log.add("rt_link_state", up=up, reason=reason)
         elif kind == "motor_supply":
             self._motor_supply = "on" if ev.get("on") else "off"
+        elif kind == "aux_line":
+            with self._aux_lock:
+                self._aux.append((self.clock.now(), int(ev.get("seq", 0)), str(ev.get("text", ""))))
         elif kind in ("trip", "fatal"):
             msg = reason or ("guard trip" if kind == "trip" else "fatal")
             setattr(self, "last_trip" if kind == "trip" else "_link_lost", msg)

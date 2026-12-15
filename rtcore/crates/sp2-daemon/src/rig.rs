@@ -20,6 +20,8 @@ pub struct DaemonConfigFile {
     pub turns: Option<[i16; LEGS]>,
     pub current: Option<[u16; LEGS]>,
     pub q_ref: Option<[Option<f32>; LEGS]>,
+    #[serde(default)]
+    pub adoptable: Vec<u32>,
     pub link_timeout_s: Option<f64>,
     pub rise: Option<f64>,
     pub rebase: Option<f64>,
@@ -68,6 +70,7 @@ impl DaemonConfigFile {
             turns: self.turns.unwrap_or([0; LEGS]),
             current: self.current.unwrap_or([CURRENT_DEFAULT; LEGS]),
             q_ref: self.q_ref,
+            adoptable: self.adoptable.clone(),
             link_timeout_s: self.link_timeout_s.unwrap_or(default_timeout_s),
         }
     }

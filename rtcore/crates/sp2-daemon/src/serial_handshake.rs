@@ -1,13 +1,17 @@
 //! G474 link handshake (`host/link/linksup.py _handshake`).
 
+use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Instant;
 
+use rtrb::Producer;
+use sp2_core::LEGS;
 use sp2_core::engine::StatusSnapshot;
 use sp2_core::wire::*;
 
 use crate::os_rt::elapsed_s;
-use crate::serial_io::{SerialConfig, to_snapshot};
+use crate::protocol::IpcEvent;
+use crate::serial_io::{SerialChannels, SerialConfig, SerialToRt, to_snapshot};
 use crate::serial_port::PortFd;
 
 const CONNECT_TIMEOUT_S: f64 = 3.0;
@@ -34,7 +38,7 @@ pub fn handshake(
     let want_crc = cfg.expected_crc();
     let mut latest = first;
     let mut mpwr_on: Option<bool> = None;
-    if latest.cfg != want_crc {
+    if latest.cfg != want_crc && !cfg.adoptable.contains(&latest.cfg) {
         let mut dark = false;
         if latest.cfg == 0 && latest.board_state == BoardState::Fault && latest.all_drives_off() {
             // Confirm motor supply is actually off via MPWR_QUERY before accepting dark boot.
@@ -117,7 +121,8 @@ pub fn maybe_resend_config(
 ) {
     let can_cfg = matches!(s.status.state, BoardState::Off | BoardState::Booting)
         && (!s.status.drives.contains(&DriveState::On) || s.cfg == 0);
-    if s.cfg != want_crc && can_cfg && now - *last_cfg_sent > 1.0 {
+    if s.cfg != want_crc && !cfg.adoptable.contains(&s.cfg) && can_cfg && now - *last_cfg_sent > 1.0
+    {
         *seq = seq.wrapping_add(1);
         let cmd = WireMsg::Config(ConfigCmd {
             seq: *seq,
@@ -218,4 +223,168 @@ fn wait_for_mpwr(
         }
     }
     Err(format!("no MPWR_STATE for seq {want_seq}"))
+}
+
+/// Read G474 console text via `LOG!\n` (mirrors `host/machine/realdiag.py`).
+pub fn read_diag_log(
+    port: &PortFd,
+    wait_s: f64,
+    origin: Instant,
+    shutdown: &AtomicBool,
+) -> Result<String, String> {
+    let wait = wait_s.clamp(0.05, 5.0);
+    port.write_all_bounded(b"LOG!\n", 80)
+        .map_err(|e| format!("write LOG!: {e}"))?;
+    let mut raw: Vec<u8> = Vec::with_capacity(4096);
+    let mut buf = [0u8; 2048];
+    let deadline = elapsed_s(origin) + wait;
+    while !shutdown.load(Ordering::Relaxed) && elapsed_s(origin) < deadline {
+        if port.poll_read(20).map_err(|e| e.to_string())? {
+            let n = port.read_nonblock(&mut buf).map_err(|e| e.to_string())?;
+            if n > 0 {
+                raw.extend_from_slice(&buf[..n]);
+                if raw.windows(8).any(|w| w == b"LOG end\n") {
+                    break;
+                }
+            }
+        }
+    }
+    Ok(extract_diag_text(&raw))
+}
+
+fn extract_diag_text(raw: &[u8]) -> String {
+    let mut out = Vec::new();
+    for chunk in raw.split(|&b| b == 0) {
+        let start = chunk.len().saturating_sub(512);
+        let mut text_end = chunk.len();
+        for i in start..chunk.len() {
+            if decode(&chunk[i..]).is_ok() {
+                text_end = i;
+                break;
+            }
+        }
+        out.extend_from_slice(&chunk[..text_end]);
+    }
+    if let Some(pos) = out.windows(8).position(|w| w == b"LOG end\n") {
+        out.truncate(pos + 8);
+    }
+    String::from_utf8_lossy(&out).into_owned()
+}
+
+pub(crate) struct ConnState {
+    pub pending: HashMap<u16, (u64, f64)>,
+    pub pending_origins: HashMap<u16, [i16; LEGS]>,
+    pub last_rx: f64,
+    pub last_cfg_sent: f64,
+    pub driving: bool,
+}
+
+pub(crate) fn handle_wire_msg(
+    msg: WireMsg,
+    cfg: &mut SerialConfig,
+    ch: &mut SerialChannels,
+    st: &mut ConnState,
+) {
+    match msg {
+        WireMsg::Status(s) => {
+            let _ = ch.rt_tx.push(SerialToRt {
+                link_up: true,
+                status: Some(to_snapshot(&s)),
+            });
+        }
+        WireMsg::Health(h) => {
+            if let Some(m) = h.mpwr {
+                let _ = ch.event_tx.push(IpcEvent::MotorSupply { on: m.on });
+            }
+        }
+        WireMsg::Reply(r) => {
+            if let Some(turns) = st.pending_origins.remove(&r.seq)
+                && r.ok
+            {
+                for (dst, src) in cfg.turns.iter_mut().zip(turns) {
+                    if src != NO_TURN {
+                        *dst = src;
+                    }
+                }
+            }
+            if let Some((ipc_id, _)) = st.pending.remove(&r.seq) {
+                let _ = ch.event_tx.push(IpcEvent::Reply {
+                    id: ipc_id,
+                    ok: r.ok,
+                    text: r.text,
+                });
+            }
+        }
+        WireMsg::FanState(f) => {
+            if let Some((ipc_id, _)) = st.pending.remove(&f.seq) {
+                let _ = ch.event_tx.push(IpcEvent::Reply {
+                    id: ipc_id,
+                    ok: true,
+                    text: format!(
+                        "level={} pm={} duty={} kick={}",
+                        f.level, f.pm, f.duty, f.kick
+                    ),
+                });
+            }
+        }
+        WireMsg::LightState(l) => {
+            if let Some((ipc_id, _)) = st.pending.remove(&l.seq) {
+                let _ = ch.event_tx.push(IpcEvent::Reply {
+                    id: ipc_id,
+                    ok: true,
+                    text: format!("level={}", l.level),
+                });
+            }
+        }
+        WireMsg::MpwrState(m) => {
+            let _ = ch.event_tx.push(IpcEvent::MotorSupply { on: m.on });
+            if let Some((ipc_id, _)) = st.pending.remove(&m.seq) {
+                let _ = ch.event_tx.push(IpcEvent::Reply {
+                    id: ipc_id,
+                    ok: true,
+                    text: format!("on={} ms={} dwell_ms={}", m.on, m.ms, m.dwell_ms),
+                });
+            }
+        }
+        WireMsg::AuxLine(a) => {
+            let _ = ch.event_tx.push(IpcEvent::AuxLine {
+                seq: a.seq,
+                text: a.text,
+            });
+        }
+        _ => {}
+    }
+}
+
+pub(crate) fn expire_pending(
+    pending: &mut HashMap<u16, (u64, f64)>,
+    now: f64,
+    event_tx: &mut Producer<IpcEvent>,
+) {
+    pending.retain(|_, (ipc_id, deadline)| {
+        if now >= *deadline {
+            let _ = event_tx.push(IpcEvent::Reply {
+                id: *ipc_id,
+                ok: false,
+                text: "reply timeout".to_string(),
+            });
+            false
+        } else {
+            true
+        }
+    });
+}
+
+pub(crate) fn fail_pending(
+    pending: &mut HashMap<u16, (u64, f64)>,
+    event_tx: &mut Producer<IpcEvent>,
+    why: &str,
+) {
+    for (_, (ipc_id, _)) in pending.drain() {
+        let _ = event_tx.push(IpcEvent::Reply {
+            id: ipc_id,
+            ok: false,
+            text: format!("link lost: {why}"),
+        });
+    }
 }

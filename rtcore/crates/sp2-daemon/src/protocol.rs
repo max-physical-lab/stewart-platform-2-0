@@ -64,14 +64,10 @@ impl TelemetrySnapshot {
         buf[at + 6] = dp[1];
         buf[at + 7] = self.back_byte;
         at += 8; // 5 bytes + 2B drives_packed + 1B back_byte (8B aligned)
-        for v in self.pose {
-            write_f64(&mut buf, &mut at, v);
-        }
-        for v in self.q_cmd {
-            write_f64(&mut buf, &mut at, v);
-        }
-        for v in self.q_read {
-            write_f64(&mut buf, &mut at, v);
+        for arr in [self.pose, self.q_cmd, self.q_read] {
+            for v in arr {
+                write_f64(&mut buf, &mut at, v);
+            }
         }
         write_f64(&mut buf, &mut at, self.theta_s);
         write_f32(&mut buf, &mut at, self.jitter_p50_ms);
@@ -243,6 +239,16 @@ impl RtEvent {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ConfigPatch {
+    pub addr: [u8; LEGS],
+    pub sign: [i8; LEGS],
+    pub turns: [i16; LEGS],
+    pub current: [u16; LEGS],
+    pub q_ref: Option<[Option<f32>; LEGS]>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(tag = "cmd", rename_all = "snake_case", deny_unknown_fields)]
 pub enum IpcCommand {
     Ping {
@@ -262,6 +268,14 @@ pub enum IpcCommand {
     Origin {
         id: u64,
         turns: [i16; LEGS],
+    },
+    Config {
+        id: u64,
+        cfg: ConfigPatch,
+    },
+    Diag {
+        id: u64,
+        wait_s: f64,
     },
     Fan {
         id: u64,
@@ -455,38 +469,30 @@ pub fn read_ipc_frame(r: &mut impl Read) -> io::Result<(u8, Vec<u8>)> {
     Ok((kind[0], payload))
 }
 
-fn write_f64(buf: &mut [u8], at: &mut usize, v: f64) {
-    buf[*at..*at + 8].copy_from_slice(&v.to_le_bytes());
+fn write_f64(b: &mut [u8], at: &mut usize, v: f64) {
+    b[*at..*at + 8].copy_from_slice(&v.to_le_bytes());
     *at += 8;
 }
-
-fn write_f32(buf: &mut [u8], at: &mut usize, v: f32) {
-    buf[*at..*at + 4].copy_from_slice(&v.to_le_bytes());
+fn write_f32(b: &mut [u8], at: &mut usize, v: f32) {
+    b[*at..*at + 4].copy_from_slice(&v.to_le_bytes());
     *at += 4;
 }
-
-fn write_u64(buf: &mut [u8], at: &mut usize, v: u64) {
-    buf[*at..*at + 8].copy_from_slice(&v.to_le_bytes());
+fn write_u64(b: &mut [u8], at: &mut usize, v: u64) {
+    b[*at..*at + 8].copy_from_slice(&v.to_le_bytes());
     *at += 8;
 }
-
-fn read_f64(buf: &[u8], at: &mut usize) -> f64 {
-    let mut b = [0u8; 8];
-    b.copy_from_slice(&buf[*at..*at + 8]);
+fn read_f64(b: &[u8], at: &mut usize) -> f64 {
+    let x = f64::from_le_bytes(b[*at..*at + 8].try_into().unwrap_or([0; 8]));
     *at += 8;
-    f64::from_le_bytes(b)
+    x
 }
-
-fn read_f32(buf: &[u8], at: &mut usize) -> f32 {
-    let mut b = [0u8; 4];
-    b.copy_from_slice(&buf[*at..*at + 4]);
+fn read_f32(b: &[u8], at: &mut usize) -> f32 {
+    let x = f32::from_le_bytes(b[*at..*at + 4].try_into().unwrap_or([0; 4]));
     *at += 4;
-    f32::from_le_bytes(b)
+    x
 }
-
-fn read_u64(buf: &[u8], at: &mut usize) -> u64 {
-    let mut b = [0u8; 8];
-    b.copy_from_slice(&buf[*at..*at + 8]);
+fn read_u64(b: &[u8], at: &mut usize) -> u64 {
+    let x = u64::from_le_bytes(b[*at..*at + 8].try_into().unwrap_or([0; 8]));
     *at += 8;
-    u64::from_le_bytes(b)
+    x
 }

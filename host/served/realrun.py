@@ -1,30 +1,12 @@
-"""The host's tick loop on the wall clock, for a real (or emulated) machine: host/session/runner.py's role without a simulation.
-
-Every 1/rate link seconds: the machine's status in, `Host.tick(t, status)`, the crank angles out with the tick's
-actual time as their tag (as the simulated link's: host/session/runner.py) (host/machine/machine.py `send`). One thread; the host and its mode are touched only under `lock`
-(the session's commands take it too). A tick that runs a whole period late is counted (`overruns`) and the
-schedule restarts from now: no burst of catch-up frames, since the G474 plays frames out at their tags
-(g474-delivery.md §2) and a crowd of late ones is worse than one skipped. The lateness of every tick against
-its schedule is kept (`jitter`: the host's own, beside host/link/usb.py TICK_JITTER's assumed 30 µs σ).
-
-While the drives are unpowered and nothing is being recorded or enabled (`resting`), nothing can move and the G474 ignores TARGETs (FW_USB_QUIET holds while ON
-only), so the tick, the link reader and the stall watch run slow; an Enable going out wakes them at once (host/link/linkcore.py `wake_tick`).
-
-A guard's trip (host/safety/accel.py GuardTrip: the acceleration cap, the jump check, a leg's turn gone unknown under drive) is a fault, not a death: the drives
-are told `stop`, the host is put in Hold (a script ends, its tape is kept), `tripped` says why, and the loop ticks on (`_trip`; the user 2026-12-07). Anything
-else a tick raises (a mode's bug, a pose with no IK), or a thread that dies of anything else (host/base/threadguard.py), is the host's death: the drives are
-told `stop` (braked and holding) and the loop ends; `failed` says why. A machine that cannot be read (LinkError) skips the tick, counted.
-"""
+"""Legacy Python wall-clock tick runner for AbsentMachine and unit/emu tests (real hardware uses Rust `sp2-daemon` via `rtrun.py`)."""
 
 from __future__ import annotations
 
-import logging
 import sys
 import threading
 import time
 from typing import TYPE_CHECKING, Callable, Protocol, runtime_checkable
 
-from host import jsonlog
 import numpy as np
 
 from host.base import heap
@@ -45,58 +27,19 @@ from host.session.brake import stop_mode
 if TYPE_CHECKING:
     from host.tapes.runlog import SentLog
 
-KEEP = 8192  # tick latenesses kept
-LATE_BY = ("lock", "work", "wake")
-JUMP = np.radians(2.0)  # rad a tick: how much any crank's angle sent may change per tick elapsed since the last sent (1600°/s at 800 Hz:
-# no planned move comes near it). Per tick ELAPSED, not per tick run: a starved tick thread (2026-12-01, felix at load 27: 22 ms and 47 ms
-# between ticks inside a move) sends the next point of the same trajectory, its label that much later, which the G474 plays in order;
-# measured per tick run, those 3.5° and 9.3° steps of a planned move killed the host, which stopped the machine mid-move. Capped at the
-# G474's playout horizon (FW_HOLD 25 ms, 20 ticks: 40°): past it the G474 holds its last frame, so a later point is a real step.
-FW_HOLD = const("HOLD")  # s: fw_cfg.h FW_HOLD, how long the G474 plays past its last TARGET
-ENABLE_GAP = np.radians(3.0)  # rad: the first angles sent with the drives on may differ from what they read by this much
+KEEP, LATE_BY = 8192, ("lock", "work", "wake")
+JUMP = np.radians(2.0)
+FW_HOLD = const("HOLD")
+ENABLE_GAP = np.radians(3.0)
 
 
 def tick_thread_qos() -> None:
-    """Darwin: the calling thread at USER_INTERACTIVE QoS, the highest class the scheduler gives a thread that is not a UI handler, so the
-    tick is not queued behind default-QoS work under load. Elsewhere nothing changes."""
-    if sys.platform != "darwin":
-        return
-    import ctypes
-
-    rc = ctypes.CDLL("libSystem.B.dylib").pthread_set_qos_class_self_np(0x21, 0)  # QOS_CLASS_USER_INTERACTIVE
-    if rc != 0:  # not fatal (the tick still runs, at default QoS), but said: the scheduling the tick was measured with is not in place
-        jsonlog.event(
-            logging.getLogger(__name__), logging.WARNING, "qos_failed", f"realrun: pthread_set_qos_class_self_np failed ({rc}): the tick runs at default QoS"
-        )
+    """Retired: real-time thread QoS is owned by Rust `sp2-daemon` (`rtcore/crates/sp2-daemon/src/os_rt.rs`)."""
 
 
 def tick_thread_time_constraint(period: float, computation: float, constraint: float) -> None:
-    """Darwin: the calling thread under a Mach time-constraint policy: each `period` s it is due `computation` s of CPU that must finish
-    within `constraint` s, so the scheduler runs it ahead of default-QoS work instead of queueing it. Elsewhere nothing changes."""
-    if sys.platform != "darwin":
-        return
-    import ctypes
-
-    class Timebase(ctypes.Structure):
-        _fields_ = [("numer", ctypes.c_uint32), ("denom", ctypes.c_uint32)]
-
-    class TimeConstraint(ctypes.Structure):
-        _fields_ = [("period", ctypes.c_uint32), ("computation", ctypes.c_uint32), ("constraint", ctypes.c_uint32), ("preemptible", ctypes.c_int)]
-
-    lib = ctypes.CDLL("libSystem.B.dylib")
-    tb = Timebase()
-    lib.mach_timebase_info(ctypes.byref(tb))
-    per_s = tb.denom / tb.numer * 1e9  # mach absolute units per second
-    pol = TimeConstraint(int(period * per_s), int(computation * per_s), int(constraint * per_s), 0)
-    THREAD_TIME_CONSTRAINT_POLICY = 2
-    kr = lib.thread_policy_set(lib.mach_thread_self(), THREAD_TIME_CONSTRAINT_POLICY, ctypes.byref(pol), 4)
-    if kr != 0:  # KERN_SUCCESS is 0; as above, said and not fatal
-        jsonlog.event(
-            logging.getLogger(__name__),
-            logging.WARNING,
-            "time_constraint_failed",
-            f"realrun: thread_policy_set(time constraint) failed (kern {kr}): the tick has no real-time policy",
-        )
+    """Retired: real-time Mach time-constraint policy is owned by Rust `sp2-daemon`."""
+    del period, computation, constraint
 
 
 STEP_NOTE = 0.5  # a guard reading over this share of the cap is logged with its source (`cmd_step`, #384)
@@ -212,19 +155,14 @@ class RealRunner:
         return "lock" if waited >= worked else "work"
 
     def wait_until(self, t: float) -> None:
-        """Asleep until link time t (paused or held: Clock.wall's poll, so a resume is seen that soon). The tick thread is a time-constraint
-        thread (tick_thread_time_constraint): its sleep wakes on time. Measured 12-06 at 800 Hz, felix under 12 busy loops on 8 cores: a sleep
-        to the deadline 3 µs late at p50, 5 µs at p99, 0.2 % of a core; the spin it replaces (sleep to 1.5 ms before, then time.sleep(0))
-        took a whole core, overran the computation the policy declares, and was demoted: 156 ms late at p50, 634 ms at p99. A slice is at
-        most SLICE wall s, so a slow clock (sim.timescale near 0: one period is long in wall time) still sees a new scale and a stop that soon."""
         c = self.clock
         while (now := c.now()) < t and not self._stop.is_set():
-            self.beat_at = time.perf_counter()  # (a paused or held clock is waited out here: still a turn)
+            self.beat_at = time.perf_counter()
             if not self.idle:
                 time.sleep(min(c.wall(t - now), SLICE))
             elif self.wake.wait(min(c.wall(t - now), SLICE)):
                 self.wake.clear()
-                self.next = c.now()  # woken: the tick is due now, at full rate from here
+                self.next = c.now()
                 return
 
     def resting(self, st) -> bool:
@@ -351,27 +289,20 @@ class RealRunner:
         return self._is_switch, self._is_step
 
     def note_switch(self) -> None:
-        """The host's source switch of this tick (host/session/switch.py), logged (`source_switch`): its difference taken out as an offset or
-        passed on to the guards, each one seen. A rig's own host has no switch: nothing."""
-        host: object = self.host  # (typed Host, but a rig attaches its own: see SwitchSource)
+        host: object = self.host
         if not self.roles()[0]:
             return
         sw = host.switch
-        n = sw.switches
-        if n == self._switches:
+        if sw.switches == self._switches:
             return
-        self._switches = n
+        self._switches = sw.switches
         if self.log is not None and sw.seen is not None:
             self.log.add("source_switch", **sw.seen)
 
     def note_step(self, t: float, q) -> None:
-        """A tick whose guard reading passed half the cap: logged (`cmd_step`) with what the host commanded from and the trim's own
-        step, so a step the guard stops on names its writer (#384: a still Hold's leg stepped 0.07° after tick gaps, writer unknown)."""
-        a = self.accel.a
-        host: object = self.host  # (typed Host, but a rig attaches its own: see StepSource)
-        src = host if self.roles()[1] else None  # (a rig's own host, the crank Engine, names no source: none logged)
-        trim = None if src is None else src.trim
-        trim = None if trim is None else np.degrees(np.asarray(trim, float))
+        a, host = self.accel.a, self.host
+        src = host if self.roles()[1] else None
+        trim = None if src is None or src.trim is None else np.degrees(np.asarray(src.trim, float))
         dtrim, self._trim_deg = (None if trim is None or self._trim_deg is None else trim - self._trim_deg), trim
         if a is None or self.log is None or not a.max() > STEP_NOTE * A_LIM:
             return
@@ -391,56 +322,44 @@ class RealRunner:
         )
 
     def _look(self, sensor) -> None:
-        """The camera's frames in, under the lock, before the tick. A camera that fails is not the host's death: its first fault is
-        kept, and a mode that takes frames is put in Hold where the platform stands, so nothing is driven on a view that is gone.
-        A frame that breaks the host (a mode's bug) is the tick's death (`_died`), as before."""
         frames = sensor.poll()
         for f in frames:
             self.host.frame(f)
-        if self.host.setpoint is not None:  # (the crank rig's Engine has no pose)
+        if self.host.setpoint is not None:
             sensor.look(frames, lambda: measured_plate(self.host))
         if sensor.fault is not None and self.sensor_fault is None:
             self.sensor_fault = sensor.fault
-            if self.host.mode is not None and self.host.mode.frame is not None:  # (the crank rig's Engine has no mode: it takes no frames)
+            if self.host.mode is not None and self.host.mode.frame is not None:
                 self.host.mode = stop_mode(self.host)
             if self.log is not None:
                 self.log.add("camera_fault", why=self.sensor_fault)
 
     def _trip(self, e: GuardTrip) -> None:
-        """A guard's trip, under the lock: the drives told stop (braked and holding), the host put in Hold where it stands (a script or move
-        ends: host/served/realhold.py keeps its tape), the guards' references dropped; `tripped` says why until the drives are on again.
-        The loop and the hub go on (the user 2026-12-07); the session shows the fault (host/served/reallive.py _frames)."""
-        self.tripped, self.trips, self._halt = str(e), self.trips + 1, True
-        self._sent = None
+        self.tripped, self.trips, self._halt, self._sent = str(e), self.trips + 1, True, None
         self.accel.reset()
-        if self.host.mode is not None:  # (the crank rig's Engine has no mode: it holds by its own stop)
+        if self.host.mode is not None:
             self.host.mode = Hold(self.host.setpoint)
         stop_failed = None
         try:
             self.machine.power("stop")
-        except (ValueError, LinkError) as err:  # (refused: nothing was running; no answer: the G474's 250 ms silence hold keeps the drives where they stand)
+        except (ValueError, LinkError) as err:
             stop_failed = f"{type(err).__name__}: {err}"
         if self.log is not None:
             self.log.add("guard_trip", why=self.tripped, n=self.trips, stop_failed=stop_failed)
 
     def _died(self, e: BaseException) -> None:
-        """The tick thread's death, whatever raised it (the guard re-raises it, so the thread's hook prints the traceback): `failed` says why,
-        and the drives are told stop (braked and holding: never released). The session reacts to `failed` (host/served/reallive.py _frames)."""
         self.failed = f"{type(e).__name__}: {e}"
         if self.log is not None:
             self.log.add("host_died", why=self.failed)
         try:
             self.machine.power("stop")
         except (ValueError, LinkError):
-            pass  # (refused: nothing was running; no answer: the G474's own 250 ms)
+            pass
 
     def mark(self) -> tuple[int, int, int, dict]:
-        """The counters now (ticks, overruns, skipped, overruns by cause): what `since` measures a run's loop by."""
         return self.ticks, self.overruns, self.skipped, dict(self.late_by)
 
     def since(self, m: tuple[int, int, int, dict]) -> dict:
-        """The loop since `mark` m: ticks, overruns, skipped, the overruns by cause, and the lateness (ms) of the ticks run since (the
-        last KEEP of them)."""
         n = min(self.ticks - m[0], KEEP)
         out: dict = {"ticks": self.ticks - m[0], "overruns": self.overruns - m[1], "skipped": self.skipped - m[2]}
         out["late_by"] = {k: self.late_by[k] - m[3][k] for k in LATE_BY}
@@ -450,9 +369,7 @@ class RealRunner:
         return {**out, "mean_ms": float(late.mean()), "max_ms": float(late.max())}
 
     def jitter(self) -> dict:
-        """Tick lateness (ms): the median, p99, and max over the last KEEP ticks."""
-        n = min(self.ticks, KEEP)
-        if n == 0:
+        if (n := min(self.ticks, KEEP)) == 0:
             return {"n": 0}
         late = self.late[:n] * 1e3
         return {
