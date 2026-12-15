@@ -6,12 +6,36 @@ use super::framing::{WireError, frame};
 use super::health::{encode_fan_tail, encode_health_body, encode_mpwr_tail};
 use super::msg::*;
 
-pub(crate) fn to_us(t: f64) -> i64 {
+pub(crate) fn to_us(t: f64) -> Result<i64, WireError> {
     if !t.is_finite() {
-        NONE_US
-    } else {
-        (t * 1e6).round_ties_even() as i64
+        return Ok(NONE_US);
     }
+    let scaled = (t * 1e6).round_ties_even();
+    // Reject values that would saturate into i64::MAX or collide with NONE_US (i64::MIN).
+    const MIN_US: f64 = -9_000_000_000_000_000_000.0;
+    const MAX_US: f64 = 9_000_000_000_000_000_000.0;
+    if !(MIN_US..=MAX_US).contains(&scaled) {
+        return Err(WireError::new("timestamp out of i64 microsecond range"));
+    }
+    Ok(scaled as i64)
+}
+
+fn to_f32_finite(v: f64) -> Result<f32, WireError> {
+    if !v.is_finite() {
+        return Err(WireError::new("expected finite f32 angle"));
+    }
+    let f = v as f32;
+    if !f.is_finite() {
+        return Err(WireError::new("angle overflows f32"));
+    }
+    Ok(f)
+}
+
+fn to_f32_opt_nan(v: f64) -> Result<f32, WireError> {
+    if v.is_nan() {
+        return Ok(f32::NAN);
+    }
+    to_f32_finite(v)
 }
 
 fn push_text(s: Option<&str>, out: &mut Vec<u8>) {
@@ -45,13 +69,10 @@ pub fn encode(msg: &WireMsg) -> Result<Vec<u8>, WireError> {
 }
 
 fn encode_target(msg: &Target) -> Result<Vec<u8>, WireError> {
-    if !msg.q.iter().all(|v| v.is_finite()) {
-        return Err(WireError::new("target: six finite crank angles required"));
-    }
     let mut p = Vec::with_capacity(32);
-    p.extend_from_slice(&to_us(msg.tag_s).to_le_bytes());
+    p.extend_from_slice(&to_us(msg.tag_s)?.to_le_bytes());
     for &q in &msg.q {
-        p.extend_from_slice(&(q as f32).to_le_bytes());
+        p.extend_from_slice(&to_f32_finite(q)?.to_le_bytes());
     }
     frame(T_TARGET, &p)
 }
@@ -189,13 +210,13 @@ fn encode_status(msg: &StatusMsg) -> Result<Vec<u8>, WireError> {
     p.push(flags);
     p.extend_from_slice(&msg.fw.to_le_bytes());
     p.extend_from_slice(&msg.cfg.to_le_bytes());
-    p.extend_from_slice(&to_us(st.now).to_le_bytes());
-    p.extend_from_slice(&to_us(st.off).to_le_bytes());
+    p.extend_from_slice(&to_us(st.now)?.to_le_bytes());
+    p.extend_from_slice(&to_us(st.off)?.to_le_bytes());
     for &t in &st.t {
-        p.extend_from_slice(&to_us(t).to_le_bytes());
+        p.extend_from_slice(&to_us(t)?.to_le_bytes());
     }
     for &q in &st.q {
-        p.extend_from_slice(&(q as f32).to_le_bytes());
+        p.extend_from_slice(&to_f32_opt_nan(q)?.to_le_bytes());
     }
     for &d in &st.drives {
         p.push(d as u8);

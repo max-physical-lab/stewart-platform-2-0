@@ -127,6 +127,9 @@ impl AccelGuard {
     }
 
     pub fn push(&mut self, t: f64, q_rad: &[f64; LEGS]) -> Result<(), GuardTrip> {
+        if !t.is_finite() {
+            return Err(GuardTrip::NonFinite { leg: 0 });
+        }
         let mut q_deg = [0.0; LEGS];
         for i in 0..LEGS {
             if !q_rad[i].is_finite() {
@@ -183,6 +186,9 @@ pub fn check_jump(
     t: f64,
     rate_hz: f64,
 ) -> Result<(), GuardTrip> {
+    if !t.is_finite() {
+        return Err(GuardTrip::NonFinite { leg: 0 });
+    }
     for (i, &v) in q_rad.iter().enumerate() {
         if !v.is_finite() {
             return Err(GuardTrip::NonFinite { leg: i });
@@ -190,7 +196,13 @@ pub fn check_jump(
     }
     let (reference, ticks, limit, from_reads) = match last_sent {
         Some((prev, prev_t)) => {
-            let ticks = ((t - prev_t) * rate_hz).clamp(1.0, FW_HOLD_S * rate_hz);
+            let ticks =
+                if rate_hz.is_finite() && rate_hz > 0.0 && t.is_finite() && prev_t.is_finite() {
+                    let hi = (FW_HOLD_S * rate_hz).max(1.0);
+                    ((t - prev_t) * rate_hz).clamp(1.0, hi)
+                } else {
+                    1.0
+                };
             (prev, ticks, JUMP_PER_TICK_RAD * ticks, false)
         }
         None => (reads_rad, 1.0, ENABLE_GAP_RAD, true),

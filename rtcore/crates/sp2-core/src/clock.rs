@@ -33,7 +33,7 @@ impl ClockModel {
     /// Record a sample stamped `dev` (device s) arriving at host time `t`,
     /// with optional device-reported downlink offset `off`.
     pub fn sample(&mut self, t: f64, dev: f64, off: Option<f64>) -> bool {
-        if dev.is_nan() || dev == self.now {
+        if !t.is_finite() || !dev.is_finite() || dev == self.now {
             return false;
         }
         let d = t - dev;
@@ -53,7 +53,7 @@ impl ClockModel {
 
     /// Record a ping sent at `sent`, stamped `dev` on the device, answered at `back`.
     pub fn ping(&mut self, sent: f64, dev: f64, back: f64) -> bool {
-        if dev.is_nan() || back < sent {
+        if !sent.is_finite() || !dev.is_finite() || !back.is_finite() || back < sent {
             return false;
         }
         let d = dev - sent;

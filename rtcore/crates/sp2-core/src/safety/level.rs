@@ -18,6 +18,9 @@ pub fn ramp(
     dt: f64,
     v: Option<[f64; LEGS]>,
 ) -> (Option<[f64; LEGS]>, Option<[f64; LEGS]>) {
+    if !dt.is_finite() || dt <= 0.0 {
+        return (cur, v);
+    }
     if cur.is_none() && want.is_none() {
         return (None, None);
     }
@@ -72,6 +75,9 @@ pub fn settle(
     dt: f64,
     v: Option<[f64; LEGS]>,
 ) -> (Option<[f64; LEGS]>, Option<[f64; LEGS]>) {
+    if !dt.is_finite() || dt <= 0.0 {
+        return (cur, v);
+    }
     let (Some(c), Some(v0)) = (cur, v) else {
         return (cur, None);
     };

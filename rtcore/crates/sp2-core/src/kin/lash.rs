@@ -53,7 +53,7 @@ pub fn static_load(
         ];
         let len = norm3(raw_n);
         if len <= 0.0 || !len.is_finite() {
-            return Err(KinError("zero rod length in static load".to_string()));
+            return Err(KinError("zero rod length in static load"));
         }
         let n = [raw_n[0] / len, raw_n[1] / len, raw_n[2] / len];
         let r_plate = [u[0] - o[0], u[1] - o[1], u[2] - o[2]];
@@ -68,7 +68,7 @@ pub fn static_load(
         arm_arr[i] = arm;
     }
     let Some(s) = solve_6x6(mat, DOWN) else {
-        return Err(KinError("singular pose in static load".to_string()));
+        return Err(KinError("singular pose in static load"));
     };
     let mut out = [0.0; LEGS];
     for i in 0..LEGS {
@@ -137,7 +137,7 @@ impl LashIK {
         }
         let (enc, ok) = self.reach(&x, None, None);
         if !ok.iter().all(|&b| b) {
-            return Err(KinError("backlash FK pose unreachable".to_string()));
+            return Err(KinError("backlash FK pose unreachable"));
         }
         let mut worst = 0.0f64;
         for i in 0..LEGS {
@@ -149,9 +149,7 @@ impl LashIK {
         if worst <= FK_TOL {
             Ok(x)
         } else {
-            Err(KinError(
-                "backlash FK residual exceeded tolerance".to_string(),
-            ))
+            Err(KinError("backlash FK residual exceeded tolerance"))
         }
     }
 }

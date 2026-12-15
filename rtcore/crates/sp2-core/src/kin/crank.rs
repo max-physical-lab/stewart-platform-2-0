@@ -12,12 +12,12 @@ pub const SAME_POSE: f64 = 1e-3;
 pub const DEFAULT_FK_TOL: f64 = 1e-10;
 pub const DEFAULT_FK_ITERS: usize = 12;
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct KinError(pub String);
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct KinError(pub &'static str);
 
 impl fmt::Display for KinError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(&self.0)
+        f.write_str(self.0)
     }
 }
 
@@ -47,7 +47,7 @@ impl LegGeom {
     ) -> Result<Self, KinError> {
         let wn = norm3(joint_dir);
         if wn <= 0.0 || !wn.is_finite() {
-            return Err(KinError("zero joint axis".to_string()));
+            return Err(KinError("zero joint axis"));
         }
         let w = [joint_dir[0] / wn, joint_dir[1] / wn, joint_dir[2] / wn];
         let diff = [
@@ -68,7 +68,7 @@ impl LegGeom {
         ];
         let c = norm3(r0);
         if c <= 0.0 || !c.is_finite() {
-            return Err(KinError("zero crank radius".to_string()));
+            return Err(KinError("zero crank radius"));
         }
         let e1 = [r0[0] / c, r0[1] / c, r0[2] / c];
         let e2 = cross3(w, e1);
@@ -200,7 +200,7 @@ impl CrankIK {
         if ok.iter().all(|&b| b) {
             Ok(q)
         } else {
-            Err(KinError("pose out of reach".to_string()))
+            Err(KinError("pose out of reach"))
         }
     }
 
@@ -275,7 +275,7 @@ impl CrankIK {
         for _ in 0..iters {
             let (cand, ok) = self.candidates(&x);
             if !ok.iter().all(|&b| b) {
-                return Err(KinError("FK iterate left workspace".to_string()));
+                return Err(KinError("FK iterate left workspace"));
             }
             let mut err = [0.0; LEGS];
             let mut max_err = 0.0f64;
@@ -290,16 +290,16 @@ impl CrankIK {
                 return Ok(x);
             }
             let Some(j) = self.jacobian(&x, None) else {
-                return Err(KinError("FK Jacobian singular".to_string()));
+                return Err(KinError("FK Jacobian singular"));
             };
             let Some(dx) = solve_6x6(j, err) else {
-                return Err(KinError("FK linear solve failed".to_string()));
+                return Err(KinError("FK linear solve failed"));
             };
             for i in 0..LEGS {
                 x[i] += dx[i];
             }
         }
-        Err(KinError("FK did not converge".to_string()))
+        Err(KinError("FK did not converge"))
     }
 
     /// Unique FK across multiple starting guesses (rejects assembly-mode ambiguity).
@@ -319,15 +319,13 @@ impl CrankIK {
                     diff = diff.max((pose[i] - first[i]).abs());
                 }
                 if diff > SAME_POSE {
-                    return Err(KinError(
-                        "FK is ambiguous: two assembly modes close q".to_string(),
-                    ));
+                    return Err(KinError("FK is ambiguous: two assembly modes close q"));
                 }
             } else {
                 found = Some(pose);
             }
         }
-        found.ok_or_else(|| KinError("FK did not converge from any start".to_string()))
+        found.ok_or(KinError("FK did not converge from any start"))
     }
 
     /// Damped Newton search allowing legs on their alternate (folded) branch.
@@ -360,7 +358,7 @@ impl CrankIK {
                     let mut off = [false; LEGS];
                     let mut any_off = false;
                     for i in 0..LEGS {
-                        off[i] = branch[i] != self.branch[i];
+                        off[i] = branch[i] != (self.branch[i] & 1);
                         any_off |= off[i];
                     }
                     return if any_off { Some((x, off)) } else { None };

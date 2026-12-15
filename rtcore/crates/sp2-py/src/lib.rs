@@ -1,9 +1,12 @@
 //! Python bindings (`sp2_core`) exposing `sp2-core` via PyO3 so offline
 //! simulation, evaluation, and the live Rust daemon run one implementation.
 
-use pyo3::exceptions::PyValueError;
+use pyo3::create_exception;
+use pyo3::exceptions::{PyRuntimeError, PyValueError};
 use pyo3::prelude::*;
 use pyo3::types::PyBytes;
+
+create_exception!(sp2_core, GuardTripError, PyRuntimeError);
 
 use sp2_core::LEGS;
 use sp2_core::clock::ClockModel;
@@ -20,22 +23,22 @@ fn version_info() -> (usize, f64, u16) {
     )
 }
 
-#[pyfunction]
+#[pyfunction(name = "crc16")]
 fn py_crc16(data: &[u8]) -> u16 {
     crc16(data)
 }
 
-#[pyfunction]
+#[pyfunction(name = "crc32")]
 fn py_crc32(data: &[u8]) -> u32 {
     crc32(data)
 }
 
-#[pyfunction]
+#[pyfunction(name = "cobs_encode")]
 fn py_cobs_encode<'py>(py: Python<'py>, data: &[u8]) -> Bound<'py, PyBytes> {
     PyBytes::new(py, &cobs_encode(data))
 }
 
-#[pyfunction]
+#[pyfunction(name = "cobs_decode")]
 fn py_cobs_decode<'py>(py: Python<'py>, data: &[u8]) -> PyResult<Bound<'py, PyBytes>> {
     let out = cobs_decode(data).map_err(|e| PyValueError::new_err(e.0))?;
     Ok(PyBytes::new(py, &out))
@@ -180,11 +183,11 @@ impl PyAccelGuard {
     fn push(&mut self, t: f64, q_rad: [f64; LEGS]) -> PyResult<()> {
         self.inner
             .push(t, &q_rad)
-            .map_err(|e| PyValueError::new_err(e.to_string()))
+            .map_err(|e| GuardTripError::new_err(e.to_string()))
     }
 }
 
-#[pyfunction]
+#[pyfunction(name = "ramp")]
 #[pyo3(signature = (cur, want, dt, v=None))]
 fn py_ramp(
     cur: Option<[f64; LEGS]>,
@@ -195,7 +198,7 @@ fn py_ramp(
     ramp(cur, want, dt, v)
 }
 
-#[pyfunction]
+#[pyfunction(name = "settle")]
 #[pyo3(signature = (cur, dt, v=None))]
 fn py_settle(
     cur: Option<[f64; LEGS]>,
@@ -260,6 +263,7 @@ fn sp2_py_module(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(py_cobs_decode, m)?)?;
     m.add_function(wrap_pyfunction!(py_ramp, m)?)?;
     m.add_function(wrap_pyfunction!(py_settle, m)?)?;
+    m.add("GuardTrip", m.py().get_type::<GuardTripError>())?;
     m.add_class::<PyClockModel>()?;
     m.add_class::<PyCrankIK>()?;
     m.add_class::<PyAccelGuard>()?;

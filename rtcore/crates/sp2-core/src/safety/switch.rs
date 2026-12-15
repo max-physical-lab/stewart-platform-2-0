@@ -62,9 +62,17 @@ impl SourceSwitch {
             self.reset();
             return q;
         }
+        let safe_rate = if self.rate.is_finite() && self.rate > 0.0 {
+            self.rate
+        } else {
+            crate::HOST_HZ
+        };
         let dt = match self.t {
-            None => 1.0 / self.rate,
-            Some(prev_t) => (t - prev_t).clamp(0.0, 4.0 / self.rate),
+            None => 1.0 / safe_rate,
+            Some(prev_t) if t.is_finite() && prev_t.is_finite() => {
+                (t - prev_t).clamp(0.0, 4.0 / safe_rate)
+            }
+            Some(_) => 0.0,
         };
         let Some(last) = self.last else {
             self.label = Some(label);
