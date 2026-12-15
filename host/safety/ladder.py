@@ -91,7 +91,11 @@ def loop_health(loop: Mapping[str, Any] | None, machine: object) -> dict[str, An
     share = (loop["overruns"] + (loop.get("skipped") or 0)) / loop["ticks"]
     ceiling = EMU_LATE_MAX if str(machine).startswith("emu") else OVERRUN_MAX
     ok = share <= ceiling
-    why = None if ok else f"{share * 100:.2f} % of the host's ticks ran late or never (more than {ceiling * 100:g} %): the computer was loaded, run it again"
+    why = (
+        None
+        if ok
+        else f"{share * 100:.2f} % of the host's ticks ran late or never (more than {ceiling * 100:g} %): the computer was loaded. Only the tracking numbers are in doubt (they may read high; the run's checks and `ok` are judged on their own): for usable numbers, run it again under another name"
+    )
     return {"loop": {**{k: loop.get(k) for k in ("ticks", "overruns", "skipped", "max_ms", "load1")}, "valid": ok, "why": why}}
 
 
