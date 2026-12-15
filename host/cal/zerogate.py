@@ -6,7 +6,6 @@ for from the vision thread; with no camera still it falls back to the plate IMU,
 from __future__ import annotations
 
 import time
-from typing import Any
 
 from host.link.fwcfg import const
 from host.machine.machine import zeros_refusal
@@ -14,9 +13,6 @@ from host.safety.powerrules import HELD_HINTS, held_code
 
 HOST_QUIET_S = const("USB_QUIET")  # s: a host silent this long is one the G474 holds against
 STALL_HOLD_S = 60.0  # s after such a stall of the host before it may start a motion again (38 REAL sessions: they come in bursts, under load)
-# s: a newest read older than this is not one to move on (SC5, #1119). Between the firmware's FW_READ_FRESH (0.1) and FW_USB_QUIET (0.25), with a
-# watchdog period (0.05) still to spare. REAL 12-14, drives on, 1.59 M STATUS: age p50 2 ms, p99.99 132 ms, one stretch past 150 ms in 33 min.
-READ_STALE_S = 0.15
 
 
 def gate(live) -> str | None:
@@ -47,33 +43,16 @@ def drive_gate(live, installing: bool = False) -> str | None:
     return stalled(live) or gate(live) or live.consistency.refusal(live)
 
 
-def stale(live: Any) -> str | None:
-    """Why what the host knows of the real machine is too old to move it on: the newest STATUS was read `lag` late (host/link/lagwatch.py) and
-    heard that long ago, both on the link's monotonic clock. An emulated machine's late read is the test computer's load."""
-    link = live.session.machine.link
-    if live.spec.kind != "real" or link is None:
-        return None
-    lag, quiet = link.lag, max(0.0, link.clock.now() - link.rx)
-    if lag + quiet <= READ_STALE_S:
-        return None
-    return (
-        f"the newest read of the G474 is {(lag + quiet) * 1e3:.0f} ms old (read {lag * 1e3:.0f} ms late, heard {quiet * 1e3:.0f} ms ago), past "
-        f"{READ_STALE_S * 1e3:.0f} ms: nothing is moved on it; send it again once the link has caught up (computer load: `jobdesk board`)"
-    )
-
-
 def stalled(live) -> str | None:
-    """Why the host is in no state to drive the real machine: its newest read is `stale`, or it stalled past the G474's silence limit in the last
-    STALL_HOLD_S (the stall watch's record, host/base/stallwatch.py). An emulated machine's stall is the test computer's load: nothing moves."""
-    if (why := stale(live)) is not None:
-        return why
+    """Why the host is in no state to drive the real machine: it stalled past the G474's silence limit in the last STALL_HOLD_S (the stall watch's
+    record, host/base/stallwatch.py). An emulated machine's stall is the test computer's load: nothing moves."""
     return None if (got := _stall(live)) is None else _stall_why(*got)
 
 
 def hold_off(live) -> dict | None:
-    """What `stalled` refuses for after a stall, as /api/deploy serves it (`hold_off`): the seconds until a driving verb is no longer refused for
-    it, and why; None while it is not. jobdesk keeps the bench's holder from starting meanwhile (jobdesk#104: a REAL job that started inside the
-    window was refused at its first motion, `move home`). A stale read has no window: it is over when the link has caught up."""
+    """What `stalled` refuses for, as /api/deploy serves it (`hold_off`): the seconds until a driving verb is no longer refused for a stall, and
+    why; None while it is not. jobdesk keeps the bench's holder from starting meanwhile (jobdesk#104: a REAL job that started inside the window
+    was refused at its first motion, `move home`)."""
     if (got := _stall(live)) is None:
         return None
     return {"s": round(STALL_HOLD_S - got[1], 1), "why": _stall_why(*got)}

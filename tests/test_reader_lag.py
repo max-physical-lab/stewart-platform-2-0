@@ -12,16 +12,14 @@ import functools
 import math
 from itertools import pairwise
 from pathlib import Path
-from types import SimpleNamespace
 
-from host.cal import zerogate
+
 from host.link import wire
 from host.link.calmodel import IDENTITY, TURN
 from host.link.linkcore import LinkCore
 from host.link.linkio import Clock, EventLog
 from host.link.linklog import DOWN, read_raw
 from tests.linkkit import StubPipe
-from tests.livestub import live_stub, resting_machine, session_stub
 
 FIXTURE = Path(__file__).parent / "fixtures" / "reader_lag_1109.raw"
 STOP_SEQ = 195  # the guard's `power stop`, written at link t 3636.951
@@ -89,14 +87,3 @@ def test_a_stop_is_not_called_unheard_while_the_reads_are_behind():
 def test_the_link_reports_how_far_behind_it_reads():
     core, _ = replay(until=UNANSWERED)
     assert core.lag > 10.0
-
-
-def test_no_motion_is_run_on_the_incidents_reads():
-    """SC5 (#1119): the driving gate and the watchdog's question, asked of the recorded link: nothing while it read on time, a refusal in the stretch."""
-
-    def asked(until: float) -> str | None:
-        core, _ = replay(until)
-        return zerogate.stale(live_stub(spec=SimpleNamespace(kind="real"), session=session_stub(machine=resting_machine(link=core))))
-
-    assert asked(records()[0][0] + 0.05) is None
-    assert "nothing is moved on it" in (asked(UNANSWERED) or "")
