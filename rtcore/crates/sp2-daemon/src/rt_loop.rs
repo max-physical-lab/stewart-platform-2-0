@@ -227,6 +227,9 @@ pub fn run_rt_thread(
                 | (u8::from(out.tripped.is_some()) << 5)
                 | (u8::from(latest_status.is_some_and(|s| s.clearable)) << 6);
             let drives_packed = latest_status.map_or(0x0555, |s| pack_drives(s.drives));
+            let back_byte = latest_status
+                .and_then(|s| s.back_mask)
+                .map_or(0, |m| 0x80 | (m & 0x3F));
             let _ = ch.telem_tx.push(TelemetrySnapshot {
                 t_s: now,
                 state: out.state,
@@ -235,6 +238,7 @@ pub fn run_rt_thread(
                 qok: latest_status.map_or(0, |s| s.qok),
                 flags,
                 drives_packed,
+                back_byte,
                 pose: out.pose,
                 q_cmd: out.q_cmd,
                 q_read: out.q_read,

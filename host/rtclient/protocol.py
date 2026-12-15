@@ -11,7 +11,7 @@ MAX_IPC_FRAME = 8 * 1024 * 1024
 KIND_JSON_CMD, KIND_BIN_POSE, KIND_BIN_CRANK = 0x01, 0x02, 0x03
 KIND_BIN_TELEMETRY, KIND_BIN_TAPE, KIND_JSON_EVENT = 0x81, 0x82, 0x83
 _HEADER, _FAST_TARGET = struct.Struct("<IB"), struct.Struct("<7d")
-_TELEM, _TAPE_SAMPLE = struct.Struct("<d5BHx18dd3f3Q"), struct.Struct("<d6f6fHBB")
+_TELEM, _TAPE_SAMPLE = struct.Struct("<d5BHB18dd3f3Q"), struct.Struct("<d6f6fHBB")
 TELEMETRY_BYTES, TAPE_SAMPLE_BYTES = _TELEM.size, _TAPE_SAMPLE.size
 MACHINE_STATES = ("disconnected", "handshaking", "waiting_power", "off", "enabling", "on", "stopped", "fault")
 BOARD_STATES: dict[int, str] = {0: "booting", 1: "off", 2: "enabling", 3: "on", 4: "stopped", 5: "fault", 6: "clearing"}
@@ -38,6 +38,7 @@ class Telemetry(NamedTuple):
     ticks: int
     overruns: int
     trips: int
+    back: tuple[int, ...] | None = None
 
     @property
     def link_up(self) -> bool:
@@ -89,13 +90,14 @@ def decode_telemetry(payload: bytes) -> Telemetry:
     if len(payload) != TELEMETRY_BYTES:
         raise ValueError(f"telemetry payload length {len(payload)} != {TELEMETRY_BYTES}")
     v = _TELEM.unpack(payload)
-    sc, bc, mc, dp = int(v[1]), int(v[2]), int(v[3]), int(v[6])
+    sc, bc, mc, dp, bb = int(v[1]), int(v[2]), int(v[3]), int(v[6]), int(v[7])
     drives = tuple(DRIVE_STATES[(dp >> (2 * i)) & 0x3] for i in range(6))
-    p, qc, qr = (tuple(float(x) for x in v[a : a + 6]) for a in (7, 13, 19))
-    st = MACHINE_STATES[sc] if sc < len(MACHINE_STATES) else "fault"
-    mk = MODE_KINDS[mc] if mc < len(MODE_KINDS) else "Hold"
-    th, j50, j99, jmx = map(float, v[25:29])
-    return Telemetry(float(v[0]), st, BOARD_STATES.get(bc), mk, int(v[4]), int(v[5]), drives, p, qc, qr, th, j50, j99, jmx, int(v[29]), int(v[30]), int(v[31]))
+    back = tuple(i for i in range(6) if (bb >> i) & 1) if (bb & 0x80) else None
+    p, qc, qr = (tuple(float(x) for x in v[a : a + 6]) for a in (8, 14, 20))
+    st, mk = MACHINE_STATES[sc] if sc < len(MACHINE_STATES) else "fault", MODE_KINDS[mc] if mc < len(MODE_KINDS) else "Hold"
+    th, j50, j99, jmx = map(float, v[26:30])
+    t0, qk, fl, tk, ov, tr = float(v[0]), int(v[4]), int(v[5]), int(v[30]), int(v[31]), int(v[32])
+    return Telemetry(t0, st, BOARD_STATES.get(bc), mk, qk, fl, drives, p, qc, qr, th, j50, j99, jmx, tk, ov, tr, back)
 
 
 def decode_tape_batch(payload: bytes) -> list[TapeSample]:

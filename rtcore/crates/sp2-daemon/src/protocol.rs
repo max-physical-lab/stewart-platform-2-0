@@ -34,6 +34,7 @@ pub struct TelemetrySnapshot {
     pub qok: u8,
     pub flags: u8, // bit0: link_up, bit1: unreachable, bit2: lost_pose, bit3: stream_expired, bit4: trim_frozen, bit5: tripped, bit6: clearable
     pub drives_packed: u16, // 2 bits per leg: 0=On, 1=Off, 2=Tripped, 3=Clearing
+    pub back_byte: u8, // bit7: has_pings, bits0..5: back_mask (0 when firmware has no pings)
     pub pose: [f64; LEGS],
     pub q_cmd: [f64; LEGS],
     pub q_read: [f64; LEGS],
@@ -61,7 +62,8 @@ impl TelemetrySnapshot {
         let dp = self.drives_packed.to_le_bytes();
         buf[at + 5] = dp[0];
         buf[at + 6] = dp[1];
-        at += 8; // 5 bytes + 2B drives_packed + 1 padding byte for 8B alignment
+        buf[at + 7] = self.back_byte;
+        at += 8; // 5 bytes + 2B drives_packed + 1B back_byte (8B aligned)
         for v in self.pose {
             write_f64(&mut buf, &mut at, v);
         }
@@ -109,6 +111,7 @@ impl TelemetrySnapshot {
         let qok = buf[at + 3];
         let flags = buf[at + 4];
         let drives_packed = u16::from_le_bytes([buf[at + 5], buf[at + 6]]);
+        let back_byte = buf[at + 7];
         at += 8;
         let pose = core::array::from_fn(|_| read_f64(buf, &mut at));
         let q_cmd = core::array::from_fn(|_| read_f64(buf, &mut at));
@@ -128,6 +131,7 @@ impl TelemetrySnapshot {
             qok,
             flags,
             drives_packed,
+            back_byte,
             pose,
             q_cmd,
             q_read,

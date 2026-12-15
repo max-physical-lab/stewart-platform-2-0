@@ -303,3 +303,18 @@ def test_120hz_pose_stream_tracks_without_tripping_accel_guard() -> None:
             machine.close()
     finally:
         board.close()
+
+
+def test_decode_telemetry_preserves_dark_boot_back_mask() -> None:
+    """Issue #1216: TelemetrySnapshot packs G474 FW_ST_PINGS + back mask in the alignment byte."""
+    import struct
+
+    from host.rtclient import protocol as proto
+
+    def pack_with_back(bb: int) -> Telemetry:
+        raw = struct.pack("<d5BHB18dd3f3Q", 1.0, 2, 5, 0, 0, 1, 0x0555, bb, *([0.0] * 18), 0.0, 0.0, 0.0, 0.0, 1, 0, 0)
+        return proto.decode_telemetry(raw)
+
+    assert pack_with_back(0x00).back is None
+    assert pack_with_back(0x80).back == ()
+    assert pack_with_back(0x80 | 0b001010).back == (1, 3)

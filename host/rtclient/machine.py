@@ -160,11 +160,10 @@ class RtMachine:
 
     def to_status(self, snap: Telemetry) -> Status:
         valid = np.array([(snap.qok >> i) & 1 for i in range(6)], dtype=bool)
-        t_arr, q_arr = np.where(valid, snap.t_s, np.nan), np.where(valid, snap.q_read, np.nan)
+        t_a, q_a = np.where(valid, snap.t_s, np.nan), np.where(valid, snap.q_read, np.nan)
+        st = snap.board_state or ("fault" if not snap.link_up else "off")
         fault = self.last_trip if snap.tripped else (None if snap.link_up else (self._link_lost or "link down"))
-        return Status(
-            t_arr, q_arr, snap.board_state or ("fault" if not snap.link_up else "off"), snap.drives, fault, snap.clearable and snap.link_up, snap.t_s, 0.0
-        )
+        return Status(t_a, q_a, st, snap.drives, fault, snap.clearable and snap.link_up, snap.t_s, 0.0, snap.back)
 
     def send(self, q: np.ndarray, t: float | None = None) -> None:
         del t
