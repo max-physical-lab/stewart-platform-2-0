@@ -415,3 +415,57 @@ fn trim_freeze_on_stop_unfreeze_on_motion_and_offline_cal_zero() {
     }));
     assert!(!eng.is_trim_frozen());
 }
+
+#[test]
+fn pose_stream_120hz_staircase_tracks_smoothly_without_tripping_accel_guard() {
+    let _guard = TEST_SERIAL.lock().unwrap_or_else(|e| e.into_inner());
+    let ik = symmetric_ik();
+    let q0 = ik.solve(&ZERO_POSE, None, None).unwrap();
+    let mut eng = ControlEngine::new(ik, None, 800.0, 200e-6, 1.0, 64);
+    let dt = 1.0 / 800.0;
+    let mut t = 0.0;
+    let mut q_sim = bring_on(&mut eng, q0, &mut t, dt);
+
+    // Feed 120 Hz staircase steps (every ~7 ticks) up to z=+8 mm, roll=+2 deg.
+    for k in 0..400u16 {
+        t += dt;
+        if k % 7 == 0 {
+            let phase = (k as f64 / 400.0) * TAU;
+            let pose = [0.0, 0.0, 8.0 * phase.sin(), 2.0 * phase.sin(), 0.0, 0.0];
+            assert!(eng.apply_cmd(EngineCmd::SetPoseTarget {
+                pose,
+                expires_at: t + 0.05,
+            }));
+        }
+        let out = eng.step(TickInput {
+            t,
+            link_up: true,
+            status: Some(make_status(k, BoardState::On, t, q_sim, QOK_ALL)),
+            emergency_stop: false,
+        });
+        assert!(
+            out.tripped.is_none(),
+            "120 Hz staircase tripped guard at tick {k}: {:?}",
+            out.tripped
+        );
+        q_sim = out.send_q.unwrap();
+    }
+
+    // Stop sending targets -> must brake smoothly to Hold without tripping.
+    for k in 0..120u16 {
+        t += dt;
+        let out = eng.step(TickInput {
+            t,
+            link_up: true,
+            status: Some(make_status(500 + k, BoardState::On, t, q_sim, QOK_ALL)),
+            emergency_stop: false,
+        });
+        assert!(
+            out.tripped.is_none(),
+            "expiry brake tripped at tick {k}: {:?}",
+            out.tripped
+        );
+        q_sim = out.send_q.unwrap();
+    }
+    assert_eq!(eng.mode.kind(), ModeKind::Hold);
+}

@@ -9,7 +9,7 @@ use crate::kin::{CrankIK, DEFAULT_FK_ITERS, DEFAULT_FK_TOL, LashIK, ZERO_POSE};
 use crate::safety::{AccelGuard, GuardTrip, SourceLabel, SourceSwitch, check_jump};
 use crate::wire::{BoardState, QOK_ALL};
 
-use super::modes::{ControlMode, EngineCmd, TrajectoryStore};
+use super::modes::{ControlMode, EngineCmd, PoseFilter, TrajectoryStore};
 use super::state::{EncoderReading, MachineState, SetpointHistory, StatusSnapshot};
 pub use super::state::{TickInput, TickOutput};
 use super::trim::TrimState;
@@ -50,6 +50,7 @@ pub struct ControlEngine {
     last_sent: Option<([f64; LEGS], f64)>,
     accel: AccelGuard,
     switch: SourceSwitch,
+    pose_filter: PoseFilter,
     stream_expired: bool,
 }
 
@@ -95,6 +96,7 @@ impl ControlEngine {
             last_sent: None,
             accel: AccelGuard::new(),
             switch: SourceSwitch::new(rate_hz),
+            pose_filter: PoseFilter::new(),
             stream_expired: false,
         }
     }
@@ -154,6 +156,9 @@ impl ControlEngine {
                 }
                 self.trim.frozen = false;
                 self.stream_expired = false;
+                if !matches!(self.mode, ControlMode::PoseStream { .. }) {
+                    self.pose_filter.reset(self.setpoint);
+                }
                 self.mode = ControlMode::PoseStream {
                     target: pose,
                     expires_at,
@@ -394,14 +399,17 @@ impl ControlEngine {
                 self.command_pose(pose)
             }
             ControlMode::PoseStream { target, expires_at } => {
+                let dt = 1.0 / self.rate_hz;
                 if !expires_at.is_finite() || t > expires_at {
                     self.stream_expired = true;
-                    self.mode = ControlMode::Hold {
-                        pose: self.setpoint,
-                    };
-                    self.command_pose(self.setpoint)
+                    let (pose, stopped) = self.pose_filter.brake(dt);
+                    if stopped {
+                        self.mode = ControlMode::Hold { pose };
+                    }
+                    self.command_pose(pose)
                 } else {
-                    self.command_pose(target)
+                    let pose = self.pose_filter.step(&target, dt);
+                    self.command_pose(pose)
                 }
             }
             ControlMode::CrankStream {

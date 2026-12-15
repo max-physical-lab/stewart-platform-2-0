@@ -154,6 +154,76 @@ pub enum EngineCmd {
     ClearTrip,
 }
 
+/// Critically damped, acceleration-limited 2nd-order pose tracker for 120 Hz `PoseStream`
+/// updates so 800 Hz execution stays C1-smooth and never trips the 5,000 deg/s² crank guard.
+#[derive(Debug, Clone, Copy)]
+pub struct PoseFilter {
+    pub x: [f64; LEGS],
+    pub v: [f64; LEGS],
+}
+
+const STREAM_OMEGA: f64 = 100.0; // rad/s (~16 Hz bandwidth, ~35 ms settling)
+const STREAM_A_MAX: [f64; LEGS] = [2000.0, 2000.0, 2000.0, 400.0, 400.0, 400.0]; // mm/s² and deg/s²
+
+impl Default for PoseFilter {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl PoseFilter {
+    pub fn new() -> Self {
+        Self {
+            x: [0.0; LEGS],
+            v: [0.0; LEGS],
+        }
+    }
+
+    pub fn reset(&mut self, pose: [f64; LEGS]) {
+        self.x = pose;
+        self.v = [0.0; LEGS];
+    }
+
+    pub fn is_moving(&self) -> bool {
+        self.v.iter().any(|&v| v.abs() > 1e-3)
+    }
+
+    pub fn step(&mut self, target: &[f64; LEGS], dt: f64) -> [f64; LEGS] {
+        if !dt.is_finite() || dt <= 0.0 {
+            return self.x;
+        }
+        let dt = dt.min(0.02);
+        for i in 0..LEGS {
+            let e = target[i] - self.x[i];
+            let a_raw = STREAM_OMEGA * STREAM_OMEGA * e - 2.0 * STREAM_OMEGA * self.v[i];
+            let a = a_raw.clamp(-STREAM_A_MAX[i], STREAM_A_MAX[i]);
+            self.v[i] += a * dt;
+            self.x[i] += self.v[i] * dt;
+        }
+        self.x
+    }
+
+    /// Smoothly decelerate velocity to zero within `STREAM_A_MAX`; returns `(pose, stopped)`.
+    pub fn brake(&mut self, dt: f64) -> ([f64; LEGS], bool) {
+        if !dt.is_finite() || dt <= 0.0 {
+            return (self.x, !self.is_moving());
+        }
+        let dt = dt.min(0.02);
+        let mut moving = false;
+        for i in 0..LEGS {
+            let dv = STREAM_A_MAX[i] * dt;
+            if self.v[i].abs() <= dv {
+                self.v[i] = 0.0;
+            } else {
+                self.v[i] -= self.v[i].signum() * dv;
+                moving = true;
+            }
+            self.x[i] += self.v[i] * dt;
+        }
+        (self.x, !moving)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
