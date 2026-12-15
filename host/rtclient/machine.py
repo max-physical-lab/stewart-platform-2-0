@@ -61,6 +61,7 @@ class RtMachine:
     zeros_injected: str | None = None
     last_trip: str | None = None
     _motor_supply: str | None = None
+    _t_off: float | None = None
     _proc: RtDaemonProcess | None = None
     _client: RtClient | None = None
     on_tape_cb: Callable[[list[TapeSample]], None] | None = None
@@ -173,10 +174,11 @@ class RtMachine:
 
     def to_status(self, snap: Telemetry) -> Status:
         valid = np.array([(snap.qok >> i) & 1 for i in range(6)], dtype=bool)
-        t_a, q_a = np.where(valid, snap.t_s, np.nan), np.where(valid, snap.q_read, np.nan)
+        ts = snap.t_s + (0.0 if self._t_off is None else self._t_off)
+        t_a, q_a = np.where(valid, ts, np.nan), np.where(valid, snap.q_read, np.nan)
         st = snap.board_state or ("fault" if not snap.link_up else "off")
         fault = self.last_trip if snap.tripped else (None if snap.link_up else (self._link_lost or "link down"))
-        return Status(t_a, q_a, st, snap.drives, fault, snap.clearable and snap.link_up, snap.t_s, 0.0, snap.back)
+        return Status(t_a, q_a, st, snap.drives, fault, snap.clearable and snap.link_up, ts, 0.0, snap.back)
 
     def send(self, q: np.ndarray, t: float | None = None) -> None:
         del t
@@ -282,8 +284,11 @@ class RtMachine:
         return self._client
 
     def _handle_telemetry(self, snap: Telemetry) -> None:
+        now = self.clock.now()
+        off = now - snap.t_s
+        self._t_off = off if self._t_off is None else min(self._t_off, off)
         if snap.link_up:
-            self._link_lost, self.rx = None, self.clock.now()
+            self._link_lost, self.rx = None, now
         self.telemetry_cb(snap) if self.telemetry_cb is not None else None
 
     def _handle_tape(self, samples: list[TapeSample]) -> None:
