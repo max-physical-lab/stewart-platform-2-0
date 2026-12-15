@@ -201,9 +201,10 @@ pub fn run_rt_thread(
         }
 
         // 8. Stream 800 Hz tape sample (drop if consumer lags — never block RT!).
+        let q_wire = out.send_q.unwrap_or(out.q_cmd);
         let _ = ch.tape_tx.push(TapeSample {
             t_s: now,
-            q_cmd: core::array::from_fn(|i| out.q_cmd[i] as f32),
+            q_cmd: core::array::from_fn(|i| q_wire[i] as f32),
             q_read: core::array::from_fn(|i| out.q_read[i] as f32),
             status_seq: latest_status.map_or(0, |s| s.seq),
             board_state: board_state_code(latest_status.map(|s| s.board_state)),

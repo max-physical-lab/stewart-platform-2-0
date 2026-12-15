@@ -352,7 +352,7 @@ impl ControlEngine {
             state: self.state,
             mode_kind: self.mode.kind(),
             pose: self.setpoint,
-            q_cmd: send_q.unwrap_or(self.q),
+            q_cmd: self.q,
             q_read: status.map_or([f64::NAN; LEGS], |s| s.q_rad),
             unreachable: self.unreachable,
             lost_pose: self.lost_pose,

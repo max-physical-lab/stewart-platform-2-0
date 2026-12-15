@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import contextlib
+from dataclasses import replace
 import threading
 import time
 from collections.abc import Callable
@@ -97,19 +98,20 @@ class RtRunner:
             sink.extend((s.t_s, np.asarray(s.q_cmd, dtype=float)) for s in samples)
 
     def _mirror_host(self) -> None:
-        snap = self._pending_snap
-        if snap is None or snap.ticks == self._applied_ticks:
+        if (snap := self._pending_snap) is None or snap.ticks == self._applied_ticks:
             return
-        self._applied_ticks = snap.ticks
-        st = self.machine.to_status(snap)
+        self._applied_ticks, st, now = snap.ticks, self.machine.to_status(snap), self.clock.now()
         with self.lock:
-            self.host.t, self.host.power, self.host.unreachable = snap.t_s, snap.board_state or "fault", snap.unreachable
+            self.host.t, self.host.power, self.host.unreachable = now, snap.board_state or "fault", snap.unreachable
             self.host.lost = "the crank angles have no platform pose" if snap.lost_pose else None
+            self.host.trim = None if self.host.cal is None else np.asarray(self.host.cal, float).copy()
             self.host.setpoint, self.host.q = np.asarray(snap.pose, dtype=float), np.asarray(snap.q_cmd, dtype=float)
             if snap.link_up:
-                self.host.enc = Reading(st.t.copy(), st.q.copy(), np.zeros(6)) if self.host.enc is None else self.host.enc.update(st)
-                if np.isfinite(snap.theta_s):
-                    self.host.sync.theta = snap.theta_s
+                t_a = np.where(np.isfinite(st.t), now, np.nan)
+                q_a = st.q if self.host.trim is None else st.q + self.host.trim
+                st_h = replace(st, t=t_a, q=q_a)
+                self.host.enc = Reading(t_a.copy(), q_a.copy(), np.zeros(6)) if self.host.enc is None else self.host.enc.update(st_h)
+                self.host.sync.theta = 0.0
 
     def _loop(self) -> None:
         period = 1.0 / SYNC_HZ
@@ -167,18 +169,16 @@ class RtRunner:
         }
 
     def jitter(self) -> dict[str, Any]:
-        return (
-            {"n": 0}
-            if self.ticks == 0
-            else {
-                "n": self.ticks,
-                "p50_ms": self.period.p50_ms,
-                "p99_ms": self.period.p99_ms,
-                "max_ms": self.period.max_ms,
-                "overruns": self.overruns,
-                "skipped": self.skipped,
-            }
-        )
+        if self.ticks == 0:
+            return {"n": 0}
+        return {
+            "n": self.ticks,
+            "p50_ms": self.period.p50_ms,
+            "p99_ms": self.period.p99_ms,
+            "max_ms": self.period.max_ms,
+            "overruns": self.overruns,
+            "skipped": self.skipped,
+        }
 
 
 def make_runner(host: Any, machine: Any, clock: Clock, rate: float = HOST_HZ, log: Any = None) -> RealRunner | RtRunner:
