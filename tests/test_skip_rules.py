@@ -20,6 +20,10 @@ ALLOWED_SKIPS = {
     ("tests/test_assets_pull.py", "test_a_cad_out_that_cannot_be_kept_after_the_swap_is_a_warning_and_exit_0"): ROOT_PREMISE,
     ("tests/test_assets_pull_lock.py", "test_a_lock_error_other_than_busy_stops_at_once"): ROOT_PREMISE,
     ("tests/test_assets_pull_lock.py", "test_a_run_whose_lock_file_cannot_be_opened_is_refused_with_exit_73_and_no_job"): ROOT_PREMISE,
+    (
+        "tests/test_rtclient_e2e.py",
+        "_sp2_daemon_binary",
+    ): "no Rust toolchain on this node (felix-run nodes have no cargo): the Rust side is gated by .github/workflows/rtcore.yml and by oscar",
 }
 
 

@@ -21,6 +21,8 @@ from host.rtclient.machine import RtMachine
 from host.rtclient.protocol import TapeSample, Telemetry
 from host.session.basicmodes import Hold
 
+from .realrun import RealRunner
+
 KEEP, SYNC_HZ, POSE_TTL_S = 8192, 120.0, 0.05
 
 
@@ -172,3 +174,8 @@ class RtRunner:
                 "skipped": self.skipped,
             }
         )
+
+
+def make_runner(host: Any, machine: Any, clock: Clock, rate: float = HOST_HZ, log: Any = None) -> RealRunner | RtRunner:
+    """The session's tick runner: the daemon's thin runner for a machine behind `sp2-daemon` (SP2_RTCORE), else the Python tick loop."""
+    return RtRunner(host, machine, clock, rate, log) if isinstance(machine, RtMachine) else RealRunner(host, machine, clock, rate, log)
