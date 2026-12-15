@@ -9,43 +9,19 @@ use crate::kin::{CrankIK, DEFAULT_FK_ITERS, DEFAULT_FK_TOL, LashIK, ZERO_POSE};
 use crate::safety::{AccelGuard, GuardTrip, SourceLabel, SourceSwitch, check_jump};
 use crate::wire::{BoardState, QOK_ALL};
 
-use super::modes::{ControlMode, EngineCmd, ModeKind, TrajectoryStore};
+use super::modes::{ControlMode, EngineCmd, TrajectoryStore};
 use super::state::{EncoderReading, MachineState, SetpointHistory, StatusSnapshot};
+pub use super::state::{TickInput, TickOutput};
 use super::trim::TrimState;
 
 const FAR_S: f64 = 0.25;
 
 const FK_SEEDS: [[f64; LEGS]; 4] = [
-    [0.0, 0.0, 20.0, 0.0, 0.0, 0.0],
-    [0.0, 0.0, -20.0, 0.0, 0.0, 0.0],
-    [0.0, 0.0, 0.0, 10.0, 0.0, 0.0],
-    [0.0, 0.0, 0.0, 0.0, 10.0, 0.0],
+    [0.0, 0.0, 40.0, 0.0, 0.0, 0.0],
+    [0.0, 0.0, 80.0, 0.0, 0.0, 0.0],
+    [0.0, 0.0, 120.0, 0.0, 0.0, 0.0],
+    [0.0, 0.0, 138.0, 0.0, 0.0, 0.0],
 ];
-
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub struct TickInput {
-    pub t: f64,
-    pub link_up: bool,
-    pub status: Option<StatusSnapshot>,
-    pub emergency_stop: bool,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub struct TickOutput {
-    pub send_q: Option<[f64; LEGS]>,
-    pub power_stop: bool,
-    pub state: MachineState,
-    pub mode_kind: ModeKind,
-    pub pose: [f64; LEGS],
-    pub q_cmd: [f64; LEGS],
-    pub q_read: [f64; LEGS],
-    pub unreachable: bool,
-    pub lost_pose: bool,
-    pub stream_expired: bool,
-    pub tripped: Option<GuardTrip>,
-    pub resynced: u64,
-    pub trips: u64,
-}
 
 pub struct ControlEngine {
     pub ik: CrankIK,
@@ -63,6 +39,8 @@ pub struct ControlEngine {
     fk_guess: [f64; LEGS],
     far_t: f64,
     prev_board: Option<BoardState>,
+    was_on: bool,
+    crank_has_pose: bool,
     lost_pose: bool,
     unreachable: bool,
     halting: bool,
@@ -84,6 +62,11 @@ impl ControlEngine {
         rebase: f64,
         traj_capacity: usize,
     ) -> Self {
+        let rate_hz = if rate_hz.is_finite() && rate_hz > 0.0 {
+            rate_hz
+        } else {
+            crate::HOST_HZ
+        };
         let (q0, _) = ik.reach(&ZERO_POSE, None, None);
         Self {
             ik,
@@ -101,6 +84,8 @@ impl ControlEngine {
             fk_guess: ZERO_POSE,
             far_t: f64::NEG_INFINITY,
             prev_board: None,
+            was_on: false,
+            crank_has_pose: true,
             lost_pose: false,
             unreachable: false,
             halting: false,
@@ -114,25 +99,39 @@ impl ControlEngine {
         }
     }
 
+    fn hold_current_mode(&self) -> ControlMode {
+        if matches!(
+            self.mode,
+            ControlMode::CrankStream { .. } | ControlMode::HoldCrank { .. }
+        ) && !self.crank_has_pose
+        {
+            ControlMode::HoldCrank { q: self.q }
+        } else {
+            ControlMode::Hold {
+                pose: self.setpoint,
+            }
+        }
+    }
+
     pub fn apply_cmd(&mut self, cmd: EngineCmd) -> bool {
         match cmd {
             EngineCmd::Stop => {
                 self.trim.frozen = true;
-                self.mode = ControlMode::Hold {
-                    pose: self.setpoint,
-                };
+                self.mode = self.hold_current_mode();
                 self.stream_expired = false;
                 true
             }
             EngineCmd::Hold => {
-                self.mode = ControlMode::Hold {
-                    pose: self.setpoint,
-                };
+                self.mode = self.hold_current_mode();
                 self.stream_expired = false;
                 true
             }
             EngineCmd::StartTrajectory { start_t } => {
-                if !self.state.allows_motion_command() || self.traj.is_empty() || self.lost_pose {
+                if !self.state.allows_motion_command()
+                    || self.traj.is_empty()
+                    || self.lost_pose
+                    || !start_t.is_finite()
+                {
                     return false;
                 }
                 self.trim.frozen = false;
@@ -148,6 +147,7 @@ impl ControlEngine {
             EngineCmd::SetPoseTarget { pose, expires_at } => {
                 if !self.state.allows_motion_command()
                     || self.lost_pose
+                    || !expires_at.is_finite()
                     || !pose.iter().all(|v| v.is_finite())
                 {
                     return false;
@@ -161,7 +161,10 @@ impl ControlEngine {
                 true
             }
             EngineCmd::SetCrankTarget { q, expires_at } => {
-                if !self.state.allows_motion_command() || !q.iter().all(|v| v.is_finite()) {
+                if !self.state.allows_motion_command()
+                    || !expires_at.is_finite()
+                    || !q.iter().all(|v| v.is_finite())
+                {
                     return false;
                 }
                 self.trim.frozen = false;
@@ -173,13 +176,17 @@ impl ControlEngine {
                 true
             }
             EngineCmd::SetCalZero(cal) => {
+                if let Some(c) = cal
+                    && !c.iter().all(|v| v.is_finite())
+                {
+                    return false;
+                }
                 self.trim.cal = cal;
                 true
             }
             EngineCmd::ClearTrip => {
-                if !self.state.is_driving() {
+                if !self.halting && self.prev_board != Some(BoardState::On) {
                     self.tripped = None;
-                    self.halting = false;
                     true
                 } else {
                     false
@@ -199,14 +206,22 @@ impl ControlEngine {
 
         if input.emergency_stop {
             self.trim.frozen = true;
-            self.mode = ControlMode::Hold {
-                pose: self.setpoint,
-            };
+            self.mode = self.hold_current_mode();
             self.halting = true;
+            self.was_on = false;
+            self.prev_board = board;
             self.last_sent = None;
             self.accel.reset();
+            self.switch.reset();
             self.state = MachineState::Stopped;
             return self.output(None, true, input.status);
+        }
+
+        if !t.is_finite() {
+            self.was_on = false;
+            self.prev_board = board;
+            self.state = MachineState::from_board(input.link_up, board, qok, self.halting);
+            return self.output(None, false, input.status);
         }
 
         if let Some(st) = input.status {
@@ -215,19 +230,30 @@ impl ControlEngine {
         }
 
         let is_on = input.link_up && board == Some(BoardState::On) && qok == QOK_ALL;
-        let was_on = self.prev_board == Some(BoardState::On);
+        let was_on = self.was_on;
         self.prev_board = board;
 
         if self.halting {
-            if board == Some(BoardState::On) {
-                self.state = MachineState::Stopped;
+            if input.link_up && matches!(board, Some(bs) if bs != BoardState::On) {
+                self.halting = false;
+            } else {
+                self.was_on = false;
+                self.state = if !input.link_up {
+                    MachineState::Disconnected
+                } else {
+                    MachineState::Stopped
+                };
                 return self.output(None, false, input.status);
             }
-            self.halting = false;
         }
 
-        self.trim
-            .update(t, is_on, self.lost_pose, &self.setpoint, self.lash.as_ref());
+        self.trim.update(
+            t,
+            is_on && was_on,
+            self.lost_pose,
+            &self.setpoint,
+            self.lash.as_ref(),
+        );
 
         if let Some(st) = input.status {
             let mut q_host = st.q_rad;
@@ -290,9 +316,8 @@ impl ControlEngine {
                     self.halting = true;
                     self.last_sent = None;
                     self.accel.reset();
-                    self.mode = ControlMode::Hold {
-                        pose: self.setpoint,
-                    };
+                    self.switch.reset();
+                    self.mode = self.hold_current_mode();
                     power_stop = true;
                 }
             }
@@ -301,6 +326,7 @@ impl ControlEngine {
             self.accel.reset();
         }
 
+        self.was_on = is_on && !self.halting;
         self.state = MachineState::from_board(input.link_up, board, qok, self.halting);
         self.output(send_q, power_stop, input.status)
     }
@@ -355,6 +381,11 @@ impl ControlEngine {
     fn step_mode(&mut self, t: f64) -> [f64; LEGS] {
         match self.mode {
             ControlMode::Hold { pose } => self.command_pose(pose),
+            ControlMode::HoldCrank { q } => {
+                self.q = q;
+                self.unreachable = false;
+                q
+            }
             ControlMode::Trajectory { start_t, .. } => {
                 let (pose, done) = self.traj.eval(t - start_t);
                 if done {
@@ -363,7 +394,7 @@ impl ControlEngine {
                 self.command_pose(pose)
             }
             ControlMode::PoseStream { target, expires_at } => {
-                if t > expires_at {
+                if !expires_at.is_finite() || t > expires_at {
                     self.stream_expired = true;
                     self.mode = ControlMode::Hold {
                         pose: self.setpoint,
@@ -377,15 +408,27 @@ impl ControlEngine {
                 q_target,
                 expires_at,
             } => {
-                if t > expires_at {
+                if !expires_at.is_finite() || t > expires_at {
                     self.stream_expired = true;
-                    self.mode = ControlMode::Hold {
-                        pose: self.setpoint,
-                    };
-                    self.command_pose(self.setpoint)
+                    let next = self.hold_current_mode();
+                    self.mode = next;
+                    match next {
+                        ControlMode::HoldCrank { q } => {
+                            self.q = q;
+                            self.unreachable = false;
+                            q
+                        }
+                        _ => self.command_pose(self.setpoint),
+                    }
                 } else {
                     self.q = q_target;
                     self.unreachable = false;
+                    if let Some(pose) = self.solve_fk(t, &q_target) {
+                        self.setpoint = pose;
+                        self.crank_has_pose = true;
+                    } else {
+                        self.crank_has_pose = false;
+                    }
                     q_target
                 }
             }

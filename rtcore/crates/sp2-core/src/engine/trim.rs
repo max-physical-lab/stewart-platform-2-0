@@ -14,11 +14,17 @@ pub struct TrimState {
     pub last_t: Option<f64>,
     pub frozen: bool,
     pub target: Option<[f64; LEGS]>,
+    last_lash: Option<[f64; LEGS]>,
     pub dropped: u64,
 }
 
 impl TrimState {
     pub fn new(rate_hz: f64) -> Self {
+        let rate_hz = if rate_hz.is_finite() && rate_hz > 0.0 {
+            rate_hz
+        } else {
+            crate::HOST_HZ
+        };
         Self {
             rate_hz,
             cal: None,
@@ -27,6 +33,7 @@ impl TrimState {
             last_t: None,
             frozen: false,
             target: None,
+            last_lash: None,
             dropped: 0,
         }
     }
@@ -39,12 +46,38 @@ impl TrimState {
         setpoint: &[f64; LEGS],
         lash: Option<&LashIK>,
     ) {
-        let dt = match self.last_t {
-            None => 1.0 / self.rate_hz,
-            Some(prev) => (t - prev).clamp(0.0, 4.0 / self.rate_hz),
+        let max_dt = 4.0 / self.rate_hz;
+        let dt = if !t.is_finite() {
+            0.0
+        } else {
+            match self.last_t {
+                None => 1.0 / self.rate_hz,
+                Some(prev) => {
+                    let raw = t - prev;
+                    if raw.is_finite() {
+                        raw.clamp(0.0, max_dt)
+                    } else {
+                        0.0
+                    }
+                }
+            }
         };
-        self.last_t = Some(t);
-        let lash_off = lash.and_then(|l| l.offset(setpoint, None).ok());
+        if t.is_finite() {
+            self.last_t = Some(t);
+        }
+        let lash_off = match lash {
+            None => {
+                self.last_lash = None;
+                None
+            }
+            Some(l) => match l.offset(setpoint, None) {
+                Ok(off) => {
+                    self.last_lash = Some(off);
+                    Some(off)
+                }
+                Err(_) => self.last_lash,
+            },
+        };
         let want = match (self.cal, lash_off) {
             (None, None) => None,
             (Some(c), None) => Some(c),

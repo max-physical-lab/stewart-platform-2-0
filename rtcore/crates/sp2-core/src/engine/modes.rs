@@ -21,6 +21,9 @@ pub enum ControlMode {
     Hold {
         pose: [f64; LEGS],
     },
+    HoldCrank {
+        q: [f64; LEGS],
+    },
     Trajectory {
         start_t: f64,
         dt: f64,
@@ -40,7 +43,7 @@ pub enum ControlMode {
 impl ControlMode {
     pub fn kind(self) -> ModeKind {
         match self {
-            Self::Hold { .. } => ModeKind::Hold,
+            Self::Hold { .. } | Self::HoldCrank { .. } => ModeKind::Hold,
             Self::Trajectory { .. } => ModeKind::Trajectory,
             Self::PoseStream { .. } => ModeKind::PoseStream,
             Self::CrankStream { .. } => ModeKind::CrankStream,
@@ -108,6 +111,9 @@ impl TrajectoryStore {
     pub fn eval(&self, elapsed_s: f64) -> ([f64; LEGS], bool) {
         if self.len == 0 {
             return ([0.0; LEGS], true);
+        }
+        if !elapsed_s.is_finite() {
+            return (self.samples[0], true);
         }
         if self.len == 1 || elapsed_s <= 0.0 {
             return (self.samples[0], self.len == 1);

@@ -2,7 +2,10 @@
 //! fixed-capacity setpoint history (zero heap allocation on the hot path).
 
 use crate::LEGS;
+use crate::safety::GuardTrip;
 use crate::wire::{BoardState, DriveState, QOK_ALL};
+
+use super::modes::ModeKind;
 
 /// Maximum extrapolation horizon for encoder reads (matches `host/session/host.py AGE_MAX`).
 pub const AGE_MAX_S: f64 = 0.1;
@@ -220,4 +223,29 @@ impl SetpointHistory {
     pub fn is_empty(&self) -> bool {
         self.len == 0
     }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct TickInput {
+    pub t: f64,
+    pub link_up: bool,
+    pub status: Option<StatusSnapshot>,
+    pub emergency_stop: bool,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct TickOutput {
+    pub send_q: Option<[f64; LEGS]>,
+    pub power_stop: bool,
+    pub state: MachineState,
+    pub mode_kind: ModeKind,
+    pub pose: [f64; LEGS],
+    pub q_cmd: [f64; LEGS],
+    pub q_read: [f64; LEGS],
+    pub unreachable: bool,
+    pub lost_pose: bool,
+    pub stream_expired: bool,
+    pub tripped: Option<GuardTrip>,
+    pub resynced: u64,
+    pub trips: u64,
 }
