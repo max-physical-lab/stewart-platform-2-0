@@ -143,6 +143,12 @@ dependencies = [
 ]
 
 [[package]]
+name = "rtrb"
+version = "0.3.6"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "342e1478a6e1c839e7405033eabfdc954d4d5dabd39f34e83420a43a95acfb04"
+
+[[package]]
 name = "rustversion"
 version = "1.0.23"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -155,6 +161,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "8437a8b4601ee770ce0c773480d21c760ee62f8fd64acfa662c4ab70a984f7a9"
 dependencies = [
  "serde_core",
+ "serde_derive",
 ]
 
 [[package]]
@@ -201,6 +208,10 @@ dependencies = [
 name = "sp2-daemon"
 version = "0.1.0"
 dependencies = [
+ "libc",
+ "rtrb",
+ "serde",
+ "serde_json",
  "sp2-core",
 ]
 

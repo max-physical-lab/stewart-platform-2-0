@@ -1,0 +1,307 @@
+//! End-to-end integration test for the 3-thread `sp2-daemon` over a real
+//! POSIX pty (simulating a G474 board at 800 Hz) and a real Unix domain socket.
+#![allow(clippy::unwrap_used, clippy::expect_used)]
+
+use std::f64::consts::TAU;
+use std::ffi::CStr;
+use std::fs;
+use std::os::fd::RawFd;
+use std::os::unix::net::UnixStream;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::thread;
+use std::time::{Duration, Instant};
+
+use sp2_core::LEGS;
+use sp2_core::engine::MachineState;
+use sp2_core::kin::{CrankIK, LegGeom, ZERO_POSE};
+use sp2_core::wire::*;
+use sp2_daemon::protocol::*;
+use sp2_daemon::serial_io::SerialConfig;
+use sp2_daemon::{DaemonOptions, run_daemon};
+
+fn symmetric_ik() -> CrankIK {
+    let center = [0.0, 0.0, 180.0];
+    let r_base = 135.0;
+    let r_plate = 110.0;
+    let crank = 80.0;
+    let mut legs = [LegGeom {
+        upper: [0.0; 3],
+        pivot: [0.0; 3],
+        e1: [1.0, 0.0, 0.0],
+        e2: [0.0, 0.0, 1.0],
+        w: [0.0, 1.0, 0.0],
+        c: crank,
+        rod: 180.0,
+    }; LEGS];
+    for (i, slot) in legs.iter_mut().enumerate() {
+        let pair = (i / 2) as f64;
+        let sign = if i % 2 == 0 { 1.0 } else { -1.0 };
+        let base_ang = pair * (TAU / 3.0) + sign * 0.25;
+        let plate_ang = pair * (TAU / 3.0) + sign * 0.18;
+        let pivot = [r_base * base_ang.cos(), r_base * base_ang.sin(), 0.0];
+        let upper = [r_plate * plate_ang.cos(), r_plate * plate_ang.sin(), 180.0];
+        let w = [base_ang.cos(), base_ang.sin(), 0.0];
+        let e1 = [-base_ang.sin() * sign, base_ang.cos() * sign, 0.0];
+        let e2 = [0.0, 0.0, 1.0];
+        let lower = [
+            pivot[0] + crank * e1[0],
+            pivot[1] + crank * e1[1],
+            pivot[2] + crank * e1[2],
+        ];
+        let rod = ((upper[0] - lower[0]).powi(2)
+            + (upper[1] - lower[1]).powi(2)
+            + (upper[2] - lower[2]).powi(2))
+        .sqrt();
+        *slot = LegGeom {
+            upper,
+            pivot,
+            e1,
+            e2,
+            w,
+            c: crank,
+            rod,
+        };
+    }
+    CrankIK::new(center, legs)
+}
+
+fn open_pty() -> (RawFd, String) {
+    let mut master: libc::c_int = -1;
+    let mut slave: libc::c_int = -1;
+    let mut name_buf = [0 as libc::c_char; 256];
+    // SAFETY: POSIX openpty with valid output buffers.
+    let rc = unsafe {
+        libc::openpty(
+            &mut master,
+            &mut slave,
+            name_buf.as_mut_ptr(),
+            std::ptr::null_mut(),
+            std::ptr::null_mut(),
+        )
+    };
+    assert_eq!(rc, 0, "openpty failed");
+    // Close our slave handle; sp2-daemon will open the slave path directly.
+    unsafe {
+        libc::close(slave);
+        let flags = libc::fcntl(master, libc::F_GETFL);
+        libc::fcntl(master, libc::F_SETFL, flags | libc::O_NONBLOCK);
+        let mut tio: libc::termios = std::mem::zeroed();
+        if libc::tcgetattr(master, &mut tio) == 0 {
+            libc::cfmakeraw(&mut tio);
+            libc::tcsetattr(master, libc::TCSANOW, &tio);
+        }
+    }
+    let name = unsafe { CStr::from_ptr(name_buf.as_ptr()) }
+        .to_str()
+        .unwrap()
+        .to_string();
+    (master, name)
+}
+
+#[test]
+fn daemon_drives_fake_g474_and_brakes_on_client_eof() {
+    let ik = symmetric_ik();
+    let q0 = ik.solve(&ZERO_POSE, None, None).unwrap();
+    let (master_fd, slave_path) = open_pty();
+    let sock_path = std::env::temp_dir().join(format!("sp2-e2e-{}.sock", std::process::id()));
+    let _ = fs::remove_file(&sock_path);
+
+    let serial_cfg = SerialConfig {
+        device: slave_path,
+        expected_fw: Some(0xDEAD_BEEF),
+        addr: [1, 2, 3, 4, 5, 6],
+        sign: [1, 1, 1, 1, 1, 1],
+        turns: [0; LEGS],
+        current: [CURRENT_DEFAULT; LEGS],
+        q_ref: None,
+        link_timeout_s: 0.2,
+    };
+    let want_crc = serial_cfg.expected_crc();
+
+    let board_stop = Arc::new(AtomicBool::new(false));
+    let targets_seen = Arc::new(AtomicUsize::new(0));
+    let stops_seen = Arc::new(AtomicUsize::new(0));
+
+    // Fake G474 board thread on master_fd.
+    let b_stop = Arc::clone(&board_stop);
+    let b_tgts = Arc::clone(&targets_seen);
+    let b_stops = Arc::clone(&stops_seen);
+    let board_handle = thread::spawn(move || {
+        let origin = Instant::now();
+        let mut dec = Decoder::new();
+        let mut state = BoardState::Off;
+        let mut q_cur = q0;
+        let mut seq: u16 = 0;
+        let mut tgt: u16 = 0;
+        let mut ack: u16 = 0;
+        let mut buf = [0u8; 2048];
+        while !b_stop.load(Ordering::Relaxed) {
+            let now = origin.elapsed().as_secs_f64();
+            // Read any frames from sp2-daemon.
+            let n = unsafe { libc::read(master_fd, buf.as_mut_ptr().cast(), buf.len()) };
+            if n > 0 {
+                for msg in dec.feed(&buf[..n as usize]) {
+                    match msg {
+                        WireMsg::Target(t) => {
+                            tgt = tgt.wrapping_add(1);
+                            b_tgts.fetch_add(1, Ordering::Relaxed);
+                            if state == BoardState::On {
+                                q_cur = t.q;
+                            }
+                        }
+                        WireMsg::Power(p) => {
+                            ack = p.seq;
+                            match p.action {
+                                PowerAction::Enable => state = BoardState::On,
+                                PowerAction::Stop => {
+                                    state = BoardState::Stopped;
+                                    b_stops.fetch_add(1, Ordering::Relaxed);
+                                }
+                                PowerAction::Release => state = BoardState::Off,
+                                _ => {}
+                            }
+                            let rep = encode(&WireMsg::Reply(Reply {
+                                seq: p.seq,
+                                ok: true,
+                                text: String::new(),
+                            }))
+                            .unwrap();
+                            unsafe {
+                                libc::write(master_fd, rep.as_ptr().cast(), rep.len());
+                            }
+                        }
+                        _ => {}
+                    }
+                }
+            }
+            // Emit STATUS at ~400-800 Hz.
+            seq = seq.wrapping_add(1);
+            let st = encode(&WireMsg::Status(StatusMsg {
+                seq,
+                status: Status {
+                    t: [now; LEGS],
+                    q: q_cur,
+                    state,
+                    drives: [if state == BoardState::On {
+                        DriveState::On
+                    } else {
+                        DriveState::Off
+                    }; LEGS],
+                    fault: None,
+                    clearable: false,
+                    now,
+                    off: 0.0,
+                    back_mask: None,
+                },
+                fw: 0xDEAD_BEEF,
+                cfg: want_crc,
+                tgt,
+                ack,
+                qok: QOK_ALL,
+            }))
+            .unwrap();
+            unsafe {
+                libc::write(master_fd, st.as_ptr().cast(), st.len());
+            }
+            thread::sleep(Duration::from_millis(2));
+        }
+        unsafe {
+            libc::close(master_fd);
+        }
+    });
+
+    let daemon_shutdown = Arc::new(AtomicBool::new(false));
+    let d_sh = Arc::clone(&daemon_shutdown);
+    let d_sock = sock_path.clone();
+    let daemon_handle = thread::spawn(move || {
+        let _ = run_daemon(
+            DaemonOptions {
+                sock_path: d_sock,
+                serial: serial_cfg,
+                ik,
+                lash: None,
+                rate_hz: 400.0,
+                rise: 200e-6,
+                rebase: 1.0,
+            },
+            d_sh,
+        );
+    });
+
+    // Wait for Unix socket to appear and connect.
+    let mut client = None;
+    for _ in 0..100 {
+        if let Ok(s) = UnixStream::connect(&sock_path) {
+            client = Some(s);
+            break;
+        }
+        thread::sleep(Duration::from_millis(20));
+    }
+    let mut stream = client.expect("connect to sp2-daemon unix socket");
+    stream
+        .set_read_timeout(Some(Duration::from_secs(2)))
+        .unwrap();
+
+    // Send Power(enable) and wait for reply + telemetry showing MachineState::On.
+    let cmd = serde_json::to_vec(&IpcCommand::Power {
+        id: 1,
+        action: "enable".to_string(),
+        leg: None,
+    })
+    .unwrap();
+    write_ipc_frame(&mut stream, KIND_JSON_CMD, &cmd).unwrap();
+
+    let mut enabled_reply = false;
+    let mut saw_on_telem = false;
+    let deadline = Instant::now() + Duration::from_secs(3);
+    while Instant::now() < deadline && !(enabled_reply && saw_on_telem) {
+        if let Ok((kind, payload)) = read_ipc_frame(&mut stream) {
+            match kind {
+                KIND_JSON_EVENT => {
+                    let ev: IpcEvent = serde_json::from_slice(&payload).unwrap();
+                    if let IpcEvent::Reply {
+                        id: 1, ok: true, ..
+                    } = ev
+                    {
+                        enabled_reply = true;
+                    }
+                }
+                KIND_BIN_TELEMETRY => {
+                    let snap = TelemetrySnapshot::from_bytes(&payload).unwrap();
+                    if snap.state == MachineState::On {
+                        saw_on_telem = true;
+                    }
+                }
+                _ => {}
+            }
+        }
+    }
+    assert!(enabled_reply, "did not receive enable reply");
+    assert!(saw_on_telem, "did not reach MachineState::On");
+
+    // Let daemon stream TARGET frames for 50 ms.
+    thread::sleep(Duration::from_millis(50));
+    assert!(
+        targets_seen.load(Ordering::Relaxed) >= 5,
+        "expected >= 5 TARGET frames while On"
+    );
+
+    // Abruptly drop client socket (EOF) -> daemon MUST immediately send POWER(stop)!
+    let stops_before = stops_seen.load(Ordering::Relaxed);
+    drop(stream);
+    let stop_deadline = Instant::now() + Duration::from_millis(500);
+    while Instant::now() < stop_deadline && stops_seen.load(Ordering::Relaxed) == stops_before {
+        thread::sleep(Duration::from_millis(5));
+    }
+    assert!(
+        stops_seen.load(Ordering::Relaxed) > stops_before,
+        "client EOF did not trigger POWER(stop) on G474"
+    );
+
+    daemon_shutdown.store(true, Ordering::Release);
+    board_stop.store(true, Ordering::Release);
+    daemon_handle.join().unwrap();
+    board_handle.join().unwrap();
+    let _ = fs::remove_file(&sock_path);
+}

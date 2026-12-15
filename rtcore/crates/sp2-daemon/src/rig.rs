@@ -1,0 +1,130 @@
+//! Load `rig.json` into `sp2_core::kin::CrankIK`.
+
+use std::fs;
+use std::path::Path;
+
+use serde::Deserialize;
+use sp2_core::LEGS;
+use sp2_core::kin::{CrankIK, LashIK, LegGeom};
+use sp2_core::wire::CURRENT_DEFAULT;
+
+use crate::serial_io::SerialConfig;
+
+/// Optional JSON config file (`--config`) passed by the Python hub so calibration,
+/// wiring, backlash, and clock parameters come from one source of truth.
+#[derive(Debug, Deserialize)]
+pub struct DaemonConfigFile {
+    pub expected_fw: Option<u32>,
+    pub addr: Option<[u8; LEGS]>,
+    pub sign: Option<[i8; LEGS]>,
+    pub turns: Option<[i16; LEGS]>,
+    pub current: Option<[u16; LEGS]>,
+    pub q_ref: Option<[Option<f32>; LEGS]>,
+    pub link_timeout_s: Option<f64>,
+    pub rise: Option<f64>,
+    pub rebase: Option<f64>,
+    pub lash_deg: Option<[f64; LEGS]>,
+}
+
+impl DaemonConfigFile {
+    pub fn load(path: &Path) -> Result<Self, String> {
+        let text = fs::read_to_string(path).map_err(|e| format!("read {}: {e}", path.display()))?;
+        serde_json::from_str(&text).map_err(|e| format!("parse {}: {e}", path.display()))
+    }
+
+    pub fn into_serial(&self, device: String, default_timeout_s: f64) -> SerialConfig {
+        SerialConfig {
+            device,
+            expected_fw: self.expected_fw,
+            addr: self.addr.unwrap_or([1, 2, 3, 4, 5, 6]),
+            sign: self.sign.unwrap_or([1; LEGS]),
+            turns: self.turns.unwrap_or([0; LEGS]),
+            current: self.current.unwrap_or([CURRENT_DEFAULT; LEGS]),
+            q_ref: self.q_ref,
+            link_timeout_s: self.link_timeout_s.unwrap_or(default_timeout_s),
+        }
+    }
+
+    pub fn build_lash(&self, ik: &CrankIK) -> Option<LashIK> {
+        self.lash_deg.map(|deg| {
+            let rad = core::array::from_fn(|i| deg[i].to_radians());
+            LashIK::new(*ik, rad)
+        })
+    }
+}
+
+#[derive(Deserialize)]
+struct RigFile {
+    platform: PlatformSpec,
+    legs: Vec<LegSpec>,
+}
+
+#[derive(Deserialize)]
+struct PlatformSpec {
+    center: [f64; 3],
+}
+
+#[derive(Deserialize)]
+struct LegSpec {
+    joints: Vec<JointSpec>,
+    lower: [f64; 3],
+    upper: [f64; 3],
+    mount: MountSpec,
+}
+
+#[derive(Deserialize)]
+struct JointSpec {
+    point: [f64; 3],
+    dir: [f64; 3],
+}
+
+#[derive(Deserialize)]
+struct MountSpec {
+    #[serde(rename = "R")]
+    r: [[f64; 3]; 3],
+    t: [f64; 3],
+}
+
+pub fn load_rig(path: &Path) -> Result<CrankIK, String> {
+    let text = fs::read_to_string(path).map_err(|e| format!("read {}: {e}", path.display()))?;
+    parse_rig_json(&text)
+}
+
+pub fn parse_rig_json(text: &str) -> Result<CrankIK, String> {
+    let rig: RigFile = serde_json::from_str(text).map_err(|e| format!("parse rig.json: {e}"))?;
+    if rig.legs.len() != LEGS {
+        return Err(format!(
+            "rig.json has {} legs, expected {LEGS}",
+            rig.legs.len()
+        ));
+    }
+    let mut legs = [LegGeom {
+        upper: [0.0; 3],
+        pivot: [0.0; 3],
+        e1: [1.0, 0.0, 0.0],
+        e2: [0.0, 0.0, 1.0],
+        w: [0.0, 1.0, 0.0],
+        c: 1.0,
+        rod: 1.0,
+    }; LEGS];
+    for (i, lg) in rig.legs.iter().enumerate() {
+        let j0 = lg
+            .joints
+            .first()
+            .ok_or_else(|| format!("leg {i} has no joints"))?;
+        let mr = [
+            lg.mount.r[0][0],
+            lg.mount.r[0][1],
+            lg.mount.r[0][2],
+            lg.mount.r[1][0],
+            lg.mount.r[1][1],
+            lg.mount.r[1][2],
+            lg.mount.r[2][0],
+            lg.mount.r[2][1],
+            lg.mount.r[2][2],
+        ];
+        legs[i] = LegGeom::from_rig_points(j0.point, j0.dir, lg.lower, lg.upper, mr, lg.mount.t)
+            .map_err(|e| format!("leg {i}: {e}"))?;
+    }
+    Ok(CrankIK::new(rig.platform.center, legs))
+}

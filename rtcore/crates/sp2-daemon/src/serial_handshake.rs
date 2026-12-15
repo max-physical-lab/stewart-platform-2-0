@@ -1,0 +1,129 @@
+//! G474 link handshake (`host/link/linksup.py _handshake`).
+
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::time::Instant;
+
+use sp2_core::engine::StatusSnapshot;
+use sp2_core::wire::*;
+
+use crate::os_rt::elapsed_s;
+use crate::serial_io::{SerialConfig, to_snapshot};
+use crate::serial_port::PortFd;
+
+const CONNECT_TIMEOUT_S: f64 = 3.0;
+const REPLY_TIMEOUT_S: f64 = 0.5;
+
+pub fn handshake(
+    port: &PortFd,
+    cfg: &SerialConfig,
+    dec: &mut Decoder,
+    seq: &mut u16,
+    origin: Instant,
+    shutdown: &AtomicBool,
+) -> Result<StatusSnapshot, String> {
+    let first = wait_for_status(port, dec, origin, CONNECT_TIMEOUT_S, shutdown)?;
+    if let Some(want_fw) = cfg.expected_fw
+        && first.fw != want_fw
+    {
+        return Err(format!(
+            "firmware {:#010x} != expected {want_fw:#010x}",
+            first.fw
+        ));
+    }
+    let want_crc = cfg.expected_crc();
+    let mut latest = first;
+    if latest.cfg != want_crc {
+        let dark =
+            latest.cfg == 0 && latest.board_state == BoardState::Fault && latest.all_drives_off();
+        if !dark {
+            let can_cfg = matches!(latest.board_state, BoardState::Off | BoardState::Booting)
+                && !latest.drives.contains(&DriveState::On);
+            if !can_cfg {
+                return Err(format!(
+                    "refused CONFIG while {:?} with foreign cfg {:#010x}",
+                    latest.board_state, latest.cfg
+                ));
+            }
+            *seq = seq.wrapping_add(1);
+            let cmd = WireMsg::Config(ConfigCmd {
+                seq: *seq,
+                addr: cfg.addr,
+                sign: cfg.sign,
+                turns: cfg.turns,
+                current: cfg.current,
+                q_ref: cfg.q_ref,
+            });
+            let bytes = encode(&cmd).map_err(|e| e.0)?;
+            port.write_all_bounded(&bytes, 100)
+                .map_err(|e| format!("write CONFIG: {e}"))?;
+            let rep = wait_for_reply(port, dec, *seq, origin, REPLY_TIMEOUT_S, shutdown)?;
+            if !rep.ok {
+                return Err(format!("CONFIG refused: {}", rep.text));
+            }
+            latest = wait_for_status(port, dec, origin, CONNECT_TIMEOUT_S, shutdown)?;
+        }
+    }
+    if matches!(latest.board_state, BoardState::On | BoardState::Enabling) {
+        *seq = seq.wrapping_add(1);
+        let bytes = encode(&WireMsg::Power(PowerCmd {
+            seq: *seq,
+            action: PowerAction::Stop,
+            leg: None,
+        }))
+        .map_err(|e| e.0)?;
+        port.write_all_bounded(&bytes, 100)
+            .map_err(|e| format!("write startup stop: {e}"))?;
+        let rep = wait_for_reply(port, dec, *seq, origin, REPLY_TIMEOUT_S, shutdown)?;
+        if !rep.ok {
+            return Err(format!("startup stop refused: {}", rep.text));
+        }
+    }
+    Ok(latest)
+}
+
+fn wait_for_status(
+    port: &PortFd,
+    dec: &mut Decoder,
+    origin: Instant,
+    timeout_s: f64,
+    shutdown: &AtomicBool,
+) -> Result<StatusSnapshot, String> {
+    let deadline = elapsed_s(origin) + timeout_s;
+    let mut buf = [0u8; 2048];
+    while !shutdown.load(Ordering::Relaxed) && elapsed_s(origin) < deadline {
+        if port.poll_read(10).map_err(|e| e.to_string())? {
+            let n = port.read_nonblock(&mut buf).map_err(|e| e.to_string())?;
+            for msg in dec.feed(&buf[..n]) {
+                if let WireMsg::Status(s) = msg {
+                    return Ok(to_snapshot(&s));
+                }
+            }
+        }
+    }
+    Err("no STATUS received before handshake timeout".to_string())
+}
+
+fn wait_for_reply(
+    port: &PortFd,
+    dec: &mut Decoder,
+    want_seq: u16,
+    origin: Instant,
+    timeout_s: f64,
+    shutdown: &AtomicBool,
+) -> Result<Reply, String> {
+    let deadline = elapsed_s(origin) + timeout_s;
+    let mut buf = [0u8; 2048];
+    while !shutdown.load(Ordering::Relaxed) && elapsed_s(origin) < deadline {
+        if port.poll_read(10).map_err(|e| e.to_string())? {
+            let n = port.read_nonblock(&mut buf).map_err(|e| e.to_string())?;
+            for msg in dec.feed(&buf[..n]) {
+                if let WireMsg::Reply(r) = msg
+                    && r.seq == want_seq
+                {
+                    return Ok(r);
+                }
+            }
+        }
+    }
+    Err(format!("no REPLY for seq {want_seq} within {timeout_s} s"))
+}

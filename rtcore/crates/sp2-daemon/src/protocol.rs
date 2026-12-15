@@ -1,0 +1,329 @@
+//! `sp2.rt/1` IPC framing over local Unix domain sockets (`AF_UNIX`).
+//!
+//! Frame format: `[u32 len_le][u8 kind][payload (len - 1 bytes)]`.
+//! - `0x01`: JSON control command (`IpcCommand`)
+//! - `0x02`: Binary fast-path `SetPoseTarget` (`6 * f64 pose + f64 ttl_s`, 56 B)
+//! - `0x03`: Binary fast-path `SetCrankTarget` (`6 * f64 q + f64 ttl_s`, 56 B)
+//! - `0x81`: Binary `TelemetrySnapshot` (fixed little-endian struct)
+//! - `0x82`: Binary `TapeBatch` (packed array of `TapeSample`)
+//! - `0x83`: JSON event / RPC reply (`IpcEvent`)
+
+use std::io::{self, Read, Write};
+
+use serde::{Deserialize, Serialize};
+use sp2_core::LEGS;
+use sp2_core::engine::{MachineState, ModeKind};
+use sp2_core::wire::BoardState;
+
+pub const MAX_IPC_FRAME: usize = 8 * 1024 * 1024;
+pub const KIND_JSON_CMD: u8 = 0x01;
+pub const KIND_BIN_POSE: u8 = 0x02;
+pub const KIND_BIN_CRANK: u8 = 0x03;
+pub const KIND_BIN_TELEMETRY: u8 = 0x81;
+pub const KIND_BIN_TAPE: u8 = 0x82;
+pub const KIND_JSON_EVENT: u8 = 0x83;
+
+/// Fixed-size binary telemetry snapshot (zero-alloc on `rt-tick`).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct TelemetrySnapshot {
+    pub t_s: f64,
+    pub state: MachineState,
+    pub board_state: u8,
+    pub mode_kind: ModeKind,
+    pub qok: u8,
+    pub flags: u8, // bit0: link_up, bit1: unreachable, bit2: lost_pose, bit3: stream_expired, bit4: trim_frozen, bit5: tripped
+    pub pose: [f64; LEGS],
+    pub q_cmd: [f64; LEGS],
+    pub q_read: [f64; LEGS],
+    pub theta_s: f64,
+    pub jitter_p50_ms: f32,
+    pub jitter_p99_ms: f32,
+    pub jitter_max_ms: f32,
+    pub ticks: u64,
+    pub overruns: u64,
+    pub trips: u64,
+}
+
+pub const TELEMETRY_BYTES: usize = 8 + 5 + 3 + 6 * 8 * 3 + 8 + 12 + 24;
+
+impl TelemetrySnapshot {
+    pub fn to_bytes(&self) -> [u8; TELEMETRY_BYTES] {
+        let mut buf = [0u8; TELEMETRY_BYTES];
+        let mut at = 0;
+        write_f64(&mut buf, &mut at, self.t_s);
+        buf[at] = self.state as u8;
+        buf[at + 1] = self.board_state;
+        buf[at + 2] = self.mode_kind as u8;
+        buf[at + 3] = self.qok;
+        buf[at + 4] = self.flags;
+        at += 8; // 5 bytes + 3 padding bytes for alignment
+        for v in self.pose {
+            write_f64(&mut buf, &mut at, v);
+        }
+        for v in self.q_cmd {
+            write_f64(&mut buf, &mut at, v);
+        }
+        for v in self.q_read {
+            write_f64(&mut buf, &mut at, v);
+        }
+        write_f64(&mut buf, &mut at, self.theta_s);
+        write_f32(&mut buf, &mut at, self.jitter_p50_ms);
+        write_f32(&mut buf, &mut at, self.jitter_p99_ms);
+        write_f32(&mut buf, &mut at, self.jitter_max_ms);
+        write_u64(&mut buf, &mut at, self.ticks);
+        write_u64(&mut buf, &mut at, self.overruns);
+        write_u64(&mut buf, &mut at, self.trips);
+        buf
+    }
+
+    pub fn from_bytes(buf: &[u8]) -> Option<Self> {
+        if buf.len() != TELEMETRY_BYTES {
+            return None;
+        }
+        let mut at = 0;
+        let t_s = read_f64(buf, &mut at);
+        let state = match buf[at] {
+            0 => MachineState::Disconnected,
+            1 => MachineState::Handshaking,
+            2 => MachineState::WaitingPower,
+            3 => MachineState::Off,
+            4 => MachineState::Enabling,
+            5 => MachineState::On,
+            6 => MachineState::Stopped,
+            7 => MachineState::Fault,
+            _ => return None,
+        };
+        let board_state = buf[at + 1];
+        let mode_kind = match buf[at + 2] {
+            0 => ModeKind::Hold,
+            1 => ModeKind::Trajectory,
+            2 => ModeKind::PoseStream,
+            3 => ModeKind::CrankStream,
+            _ => return None,
+        };
+        let qok = buf[at + 3];
+        let flags = buf[at + 4];
+        at += 8;
+        let pose = core::array::from_fn(|_| read_f64(buf, &mut at));
+        let q_cmd = core::array::from_fn(|_| read_f64(buf, &mut at));
+        let q_read = core::array::from_fn(|_| read_f64(buf, &mut at));
+        let theta_s = read_f64(buf, &mut at);
+        let jitter_p50_ms = read_f32(buf, &mut at);
+        let jitter_p99_ms = read_f32(buf, &mut at);
+        let jitter_max_ms = read_f32(buf, &mut at);
+        let ticks = read_u64(buf, &mut at);
+        let overruns = read_u64(buf, &mut at);
+        let trips = read_u64(buf, &mut at);
+        Some(Self {
+            t_s,
+            state,
+            board_state,
+            mode_kind,
+            qok,
+            flags,
+            pose,
+            q_cmd,
+            q_read,
+            theta_s,
+            jitter_p50_ms,
+            jitter_p99_ms,
+            jitter_max_ms,
+            ticks,
+            overruns,
+            trips,
+        })
+    }
+}
+
+/// One 800 Hz tape sample streamed in batches from `rt-tick` -> `ipc-bridge` -> Python recorder.
+#[derive(Debug, Clone, Copy)]
+pub struct TapeSample {
+    pub t_s: f64,
+    pub q_cmd: [f32; LEGS],
+    pub q_read: [f32; LEGS],
+    pub status_seq: u16,
+    pub board_state: u8,
+    pub qok: u8,
+}
+
+pub const TAPE_SAMPLE_BYTES: usize = 8 + 24 + 24 + 4;
+
+impl TapeSample {
+    pub fn encode_into(&self, out: &mut Vec<u8>) {
+        out.extend_from_slice(&self.t_s.to_le_bytes());
+        for v in self.q_cmd {
+            out.extend_from_slice(&v.to_le_bytes());
+        }
+        for v in self.q_read {
+            out.extend_from_slice(&v.to_le_bytes());
+        }
+        out.extend_from_slice(&self.status_seq.to_le_bytes());
+        out.push(self.board_state);
+        out.push(self.qok);
+    }
+}
+
+pub fn decode_fast_target(payload: &[u8]) -> Option<([f64; LEGS], f64)> {
+    if payload.len() != 56 {
+        return None;
+    }
+    let mut at = 0;
+    let arr = core::array::from_fn(|_| read_f64(payload, &mut at));
+    let ttl_s = read_f64(payload, &mut at);
+    Some((arr, ttl_s))
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(tag = "cmd", rename_all = "snake_case")]
+pub enum IpcCommand {
+    Ping {
+        id: u64,
+    },
+    Stop {
+        id: u64,
+    },
+    Hold {
+        id: u64,
+    },
+    Power {
+        id: u64,
+        action: String,
+        leg: Option<u8>,
+    },
+    Origin {
+        id: u64,
+        turns: [i16; LEGS],
+    },
+    Fan {
+        id: u64,
+        level: u16,
+    },
+    Light {
+        id: u64,
+        level: u16,
+    },
+    Mpwr {
+        id: u64,
+        level: u8,
+    },
+    Aux {
+        id: u64,
+        text: String,
+    },
+    LoadTrajectory {
+        id: u64,
+        traj_id: u64,
+        dt: f64,
+        poses: Vec<[f64; LEGS]>,
+    },
+    StartTrajectory {
+        id: u64,
+    },
+    SetCalZero {
+        id: u64,
+        cal: Option<[f64; LEGS]>,
+    },
+    ClearTrip {
+        id: u64,
+    },
+    Shutdown {
+        id: u64,
+    },
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(tag = "event", rename_all = "snake_case")]
+pub enum IpcEvent {
+    Reply { id: u64, ok: bool, text: String },
+    AuxLine { seq: u16, text: String },
+    LinkState { up: bool, reason: String },
+    Trip { reason: String },
+    Fatal { reason: String },
+}
+
+pub fn board_state_code(bs: Option<BoardState>) -> u8 {
+    bs.map_or(0xFF, |s| s as u8)
+}
+
+pub fn write_ipc_frame(w: &mut impl Write, kind: u8, payload: &[u8]) -> io::Result<()> {
+    let total = 1usize
+        .checked_add(payload.len())
+        .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidInput, "frame too large"))?;
+    if total > MAX_IPC_FRAME {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidInput,
+            "ipc frame exceeds MAX_IPC_FRAME",
+        ));
+    }
+    w.write_all(&(total as u32).to_le_bytes())?;
+    w.write_all(&[kind])?;
+    w.write_all(payload)
+}
+
+pub fn read_ipc_frame(r: &mut impl Read) -> io::Result<(u8, Vec<u8>)> {
+    let mut len_buf = [0u8; 4];
+    r.read_exact(&mut len_buf)?;
+    let total = u32::from_le_bytes(len_buf) as usize;
+    if total == 0 || total > MAX_IPC_FRAME {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidData,
+            format!("invalid ipc frame length {total}"),
+        ));
+    }
+    let mut kind = [0u8; 1];
+    r.read_exact(&mut kind)?;
+    let mut payload = vec![0u8; total - 1];
+    r.read_exact(&mut payload)?;
+    Ok((kind[0], payload))
+}
+
+fn write_f64(buf: &mut [u8], at: &mut usize, v: f64) {
+    buf[*at..*at + 8].copy_from_slice(&v.to_le_bytes());
+    *at += 8;
+}
+
+fn write_f32(buf: &mut [u8], at: &mut usize, v: f32) {
+    buf[*at..*at + 4].copy_from_slice(&v.to_le_bytes());
+    *at += 4;
+}
+
+fn write_u64(buf: &mut [u8], at: &mut usize, v: u64) {
+    buf[*at..*at + 8].copy_from_slice(&v.to_le_bytes());
+    *at += 8;
+}
+
+fn read_f64(buf: &[u8], at: &mut usize) -> f64 {
+    let v = f64::from_le_bytes([
+        buf[*at],
+        buf[*at + 1],
+        buf[*at + 2],
+        buf[*at + 3],
+        buf[*at + 4],
+        buf[*at + 5],
+        buf[*at + 6],
+        buf[*at + 7],
+    ]);
+    *at += 8;
+    v
+}
+
+fn read_f32(buf: &[u8], at: &mut usize) -> f32 {
+    let v = f32::from_le_bytes([buf[*at], buf[*at + 1], buf[*at + 2], buf[*at + 3]]);
+    *at += 4;
+    v
+}
+
+fn read_u64(buf: &[u8], at: &mut usize) -> u64 {
+    let v = u64::from_le_bytes([
+        buf[*at],
+        buf[*at + 1],
+        buf[*at + 2],
+        buf[*at + 3],
+        buf[*at + 4],
+        buf[*at + 5],
+        buf[*at + 6],
+        buf[*at + 7],
+    ]);
+    *at += 8;
+    v
+}
