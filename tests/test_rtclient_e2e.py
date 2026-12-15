@@ -32,6 +32,7 @@ from host.rtclient.protocol import (
 from host.served.rtrun import RtRunner
 from host.session.basicmodes import Follow
 from host.session.host import Host
+from host.tapes.runlog import SentLog
 from kin.crank import CrankIK
 
 
@@ -165,7 +166,7 @@ def test_rtmachine_and_rtrunner_drive_trajectory_and_tape() -> None:
     try:
         machine = RtMachine(board.slave_path, IDENTITY, bin_path, rate_hz=400.0, link_timeout=0.3).open()
         runner = RtRunner(Host(rig, 400.0), machine, machine.clock, rate=400.0)
-        tape_rows: list[tuple[float, np.ndarray]] = []
+        tape_rows = SentLog()
         runner.sent_log = tape_rows
         runner.start()
         try:

@@ -114,7 +114,8 @@ class RtRunner:
 
     def _on_tape(self, samples: list[TapeSample]) -> None:
         if (sink := self.sent_log) is not None:
-            sink.extend((s.t_s, np.asarray(s.q_cmd, dtype=float)) for s in samples)
+            for s in samples:
+                sink.append((s.t_s, np.asarray(s.q_cmd, dtype=float)))
 
     def _mirror_host(self) -> None:
         if (snap := self._pending_snap) is None or snap.ticks == self._applied_ticks:
