@@ -323,3 +323,52 @@ fn fast_step_and_wave_converge_with_zero_overshoot_and_zero_trips() {
         eng.setpoint[2]
     );
 }
+
+#[test]
+fn six_dof_combo_200hz_staircase_never_trips_accel_guard() {
+    let ik = symmetric_ik();
+    let start = [0.0, 0.0, 0.0, 0.0, -6.0, 0.0];
+    let target = [8.0, -8.0, 10.0, 4.0, -4.0, 6.0];
+    let q0 = ik.solve(&start, None, None).unwrap();
+    let mut eng = ControlEngine::new(ik, None, 800.0, 200e-6, 1.0, 16);
+    let dt = 1.0 / 800.0;
+    let mut t = 0.0;
+    let mut q_sim = bring_on(&mut eng, q0, &mut t, dt);
+
+    // 200 Hz staircase (updated every 4 ticks at 800 Hz) across all 6 DOFs simultaneously.
+    for k in 0..800u16 {
+        t += dt;
+        if k % 4 == 0 {
+            let s = (f64::from(k) / 400.0).min(1.0);
+            let u = s * s * s * (10.0 - 15.0 * s + 6.0 * s * s);
+            let mut pose = [0.0; 6];
+            for i in 0..6 {
+                pose[i] = start[i] + (target[i] - start[i]) * u;
+            }
+            assert!(eng.apply_cmd(EngineCmd::SetPoseTarget {
+                pose,
+                expires_at: t + 0.1,
+            }));
+        }
+        let out = eng.step(TickInput {
+            t,
+            link_up: true,
+            status: Some(make_status(200 + k, BoardState::On, t, q_sim)),
+            emergency_stop: false,
+        });
+        assert!(
+            out.tripped.is_none(),
+            "6-DOF combo tripped at {k}: {:?}",
+            out.tripped
+        );
+        q_sim = out.send_q.unwrap();
+    }
+    for i in 0..6 {
+        assert!(
+            (eng.setpoint[i] - target[i]).abs() < 0.05,
+            "axis {i} did not settle: {:.3} vs {:.3}",
+            eng.setpoint[i],
+            target[i]
+        );
+    }
+}

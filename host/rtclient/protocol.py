@@ -92,11 +92,9 @@ def decode_telemetry(payload: bytes) -> Telemetry:
     sc, bc, mc, dp = int(v[1]), int(v[2]), int(v[3]), int(v[6])
     drives = tuple(DRIVE_STATES[(dp >> (2 * i)) & 0x3] for i in range(6))
     p, qc, qr = (tuple(float(x) for x in v[a : a + 6]) for a in (7, 13, 19))
-    st, mk, (th, j50, j99, jmx) = (
-        MACHINE_STATES[sc] if sc < len(MACHINE_STATES) else "fault",
-        MODE_KINDS[mc] if mc < len(MODE_KINDS) else "Hold",
-        map(float, v[25:29]),
-    )
+    st = MACHINE_STATES[sc] if sc < len(MACHINE_STATES) else "fault"
+    mk = MODE_KINDS[mc] if mc < len(MODE_KINDS) else "Hold"
+    th, j50, j99, jmx = map(float, v[25:29])
     return Telemetry(float(v[0]), st, BOARD_STATES.get(bc), mk, int(v[4]), int(v[5]), drives, p, qc, qr, th, j50, j99, jmx, int(v[29]), int(v[30]), int(v[31]))
 
 
@@ -111,8 +109,7 @@ def recv_exact(sock: socket.socket, n: int) -> bytes | None:
     buf, got = bytearray(n), 0
     view = memoryview(buf)
     while got < n:
-        chunk = sock.recv_into(view[got:])
-        if chunk == 0:
+        if (chunk := sock.recv_into(view[got:])) == 0:
             if got == 0:
                 return None
             raise EOFError(f"truncated IPC frame ({got}/{n} bytes)")
@@ -123,8 +120,7 @@ def recv_exact(sock: socket.socket, n: int) -> bytes | None:
 def read_frame(sock: socket.socket) -> tuple[int, bytes] | None:
     if (hdr := recv_exact(sock, 4)) is None:
         return None
-    (total,) = struct.unpack("<I", hdr)
-    if not 1 <= total <= MAX_IPC_FRAME:
+    if not 1 <= (total := struct.unpack("<I", hdr)[0]) <= MAX_IPC_FRAME:
         raise ValueError(f"invalid IPC frame length {total}")
     if (body := recv_exact(sock, total)) is None:
         raise EOFError("EOF inside IPC frame body")

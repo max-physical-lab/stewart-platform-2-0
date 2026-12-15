@@ -42,8 +42,18 @@ def _calib_to_daemon_config(calib: Calib, link_timeout_s: float | None, q_ref: t
 
 
 class RtMachine:
-    has_firmware = True
-    link = None
+    has_firmware, link, adoptable = True, None, frozenset[int]()
+    boot_ref: Callable[[Calib], tuple[float | None, ...] | None] | None = None
+    enable_check: Callable[[], None] | None = None
+    hold_enable: str | None = None
+    zeros_unverified: str | None = None
+    zeros_injected: str | None = None
+    last_trip: str | None = None
+    _motor_supply: str | None = None
+    _proc: RtDaemonProcess | None = None
+    _client: RtClient | None = None
+    on_tape_cb: Callable[[list[TapeSample]], None] | None = None
+    telemetry_cb: Callable[[Telemetry], None] | None = None
 
     def __init__(
         self,
@@ -57,29 +67,14 @@ class RtMachine:
         rig_path: Path | None = None,
     ) -> None:
         self._device, self._binary, self._rate_hz, self._link_timeout = device, binary, float(rate_hz), link_timeout
-        self._rig_path = rig_path or (paths.ASSETS / "rig.json")
-        self.calib = calib
-        self.clock = clock or Clock()
-        self.log = log or EventLog(None, self.clock, raw=False)
-        self.adoptable: frozenset[int] = frozenset()
-        self.boot_ref: Callable[[Calib], tuple[float | None, ...] | None] | None = None
-        self.enable_check: Callable[[], None] | None = None
-        self.hold_enable: str | None = None
-        self.zeros_unverified: str | None = None
-        self.zeros_injected: str | None = None
-        self.last_trip: str | None = None
+        self._rig_path, self.calib, self.clock = rig_path or (paths.ASSETS / "rig.json"), calib, clock or Clock()
+        self.log, self._link_lost = log or EventLog(None, self.clock, raw=False), "not opened"
         self.lock_wait, self.silent_reboots, self.rx, self.jumps, self.driven_jumps = 0.0, 0, 0.0, 0, (0,) * 6
-        self._proc: RtDaemonProcess | None = None
-        self._client: RtClient | None = None
-        self._link_lost: str | None = "not opened"
-        self._motor_supply: str | None = None
-        self.on_tape_cb: Callable[[list[TapeSample]], None] | None = None
-        self.telemetry_cb: Callable[[Telemetry], None] | None = None
 
     def open(self) -> RtMachine:
         if self._client is not None:
             raise LinkError("RtMachine already open")
-        cfg = _calib_to_daemon_config(self.calib, self._link_timeout, self.boot_ref(self.calib) if self.boot_ref is not None else None)
+        cfg = _calib_to_daemon_config(self.calib, self._link_timeout, self.boot_ref(self.calib) if self.boot_ref else None)
         try:
             self._proc = RtDaemonProcess(self._binary, self._device, self._rig_path, cfg, self._rate_hz, self._link_timeout)
             self._client = RtClient(self._proc.sock_path, self._handle_telemetry, self._handle_tape, self._handle_event)
@@ -99,18 +94,15 @@ class RtMachine:
         if client is not None:
             for cmd in ("stop", "shutdown") if stop else ("shutdown",):
                 with contextlib.suppress(RtError):
-                    if client.connected:
-                        client.rpc(cmd, timeout_s=0.5)
+                    client.rpc(cmd, timeout_s=0.5) if client.connected else None
             client.close()
-        if proc is not None:
-            proc.close()
+        proc.close() if proc is not None else None
         self._link_lost, self._motor_supply = "closed", None
         self.log.close()
 
     def _snap(self) -> Telemetry | None:
-        if self._client is None or not self._client.connected or (self._proc is not None and self._proc.poll() is not None):
-            return None
-        return self._client.latest_telemetry()
+        c = self._client
+        return None if (c is None or not c.connected or (self._proc is not None and self._proc.poll() is not None)) else c.latest_telemetry()
 
     @property
     def client(self) -> RtClient | None:
@@ -161,16 +153,18 @@ class RtMachine:
         del meter
 
     def status(self) -> Status:
-        if (s := self._snap()) is None:
-            return Status(np.full(6, np.nan), np.full(6, np.nan), "fault", ("off",) * 6, self.lost or "no telemetry", False, float("nan"), float("nan"))
-        return self.to_status(s)
+        if (s := self._snap()) is not None:
+            return self.to_status(s)
+        nans = np.full(6, np.nan)
+        return Status(nans, nans.copy(), "fault", ("off",) * 6, self.lost or "no telemetry", False, float("nan"), float("nan"))
 
     def to_status(self, snap: Telemetry) -> Status:
-        board_st = snap.board_state or ("fault" if not snap.link_up else "off")
         valid = np.array([(snap.qok >> i) & 1 for i in range(6)], dtype=bool)
         t_arr, q_arr = np.where(valid, snap.t_s, np.nan), np.where(valid, snap.q_read, np.nan)
         fault = self.last_trip if snap.tripped else (None if snap.link_up else (self._link_lost or "link down"))
-        return Status(t_arr, q_arr, board_st, snap.drives, fault, snap.clearable and snap.link_up, snap.t_s, 0.0)
+        return Status(
+            t_arr, q_arr, snap.board_state or ("fault" if not snap.link_up else "off"), snap.drives, fault, snap.clearable and snap.link_up, snap.t_s, 0.0
+        )
 
     def send(self, q: np.ndarray, t: float | None = None) -> None:
         del t
@@ -187,13 +181,10 @@ class RtMachine:
     def power(self, action: str, leg: int | None = None) -> None:
         if action == "enable":
             check_enable(self)
-            if why := zeros_refusal(self.zeros_unverified, self.zeros_injected):
-                raise ValueError(f"enable: {why}")
-            if why := enable_refusal(self.qok, None):
+            if why := (zeros_refusal(self.zeros_unverified, self.zeros_injected) or enable_refusal(self.qok, None)):
                 raise ValueError(why)
-        self._call_rpc("stop") if (action == "stop" and leg is None) else self._call_rpc(
-            "power", {"action": action} if leg is None else {"action": action, "leg": int(leg)}
-        )
+        p = {"action": action} if leg is None else {"action": action, "leg": int(leg)}
+        self._call_rpc("stop") if (action == "stop" and leg is None) else self._call_rpc("power", p)
 
     def _kv(self, cmd: str, params: dict[str, Any]) -> dict[str, str]:
         return dict(tok.split("=", 1) for tok in self._call_rpc(cmd, params).split() if "=" in tok)
@@ -207,7 +198,7 @@ class RtMachine:
 
     def motor_power(self, level: int) -> MpwrState:
         f = self._kv("mpwr", {"level": int(level)})
-        st = MpwrState(on=f.get("on") == "true", ms=int(f.get("ms", "0")), dwell_ms=int(f.get("dwell_ms", "0")), seq=0)
+        st = MpwrState(f.get("on") == "true", int(f.get("ms", "0")), int(f.get("dwell_ms", "0")), 0)
         self._motor_supply = "on" if st.on else "off"
         return st
 
@@ -228,12 +219,10 @@ class RtMachine:
     def _handle_telemetry(self, snap: Telemetry) -> None:
         if snap.link_up:
             self._link_lost, self.rx = None, self.clock.now()
-        if self.telemetry_cb is not None:
-            self.telemetry_cb(snap)
+        self.telemetry_cb(snap) if self.telemetry_cb is not None else None
 
     def _handle_tape(self, samples: list[TapeSample]) -> None:
-        if self.on_tape_cb is not None:
-            self.on_tape_cb(samples)
+        self.on_tape_cb(samples) if self.on_tape_cb is not None else None
 
     def _handle_event(self, ev: dict[str, Any]) -> None:
         kind, reason = ev.get("event"), str(ev.get("reason", ""))

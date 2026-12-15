@@ -194,6 +194,7 @@ impl PoseFilter {
             return self.x;
         }
         let dt = dt.min(0.005);
+        let mut acc = [0.0; LEGS];
         for i in 0..LEGS {
             if !target[i].is_finite() {
                 continue;
@@ -214,8 +215,20 @@ impl PoseFilter {
             } else {
                 v_pd.max(v_env)
             };
-            let a = ((v_target - v) / dt).clamp(-a_max, a_max);
-            self.v[i] = v + a * dt;
+            acc[i] = ((v_target - v) / dt).clamp(-a_max, a_max);
+        }
+        // Combined 6-DOF crank-acceleration budget (worst-case Jacobian gains ~0.50 deg/mm,
+        // ~2.60 deg/deg) so simultaneous multi-axis stream updates never trip the 5,000 deg/s² guard.
+        const QDD_BUDGET: f64 = 3600.0;
+        let qdd_est = 0.50 * (acc[0].abs() + acc[1].abs() + acc[2].abs())
+            + 2.60 * (acc[3].abs() + acc[4].abs() + acc[5].abs());
+        let scale = if qdd_est > QDD_BUDGET {
+            QDD_BUDGET / qdd_est
+        } else {
+            1.0
+        };
+        for i in 0..LEGS {
+            self.v[i] += acc[i] * scale * dt;
             self.x[i] += self.v[i] * dt;
         }
         self.x

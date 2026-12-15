@@ -68,17 +68,15 @@ class RtDaemonProcess:
         return self.proc.poll()
 
     def close(self, timeout_s: float = 2.0) -> None:
-        if self.proc.poll() is None:
-            for fn in (self.proc.terminate, lambda: self.proc.wait(timeout=timeout_s)):
+        for fn, wait in ((self.proc.terminate, timeout_s), (self.proc.kill, 1.0)):
+            if self.proc.poll() is None:
                 with contextlib.suppress(OSError, subprocess.TimeoutExpired):
                     fn()
-        if self.proc.poll() is None:
-            for fn in (self.proc.kill, lambda: self.proc.wait(timeout=1.0)):
-                with contextlib.suppress(OSError, subprocess.TimeoutExpired):
-                    fn()
+                    self.proc.wait(timeout=wait)
         for p in (self.sock_path, self._cfg_path):
-            with contextlib.suppress(OSError):
-                p.unlink(missing_ok=True) if p is not None else None
+            if p is not None:
+                with contextlib.suppress(OSError):
+                    p.unlink(missing_ok=True)
         with contextlib.suppress(OSError):
             os.rmdir(self._tmpdir)
 
@@ -99,13 +97,12 @@ class RtClient:
         on_event: Callable[[dict[str, Any]], None] | None = None,
         connect_timeout_s: float = 3.0,
     ) -> None:
-        self.sock_path = sock_path
-        self._on_telemetry, self._on_tape, self._on_event = on_telemetry, on_tape, on_event
+        self.sock_path, self._on_telemetry, self._on_tape, self._on_event = sock_path, on_telemetry, on_tape, on_event
         self._tx_lock, self._state_lock, self._next_id = threading.Lock(), threading.Lock(), 1
         self._pending: dict[int, _PendingRpc] = {}
         self._latest: Telemetry | None = None
-        self._closed, self._rx_error = threading.Event(), None
-        self._sock = self._connect_with_retry(sock_path, connect_timeout_s)
+        self.rx_error: str | None = None
+        self._closed, self._sock = threading.Event(), self._connect_with_retry(sock_path, connect_timeout_s)
         self._rx_thread = threading.Thread(target=self._rx_loop, name="rt-ipc-rx", daemon=True)
         self._rx_thread.start()
 
@@ -131,10 +128,6 @@ class RtClient:
     def connected(self) -> bool:
         return not self._closed.is_set()
 
-    @property
-    def rx_error(self) -> str | None:
-        return self._rx_error
-
     def latest_telemetry(self) -> Telemetry | None:
         with self._state_lock:
             return None if self._closed.is_set() else self._latest
@@ -142,11 +135,11 @@ class RtClient:
     def _send_raw(self, data: bytes) -> None:
         if self._closed.is_set():
             raise RtError("IPC client is closed")
-        with self._tx_lock:
-            try:
+        try:
+            with self._tx_lock:
                 self._sock.sendall(data)
-            except OSError as e:
-                raise RtError(f"IPC send failed: {e}") from e
+        except OSError as e:
+            raise RtError(f"IPC send failed: {e}") from e
 
     def send_pose_target(self, pose: Sequence[float], ttl_s: float) -> None:
         self._send_raw(proto.pack_fast_target(proto.KIND_BIN_POSE, tuple(map(float, pose)), ttl_s))
@@ -177,14 +170,14 @@ class RtClient:
         try:
             while not self._closed.is_set():
                 if (frame := proto.read_frame(self._sock)) is None:
-                    self._rx_error = "sp2-daemon closed IPC socket"
+                    self.rx_error = "sp2-daemon closed IPC socket"
                     break
                 self._dispatch(*frame)
         except Exception as e:  # noqa: BLE001 — thread boundary: any error closes socket to trigger daemon estop
             if not self._closed.is_set():
-                self._rx_error = f"{type(e).__name__}: {e}"
+                self.rx_error = f"{type(e).__name__}: {e}"
         finally:
-            self._teardown(self._rx_error or "IPC closed")
+            self._teardown(self.rx_error or "IPC closed")
 
     def _teardown(self, why: str) -> None:
         self._closed.set()
@@ -203,8 +196,7 @@ class RtClient:
             snap = proto.decode_telemetry(payload)
             with self._state_lock:
                 self._latest = snap
-            if self._on_telemetry is not None:
-                self._on_telemetry(snap)
+            self._on_telemetry(snap) if self._on_telemetry is not None else None
         elif kind == proto.KIND_BIN_TAPE:
             if (samples := proto.decode_tape_batch(payload)) and self._on_tape is not None:
                 self._on_tape(samples)

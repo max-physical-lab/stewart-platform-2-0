@@ -162,12 +162,16 @@ pub fn run_rt_thread(
 
         // 3. Apply non-blocking IPC engine commands and report real engine ACK.
         while let Ok(req) = ch.cmd_rx.pop() {
-            let ok = engine.apply_cmd(req.cmd);
+            let cmd = match req.cmd {
+                EngineCmd::StartTrajectory { .. } => EngineCmd::StartTrajectory { start_t: now },
+                other => other,
+            };
+            let ok = engine.apply_cmd(cmd);
             if let Some(id) = req.ipc_id {
                 let _ = ch.event_tx.push(RtEvent::CmdReply {
                     id,
                     ok,
-                    code: cmd_reply_code(req.cmd, ok),
+                    code: cmd_reply_code(cmd, ok),
                 });
             }
         }

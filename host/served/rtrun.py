@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import contextlib
 from dataclasses import replace
+import math
 import threading
 import time
 from collections.abc import Callable
@@ -14,7 +15,7 @@ import numpy as np
 from host.base.rate import HOST_HZ
 from host.base.threadguard import guarded
 from host.link.linkio import Clock, LinkError
-from host.rtclient.conn import RtError
+from host.rtclient.conn import RtError, RtRpcRefused
 from host.rtclient.machine import RtMachine
 from host.rtclient.protocol import TapeSample, Telemetry
 from host.session.basicmodes import Hold
@@ -50,37 +51,36 @@ class _RtLoopStats:
 
 
 class RtRunner:
+    sensor_fault: str | None = None
+    failed: str | None = None
+    tripped: str | None = None
+    sent_log: Any = None
+    beat_at: float | None = None
+    _thread: threading.Thread | None = None
+    _held: Any = None
+    _traj: Any = None
+    _last_cal: tuple[float, ...] | None = None
+    _pending_snap: Telemetry | None = None
+
     def __init__(self, host: Any, machine: RtMachine, clock: Clock, rate: float = HOST_HZ, log: Any = None, sensor: Any = None) -> None:
         self.host, self.machine, self.clock, self.rate, self.log, self.sensor = host, machine, clock, float(rate), log, sensor
         self.doubt: Callable[[], None] = lambda: None
-        self.sensor_fault: str | None = None
-        self.lock = threading.RLock()
+        self.lock, self.period = threading.RLock(), _RtLoopStats(self.rate)
+        self.stalls, self.late, self.idle = self.period, np.zeros(KEEP), False
         self.ticks = self.overruns = self.skipped = self.trips = self.trips_held = 0
         self.late_by: dict[str, int] = {"lock": 0, "work": 0, "wake": 0}
-        self.late, self.idle = np.zeros(KEEP), False
-        self.period = self.stalls = _RtLoopStats(self.rate)
-        self.failed: str | None = None
-        self.tripped: str | None = None
-        self.sent_log: Any = None
-        self.beat_at: float | None = None
-        self._thread: threading.Thread | None = None
-        self._held: Any = None
-        self._last_cal: tuple[float, ...] | None = None
-        self._pending_snap: Telemetry | None = None
-        self._stop, self._applied_ticks, self._settle_ok = threading.Event(), -1, 0
+        self._stop, self._applied_ticks, self._settle_ok, self._traj_id = threading.Event(), -1, 0, 0
 
     @property
     def next(self) -> float:
         return self.clock.now()
 
     def attach(self, host: Any) -> None:
-        was = self._thread is not None and self._thread.is_alive()
-        if was:
+        if was := (self._thread is not None and self._thread.is_alive()):
             self.stop()
-        self.host, self._held = host, None
+        self.host, self._held, self._traj = host, None, None
         self._stop.clear()
-        if was:
-            self.start()
+        self.start() if was else None
 
     def start(self) -> None:
         if self._thread is not None and self._thread.is_alive():
@@ -93,8 +93,8 @@ class RtRunner:
     def stop(self) -> None:
         self._stop.set()
         self.machine.telemetry_cb = self.machine.on_tape_cb = None
-        if self._thread is not None:
-            self._thread.join(timeout=2.0)
+        if (th := self._thread) is not None:
+            th.join(timeout=2.0)
             self._thread = None
 
     def _died(self, e: BaseException) -> None:
@@ -105,17 +105,15 @@ class RtRunner:
             self.machine.power("stop")
 
     def _on_telemetry(self, snap: Telemetry) -> None:
-        self.ticks, self.overruns, self.trips = snap.ticks, snap.overruns, snap.trips
+        self.ticks, self.overruns, self.trips, self._pending_snap = snap.ticks, snap.overruns, snap.trips, snap
         self.period.update(snap)
         if snap.ticks > 0:
             self.late[snap.ticks % KEEP] = snap.jitter_max_ms * 1e-3
         self.tripped = (self.machine.last_trip or "sp2-daemon guard trip") if snap.tripped else (None if snap.state == "on" else self.tripped)
-        self._pending_snap = snap
 
     def _on_tape(self, samples: list[TapeSample]) -> None:
         if (sink := self.sent_log) is not None:
-            for s in samples:
-                sink.append((s.t_s, np.asarray(s.q_cmd, dtype=float)))
+            [sink.append((s.t_s, np.asarray(s.q_cmd, dtype=float))) for s in samples]
 
     def _z_geom(self) -> np.ndarray:
         ik, cad = self.host.ik, self.host.cad
@@ -133,8 +131,7 @@ class RtRunner:
             self.host.trim = None if trim is None else np.asarray(trim, float).copy()
             self.host.q = np.asarray(snap.q_cmd, dtype=float) - z
             if snap.link_up:
-                t_a = np.where(np.isfinite(st.t), now, np.nan)
-                q_a = st.q if self.host.trim is None else st.q + self.host.trim
+                t_a, q_a = np.where(np.isfinite(st.t), now, np.nan), st.q if self.host.trim is None else st.q + self.host.trim
                 st_h = replace(st, t=t_a, q=q_a)
                 self.host.enc = Reading(t_a.copy(), q_a.copy(), np.zeros(6)) if self.host.enc is None else self.host.enc.update(st_h)
                 self.host.sync.theta = 0.0
@@ -164,22 +161,48 @@ class RtRunner:
             client.rpc("set_cal_zero", {"cal": list(cur) if cur is not None else None}, timeout_s=1.0)
             self._last_cal = cur
 
+    def _start_traj(self, client: Any, mode: Any) -> None:
+        self._traj, self._traj_id, dur = mode, self._traj_id + 1, max(0.0, float(mode.plan.T))
+        n = max(2, math.ceil(dur / max(1.0 / 400.0, dur / 15000.0)) + 1) if dur > 0 else 1
+        dt = dur / (n - 1) if n > 1 else 1.0 / self.rate
+        try:
+            client.load_trajectory(self._traj_id, dt, [list(map(float, mode.plan(k * dt))) for k in range(n)])
+            client.rpc("start_trajectory", timeout_s=1.0)
+            with self.lock:
+                mode.t0 = self.clock.now()
+        except RtRpcRefused:
+            self._traj = None
+
+    def _step_hold(self, mode: Hold) -> tuple[bool, list[float] | None]:
+        tail = mode.label != "idle" and self.host.power == "on" and self._traj is None
+        self._settle_ok = (0 if np.abs(self.host.setpoint - mode.target).max() > 0.02 else self._settle_ok + 1) if tail else 12
+        if tail and self._settle_ok < 12:
+            self._held = None
+            return False, [float(x) for x in mode.target]
+        if mode is self._held:
+            return False, None
+        send_hold, self._held, self._traj = (self._traj is None or mode.label == "idle"), mode, None
+        return send_hold, None
+
     def _forward_mode(self) -> None:
         if (client := self.machine.client) is None or not client.connected:
             return
-        send_hold, pose_vec = False, None
+        send_hold, pose_vec, start_mode = False, None, None
         with self.lock:
             mode = self.host.mode
             if isinstance(mode, Hold):
-                tail = mode.label != "idle" and self.host.power == "on"
-                self._settle_ok = (0 if np.abs(self.host.setpoint - mode.target).max() > 0.02 else self._settle_ok + 1) if tail else 12
-                if tail and self._settle_ok < 12:
-                    self._held, pose_vec = None, [float(x) for x in mode.target]
-                elif mode is not self._held:
-                    self._held, send_hold = mode, True
-            elif self.host.power == "on":
-                self._held, self._settle_ok, pose_vec = None, 0, [float(x) for x in mode.pose(self.clock.now(), self.host)]
-        client.rpc("hold", timeout_s=1.0) if send_hold else (client.send_pose_target(pose_vec, POSE_TTL_S) if pose_vec is not None else None)
+                send_hold, pose_vec = self._step_hold(mode)
+            elif self.host.power != "on":
+                self._traj = None
+            elif hasattr(mode, "plan") and hasattr(mode.plan, "T"):
+                self._held, self._settle_ok, start_mode = None, 0, (None if mode is self._traj else mode)
+            else:
+                self._held, self._settle_ok, self._traj = None, 0, None
+                pose_vec = [float(x) for x in mode.pose(self.clock.now(), self.host)]
+        if start_mode is not None:
+            self._start_traj(client, start_mode)
+        elif send_hold or pose_vec is not None:
+            client.rpc("hold", timeout_s=1.0) if send_hold else client.send_pose_target(pose_vec or [], POSE_TTL_S)
 
     def mark(self) -> tuple[int, int, int, dict[str, int]]:
         return self.ticks, self.overruns, self.skipped, dict(self.late_by)
@@ -190,9 +213,9 @@ class RtRunner:
         return {"ticks": dt, "overruns": ov, "skipped": sk, "late_by": lb, "mean_ms": mm, "max_ms": mx}
 
     def jitter(self) -> dict[str, Any]:
+        p = self.period
         if self.ticks == 0:
             return {"n": 0}
-        p = self.period
         return {"n": self.ticks, "p50_ms": p.p50_ms, "p99_ms": p.p99_ms, "max_ms": p.max_ms, "overruns": self.overruns, "skipped": self.skipped}
 
 
