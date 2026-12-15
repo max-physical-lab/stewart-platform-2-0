@@ -202,7 +202,7 @@ class ServedRecording:
                 self._start_video()
             if runner is not None:
                 self._runner, self._mark = runner, runner.mark()
-                runner.sent_log = self.sent
+                runner.set_recording(self.sent, self._tap)
                 self.meta["rate"] = float(runner.rate)
             self._start_imu(machine)
         except BaseException:  # all or nothing: a failed attach leaves no tap, observer or sent log behind (the caller refuses the recording)
@@ -221,7 +221,8 @@ class ServedRecording:
             self._heard = None
         self._untap_camera()
         if self._runner is not None:
-            self._runner.sent_log, self._runner, self._mark = None, None, None
+            self._runner.set_recording(None, None)
+            self._runner, self._mark = None, None
         self._stop_imu()
 
     def detach(self) -> None:
@@ -236,7 +237,7 @@ class ServedRecording:
         self._untap_camera()
         self.trim = None if host.trim is None else host.trim.copy()
         if self._runner is not None:
-            self._runner.sent_log = None
+            self._runner.set_recording(None, None)
             # the loop over this run: lateness (ms), overruns, skipped, ticks, and the computer's load as it ended (host/safety/ladder.py loop_health)
             self.meta["loop"] = {**self._runner.since(self._mark), "load1": round(os.getloadavg()[0], 2)}
         self._stop_imu()  # (off the tick's lock: the stop's send waits on a thread of its own, recimu.py)

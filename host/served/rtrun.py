@@ -21,23 +21,21 @@ from host.rtclient.protocol import TapeSample, Telemetry
 from host.session.basicmodes import Hold
 from host.session.host import Reading
 
-from .realrun import RealRunner
+from .realrun import RealRunner, poll_sensor
 
 KEEP, SYNC_HZ, POSE_TTL_S = 8192, 200.0, 0.05
 
 
 class _RtLoopStats:
     def __init__(self, rate: float) -> None:
-        self.rate, self.p50_ms, self.p99_ms, self.max_ms = rate, 0.0, 0.0, 0.0
-        self._stall: tuple[float, float] | None = None
+        self.rate, self.p50_ms, self.p99_ms, self.max_ms, self._stall = rate, 0.0, 0.0, 0.0, None
 
     def update(self, snap: Telemetry) -> None:
         self.p50_ms, self.p99_ms, self.max_ms = snap.jitter_p50_ms, snap.jitter_p99_ms, snap.jitter_max_ms
-        if snap.jitter_max_ms >= 20.0:
-            self._stall = (time.monotonic(), snap.jitter_max_ms)
+        self._stall = (time.monotonic(), snap.jitter_max_ms) if snap.jitter_max_ms >= 20.0 else self._stall
 
     def mark(self) -> None:
-        pass
+        return None
 
     def summary(self) -> dict[str, float]:
         return {"p50_ms": self.p50_ms, "p99_ms": self.p99_ms, "max_ms": self.max_ms, "rate_hz": self.rate}
@@ -45,9 +43,8 @@ class _RtLoopStats:
     window = summary
 
     def over(self, quiet_s: float, hold_s: float) -> tuple[float, float, str] | None:
-        if self._stall is None or (ago := time.monotonic() - self._stall[0]) >= hold_s or self._stall[1] < quiet_s * 1e3:
-            return None
-        return (self._stall[1], ago, "sp2-daemon")
+        s = self._stall
+        return None if (s is None or (ago := time.monotonic() - s[0]) >= hold_s or s[1] < quiet_s * 1e3) else (s[1], ago, "sp2-daemon")
 
 
 class RtRunner:
@@ -55,6 +52,7 @@ class RtRunner:
     failed: str | None = None
     tripped: str | None = None
     sent_log: Any = None
+    _tape_rec: Any = None
     beat_at: float | None = None
     _thread: threading.Thread | None = None
     _held: Any = None
@@ -65,19 +63,24 @@ class RtRunner:
     def __init__(self, host: Any, machine: RtMachine, clock: Clock, rate: float = HOST_HZ, log: Any = None, sensor: Any = None) -> None:
         self.host, self.machine, self.clock, self.rate, self.log, self.sensor = host, machine, clock, float(rate), log, sensor
         self.doubt: Callable[[], None] = lambda: None
-        self.lock, self.period = threading.RLock(), _RtLoopStats(self.rate)
+        self.lock, self._rec_lock, self.period = threading.RLock(), threading.Lock(), _RtLoopStats(self.rate)
         self.stalls, self.late, self.idle = self.period, np.zeros(KEEP), False
         self.ticks = self.overruns = self.skipped = self.trips = self.trips_held = 0
         self.late_by: dict[str, int] = {"lock": 0, "work": 0, "wake": 0}
         self._stop, self._applied_ticks, self._settle_ok, self._traj_id = threading.Event(), -1, 0, 0
+        self._tape_seq, self._tape_ts = -1, float("nan")
+
+    def set_recording(self, sent_log: Any, tape_rec: Any = None) -> None:
+        with self._rec_lock:
+            self.sent_log, self._tape_rec = sent_log, tape_rec
 
     @property
     def next(self) -> float:
         return self.clock.now()
 
     def attach(self, host: Any) -> None:
-        if was := (self._thread is not None and self._thread.is_alive()):
-            self.stop()
+        was = self._thread is not None and self._thread.is_alive()
+        self.stop() if was else None
         self.host, self._held, self._traj = host, None, None
         self._stop.clear()
         self.start() if was else None
@@ -86,7 +89,7 @@ class RtRunner:
         if self._thread is not None and self._thread.is_alive():
             return
         self._stop.clear()
-        self.machine.telemetry_cb, self.machine.on_tape_cb = self._on_telemetry, self._on_tape
+        self.machine.telemetry_cb, self.machine.on_tape_cb = self._on_telemetry, self.on_tape
         self._thread = threading.Thread(target=guarded(self._loop, self._died), name="rt-sync", daemon=True)
         self._thread.start()
 
@@ -99,8 +102,7 @@ class RtRunner:
 
     def _died(self, e: BaseException) -> None:
         self.failed = f"{type(e).__name__}: {e}"
-        if self.log is not None:
-            self.log.add("host_died", why=self.failed)
+        self.log.add("host_died", why=self.failed) if self.log is not None else None
         with contextlib.suppress(ValueError, LinkError):
             self.machine.power("stop")
 
@@ -111,9 +113,16 @@ class RtRunner:
             self.late[snap.ticks % KEEP] = snap.jitter_max_ms * 1e-3
         self.tripped = (self.machine.last_trip or "sp2-daemon guard trip") if snap.tripped else (None if snap.state == "on" else self.tripped)
 
-    def _on_tape(self, samples: list[TapeSample]) -> None:
-        if (sink := self.sent_log) is not None:
-            [sink.append((s.t_s, np.asarray(s.q_cmd, dtype=float))) for s in samples]
+    def on_tape(self, samples: list[TapeSample]) -> None:
+        off, sp = self.machine.t_off, np.zeros(6) if self.host.setpoint is None else self.host.setpoint
+        with self._rec_lock:
+            if (sink := self.sent_log) is not None:
+                [sink.append((s.t_s + off, np.asarray(s.q_cmd, dtype=float))) for s in samples]
+            for s in samples if (rec := self._tape_rec) is not None else ():
+                ts, m, nan = s.t_s + off, s.qok, float("nan")
+                self._tape_seq, self._tape_ts = (s.status_seq, ts) if s.status_seq != self._tape_seq else (self._tape_seq, self._tape_ts)
+                st_t = [self._tape_ts if (m >> i) & 1 else nan for i in range(6)]
+                rec.record_tick(ts, 0.0, s.q_cmd, sp, st_t, [s.q_read[i] if (m >> i) & 1 else nan for i in range(6)])
 
     def _z_geom(self) -> np.ndarray:
         ik, cad = self.host.ik, self.host.cad
@@ -132,8 +141,7 @@ class RtRunner:
             self.host.q = np.asarray(snap.q_cmd, dtype=float) - z
             if snap.link_up:
                 t_a, q_a = np.where(np.isfinite(st.t), now, np.nan), st.q if self.host.trim is None else st.q + self.host.trim
-                st_h = replace(st, t=t_a, q=q_a)
-                self.host.enc = Reading(t_a.copy(), q_a.copy(), np.zeros(6)) if self.host.enc is None else self.host.enc.update(st_h)
+                self.host.enc = Reading(t_a.copy(), q_a.copy(), np.zeros(6)) if self.host.enc is None else self.host.enc.update(replace(st, t=t_a, q=q_a))
                 self.host.sync.theta = 0.0
 
     def _loop(self) -> None:
@@ -143,6 +151,8 @@ class RtRunner:
                 self.failed = err
                 break
             self._mirror_host()
+            with self.lock:
+                poll_sensor(self, self.sensor) if self.sensor is not None else None
             try:
                 self._sync_cal_if_changed()
                 self._forward_mode()
@@ -213,9 +223,9 @@ class RtRunner:
         return {"ticks": dt, "overruns": ov, "skipped": sk, "late_by": lb, "mean_ms": mm, "max_ms": mx}
 
     def jitter(self) -> dict[str, Any]:
-        p = self.period
         if self.ticks == 0:
             return {"n": 0}
+        p = self.period
         return {"n": self.ticks, "p50_ms": p.p50_ms, "p99_ms": p.p99_ms, "max_ms": p.max_ms, "overruns": self.overruns, "skipped": self.skipped}
 
 

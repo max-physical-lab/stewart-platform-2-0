@@ -277,6 +277,7 @@ pub(crate) struct ConnState {
     pub last_rx: f64,
     pub last_cfg_sent: f64,
     pub driving: bool,
+    pub last_fault: Option<String>,
 }
 
 pub(crate) fn handle_wire_msg(
@@ -287,6 +288,12 @@ pub(crate) fn handle_wire_msg(
 ) {
     match msg {
         WireMsg::Status(s) => {
+            if s.status.fault != st.last_fault {
+                st.last_fault = s.status.fault.clone();
+                let _ = ch.event_tx.push(IpcEvent::BoardFault {
+                    fault: s.status.fault.clone(),
+                });
+            }
             let _ = ch.rt_tx.push(SerialToRt {
                 link_up: true,
                 status: Some(to_snapshot(&s)),

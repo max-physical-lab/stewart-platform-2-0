@@ -5,7 +5,7 @@ from __future__ import annotations
 import sys
 import threading
 import time
-from typing import TYPE_CHECKING, Callable, Protocol, runtime_checkable
+from typing import TYPE_CHECKING, Any, Callable, Protocol, runtime_checkable
 
 import numpy as np
 
@@ -34,12 +34,11 @@ ENABLE_GAP = np.radians(3.0)
 
 
 def tick_thread_qos() -> None:
-    """Retired: real-time thread QoS is owned by Rust `sp2-daemon` (`rtcore/crates/sp2-daemon/src/os_rt.rs`)."""
+    pass
 
 
-def tick_thread_time_constraint(period: float, computation: float, constraint: float) -> None:
-    """Retired: real-time Mach time-constraint policy is owned by Rust `sp2-daemon`."""
-    del period, computation, constraint
+def tick_thread_time_constraint(_p: float, _c: float, _k: float) -> None:
+    pass
 
 
 STEP_NOTE = 0.5  # a guard reading over this share of the cap is logged with its source (`cmd_step`, #384)
@@ -48,6 +47,17 @@ STEP_NOTE = 0.5  # a guard reading over this share of the cap is logged with its
 SLICE = 0.05  # wall s: the longest sleep of the tick's wait (a new clock scale or a stop is seen within it)
 IDLE_PERIOD = 0.02  # link s between ticks while resting: 12x inside FW_USB_QUIET (0.25 s), though the G474 asks nothing of a host while off
 IDLE_WATCH = 0.02  # s between the stall watch's looks while resting: still sees a stall of STALL_S
+
+
+def poll_sensor(runner: Any, sensor: Any) -> None:
+    frames = sensor.poll()
+    [runner.host.frame(f) for f in frames]
+    sensor.look(frames, lambda: measured_plate(runner.host)) if runner.host.setpoint is not None else None
+    if sensor.fault is not None and runner.sensor_fault is None:
+        runner.sensor_fault = sensor.fault
+        if runner.host.mode is not None and runner.host.mode.frame is not None:
+            runner.host.mode = stop_mode(runner.host)
+        runner.log.add("camera_fault", why=runner.sensor_fault) if runner.log is not None else None
 
 
 def unpowered(st) -> bool:
@@ -230,7 +240,7 @@ class RealRunner:
         heap.powered(st.state in ("enabling", "on") or self._said(st) in ("enabling", "on"))  # (either word: a stale link reads `fault` while they follow)
         self._pace(self.resting(st))
         if (sensor := self.sensor) is not None:
-            self._look(sensor)
+            poll_sensor(self, sensor)
         self.doubt()
         q = self.host.tick(t, st)
         if self._halting(st):
@@ -321,18 +331,8 @@ class RealRunner:
             mode=type(self.host.mode).__name__,
         )
 
-    def _look(self, sensor) -> None:
-        frames = sensor.poll()
-        for f in frames:
-            self.host.frame(f)
-        if self.host.setpoint is not None:
-            sensor.look(frames, lambda: measured_plate(self.host))
-        if sensor.fault is not None and self.sensor_fault is None:
-            self.sensor_fault = sensor.fault
-            if self.host.mode is not None and self.host.mode.frame is not None:
-                self.host.mode = stop_mode(self.host)
-            if self.log is not None:
-                self.log.add("camera_fault", why=self.sensor_fault)
+    def set_recording(self, sent_log, _tape_rec=None) -> None:
+        self.sent_log = sent_log
 
     def _trip(self, e: GuardTrip) -> None:
         self.tripped, self.trips, self._halt, self._sent = str(e), self.trips + 1, True, None

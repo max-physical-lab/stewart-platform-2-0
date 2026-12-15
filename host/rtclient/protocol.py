@@ -95,9 +95,8 @@ def decode_telemetry(payload: bytes) -> Telemetry:
     back = tuple(i for i in range(6) if (bb >> i) & 1) if (bb & 0x80) else None
     p, qc, qr = (tuple(float(x) for x in v[a : a + 6]) for a in (8, 14, 20))
     st, mk = MACHINE_STATES[sc] if sc < len(MACHINE_STATES) else "fault", MODE_KINDS[mc] if mc < len(MODE_KINDS) else "Hold"
-    th, j50, j99, jmx = map(float, v[26:30])
     t0, qk, fl, tk, ov, tr = float(v[0]), int(v[4]), int(v[5]), int(v[30]), int(v[31]), int(v[32])
-    return Telemetry(t0, st, BOARD_STATES.get(bc), mk, qk, fl, drives, p, qc, qr, th, j50, j99, jmx, tk, ov, tr, back)
+    return Telemetry(t0, st, BOARD_STATES.get(bc), mk, qk, fl, drives, p, qc, qr, float(v[26]), float(v[27]), float(v[28]), float(v[29]), tk, ov, tr, back)
 
 
 def decode_tape_batch(payload: bytes) -> list[TapeSample]:

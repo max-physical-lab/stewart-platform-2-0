@@ -309,18 +309,19 @@ class Recorder:
         tick intervals) is taken from. Fewer, or all at one time: no period, so no document."""
         return bool(np.any(np.diff(self._t.arr()) > 0))
 
+    def record_tick(self, t: float, theta: float, q, setpoint, stamp, read_q) -> None:
+        self._t.add(t)
+        self._theta.add(theta)
+        for k, v in zip(("sent", "setpoint", "stamp", "read_q"), (q, setpoint, stamp, read_q), strict=True):
+            self._cols[k].add(v)
+
     def attach(self, host, machine: MachineView) -> Recorder:
         tick, frame = host.tick, host.frame
         self.machine = machine  # its health() is the run's HEALTH frames
 
         def tick_(t, status):
             q = tick(t, status)
-            self._t.add(t)
-            self._theta.add(host.sync.theta)
-            self._cols["sent"].add(q)
-            self._cols["setpoint"].add(host.setpoint)
-            self._cols["stamp"].add(status.t)
-            self._cols["read_q"].add(status.q)
+            self.record_tick(t, host.sync.theta, q, host.setpoint, status.t, status.q)
             return q
 
         def frame_(f):

@@ -343,3 +343,49 @@ def test_rtmachine_aux_link_supports_realesp_and_esp_lines_age() -> None:
     m.link.feed(m.clock.now(), 13, "ok imu rate=0")
     assert m.link.stats_snapshot()["aux_lost"] == 1
     assert realesp.stream_state(m) == realesp.OFF
+
+
+def test_rtrunner_polls_sensor_records_tape_and_surfaces_board_fault() -> None:
+    """Issues #1219, #1220, #1221: RtRunner polls sensor, feeds Recorder from TapeSample, and RtMachine surfaces board_fault."""
+    from host.served.realrun import poll_sensor
+    from host.tapes.runlog import Recorder
+
+    rig = rig_of()
+    m = RtMachine("/dev/null", IDENTITY, Path("/bin/true"))
+    runner = RtRunner(Host(rig, 400.0), m, m.clock, rate=400.0)
+    rec = Recorder().attach(runner.host, m)
+    sent = SentLog()
+    runner.set_recording(sent, rec)
+
+    # #1220: TapeSample batches populate Recorder & SentLog so ServedRecording is writable
+    from host.rtclient.protocol import TapeSample
+
+    batch = [TapeSample(1.0 + i * 0.0025, (0.0,) * 6, (0.0,) * 6, i + 1, 2, 0x3F) for i in range(4)]
+    runner.on_tape(batch)
+    assert rec.ticks() == 4 and rec.spaced() and len(sent) == 4
+    runner.set_recording(None, None)
+
+    # #1219: poll_sensor drains sensor frames into runner.host
+    seen: list[object] = []
+
+    class _FakeSensor:
+        fault = None
+
+        def poll(self):
+            return []
+
+        def look(self, frames, _plate):
+            seen.append(frames)
+
+    runner.host.setpoint = np.zeros(6)
+    poll_sensor(runner, _FakeSensor())
+    assert len(seen) == 1
+
+    # #1221: to_status surfaces G474 board_fault text when link is up
+    import struct
+    from host.rtclient import protocol as proto
+
+    snap = proto.decode_telemetry(struct.pack("<d5BHB18dd3f3Q", 1.0, 2, 3, 0, 0, 1, 0x0555, 0, *([0.0] * 18), 0.0, 0.0, 0.0, 0.0, 1, 0, 0))
+    assert m.to_status(snap).fault is None
+    m.board_fault = "leg 1: stall"
+    assert m.to_status(snap).fault == "leg 1: stall"

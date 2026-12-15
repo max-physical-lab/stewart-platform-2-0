@@ -321,6 +321,7 @@ pub enum IpcEvent {
     AuxLine { seq: u16, text: String },
     LinkState { up: bool, reason: String },
     MotorSupply { on: bool },
+    BoardFault { fault: Option<String> },
     Trip { reason: String },
     Fatal { reason: String },
 }

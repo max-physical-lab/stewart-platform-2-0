@@ -93,6 +93,7 @@ class RtMachine:
     zeros_unverified: str | None = None
     zeros_injected: str | None = None
     last_trip: str | None = None
+    board_fault: str | None = None
     _motor_supply: str | None = None
     on_tape_cb: Any = None
     telemetry_cb: Any = None
@@ -109,10 +110,9 @@ class RtMachine:
         log: EventLog | None = None,
         rate_hz: float = HOST_HZ,
         link_timeout: float | None = None,
-        rig_path: Path | None = None,
     ) -> None:
         self._device, self._binary, self._rate_hz, self._link_timeout = device, binary, float(rate_hz), link_timeout
-        self._rig_path, self.calib, self.clock = rig_path or (paths.ASSETS / "rig.json"), calib, clock or Clock()
+        self._rig_path, self.calib, self.clock = paths.ASSETS / "rig.json", calib, clock or Clock()
         self.log, self._link_lost = log or EventLog(None, self.clock, raw=False), "not opened"
         self.lock_wait, self.silent_reboots, self.rx, self.jumps, self.driven_jumps = 0.0, 0, 0.0, 0, (0,) * 6
         self.link: Any = _AuxLink(self)
@@ -142,7 +142,7 @@ class RtMachine:
                 client.rpc(cmd, timeout_s=0.5) if (client is not None and client.connected) else None
         client.close() if client is not None else None
         proc.close() if proc is not None else None
-        self._link_lost, self._motor_supply = "closed", None
+        self._link_lost, self._motor_supply, self.board_fault = "closed", None, None
         self.log.close()
 
     def _snap(self) -> Telemetry | None:
@@ -195,11 +195,15 @@ class RtMachine:
             return self.to_status(s)
         return Status(np.full(6, np.nan), np.full(6, np.nan), "fault", ("off",) * 6, self.lost or "no telemetry", False, float("nan"), float("nan"))
 
+    @property
+    def t_off(self) -> float:
+        return 0.0 if self._t_off is None else self._t_off
+
     def to_status(self, snap: Telemetry) -> Status:
-        valid, ts = np.array([(snap.qok >> i) & 1 for i in range(6)], dtype=bool), snap.t_s + (0.0 if self._t_off is None else self._t_off)
+        valid, ts = np.array([(snap.qok >> i) & 1 for i in range(6)], dtype=bool), snap.t_s + self.t_off
         t_a, q_a = np.where(valid, ts, np.nan), np.where(valid, snap.q_read, np.nan)
         st = snap.board_state or ("fault" if not snap.link_up else "off")
-        fault = self.last_trip if snap.tripped else (None if snap.link_up else (self._link_lost or "link down"))
+        fault = self.last_trip if snap.tripped else (self.board_fault if snap.link_up else (self._link_lost or "link down"))
         return Status(t_a, q_a, st, snap.drives, fault, snap.clearable and snap.link_up, ts, 0.0, snap.back)
 
     def send(self, q: np.ndarray, t: float | None = None) -> None:
@@ -301,9 +305,12 @@ class RtMachine:
         kind, reason = ev.get("event"), str(ev.get("reason", ""))
         if kind == "link_state":
             self._link_lost, self._motor_supply = (None, self._motor_supply) if ev.get("up") else (reason or "link down", None)
+            self.board_fault = self.board_fault if ev.get("up") else None
             self.log.add("rt_link_state", up=bool(ev.get("up", False)), reason=reason)
         elif kind == "motor_supply":
             self._motor_supply = "on" if ev.get("on") else "off"
+        elif kind == "board_fault":
+            self.board_fault = ev.get("fault")
         elif kind == "aux_line":
             self.link.feed(self.clock.now(), int(ev.get("seq", 0)), str(ev.get("text", "")))
         elif kind in ("trip", "fatal"):

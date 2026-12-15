@@ -263,6 +263,7 @@ fn pump_connected(
         last_rx: elapsed_s(origin),
         last_cfg_sent: f64::NEG_INFINITY,
         driving: false,
+        last_fault: None,
     };
 
     while !shutdown.load(Ordering::Relaxed) {
