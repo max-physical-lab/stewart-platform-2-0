@@ -1,0 +1,13 @@
+//! Real-time control engine: explicit finite state machine, modes, and 800 Hz tick.
+
+pub mod modes;
+pub mod state;
+pub mod tick;
+pub mod trim;
+
+pub use modes::{ControlMode, EngineCmd, MAX_TRAJ_SAMPLES, ModeKind, TrajectoryStore};
+pub use state::{
+    AGE_MAX_S, EncoderReading, HISTORY_LEN, MachineState, SetpointHistory, StatusSnapshot,
+};
+pub use tick::{ControlEngine, TickInput, TickOutput};
+pub use trim::TrimState;

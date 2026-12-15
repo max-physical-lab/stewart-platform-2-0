@@ -5,6 +5,7 @@
 //! `sp2-py` (Python simulation and offline evaluation).
 
 pub mod clock;
+pub mod engine;
 pub mod kin;
 pub mod safety;
 pub mod wire;

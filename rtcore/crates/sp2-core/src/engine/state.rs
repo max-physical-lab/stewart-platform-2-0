@@ -1,0 +1,223 @@
+//! Single explicit machine state machine, encoder reading tracker, and
+//! fixed-capacity setpoint history (zero heap allocation on the hot path).
+
+use crate::LEGS;
+use crate::wire::{BoardState, DriveState, QOK_ALL};
+
+/// Maximum extrapolation horizon for encoder reads (matches `host/session/host.py AGE_MAX`).
+pub const AGE_MAX_S: f64 = 0.1;
+
+/// Fixed ring-buffer length for setpoint history (512 ticks = 0.64 s at 800 Hz).
+pub const HISTORY_LEN: usize = 512;
+
+/// Single authoritative machine state (replaces scattered flags across Host/Runner/Live).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[repr(u8)]
+pub enum MachineState {
+    Disconnected = 0,
+    Handshaking = 1,
+    WaitingPower = 2,
+    Off = 3,
+    Enabling = 4,
+    On = 5,
+    Stopped = 6,
+    Fault = 7,
+}
+
+impl MachineState {
+    pub fn is_driving(self) -> bool {
+        matches!(self, Self::On)
+    }
+
+    pub fn is_powered(self) -> bool {
+        matches!(self, Self::Enabling | Self::On)
+    }
+
+    pub fn allows_motion_command(self) -> bool {
+        matches!(self, Self::On)
+    }
+
+    /// Derive authoritative state from link connectivity and latest board snapshot.
+    pub fn from_board(
+        link_up: bool,
+        board: Option<BoardState>,
+        qok: u8,
+        halted_by_trip: bool,
+    ) -> Self {
+        if !link_up {
+            return Self::Disconnected;
+        }
+        let Some(bs) = board else {
+            return Self::Handshaking;
+        };
+        if halted_by_trip {
+            return Self::Stopped;
+        }
+        match bs {
+            BoardState::Booting => Self::WaitingPower,
+            BoardState::Off => {
+                if qok == QOK_ALL {
+                    Self::Off
+                } else {
+                    Self::WaitingPower
+                }
+            }
+            BoardState::Enabling => Self::Enabling,
+            BoardState::On => {
+                if qok == QOK_ALL {
+                    Self::On
+                } else {
+                    Self::Fault
+                }
+            }
+            BoardState::Stopped => Self::Stopped,
+            BoardState::Fault | BoardState::Clearing => Self::Fault,
+        }
+    }
+}
+
+/// Allocation-free snapshot of a `StatusMsg` handed from `serial-io` to `rt-tick`.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct StatusSnapshot {
+    pub seq: u16,
+    pub board_state: BoardState,
+    pub drives: [DriveState; LEGS],
+    pub clearable: bool,
+    pub now_s: f64,
+    pub off_s: f64,
+    pub t_s: [f64; LEGS],
+    pub q_rad: [f64; LEGS],
+    pub qok: u8,
+    pub tgt: u16,
+    pub ack: u16,
+    pub cfg: u32,
+    pub fw: u32,
+    pub back_mask: Option<u8>,
+}
+
+impl StatusSnapshot {
+    pub fn all_drives_off(&self) -> bool {
+        self.drives.iter().all(|&d| d == DriveState::Off)
+    }
+
+    pub fn unpowered(&self) -> bool {
+        self.board_state == BoardState::Off
+            || (self.board_state == BoardState::Fault && self.all_drives_off())
+    }
+}
+
+/// Per-drive encoder angle and velocity estimator (`host/session/host.py Reading`).
+#[derive(Debug, Clone, Copy)]
+pub struct EncoderReading {
+    pub t: [f64; LEGS],
+    pub q: [f64; LEGS],
+    pub qd: [f64; LEGS],
+    pub initialized: bool,
+}
+
+impl Default for EncoderReading {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl EncoderReading {
+    pub fn new() -> Self {
+        Self {
+            t: [f64::NAN; LEGS],
+            q: [f64::NAN; LEGS],
+            qd: [0.0; LEGS],
+            initialized: false,
+        }
+    }
+
+    pub fn update(&mut self, t: &[f64; LEGS], q: &[f64; LEGS]) {
+        if !self.initialized {
+            self.t = *t;
+            self.q = *q;
+            self.qd = [0.0; LEGS];
+            self.initialized = true;
+            return;
+        }
+        for i in 0..LEGS {
+            if t[i].is_finite() && (!self.t[i].is_finite() || t[i] > self.t[i]) {
+                self.qd[i] = if self.t[i].is_finite() {
+                    (q[i] - self.q[i]) / (t[i] - self.t[i])
+                } else {
+                    0.0
+                };
+            }
+            self.t[i] = t[i];
+            self.q[i] = q[i];
+        }
+    }
+
+    /// Extrapolate crank angles to device time `dev_t`, clamped to `[0, AGE_MAX_S]`.
+    pub fn at(&self, dev_t: f64) -> [f64; LEGS] {
+        let mut out = [f64::NAN; LEGS];
+        for i in 0..LEGS {
+            let dt = (dev_t - self.t[i]).clamp(0.0, AGE_MAX_S);
+            out[i] = self.q[i] + self.qd[i] * dt;
+        }
+        out
+    }
+}
+
+/// Fixed-capacity ring buffer of `(t, pose)` setpoints (zero heap allocation).
+#[derive(Debug, Clone)]
+pub struct SetpointHistory {
+    entries: [(f64, [f64; LEGS]); HISTORY_LEN],
+    head: usize,
+    len: usize,
+}
+
+impl Default for SetpointHistory {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl SetpointHistory {
+    pub fn new() -> Self {
+        Self {
+            entries: [(0.0, [0.0; LEGS]); HISTORY_LEN],
+            head: 0,
+            len: 0,
+        }
+    }
+
+    pub fn push(&mut self, t: f64, pose: [f64; LEGS]) {
+        let idx = (self.head + self.len) % HISTORY_LEN;
+        self.entries[idx] = (t, pose);
+        if self.len < HISTORY_LEN {
+            self.len += 1;
+        } else {
+            self.head = (self.head + 1) % HISTORY_LEN;
+        }
+    }
+
+    /// Latest recorded setpoint at or before `t` (falls back to oldest if `t` predates buffer).
+    pub fn at(&self, t: f64) -> Option<[f64; LEGS]> {
+        if self.len == 0 {
+            return None;
+        }
+        let mut best = self.entries[self.head].1;
+        for offset in 0..self.len {
+            let (ts, pose) = self.entries[(self.head + offset) % HISTORY_LEN];
+            if ts <= t {
+                best = pose;
+            } else {
+                break;
+            }
+        }
+        Some(best)
+    }
+
+    pub fn len(&self) -> usize {
+        self.len
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.len == 0
+    }
+}

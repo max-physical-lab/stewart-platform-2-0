@@ -15,7 +15,7 @@ pub const JUMP_PER_TICK_RAD: f64 = 2.0 * PI / 180.0;
 pub const ENABLE_GAP_RAD: f64 = 3.0 * PI / 180.0;
 pub const FW_HOLD_S: f64 = 0.025;
 
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq)]
 pub enum GuardTrip {
     Jump {
         gap_deg: f64,
