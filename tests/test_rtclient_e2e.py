@@ -58,7 +58,7 @@ class _FakeG474Pty:
         os.set_blocking(self.master_fd, False)
         self._q = np.asarray(q0, dtype=float).copy()
         self._cfg_crc = cfg_crc
-        self._state = "off"
+        self.state = "off"
         self._stop_ev = threading.Event()
         self.targets_seen = 0
         self.stops_seen = 0
@@ -87,11 +87,11 @@ class _FakeG474Pty:
         if isinstance(msg, wire.Target):
             self._tgt = (self._tgt + 1) & 0xFFFF
             self.targets_seen += 1
-            if self._state == "on":
+            if self.state == "on":
                 self._q = np.asarray(msg.q, dtype=float)
         elif isinstance(msg, wire.PowerCmd):
             self._ack = msg.seq
-            self._state = {"enable": "on", "stop": "stopped", "release": "off", "clear": "off"}.get(msg.action, self._state)
+            self.state = {"enable": "on", "stop": "stopped", "release": "off", "clear": "off"}.get(msg.action, self.state)
             if msg.action == "stop":
                 self.stops_seen += 1
             self._write_all(wire.encode(wire.Reply(msg.seq, True, "ok")), timeout=0.2)
@@ -102,8 +102,8 @@ class _FakeG474Pty:
 
     def _emit_status(self, now: float) -> None:
         self._seq = (self._seq + 1) & 0xFFFF
-        drives = ("on",) * 6 if self._state == "on" else ("off",) * 6
-        st = wire.Status(np.full(6, now, dtype=float), self._q.copy(), self._state, drives, None, False, now, 0.0)
+        drives = ("on",) * 6 if self.state == "on" else ("off",) * 6
+        st = wire.Status(np.full(6, now, dtype=float), self._q.copy(), self.state, drives, None, False, now, 0.0)
         frame = wire.encode(wire.StatusMsg(self._seq, st, 1, self._cfg_crc, self._tgt, self._ack, wire.QOK_ALL))
         self._write_all(frame, timeout=0.002)
 
@@ -266,7 +266,7 @@ def test_abrupt_python_disconnect_triggers_daemon_brake() -> None:
             time.sleep(0.005)
         assert board.error is None
         assert board.stops_seen >= 1, "sp2-daemon did not send POWER(stop) within 0.5 s of IPC EOF"
-        assert board._state == "stopped"
+        assert board.state == "stopped"
     finally:
         proc.close()
         board.close()

@@ -41,11 +41,6 @@ def _calib_to_daemon_config(calib: Calib, link_timeout_s: float | None, q_ref: t
     return cfg
 
 
-def _parse_mpwr_reply(text: str) -> MpwrState:
-    f = dict(tok.split("=", 1) for tok in text.split() if "=" in tok)
-    return MpwrState(0, f.get("on") == "true", int(f.get("ms", "0")), int(f.get("dwell_ms", "0")))
-
-
 class RtMachine:
     has_firmware = True
     link = None
@@ -69,9 +64,11 @@ class RtMachine:
         self.adoptable: frozenset[int] = frozenset()
         self.boot_ref: Callable[[Calib], tuple[float | None, ...] | None] | None = None
         self.enable_check: Callable[[], None] | None = None
-        self.hold_enable = self.zeros_unverified = self.zeros_injected = self.last_trip = None
-        self.lock_wait, self.silent_reboots, self.rx, self.jumps = 0.0, 0, 0.0, 0
-        self.driven_jumps: tuple[int, ...] = (0,) * 6
+        self.hold_enable: str | None = None
+        self.zeros_unverified: str | None = None
+        self.zeros_injected: str | None = None
+        self.last_trip: str | None = None
+        self.lock_wait, self.silent_reboots, self.rx, self.jumps, self.driven_jumps = 0.0, 0, 0.0, 0, (0,) * 6
         self._proc: RtDaemonProcess | None = None
         self._client: RtClient | None = None
         self._link_lost: str | None = "not opened"
@@ -209,7 +206,8 @@ class RtMachine:
             self._call_rpc("power", {"action": action} if leg is None else {"action": action, "leg": int(leg)})
 
     def motor_power(self, level: int) -> MpwrState:
-        return _parse_mpwr_reply(self._call_rpc("mpwr", {"level": int(level)}))
+        f = dict(tok.split("=", 1) for tok in self._call_rpc("mpwr", {"level": int(level)}).split() if "=" in tok)
+        return MpwrState(on=f.get("on") == "true", ms=int(f.get("ms", "0")), dwell_ms=int(f.get("dwell_ms", "0")), seq=0)
 
     def motor_supply(self) -> str | None:
         return None
@@ -240,9 +238,10 @@ class RtMachine:
         if kind == "link_state":
             self._link_lost = None if (up := bool(ev.get("up", False))) else (reason or "link down")
             self.log.add("rt_link_state", up=up, reason=reason)
-        elif kind == "trip":
-            self.last_trip = reason or "guard trip"
-            self.log.add("rt_trip", reason=self.last_trip)
-        elif kind == "fatal":
-            self._link_lost = reason or "fatal"
-            self.log.add("rt_fatal", reason=self._link_lost)
+        elif kind in ("trip", "fatal"):
+            msg = reason or ("guard trip" if kind == "trip" else "fatal")
+            if kind == "trip":
+                self.last_trip = msg
+            else:
+                self._link_lost = msg
+            self.log.add(f"rt_{kind}", reason=msg)
