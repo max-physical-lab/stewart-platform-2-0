@@ -30,6 +30,8 @@ from host.link.calmodel import Calib, CalibrationError
 from host.link.linkio import EMU_LOCK_WAIT, EMU_WRITE_TIMEOUT, REAL_WRITE_TIMEOUT, Clock, EventLog, SerialTransport
 from host.rules.opening import Opening
 from host.machine.realmachine import RealMachine
+from host.rtclient import env as rtenv
+from host.rtclient.machine import RtMachine
 
 EMU_LINK_TIMEOUT = 0.4  # link s without a STATUS before the emulated link is lost (the real G474's: linkcore LINK_TIMEOUT, 50 ms). The
 # emulator steps MuJoCo in Python: flat out it ran 0.37 plant s per wall s on oscar (73 % in the stepper) for the 0.25 a test's clock asks,
@@ -219,6 +221,13 @@ def open_machine(
 def _open_link(spec: MachineSpec, calib: Calib, clock: Clock, log: EventLog | None, device: str | None, link_timeout: float | None, adoptable: frozenset[int]):
     if link_timeout is None and spec.kind == "emu":
         link_timeout = EMU_LINK_TIMEOUT
+    if rtenv.enabled():
+        if device is None:
+            raise MachineRefused(f"rtcore requires a concrete serial device for {spec}")
+        rt_machine = RtMachine(device, calib, rtenv.daemon_bin(), clock, log, link_timeout=link_timeout)
+        rt_machine.adoptable = adoptable
+        rt_machine.open()
+        return rt_machine
     kw = {} if link_timeout is None else {"link_timeout": link_timeout}
     # a real CDC port takes a write at once (REAL_WRITE_TIMEOUT: a stuck one is link trouble, past the silence budget, linkio.py X43). The emulator's
     # pty is read by a Python process at a fraction of real time: its write and its lock wait may last as long as the emulator may be silent before

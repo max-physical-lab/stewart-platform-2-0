@@ -40,6 +40,7 @@ from host.base.rate import HOST_HZ
 from host.base.refused import Refused
 from host.session.ready import NotReady, await_ready
 from .realrun import RealRunner
+from .rtrun import RtRunner
 from .realsensor import check_spec as check_camera  # (the camera spec, judged here and by host/tools/preflight.py)
 from host.session.homeplan import home_plan  # the certified, planned way home (host/safety/certify.py and host/session/simulate.py use it there too)
 from . import realreport, realreprobe, realturn
@@ -51,6 +52,7 @@ from hw.ball import BALLS, BENCH
 from .realsensor import open_sensor
 from host.session.brake import stop_mode
 from host import jsonlog
+from host.rtclient.machine import RtMachine
 
 if TYPE_CHECKING:
     from ..emu.process import EmuProcess
@@ -99,7 +101,7 @@ class Session:
         self.host.cal = (
             calib.zero_error if np.abs(calib.zero_error).max() > 0 else self.host.cal
         )  # the encoders' zero error, taken out of every read and send (ident/)
-        self.runner = RealRunner(self.host, machine, clock, rate, log)
+        self.runner = (RtRunner if isinstance(machine, RtMachine) else RealRunner)(self.host, machine, clock, rate, log)
         self.geom: dict | None = None  # the rig's geometry the calibration is stamped with (host/link/calgeom.py geom_of): the real machine's only
         self.waiting: Waiting | None = (
             None  # the drives give no read (the motor power is off): the session is connected and waits for them (realreprobe.power_step)
