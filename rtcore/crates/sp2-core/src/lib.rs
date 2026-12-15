@@ -4,6 +4,11 @@
 //! Shared as the single source of truth by `sp2-daemon` (live/emu) and
 //! `sp2-py` (Python simulation and offline evaluation).
 
+pub mod clock;
+pub mod kin;
+pub mod safety;
+pub mod wire;
+
 /// Number of Stewart platform legs.
 pub const LEGS: usize = 6;
 

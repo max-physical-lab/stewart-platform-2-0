@@ -1,0 +1,243 @@
+//! Runtime crank acceleration and jump guards (`host/safety/accel.py` & `realrun.py`).
+//! Zero heap allocations on the hot path.
+
+use std::f64::consts::PI;
+use std::fmt;
+
+use crate::LEGS;
+
+pub const A_MOTOR_BOUND: f64 = 86_650.0;
+pub const A_CLEAN_OBS: f64 = 5_000.0;
+pub const A_LIM: f64 = 5_000.0;
+pub const A_TRIM: f64 = 180.0 / PI; // 1 rad/s^2 in deg/s^2
+pub const A_PLAN: f64 = A_LIM - A_TRIM;
+pub const JUMP_PER_TICK_RAD: f64 = 2.0 * PI / 180.0;
+pub const ENABLE_GAP_RAD: f64 = 3.0 * PI / 180.0;
+pub const FW_HOLD_S: f64 = 0.025;
+
+#[derive(Debug, Clone, PartialEq)]
+pub enum GuardTrip {
+    Jump {
+        gap_deg: f64,
+        limit_deg: f64,
+        ticks: f64,
+        from_reads: bool,
+    },
+    NonFinite {
+        leg: usize,
+    },
+    Accel {
+        leg: usize,
+        accel_deg_s2: f64,
+        t: f64,
+    },
+}
+
+impl fmt::Display for GuardTrip {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Jump {
+                gap_deg,
+                limit_deg,
+                ticks,
+                from_reads,
+            } => {
+                let src = if *from_reads {
+                    "the drives' read"
+                } else {
+                    "the last tick's"
+                };
+                write!(
+                    f,
+                    "the host's angles jumped {gap_deg:.1} deg (> {limit_deg:.1} deg) from {src} angles in {ticks:.1} ticks"
+                )
+            }
+            Self::NonFinite { leg } => write!(f, "non-finite crank angle on leg {leg}"),
+            Self::Accel {
+                leg,
+                accel_deg_s2,
+                t,
+            } => write!(
+                f,
+                "the commanded crank accelerates {accel_deg_s2:.0} deg/s^2 (leg {leg}, t = {t:.4} s) > {A_LIM:.0} deg/s^2"
+            ),
+        }
+    }
+}
+
+impl std::error::Error for GuardTrip {}
+
+#[inline]
+pub fn within(acc: f64) -> bool {
+    acc <= A_LIM * (1.0 + 1e-9)
+}
+
+#[inline]
+pub fn plannable(acc: f64) -> bool {
+    acc <= A_PLAN * (1.0 + 1e-9)
+}
+
+/// Second divided difference `|dq/dt - v_prev| / ((dt + dt_prev) / 2)` per leg.
+pub fn guard_reading(dq: &[f64; LEGS], dt: f64, v_prev: &[f64; LEGS], dt_prev: f64) -> [f64; LEGS] {
+    let denom = 0.5 * (dt + dt_prev);
+    let mut out = [0.0; LEGS];
+    for i in 0..LEGS {
+        out[i] = (dq[i] / dt - v_prev[i]).abs() / denom;
+    }
+    out
+}
+
+/// Runtime crank acceleration guard (first 2 ticks establish velocity reference).
+#[derive(Debug, Clone, Copy)]
+pub struct AccelGuard {
+    pub n: u64,
+    pub prev_t: f64,
+    pub prev_q_deg: [f64; LEGS],
+    pub prev_v_deg_s: [f64; LEGS],
+    pub prev_dt: f64,
+    pub last_a: Option<[f64; LEGS]>,
+    pub last_dq_deg: [f64; LEGS],
+    pub last_dt: f64,
+    pub last_dt_prev: f64,
+}
+
+impl Default for AccelGuard {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl AccelGuard {
+    pub fn new() -> Self {
+        Self {
+            n: 0,
+            prev_t: 0.0,
+            prev_q_deg: [0.0; LEGS],
+            prev_v_deg_s: [0.0; LEGS],
+            prev_dt: 0.0,
+            last_a: None,
+            last_dq_deg: [0.0; LEGS],
+            last_dt: 0.0,
+            last_dt_prev: 0.0,
+        }
+    }
+
+    pub fn reset(&mut self) {
+        *self = Self::new();
+    }
+
+    pub fn push(&mut self, t: f64, q_rad: &[f64; LEGS]) -> Result<(), GuardTrip> {
+        let mut q_deg = [0.0; LEGS];
+        for i in 0..LEGS {
+            if !q_rad[i].is_finite() {
+                return Err(GuardTrip::NonFinite { leg: i });
+            }
+            q_deg[i] = q_rad[i].to_degrees();
+        }
+        self.last_a = None;
+        if self.n >= 1 && t > self.prev_t {
+            let dt = t - self.prev_t;
+            let mut dq = [0.0; LEGS];
+            for i in 0..LEGS {
+                dq[i] = q_deg[i] - self.prev_q_deg[i];
+            }
+            if self.n >= 2 {
+                let a = guard_reading(&dq, dt, &self.prev_v_deg_s, self.prev_dt);
+                self.last_a = Some(a);
+                self.last_dq_deg = dq;
+                self.last_dt = dt;
+                self.last_dt_prev = self.prev_dt;
+                let mut worst_leg = 0;
+                let mut worst_a = a[0];
+                for (i, &val) in a.iter().enumerate().skip(1) {
+                    if val > worst_a || val.is_nan() {
+                        worst_a = val;
+                        worst_leg = i;
+                    }
+                }
+                if !within(worst_a) {
+                    return Err(GuardTrip::Accel {
+                        leg: worst_leg,
+                        accel_deg_s2: worst_a,
+                        t,
+                    });
+                }
+            }
+            for i in 0..LEGS {
+                self.prev_v_deg_s[i] = dq[i] / dt;
+            }
+            self.prev_dt = dt;
+        }
+        self.n += 1;
+        self.prev_t = t;
+        self.prev_q_deg = q_deg;
+        Ok(())
+    }
+}
+
+/// Check per-tick jump against previous sent target or initial drive reads.
+pub fn check_jump(
+    q_rad: &[f64; LEGS],
+    last_sent: Option<(&[f64; LEGS], f64)>,
+    reads_rad: &[f64; LEGS],
+    t: f64,
+    rate_hz: f64,
+) -> Result<(), GuardTrip> {
+    for (i, &v) in q_rad.iter().enumerate() {
+        if !v.is_finite() {
+            return Err(GuardTrip::NonFinite { leg: i });
+        }
+    }
+    let (reference, ticks, limit, from_reads) = match last_sent {
+        Some((prev, prev_t)) => {
+            let ticks = ((t - prev_t) * rate_hz).clamp(1.0, FW_HOLD_S * rate_hz);
+            (prev, ticks, JUMP_PER_TICK_RAD * ticks, false)
+        }
+        None => (reads_rad, 1.0, ENABLE_GAP_RAD, true),
+    };
+    let mut gap = 0.0f64;
+    for i in 0..LEGS {
+        let d = (q_rad[i] - reference[i]).abs();
+        if d > gap || d.is_nan() {
+            gap = d;
+        }
+    }
+    if gap <= limit {
+        Ok(())
+    } else {
+        Err(GuardTrip::Jump {
+            gap_deg: gap.to_degrees(),
+            limit_deg: limit.to_degrees(),
+            ticks,
+            from_reads,
+        })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn accel_guard_passes_clean_and_trips_above_limit() {
+        let dt = 1.0 / 800.0;
+        let mut g = AccelGuard::new();
+        // Constant 4500 deg/s^2 parabola: q(t) = 0.5 * a * t^2
+        let a_clean = 4500.0f64.to_radians();
+        for k in 0..50 {
+            let t = k as f64 * dt;
+            let q = [0.5 * a_clean * t * t; LEGS];
+            assert!(g.push(t, &q).is_ok());
+        }
+        // Sudden 6500 deg/s^2 step trips.
+        g.reset();
+        let a_bad = 6500.0f64.to_radians();
+        assert!(g.push(0.0, &[0.0; LEGS]).is_ok());
+        assert!(g.push(dt, &[0.0; LEGS]).is_ok());
+        let step = a_bad * dt * dt;
+        assert!(matches!(
+            g.push(2.0 * dt, &[step; LEGS]),
+            Err(GuardTrip::Accel { .. })
+        ));
+    }
+}
