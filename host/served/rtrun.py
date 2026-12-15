@@ -163,7 +163,7 @@ class RtRunner:
 
     def _start_traj(self, client: Any, mode: Any) -> None:
         self._traj, self._traj_id, dur = mode, self._traj_id + 1, max(0.0, float(mode.plan.T))
-        n = max(2, math.ceil(dur / max(1.0 / 400.0, dur / 15000.0)) + 1) if dur > 0 else 1
+        n = max(2, math.ceil(dur / max(1.0 / self.rate, dur / 15000.0)) + 1) if dur > 0 else 1
         dt = dur / (n - 1) if n > 1 else 1.0 / self.rate
         try:
             client.load_trajectory(self._traj_id, dt, [list(map(float, mode.plan(k * dt))) for k in range(n)])
