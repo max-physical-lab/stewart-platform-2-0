@@ -69,18 +69,16 @@ class RtDaemonProcess:
 
     def close(self, timeout_s: float = 2.0) -> None:
         if self.proc.poll() is None:
-            with contextlib.suppress(OSError):
-                self.proc.terminate()
-            try:
-                self.proc.wait(timeout=timeout_s)
-            except subprocess.TimeoutExpired:
-                for fn in (self.proc.kill, lambda: self.proc.wait(timeout=1.0)):
-                    with contextlib.suppress(OSError, subprocess.TimeoutExpired):
-                        fn()
+            for fn in (self.proc.terminate, lambda: self.proc.wait(timeout=timeout_s)):
+                with contextlib.suppress(OSError, subprocess.TimeoutExpired):
+                    fn()
+        if self.proc.poll() is None:
+            for fn in (self.proc.kill, lambda: self.proc.wait(timeout=1.0)):
+                with contextlib.suppress(OSError, subprocess.TimeoutExpired):
+                    fn()
         for p in (self.sock_path, self._cfg_path):
-            if p is not None:
-                with contextlib.suppress(OSError):
-                    p.unlink(missing_ok=True)
+            with contextlib.suppress(OSError):
+                p.unlink(missing_ok=True) if p is not None else None
         with contextlib.suppress(OSError):
             os.rmdir(self._tmpdir)
 
@@ -123,14 +121,11 @@ class RtClient:
                 with contextlib.suppress(OSError):
                     sock.setsockopt(socket.SOL_SOCKET, socket.SO_SNDTIMEO, struct.pack("ll", 2, 0))
                 return sock
-            except (FileNotFoundError, ConnectionRefusedError) as e:
-                sock.close()
-                if time.monotonic() >= deadline:
-                    raise RtError(f"connect {sock_path}: {e}") from e
-                time.sleep(0.01)
             except OSError as e:
                 sock.close()
-                raise RtError(f"connect {sock_path}: {e}") from e
+                if not isinstance(e, (FileNotFoundError, ConnectionRefusedError)) or time.monotonic() >= deadline:
+                    raise RtError(f"connect {sock_path}: {e}") from e
+                time.sleep(0.01)
 
     @property
     def connected(self) -> bool:
@@ -178,27 +173,30 @@ class RtClient:
     def load_trajectory(self, traj_id: int, dt: float, poses: Sequence[Sequence[float]], timeout_s: float = 5.0) -> str:
         return self.rpc("load_trajectory", {"traj_id": int(traj_id), "dt": float(dt), "poses": [list(map(float, r)) for r in poses]}, timeout_s=timeout_s)
 
-    def _drop_sock(self) -> None:
-        for fn in (lambda: self._sock.shutdown(socket.SHUT_RDWR), self._sock.close):
-            with contextlib.suppress(OSError):
-                fn()
-
     def _rx_loop(self) -> None:
         try:
             while not self._closed.is_set():
                 if (frame := proto.read_frame(self._sock)) is None:
                     self._rx_error = "sp2-daemon closed IPC socket"
                     break
-                self._dispatch(frame[0], frame[1])
+                self._dispatch(*frame)
         except Exception as e:  # noqa: BLE001 — thread boundary: any error closes socket to trigger daemon estop
             if not self._closed.is_set():
                 self._rx_error = f"{type(e).__name__}: {e}"
         finally:
-            self._closed.set()
-            with self._state_lock:
-                self._latest = None
-            self._drop_sock()
-            self._fail_pending(self._rx_error or "IPC closed")
+            self._teardown(self._rx_error or "IPC closed")
+
+    def _teardown(self, why: str) -> None:
+        self._closed.set()
+        with self._state_lock:
+            self._latest, waiters = None, list(self._pending.values())
+            self._pending.clear()
+        for fn in (lambda: self._sock.shutdown(socket.SHUT_RDWR), self._sock.close):
+            with contextlib.suppress(OSError):
+                fn()
+        for w in waiters:
+            w.ok, w.text, w.transport_err = False, why, True
+            w.event.set()
 
     def _dispatch(self, kind: int, payload: bytes) -> None:
         if kind == proto.KIND_BIN_TELEMETRY:
@@ -210,30 +208,17 @@ class RtClient:
         elif kind == proto.KIND_BIN_TAPE:
             if (samples := proto.decode_tape_batch(payload)) and self._on_tape is not None:
                 self._on_tape(samples)
-        elif kind == proto.KIND_JSON_EVENT:
-            ev = json.loads(payload.decode("utf-8"))
-            if isinstance(ev, dict) and ev.get("event") == "reply":
+        elif kind == proto.KIND_JSON_EVENT and isinstance(ev := json.loads(payload.decode("utf-8")), dict):
+            if ev.get("event") == "reply":
                 with self._state_lock:
                     waiter = self._pending.pop(int(ev.get("id", 0)), None)
                 if waiter is not None:
                     waiter.ok, waiter.text = bool(ev.get("ok", False)), str(ev.get("text", ""))
                     waiter.event.set()
-            elif isinstance(ev, dict) and self._on_event is not None:
+            elif self._on_event is not None:
                 self._on_event(ev)
 
-    def _fail_pending(self, why: str) -> None:
-        with self._state_lock:
-            waiters = list(self._pending.values())
-            self._pending.clear()
-        for w in waiters:
-            w.ok, w.text, w.transport_err = False, why, True
-            w.event.set()
-
     def close(self) -> None:
-        self._closed.set()
-        with self._state_lock:
-            self._latest = None
-        self._drop_sock()
+        self._teardown("IPC client closed")
         if self._rx_thread.is_alive() and threading.current_thread() is not self._rx_thread:
             self._rx_thread.join(timeout=1.0)
-        self._fail_pending("IPC client closed")

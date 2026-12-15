@@ -117,6 +117,10 @@ class RtRunner:
             for s in samples:
                 sink.append((s.t_s, np.asarray(s.q_cmd, dtype=float)))
 
+    def _z_geom(self) -> np.ndarray:
+        ik, cad = self.host.ik, self.host.cad
+        return np.zeros(6) if ik is cad else np.arctan2(np.einsum("ij,ij->i", ik.e1, cad.e2), np.einsum("ij,ij->i", ik.e1, cad.e1))
+
     def _mirror_host(self) -> None:
         if (snap := self._pending_snap) is None or snap.ticks == self._applied_ticks:
             return
@@ -124,8 +128,10 @@ class RtRunner:
         with self.lock:
             self.host.t, self.host.power, self.host.unreachable = now, snap.board_state or "fault", snap.unreachable
             self.host.lost = "the crank angles have no platform pose" if snap.lost_pose else None
-            self.host.trim = None if self.host.cal is None else np.asarray(self.host.cal, float).copy()
-            self.host.setpoint, self.host.q = np.asarray(snap.pose, dtype=float), np.asarray(snap.q_cmd, dtype=float)
+            self.host.setpoint = np.asarray(snap.pose, dtype=float)
+            z, trim = self._z_geom(), self.host.trim_target()
+            self.host.trim = None if trim is None else np.asarray(trim, float).copy()
+            self.host.q = np.asarray(snap.q_cmd, dtype=float) - z
             if snap.link_up:
                 t_a = np.where(np.isfinite(st.t), now, np.nan)
                 q_a = st.q if self.host.trim is None else st.q + self.host.trim
@@ -153,7 +159,8 @@ class RtRunner:
         if (client := self.machine.client) is None or not client.connected:
             return
         with self.lock:
-            cur = None if self.host.cal is None else tuple(float(x) for x in self.host.cal)
+            base, z = self.host.trim_target(), self._z_geom()
+            cur = None if (base is None and not np.any(z)) else tuple(float(x) for x in ((np.zeros(6) if base is None else np.asarray(base, float)) + z))
         if cur != self._last_cal:
             client.rpc("set_cal_zero", {"cal": list(cur) if cur is not None else None}, timeout_s=1.0)
             self._last_cal = cur

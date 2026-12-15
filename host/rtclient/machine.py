@@ -195,8 +195,18 @@ class RtMachine:
             "power", {"action": action} if leg is None else {"action": action, "leg": int(leg)}
         )
 
+    def _kv(self, cmd: str, params: dict[str, Any]) -> dict[str, str]:
+        return dict(tok.split("=", 1) for tok in self._call_rpc(cmd, params).split() if "=" in tok)
+
+    def light(self, level: int) -> wire.LightState:
+        return wire.LightState(level=int(self._kv("light", {"level": int(level)}).get("level", "0")), seq=0)
+
+    def fan(self, level: int) -> wire.FanState:
+        f = self._kv("fan", {"level": int(level)})
+        return wire.FanState(int(f.get("level", "0")), int(f.get("pm", "0")), int(f.get("duty", "0")), f.get("kick") == "true", 0)
+
     def motor_power(self, level: int) -> MpwrState:
-        f = dict(tok.split("=", 1) for tok in self._call_rpc("mpwr", {"level": int(level)}).split() if "=" in tok)
+        f = self._kv("mpwr", {"level": int(level)})
         st = MpwrState(on=f.get("on") == "true", ms=int(f.get("ms", "0")), dwell_ms=int(f.get("dwell_ms", "0")), seq=0)
         self._motor_supply = "on" if st.on else "off"
         return st
@@ -228,8 +238,8 @@ class RtMachine:
     def _handle_event(self, ev: dict[str, Any]) -> None:
         kind, reason = ev.get("event"), str(ev.get("reason", ""))
         if kind == "link_state":
-            self._link_lost = None if (up := bool(ev.get("up", False))) else (reason or "link down")
-            self._motor_supply = self._motor_supply if up else None
+            up = bool(ev.get("up", False))
+            self._link_lost, self._motor_supply = (None, self._motor_supply) if up else (reason or "link down", None)
             self.log.add("rt_link_state", up=up, reason=reason)
         elif kind == "motor_supply":
             self._motor_supply = "on" if ev.get("on") else "off"
