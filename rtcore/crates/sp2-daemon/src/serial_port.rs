@@ -1,4 +1,5 @@
-//! Low-level POSIX non-blocking serial/pty port wrapper with `TIOCEXCL` and bounded writes.
+//! Low-level POSIX non-blocking serial/pty port wrapper with `flock` + `TIOCEXCL`
+//! exclusive locking, verified raw termios, and bounded writes.
 
 use std::ffi::CString;
 use std::io;
@@ -13,28 +14,51 @@ impl PortFd {
     pub fn open(path: &str) -> io::Result<Self> {
         let c_path = CString::new(path)
             .map_err(|_| io::Error::new(io::ErrorKind::InvalidInput, "NUL in serial path"))?;
-        // SAFETY: POSIX open/termios on a valid NUL-terminated path.
+        // SAFETY: POSIX open on a valid NUL-terminated path with O_CLOEXEC.
         let fd = unsafe {
             libc::open(
                 c_path.as_ptr(),
-                libc::O_RDWR | libc::O_NOCTTY | libc::O_NONBLOCK,
+                libc::O_RDWR | libc::O_NOCTTY | libc::O_NONBLOCK | libc::O_CLOEXEC,
             )
         };
         if fd < 0 {
             return Err(io::Error::last_os_error());
         }
-        // SAFETY: configure raw non-canonical serial/pty parameters and exclusive lock.
+        let port = Self { fd };
+        port.configure_raw()?;
+        Ok(port)
+    }
+
+    fn configure_raw(&self) -> io::Result<()> {
+        // SAFETY: self.fd is an open file descriptor owned by self (Drop closes it on Err).
         unsafe {
-            let _ = libc::ioctl(fd, libc::TIOCEXCL as libc::c_ulong);
+            // `flock` matches `pyserial(exclusive=True)` so Python and sp2-daemon never race on a port.
+            if libc::flock(self.fd, libc::LOCK_EX | libc::LOCK_NB) != 0 {
+                return Err(io::Error::last_os_error());
+            }
+            #[allow(clippy::useless_conversion)]
+            if libc::ioctl(self.fd, libc::TIOCEXCL as _) != 0 {
+                let err = io::Error::last_os_error();
+                if err.raw_os_error() != Some(libc::ENOTTY)
+                    && err.raw_os_error() != Some(libc::ENOTSUP)
+                {
+                    return Err(err);
+                }
+            }
             let mut tio: libc::termios = std::mem::zeroed();
-            if libc::tcgetattr(fd, &mut tio) == 0 {
-                libc::cfmakeraw(&mut tio);
-                tio.c_cflag |= libc::CLOCAL | libc::CREAD;
-                let _ = libc::cfsetspeed(&mut tio, libc::B115200);
-                let _ = libc::tcsetattr(fd, libc::TCSANOW, &tio);
+            if libc::tcgetattr(self.fd, &mut tio) != 0 {
+                return Err(io::Error::last_os_error());
+            }
+            libc::cfmakeraw(&mut tio);
+            tio.c_cflag |= libc::CLOCAL | libc::CREAD;
+            if libc::cfsetspeed(&mut tio, libc::B115200) != 0 {
+                return Err(io::Error::last_os_error());
+            }
+            if libc::tcsetattr(self.fd, libc::TCSANOW, &tio) != 0 {
+                return Err(io::Error::last_os_error());
             }
         }
-        Ok(Self { fd })
+        Ok(())
     }
 
     pub fn poll_read(&self, timeout_ms: i32) -> io::Result<bool> {
@@ -44,7 +68,7 @@ impl PortFd {
             revents: 0,
         };
         // SAFETY: valid pollfd pointer for 1 fd.
-        let rc = unsafe { libc::poll(&mut pfd, 1, timeout_ms) };
+        let rc = unsafe { libc::poll(&mut pfd, 1, timeout_ms.max(0)) };
         if rc < 0 {
             let err = io::Error::last_os_error();
             if err.kind() == io::ErrorKind::Interrupted {
@@ -76,9 +100,18 @@ impl PortFd {
         Ok(n as usize)
     }
 
-    pub fn write_all_bounded(&self, data: &[u8], timeout_ms: i32) -> io::Result<()> {
+    /// Write a frame prefixed by a `0x00` COBS resync delimiter so a partial prior
+    /// write cannot corrupt an emergency `POWER(stop)` frame's CRC.
+    pub fn write_resync_frame(&self, frame: &[u8], timeout_ms: u64) -> io::Result<()> {
+        let mut buf = Vec::with_capacity(1 + frame.len());
+        buf.push(0x00);
+        buf.extend_from_slice(frame);
+        self.write_all_bounded(&buf, timeout_ms)
+    }
+
+    pub fn write_all_bounded(&self, data: &[u8], timeout_ms: u64) -> io::Result<()> {
         let mut written = 0;
-        let deadline = Instant::now() + Duration::from_millis(timeout_ms as u64);
+        let deadline = Instant::now() + Duration::from_millis(timeout_ms);
         while written < data.len() {
             // SAFETY: valid slice offset.
             let n = unsafe {
@@ -92,6 +125,9 @@ impl PortFd {
                 written += n as usize;
                 continue;
             }
+            if n == 0 {
+                return Err(io::Error::new(io::ErrorKind::WriteZero, "serial write 0"));
+            }
             let err = io::Error::last_os_error();
             if err.kind() != io::ErrorKind::WouldBlock && err.kind() != io::ErrorKind::Interrupted {
                 return Err(err);
@@ -103,7 +139,7 @@ impl PortFd {
                     "serial write timeout",
                 ));
             }
-            let rem = (deadline - now).as_millis().min(20) as i32;
+            let rem = ((deadline - now).as_millis() as i32).clamp(1, 20);
             let mut pfd = libc::pollfd {
                 fd: self.fd,
                 events: libc::POLLOUT,

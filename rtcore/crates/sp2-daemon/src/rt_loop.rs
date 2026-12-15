@@ -1,7 +1,7 @@
 //! Thread 1 (`rt-tick`): dedicated 800 Hz hard-real-time control loop.
 //!
 //! Owns `ControlEngine` exclusively — zero mutexes, zero blocking I/O, and
-//! zero heap allocations in the tick hot path.
+//! zero heap allocations or deallocations in the tick hot path.
 
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -10,16 +10,19 @@ use std::time::{Duration, Instant};
 
 use rtrb::{Consumer, Producer};
 use sp2_core::LEGS;
-use sp2_core::engine::{ControlEngine, EngineCmd, MachineState, StatusSnapshot, TickInput};
+use sp2_core::engine::{
+    ControlEngine, ControlMode, EngineCmd, MachineState, StatusSnapshot, TickInput,
+};
 
 use crate::os_rt::{elapsed_s, promote_rt_tick};
-use crate::protocol::{IpcEvent, TapeSample, TelemetrySnapshot, board_state_code};
+use crate::protocol::{RtCommand, RtEvent, TapeSample, TelemetrySnapshot, board_state_code};
 use crate::serial_io::{RtToSerial, SerialToRt};
 
 const JITTER_RING: usize = 512;
 const TELEM_STRIDE: u64 = 16; // 800 Hz / 16 = 50 Hz telemetry frames
 
 /// Staged trajectory sent from `ipc-bridge` to `rt-tick` before `StartTrajectory`.
+/// Returned via `traj_recycle_tx` so `rt-tick` NEVER deallocates the `Vec`.
 #[derive(Debug)]
 pub struct StagedTrajectory {
     pub ipc_id: u64,
@@ -31,11 +34,12 @@ pub struct StagedTrajectory {
 pub struct RtChannels {
     pub serial_rx: Consumer<SerialToRt>,
     pub serial_tx: Producer<RtToSerial>,
-    pub cmd_rx: Consumer<EngineCmd>,
+    pub cmd_rx: Consumer<RtCommand>,
     pub traj_rx: Consumer<StagedTrajectory>,
+    pub traj_recycle_tx: Producer<StagedTrajectory>,
     pub telem_tx: Producer<TelemetrySnapshot>,
     pub tape_tx: Producer<TapeSample>,
-    pub event_tx: Producer<IpcEvent>,
+    pub event_tx: Producer<RtEvent>,
 }
 
 struct JitterStats {
@@ -77,11 +81,27 @@ impl JitterStats {
     }
 }
 
+fn cmd_reply_code(cmd: EngineCmd, ok: bool) -> &'static str {
+    if !ok {
+        return "command rejected by control engine";
+    }
+    match cmd {
+        EngineCmd::Stop => "stop",
+        EngineCmd::Hold => "hold",
+        EngineCmd::StartTrajectory { .. } => "started",
+        EngineCmd::SetPoseTarget { .. } => "pose",
+        EngineCmd::SetCrankTarget { .. } => "crank",
+        EngineCmd::SetCalZero(_) => "cal set",
+        EngineCmd::ClearTrip => "cleared",
+    }
+}
+
 pub fn run_rt_thread(
     mut engine: ControlEngine,
     origin: Instant,
     shutdown: Arc<AtomicBool>,
     estop: Arc<AtomicBool>,
+    power_stop_pending: Arc<AtomicBool>,
     mut ch: RtChannels,
 ) {
     if let Err(msg) = promote_rt_tick(engine.rate_hz) {
@@ -123,24 +143,31 @@ pub fn run_rt_thread(
             }
         }
 
-        // 2. Stage any newly uploaded trajectory (only sent between moves).
+        // 2. Stage uploaded trajectory (refuse mid-trajectory; recycle Vec off-RT).
         while let Ok(st) = ch.traj_rx.pop() {
-            let ok = engine.traj.load(st.traj_id, st.dt, &st.poses);
-            let text = if ok {
-                format!("loaded {} samples", st.poses.len())
-            } else {
-                "trajectory invalid or exceeds capacity".to_string()
-            };
-            let _ = ch.event_tx.push(IpcEvent::Reply {
+            let busy = matches!(engine.mode, ControlMode::Trajectory { .. });
+            let samples = st.poses.len();
+            let ok = !busy && engine.traj.load(st.traj_id, st.dt, &st.poses);
+            let _ = ch.event_tx.push(RtEvent::TrajReply {
                 id: st.ipc_id,
                 ok,
-                text,
+                samples,
+                busy,
             });
+            // Send StagedTrajectory back to ipc-bridge for deallocation off the RT thread.
+            let _ = ch.traj_recycle_tx.push(st);
         }
 
-        // 3. Apply non-blocking IPC engine commands.
-        while let Ok(cmd) = ch.cmd_rx.pop() {
-            let _ = engine.apply_cmd(cmd);
+        // 3. Apply non-blocking IPC engine commands and report real engine ACK.
+        while let Ok(req) = ch.cmd_rx.pop() {
+            let ok = engine.apply_cmd(req.cmd);
+            if let Some(id) = req.ipc_id {
+                let _ = ch.event_tx.push(RtEvent::CmdReply {
+                    id,
+                    ok,
+                    code: cmd_reply_code(req.cmd, ok),
+                });
+            }
         }
 
         // 4. Consume atomic emergency stop flag (set by IPC Stop or client EOF).
@@ -155,20 +182,19 @@ pub fn run_rt_thread(
         });
         ticks += 1;
 
-        // 6. Emit serial output (non-blocking push into rtrb).
+        // 6. Emit serial output: power_stop uses an atomic latch so it can NEVER be dropped.
         if out.power_stop {
+            power_stop_pending.store(true, Ordering::Release);
             let _ = ch.serial_tx.push(RtToSerial::PowerStop);
         } else if let Some(q) = out.send_q {
             let _ = ch.serial_tx.push(RtToSerial::Target { tag_s: now, q });
         }
 
-        // 7. Emit trip event if a new guard trip occurred.
+        // 7. Emit Copy trip event (formatted off-RT in ipc-bridge).
         if out.trips > prev_trips {
             prev_trips = out.trips;
             if let Some(trip) = out.tripped {
-                let _ = ch.event_tx.push(IpcEvent::Trip {
-                    reason: trip.to_string(),
-                });
+                let _ = ch.event_tx.push(RtEvent::Trip(trip));
             }
         }
 

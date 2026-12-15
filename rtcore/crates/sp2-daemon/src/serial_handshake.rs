@@ -12,6 +12,7 @@ use crate::serial_port::PortFd;
 
 const CONNECT_TIMEOUT_S: f64 = 3.0;
 const REPLY_TIMEOUT_S: f64 = 0.5;
+const MPWR_QUERY: u8 = 0xFF;
 
 pub fn handshake(
     port: &PortFd,
@@ -33,8 +34,19 @@ pub fn handshake(
     let want_crc = cfg.expected_crc();
     let mut latest = first;
     if latest.cfg != want_crc {
-        let dark =
-            latest.cfg == 0 && latest.board_state == BoardState::Fault && latest.all_drives_off();
+        let mut dark = false;
+        if latest.cfg == 0 && latest.board_state == BoardState::Fault && latest.all_drives_off() {
+            // Confirm motor supply is actually off via MPWR_QUERY before accepting dark boot.
+            *seq = seq.wrapping_add(1);
+            if let Ok(bytes) = encode(&WireMsg::Mpwr(MpwrCmd {
+                seq: *seq,
+                level: MPWR_QUERY,
+            })) && port.write_all_bounded(&bytes, 100).is_ok()
+                && let Ok(ms) = wait_for_mpwr(port, dec, *seq, origin, REPLY_TIMEOUT_S, shutdown)
+            {
+                dark = !ms.on;
+            }
+        }
         if !dark {
             let can_cfg = matches!(latest.board_state, BoardState::Off | BoardState::Booting)
                 && !latest.drives.contains(&DriveState::On);
@@ -60,10 +72,17 @@ pub fn handshake(
             if !rep.ok {
                 return Err(format!("CONFIG refused: {}", rep.text));
             }
-            latest = wait_for_status(port, dec, origin, CONNECT_TIMEOUT_S, shutdown)?;
+            latest =
+                wait_for_status_matching(port, dec, origin, CONNECT_TIMEOUT_S, shutdown, |s| {
+                    s.cfg == want_crc
+                })?;
         }
     }
-    if matches!(latest.board_state, BoardState::On | BoardState::Enabling) {
+
+    let need_stop = matches!(latest.board_state, BoardState::On | BoardState::Enabling)
+        || (latest.board_state == BoardState::Booting && latest.drives.contains(&DriveState::On));
+    if need_stop {
+        let was_booting = latest.board_state == BoardState::Booting;
         *seq = seq.wrapping_add(1);
         let bytes = encode(&WireMsg::Power(PowerCmd {
             seq: *seq,
@@ -71,12 +90,15 @@ pub fn handshake(
             leg: None,
         }))
         .map_err(|e| e.0)?;
-        port.write_all_bounded(&bytes, 100)
+        port.write_resync_frame(&bytes, 100)
             .map_err(|e| format!("write startup stop: {e}"))?;
         let rep = wait_for_reply(port, dec, *seq, origin, REPLY_TIMEOUT_S, shutdown)?;
-        if !rep.ok {
+        if !rep.ok && !was_booting {
             return Err(format!("startup stop refused: {}", rep.text));
         }
+        latest = wait_for_status_matching(port, dec, origin, CONNECT_TIMEOUT_S, shutdown, |s| {
+            s.board_state != BoardState::On
+        })?;
     }
     Ok(latest)
 }
@@ -88,6 +110,17 @@ fn wait_for_status(
     timeout_s: f64,
     shutdown: &AtomicBool,
 ) -> Result<StatusSnapshot, String> {
+    wait_for_status_matching(port, dec, origin, timeout_s, shutdown, |_| true)
+}
+
+fn wait_for_status_matching(
+    port: &PortFd,
+    dec: &mut Decoder,
+    origin: Instant,
+    timeout_s: f64,
+    shutdown: &AtomicBool,
+    pred: impl Fn(&StatusSnapshot) -> bool,
+) -> Result<StatusSnapshot, String> {
     let deadline = elapsed_s(origin) + timeout_s;
     let mut buf = [0u8; 2048];
     while !shutdown.load(Ordering::Relaxed) && elapsed_s(origin) < deadline {
@@ -95,12 +128,15 @@ fn wait_for_status(
             let n = port.read_nonblock(&mut buf).map_err(|e| e.to_string())?;
             for msg in dec.feed(&buf[..n]) {
                 if let WireMsg::Status(s) = msg {
-                    return Ok(to_snapshot(&s));
+                    let snap = to_snapshot(&s);
+                    if pred(&snap) {
+                        return Ok(snap);
+                    }
                 }
             }
         }
     }
-    Err("no STATUS received before handshake timeout".to_string())
+    Err("no matching STATUS received before handshake timeout".to_string())
 }
 
 fn wait_for_reply(
@@ -126,4 +162,29 @@ fn wait_for_reply(
         }
     }
     Err(format!("no REPLY for seq {want_seq} within {timeout_s} s"))
+}
+
+fn wait_for_mpwr(
+    port: &PortFd,
+    dec: &mut Decoder,
+    want_seq: u16,
+    origin: Instant,
+    timeout_s: f64,
+    shutdown: &AtomicBool,
+) -> Result<MpwrState, String> {
+    let deadline = elapsed_s(origin) + timeout_s;
+    let mut buf = [0u8; 2048];
+    while !shutdown.load(Ordering::Relaxed) && elapsed_s(origin) < deadline {
+        if port.poll_read(10).map_err(|e| e.to_string())? {
+            let n = port.read_nonblock(&mut buf).map_err(|e| e.to_string())?;
+            for msg in dec.feed(&buf[..n]) {
+                if let WireMsg::MpwrState(m) = msg
+                    && m.seq == want_seq
+                {
+                    return Ok(m);
+                }
+            }
+        }
+    }
+    Err(format!("no MPWR_STATE for seq {want_seq}"))
 }

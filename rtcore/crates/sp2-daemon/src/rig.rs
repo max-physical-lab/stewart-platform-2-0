@@ -29,7 +29,34 @@ pub struct DaemonConfigFile {
 impl DaemonConfigFile {
     pub fn load(path: &Path) -> Result<Self, String> {
         let text = fs::read_to_string(path).map_err(|e| format!("read {}: {e}", path.display()))?;
-        serde_json::from_str(&text).map_err(|e| format!("parse {}: {e}", path.display()))
+        let cfg: Self =
+            serde_json::from_str(&text).map_err(|e| format!("parse {}: {e}", path.display()))?;
+        cfg.validate()?;
+        Ok(cfg)
+    }
+
+    pub fn validate(&self) -> Result<(), String> {
+        if let Some(t) = self.link_timeout_s
+            && (!t.is_finite() || t <= 0.0)
+        {
+            return Err(format!("config link_timeout_s must be finite > 0, got {t}"));
+        }
+        if let Some(r) = self.rise
+            && (!r.is_finite() || r <= 0.0)
+        {
+            return Err(format!("config rise must be finite > 0, got {r}"));
+        }
+        if let Some(r) = self.rebase
+            && (!r.is_finite() || r <= 0.0)
+        {
+            return Err(format!("config rebase must be finite > 0, got {r}"));
+        }
+        if let Some(deg) = self.lash_deg
+            && !deg.iter().all(|v| v.is_finite())
+        {
+            return Err("config lash_deg contains non-finite value".to_string());
+        }
+        Ok(())
     }
 
     pub fn into_serial(&self, device: String, default_timeout_s: f64) -> SerialConfig {

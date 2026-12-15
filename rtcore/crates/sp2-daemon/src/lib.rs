@@ -39,16 +39,18 @@ pub struct DaemonOptions {
 pub fn run_daemon(opts: DaemonOptions, shutdown: Arc<AtomicBool>) -> io::Result<()> {
     let origin = Instant::now();
     let estop = Arc::new(AtomicBool::new(false));
+    let power_stop_pending = Arc::new(AtomicBool::new(false));
 
     let (ser_to_rt_tx, ser_to_rt_rx) = RingBuffer::new(256);
     let (rt_to_ser_tx, rt_to_ser_rx) = RingBuffer::new(256);
     let (ipc_to_ser_tx, ipc_to_ser_rx) = RingBuffer::new(64);
     let (cmd_tx, cmd_rx) = RingBuffer::new(256);
     let (traj_tx, traj_rx) = RingBuffer::new(4);
+    let (traj_recycle_tx, traj_recycle_rx) = RingBuffer::new(8);
     let (telem_tx, telem_rx) = RingBuffer::new(64);
     let (tape_tx, tape_rx) = RingBuffer::new(2048);
     let (ev_ser_tx, ev_ser_rx) = RingBuffer::new(128);
-    let (ev_rt_tx, ev_rt_rx) = RingBuffer::new(64);
+    let (ev_rt_tx, ev_rt_rx) = RingBuffer::new(128);
     let engine = ControlEngine::new(
         opts.ik,
         opts.lash,
@@ -59,6 +61,7 @@ pub fn run_daemon(opts: DaemonOptions, shutdown: Arc<AtomicBool>) -> io::Result<
     );
 
     let sh_ser = Arc::clone(&shutdown);
+    let psp_ser = Arc::clone(&power_stop_pending);
     let ser_handle = thread::Builder::new()
         .name("serial-io".to_string())
         .spawn(move || {
@@ -66,6 +69,7 @@ pub fn run_daemon(opts: DaemonOptions, shutdown: Arc<AtomicBool>) -> io::Result<
                 opts.serial,
                 origin,
                 sh_ser,
+                psp_ser,
                 SerialChannels {
                     rt_rx: rt_to_ser_rx,
                     ipc_rx: ipc_to_ser_rx,
@@ -77,7 +81,8 @@ pub fn run_daemon(opts: DaemonOptions, shutdown: Arc<AtomicBool>) -> io::Result<
 
     let sh_rt = Arc::clone(&shutdown);
     let es_rt = Arc::clone(&estop);
-    let rt_handle = thread::Builder::new()
+    let psp_rt = Arc::clone(&power_stop_pending);
+    let rt_handle = match thread::Builder::new()
         .name("rt-tick".to_string())
         .spawn(move || {
             run_rt_thread(
@@ -85,17 +90,26 @@ pub fn run_daemon(opts: DaemonOptions, shutdown: Arc<AtomicBool>) -> io::Result<
                 origin,
                 sh_rt,
                 es_rt,
+                psp_rt,
                 RtChannels {
                     serial_rx: ser_to_rt_rx,
                     serial_tx: rt_to_ser_tx,
                     cmd_rx,
                     traj_rx,
+                    traj_recycle_tx,
                     telem_tx,
                     tape_tx,
                     event_tx: ev_rt_tx,
                 },
             );
-        })?;
+        }) {
+        Ok(h) => h,
+        Err(e) => {
+            shutdown.store(true, Ordering::Release);
+            let _ = ser_handle.join();
+            return Err(e);
+        }
+    };
 
     let ipc_res = run_ipc_thread(
         &opts.sock_path,
@@ -105,6 +119,7 @@ pub fn run_daemon(opts: DaemonOptions, shutdown: Arc<AtomicBool>) -> io::Result<
         IpcChannels {
             cmd_tx,
             traj_tx,
+            traj_recycle_rx,
             serial_tx: ipc_to_ser_tx,
             telem_rx,
             tape_rx,

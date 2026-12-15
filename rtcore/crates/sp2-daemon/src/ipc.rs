@@ -6,6 +6,8 @@
 
 use std::fs;
 use std::io;
+use std::os::fd::AsRawFd;
+use std::os::unix::fs::{FileTypeExt, PermissionsExt};
 use std::os::unix::net::{UnixListener, UnixStream};
 use std::path::Path;
 use std::sync::Arc;
@@ -25,13 +27,49 @@ use crate::serial_io::IpcToSerial;
 const TAPE_BATCH_MAX: usize = 32;
 
 pub struct IpcChannels {
-    pub cmd_tx: Producer<EngineCmd>,
+    pub cmd_tx: Producer<RtCommand>,
     pub traj_tx: Producer<StagedTrajectory>,
+    pub traj_recycle_rx: Consumer<StagedTrajectory>,
     pub serial_tx: Producer<IpcToSerial>,
     pub telem_rx: Consumer<TelemetrySnapshot>,
     pub tape_rx: Consumer<TapeSample>,
     pub ser_event_rx: Consumer<IpcEvent>,
-    pub rt_event_rx: Consumer<IpcEvent>,
+    pub rt_event_rx: Consumer<RtEvent>,
+}
+
+fn bind_secure_unix(sock_path: &Path) -> io::Result<UnixListener> {
+    if let Ok(meta) = fs::symlink_metadata(sock_path) {
+        if !meta.file_type().is_socket() {
+            return Err(io::Error::new(
+                io::ErrorKind::AlreadyExists,
+                format!("{} exists and is not a socket", sock_path.display()),
+            ));
+        }
+        match UnixStream::connect(sock_path) {
+            Ok(_) => {
+                return Err(io::Error::new(
+                    io::ErrorKind::AddrInUse,
+                    format!(
+                        "another sp2-daemon is already listening on {}",
+                        sock_path.display()
+                    ),
+                ));
+            }
+            Err(e) if e.kind() == io::ErrorKind::ConnectionRefused => {
+                fs::remove_file(sock_path)?;
+            }
+            Err(e) => return Err(e),
+        }
+    }
+    if let Some(parent) = sock_path.parent()
+        && !parent.as_os_str().is_empty()
+    {
+        fs::create_dir_all(parent)?;
+    }
+    let listener = UnixListener::bind(sock_path)?;
+    fs::set_permissions(sock_path, fs::Permissions::from_mode(0o600))?;
+    listener.set_nonblocking(true)?;
+    Ok(listener)
 }
 
 pub fn run_ipc_thread(
@@ -41,21 +79,14 @@ pub fn run_ipc_thread(
     estop: Arc<AtomicBool>,
     mut ch: IpcChannels,
 ) -> io::Result<()> {
-    if sock_path.exists() {
-        let _ = fs::remove_file(sock_path);
-    }
-    if let Some(parent) = sock_path.parent() {
-        fs::create_dir_all(parent)?;
-    }
-    let listener = UnixListener::bind(sock_path)?;
-    listener.set_nonblocking(true)?;
+    let listener = bind_secure_unix(sock_path)?;
 
     while !shutdown.load(Ordering::Relaxed) {
-        // Drain stale ring data while no client is attached so buffers stay fresh.
         while ch.telem_rx.pop().is_ok() {}
         while ch.tape_rx.pop().is_ok() {}
         while ch.ser_event_rx.pop().is_ok() {}
         while ch.rt_event_rx.pop().is_ok() {}
+        while ch.traj_recycle_rx.pop().is_ok() {}
 
         match listener.accept() {
             Ok((stream, _)) => {
@@ -76,6 +107,17 @@ pub fn run_ipc_thread(
     Ok(())
 }
 
+fn poll_readable(stream: &UnixStream, timeout_ms: i32) -> bool {
+    let mut pfd = libc::pollfd {
+        fd: stream.as_raw_fd(),
+        events: libc::POLLIN,
+        revents: 0,
+    };
+    // SAFETY: valid pollfd pointer for 1 fd.
+    let rc = unsafe { libc::poll(&mut pfd, 1, timeout_ms) };
+    rc > 0 && (pfd.revents & (libc::POLLIN | libc::POLLHUP | libc::POLLERR)) != 0
+}
+
 fn serve_client(
     mut stream: UnixStream,
     origin: Instant,
@@ -83,25 +125,34 @@ fn serve_client(
     estop: &AtomicBool,
     ch: &mut IpcChannels,
 ) {
-    let _ = stream.set_read_timeout(Some(Duration::from_millis(2)));
-    let _ = stream.set_write_timeout(Some(Duration::from_millis(20)));
+    if stream.set_nonblocking(true).is_err() {
+        return;
+    }
+    let mut reader = FrameReader::new();
     let mut tape_buf = Vec::with_capacity(TAPE_BATCH_MAX * TAPE_SAMPLE_BYTES);
 
     while !shutdown.load(Ordering::Relaxed) {
-        match read_ipc_frame(&mut stream) {
-            Ok((kind, payload)) => {
-                if !handle_client_frame(&mut stream, kind, &payload, origin, shutdown, estop, ch) {
-                    return;
+        while ch.traj_recycle_rx.pop().is_ok() {}
+
+        let _ = poll_readable(&stream, 2);
+        loop {
+            match reader.try_read(&mut stream) {
+                Ok(Some((kind, payload))) => {
+                    if !handle_client_frame(
+                        &mut stream,
+                        kind,
+                        &payload,
+                        origin,
+                        shutdown,
+                        estop,
+                        ch,
+                    ) {
+                        return;
+                    }
                 }
+                Ok(None) => break,
+                Err(_) => return,
             }
-            Err(e)
-                if matches!(
-                    e.kind(),
-                    io::ErrorKind::WouldBlock
-                        | io::ErrorKind::TimedOut
-                        | io::ErrorKind::Interrupted
-                ) => {}
-            Err(_) => return,
         }
 
         if !flush_to_client(&mut stream, ch, &mut tape_buf) {
@@ -120,22 +171,42 @@ fn handle_client_frame(
     ch: &mut IpcChannels,
 ) -> bool {
     match kind {
-        KIND_BIN_POSE => {
-            if let Some((pose, ttl_s)) = decode_fast_target(payload) {
+        KIND_BIN_POSE => match decode_fast_target(payload) {
+            Some((pose, ttl_s)) => {
                 let expires_at = elapsed_s(origin) + ttl_s.clamp(0.005, 5.0);
-                let _ = ch
-                    .cmd_tx
-                    .push(EngineCmd::SetPoseTarget { pose, expires_at });
+                let _ = ch.cmd_tx.push(RtCommand {
+                    ipc_id: None,
+                    cmd: EngineCmd::SetPoseTarget { pose, expires_at },
+                });
+                true
             }
-            true
-        }
-        KIND_BIN_CRANK => {
-            if let Some((q, ttl_s)) = decode_fast_target(payload) {
+            None => send_event(
+                stream,
+                &IpcEvent::Reply {
+                    id: 0,
+                    ok: false,
+                    text: "invalid binary pose target".to_string(),
+                },
+            ),
+        },
+        KIND_BIN_CRANK => match decode_fast_target(payload) {
+            Some((q, ttl_s)) => {
                 let expires_at = elapsed_s(origin) + ttl_s.clamp(0.005, 5.0);
-                let _ = ch.cmd_tx.push(EngineCmd::SetCrankTarget { q, expires_at });
+                let _ = ch.cmd_tx.push(RtCommand {
+                    ipc_id: None,
+                    cmd: EngineCmd::SetCrankTarget { q, expires_at },
+                });
+                true
             }
-            true
-        }
+            None => send_event(
+                stream,
+                &IpcEvent::Reply {
+                    id: 0,
+                    ok: false,
+                    text: "invalid binary crank target".to_string(),
+                },
+            ),
+        },
         KIND_JSON_CMD => match serde_json::from_slice::<IpcCommand>(payload) {
             Ok(cmd) => dispatch_json_cmd(stream, cmd, origin, shutdown, estop, ch),
             Err(e) => send_event(
@@ -147,8 +218,39 @@ fn handle_client_frame(
                 },
             ),
         },
-        _ => true,
+        other => {
+            let _ = send_event(
+                stream,
+                &IpcEvent::Reply {
+                    id: 0,
+                    ok: false,
+                    text: format!("unknown IPC frame kind 0x{other:02x}"),
+                },
+            );
+            false
+        }
     }
+}
+
+fn push_rt_cmd(stream: &mut UnixStream, id: u64, cmd: EngineCmd, ch: &mut IpcChannels) -> bool {
+    if ch
+        .cmd_tx
+        .push(RtCommand {
+            ipc_id: Some(id),
+            cmd,
+        })
+        .is_err()
+    {
+        return send_event(
+            stream,
+            &IpcEvent::Reply {
+                id,
+                ok: false,
+                text: "cmd queue full".to_string(),
+            },
+        );
+    }
+    true
 }
 
 fn dispatch_json_cmd(
@@ -170,51 +272,29 @@ fn dispatch_json_cmd(
         ),
         IpcCommand::Stop { id } => {
             estop.store(true, Ordering::Release);
-            let _ = ch.cmd_tx.push(EngineCmd::Stop);
-            send_event(
-                stream,
-                &IpcEvent::Reply {
-                    id,
-                    ok: true,
-                    text: "stop".to_string(),
-                },
-            )
+            push_rt_cmd(stream, id, EngineCmd::Stop, ch)
         }
-        IpcCommand::Hold { id } => {
-            let ok = ch.cmd_tx.push(EngineCmd::Hold).is_ok();
-            send_event(
-                stream,
-                &IpcEvent::Reply {
-                    id,
-                    ok,
-                    text: if ok { "hold" } else { "cmd queue full" }.to_string(),
-                },
-            )
-        }
+        IpcCommand::Hold { id } => push_rt_cmd(stream, id, EngineCmd::Hold, ch),
         IpcCommand::Power { id, action, leg } => match PowerAction::parse(&action) {
             Ok(act) => {
+                // On Power(stop), freeze engine trim/hold without triggering a second duplicate
+                // PowerStop frame from rt-tick; the single POWER(stop) goes via ipc_rx -> G474.
                 if act == PowerAction::Stop {
-                    estop.store(true, Ordering::Release);
+                    let _ = ch.cmd_tx.push(RtCommand {
+                        ipc_id: None,
+                        cmd: EngineCmd::Stop,
+                    });
                 }
-                if ch
-                    .serial_tx
-                    .push(IpcToSerial::Power {
+                forward_serial(
+                    stream,
+                    id,
+                    IpcToSerial::Power {
                         ipc_id: id,
                         action: act,
                         leg,
-                    })
-                    .is_err()
-                {
-                    return send_event(
-                        stream,
-                        &IpcEvent::Reply {
-                            id,
-                            ok: false,
-                            text: "serial RPC queue full".to_string(),
-                        },
-                    );
-                }
-                true
+                    },
+                    ch,
+                )
             }
             Err(e) => send_event(
                 stream,
@@ -267,44 +347,18 @@ fn dispatch_json_cmd(
             }
             true
         }
-        IpcCommand::StartTrajectory { id } => {
-            let ok = ch
-                .cmd_tx
-                .push(EngineCmd::StartTrajectory {
-                    start_t: elapsed_s(origin),
-                })
-                .is_ok();
-            send_event(
-                stream,
-                &IpcEvent::Reply {
-                    id,
-                    ok,
-                    text: if ok { "started" } else { "cmd queue full" }.to_string(),
-                },
-            )
-        }
+        IpcCommand::StartTrajectory { id } => push_rt_cmd(
+            stream,
+            id,
+            EngineCmd::StartTrajectory {
+                start_t: elapsed_s(origin),
+            },
+            ch,
+        ),
         IpcCommand::SetCalZero { id, cal } => {
-            let ok = ch.cmd_tx.push(EngineCmd::SetCalZero(cal)).is_ok();
-            send_event(
-                stream,
-                &IpcEvent::Reply {
-                    id,
-                    ok,
-                    text: if ok { "cal set" } else { "cmd queue full" }.to_string(),
-                },
-            )
+            push_rt_cmd(stream, id, EngineCmd::SetCalZero(cal), ch)
         }
-        IpcCommand::ClearTrip { id } => {
-            let ok = ch.cmd_tx.push(EngineCmd::ClearTrip).is_ok();
-            send_event(
-                stream,
-                &IpcEvent::Reply {
-                    id,
-                    ok,
-                    text: if ok { "cleared" } else { "cmd queue full" }.to_string(),
-                },
-            )
-        }
+        IpcCommand::ClearTrip { id } => push_rt_cmd(stream, id, EngineCmd::ClearTrip, ch),
         IpcCommand::Shutdown { id } => {
             let _ = send_event(
                 stream,
@@ -341,29 +395,26 @@ fn forward_serial(
 }
 
 fn flush_to_client(stream: &mut UnixStream, ch: &mut IpcChannels, tape_buf: &mut Vec<u8>) -> bool {
-    // 1. Drain events first so RPC replies and trip notices return with minimal latency.
     while let Ok(ev) = ch.ser_event_rx.pop() {
         if !send_event(stream, &ev) {
             return false;
         }
     }
     while let Ok(ev) = ch.rt_event_rx.pop() {
-        if !send_event(stream, &ev) {
+        if !send_event(stream, &ev.into_ipc()) {
             return false;
         }
     }
-    // 2. Send newest telemetry snapshot (coalesce any older unread ones).
     let mut newest = None;
     while let Ok(snap) = ch.telem_rx.pop() {
         newest = Some(snap);
     }
     if let Some(snap) = newest {
         let bytes = snap.to_bytes();
-        if write_ipc_frame(stream, KIND_BIN_TELEMETRY, &bytes).is_err() {
+        if write_frame_bounded(stream, KIND_BIN_TELEMETRY, &bytes).is_err() {
             return false;
         }
     }
-    // 3. Batch up to TAPE_BATCH_MAX 800 Hz tape samples per write.
     tape_buf.clear();
     let mut n = 0;
     while n < TAPE_BATCH_MAX {
@@ -375,12 +426,54 @@ fn flush_to_client(stream: &mut UnixStream, ch: &mut IpcChannels, tape_buf: &mut
             Err(_) => break,
         }
     }
-    tape_buf.is_empty() || write_ipc_frame(stream, KIND_BIN_TAPE, tape_buf).is_ok()
+    tape_buf.is_empty() || write_frame_bounded(stream, KIND_BIN_TAPE, tape_buf).is_ok()
+}
+
+fn write_frame_bounded(stream: &mut UnixStream, kind: u8, payload: &[u8]) -> io::Result<()> {
+    let mut raw = Vec::with_capacity(5 + payload.len());
+    write_ipc_frame(&mut raw, kind, payload)?;
+    let mut written = 0;
+    let deadline = Instant::now() + Duration::from_millis(20);
+    while written < raw.len() {
+        match io::Write::write(stream, &raw[written..]) {
+            Ok(0) => {
+                return Err(io::Error::new(
+                    io::ErrorKind::WriteZero,
+                    "ipc client write zero",
+                ));
+            }
+            Ok(n) => written += n,
+            Err(e)
+                if matches!(
+                    e.kind(),
+                    io::ErrorKind::WouldBlock | io::ErrorKind::Interrupted
+                ) =>
+            {
+                let now = Instant::now();
+                if now >= deadline {
+                    return Err(io::Error::new(
+                        io::ErrorKind::TimedOut,
+                        "ipc client write timeout",
+                    ));
+                }
+                let mut pfd = libc::pollfd {
+                    fd: stream.as_raw_fd(),
+                    events: libc::POLLOUT,
+                    revents: 0,
+                };
+                let rem = ((deadline - now).as_millis() as i32).clamp(1, 10);
+                // SAFETY: valid pollfd pointer.
+                let _ = unsafe { libc::poll(&mut pfd, 1, rem) };
+            }
+            Err(e) => return Err(e),
+        }
+    }
+    Ok(())
 }
 
 fn send_event(stream: &mut UnixStream, ev: &IpcEvent) -> bool {
     match serde_json::to_vec(ev) {
-        Ok(bytes) => write_ipc_frame(stream, KIND_JSON_EVENT, &bytes).is_ok(),
+        Ok(bytes) => write_frame_bounded(stream, KIND_JSON_EVENT, &bytes).is_ok(),
         Err(_) => false,
     }
 }

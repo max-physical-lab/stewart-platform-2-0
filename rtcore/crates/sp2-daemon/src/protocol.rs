@@ -12,7 +12,8 @@ use std::io::{self, Read, Write};
 
 use serde::{Deserialize, Serialize};
 use sp2_core::LEGS;
-use sp2_core::engine::{MachineState, ModeKind};
+use sp2_core::engine::{EngineCmd, MachineState, ModeKind};
+use sp2_core::safety::GuardTrip;
 use sp2_core::wire::BoardState;
 
 pub const MAX_IPC_FRAME: usize = 8 * 1024 * 1024;
@@ -170,11 +171,69 @@ pub fn decode_fast_target(payload: &[u8]) -> Option<([f64; LEGS], f64)> {
     let mut at = 0;
     let arr = core::array::from_fn(|_| read_f64(payload, &mut at));
     let ttl_s = read_f64(payload, &mut at);
+    if !arr.iter().all(|v| v.is_finite()) || !ttl_s.is_finite() || ttl_s <= 0.0 {
+        return None;
+    }
     Some((arr, ttl_s))
 }
 
+/// Zero-alloc (`Copy`) command wrapper carrying an optional IPC request id for real engine ACKs.
+#[derive(Debug, Clone, Copy)]
+pub struct RtCommand {
+    pub ipc_id: Option<u64>,
+    pub cmd: EngineCmd,
+}
+
+/// Zero-alloc (`Copy`) event from `rt-tick` to `ipc-bridge` (formatted into JSON off-RT).
+#[derive(Debug, Clone, Copy)]
+pub enum RtEvent {
+    CmdReply {
+        id: u64,
+        ok: bool,
+        code: &'static str,
+    },
+    TrajReply {
+        id: u64,
+        ok: bool,
+        samples: usize,
+        busy: bool,
+    },
+    Trip(GuardTrip),
+}
+
+impl RtEvent {
+    pub fn into_ipc(self) -> IpcEvent {
+        match self {
+            Self::CmdReply { id, ok, code } => IpcEvent::Reply {
+                id,
+                ok,
+                text: code.to_string(),
+            },
+            Self::TrajReply {
+                id,
+                ok,
+                samples,
+                busy,
+            } => IpcEvent::Reply {
+                id,
+                ok,
+                text: if ok {
+                    format!("loaded {samples} samples")
+                } else if busy {
+                    "cannot load trajectory while another trajectory is playing".to_string()
+                } else {
+                    "trajectory invalid or exceeds capacity".to_string()
+                },
+            },
+            Self::Trip(trip) => IpcEvent::Trip {
+                reason: trip.to_string(),
+            },
+        }
+    }
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
-#[serde(tag = "cmd", rename_all = "snake_case")]
+#[serde(tag = "cmd", rename_all = "snake_case", deny_unknown_fields)]
 pub enum IpcCommand {
     Ping {
         id: u64,
@@ -258,6 +317,106 @@ pub fn write_ipc_frame(w: &mut impl Write, kind: u8, payload: &[u8]) -> io::Resu
     w.write_all(&(total as u32).to_le_bytes())?;
     w.write_all(&[kind])?;
     w.write_all(payload)
+}
+
+/// Incremental non-blocking IPC frame reader: preserves partial bytes across `WouldBlock`
+/// so large or fragmented frames never desynchronize the UDS byte stream.
+pub struct FrameReader {
+    hdr: [u8; 4],
+    hdr_got: usize,
+    body: Vec<u8>,
+    body_want: usize,
+    body_got: usize,
+}
+
+impl Default for FrameReader {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl FrameReader {
+    pub fn new() -> Self {
+        Self {
+            hdr: [0u8; 4],
+            hdr_got: 0,
+            body: Vec::new(),
+            body_want: 0,
+            body_got: 0,
+        }
+    }
+
+    /// Try to read the next complete `(kind, payload)` frame without blocking.
+    /// Returns `Ok(None)` on `WouldBlock`/`Interrupted`, `Err(UnexpectedEof)` on EOF.
+    pub fn try_read(&mut self, r: &mut impl Read) -> io::Result<Option<(u8, Vec<u8>)>> {
+        loop {
+            if self.body_want == 0 {
+                match r.read(&mut self.hdr[self.hdr_got..]) {
+                    Ok(0) => {
+                        return Err(io::Error::new(
+                            io::ErrorKind::UnexpectedEof,
+                            "ipc client EOF",
+                        ));
+                    }
+                    Ok(n) => {
+                        self.hdr_got += n;
+                        if self.hdr_got < 4 {
+                            continue;
+                        }
+                        let total = u32::from_le_bytes(self.hdr) as usize;
+                        if total == 0 || total > MAX_IPC_FRAME {
+                            return Err(io::Error::new(
+                                io::ErrorKind::InvalidData,
+                                format!("invalid ipc frame length {total}"),
+                            ));
+                        }
+                        self.body_want = total;
+                        self.body_got = 0;
+                        self.body.resize(total, 0);
+                    }
+                    Err(e)
+                        if matches!(
+                            e.kind(),
+                            io::ErrorKind::WouldBlock | io::ErrorKind::Interrupted
+                        ) =>
+                    {
+                        return Ok(None);
+                    }
+                    Err(e) => return Err(e),
+                }
+            } else {
+                match r.read(&mut self.body[self.body_got..self.body_want]) {
+                    Ok(0) => {
+                        return Err(io::Error::new(
+                            io::ErrorKind::UnexpectedEof,
+                            "ipc client EOF mid-frame",
+                        ));
+                    }
+                    Ok(n) => {
+                        self.body_got += n;
+                        if self.body_got < self.body_want {
+                            continue;
+                        }
+                        let full = std::mem::take(&mut self.body);
+                        self.hdr_got = 0;
+                        self.body_want = 0;
+                        self.body_got = 0;
+                        let kind = full[0];
+                        return Ok(Some((kind, full[1..].to_vec())));
+                    }
+                    Err(e)
+                        if matches!(
+                            e.kind(),
+                            io::ErrorKind::WouldBlock | io::ErrorKind::Interrupted
+                        ) =>
+                    {
+                        return Ok(None);
+                    }
+                    Err(e) => return Err(e),
+                }
+            }
+        }
+    }
 }
 
 pub fn read_ipc_frame(r: &mut impl Read) -> io::Result<(u8, Vec<u8>)> {

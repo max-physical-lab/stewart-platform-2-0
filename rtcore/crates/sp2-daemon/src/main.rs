@@ -18,17 +18,25 @@ extern "C" fn handle_signal(_sig: libc::c_int) {
 }
 
 fn install_signals() {
-    // SAFETY: signal handler writes only a lock-free AtomicBool.
+    // SAFETY: `sigaction` with a handler writing only a lock-free AtomicBool.
     unsafe {
-        libc::signal(
-            libc::SIGINT,
-            handle_signal as *const () as libc::sighandler_t,
-        );
-        libc::signal(
-            libc::SIGTERM,
-            handle_signal as *const () as libc::sighandler_t,
-        );
+        let mut sa: libc::sigaction = std::mem::zeroed();
+        sa.sa_sigaction = handle_signal as *const () as usize;
+        libc::sigemptyset(&mut sa.sa_mask);
+        sa.sa_flags = 0;
+        libc::sigaction(libc::SIGINT, &sa, std::ptr::null_mut());
+        libc::sigaction(libc::SIGTERM, &sa, std::ptr::null_mut());
     }
+}
+
+fn parse_pos_finite(name: &str, raw: &str) -> Result<f64, String> {
+    let v = raw
+        .parse::<f64>()
+        .map_err(|_| format!("invalid {name} {raw:?}"))?;
+    if !v.is_finite() || v <= 0.0 {
+        return Err(format!("{name} must be finite > 0, got {v}"));
+    }
+    Ok(v)
 }
 
 fn run(args: &[String]) -> ExitCode {
@@ -71,22 +79,26 @@ fn run(args: &[String]) -> ExitCode {
                 cfg_path = Some(PathBuf::from(v));
                 i += 2;
             }
-            ("--rate", Some(v)) => {
-                let Ok(r) = v.parse::<f64>() else {
-                    eprintln!("sp2-daemon: invalid --rate {v:?}");
+            ("--rate", Some(v)) => match parse_pos_finite("--rate", v) {
+                Ok(r) => {
+                    rate_hz = r;
+                    i += 2;
+                }
+                Err(e) => {
+                    eprintln!("sp2-daemon: {e}");
                     return ExitCode::from(2);
-                };
-                rate_hz = r;
-                i += 2;
-            }
-            ("--link-timeout", Some(v)) => {
-                let Ok(t) = v.parse::<f64>() else {
-                    eprintln!("sp2-daemon: invalid --link-timeout {v:?}");
+                }
+            },
+            ("--link-timeout", Some(v)) => match parse_pos_finite("--link-timeout", v) {
+                Ok(t) => {
+                    link_timeout_s = t;
+                    i += 2;
+                }
+                Err(e) => {
+                    eprintln!("sp2-daemon: {e}");
                     return ExitCode::from(2);
-                };
-                link_timeout_s = t;
-                i += 2;
-            }
+                }
+            },
             _ => {
                 eprintln!("sp2-daemon: unknown or incomplete argument {key:?}");
                 return ExitCode::from(2);
@@ -123,7 +135,7 @@ fn run(args: &[String]) -> ExitCode {
     install_signals();
     let shutdown = Arc::new(AtomicBool::new(false));
     let sh_watch = Arc::clone(&shutdown);
-    let _sig_poller = std::thread::Builder::new()
+    let sig_poller = std::thread::Builder::new()
         .name("sig-watch".to_string())
         .spawn(move || {
             while !sh_watch.load(Ordering::Relaxed) {
@@ -133,7 +145,8 @@ fn run(args: &[String]) -> ExitCode {
                 }
                 std::thread::sleep(std::time::Duration::from_millis(20));
             }
-        });
+        })
+        .ok();
 
     let (serial_cfg, lash, rise, rebase) = match cfg_file {
         Some(c) => {
@@ -173,7 +186,12 @@ fn run(args: &[String]) -> ExitCode {
         rebase,
     };
 
-    match run_daemon(opts, shutdown) {
+    let res = run_daemon(opts, Arc::clone(&shutdown));
+    shutdown.store(true, Ordering::Release);
+    if let Some(h) = sig_poller {
+        let _ = h.join();
+    }
+    match res {
         Ok(()) => ExitCode::SUCCESS,
         Err(e) => {
             eprintln!("sp2-daemon fatal: {e}");
@@ -199,5 +217,21 @@ mod tests {
     #[test]
     fn missing_args_exits_usage() {
         assert_eq!(run(&[]), ExitCode::from(2));
+    }
+
+    #[test]
+    fn non_finite_or_non_positive_rate_and_timeout_rejected() {
+        assert_eq!(
+            run(&["--rate".to_string(), "NaN".to_string()]),
+            ExitCode::from(2)
+        );
+        assert_eq!(
+            run(&["--link-timeout".to_string(), "inf".to_string()]),
+            ExitCode::from(2)
+        );
+        assert_eq!(
+            run(&["--link-timeout".to_string(), "0".to_string()]),
+            ExitCode::from(2)
+        );
     }
 }

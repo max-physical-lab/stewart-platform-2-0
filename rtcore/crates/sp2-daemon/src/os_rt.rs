@@ -41,7 +41,7 @@ fn promote_platform(period_s: f64, computation_s: f64, constraint_s: f64) -> Res
     unsafe extern "C" {
         fn pthread_set_qos_class_self_np(qos_class: u32, relative_priority: i32) -> i32;
         fn mach_timebase_info(info: *mut MachTimebaseInfo) -> i32;
-        fn mach_thread_self() -> u32;
+        fn pthread_mach_thread_np(thread: libc::pthread_t) -> u32;
         fn thread_policy_set(
             thread: u32,
             flavor: u32,
@@ -51,6 +51,7 @@ fn promote_platform(period_s: f64, computation_s: f64, constraint_s: f64) -> Res
     }
 
     // SAFETY: POSIX/Mach thread-self calls with valid stack pointers.
+    // `pthread_mach_thread_np` borrows the thread port without incrementing send rights.
     unsafe {
         let rc = pthread_set_qos_class_self_np(QOS_CLASS_USER_INTERACTIVE, 0);
         if rc != 0 {
@@ -68,7 +69,8 @@ fn promote_platform(period_s: f64, computation_s: f64, constraint_s: f64) -> Res
             constraint: (constraint_s * per_s) as u32,
             preemptible: 0,
         };
-        let kr = thread_policy_set(mach_thread_self(), THREAD_TIME_CONSTRAINT_POLICY, &pol, 4);
+        let mach_tid = pthread_mach_thread_np(libc::pthread_self());
+        let kr = thread_policy_set(mach_tid, THREAD_TIME_CONSTRAINT_POLICY, &pol, 4);
         if kr != 0 {
             return Err(format!("thread_policy_set(time_constraint) failed ({kr})"));
         }
@@ -78,16 +80,35 @@ fn promote_platform(period_s: f64, computation_s: f64, constraint_s: f64) -> Res
 
 #[cfg(target_os = "linux")]
 fn promote_platform(_period_s: f64, _computation_s: f64, _constraint_s: f64) -> Result<(), String> {
+    let mut warnings: Vec<String> = Vec::new();
     // SAFETY: best-effort mlockall + SCHED_FIFO on calling thread.
     unsafe {
-        let _ = libc::mlockall(libc::MCL_CURRENT | libc::MCL_FUTURE);
-        let param = libc::sched_param { sched_priority: 80 };
+        if libc::mlockall(libc::MCL_CURRENT | libc::MCL_FUTURE) != 0 {
+            warnings.push(format!(
+                "mlockall failed ({})",
+                std::io::Error::last_os_error()
+            ));
+        }
+        let pmin = libc::sched_get_priority_min(libc::SCHED_FIFO);
+        let pmax = libc::sched_get_priority_max(libc::SCHED_FIFO);
+        let prio = if pmin >= 0 && pmax >= pmin {
+            80.clamp(pmin, pmax)
+        } else {
+            50
+        };
+        let param = libc::sched_param {
+            sched_priority: prio,
+        };
         let rc = libc::pthread_setschedparam(libc::pthread_self(), libc::SCHED_FIFO, &param);
         if rc != 0 {
-            return Err(format!("pthread_setschedparam(SCHED_FIFO) failed ({rc})"));
+            warnings.push(format!("pthread_setschedparam(SCHED_FIFO) failed ({rc})"));
         }
     }
-    Ok(())
+    if warnings.is_empty() {
+        Ok(())
+    } else {
+        Err(warnings.join("; "))
+    }
 }
 
 #[cfg(not(any(target_os = "macos", target_os = "linux")))]

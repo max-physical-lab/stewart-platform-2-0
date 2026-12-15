@@ -118,11 +118,14 @@ pub fn run_serial_thread(
     cfg: SerialConfig,
     origin: Instant,
     shutdown: Arc<AtomicBool>,
+    power_stop_pending: Arc<AtomicBool>,
     mut ch: SerialChannels,
 ) {
     let mut seq: u16 = 0;
     let mut backoff_ms = RECONNECT_MIN_MS;
     while !shutdown.load(Ordering::Relaxed) {
+        drain_offline(&mut ch, "link offline");
+        power_stop_pending.store(false, Ordering::Release);
         let _ = ch.rt_tx.push(SerialToRt {
             link_up: false,
             status: None,
@@ -143,6 +146,8 @@ pub fn run_serial_thread(
         match handshake(&port, &cfg, &mut dec, &mut seq, origin, &shutdown) {
             Ok(first_snap) => {
                 backoff_ms = RECONNECT_MIN_MS;
+                drain_offline(&mut ch, "stale command queued before reconnect");
+                power_stop_pending.store(false, Ordering::Release);
                 let _ = ch.rt_tx.push(SerialToRt {
                     link_up: true,
                     status: Some(first_snap),
@@ -151,17 +156,27 @@ pub fn run_serial_thread(
                     up: true,
                     reason: "connected".to_string(),
                 });
-                let why =
-                    pump_connected(&port, &cfg, &mut dec, &mut seq, origin, &shutdown, &mut ch);
-                // Best-effort brake-and-hold stop on loss or shutdown (never release).
+                let why = pump_connected(
+                    &port,
+                    &cfg,
+                    &mut dec,
+                    &mut seq,
+                    origin,
+                    &shutdown,
+                    &power_stop_pending,
+                    &mut ch,
+                );
+                // Best-effort brake-and-hold stop on loss or shutdown (0x00 resync + 10 ms drain).
                 seq = seq.wrapping_add(1);
                 if let Ok(bytes) = encode(&WireMsg::Power(PowerCmd {
                     seq,
                     action: PowerAction::Stop,
                     leg: None,
                 })) {
-                    let _ = port.write_all_bounded(&bytes, 20);
+                    let _ = port.write_resync_frame(&bytes, 20);
+                    thread::sleep(Duration::from_millis(10));
                 }
+                drain_offline(&mut ch, &why);
                 let _ = ch.rt_tx.push(SerialToRt {
                     link_up: false,
                     status: None,
@@ -172,6 +187,7 @@ pub fn run_serial_thread(
                 });
             }
             Err(why) => {
+                drain_offline(&mut ch, &why);
                 let _ = ch.event_tx.push(IpcEvent::LinkState {
                     up: false,
                     reason: format!("handshake: {why}"),
@@ -183,6 +199,28 @@ pub fn run_serial_thread(
     }
 }
 
+fn ipc_id_of(rpc: &IpcToSerial) -> u64 {
+    match rpc {
+        IpcToSerial::Power { ipc_id, .. }
+        | IpcToSerial::Origin { ipc_id, .. }
+        | IpcToSerial::Fan { ipc_id, .. }
+        | IpcToSerial::Light { ipc_id, .. }
+        | IpcToSerial::Mpwr { ipc_id, .. }
+        | IpcToSerial::Aux { ipc_id, .. } => *ipc_id,
+    }
+}
+
+fn drain_offline(ch: &mut SerialChannels, why: &str) {
+    while ch.rt_rx.pop().is_ok() {}
+    while let Ok(rpc) = ch.ipc_rx.pop() {
+        let _ = ch.event_tx.push(IpcEvent::Reply {
+            id: ipc_id_of(&rpc),
+            ok: false,
+            text: format!("refused: {why}"),
+        });
+    }
+}
+
 fn sleep_interruptible(shutdown: &AtomicBool, total_ms: u64) {
     let end = Instant::now() + Duration::from_millis(total_ms);
     while !shutdown.load(Ordering::Relaxed) && Instant::now() < end {
@@ -190,6 +228,7 @@ fn sleep_interruptible(shutdown: &AtomicBool, total_ms: u64) {
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 fn pump_connected(
     port: &PortFd,
     cfg: &SerialConfig,
@@ -197,6 +236,7 @@ fn pump_connected(
     seq: &mut u16,
     origin: Instant,
     shutdown: &AtomicBool,
+    power_stop_pending: &AtomicBool,
     ch: &mut SerialChannels,
 ) -> String {
     let mut buf = [0u8; 4096];
@@ -204,7 +244,7 @@ fn pump_connected(
     let mut pending: HashMap<u16, (u64, f64)> = HashMap::new();
 
     while !shutdown.load(Ordering::Relaxed) {
-        if let Err(why) = flush_outbound(port, seq, origin, ch, &mut pending) {
+        if let Err(why) = flush_outbound(port, seq, origin, power_stop_pending, ch, &mut pending) {
             fail_pending(&mut pending, &mut ch.event_tx, &why);
             return why;
         }
@@ -212,7 +252,9 @@ fn pump_connected(
             Ok(true) => match port.read_nonblock(&mut buf) {
                 Ok(n) if n > 0 => {
                     for msg in dec.feed(&buf[..n]) {
-                        last_rx = elapsed_s(origin);
+                        if matches!(msg, WireMsg::Status(_)) {
+                            last_rx = elapsed_s(origin);
+                        }
                         handle_wire_msg(msg, ch, &mut pending);
                     }
                 }
@@ -245,11 +287,12 @@ fn flush_outbound(
     port: &PortFd,
     seq: &mut u16,
     origin: Instant,
+    power_stop_pending: &AtomicBool,
     ch: &mut SerialChannels,
     pending: &mut HashMap<u16, (u64, f64)>,
 ) -> Result<(), String> {
     let mut latest_target: Option<(f64, [f64; LEGS])> = None;
-    let mut stop_now = false;
+    let mut stop_now = power_stop_pending.swap(false, Ordering::AcqRel);
     while let Ok(item) = ch.rt_rx.pop() {
         match item {
             RtToSerial::PowerStop => stop_now = true,
@@ -264,8 +307,11 @@ fn flush_outbound(
             leg: None,
         }))
         .map_err(|e| e.0)?;
-        port.write_all_bounded(&bytes, 80)
+        port.write_resync_frame(&bytes, 80)
             .map_err(|e| format!("write stop: {e}"))?;
+        // Reject any queued IPC RPCs (e.g. stale Power(enable)) so they cannot override stop.
+        drain_offline(ch, "superseded by emergency stop");
+        return Ok(());
     } else if let Some((tag_s, q)) = latest_target {
         let bytes = encode(&WireMsg::Target(Target { tag_s, q })).map_err(|e| e.0)?;
         port.write_all_bounded(&bytes, 80)
