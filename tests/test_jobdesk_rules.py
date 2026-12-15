@@ -115,8 +115,18 @@ def test_what_acts_on_felix_by_nature_goes_there_out_of_the_pool_but_a_build_or_
 
 @pytest.mark.parametrize(
     ("cmd", "reads"),
-    [(TASKS["lint"]["cmd"], False), ("npm run lint", False), (TASKS["fw-test"]["cmd"], False)]
-    + [("sh tools/lint.sh && sh tools/test-one.sh tests/test_delivery.py", True), ("sh tools/test-one.sh tests/test_delivery.py", True)],
+    [
+        (TASKS["lint"]["cmd"], False),
+        ("npm run lint", False),
+        (TASKS["fw-test"]["cmd"], False),
+        (TASKS["rust-test"]["cmd"], False),
+        (TASKS["rust-lint"]["cmd"], False),
+    ]
+    + [
+        ("sh tools/lint.sh && sh tools/test-one.sh tests/test_delivery.py", True),
+        (f"{TASKS['rust-test']['cmd']} && sh tools/test-one.sh tests/test_delivery.py", True),
+        ("sh tools/test-one.sh tests/test_delivery.py", True),
+    ],
 )
 def test_only_a_command_that_reads_no_built_product_says_so(cmd, reads):
     assert any(r.get("assets") is False and re.search(r["match"], cmd) for r in RULES) is not reads

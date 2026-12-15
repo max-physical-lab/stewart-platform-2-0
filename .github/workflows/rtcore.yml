@@ -3,6 +3,7 @@ name: rtcore
 
 on:
   push:
+    branches: [main]
     paths: ["rtcore/**", "rust-toolchain.toml", "tests/fixtures/wire_frames.json", ".github/workflows/rtcore.yml"]
   pull_request:
     paths: ["rtcore/**", "rust-toolchain.toml", "tests/fixtures/wire_frames.json", ".github/workflows/rtcore.yml"]
@@ -31,14 +32,16 @@ jobs:
             ~/.cargo/git
             rtcore/target
           key: rtcore-${{ runner.os }}-${{ hashFiles('rust-toolchain.toml', 'rtcore/Cargo.toml', 'rtcore/Cargo.lock') }}
+          restore-keys: |
+            rtcore-${{ runner.os }}-
 
       - name: Format check
         run: cargo fmt --manifest-path rtcore/Cargo.toml --all -- --check
 
       - name: Clippy
         run: |
-          cargo clippy --manifest-path rtcore/Cargo.toml --all-targets -- -D warnings
-          cargo clippy --manifest-path rtcore/Cargo.toml -p sp2-py --features extension-module -- -D warnings
+          cargo clippy --locked --manifest-path rtcore/Cargo.toml --all-targets -- -D warnings
+          cargo clippy --locked --manifest-path rtcore/Cargo.toml -p sp2-py --features extension-module -- -D warnings
 
       - name: Unit tests
-        run: cargo test --manifest-path rtcore/Cargo.toml
+        run: cargo test --locked --manifest-path rtcore/Cargo.toml
