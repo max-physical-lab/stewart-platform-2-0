@@ -38,7 +38,7 @@ from .plate import SQUARE, plate_target
 from .stickers import STICKERS
 from .target import Target, detect, detector
 
-BIND, PORT = paths.LOOPBACK, paths.port("camd")  # (deploy/hooks/launch.sh binds the deployed one to felix's tailnet address)
+BIND, PORT = paths.bind_addr("camd"), paths.port("camd")  # deploy/ops.json (loopback: other machines reach it through the hub, #1207)
 OUT = paths.board_dir()
 IMG_EVERY = 0.5  # s between saved images in mode=plate
 LENS_MIN = 20  # corners a lens-mode frame needs to be kept

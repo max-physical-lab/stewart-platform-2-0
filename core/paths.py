@@ -144,13 +144,6 @@ def url(service: str) -> str:
     return ep.url(endpoints(), service)
 
 
-def own_url(service: str) -> str:
-    """The service on this machine's loopback: the one beside the caller, or nobody (camd listens there as well as on its tailnet address). For what
-    needs the one beside it: camd's frames are stamped with its machine's monotonic clock, and an emulated hub elsewhere never films with the real
-    camera (#1207); a camd started before #1207, on loopback only, is reached the same way."""
-    return f"http://{LOOPBACK}:{port(service)}"
-
-
 def ssh(host: str) -> str:
     return ep.ssh(endpoints(), host)
 

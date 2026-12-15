@@ -204,7 +204,7 @@ def sweep(hub: str, roi: tuple[int, int, int, int] | None, passes: int = 2, save
     from host.client.api import Client  # lazy: defers aiohttp
 
     def camd(query: str) -> None:
-        urllib.request.urlopen(urllib.request.Request(paths.own_url("camd") + query, method="POST"), timeout=10).close()
+        urllib.request.urlopen(urllib.request.Request(paths.url("camd") + query, method="POST"), timeout=10).close()
 
     order = [*LEVELS, *reversed(LEVELS)][: len(LEVELS) * passes]
     name = f"lampcurve-{int(time.time())}"

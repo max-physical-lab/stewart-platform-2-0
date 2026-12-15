@@ -408,14 +408,14 @@ def test_http_host_and_origin_rule(out):
 
 
 def test_only_the_hubs_allow_list_reaches_camd_from_another_address(monkeypatch):
-    """#1207: on felix's tailnet address camd lets in what the hubs let in: this machine and SP2_ALLOW; any other peer is a 403. It listens on
-    loopback as well, where the hubs beside it ask (paths.own_url)."""
+    """camd's guard is the hubs' (hwc.serve.access): bound anywhere but loopback it lets in this machine and SP2_ALLOW, any other peer is a 403.
+    The deployed one binds loopback (#1207: other machines reach the camera through the hub)."""
     made = []
     monkeypatch.setattr(camd_http, "ThreadingHTTPServer", lambda at, handler: made.append((at, handler)) or SimpleNamespace(serve_forever=lambda: None))
     monkeypatch.setenv("SP2_ALLOW", "100.79.106.79")
     camd_http.serve(cast(Any, None), "100.118.39.104", 8751)
-    ((loop, same), (at, handler)) = made
-    assert loop == ("127.0.0.1", 8751) and at == ("100.118.39.104", 8751) and same is handler
+    ((at, handler),) = made
+    assert at == ("100.118.39.104", 8751)
 
     def answer(peer: str, host: str = "100.118.39.104:8751") -> bytes:
         out = io.BytesIO()
