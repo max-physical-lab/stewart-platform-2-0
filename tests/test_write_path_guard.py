@@ -213,9 +213,9 @@ PENDING = {  # key: (reason, ((path, unit, token), ...)). The test below confirm
         (("host/cranklevel/rigfold.py", "_persist", "def _persist("), ("host/cranklevel/rigfold.py", "_persist", "eng.persist_zero(eng")),
     ),
     ("host/calrun/zerostate.py", "trust_by_board"): (
-        "the board calibration's trust, on the vision thread after the calibrate job (visioncal._run): its one store write is the zeros state (trusted, rev-guarded by Conflict); no leg moves and no zero or current is written, so a Stop has nothing to void",
+        "the vision calibration's trust near home, on the vision thread after the calibrate job (visioncal._proof): its one store write is the zeros state (trusted, rev-guarded by Conflict); no leg moves and no zero or current is written, so a Stop has nothing to void",
         (
-            ("host/camera/visioncal.py", "_run", "zerostate.trust_by_board(self)"),
+            ("host/camera/visioncal.py", "_proof", "zerostate.trust_by_board(self)"),
             ("host/calrun/zerostate.py", "trust_by_board", "store.update("),
         ),
     ),

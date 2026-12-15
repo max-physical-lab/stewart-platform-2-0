@@ -15,7 +15,12 @@ from host.calrun import trusted
 from host.calrun.zerocheck import threshold
 from host.camera import visionzero
 from host.served import realturn
+from space.scene import home_pose
 from tests.livestub import live_stub, session_stub
+
+HOME = home_pose().tolist()
+REST = [-0.3, -0.1, 134.8, 0.0, 0.1, 0.0]  # the unpowered rest after a release from high (#1208, zlook1191 rest A): not near home
+REST_HOME = [-7.8, -1.0, 25.3, -5.6, 0.6, 2.4]  # the unpowered rest after a release at home (rest B: read within 0.35° of home per leg): near home
 
 
 class OwnLock:
@@ -37,8 +42,8 @@ class OwnLock:
         return self._owner == threading.get_ident()
 
 
-def _row(e, read=(10.0, -10.0, 10.0, -10.0, 10.0, -10.0), ok=True, trusted=True):
-    return {"ok": ok, "trusted": trusted, "e_deg": list(e), "read_deg": list(read), "rms_px": 0.5, "why": None if ok else "board not detected"}
+def _row(e, read=(10.0, -10.0, 10.0, -10.0, 10.0, -10.0), ok=True, trusted=True, plate=HOME):
+    return {"ok": ok, "trusted": trusted, "e_deg": list(e), "read_deg": list(read), "rms_px": 0.5, "why": None if ok else "board not detected", "plate": plate}
 
 
 class Fake:
@@ -85,21 +90,47 @@ def test_the_legs_off_are_re_zeroed_to_the_mean_truth_and_checked(monkeypatch, t
     assert vc.steps[:2] == ["still 1 of 2", "still 2 of 2"] and "apply" in vc.steps and "verify" in vc.steps
 
 
-def test_stills_on_the_stickers_write_whole_turns_only_and_keep_each_fraction(monkeypatch, tmp_path):
-    """#1030: the board off, the stickers place the plate; their error against the board is not yet measured, so a Calibrate from them takes
-    the whole turn only (the IMU's blind spot: three alternating legs a tooth off) and leaves a leg a few degrees off to the board."""
-    off = (22.6, 0.3, -22.4, 3.0, 22.5, 0.1)  # (legs 0, 2, 4 a whole turn off; leg 3 past threshold(), not a turn)
-    calls = []
+def _whole_turn_calls(monkeypatch) -> list:
+    calls: list = []
     monkeypatch.setattr(
         visionzero.calwrites,
         "zero_from_truth",
         lambda s, legs, truth, rev, kf, src, _lt, origin=None, stops=None, epoch=None: calls.append((legs, kf)) or {"rev": 8, "turns": {0: 1, 2: -1, 4: 1}},
     )
-    stick = {"target": "stickers"}
-    vc = Fake([{**_row(off), **stick}, {**_row(off), **stick}, {**_row((0.1, 0.3, 0.1, 3.0, 0.0, 0.1)), **stick}], tmp_path / "calib.json")
+    return calls
+
+
+@pytest.mark.parametrize("target", ["board", "stickers"])
+def test_stills_away_from_home_write_whole_turns_only_on_either_target(monkeypatch, tmp_path, target):
+    """#1208: off home the model's crank error grows (REAL 12-14, the board on at the unpowered rest, z 134: legs 0/4/5 read −4.1/−3.1/+4.5° that
+    read within 1.2° at home), so a Calibrate there, on the board or the stickers, takes the whole turn only (the half turn picks the legs) and
+    leaves a leg a few degrees off for a Calibrate near home (the old code wrote the board's fraction there: the zeros it trusted were off at home)."""
+    off = (22.6, 0.3, -22.4, 3.0, 22.5, 0.1)  # (legs 0, 2, 4 a whole turn off; leg 3 past threshold(), not a turn)
+    calls = _whole_turn_calls(monkeypatch)
+    at = {"target": target, "plate": REST}
+    vc = Fake([{**_row(off), **at}, {**_row(off), **at}, {**_row((0.1, 0.3, 0.1, 3.0, 0.0, 0.1)), **at}], tmp_path / "calib.json")
     r = visionzero.calibrate(vc)
-    assert calls == [([0, 2, 4], True)]  # (the half turn picks the legs; keep_fraction: the encoder's fraction stays)
-    assert r["ok"] and "legs [3] read" in r["msg"] and "the fraction is the board's" in r["msg"]
+    assert calls == [([0, 2, 4], True)]  # (keep_fraction: the encoder's fraction stays)
+    assert r["ok"] and r["near"] is False and r["by"] == target and "legs [3] read" in r["msg"] and "judged near home" in r["msg"]
+
+
+def test_stills_near_home_on_the_stickers_write_the_fraction(monkeypatch, tmp_path):
+    """#1030: near home (here the unpowered rest after a release at home) the stickers judge as the board does (stick-1035: within 0.34° of the board, p95, held out): a leg past threshold() is
+    re-zeroed to the full truth, not only its whole turn."""
+    off = (0.1, 0.3, 0.1, 3.0, 0.0, 0.1)
+    calls = _whole_turn_calls(monkeypatch)
+    stick = {"target": "stickers", "plate": REST_HOME}
+    vc = Fake([{**_row(off), **stick}, {**_row(off), **stick}, {**_row((0.1, 0.3, 0.1, 0.2, 0.0, 0.1)), **stick}], tmp_path / "calib.json")
+    r = visionzero.calibrate(vc)
+    assert calls == [([3], False)] and r["ok"] and r["near"] is True and r["by"] == "stickers"
+
+
+def test_a_still_with_no_plate_pose_is_not_near_home(monkeypatch, tmp_path):
+    """A still the judge could not place (no `plate`) cannot show it is near home: whole turns only."""
+    calls = _whole_turn_calls(monkeypatch)
+    vc = Fake([_row((0.0, 0.0, 0.0, 3.0, 0.0, 0.0), plate=None)] * 3, tmp_path / "calib.json")
+    r = visionzero.calibrate(vc)
+    assert calls == [] and r["ok"] and r["near"] is False and r["legs"] == []
 
 
 def _writes_between_stills(vc, **change):

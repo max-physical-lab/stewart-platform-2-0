@@ -291,11 +291,12 @@ class VisionCal:
                 self.busy, self.progress = False, None
 
     def _proof(self, out: dict) -> dict:
-        """What a Calibrate's outcome proves of the zeros (#1183): one on the board that passed is their proof (no still after it); one on the
-        stickers decides whole turns only, so a new still judges them (the zero check); one that did not pass leaves them as they were."""
+        """What a Calibrate's outcome proves of the zeros (#1183, #1208): one near home that passed is their proof, on the board or the stickers
+        (no still after it); one away from home decides whole turns only, so the zero check judges them (it trusts near home only); one that
+        did not pass leaves them as they were."""
         if not out.get("ok"):
             return {"ok": False, "msg": f"calibrate did not pass, the zeros stay as they were: {out.get('msg', '')}"}
-        return zerocheck.run(self) if out.get("by") == "stickers" else zerostate.trust_by_board(self)
+        return zerostate.trust_by_board(self) if out.get("near") else zerocheck.run(self)
 
     def _checked(self, out: dict) -> None:
         """The zero check's outcome kept (`check`) and said: the zeros' flags tell only whether it passed (#432)."""

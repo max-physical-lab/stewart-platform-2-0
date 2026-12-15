@@ -18,6 +18,7 @@ from host.camera import visioncal, visionwork, visionzero
 from host.cal.calstore import CalStore
 from host.camera.visioncal import VisionCal
 from host.rules.applied import TAU_NOMINAL
+from space.scene import home_pose
 from tests.livestub import host_stub, live_stub, resting_machine, session_stub
 
 
@@ -227,11 +228,12 @@ def test_calibrate_arms_the_issuer_and_epoch_before_the_thread_is_woken(store, t
     "out, proof",
     [
         ({"ok": False, "msg": "the two stills disagree"}, None),  # (#1183: a failed Calibrate trusted the zeros and cleared the slip guard's refusal)
-        ({"ok": True, "msg": "re-zeroed", "by": "board"}, "board"),
-        ({"ok": True, "msg": "re-zeroed", "by": "stickers"}, "check"),  # (#1030: whole turns only: a new still judges the zeros)
+        ({"ok": True, "msg": "re-zeroed", "by": "board", "near": True}, "board"),
+        ({"ok": True, "msg": "re-zeroed", "by": "stickers", "near": True}, "board"),  # (#1030: near home the stickers judge as the board does)
+        ({"ok": True, "msg": "re-zeroed", "by": "board", "near": False}, "check"),  # (#1208: away from home, whole turns only: the check judges)
     ],
 )
-def test_a_calibrate_proves_the_zeros_only_when_it_passed_and_by_the_board(store, tmp_path, monkeypatch, out, proof):
+def test_a_calibrate_proves_the_zeros_only_when_it_passed_near_home(store, tmp_path, monkeypatch, out, proof):
     seen = []
     monkeypatch.setattr(visionzero, "calibrate", lambda vc, issuer=None, epoch=None: out)
     monkeypatch.setattr(visioncal.zerostate, "trust_by_board", lambda vc: seen.append("board") or {"ok": True, "msg": "trusted"})
@@ -310,7 +312,7 @@ def test_an_injected_judge_is_not_closed_by_stop(store, tmp_path):
 
 
 def test_a_stop_during_the_stills_writes_no_re_zero(store, tmp_path, monkeypatch):
-    still = {"e_deg": [5.0, 0.0, 0.0, 0.0, 0.0, 0.0], "read_deg": [0.0] * 6, "ok": True, "trusted": True}
+    still = {"e_deg": [5.0, 0.0, 0.0, 0.0, 0.0, 0.0], "read_deg": [0.0] * 6, "ok": True, "trusted": True, "plate": home_pose().tolist()}  # (near home)
     monkeypatch.setattr(visionzero, "trusted_still", lambda vc, label: dict(still))
     zeros = []
     monkeypatch.setattr(visionzero.calwrites, "zero_from_truth", lambda *a, **k: zeros.append(a))

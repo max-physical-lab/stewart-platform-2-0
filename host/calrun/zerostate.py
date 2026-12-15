@@ -1,6 +1,6 @@
-"""The board calibration's own proof of its zeros (the calibration rewrite, phase 2): a successful board vision calibration writes the trusted zeros
-state (vision, rev). Its camera fit is the verification, so no separate still is taken after it; the operator's zero check (zerocheck.run) stays
-for a check the operator asks for. The write is one store write under the actor `host:zeros`, whose one key is `zeros`.
+"""The vision calibration's own proof of its zeros (the calibration rewrite, phase 2): a successful vision calibration near home, on the board
+or the stickers (#1208: off home it decides whole turns only), writes the trusted zeros state (vision, rev). Its camera fit is the verification,
+so no separate still is taken after it; the operator's zero check (zerocheck.run) stays for a check the operator asks for. The write is one store write under the actor `host:zeros`, whose one key is `zeros`.
 
 The injected doubt (calrun.zeros.inject, `cal zeros-inject`; the emulator's launch flag --zeros-doubted is the same call) is an overlay in memory:
 it refuses exactly as a real doubt and shows as injected, but writes no store and is gone on a restart. Only calrun.zeros.clear lifts it."""
@@ -14,7 +14,7 @@ from host.machine.machine import zeros_refusal
 from host.rules import zeros
 
 ACTOR = "host:zeros"
-REASON = "zeros verified by the board vision calibration"
+REASON = "zeros verified by the vision calibration near home"  # (the board or the stickers: host/camera/visionzero.py, #1208)
 
 
 def trust_by_board(vc) -> dict:
