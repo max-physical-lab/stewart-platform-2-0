@@ -14,7 +14,7 @@ use serde::{Deserialize, Serialize};
 use sp2_core::LEGS;
 use sp2_core::engine::{EngineCmd, MachineState, ModeKind};
 use sp2_core::safety::GuardTrip;
-use sp2_core::wire::BoardState;
+use sp2_core::wire::{BoardState, DriveState};
 
 pub const MAX_IPC_FRAME: usize = 8 * 1024 * 1024;
 pub const KIND_JSON_CMD: u8 = 0x01;
@@ -32,7 +32,8 @@ pub struct TelemetrySnapshot {
     pub board_state: u8,
     pub mode_kind: ModeKind,
     pub qok: u8,
-    pub flags: u8, // bit0: link_up, bit1: unreachable, bit2: lost_pose, bit3: stream_expired, bit4: trim_frozen, bit5: tripped
+    pub flags: u8, // bit0: link_up, bit1: unreachable, bit2: lost_pose, bit3: stream_expired, bit4: trim_frozen, bit5: tripped, bit6: clearable
+    pub drives_packed: u16, // 2 bits per leg: 0=On, 1=Off, 2=Tripped, 3=Clearing
     pub pose: [f64; LEGS],
     pub q_cmd: [f64; LEGS],
     pub q_read: [f64; LEGS],
@@ -57,7 +58,10 @@ impl TelemetrySnapshot {
         buf[at + 2] = self.mode_kind as u8;
         buf[at + 3] = self.qok;
         buf[at + 4] = self.flags;
-        at += 8; // 5 bytes + 3 padding bytes for alignment
+        let dp = self.drives_packed.to_le_bytes();
+        buf[at + 5] = dp[0];
+        buf[at + 6] = dp[1];
+        at += 8; // 5 bytes + 2B drives_packed + 1 padding byte for 8B alignment
         for v in self.pose {
             write_f64(&mut buf, &mut at, v);
         }
@@ -104,6 +108,7 @@ impl TelemetrySnapshot {
         };
         let qok = buf[at + 3];
         let flags = buf[at + 4];
+        let drives_packed = u16::from_le_bytes([buf[at + 5], buf[at + 6]]);
         at += 8;
         let pose = core::array::from_fn(|_| read_f64(buf, &mut at));
         let q_cmd = core::array::from_fn(|_| read_f64(buf, &mut at));
@@ -122,6 +127,7 @@ impl TelemetrySnapshot {
             mode_kind,
             qok,
             flags,
+            drives_packed,
             pose,
             q_cmd,
             q_read,
@@ -300,6 +306,14 @@ pub enum IpcEvent {
     Fatal { reason: String },
 }
 
+pub fn pack_drives(drives: [DriveState; LEGS]) -> u16 {
+    let mut out = 0u16;
+    for (i, d) in drives.iter().enumerate() {
+        out |= ((*d as u16) & 0x3) << (2 * i);
+    }
+    out
+}
+
 pub fn board_state_code(bs: Option<BoardState>) -> u8 {
     bs.map_or(0xFF, |s| s as u8)
 }
@@ -452,37 +466,22 @@ fn write_u64(buf: &mut [u8], at: &mut usize, v: u64) {
 }
 
 fn read_f64(buf: &[u8], at: &mut usize) -> f64 {
-    let v = f64::from_le_bytes([
-        buf[*at],
-        buf[*at + 1],
-        buf[*at + 2],
-        buf[*at + 3],
-        buf[*at + 4],
-        buf[*at + 5],
-        buf[*at + 6],
-        buf[*at + 7],
-    ]);
+    let mut b = [0u8; 8];
+    b.copy_from_slice(&buf[*at..*at + 8]);
     *at += 8;
-    v
+    f64::from_le_bytes(b)
 }
 
 fn read_f32(buf: &[u8], at: &mut usize) -> f32 {
-    let v = f32::from_le_bytes([buf[*at], buf[*at + 1], buf[*at + 2], buf[*at + 3]]);
+    let mut b = [0u8; 4];
+    b.copy_from_slice(&buf[*at..*at + 4]);
     *at += 4;
-    v
+    f32::from_le_bytes(b)
 }
 
 fn read_u64(buf: &[u8], at: &mut usize) -> u64 {
-    let v = u64::from_le_bytes([
-        buf[*at],
-        buf[*at + 1],
-        buf[*at + 2],
-        buf[*at + 3],
-        buf[*at + 4],
-        buf[*at + 5],
-        buf[*at + 6],
-        buf[*at + 7],
-    ]);
+    let mut b = [0u8; 8];
+    b.copy_from_slice(&buf[*at..*at + 8]);
     *at += 8;
-    v
+    u64::from_le_bytes(b)
 }

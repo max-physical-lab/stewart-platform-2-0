@@ -43,9 +43,9 @@ def author(who: tuple[str, str] | None) -> Iterator[None]:
 
 def noted(board: dict, machine: Any) -> dict:
     """frame.board with, while `stopped`, who did it and when: `cause` and `why` (the state's table words say what it is)."""
-    if board["state"] != "stopped":  # (stopped is a G474's state: an absent machine, which has no link, never reads it)
+    if board["state"] != "stopped" or (link := machine.link) is None:
         return board
-    last: Stop | None = machine.link.stopped
+    last: Stop | None = link.stopped
     return board if last is None else {**board, "cause": last.cause, "why": last.words()}
 
 

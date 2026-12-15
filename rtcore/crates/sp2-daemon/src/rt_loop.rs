@@ -15,7 +15,9 @@ use sp2_core::engine::{
 };
 
 use crate::os_rt::{elapsed_s, promote_rt_tick};
-use crate::protocol::{RtCommand, RtEvent, TapeSample, TelemetrySnapshot, board_state_code};
+use crate::protocol::{
+    RtCommand, RtEvent, TapeSample, TelemetrySnapshot, board_state_code, pack_drives,
+};
 use crate::serial_io::{RtToSerial, SerialToRt};
 
 const JITTER_RING: usize = 512;
@@ -217,7 +219,9 @@ pub fn run_rt_thread(
                 | (u8::from(out.lost_pose) << 2)
                 | (u8::from(out.stream_expired) << 3)
                 | (u8::from(engine.is_trim_frozen()) << 4)
-                | (u8::from(out.tripped.is_some()) << 5);
+                | (u8::from(out.tripped.is_some()) << 5)
+                | (u8::from(latest_status.is_some_and(|s| s.clearable)) << 6);
+            let drives_packed = latest_status.map_or(0x0555, |s| pack_drives(s.drives));
             let _ = ch.telem_tx.push(TelemetrySnapshot {
                 t_s: now,
                 state: out.state,
@@ -225,6 +229,7 @@ pub fn run_rt_thread(
                 mode_kind: out.mode_kind,
                 qok: latest_status.map_or(0, |s| s.qok),
                 flags,
+                drives_packed,
                 pose: out.pose,
                 q_cmd: out.q_cmd,
                 q_read: out.q_read,

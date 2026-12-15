@@ -224,8 +224,9 @@ def _open_link(spec: MachineSpec, calib: Calib, clock: Clock, log: EventLog | No
     if rtenv.enabled():
         if device is None:
             raise MachineRefused(f"rtcore requires a concrete serial device for {spec}")
+        if adoptable:
+            raise MachineRefused("rtcore does not yet settle an unfinished calibration journal; unset SP2_RTCORE once to reconcile")
         rt_machine = RtMachine(device, calib, rtenv.daemon_bin(), clock, log, link_timeout=link_timeout)
-        rt_machine.adoptable = adoptable
         rt_machine.open()
         return rt_machine
     kw = {} if link_timeout is None else {"link_timeout": link_timeout}

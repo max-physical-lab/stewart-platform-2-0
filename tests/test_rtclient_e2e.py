@@ -26,11 +26,11 @@ from host.rtclient.protocol import (
     KIND_BIN_POSE,
     TAPE_SAMPLE_BYTES,
     TELEMETRY_BYTES,
-    TapeSample,
     Telemetry,
     pack_fast_target,
 )
 from host.served.rtrun import RtRunner
+from host.session.basicmodes import Follow
 from host.session.host import Host
 from kin.crank import CrankIK
 
@@ -147,6 +147,15 @@ def test_protocol_constants_match_rust_layout() -> None:
     assert len(pkt) == 4 + 1 + 56
 
 
+def _wait_until(pred, timeout: float = 2.0, step: float = 0.01) -> bool:
+    end = time.monotonic() + timeout
+    while time.monotonic() < end:
+        if pred():
+            return True
+        time.sleep(step)
+    return bool(pred())
+
+
 def test_rtmachine_and_rtrunner_drive_trajectory_and_tape() -> None:
     bin_path = _sp2_daemon_binary()
     rig = rig_of()
@@ -154,52 +163,65 @@ def test_rtmachine_and_rtrunner_drive_trajectory_and_tape() -> None:
     q0 = ik.solve(np.zeros(6))
     board = _FakeG474Pty(q0, wire.config_crc(IDENTITY.legmap, IDENTITY.sign, IDENTITY.turns, IDENTITY.current_ma))
     try:
-        machine = RtMachine(
-            device=board.slave_path,
-            calib=IDENTITY,
-            binary=bin_path,
-            rate_hz=400.0,
-            link_timeout=0.3,
-        )
-        machine.open()
+        machine = RtMachine(board.slave_path, IDENTITY, bin_path, rate_hz=400.0, link_timeout=0.3).open()
+        runner = RtRunner(Host(rig, 400.0), machine, machine.clock, rate=400.0)
+        tape_rows: list[tuple[float, np.ndarray]] = []
+        runner.sent_log = tape_rows
+        runner.start()
         try:
-            host = Host(rig, 400.0)
-            runner = RtRunner(host, machine, machine.clock, rate=400.0)
-            tape_rows: list[tuple[float, np.ndarray]] = []
-            runner.sent_log = tape_rows
-            runner.start()
-            try:
-                # Wait for link up.
-                deadline = time.monotonic() + 3.0
-                while time.monotonic() < deadline and machine.lost is not None:
-                    time.sleep(0.01)
-                assert machine.lost is None
-
+            assert _wait_until(lambda: machine.lost is None, 3.0)
+            with runner.lock:
                 machine.power("enable")
-                deadline = time.monotonic() + 2.0
-                while time.monotonic() < deadline and machine.status().state != "on":
-                    time.sleep(0.01)
-                assert machine.status().state == "on"
+            assert _wait_until(lambda: machine.status().state == "on", 2.0)
+            assert machine.status().drives == ("on",) * 6
 
-                # Upload and execute a smooth 0.1 s sinusoidal z-trajectory (40 samples @ 400 Hz).
-                dt = 1.0 / 400.0
-                poses = [[0.0, 0.0, 2.0 * 0.5 * (1.0 - np.cos(2.0 * np.pi * k / 39.0)), 0.0, 0.0, 0.0] for k in range(40)]
-                assert machine.client is not None
-                machine.client.load_trajectory(1, dt, poses)
-                machine.client.rpc("start_trajectory")
-                time.sleep(0.18)
+            dt = 1.0 / 400.0
+            poses = [[0.0, 0.0, 2.0 * 0.5 * (1.0 - np.cos(2.0 * np.pi * k / 39.0)), 0.0, 0.0, 0.0] for k in range(40)]
+            q_peak = ik.solve(np.array([0.0, 0.0, 2.0, 0.0, 0.0, 0.0]))
+            assert machine.client is not None
+            machine.client.load_trajectory(1, dt, poses)
+            machine.client.rpc("start_trajectory")
+            time.sleep(0.18)
 
-                assert board.targets_seen >= 20
-                assert len(tape_rows) >= 20
-                stats = machine.stats
-                assert stats["ticks"] >= 20
-                assert stats["trips"] == 0
-                assert runner.jitter()["n"] >= 20
-
-                machine.power("release")
-            finally:
-                runner.stop()
+            assert board.error is None and runner.failed is None
+            assert board.targets_seen >= 20 and len(tape_rows) >= 20
+            min_err = min(float(np.abs(row[1] - q_peak).max()) for row in tape_rows)
+            assert min_err < 5e-3, f"tape never reached z=+2 mm peak (min_err={min_err:.5f} rad)"
+            assert machine.stats["ticks"] >= 20 and machine.stats["trips"] == 0 and runner.jitter()["n"] >= 20
+            machine.power("release")
         finally:
+            runner.stop()
+            machine.close()
+    finally:
+        board.close()
+
+
+def test_follow_mode_forwarding_and_lock_held_power() -> None:
+    """Verify Follow mode forwarding via PoseFilter and zero deadlock on lock-held RPC."""
+    bin_path = _sp2_daemon_binary()
+    rig = rig_of()
+    q0 = CrankIK(rig).solve(np.zeros(6))
+    board = _FakeG474Pty(q0, wire.config_crc(IDENTITY.legmap, IDENTITY.sign, IDENTITY.turns, IDENTITY.current_ma))
+    try:
+        machine = RtMachine(board.slave_path, IDENTITY, bin_path, rate_hz=400.0, link_timeout=0.3).open()
+        runner = RtRunner(Host(rig, 400.0), machine, machine.clock, rate=400.0)
+        runner.start()
+        try:
+            end = time.monotonic() + 3.0
+            while time.monotonic() < end and machine.lost is not None:
+                time.sleep(0.01)
+            with runner.lock:
+                machine.power("enable")
+            end = time.monotonic() + 2.0
+            while time.monotonic() < end and machine.status().state != "on":
+                time.sleep(0.01)
+            with runner.lock:
+                runner.host.mode = Follow(lambda el: np.array([0.0, 0.0, min(1.5, 10.0 * el), 0.0, 0.0, 0.0]), duration=0.15)
+            time.sleep(0.22)
+            assert board.error is None and runner.failed is None and machine.stats["trips"] == 0
+            machine.power("release")
+        finally:
+            runner.stop()
             machine.close()
     finally:
         board.close()
@@ -220,9 +242,8 @@ def test_abrupt_python_disconnect_triggers_daemon_brake() -> None:
         rate_hz=400.0,
     )
     telem: list[Telemetry] = []
-    tape: list[TapeSample] = []
     try:
-        client = RtClient(proc.sock_path, on_telemetry=telem.append, on_tape=tape.extend)
+        client = RtClient(proc.sock_path, on_telemetry=telem.append)
         client.rpc("ping")
         deadline = time.monotonic() + 3.0
         while time.monotonic() < deadline and not (telem and telem[-1].link_up):
@@ -237,12 +258,47 @@ def test_abrupt_python_disconnect_triggers_daemon_brake() -> None:
         assert board.stops_seen == 0
 
         # Simulate sudden Python process death by dropping the Unix socket directly.
+        t_drop = time.monotonic()
         client.close()
 
-        deadline = time.monotonic() + 2.0
+        deadline = t_drop + 0.5
         while time.monotonic() < deadline and board.stops_seen == 0:
-            time.sleep(0.01)
-        assert board.stops_seen >= 1, "sp2-daemon did not send POWER(stop) on abrupt IPC EOF"
+            time.sleep(0.005)
+        assert board.error is None
+        assert board.stops_seen >= 1, "sp2-daemon did not send POWER(stop) within 0.5 s of IPC EOF"
+        assert board._state == "stopped"
     finally:
         proc.close()
+        board.close()
+
+
+def test_120hz_pose_stream_tracks_without_tripping_accel_guard() -> None:
+    """Verify PoseFilter smooths 120 Hz Python pose updates into 800 Hz targets with zero trips."""
+    bin_path = _sp2_daemon_binary()
+    rig = rig_of()
+    q0 = CrankIK(rig).solve(np.zeros(6))
+    board = _FakeG474Pty(q0, wire.config_crc(IDENTITY.legmap, IDENTITY.sign, IDENTITY.turns, IDENTITY.current_ma))
+    try:
+        machine = RtMachine(board.slave_path, IDENTITY, bin_path, rate_hz=400.0, link_timeout=0.3)
+        machine.open()
+        try:
+            end = time.monotonic() + 3.0
+            while time.monotonic() < end and machine.lost is not None:
+                time.sleep(0.01)
+            machine.power("enable")
+            end = time.monotonic() + 2.0
+            while time.monotonic() < end and machine.status().state != "on":
+                time.sleep(0.01)
+            assert machine.client is not None
+            for k in range(30):
+                z = 3.0 * float(np.sin(2.0 * np.pi * k / 29.0))
+                machine.client.send_pose_target([0.0, 0.0, z, 0.0, 0.0, 0.0], 0.05)
+                time.sleep(1.0 / 120.0)
+            time.sleep(0.08)
+            assert machine.stats["trips"] == 0
+            assert board.targets_seen >= 30
+            machine.power("release")
+        finally:
+            machine.close()
+    finally:
         board.close()

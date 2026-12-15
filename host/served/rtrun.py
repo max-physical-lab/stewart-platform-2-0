@@ -1,7 +1,4 @@
-"""Thin Python runner delegating the 800 Hz tick loop to `sp2-daemon` (host/rtclient/): it mirrors the daemon's telemetry into the Host and forwards the Host's mode.
-
-A Hold is the daemon's own hold; every other mode is sampled at SYNC_HZ and sent as a pose target with a short TTL (a lapsed stream falls back to Hold in the daemon).
-Not yet carried over (Phase 5): the stream smoothing a 120 Hz pose needs on the daemon side, and the camera-driven Balance state (host.enc)."""
+"""Thin Python runner delegating the 800 Hz tick loop to `sp2-daemon` (host/rtclient/)."""
 
 from __future__ import annotations
 
@@ -14,12 +11,13 @@ from typing import Any
 import numpy as np
 
 from host.base.rate import HOST_HZ
-from host.link.linkio import Clock
-
+from host.base.threadguard import guarded
+from host.link.linkio import Clock, LinkError
 from host.rtclient.conn import RtError
 from host.rtclient.machine import RtMachine
 from host.rtclient.protocol import TapeSample, Telemetry
 from host.session.basicmodes import Hold
+from host.session.host import Reading
 
 from .realrun import RealRunner
 
@@ -28,8 +26,7 @@ KEEP, SYNC_HZ, POSE_TTL_S = 8192, 120.0, 0.05
 
 class _RtLoopStats:
     def __init__(self, rate: float) -> None:
-        self.rate = rate
-        self.p50_ms = self.p99_ms = self.max_ms = 0.0
+        self.rate, self.p50_ms, self.p99_ms, self.max_ms = rate, 0.0, 0.0, 0.0
 
     def update(self, snap: Telemetry) -> None:
         self.p50_ms, self.p99_ms, self.max_ms = snap.jitter_p50_ms, snap.jitter_p99_ms, snap.jitter_max_ms
@@ -39,8 +36,6 @@ class _RtLoopStats:
 
 
 class RtRunner:
-    """Drop-in supervisor matching `RealRunner`'s interface over `sp2-daemon`."""
-
     def __init__(self, host: Any, machine: RtMachine, clock: Clock, rate: float = HOST_HZ, log: Any = None, sensor: Any = None) -> None:
         self.host, self.machine, self.clock, self.rate, self.log, self.sensor = host, machine, clock, float(rate), log, sensor
         self.doubt: Callable[[], None] = lambda: None
@@ -48,64 +43,73 @@ class RtRunner:
         self.lock = threading.RLock()
         self.ticks = self.overruns = self.skipped = self.trips = self.trips_held = 0
         self.late_by: dict[str, int] = {"lock": 0, "work": 0, "wake": 0}
-        self.late = np.zeros(KEEP)
-        self.idle = False
-        self.period = _RtLoopStats(self.rate)
+        self.late, self.idle, self.period = np.zeros(KEEP), False, _RtLoopStats(self.rate)
         self.failed: str | None = None
         self.tripped: str | None = None
         self.sent_log: Any = None
         self.beat_at: float | None = None
-        self._stop = threading.Event()
-        self._thread: threading.Thread | None = None
-        self._held: object | None = None
+        self._stop, self._thread, self._held = threading.Event(), None, None
         self._last_cal: tuple[float, ...] | None = None
+        self._pending_snap: Telemetry | None = None
+        self._applied_ticks = -1
 
     def attach(self, host: Any) -> None:
-        running = self._thread is not None and self._thread.is_alive()
-        if running:
+        was = self._thread is not None and self._thread.is_alive()
+        if was:
             self.stop()
         self.host, self._held = host, None
         self._stop.clear()
-        if running:
+        if was:
             self.start()
 
     def start(self) -> None:
         if self._thread is not None and self._thread.is_alive():
             return
         self._stop.clear()
-        self.machine.set_telemetry_sink(self._on_telemetry)
-        self.machine.set_tape_sink(self._on_tape)
-        self._sync_cal_if_changed()
-        self._thread = threading.Thread(target=self._loop, name="rt-sync", daemon=True)
+        self.machine.telemetry_cb, self.machine.on_tape_cb = self._on_telemetry, self._on_tape
+        self._thread = threading.Thread(target=guarded(self._loop, self._died), name="rt-sync", daemon=True)
         self._thread.start()
 
     def stop(self) -> None:
         self._stop.set()
-        self.machine.set_telemetry_sink(None)
-        self.machine.set_tape_sink(None)
+        self.machine.telemetry_cb = self.machine.on_tape_cb = None
         if self._thread is not None:
             self._thread.join(timeout=2.0)
             self._thread = None
+
+    def _died(self, e: BaseException) -> None:
+        self.failed = f"{type(e).__name__}: {e}"
+        if self.log is not None:
+            self.log.add("host_died", why=self.failed)
+        with contextlib.suppress(ValueError, LinkError):
+            self.machine.power("stop")
 
     def _on_telemetry(self, snap: Telemetry) -> None:
         self.ticks, self.overruns, self.trips = snap.ticks, snap.overruns, snap.trips
         self.period.update(snap)
         if snap.ticks > 0:
             self.late[snap.ticks % KEEP] = snap.jitter_max_ms * 1e-3
-        if snap.tripped and self.tripped is None:
-            self.tripped = "sp2-daemon guard trip"
-        elif snap.state == "on" and not snap.tripped:
-            self.tripped = None
-        with self.lock:
-            self.host.power = snap.board_state or "fault"
-            self.host.lost = "the crank angles have no platform pose" if snap.lost_pose else None
-            self.host.setpoint = np.asarray(snap.pose, dtype=float)
-            self.host.q = np.asarray(snap.q_cmd, dtype=float)
+        self.tripped = (self.machine.last_trip or "sp2-daemon guard trip") if snap.tripped else (None if snap.state == "on" else self.tripped)
+        self._pending_snap = snap
 
     def _on_tape(self, samples: list[TapeSample]) -> None:
         if (sink := self.sent_log) is not None:
-            for s in samples:
-                sink.append((s.t_s, np.asarray(s.q_cmd, dtype=float)))
+            sink.extend((s.t_s, np.asarray(s.q_cmd, dtype=float)) for s in samples)
+
+    def _mirror_host(self) -> None:
+        snap = self._pending_snap
+        if snap is None or snap.ticks == self._applied_ticks:
+            return
+        self._applied_ticks = snap.ticks
+        st = self.machine.status()
+        with self.lock:
+            self.host.t, self.host.power, self.host.unreachable = snap.t_s, snap.board_state or "fault", snap.unreachable
+            self.host.lost = "the crank angles have no platform pose" if snap.lost_pose else None
+            self.host.setpoint, self.host.q = np.asarray(snap.pose, dtype=float), np.asarray(snap.q_cmd, dtype=float)
+            if snap.link_up:
+                self.host.enc = Reading(st.t.copy(), st.q.copy(), np.zeros(6)) if self.host.enc is None else self.host.enc.update(st)
+                if np.isfinite(snap.theta_s):
+                    self.host.sync.theta = snap.theta_s
 
     def _loop(self) -> None:
         period = 1.0 / SYNC_HZ
@@ -114,6 +118,7 @@ class RtRunner:
             if (err := self.machine.reader_failed) is not None:
                 self.failed = err
                 break
+            self._mirror_host()
             try:
                 self._sync_cal_if_changed()
                 self._forward_mode()
@@ -123,30 +128,30 @@ class RtRunner:
             self._stop.wait(period)
 
     def _sync_cal_if_changed(self) -> None:
-        client = self.machine.client
-        if client is None or not client.connected:
+        if (client := self.machine.client) is None or not client.connected:
             return
-        cal = self.host.cal
-        cur = None if cal is None else tuple(float(x) for x in cal)
+        with self.lock:
+            cur = None if self.host.cal is None else tuple(float(x) for x in self.host.cal)
         if cur != self._last_cal:
-            with contextlib.suppress(RtError):
-                client.rpc("set_cal_zero", {"cal": list(cur) if cur is not None else None}, timeout_s=1.0)
-                self._last_cal = cur
+            client.rpc("set_cal_zero", {"cal": list(cur) if cur is not None else None}, timeout_s=1.0)
+            self._last_cal = cur
 
     def _forward_mode(self) -> None:
-        client = self.machine.client
-        if client is None or not client.connected:
+        if (client := self.machine.client) is None or not client.connected:
             return
+        send_hold, pose_vec = False, None
         with self.lock:
             mode = self.host.mode
             if isinstance(mode, Hold):
                 if mode is not self._held:
-                    self._held = mode
-                    client.rpc("hold", timeout_s=1.0)
-                return
-            self._held = None
-            pose = mode.pose(self.clock.now(), self.host)
-        client.send_pose_target([float(x) for x in pose], POSE_TTL_S)
+                    self._held, send_hold = mode, True
+            elif self.host.power == "on":
+                self._held = None
+                pose_vec = [float(x) for x in mode.pose(self.clock.now(), self.host)]
+        if send_hold:
+            client.rpc("hold", timeout_s=1.0)
+        elif pose_vec is not None:
+            client.send_pose_target(pose_vec, POSE_TTL_S)
 
     def mark(self) -> tuple[int, int, int, dict[str, int]]:
         return self.ticks, self.overruns, self.skipped, dict(self.late_by)
@@ -177,5 +182,4 @@ class RtRunner:
 
 
 def make_runner(host: Any, machine: Any, clock: Clock, rate: float = HOST_HZ, log: Any = None) -> RealRunner | RtRunner:
-    """The session's tick runner: the daemon's thin runner for a machine behind `sp2-daemon` (SP2_RTCORE), else the Python tick loop."""
     return RtRunner(host, machine, clock, rate, log) if isinstance(machine, RtMachine) else RealRunner(host, machine, clock, rate, log)
