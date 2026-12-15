@@ -72,6 +72,7 @@ class RtMachine:
         self._proc: RtDaemonProcess | None = None
         self._client: RtClient | None = None
         self._link_lost: str | None = "not opened"
+        self._motor_supply: str | None = None
         self.on_tape_cb: Callable[[list[TapeSample]], None] | None = None
         self.telemetry_cb: Callable[[Telemetry], None] | None = None
 
@@ -105,7 +106,7 @@ class RtMachine:
             client.close()
         if proc is not None:
             proc.close()
-        self._link_lost = "closed"
+        self._link_lost, self._motor_supply = "closed", None
         self.log.close()
 
     def _snap(self) -> Telemetry | None:
@@ -147,17 +148,16 @@ class RtMachine:
 
     @property
     def stats(self) -> dict[str, Any]:
-        snap = self._snap()
-        if snap is None:
+        if (s := self._snap()) is None:
             return {"rtcore": True, "ticks": 0, "overruns": 0, "trips": 0}
         return {
             "rtcore": True,
-            "ticks": snap.ticks,
-            "overruns": snap.overruns,
-            "trips": snap.trips,
-            "jitter_p50_ms": snap.jitter_p50_ms,
-            "jitter_p99_ms": snap.jitter_p99_ms,
-            "jitter_max_ms": snap.jitter_max_ms,
+            "ticks": s.ticks,
+            "overruns": s.overruns,
+            "trips": s.trips,
+            "jitter_p50_ms": s.jitter_p50_ms,
+            "jitter_p99_ms": s.jitter_p99_ms,
+            "jitter_max_ms": s.jitter_max_ms,
         }
 
     def holds(self, cfg: int) -> bool:
@@ -207,10 +207,12 @@ class RtMachine:
 
     def motor_power(self, level: int) -> MpwrState:
         f = dict(tok.split("=", 1) for tok in self._call_rpc("mpwr", {"level": int(level)}).split() if "=" in tok)
-        return MpwrState(on=f.get("on") == "true", ms=int(f.get("ms", "0")), dwell_ms=int(f.get("dwell_ms", "0")), seq=0)
+        st = MpwrState(on=f.get("on") == "true", ms=int(f.get("ms", "0")), dwell_ms=int(f.get("dwell_ms", "0")), seq=0)
+        self._motor_supply = "on" if st.on else "off"
+        return st
 
     def motor_supply(self) -> str | None:
-        return None
+        return self._motor_supply
 
     def host_silence(self) -> HostSilence | None:
         return None
@@ -237,11 +239,11 @@ class RtMachine:
         kind, reason = ev.get("event"), str(ev.get("reason", ""))
         if kind == "link_state":
             self._link_lost = None if (up := bool(ev.get("up", False))) else (reason or "link down")
+            self._motor_supply = self._motor_supply if up else None
             self.log.add("rt_link_state", up=up, reason=reason)
+        elif kind == "motor_supply":
+            self._motor_supply = "on" if ev.get("on") else "off"
         elif kind in ("trip", "fatal"):
             msg = reason or ("guard trip" if kind == "trip" else "fatal")
-            if kind == "trip":
-                self.last_trip = msg
-            else:
-                self._link_lost = msg
+            setattr(self, "last_trip" if kind == "trip" else "_link_lost", msg)
             self.log.add(f"rt_{kind}", reason=msg)

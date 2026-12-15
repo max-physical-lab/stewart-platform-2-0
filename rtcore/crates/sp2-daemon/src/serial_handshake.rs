@@ -21,7 +21,7 @@ pub fn handshake(
     seq: &mut u16,
     origin: Instant,
     shutdown: &AtomicBool,
-) -> Result<StatusSnapshot, String> {
+) -> Result<(StatusSnapshot, Option<bool>), String> {
     let first = wait_for_status(port, dec, origin, CONNECT_TIMEOUT_S, shutdown)?;
     if let Some(want_fw) = cfg.expected_fw
         && first.fw != want_fw
@@ -33,6 +33,7 @@ pub fn handshake(
     }
     let want_crc = cfg.expected_crc();
     let mut latest = first;
+    let mut mpwr_on: Option<bool> = None;
     if latest.cfg != want_crc {
         let mut dark = false;
         if latest.cfg == 0 && latest.board_state == BoardState::Fault && latest.all_drives_off() {
@@ -44,6 +45,7 @@ pub fn handshake(
             })) && port.write_all_bounded(&bytes, 100).is_ok()
                 && let Ok(ms) = wait_for_mpwr(port, dec, *seq, origin, REPLY_TIMEOUT_S, shutdown)
             {
+                mpwr_on = Some(ms.on);
                 dark = !ms.on;
             }
         }
@@ -100,7 +102,36 @@ pub fn handshake(
             s.board_state != BoardState::On
         })?;
     }
-    Ok(latest)
+    Ok((latest, mpwr_on))
+}
+
+/// Non-blocking post-handshake `CONFIG` supervision (mirrors `linkcore.py` after a dark boot).
+pub fn maybe_resend_config(
+    port: &PortFd,
+    cfg: &SerialConfig,
+    want_crc: u32,
+    s: &StatusMsg,
+    seq: &mut u16,
+    now: f64,
+    last_cfg_sent: &mut f64,
+) {
+    let can_cfg = matches!(s.status.state, BoardState::Off | BoardState::Booting)
+        && (!s.status.drives.contains(&DriveState::On) || s.cfg == 0);
+    if s.cfg != want_crc && can_cfg && now - *last_cfg_sent > 1.0 {
+        *seq = seq.wrapping_add(1);
+        let cmd = WireMsg::Config(ConfigCmd {
+            seq: *seq,
+            addr: cfg.addr,
+            sign: cfg.sign,
+            turns: cfg.turns,
+            current: cfg.current,
+            q_ref: cfg.q_ref,
+        });
+        if let Ok(bytes) = encode(&cmd) {
+            let _ = port.write_all_bounded(&bytes, 80);
+            *last_cfg_sent = now;
+        }
+    }
 }
 
 fn wait_for_status(

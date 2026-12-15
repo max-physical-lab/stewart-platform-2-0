@@ -302,6 +302,7 @@ pub enum IpcEvent {
     Reply { id: u64, ok: bool, text: String },
     AuxLine { seq: u16, text: String },
     LinkState { up: bool, reason: String },
+    MotorSupply { on: bool },
     Trip { reason: String },
     Fatal { reason: String },
 }

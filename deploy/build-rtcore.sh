@@ -59,10 +59,16 @@ if [ "$ship" = 1 ]; then
   ops_need || exit 78
   host=$(ops_get .hosts.felix.ssh)
   [ -n "$host" ] || { echo "build-rtcore: missing .hosts.felix.ssh in deploy/ops.json" >&2; exit 1; }
-  if [ "$(hostname -s)" = "felix" ]; then
+  if [ "$(plat_machine)" = "felix" ]; then
     echo "build-rtcore: already on felix ($bin)" >&2
     exit 0
   fi
-  ssh -o BatchMode=yes "$host" "mkdir -p ~/.cache/sp2-rtcore && tmp=~/.cache/sp2-rtcore/sp2-daemon-$key.tmp.\$\$ && trap 'rm -f \"\$tmp\"' EXIT INT TERM && cat > \"\$tmp\" && chmod 755 \"\$tmp\" && mv -f \"\$tmp\" ~/.cache/sp2-rtcore/sp2-daemon-$key && trap - EXIT INT TERM" < "$bin"
-  echo "build-rtcore: shipped sp2-daemon-$key to $host" >&2
+  if command -v shasum >/dev/null 2>&1; then
+    want_sha=$(shasum -a 256 "$bin" | awk '{print $1}')
+  else
+    want_sha=$(sha256sum "$bin" | awk '{print $1}')
+  fi
+  [ -n "$want_sha" ] || { echo "build-rtcore: failed to hash $bin" >&2; exit 1; }
+  ssh -o BatchMode=yes "$host" "mkdir -p ~/.cache/sp2-rtcore && tmp=~/.cache/sp2-rtcore/sp2-daemon-$key.tmp.\$\$ && trap 'rm -f \"\$tmp\"' EXIT INT TERM && cat > \"\$tmp\" && got_sha=\$(shasum -a 256 \"\$tmp\" | awk '{print \$1}') && [ \"\$got_sha\" = \"$want_sha\" ] && chmod 755 \"\$tmp\" && mv -f \"\$tmp\" ~/.cache/sp2-rtcore/sp2-daemon-$key && trap - EXIT INT TERM" < "$bin"
+  echo "build-rtcore: shipped sp2-daemon-$key to $host (sha256=$want_sha)" >&2
 fi

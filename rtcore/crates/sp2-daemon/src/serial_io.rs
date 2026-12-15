@@ -17,7 +17,7 @@ use sp2_core::wire::*;
 
 use crate::os_rt::elapsed_s;
 use crate::protocol::IpcEvent;
-use crate::serial_handshake::handshake;
+use crate::serial_handshake::{handshake, maybe_resend_config};
 use crate::serial_port::PortFd;
 
 pub const LINK_TIMEOUT_S: f64 = 0.05;
@@ -144,7 +144,7 @@ pub fn run_serial_thread(
         };
         let mut dec = Decoder::new();
         match handshake(&port, &cfg, &mut dec, &mut seq, origin, &shutdown) {
-            Ok(first_snap) => {
+            Ok((first_snap, initial_mpwr)) => {
                 backoff_ms = RECONNECT_MIN_MS;
                 drain_offline(&mut ch, "stale command queued before reconnect");
                 power_stop_pending.store(false, Ordering::Release);
@@ -156,6 +156,9 @@ pub fn run_serial_thread(
                     up: true,
                     reason: "connected".to_string(),
                 });
+                if let Some(on) = initial_mpwr {
+                    let _ = ch.event_tx.push(IpcEvent::MotorSupply { on });
+                }
                 let why = pump_connected(
                     &port,
                     &cfg,
@@ -164,6 +167,7 @@ pub fn run_serial_thread(
                     origin,
                     &shutdown,
                     &power_stop_pending,
+                    initial_mpwr,
                     &mut ch,
                 );
                 // Best-effort brake-and-hold stop on loss or shutdown (0x00 resync + 10 ms drain).
@@ -237,10 +241,13 @@ fn pump_connected(
     origin: Instant,
     shutdown: &AtomicBool,
     power_stop_pending: &AtomicBool,
+    mut last_mpwr: Option<bool>,
     ch: &mut SerialChannels,
 ) -> String {
     let mut buf = [0u8; 4096];
     let mut last_rx = elapsed_s(origin);
+    let mut last_cfg_sent = f64::NEG_INFINITY;
+    let want_crc = cfg.expected_crc();
     let mut pending: HashMap<u16, (u64, f64)> = HashMap::new();
 
     while !shutdown.load(Ordering::Relaxed) {
@@ -252,10 +259,20 @@ fn pump_connected(
             Ok(true) => match port.read_nonblock(&mut buf) {
                 Ok(n) if n > 0 => {
                     for msg in dec.feed(&buf[..n]) {
-                        if matches!(msg, WireMsg::Status(_)) {
-                            last_rx = elapsed_s(origin);
+                        if let WireMsg::Status(ref s) = msg {
+                            let rx_now = elapsed_s(origin);
+                            last_rx = rx_now;
+                            maybe_resend_config(
+                                port,
+                                cfg,
+                                want_crc,
+                                s,
+                                seq,
+                                rx_now,
+                                &mut last_cfg_sent,
+                            );
                         }
-                        handle_wire_msg(msg, ch, &mut pending);
+                        handle_wire_msg(msg, ch, &mut pending, &mut last_mpwr);
                     }
                 }
                 Ok(_) => {}
@@ -363,13 +380,26 @@ fn flush_outbound(
     Ok(())
 }
 
-fn handle_wire_msg(msg: WireMsg, ch: &mut SerialChannels, pending: &mut HashMap<u16, (u64, f64)>) {
+fn handle_wire_msg(
+    msg: WireMsg,
+    ch: &mut SerialChannels,
+    pending: &mut HashMap<u16, (u64, f64)>,
+    last_mpwr: &mut Option<bool>,
+) {
     match msg {
         WireMsg::Status(s) => {
             let _ = ch.rt_tx.push(SerialToRt {
                 link_up: true,
                 status: Some(to_snapshot(&s)),
             });
+        }
+        WireMsg::Health(h) => {
+            if let Some(m) = h.mpwr
+                && *last_mpwr != Some(m.on)
+            {
+                *last_mpwr = Some(m.on);
+                let _ = ch.event_tx.push(IpcEvent::MotorSupply { on: m.on });
+            }
         }
         WireMsg::Reply(r) => {
             if let Some((ipc_id, _)) = pending.remove(&r.seq) {
@@ -402,6 +432,10 @@ fn handle_wire_msg(msg: WireMsg, ch: &mut SerialChannels, pending: &mut HashMap<
             }
         }
         WireMsg::MpwrState(m) => {
+            if *last_mpwr != Some(m.on) {
+                *last_mpwr = Some(m.on);
+                let _ = ch.event_tx.push(IpcEvent::MotorSupply { on: m.on });
+            }
             if let Some((ipc_id, _)) = pending.remove(&m.seq) {
                 let _ = ch.event_tx.push(IpcEvent::Reply {
                     id: ipc_id,
