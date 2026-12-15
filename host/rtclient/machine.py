@@ -142,7 +142,7 @@ class RtMachine:
         return (
             None
             if (snap is None or not snap.link_up)
-            else wire.StatusMsg(snap.ticks & 0xFFFF, self._to_status(snap), 0, self.expect, snap.ticks & 0xFFFF, 0, snap.qok)
+            else wire.StatusMsg(snap.ticks & 0xFFFF, self.to_status(snap), 0, self.expect, snap.ticks & 0xFFFF, 0, snap.qok)
         )
 
     @property
@@ -170,9 +170,9 @@ class RtMachine:
         snap = self._snap()
         if snap is None:
             return Status(np.full(6, np.nan), np.full(6, np.nan), "fault", ("off",) * 6, self.lost or "no telemetry", False, float("nan"), float("nan"))
-        return self._to_status(snap)
+        return self.to_status(snap)
 
-    def _to_status(self, snap: Telemetry) -> Status:
+    def to_status(self, snap: Telemetry) -> Status:
         board_st = snap.board_state or ("fault" if not snap.link_up else "off")
         t_arr, q_arr = np.full(6, snap.t_s, dtype=float), np.asarray(snap.q_read, dtype=float)
         for i in range(6):

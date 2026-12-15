@@ -26,7 +26,7 @@ host.server（一個行程擁有機器）──── /ws（hwc/1）· /api/* ·
 - **host/ 套件地圖**（`[[tool.importlinter.contracts]]` `host is layered`，低層不 import 高層；頂層只剩 `server.py`）：
   - `base/`：葉模組（速率、拒絕、執行緒、電流、worker、位姿 I/O、build id、進度、rig 數據）。
   - `link/`：線上格式與連線（wire、usb、clock、校正幾何 calgeom、linklog 原始記錄）。`linkcore`（`LinkCore`）擁有管子、幀、連線狀態、`lost`／`up` 與校正期望；`linksup`（`Supervisor`）持有一個 LinkCore，做握手、看門狗、loss、重連，狀態只經 LinkCore 的方法寫入。
-  - `machine/`：機器狀態與時鐘（`machine.py` 的 `MachineView`、`absent`、`timing`、`realmachine`、`realdiag`）。`emu/`：模擬器子行程與其幾何（emulator、world、geomsim）；`sense/`：相機、IMU、板幾何；`world/`：球、擾動、讀出。
+  - `machine/`：機器狀態與時鐘（`machine.py` 的 `MachineView`、`absent`、`timing`、`realmachine`、`realdiag`）。`rtclient/`：接上硬即時 Rust 控制守護行程 `sp2-daemon`（`rtcore/`）的薄接配層（`SP2_RTCORE=1` 啟用，透過本機 Unix 網域通訊端 `sp2.rt/1` 傳遞 50 Hz 遙測、800 Hz tape 樣本與控制 RPC；`host/served/rtrun.py` 取代 `RealRunner` 的 800 Hz Python 迴圈）。`emu/`：模擬器子行程與其幾何（emulator、world、geomsim）；`sense/`：相機、IMU、板幾何；`world/`：球、擾動、讀出。
   - `cal/`：純校正模型（store、擬合、幾何求解、跳過規則）；`safety/`：安全閘；`rules/`：規劃數學（plan、setpoint、stream budget、dynamics、admit）；`contract/`：動詞表（`verbtable.py`、`verbs.py`）與模式註冊表（`modereg.py`）；`tapes/`：錄製格式。
   - `session/`：模式機與腳本（host、modes、scripts、runner、leasing、policy、modegate）；`calrun/`：校正工作（zero、homing、skips、boards）；`served/`：實機與 emu 的 session；`camera/`、`shadow/`、`cranklevel/`。
   - `routines/`：軌跡規劃器的核心（純函式，在 session 之上、served 之下）：生成器＋參數 → 編譯成不可變的 Routine（整數微單位取樣表＋id）→ 存取（`store.py` 是唯一知道檔案怎麼放的模組，`SP2_ROUTINES_DIR`）；`generators/` 加一個檔＋清單一行即新增一種生成器。

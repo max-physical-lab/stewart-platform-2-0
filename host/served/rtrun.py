@@ -101,7 +101,7 @@ class RtRunner:
         if snap is None or snap.ticks == self._applied_ticks:
             return
         self._applied_ticks = snap.ticks
-        st = self.machine.status()
+        st = self.machine.to_status(snap)
         with self.lock:
             self.host.t, self.host.power, self.host.unreachable = snap.t_s, snap.board_state or "fault", snap.unreachable
             self.host.lost = "the crank angles have no platform pose" if snap.lost_pose else None

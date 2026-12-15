@@ -16,11 +16,22 @@ for arg in "$@"; do
   esac
 done
 
-key=$(git -C "$root" rev-parse HEAD:rtcore HEAD:rust-toolchain.toml 2>/dev/null | shasum -a 256 | cut -c1-12)
-[ -n "$key" ] || { echo "build-rtcore: could not hash rtcore/" >&2; exit 1; }
+rt_tree=$(git -C "$root" rev-parse --verify -q HEAD:rtcore) || { echo "build-rtcore: cannot resolve HEAD:rtcore" >&2; exit 1; }
+tc_blob=$(git -C "$root" rev-parse --verify -q HEAD:rust-toolchain.toml) || { echo "build-rtcore: cannot resolve HEAD:rust-toolchain.toml" >&2; exit 1; }
+if command -v shasum >/dev/null 2>&1; then
+  key=$(printf '%s\n%s\n' "$rt_tree" "$tc_blob" | shasum -a 256 | cut -c1-12)
+else
+  key=$(printf '%s\n%s\n' "$rt_tree" "$tc_blob" | sha256sum | cut -c1-12)
+fi
 if [ "$hash_only" = 1 ]; then
   printf '%s\n' "$key"
   exit 0
+fi
+
+dirty=$(git -C "$root" status --porcelain -- rtcore rust-toolchain.toml)
+if [ -n "$dirty" ]; then
+  echo "build-rtcore: refusing to cache dirty rtcore/ working tree under HEAD key $key; commit first" >&2
+  exit 2
 fi
 
 cache_dir=${SP2_RTCORE_CACHE:-$HOME/.cache/sp2-rtcore}
@@ -31,17 +42,27 @@ if [ ! -x "$bin" ]; then
   command -v cargo >/dev/null 2>&1 || { echo "build-rtcore: cargo not found on this machine" >&2; exit 1; }
   cargo build --release --locked --manifest-path "$root/rtcore/Cargo.toml" -p sp2-daemon
   tmp=$bin.tmp.$$
+  trap 'rm -f "$tmp"' EXIT INT TERM
   cp "$root/rtcore/target/release/sp2-daemon" "$tmp"
   chmod 755 "$tmp"
   mv -f "$tmp" "$bin"
+  trap - EXIT INT TERM
 fi
 echo "build-rtcore: ready $bin" >&2
 
 if [ "$ship" = 1 ]; then
+  if [ "$(uname -s)" != "Darwin" ] || [ "$(uname -m)" != "arm64" ]; then
+    echo "build-rtcore: --ship requires Darwin/arm64 host (got $(uname -s)/$(uname -m))" >&2
+    exit 2
+  fi
   . "$root/tools/plat.sh" || exit 78
+  ops_need || exit 78
   host=$(ops_get .hosts.felix.ssh)
-  ssh -o BatchMode=yes "$host" "mkdir -p ~/.cache/sp2-rtcore"
-  scp -q -o BatchMode=yes "$bin" "$host:~/.cache/sp2-rtcore/sp2-daemon-$key.tmp.$$"
-  ssh -o BatchMode=yes "$host" "chmod 755 ~/.cache/sp2-rtcore/sp2-daemon-$key.tmp.$$ && mv -f ~/.cache/sp2-rtcore/sp2-daemon-$key.tmp.$$ ~/.cache/sp2-rtcore/sp2-daemon-$key"
+  [ -n "$host" ] || { echo "build-rtcore: missing .hosts.felix.ssh in deploy/ops.json" >&2; exit 1; }
+  if [ "$(hostname -s)" = "felix" ]; then
+    echo "build-rtcore: already on felix ($bin)" >&2
+    exit 0
+  fi
+  ssh -o BatchMode=yes "$host" "mkdir -p ~/.cache/sp2-rtcore && tmp=~/.cache/sp2-rtcore/sp2-daemon-$key.tmp.\$\$ && trap 'rm -f \"\$tmp\"' EXIT INT TERM && cat > \"\$tmp\" && chmod 755 \"\$tmp\" && mv -f \"\$tmp\" ~/.cache/sp2-rtcore/sp2-daemon-$key && trap - EXIT INT TERM" < "$bin"
   echo "build-rtcore: shipped sp2-daemon-$key to $host" >&2
 fi

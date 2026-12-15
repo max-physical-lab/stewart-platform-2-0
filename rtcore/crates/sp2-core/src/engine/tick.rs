@@ -5,23 +5,16 @@
 
 use crate::LEGS;
 use crate::clock::ClockModel;
-use crate::kin::{CrankIK, DEFAULT_FK_ITERS, DEFAULT_FK_TOL, LashIK, ZERO_POSE};
+use crate::kin::{CrankIK, LashIK, ZERO_POSE};
 use crate::safety::{AccelGuard, GuardTrip, SourceLabel, SourceSwitch, check_jump};
 use crate::wire::{BoardState, QOK_ALL};
 
 use super::modes::{ControlMode, EngineCmd, PoseFilter, TrajectoryStore};
-use super::state::{EncoderReading, MachineState, SetpointHistory, StatusSnapshot};
+use super::state::{
+    EncoderReading, MachineState, SetpointHistory, StatusSnapshot, solve_fk_seeded,
+};
 pub use super::state::{TickInput, TickOutput};
 use super::trim::TrimState;
-
-const FAR_S: f64 = 0.25;
-
-const FK_SEEDS: [[f64; LEGS]; 4] = [
-    [0.0, 0.0, 40.0, 0.0, 0.0, 0.0],
-    [0.0, 0.0, 80.0, 0.0, 0.0, 0.0],
-    [0.0, 0.0, 120.0, 0.0, 0.0, 0.0],
-    [0.0, 0.0, 138.0, 0.0, 0.0, 0.0],
-];
 
 pub struct ControlEngine {
     pub ik: CrankIK,
@@ -124,7 +117,15 @@ impl ControlEngine {
                 true
             }
             EngineCmd::Hold => {
-                self.mode = self.hold_current_mode();
+                if matches!(
+                    self.mode,
+                    ControlMode::PoseStream { .. } | ControlMode::PoseBrake
+                ) && self.pose_filter.is_moving()
+                {
+                    self.mode = ControlMode::PoseBrake;
+                } else {
+                    self.mode = self.hold_current_mode();
+                }
                 self.stream_expired = false;
                 true
             }
@@ -156,7 +157,10 @@ impl ControlEngine {
                 }
                 self.trim.frozen = false;
                 self.stream_expired = false;
-                if !matches!(self.mode, ControlMode::PoseStream { .. }) {
+                if !matches!(
+                    self.mode,
+                    ControlMode::PoseStream { .. } | ControlMode::PoseBrake
+                ) {
                     self.pose_filter.reset(self.setpoint);
                 }
                 self.mode = ControlMode::PoseStream {
@@ -398,18 +402,18 @@ impl ControlEngine {
                 }
                 self.command_pose(pose)
             }
+            ControlMode::PoseBrake => self.brake_pose_stream(),
             ControlMode::PoseStream { target, expires_at } => {
-                let dt = 1.0 / self.rate_hz;
                 if !expires_at.is_finite() || t > expires_at {
                     self.stream_expired = true;
-                    let (pose, stopped) = self.pose_filter.brake(dt);
-                    if stopped {
-                        self.mode = ControlMode::Hold { pose };
-                    }
-                    self.command_pose(pose)
+                    self.brake_pose_stream()
                 } else {
-                    let pose = self.pose_filter.step(&target, dt);
-                    self.command_pose(pose)
+                    let pose = self.pose_filter.step(&target, 1.0 / self.rate_hz);
+                    let q = self.command_pose(pose);
+                    if self.unreachable {
+                        self.pose_filter.reset(self.setpoint);
+                    }
+                    q
                 }
             }
             ControlMode::CrankStream {
@@ -443,6 +447,20 @@ impl ControlEngine {
         }
     }
 
+    fn brake_pose_stream(&mut self) -> [f64; LEGS] {
+        let (pose, stopped) = self.pose_filter.brake(1.0 / self.rate_hz);
+        let q = self.command_pose(pose);
+        if self.unreachable {
+            self.pose_filter.reset(self.setpoint);
+        }
+        if self.unreachable || stopped {
+            self.mode = ControlMode::Hold {
+                pose: self.setpoint,
+            };
+        }
+        q
+    }
+
     fn command_pose(&mut self, pose: [f64; LEGS]) -> [f64; LEGS] {
         let (q, ok) = self.ik.reach(&pose, Some(&self.q), None);
         self.unreachable = !ok.iter().all(|&b| b);
@@ -454,32 +472,6 @@ impl ControlEngine {
     }
 
     fn solve_fk(&mut self, t: f64, q: &[f64; LEGS]) -> Option<[f64; LEGS]> {
-        if !q.iter().all(|v| v.is_finite()) {
-            return None;
-        }
-        if let Ok(p) = self
-            .ik
-            .forward(q, &self.fk_guess, DEFAULT_FK_TOL, DEFAULT_FK_ITERS)
-        {
-            self.fk_guess = p;
-            return Some(p);
-        }
-        if let Ok(p) = self
-            .ik
-            .forward(q, &ZERO_POSE, DEFAULT_FK_TOL, DEFAULT_FK_ITERS)
-        {
-            self.fk_guess = p;
-            return Some(p);
-        }
-        if t - self.far_t >= FAR_S {
-            self.far_t = t;
-            for seed in &FK_SEEDS {
-                if let Ok(p) = self.ik.forward(q, seed, DEFAULT_FK_TOL, DEFAULT_FK_ITERS) {
-                    self.fk_guess = p;
-                    return Some(p);
-                }
-            }
-        }
-        None
+        solve_fk_seeded(&self.ik, t, q, &mut self.fk_guess, &mut self.far_t)
     }
 }

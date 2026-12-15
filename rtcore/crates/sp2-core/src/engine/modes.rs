@@ -24,6 +24,7 @@ pub enum ControlMode {
     HoldCrank {
         q: [f64; LEGS],
     },
+    PoseBrake,
     Trajectory {
         start_t: f64,
         dt: f64,
@@ -43,7 +44,7 @@ pub enum ControlMode {
 impl ControlMode {
     pub fn kind(self) -> ModeKind {
         match self {
-            Self::Hold { .. } | Self::HoldCrank { .. } => ModeKind::Hold,
+            Self::Hold { .. } | Self::HoldCrank { .. } | Self::PoseBrake => ModeKind::Hold,
             Self::Trajectory { .. } => ModeKind::Trajectory,
             Self::PoseStream { .. } => ModeKind::PoseStream,
             Self::CrankStream { .. } => ModeKind::CrankStream,
@@ -192,8 +193,11 @@ impl PoseFilter {
         if !dt.is_finite() || dt <= 0.0 {
             return self.x;
         }
-        let dt = dt.min(0.02);
+        let dt = dt.min(0.005);
         for i in 0..LEGS {
+            if !target[i].is_finite() {
+                continue;
+            }
             let e = target[i] - self.x[i];
             let a_raw = STREAM_OMEGA * STREAM_OMEGA * e - 2.0 * STREAM_OMEGA * self.v[i];
             let a = a_raw.clamp(-STREAM_A_MAX[i], STREAM_A_MAX[i]);
@@ -208,7 +212,7 @@ impl PoseFilter {
         if !dt.is_finite() || dt <= 0.0 {
             return (self.x, !self.is_moving());
         }
-        let dt = dt.min(0.02);
+        let dt = dt.min(0.005);
         let mut moving = false;
         for i in 0..LEGS {
             let dv = STREAM_A_MAX[i] * dt;

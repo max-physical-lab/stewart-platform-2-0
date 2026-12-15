@@ -87,10 +87,10 @@ class RtDaemonProcess:
 
 
 class _PendingRpc:
-    __slots__ = ("event", "ok", "text")
+    __slots__ = ("event", "ok", "text", "transport_err")
 
     def __init__(self) -> None:
-        self.event, self.ok, self.text = threading.Event(), False, ""
+        self.event, self.ok, self.text, self.transport_err = threading.Event(), False, "", False
 
 
 class RtClient:
@@ -173,7 +173,7 @@ class RtClient:
             with self._state_lock:
                 self._pending.pop(req_id, None)
         if not waiter.ok:
-            raise RtRpcRefused(waiter.text)
+            raise (RtError if waiter.transport_err else RtRpcRefused)(waiter.text)
         return waiter.text
 
     def load_trajectory(self, traj_id: int, dt: float, poses: Sequence[Sequence[float]], timeout_s: float = 5.0) -> str:
@@ -227,7 +227,7 @@ class RtClient:
             waiters = list(self._pending.values())
             self._pending.clear()
         for w in waiters:
-            w.ok, w.text = False, why
+            w.ok, w.text, w.transport_err = False, why, True
             w.event.set()
 
     def close(self) -> None:
