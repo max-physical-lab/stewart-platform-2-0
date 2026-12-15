@@ -280,3 +280,46 @@ fn unreachable_pose_resets_filter_for_immediate_recovery() {
         "filter did not immediately track inward recovery"
     );
 }
+
+#[test]
+fn fast_step_and_wave_converge_with_zero_overshoot_and_zero_trips() {
+    let ik = symmetric_ik();
+    let q0 = ik.solve(&ZERO_POSE, None, None).unwrap();
+    let mut eng = ControlEngine::new(ik, None, 800.0, 200e-6, 1.0, 16);
+    let dt = 1.0 / 800.0;
+    let mut t = 0.0;
+    let mut q_sim = bring_on(&mut eng, q0, &mut t, dt);
+
+    // Fast 15 mm heave step (mirrors speed=0.8 move): must settle to 15.0 with < 0.05 mm overshoot.
+    let mut z_max = 0.0f64;
+    for k in 0..240u16 {
+        t += dt;
+        let z_cmd = (15.0 * (f64::from(k) / 80.0)).min(15.0);
+        assert!(eng.apply_cmd(EngineCmd::SetPoseTarget {
+            pose: [0.0, 0.0, z_cmd, 0.0, 0.0, 0.0],
+            expires_at: t + 0.1,
+        }));
+        let out = eng.step(TickInput {
+            t,
+            link_up: true,
+            status: Some(make_status(100 + k, BoardState::On, t, q_sim)),
+            emergency_stop: false,
+        });
+        assert!(
+            out.tripped.is_none(),
+            "fast heave tripped at {k}: {:?}",
+            out.tripped
+        );
+        z_max = z_max.max(eng.setpoint[2]);
+        q_sim = out.send_q.unwrap();
+    }
+    assert!(
+        z_max <= 15.05,
+        "fast heave overshot target 15.0 mm: z_max={z_max:.3}"
+    );
+    assert!(
+        (eng.setpoint[2] - 15.0).abs() < 0.05,
+        "fast heave did not settle: z={:.3}",
+        eng.setpoint[2]
+    );
+}

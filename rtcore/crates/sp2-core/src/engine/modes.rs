@@ -163,8 +163,8 @@ pub struct PoseFilter {
     pub v: [f64; LEGS],
 }
 
-const STREAM_OMEGA: f64 = 130.0; // rad/s (~20 Hz bandwidth)
-const STREAM_A_MAX: [f64; LEGS] = [3000.0, 3000.0, 3000.0, 800.0, 800.0, 800.0]; // mm/s² and deg/s²
+const STREAM_OMEGA: f64 = 135.0; // rad/s (~21 Hz bandwidth)
+const STREAM_A_MAX: [f64; LEGS] = [4500.0, 4500.0, 4500.0, 900.0, 900.0, 900.0]; // mm/s² and deg/s²
 
 impl Default for PoseFilter {
     fn default() -> Self {
@@ -198,10 +198,24 @@ impl PoseFilter {
             if !target[i].is_finite() {
                 continue;
             }
+            let a_max = STREAM_A_MAX[i];
             let e = target[i] - self.x[i];
-            let a_raw = STREAM_OMEGA * STREAM_OMEGA * e - 2.0 * STREAM_OMEGA * self.v[i];
-            let a = a_raw.clamp(-STREAM_A_MAX[i], STREAM_A_MAX[i]);
-            self.v[i] += a * dt;
+            let v = self.v[i];
+            // Exact discrete-time stopping-velocity envelope for semi-implicit Euler:
+            // stops at target within a_max with zero overshoot and zero chattering.
+            let adt = a_max * dt;
+            let v_cap = 0.5 * (-adt + (adt * adt + 8.0 * a_max * e.abs()).sqrt());
+            let v_env = e.signum() * v_cap;
+            let a_pd =
+                (STREAM_OMEGA * STREAM_OMEGA * e - 2.0 * STREAM_OMEGA * v).clamp(-a_max, a_max);
+            let v_pd = v + a_pd * dt;
+            let v_target = if e >= 0.0 {
+                v_pd.min(v_env)
+            } else {
+                v_pd.max(v_env)
+            };
+            let a = ((v_target - v) / dt).clamp(-a_max, a_max);
+            self.v[i] = v + a * dt;
             self.x[i] += self.v[i] * dt;
         }
         self.x

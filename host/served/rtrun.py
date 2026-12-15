@@ -67,7 +67,7 @@ class RtRunner:
         self._held: Any = None
         self._last_cal: tuple[float, ...] | None = None
         self._pending_snap: Telemetry | None = None
-        self._stop, self._applied_ticks = threading.Event(), -1
+        self._stop, self._applied_ticks, self._settle_ok = threading.Event(), -1, 0
 
     @property
     def next(self) -> float:
@@ -171,16 +171,15 @@ class RtRunner:
         with self.lock:
             mode = self.host.mode
             if isinstance(mode, Hold):
-                if mode.label != "idle" and self.host.power == "on" and np.abs(self.host.setpoint - mode.target).max() > 0.05:
+                tail = mode.label != "idle" and self.host.power == "on"
+                self._settle_ok = (0 if np.abs(self.host.setpoint - mode.target).max() > 0.02 else self._settle_ok + 1) if tail else 12
+                if tail and self._settle_ok < 12:
                     self._held, pose_vec = None, [float(x) for x in mode.target]
                 elif mode is not self._held:
                     self._held, send_hold = mode, True
             elif self.host.power == "on":
-                self._held, pose_vec = None, [float(x) for x in mode.pose(self.clock.now(), self.host)]
-        if send_hold:
-            client.rpc("hold", timeout_s=1.0)
-        elif pose_vec is not None:
-            client.send_pose_target(pose_vec, POSE_TTL_S)
+                self._held, self._settle_ok, pose_vec = None, 0, [float(x) for x in mode.pose(self.clock.now(), self.host)]
+        client.rpc("hold", timeout_s=1.0) if send_hold else (client.send_pose_target(pose_vec, POSE_TTL_S) if pose_vec is not None else None)
 
     def mark(self) -> tuple[int, int, int, dict[str, int]]:
         return self.ticks, self.overruns, self.skipped, dict(self.late_by)
