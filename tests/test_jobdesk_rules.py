@@ -101,7 +101,6 @@ def test_only_a_deploy_without_a_build_may_use_what_is_kept_for_the_bench(cmd, s
         ("uv run --frozen python -m host.client.keeper -- sh bench/x.sh", True),  # 實機的 run
         ("sh tools/fw-flash.sh firmware/g474/build/fw.bin", True),
         ("uv run python ident/camlatency.py --hub real", True),
-        ("uv run python -I ~/sp2-state/thermal-ab/thermal_ab.py ~/sp2-state/thermal-ab/run1", True),
         ("sh tools/test-one.sh tests/test_fw_flash.py", False),  # 測試燒錄的程式不是燒錄
         ("uv run python -m bench.ballrun x -o /tmp/y", False),  # sp2-state 的分析取回輸入，不用逃生口
         ("sh deploy/deploy-felix.sh --prepare-only abc123", True),

@@ -111,15 +111,6 @@ needs = []
 over = "felix"
 
 [[rule]]
-# felix 熱壓力 A/B（Agent2；Agent0 12-15 核准的一次性例外，只 SIM）：在 felix 上燒 CPU 比熱等級 2 與 0，本質上作用在 felix。讓給 bench，
-# 不在 REAL 窗口跑；`touch ~/sp2-state/thermal-ab/<run>/STOP` 結束。跑完刪掉這條。
-match = 'sp2-state/thermal-ab/thermal_ab\.py'
-needs = []
-over = "felix"
-yields = "bench"
-cpu = 5   # 它開 8 個忙碌行程；felix 給 bench 留核心，宣告 8 就永遠排不進
-
-[[rule]]
 # rtf.sh around the timing tests is a pass/fail verdict: a rented node taken whole (--alone) judged the tier as felix did (#507). Around anything
 # else it records a number, comparable only on one machine.
 match = 'host/server\.py|vision/camd|ident/camlatency|tools/calrun|tools/fw-flash\.sh|tools/rtf\.sh(?!.*\bpytest\b.* -m \S*timing\b)'
