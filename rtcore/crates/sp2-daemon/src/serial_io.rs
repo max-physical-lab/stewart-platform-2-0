@@ -167,7 +167,6 @@ pub fn run_serial_thread(
                     origin,
                     &shutdown,
                     &power_stop_pending,
-                    initial_mpwr,
                     &mut ch,
                 );
                 // Best-effort brake-and-hold stop on loss or shutdown (0x00 resync + 10 ms drain).
@@ -241,7 +240,6 @@ fn pump_connected(
     origin: Instant,
     shutdown: &AtomicBool,
     power_stop_pending: &AtomicBool,
-    mut last_mpwr: Option<bool>,
     ch: &mut SerialChannels,
 ) -> String {
     let mut buf = [0u8; 4096];
@@ -272,7 +270,7 @@ fn pump_connected(
                                 &mut last_cfg_sent,
                             );
                         }
-                        handle_wire_msg(msg, ch, &mut pending, &mut last_mpwr);
+                        handle_wire_msg(msg, ch, &mut pending);
                     }
                 }
                 Ok(_) => {}
@@ -380,12 +378,7 @@ fn flush_outbound(
     Ok(())
 }
 
-fn handle_wire_msg(
-    msg: WireMsg,
-    ch: &mut SerialChannels,
-    pending: &mut HashMap<u16, (u64, f64)>,
-    last_mpwr: &mut Option<bool>,
-) {
+fn handle_wire_msg(msg: WireMsg, ch: &mut SerialChannels, pending: &mut HashMap<u16, (u64, f64)>) {
     match msg {
         WireMsg::Status(s) => {
             let _ = ch.rt_tx.push(SerialToRt {
@@ -394,10 +387,7 @@ fn handle_wire_msg(
             });
         }
         WireMsg::Health(h) => {
-            if let Some(m) = h.mpwr
-                && *last_mpwr != Some(m.on)
-            {
-                *last_mpwr = Some(m.on);
+            if let Some(m) = h.mpwr {
                 let _ = ch.event_tx.push(IpcEvent::MotorSupply { on: m.on });
             }
         }
@@ -432,10 +422,7 @@ fn handle_wire_msg(
             }
         }
         WireMsg::MpwrState(m) => {
-            if *last_mpwr != Some(m.on) {
-                *last_mpwr = Some(m.on);
-                let _ = ch.event_tx.push(IpcEvent::MotorSupply { on: m.on });
-            }
+            let _ = ch.event_tx.push(IpcEvent::MotorSupply { on: m.on });
             if let Some((ipc_id, _)) = pending.remove(&m.seq) {
                 let _ = ch.event_tx.push(IpcEvent::Reply {
                     id: ipc_id,
