@@ -174,4 +174,6 @@ def serve(camd: Camd, bind: str, port: int) -> None:
     streams = threading.Semaphore(STREAM_MAX)
     handler = make_handler(camd, streams)
     handler.allow = Allow.parse(os.environ.get(ALLOW_ENV), None if bind in LOCAL else bind, ALLOW_ENV)
+    if bind not in LOCAL:  # loopback too: the hubs beside it ask there (core/paths.py own_url), whichever of the two was deployed first
+        threading.Thread(target=ThreadingHTTPServer(("127.0.0.1", port), handler).serve_forever, daemon=True, name="http-loopback").start()
     ThreadingHTTPServer((bind, port), handler).serve_forever()
