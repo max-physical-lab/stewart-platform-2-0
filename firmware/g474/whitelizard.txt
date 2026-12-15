@@ -2,7 +2,6 @@
 # 2026-12-03. Format: `file:fn1,fn2` (lizard_core/warning_filter.py). It may only shrink: a fixed function
 # is deleted from here; a new function over the limit fails the gate in tools/lint.sh. Test code is not
 # gated yet (tracked in #164).
-firmware/g474/core/fw_admit.c:fw_usb
 firmware/g474/core/fw_boot.c:fw_boot_done
 firmware/g474/core/fw_config.c:fw_origin,fw_config
 firmware/g474/core/fw_reads.c:fw_read

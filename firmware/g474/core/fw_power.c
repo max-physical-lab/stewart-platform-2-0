@@ -55,14 +55,13 @@ static bool clear_from(fw_state s) { return s == FW_FAULT || s == FW_OFF; }
 /* from off: F3 1 to each drive first (it clears the lag a disabled drive has gathered and shifts its coordinates by it,
  * servo42d-model §5); the zero follows in enabled_step, when 0x39 is ~0 */
 static void enable_drives(fw_t *f, double now) {
+    fw_admit_reset(f);
     for (int i = 0; i < FW_N; i++) {
-        f->leg[i].cmd = f->leg[i].q;
         fw_send_ctl(f, i, 0xF3, true);
         f->leg[i].drive = DV_ON;
         f->leg[i].en_seen = false; /* (its 0x3A = 1 comes with the F3's effect: until then a disabled read is not a lost enable) */
     }
     fw_expect(f, FW_ALL_LEGS);
-    f->last_tag = f->last_arr = NAN;
     f->en_tries = 0;
     f->state = FW_ENABLING;
     fw_at(f, now + FW_SETTLE, TS_ENABLED, 0, NAN);

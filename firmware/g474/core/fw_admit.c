@@ -7,7 +7,10 @@
  *   finite        a NaN or Inf angle is a fault (the host is broken), the targets held;
  *   in envelope   every crank inside its certified range (fw_cfg.h FW_Q_*): outside is a fault, the targets held;
  *   slew-limited  a step faster than the host's own certified motor speed (FW_SLEW) is cut to it, counted: the first
- *                 TARGET after Enable, far from the pose the platform holds, walks there instead of jumping. */
+ *                 TARGET after Enable, far from the pose the platform holds, walks there instead of jumping;
+ *   within accel  from the third admitted TARGET after Enable, fw_admit_reset or host_quiet, the second divided difference of
+ *                 crank angle (host/safety/accel.py guard_reading) must stay within FW_ACCEL_LIM (5,000 deg/s^2): above it is
+ *                 a fault (targets held at the measured pose, drives never released), counted. */
 #include <stdio.h>
 
 #include "fw_core.h"
@@ -18,10 +21,17 @@ void fw_q_range(int leg, double *lo, double *hi) { /* the legs' symmetry mirrors
     *hi = leg % 2 ? -FW_Q_LO_EVEN : FW_Q_HI_EVEN;
 }
 
-/* the crank angles the machine holds now are the base of the slew limiter: called when the drives are (re)enabled */
+static void accel_reset(fw_t *f) {
+    for (int i = 0; i < FW_N; i++) f->leg[i].prev_q = f->leg[i].vel = 0.0;
+    f->accel_dt = 0.0;
+    f->accel_n = 0;
+}
+
+/* the crank angles the machine holds now are the base of the slew limiter and the acceleration guard: called when the drives are (re)enabled */
 void fw_admit_reset(fw_t *f) {
     for (int i = 0; i < FW_N; i++) f->leg[i].cmd = f->leg[i].q;
     f->last_tag = f->last_arr = NAN;
+    accel_reset(f);
 }
 
 static bool valid(fw_t *f, const double *q) { /* false: faulted */
@@ -52,61 +62,115 @@ static void rejected(fw_t *f, uint32_t *counter, const char *what) {
     f->port.log(f->port.ctx, line);
 }
 
-/* a TARGET is admitted while ON: a host that was quiet is back (fw_cfg.h). The frames across the gap are forgotten (a curve through them would span it); the slew
- * limiter below credits the gap at most FW_SLEW_DT, so the machine walks to the host's pose at the certified speed. Before usb_t moves. */
+/* a TARGET is admitted while ON: a host that was quiet is back (fw_cfg.h). The frames across the gap are forgotten (a curve through them would span it)
+ * and the acceleration guard's velocity reference starts over; the slew limiter credits the gap at most FW_SLEW_DT. Before usb_t moves. */
 static void host_back(fw_t *f, double now) {
     if (!f->host_quiet) return;
     fw_quiet_note(f, (now - f->usb_t) * 1e3);
     f->host_quiet = false;
     fw_play_reset(&f->play);
+    accel_reset(f);
 }
 
-/* true: the frame is counted (STATUS tgt): taken into the trajectory, or in a state that ignores the host (the host's deaf check
- * runs in every state). false: not taken (late, replayed, not a pose, outside the envelope: a fault) */
-bool fw_usb(fw_t *f, double now, const double *q, double tag, bool tagged) {
-    f->now = now;
-    if (!f->cfg.hardened) {
-        if (f->state == FW_ON) host_back(f, now);
-        f->usb_t = now;
-        if (f->state != FW_ON) return true;
-        for (int i = 0; i < FW_N; i++) f->leg[i].target = fw_motor(f, i, q[i]);
-        if (!tagged) fw_play_reset(&f->play);
-        else fw_play_put(&f->play, now, tag, q);
-        return true;
-    }
-    if (f->state != FW_ON) return true; /* (the host is ignored; the silence clock is for ON) */
-    if (f->qok_mask != (1u << FW_N) - 1) { /* never reached through Enable (it refuses): a TARGET is a crank angle, and a leg's is not known */
-        char m[96], l[24];
-        fw_legs_str(l, sizeof l, ((1u << FW_N) - 1) & ~f->qok_mask);
-        snprintf(m, sizeof m, "TARGET: legs %s have no crank angle (qok)", l);
-        fw_fail(f, m, false);
-        rejected(f, &f->usb_rejected, "refused: a leg has no crank angle");
-        return false;
-    }
-    bool chained = tagged && !isnan(f->last_tag);
+static bool qok_ready(fw_t *f) { /* never reached through Enable (it refuses): a TARGET is a crank angle, and a leg's is not known */
+    if (f->qok_mask == FW_ALL_LEGS) return true;
+    char m[96], l[24];
+    fw_legs_str(l, sizeof l, FW_ALL_LEGS & ~f->qok_mask);
+    snprintf(m, sizeof m, "TARGET: legs %s have no crank angle (qok)", l);
+    fw_fail(f, m, false);
+    rejected(f, &f->usb_rejected, "refused: a leg has no crank angle");
+    return false;
+}
+
+static bool order_current(fw_t *f, double now, double tag, bool chained) {
     if (chained && !(tag > f->last_tag)) { /* late or repeated: not applied, and not a sign the host is alive */
         rejected(f, &f->usb_late, "dropped: late or replayed");
         return false;
     }
-    if (chained && fw_play_age(&f->play, now, tag) > FW_PLAY_AGE) { /* a backlog (the host was held, its writes came late): not what it says now, and no sign it is alive (#1116) */
+    if (chained && fw_play_age(&f->play, now, tag) > FW_PLAY_AGE) { /* a backlog (the host was held, its writes came late): not what it says now (#1116) */
         rejected(f, &f->usb_late, "dropped: older than the host's silence budget");
         return false;
     }
-    if (!valid(f, q)) {
-        rejected(f, &f->usb_rejected, "refused: not a pose in the envelope");
-        return false;
-    }
-    double dt = chained ? tag - f->last_tag : !isnan(f->last_arr) ? now - f->last_arr : FW_SLEW_DT;
-    dt = dt < 0.0 ? 0.0 : dt > FW_SLEW_DT ? FW_SLEW_DT : dt;
-    double step = FW_SLEW * dt, a[FW_N];
+    return true;
+}
+
+static bool slew_clip(const fw_t *f, const double *q, double dt, double *a) {
+    double d = dt < 0.0 ? 0.0 : dt > FW_SLEW_DT ? FW_SLEW_DT : dt;
+    double step = FW_SLEW * d;
     bool cut = false;
     for (int i = 0; i < FW_N; i++) {
         double c = f->leg[i].cmd;
         a[i] = q[i] > c + step ? c + step : q[i] < c - step ? c - step : q[i];
         cut = cut || a[i] != q[i];
     }
+    return cut;
+}
+
+/* Second divided difference |v - v_prev| / ((dt + dt_prev) / 2) against FW_ACCEL_LIM (host/safety/accel.py guard_reading).
+ * The first two targets after Enable, fw_admit_reset or host_quiet only establish the velocity reference; from the third, exceeding the cap faults. */
+static bool accel_check(fw_t *f, const double *q, double dt, double *v) {
+    if (f->host_quiet || f->accel_n == 0 || !(dt > 0.0)) return true;
+    for (int i = 0; i < FW_N; i++) v[i] = (q[i] - f->leg[i].prev_q) / dt;
+    if (f->accel_n < 2) return true;
+    double dt_avg = 0.5 * (dt + f->accel_dt);
+    double lim = FW_ACCEL_LIM_RAD * (1.0 + 1e-9) * dt_avg;
+    int worst = 0;
+    double max_dv = 0.0;
+    for (int i = 0; i < FW_N; i++) {
+        double dv = fabs(v[i] - f->leg[i].vel);
+        if (!(dv <= max_dv)) { max_dv = dv; worst = i; }
+    }
+    if (max_dv <= lim) return true;
+    char m[128];
+    double deg = max_dv / dt_avg * (360.0 / FW_TWO_PI);
+    snprintf(m, sizeof m, "TARGET: leg %d crank acceleration %.0f deg/s^2 > %.0f deg/s^2", worst, deg, FW_ACCEL_LIM);
+    fw_fail(f, m, false);
+    f->usb_accel++;
+    rejected(f, &f->usb_rejected, "refused: crank acceleration over limit");
+    return false;
+}
+
+static void accel_commit(fw_t *f, const double *q, double dt, const double *v) {
+    if (f->accel_n == 0) {
+        f->accel_n = 1;
+    } else if (dt > 0.0) {
+        for (int i = 0; i < FW_N; i++) f->leg[i].vel = v[i];
+        f->accel_dt = dt;
+        f->accel_n = 2;
+    }
+    for (int i = 0; i < FW_N; i++) f->leg[i].prev_q = q[i];
+}
+
+static bool usb_raw(fw_t *f, double now, const double *q, double tag, bool tagged) {
+    if (f->state == FW_ON) host_back(f, now);
+    f->usb_t = now;
+    if (f->state != FW_ON) return true;
+    for (int i = 0; i < FW_N; i++) f->leg[i].target = fw_motor(f, i, q[i]);
+    if (!tagged) fw_play_reset(&f->play);
+    else fw_play_put(&f->play, now, tag, q);
+    return true;
+}
+
+/* true: the frame is counted (STATUS tgt): taken into the trajectory, or in a state that ignores the host (the host's deaf check
+ * runs in every state). false: not taken (late, replayed, not a pose, outside the envelope, or over crank acceleration limit: a fault) */
+bool fw_usb(fw_t *f, double now, const double *q, double tag, bool tagged) {
+    f->now = now;
+    if (!f->cfg.hardened) return usb_raw(f, now, q, tag, tagged);
+    if (f->state != FW_ON) return true; /* (the host is ignored; the silence clock is for ON) */
+    if (!qok_ready(f)) return false;
+    bool chained = tagged && !isnan(f->last_tag);
+    if (!order_current(f, now, tag, chained)) return false;
+    if (!valid(f, q)) {
+        rejected(f, &f->usb_rejected, "refused: not a pose in the envelope");
+        return false;
+    }
+    double dt = chained ? tag - f->last_tag : !isnan(f->last_arr) ? now - f->last_arr : FW_SLEW_DT;
+    double a[FW_N], v[FW_N];
+    if (!accel_check(f, q, dt, v)) return false;
+    bool cut = slew_clip(f, q, dt, a);
     if (cut) f->usb_slewed++;
     host_back(f, now);
+    accel_commit(f, q, dt, v);
     f->usb_t = now;
     f->last_tag = tagged ? tag : NAN;
     f->last_arr = now;

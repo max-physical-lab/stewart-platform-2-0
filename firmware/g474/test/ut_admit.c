@@ -79,9 +79,9 @@ static void the_certified_envelope_is_pinned_and_the_odd_legs_mirror_it(void) {
 }
 
 static void the_envelope_edges_are_inside_and_the_mirror_legs_mirror(void) {
-    double q[FW_N] = {1.5, -1.5, 1.5, -1.5, 1.5, -1.5}, r[FW_N];
+    double q[FW_N] = {1.5, -1.5, 1.5, -1.5, 1.5, -1.5}, r[FW_N], cur[FW_N];
     on();
-    for (int k = 0; k < 100; k++) send(q, k); /* walks there at the slew limit: 1.5 rad takes 74 frames; no fault on the way */
+    for (int k = 0; k < 100; k++) send(q, k); /* walks there at the slew limit: 1.5 rad takes 74 frames; constant q, no accel fault */
     CHECK(w.f.state == FW_ON && w.f.usb_slewed > 0);
     for (int i = 0; i < FW_N; i++) CHECK(fabs(w.f.leg[i].cmd - q[i]) < 1e-12);
     for (int i = 0; i < FW_N; i++) { /* the other edge of each leg's range */
@@ -89,22 +89,36 @@ static void the_envelope_edges_are_inside_and_the_mirror_legs_mirror(void) {
         fw_q_range(i, &lo, &hi);
         r[i] = q[i] > 0 ? lo : hi;
     }
-    for (int k = 100; k < 350; k++) send(r, k);
+    int k = 100, steps = 640; /* smooth 0.8 s half-cosine across the full span (peak ~1,710 deg/s^2 < FW_ACCEL_LIM) */
+    for (int j = 1; j <= steps; j++, k++) {
+        double s = 0.5 * (1.0 - cos(M_PI * j / steps));
+        for (int i = 0; i < FW_N; i++) cur[i] = q[i] + (r[i] - q[i]) * s;
+        send(cur, k);
+    }
     CHECK(w.f.state == FW_ON);
     for (int i = 0; i < FW_N; i++) CHECK(fabs(w.f.leg[i].cmd - r[i]) < 1e-12);
 }
 
-static void a_step_jump_is_cut_to_the_certified_speed_and_counted_not_a_fault(void) {
+static void a_speed_above_certified_slew_within_accel_is_cut_and_counted_not_a_fault(void) {
     double q[FW_N];
     on();
     zeros(q);
-    for (int k = 0; k < 4; k++) send(q, k);
-    q[0] = 1.0;
-    send(q, 4); /* 1.25 ms after the last: at most FW_SLEW * 1.25 ms */
-    double step = FW_SLEW * 1.25e-3;
-    CHECK(w.f.state == FW_ON && w.f.usb_slewed == 1 && fabs(w.f.leg[0].cmd - step) < 1e-9);
-    for (int k = 5; k < 200; k++) send(q, k);
-    CHECK(w.f.state == FW_ON && fabs(w.f.leg[0].cmd - 1.0) < 1e-12); /* and it got there */
+    q[0] = -2.0;
+    for (int k = 0; k < 140; k++) send(q, k); /* walks to -2.0 rad and holds there */
+    CHECK(w.f.state == FW_ON && fabs(w.f.leg[0].cmd + 2.0) < 1e-12);
+    uint32_t slewed0 = w.f.usb_slewed;
+    /* accelerate at 80 rad/s^2 (~4,584 deg/s^2 < FW_ACCEL_LIM) past FW_SLEW (~16.36 rad/s): slew clips the excess speed without faulting */
+    double dt = 1.25e-3, acc = 80.0, v = 0.0, pos = -2.0;
+    int k = 140;
+    for (int j = 0; j < 180; j++, k++) {
+        v += acc * dt;
+        pos += v * dt;
+        q[0] = pos;
+        double prev = w.f.leg[0].cmd;
+        send(q, k);
+        CHECK(w.f.state == FW_ON && fabs(w.f.leg[0].cmd - prev) <= FW_SLEW * dt + 1e-12);
+    }
+    CHECK(w.f.state == FW_ON && w.f.usb_slewed > slewed0);
 }
 
 static void the_first_target_after_enable_walks_from_the_held_pose(void) {
@@ -210,21 +224,27 @@ static void the_return_value_is_what_tgt_counts(void) {
 }
 
 static void the_playout_never_extrapolates_past_the_certified_range(void) {
-    double q[FW_N], hi = FW_Q_HI_EVEN;
-    int k = 0;
+    double q[FW_N], hi = FW_Q_HI_EVEN, dt = 1.25e-3, acc = 80.0;
+    int k = 0, ramp_n = 120, cruise_n = 40;
+    double v_cruise = acc * ramp_n * dt; /* 12.0 rad/s (< FW_SLEW); acc = 80 rad/s^2 (~4,584 deg/s^2 < FW_ACCEL_LIM) */
+    double q0 = hi - acc * dt * dt * (ramp_n * (ramp_n + 1) / 2) - cruise_n * v_cruise * dt;
     on();
     for (int i = 0; i < FW_N; i++) q[i] = i % 2 ? -0.2 : 0.0; /* (odd legs mirrored: their range is the other way up) */
-    q[0] = 1.0;
-    for (; k < 60; k++) send(q, k); /* leg 0 walks to 1.0 */
-    /* then rises to the very edge of its range, at a constant rate of at most 12 rad/s (about 11.9 with equal steps), under the
-     * certified FW_SLEW: no cut, no fault. The steps are equal, so the edge is reached at full rate (fw_play_at never
-     * extrapolates backwards; firmware/g474/test/ut_playout.c pins that). */
-    int n = (int)ceil((hi - 1.0) / (12.0 * 1.25e-3));
-    double st = (hi - 1.0) / n;
-    CHECK(st < FW_SLEW * 1.25e-3);
+    q[0] = q0;
+    for (; k < 60; k++) send(q, k); /* leg 0 walks to q0 and holds */
+    /* accelerate smoothly at 80 rad/s^2 to 12 rad/s, then hold constant 12 rad/s to the very edge of its range:
+     * under FW_SLEW and FW_ACCEL_LIM, no cut, no fault. The final steps are equal so the edge is reached at full rate (ut_playout.c). */
+    double v = 0.0, pos = q0;
     uint32_t slewed0 = w.f.usb_slewed;
-    for (int j = 1; j <= n; j++, k++) {
-        q[0] = fmin(1.0 + st * j, hi);
+    for (int j = 0; j < ramp_n; j++, k++) {
+        v += acc * dt;
+        pos += v * dt;
+        q[0] = pos;
+        send(q, k);
+    }
+    CHECK(v_cruise * dt < FW_SLEW * dt);
+    for (int j = 1; j <= cruise_n; j++, k++) {
+        q[0] = j == cruise_n ? hi : pos + v_cruise * dt * j;
         send(q, k);
     }
     CHECK(w.f.usb_slewed == slewed0); /* the ramp itself is never cut */
@@ -241,6 +261,112 @@ static void the_playout_never_extrapolates_past_the_certified_range(void) {
     CHECK(w.f.state == FW_ON);
 }
 
+static void crank_accel_4900_deg_s2_passes(void) {
+    double q[FW_N], dt = 1.25e-3, acc = 4900.0 * FW_TWO_PI / 360.0;
+    on();
+    zeros(q);
+    for (int k = 0; k < 50; k++) {
+        double t = k * dt;
+        q[0] = 0.5 * acc * t * t;
+        q[1] = -0.5 * acc * t * t;
+        CHECK(fw_usb(&w.f, w.now, q, tag_of(k), true));
+        ud_run(&w, &b, w.now + dt);
+    }
+    CHECK(w.f.state == FW_ON && w.f.usb_accel == 0 && w.f.usb_rejected == 0);
+    CHECK(fabs(w.f.leg[0].cmd - q[0]) < 1e-12 && fabs(w.f.leg[1].cmd - q[1]) < 1e-12);
+}
+
+static void crank_accel_6000_deg_s2_faults_holds_and_counts(void) {
+    double q[FW_N], dt = 1.25e-3, acc = 6000.0 * FW_TWO_PI / 360.0;
+    on();
+    zeros(q);
+    for (int k = 0; k < 4; k++) send(q, k); /* establish v = 0 reference */
+    double prev_cmd = w.f.leg[2].cmd;
+    int at = w.n;
+    q[2] = acc * dt * dt; /* v goes 0 -> acc*dt over dt => second divided difference = 6,000 deg/s^2 */
+    CHECK(!fw_usb(&w.f, w.now, q, tag_of(4), true));
+    a_fault("TARGET: leg 2 crank acceleration");
+    CHECK(w.f.usb_accel == 1 && w.f.usb_rejected == 1 && w.f.leg[2].cmd == prev_cmd);
+    ud_run(&w, &b, w.now + 0.3);
+    CHECK(w.f.state == FW_FAULT);
+    for (int i = 0; i < FW_N; i++) {
+        CHECK(w.f.leg[i].drive == DV_ON && b.d[i].enabled); /* held enabled, never released */
+        for (int j = at; j < w.n; j++) CHECK(!(w.fr[j].id == i + 1 && (w.fr[j].d[0] == 0xF3 || w.fr[j].d[0] == 0xF7)));
+    }
+}
+
+static void crank_accel_non_uniform_dt_uses_average_interval(void) {
+    /* Exact quadratic q(t) = 0.5 * a * t^2 has second divided difference == a on any uneven grid (guard_reading). */
+    static const double dts[] = {1.25e-3, 2.5e-3, 1.25e-3, 3.75e-3, 1.25e-3, 2.0e-3};
+    double q[FW_N];
+    for (int pass = 0; pass < 2; pass++) {
+        double a_deg = pass == 0 ? 4900.0 : 5100.0;
+        double acc = a_deg * FW_TWO_PI / 360.0, t = 0.0;
+        on();
+        zeros(q);
+        CHECK(fw_usb(&w.f, w.now, q, 10.0, true));
+        ud_run(&w, &b, w.now + 1.25e-3);
+        bool ok = true;
+        for (size_t j = 0; j < sizeof dts / sizeof dts[0]; j++) {
+            t += dts[j];
+            q[3] = 0.5 * acc * t * t;
+            ok = fw_usb(&w.f, w.now, q, 10.0 + t, true);
+            ud_run(&w, &b, w.now + dts[j]);
+            if (!ok) break;
+        }
+        if (pass == 0) CHECK(ok && w.f.state == FW_ON && w.f.usb_accel == 0);
+        else {
+            CHECK(!ok && w.f.usb_accel == 1);
+            a_fault("TARGET: leg 3 crank acceleration");
+        }
+    }
+}
+
+static void crank_accel_resets_after_enable_admit_reset_and_host_quiet(void) {
+    double q[FW_N], dt = 1.25e-3, step = 6000.0 * FW_TWO_PI / 360.0 * dt * dt;
+    /* 1. First two targets after Enable only set the velocity reference; 3rd over limit faults */
+    on();
+    zeros(q);
+    q[0] = 0.05;
+    CHECK(fw_usb(&w.f, w.now, q, tag_of(0), true) && w.f.state == FW_ON);
+    ud_run(&w, &b, w.now + dt);
+    q[0] = 0.06; /* 8 rad/s = 458 deg/s in 1.25 ms: allowed as 2nd frame establishing velocity */
+    CHECK(fw_usb(&w.f, w.now, q, tag_of(1), true) && w.f.state == FW_ON);
+    ud_run(&w, &b, w.now + dt);
+    CHECK(!fw_usb(&w.f, w.now, q, tag_of(2), true) && w.f.usb_accel == 1); /* 3rd frame stops abruptly: faults */
+    a_fault("TARGET: leg 0 crank acceleration");
+    /* 2. fw_admit_reset resets the velocity reference: next two frames do not trip, 3rd over limit does */
+    on();
+    zeros(q);
+    for (int k = 0; k < 4; k++) send(q, k);
+    fw_admit_reset(&w.f);
+    q[4] = 0.0;
+    CHECK(fw_usb(&w.f, w.now, q, tag_of(10), true) && w.f.state == FW_ON);
+    ud_run(&w, &b, w.now + dt);
+    q[4] = step; /* 2nd frame after reset: establishes velocity without faulting */
+    CHECK(fw_usb(&w.f, w.now, q, tag_of(11), true) && w.f.state == FW_ON);
+    ud_run(&w, &b, w.now + dt);
+    q[4] = step; /* 3rd frame drops velocity back to 0 => 6,000 deg/s^2 fault */
+    CHECK(!fw_usb(&w.f, w.now, q, tag_of(12), true) && w.f.usb_accel == 1);
+    a_fault("TARGET: leg 4 crank acceleration");
+    /* 3. host_quiet recovery resets the velocity reference: first two frames back do not trip, 3rd over limit does */
+    on();
+    zeros(q);
+    for (int k = 0; k < 4; k++) send(q, k);
+    ud_run(&w, &b, w.now + 0.35);
+    CHECK(w.f.state == FW_ON && w.f.host_quiet);
+    int k0 = 400; /* host clock ran on past the quiet gap */
+    q[5] = 0.02;
+    CHECK(fw_usb(&w.f, w.now, q, tag_of(k0), true) && !w.f.host_quiet && w.f.state == FW_ON);
+    ud_run(&w, &b, w.now + dt);
+    q[5] = 0.02 + step;
+    CHECK(fw_usb(&w.f, w.now, q, tag_of(k0 + 1), true) && w.f.state == FW_ON);
+    ud_run(&w, &b, w.now + dt);
+    q[5] = 0.02 + step; /* 3rd frame back drops velocity to 0 => 6,000 deg/s^2 fault */
+    CHECK(!fw_usb(&w.f, w.now, q, tag_of(k0 + 2), true) && w.f.usb_accel == 1);
+    a_fault("TARGET: leg 5 crank acceleration");
+}
+
 void ut_admit(void) {
     the_certified_envelope_is_pinned_and_the_odd_legs_mirror_it();
     the_return_value_is_what_tgt_counts();
@@ -248,10 +374,14 @@ void ut_admit(void) {
     the_playout_never_extrapolates_past_the_certified_range();
     nan_inf_huge_and_out_of_envelope_are_faults_with_the_reason();
     the_envelope_edges_are_inside_and_the_mirror_legs_mirror();
-    a_step_jump_is_cut_to_the_certified_speed_and_counted_not_a_fault();
+    a_speed_above_certified_slew_within_accel_is_cut_and_counted_not_a_fault();
     the_first_target_after_enable_walks_from_the_held_pose();
     a_late_or_replayed_frame_is_dropped_and_does_not_feed_the_watchdog();
     the_f5_field_is_never_sent_a_count_it_cannot_hold();
     two_playout_frames_a_microsecond_apart_do_not_extrapolate_a_huge_rate();
     a_host_clock_that_starts_again_moves_the_playout_offset_but_a_latency_spike_does_not();
+    crank_accel_4900_deg_s2_passes();
+    crank_accel_6000_deg_s2_faults_holds_and_counts();
+    crank_accel_non_uniform_dt_uses_average_interval();
+    crank_accel_resets_after_enable_admit_reset_and_host_quiet();
 }

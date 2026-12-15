@@ -55,20 +55,36 @@ def test_a_bad_angle_is_a_fault_with_the_reason_in_status_and_the_targets_held(l
     assert ad.state == "fault" and set(ad.status(w.p.t)["drives"]) == {1}  # held (still enabled), not released
 
 
-def test_a_step_is_cut_to_the_certified_speed_and_the_machine_keeps_going():
+def test_a_speed_above_slew_within_accel_is_cut_and_an_accel_spike_faults():
     w, ad, want = on_machine()
-    th0 = w.p.theta.copy()
-    n0 = len(w.log)
-    jump = lambda s: want + np.where(np.arange(6) == 0, 0.5, 0.0)  # a 0.5 rad step on leg 0
-    stream(w, ad, jump, 0.2)
+    # Smoothly accelerate leg 0 at 80 rad/s² (~4,584 deg/s² < FW_ACCEL_LIM) past FW_SLEW (~16.36 rad/s):
+    # clipped to FW_SLEW without faulting, and counted in usb_slewed (15).
+    q0 = want.copy()
+    q0[0] = -1.5
+    stream(w, ad, lambda s: want + np.where(np.arange(6) == 0, (q0[0] - want[0]) * 0.5 * (1 - math.cos(math.pi * min(s / 0.6, 1.0))), 0.0), 0.65)
+    assert ad.state == "on", ad.status(w.p.t)["fault"]
+    n0, slewed0 = len(w.log), ad.count(15)
+    stream(w, ad, lambda s: q0 + np.where(np.arange(6) == 0, 0.5 * 80.0 * s * s, 0.0), 0.23)
     assert ad.state == "on", ad.status(w.p.t)["fault"]
     assert isinstance(w.log, list)  # a test's world keeps every entry (host/emu/record.py)
     f5 = [e[3] for e in w.log[n0:] if e[1] == 0 and e[2] == "f5"]
     steps = np.abs(np.diff(f5))
-    # the step is 0.5 crank rad = 8 motor rad: uncut it is one F5 of 8; cut, no F5 moves the target more than the slew (0.33 rad per 1.25 ms)
-    assert steps.max() < 1.0 and steps.max() > 0.05 and ad.count(15) > 0
-    stream(w, ad, jump, 0.8)
-    assert ad.state == "on" and abs(abs(w.p.theta[0] - th0[0]) / 16 - 0.5) < 0.2 and np.isclose(f5[-1], f5[-1])
+    assert steps.max() < 1.0 and steps.max() > 0.05 and ad.count(15) > slewed0
+
+
+def test_crank_acceleration_over_limit_is_a_fault_and_keeps_drives_held():
+    w, ad, want = on_machine()
+    q = want.copy()
+    q[0] += math.radians(6000.0) * (1.25e-3) ** 2  # 6,000 deg/s² from rest over 1.25 ms
+    ad.usb(w.p.t, q, w.p.t + 1.25e-3)
+    go(w, 0.01)
+    st = ad.status(w.p.t)
+    assert ad.state == "fault" and "TARGET: leg 0 crank acceleration" in st["fault"], st["fault"]
+    fault = heard(ad).status.fault
+    assert fault is not None and "TARGET: leg 0 crank acceleration" in fault
+    assert ad.count(25) == 1  # usb_accel counted
+    go(w, 0.3)
+    assert ad.state == "fault" and set(ad.status(w.p.t)["drives"]) == {1}  # held enabled, not released
 
 
 def test_a_replayed_frame_does_not_keep_a_silent_host_alive():
@@ -101,8 +117,9 @@ def test_settings_world_is_what_the_hardened_app_boots_against():
 
 # ---- host silence (#945): a stall of the host is a hold, never a fault; a long one releases ----
 def _moving(want, w0):
-    """A slow crank sweep on leg 0 (0.2 rad/s: well inside the certified speed), from the pose the machine holds."""
-    return lambda s: want + np.where(np.arange(6) == 0, 0.2 * s, 0.0)
+    """A slow crank sweep on leg 0 (0.2 rad/s with a 0.02 s ease-in at 573 deg/s²: inside FW_SLEW and FW_ACCEL_LIM), from the held pose."""
+    r = 0.02
+    return lambda s: want + np.where(np.arange(6) == 0, 0.2 * (0.5 * s * s / r if s < r else s - 0.5 * r), 0.0)
 
 
 def test_a_host_stall_of_400_ms_mid_move_is_a_hold_and_the_stream_resumes_by_itself():

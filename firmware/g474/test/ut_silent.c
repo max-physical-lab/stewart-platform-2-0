@@ -103,10 +103,12 @@ static void a_stale_speed_is_not_rest(void) {
 
 /* a drive on and untripped that stops following F5 (bench 2026-11-25) is a fault within the window; one that follows a sweep, and a
  * frozen one under a constant command, are not */
-static void sweep(double q0, double q1, double seconds, int *k) { /* a ramp q0 -> q1 on every leg */
+static void sweep(double q0, double q1, double seconds, int *k) { /* a smooth half-cosine sweep q0 -> q1 on every leg, within FW_ACCEL_LIM */
     double end = w.now + seconds, t0 = w.now, qq[FW_N];
     while (w.now < end && w.f.state == FW_ON) {
-        for (int i = 0; i < FW_N; i++) qq[i] = q0 + (q1 - q0) * (w.now - t0) / seconds;
+        double u = (w.now - t0) / seconds;
+        double s = 0.5 * (1.0 - cos(M_PI * (u > 1.0 ? 1.0 : u)));
+        for (int i = 0; i < FW_N; i++) qq[i] = q0 + (q1 - q0) * s;
         fw_usb(&w.f, w.now, qq, 10.0 + (*k)++ * 1.25e-3, true);
         ud_run(&w, &b, w.now + 1.25e-3);
     }
@@ -157,7 +159,8 @@ static void a_step_gives_a_still_drive_the_window_to_answer(void) {
     stream(0.0, 1.0, &k);
     CHECK(w.f.state == FW_ON);
     double t_step = w.now;
-    stream(0.0873, 0.2, &k); /* a 5 deg step: the drive has FW_FOLLOW_WIN to answer it, not zero */
+    sweep(0.0, 0.0873, 0.1, &k); /* a smooth 5 deg move (peak ~2,468 deg/s^2): the drive has FW_FOLLOW_WIN to answer it, not zero */
+    stream(0.0873, 0.1, &k);
     CHECK(w.f.state == FW_ON);
     while (w.f.state == FW_ON && w.now < t_step + 1.0) stream(0.0873, 0.00125, &k);
     CHECK(w.f.state == FW_FAULT && strstr(w.f.fault, "leg 2: drive does not follow F5") != NULL);

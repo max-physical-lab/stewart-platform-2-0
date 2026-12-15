@@ -330,7 +330,7 @@ double sa_get(sa *s, int what, int i) { /* app counters */
     case 15: return a->core.usb_slewed; case 16: return a->core.usb_late; case 17: return a->core.adopted_mask;
     case 18: return a->core.qok_mask; case 19: return a->core.leg[i].cmd; case 20: return s->refused;
     case 21: return s->fan_pm; case 22: return s->fan_calls;
-    case 23: return s->mpwr_on; case 24: return s->mpwr_calls;
+    case 23: return s->mpwr_on; case 24: return s->mpwr_calls; case 25: return a->core.usb_accel;
     }
     return NAN;
 }

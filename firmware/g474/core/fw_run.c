@@ -41,6 +41,8 @@ void fw_init(fw_t *f, const fw_cfg_t *c, const fw_port *p, double now) {
     if (f->read_gaps < 1) f->read_gaps = 1;
     f->usb_t = f->f5_t = now;
     f->last_tag = f->last_arr = NAN;
+    f->accel_dt = 0.0;
+    f->accel_n = 0;
     f->tim_next = now + c->tim_phase;
     fw_play_init(&f->play);
     for (int i = 0; i < FW_N; i++) {
@@ -93,6 +95,8 @@ void fw_supply(fw_t *f, double now, bool on) {
     f->booted_mask = f->adopted_mask = 0;
     f->stop_settles = f->braked = f->relapse = f->trip_only = false;
     f->last_tag = f->last_arr = NAN;
+    f->accel_dt = 0.0;
+    f->accel_n = 0;
     fw_q_forget(f, FW_ALL_LEGS);
     for (int i = 0; i < FW_N; i++) {
         fw_leg *l = &f->leg[i];

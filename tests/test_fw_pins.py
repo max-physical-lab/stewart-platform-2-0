@@ -15,6 +15,7 @@ from host.base import currents
 from host.base.rate import FIRMWARE_HZ
 from host.link import linkio, wiremsg
 from host.link.fwcfg import CFG, CORE, const
+from host.safety import accel
 from hw import can, drive
 from source.provenance import strip_c
 
@@ -31,6 +32,11 @@ def _c_value(tok: str) -> float:
 def _spellings_of(value, src: str) -> list[str]:
     """Each numeric literal of C source `src` (comments out) whose value is `value`, however it is spelled (500000, 500e3, 5e5, 0x7A120)."""
     return [tok for tok in _C_NUMBER.findall(strip_c(src)) if _c_value(tok) == value]
+
+
+def test_the_crank_accel_cap_is_the_hosts_a_lim():
+    """host/safety/accel.py A_LIM owns the crank acceleration cap; the header's FW_ACCEL_LIM must equal it."""
+    assert const("ACCEL_LIM") == accel.A_LIM
 
 
 def test_the_working_current_bounds_are_the_firmwares():

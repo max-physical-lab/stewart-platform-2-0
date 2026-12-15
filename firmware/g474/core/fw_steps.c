@@ -28,6 +28,7 @@ static void enabled_step(fw_t *f) {
             fw_zero_here(f, i); /* where it stands now, lag cleared: 0x92 (0x39 ~ 0), then the F5 that holds there */
             fw_f5(f, i, 0.0);
         }
+        fw_admit_reset(f);
         f->state = FW_ON;
         f->usb_t = f->now;
     }

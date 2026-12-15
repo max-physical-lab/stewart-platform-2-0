@@ -68,6 +68,8 @@ typedef struct {
     double reply_due;  /* until when the reply to a control frame (F3 F7 0x92 0x3D) may still be on its way; -inf none (hardened: fw_reply_hazard) */
     uint8_t reply_code; /* the code of that frame */
     double cmd;        /* the last crank angle a TARGET was admitted at (the slew limiter's base) */
+    double prev_q;     /* the last admitted TARGET's requested crank angle (rad, for the acceleration guard: fw_admit.c) */
+    double vel;        /* the last admitted TARGET velocity (crank rad/s, for the acceleration guard: fw_admit.c) */
     double fz_t, fz_rlo, fz_rhi, fz_lo, fz_hi, fz_c; /* fz_c: when the F5 travel in the window first exceeded FW_FOLLOW_SPAN (NaN: not yet); the fault needs FW_FOLLOW_WIN after it */
     /* the follow check (fw_reads.c follow_check): since fz_t the reads have spanned fz_rlo..fz_rhi, within FW_FOLLOW_MOVE (motor rad), while the F5s sent spanned fz_lo..fz_hi; NaN fz_t: no window */
     double slot_t, send_at, rw0, rw1, read_slot, read_at, acq_t;
@@ -139,10 +141,12 @@ typedef struct fw {
     double abs_zero[FW_N], land[FW_N];
     double usb_t, f5_t, tim_next;
     double last_tag, last_arr;         /* the last admitted TARGET's host tag and arrival (NaN: none since Enable) */
+    double accel_dt;                   /* dt of the last admitted velocity sample (s, for the acceleration guard: fw_admit.c) */
+    uint8_t accel_n;                   /* admitted TARGETs since Enable/reset/host_quiet (0..2; checked from the 3rd, when accel_n == 2) */
     bool host_quiet;                   /* ON with no TARGET for FW_USB_QUIET: held at the measured pose, no fault, no end but the host's return (fw_cfg.h, fw_run.c host_silence) */
     uint32_t quiet_n;                  /* host silences begun */
     uint16_t quiet_max_ms;             /* the longest host silence seen, ended by the host's return (ms, saturated) */
-    uint32_t usb_late, usb_slewed, usb_rejected; /* TARGETs dropped as out of order; cut to the slew limit; refused (a fault: not a pose, outside the envelope, a leg with no angle) */
+    uint32_t usb_late, usb_slewed, usb_rejected, usb_accel; /* TARGETs dropped as out of order; cut to the slew limit; refused (a fault); refused for crank acceleration over FW_ACCEL_LIM */
     int64_t tim_k;
     int every, slot0[FW_N], read_gaps, pattern, f5n;
     fw_play play;

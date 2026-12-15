@@ -30,11 +30,11 @@ static void booted_and_enabled(void) { /* the boot against drives that are off, 
     CHECK(w.f.state == FW_ON && w.f.qok_mask == 63);
 }
 
-/* leg 3 is sent to 0.15 rad of crank, a ramp inside the slew (the others stay at 0: fw_usb takes all six), so the held leg stands off 0 */
+/* leg 3 is sent to 0.15 rad of crank, a smooth half-cosine inside FW_SLEW and FW_ACCEL_LIM (peak ~1,885 deg/s^2), so the held leg stands off 0 */
 static void stand_off_zero(void) {
-    double q[FW_N] = {0}, step = 0.25 * FW_SLEW * 1.25e-3;
-    for (int k = 0; k < 400; k++) {
-        q[3] = fmin(0.15, k * step);
+    double q[FW_N] = {0};
+    for (int k = 0; k < 200; k++) {
+        q[3] = k < 120 ? 0.075 * (1.0 - cos(M_PI * k / 120.0)) : 0.15;
         w.f.usb_t = w.now;
         fw_usb(&w.f, w.now, q, 10.0 + k * 1.25e-3, true);
         ud_run(&w, &b, w.now + 1.25e-3);
