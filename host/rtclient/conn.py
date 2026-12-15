@@ -20,11 +20,11 @@ from .protocol import TapeSample, Telemetry
 
 
 class RtError(RuntimeError):
-    """Transport, startup, or timeout failure talking to `sp2-daemon`."""
+    pass
 
 
 class RtRpcRefused(RtError):
-    """The daemon or G474 explicitly answered an RPC with `ok=false`."""
+    pass
 
 
 class RtDaemonProcess:
@@ -74,10 +74,9 @@ class RtDaemonProcess:
             try:
                 self.proc.wait(timeout=timeout_s)
             except subprocess.TimeoutExpired:
-                with contextlib.suppress(OSError):
-                    self.proc.kill()
-                with contextlib.suppress(subprocess.TimeoutExpired):
-                    self.proc.wait(timeout=1.0)
+                for fn in (self.proc.kill, lambda: self.proc.wait(timeout=1.0)):
+                    with contextlib.suppress(OSError, subprocess.TimeoutExpired):
+                        fn()
         for p in (self.sock_path, self._cfg_path):
             if p is not None:
                 with contextlib.suppress(OSError):

@@ -28,12 +28,25 @@ KEEP, SYNC_HZ, POSE_TTL_S = 8192, 120.0, 0.05
 class _RtLoopStats:
     def __init__(self, rate: float) -> None:
         self.rate, self.p50_ms, self.p99_ms, self.max_ms = rate, 0.0, 0.0, 0.0
+        self._stall: tuple[float, float] | None = None
 
     def update(self, snap: Telemetry) -> None:
         self.p50_ms, self.p99_ms, self.max_ms = snap.jitter_p50_ms, snap.jitter_p99_ms, snap.jitter_max_ms
+        if snap.jitter_max_ms >= 20.0:
+            self._stall = (time.monotonic(), snap.jitter_max_ms)
+
+    def mark(self) -> None:
+        pass
 
     def summary(self) -> dict[str, float]:
         return {"p50_ms": self.p50_ms, "p99_ms": self.p99_ms, "max_ms": self.max_ms, "rate_hz": self.rate}
+
+    window = summary
+
+    def over(self, quiet_s: float, hold_s: float) -> tuple[float, float, str] | None:
+        if self._stall is None or (ago := time.monotonic() - self._stall[0]) >= hold_s or self._stall[1] < quiet_s * 1e3:
+            return None
+        return (self._stall[1], ago, "sp2-daemon")
 
 
 class RtRunner:
@@ -45,14 +58,20 @@ class RtRunner:
         self.ticks = self.overruns = self.skipped = self.trips = self.trips_held = 0
         self.late_by: dict[str, int] = {"lock": 0, "work": 0, "wake": 0}
         self.late, self.idle, self.period = np.zeros(KEEP), False, _RtLoopStats(self.rate)
+        self.stalls = self.period
         self.failed: str | None = None
         self.tripped: str | None = None
         self.sent_log: Any = None
         self.beat_at: float | None = None
-        self._stop, self._thread, self._held = threading.Event(), None, None
+        self._thread: threading.Thread | None = None
+        self._held: Any = None
         self._last_cal: tuple[float, ...] | None = None
         self._pending_snap: Telemetry | None = None
-        self._applied_ticks = -1
+        self._stop, self._applied_ticks = threading.Event(), -1
+
+    @property
+    def next(self) -> float:
+        return self.clock.now()
 
     def attach(self, host: Any) -> None:
         was = self._thread is not None and self._thread.is_alive()
@@ -159,26 +178,15 @@ class RtRunner:
         return self.ticks, self.overruns, self.skipped, dict(self.late_by)
 
     def since(self, m: tuple[int, int, int, dict[str, int]]) -> dict[str, Any]:
-        return {
-            "ticks": self.ticks - m[0],
-            "overruns": self.overruns - m[1],
-            "skipped": self.skipped - m[2],
-            "late_by": {k: self.late_by[k] - m[3][k] for k in self.late_by},
-            "mean_ms": self.period.p50_ms if self.ticks > m[0] else None,
-            "max_ms": self.period.max_ms if self.ticks > m[0] else None,
-        }
+        dt, ov, sk = self.ticks - m[0], self.overruns - m[1], self.skipped - m[2]
+        lb, (mm, mx) = {k: self.late_by[k] - m[3][k] for k in self.late_by}, (self.period.p50_ms, self.period.max_ms) if dt else (None, None)
+        return {"ticks": dt, "overruns": ov, "skipped": sk, "late_by": lb, "mean_ms": mm, "max_ms": mx}
 
     def jitter(self) -> dict[str, Any]:
         if self.ticks == 0:
             return {"n": 0}
-        return {
-            "n": self.ticks,
-            "p50_ms": self.period.p50_ms,
-            "p99_ms": self.period.p99_ms,
-            "max_ms": self.period.max_ms,
-            "overruns": self.overruns,
-            "skipped": self.skipped,
-        }
+        p = self.period
+        return {"n": self.ticks, "p50_ms": p.p50_ms, "p99_ms": p.p99_ms, "max_ms": p.max_ms, "overruns": self.overruns, "skipped": self.skipped}
 
 
 def make_runner(host: Any, machine: Any, clock: Clock, rate: float = HOST_HZ, log: Any = None) -> RealRunner | RtRunner:
