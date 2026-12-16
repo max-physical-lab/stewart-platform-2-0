@@ -169,3 +169,42 @@ def test_the_route_answers_json_and_a_refusal_with_its_code(tmp_path, monkeypatc
     assert bad.status == 409 and json.loads(bad.body)["error"] == "wrong_kind"
     assert get("sim-run", "emu", {"t": "soon"}).status == 400
     assert paths.runs_dir().is_dir()
+
+
+def test_retained_recording_reappears_on_mount_and_plays_without_copying_it_back(tmp_path, monkeypatch):
+    from aiohttp.test_utils import TestClient, TestServer
+
+    from host.server import make_app
+
+    state, disk = tmp_path / "state", tmp_path / "backup"
+    monkeypatch.setenv("SP2_STATE_DIR", str(state))
+    monkeypatch.setenv("SP2_BACKUP_DEST", str(disk))
+    app = make_app()
+    write(doc("new"))
+    write(doc("old"))
+    (state / "runs/index.json").write_text('[{"name":"new","label":"new"}]')
+
+    async def check():
+        async with TestClient(TestServer(app)) as client:
+            (disk / "runs").mkdir(parents=True)
+            old = (state / "runs/old.json").rename(disk / "runs/old.json")
+            (disk / "runs/new.json").write_text('{"name":"wrong"}')
+            (disk / "runs/index.json").write_text("[]")
+            (disk / "tapes").mkdir()
+            tape = disk / "tapes/old.tape.mcap"
+            tape.write_bytes(b"raw")
+            runbundle.write_manifest(tape, old, doc("old"), None)
+            assert {r["name"] for r in await (await client.get("/runs/index.json")).json()} == {"old", "new"}
+            assert (await (await client.get("/runs/new.json")).json())["name"] == "new"
+            response = await client.get("/runs/old.json")
+            assert await response.json() == doc("old")
+            frames = await (await client.get("/api/runs/old/frames?t=1")).json()
+            assert frames["frames"][0]["t"] == 1.0
+            assert not (state / "runs/old.json").exists()
+            disk.rename(tmp_path / "away")
+            assert (await client.get("/runs/old.json")).status == 404
+            assert [r["name"] for r in await (await client.get("/runs/index.json")).json()] == ["new"]
+            (tmp_path / "away").rename(disk)
+            assert (await client.get("/runs/old.json")).status == 200
+
+    asyncio.run(check())

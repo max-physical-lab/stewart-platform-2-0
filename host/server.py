@@ -23,12 +23,14 @@ DNS-rebound one), an Origin of its own, and a peer on loopback or on the allow-l
 
 from __future__ import annotations
 
+import asyncio
 import logging
 import json
 import os
 import sys
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
+from functools import lru_cache
 from pathlib import Path
 
 from host import jsonlog
@@ -123,7 +125,7 @@ def _tapes(c: MountCtx) -> Handlers:
         name = req.match_info["name"]
         if not paths.RECORD_NAME.fullmatch(name):
             raise web.HTTPBadRequest(text=f"tape {name!r}: a recording's name (letters, digits, '_', '.', '-')")
-        f = runbundle.tape_file(name)
+        f = await asyncio.to_thread(runbundle.tape_file, name)
         if not f.is_file():
             raise web.HTTPNotFound(text=f"no tape {name!r} on this hub")
         return web.FileResponse(
@@ -169,11 +171,32 @@ MOUNTS: dict[str, Callable[[MountCtx], Handlers]] = {
     "simulate": _simulate,
     "camera": lambda c: camproxy.handlers(),  # /api/camera/*: camd's status, snap and stream (host/camera/camproxy.py)
 }
+
+
+def _runs(c: MountCtx):
+    """Resolve retained files on request so a drive mounted after startup needs no server restart."""
+    from .served import runbundle
+    from .served.runlocations import RunLocations
+
+    @lru_cache(maxsize=2)
+    def compressed(folder: Path):
+        return gzipped.handler(folder, keep=2)
+
+    async def get(request: web.Request) -> web.StreamResponse:
+        filename = request.match_info["name"]
+        if filename == "index.json":
+            return web.json_response(await asyncio.to_thread(runbundle.replay_index, c.runs))
+        if not filename.endswith(".json") or Path(filename).name != filename:
+            raise web.HTTPNotFound()
+        doc = await asyncio.to_thread(RunLocations(c.runs.parent).find, c.runs / filename)
+        return await compressed(doc.parent)(request)
+
+    return c.app.router.add_get("/runs/{name:.+}", get)
+
+
 # a mount that serves a folder (its files are not table rows: the rows name the prefix's routes, host/tools/routetable.py)
 STATIC_MOUNTS: dict[str, Callable[[MountCtx], object]] = {
-    "runs": lambda c: c.app.router.add_get(
-        "/runs/{name:.+}", gzipped.handler(c.runs, keep=2)
-    )  # /runs/: the recorded runs' folder, gzipped (a 21 MB run is 7 MB); two kept compressed
+    "runs": _runs,
 }
 
 

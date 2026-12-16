@@ -11,8 +11,9 @@ import time
 from collections.abc import Callable, Iterable
 from pathlib import Path
 
-from core import durable, paths
+from core import paths
 from host.served import runbundle
+from host.served.runlocations import RunLocations
 
 
 def add_arguments(ap: argparse.ArgumentParser) -> None:
@@ -57,7 +58,6 @@ def settle(
             f"name {name!r} is in use ({old[0]}): nothing was powered or moved. Use another name, leave the name out (a new one is made), "
             f"or --overwrite (the old files move to {runbundle.trash_dir()})"
         )
-    dest = durable.free_name(runbundle.trash_dir() / f"{time.strftime('%Y%m%d-%H%M%S')}-{name}")
-    durable.move_all(old, dest)
+    dest = RunLocations().discard(name, old)
     print(f"name {name!r}: {len(old)} old files moved to {dest}", flush=True)
     return name

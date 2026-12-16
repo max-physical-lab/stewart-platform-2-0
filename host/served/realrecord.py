@@ -74,7 +74,7 @@ def camera_of(live):
 
 
 def doc_path(name: str) -> Path:
-    return paths.runs_dir() / f"{name}.json"
+    return runbundle.doc_file(name)
 
 
 def stamp_name(machine: str, script: str) -> str:

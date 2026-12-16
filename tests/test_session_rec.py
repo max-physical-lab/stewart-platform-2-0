@@ -319,3 +319,45 @@ def test_the_powered_time_records_itself_rolls_on_and_gives_the_tap_to_a_recordi
         assert kinds[0] == "rec_start" and kinds[-1] == "rec_end"
 
     run(go(), 600)
+
+
+def test_retention_splits_a_bundle_and_trash_preserves_the_archive(tmp_path, monkeypatch):
+    state, disk = tmp_path / "state", tmp_path / "disk"
+    monkeypatch.setenv("SP2_STATE_DIR", str(state))
+    monkeypatch.setenv("SP2_BACKUP_DEST", str(disk))
+    (state / "tapes").mkdir(parents=True)
+    (disk / "runs").mkdir(parents=True)
+    (disk / "tapes").mkdir()
+    tape = disk / "tapes/other.tape.jsonl.gz"
+    tape.write_bytes(b"original")
+    doc = disk / "runs/r.json"
+    doc.write_text("{}")
+    manifest = runbundle.write_manifest(tape, doc, {"name": "r", "label": "split"}, None, into=state / "tapes")
+    (row,) = runbundle.listing()
+    assert row["label"] == "split" and row["tape_present"]
+    with pytest.raises(ValueError, match="choose another"):
+        realrecord.ServedRecording("r", "new", {})
+    assert sorted(runbundle.trash("r")) == ["other.tape.jsonl.gz", "r.json", "r.manifest.json"]
+    assert not manifest.exists() and tape.read_bytes() == b"original" and doc.read_text() == "{}"
+    assert runbundle.listing() == [] and not runbundle.doc_file("r").exists()
+    assert not runbundle.tape_file("other").exists()
+    assert runbundle.replay_index(state / "runs") == []
+
+
+def test_sim_retention_uses_its_own_subdirectory_and_a_hot_delete_hides_the_mirror(tmp_path, monkeypatch):
+    state, disk = tmp_path / "state/sim", tmp_path / "disk"
+    monkeypatch.setenv("SP2_STATE_DIR", str(state))
+    monkeypatch.setenv("SP2_BACKUP_DEST", str(disk))
+    for folder in (state, disk, disk / "sim"):
+        (folder / "runs").mkdir(parents=True)
+    (disk / "runs/real.json").write_text("{}")
+    (disk / "sim/runs/both.json").write_text("{}")
+    (state / "runs/both.json").write_text('{"hot":1}')
+    (disk / "sim/runs/sim.json").write_text("{}")
+    assert sorted(r["name"] for r in runbundle.listing()) == ["both", "sim"]
+    assert runbundle.doc_file("both").parent == state / "runs"
+    disk.rename(tmp_path / "away")
+    runbundle.trash("both")
+    (tmp_path / "away").rename(disk)
+    assert [r["name"] for r in runbundle.listing()] == ["sim"]
+    assert (disk / "sim/runs/both.json").read_text() == "{}"
