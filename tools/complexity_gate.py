@@ -13,14 +13,8 @@ radon's JSON gives each function's and each closure's line span (lineno..endline
 from the first statement after the docstring to the end, so the signature's layout (one parameter per line once it passes the
 line length: ruff format) and the docstring do not count.
 
-The same gate holds the size budget of the two zones (#1028), judged against the newest commit that is WINDOW_DAYS old (the window's base): so a
-feature day fits, unused budget is gone after WINDOW_DAYS days (no hoarding), and what is deleted is budget for the next WINDOW_DAYS days: past
-the budget, delete (dead code, a second implementation, a test that repeats another) before adding. Nothing is stored: the history is the state,
-so there is no file a commit could raise.
-  - host/ is the debt throttle: its physical lines may not exceed the base's plus WINDOW_DAYS days of BUDGET_PER_DAY.
-  - tests/ follows the product (coordinator's ruling of 2026-12-15, replacing a free-standing 1,800 lines a day): its STATEMENTS may not grow in the
-    window by more than max(TESTS_PER_HOST x the host's statement growth in the same window, TESTS_FLOOR). A fix that adds nothing to host/ still
-    carries its test (the floor); a test suite that outgrows what it tests has to delete first.
+The zone size helpers (`zone_sizes`, `zone_sizes_at`, `window_base`, `tests_allowance`, `budget_left`, `check_zones`) are kept for
+`tools/dailysize.py` reporting only; the zone budget gate is retired (it incentivised line-golfing).
 A statement is what no formatter can change (a call wrapped over three lines is one; ruff format's blank lines are none): a .py file's `ast.stmt`
 nodes, and for a .mjs/.js file its code lines (not blank, not only a comment: prettier puts one statement on a line).
 """
@@ -216,14 +210,6 @@ def check_zones(now: dict[str, Size], base: dict[str, Size], at: str) -> list[st
     return problems
 
 
-def zone_problems() -> list[str]:
-    base = window_base(datetime.now(UTC))
-    if base is None:
-        print("complexity: zone budget not judged: no commit old enough in this clone's history (shallow?)", file=sys.stderr)
-        return []
-    return check_zones(zone_sizes(), zone_sizes_at(base[0]), f"{base[0][:8]} {base[1]}")
-
-
 def _cache_path() -> Path:
     """This machine's cache of per-file results, keyed by what a result is a function of: radon's version and this file's code."""
     key = hashlib.sha256(f"{metadata.version('radon')} {Path(__file__).read_bytes().decode()}".encode()).hexdigest()[:16]
@@ -314,10 +300,10 @@ def main(argv: list[str]) -> int:
     current = measure()
     if "--write" in argv:
         return write_baseline(current)
-    problems = check(current) + zone_problems()
+    problems = check(current)
     for p in problems:
         print(f"complexity: {p}", file=sys.stderr)
-    print(f"complexity: {len(current)} offenders, {len(ZONES)} zones" + (" (failed)" if problems else ""), file=sys.stderr)
+    print(f"complexity: {len(current)} offenders" + (" (failed)" if problems else ""), file=sys.stderr)
     return 1 if problems else 0
 
 

@@ -17,8 +17,7 @@
 #   strict typing           tools/strict_gate.py: every path listed in pyproject [tool.basedpyright] strict stays strict-clean on every run,
 #                           and a changed module that passes strict must be listed (--all: every tracked module). #160
 #   strict JS               tools/strict_gate_js.py: the same ratchet for web/*.js over tsconfig.strict.json's "files" (strict: true). #160
-#   complexity              tools/complexity_gate.py: no new or grown function over CC 16 or 50 statements (baseline shrinks only; #162); host/ and
-#                           tests/ may not grow faster than its statement allowance (size budget, #1028)
+#   complexity              tools/complexity_gate.py: no new or grown function over CC 16 or 50 statements (baseline shrinks only; #162)
 #   rules, hub-imports, real-imports
 #                           the source-scanning repo-rule tests (main went red on them when a push skipped them: private_reach, handler_registry,
 #                           import cycles, the 500-line cap), ONE pytest process: test_repo_rules, the ratchets (getattr, handler_registry,
