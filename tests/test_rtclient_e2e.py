@@ -389,3 +389,16 @@ def test_rtrunner_polls_sensor_records_tape_and_surfaces_board_fault() -> None:
     assert m.to_status(snap).fault is None
     m.board_fault = "leg 1: stall"
     assert m.to_status(snap).fault == "leg 1: stall"
+
+    # #1222: RtRunner populates host.ticks so Host.belief(t) returns actual pose instead of ZERO
+    pose = (1.0, -2.0, 32.5, 1.5, -0.5, 0.0)
+    snap2 = proto.decode_telemetry(struct.pack("<d5BHB18dd3f3Q", 2.0, 5, 3, 0, 0x3F, 1, 0x0555, 0, *pose, *([0.0] * 12), 0.0, 0.0, 0.0, 0.0, 2, 0, 0))
+    runner.start()
+    try:
+        assert m.telemetry_cb is not None
+        m.telemetry_cb(snap2)
+        assert _wait_until(lambda: len(runner.host.ticks) >= 1, 1.0)
+        got = runner.host.pose_at(2.5, kind="command")
+        assert np.allclose(got, pose, atol=1e-6)
+    finally:
+        runner.stop()

@@ -3,6 +3,8 @@
 machine=${SP2_MACHINE:-emu}
 if [ "$svc" = camd ]; then
   set -- --bind "$ip" --port "$port"
+  [ -z "${SP2_CAM_EXPOSURE_MS:-}" ] || set -- "$@" --exposure-ms "$SP2_CAM_EXPOSURE_MS"
+  [ -z "${SP2_CAM_GAIN:-}" ] || set -- "$@" --gain "$SP2_CAM_GAIN"
   module=vision.camd
 else
   set -- "$port" "$ip" --machine "$machine"

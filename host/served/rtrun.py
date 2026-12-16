@@ -19,7 +19,7 @@ from host.rtclient.conn import RtError, RtRpcRefused
 from host.rtclient.machine import RtMachine
 from host.rtclient.protocol import TapeSample, Telemetry
 from host.session.basicmodes import Hold
-from host.session.host import Reading
+from host.session.host import HISTORY, Reading
 
 from .realrun import RealRunner, poll_sensor
 
@@ -147,10 +147,15 @@ class RtRunner:
         if (snap := self._pending_snap) is None or snap.ticks == self._applied_ticks:
             return
         self._applied_ticks, st, now = snap.ticks, self.machine.to_status(snap), self.clock.now()
+        ts = snap.t_s + self.machine.t_off
         with self.lock:
             self.host.t, self.host.power, self.host.unreachable = now, snap.board_state or "fault", snap.unreachable
             self.host.lost = "the crank angles have no platform pose" if snap.lost_pose else None
             self.host.setpoint = np.asarray(snap.pose, dtype=float)
+            if not self.host.ticks or ts >= self.host.ticks[-1][0]:
+                self.host.ticks.append((ts, self.host.setpoint.copy()))
+                while len(self.host.ticks) > 1 and self.host.ticks[1][0] < ts - HISTORY:
+                    self.host.ticks.popleft()
             z, trim = self._z_geom(), self.host.trim_target()
             self.host.trim = None if trim is None else np.asarray(trim, float).copy()
             self.host.q = np.asarray(snap.q_cmd, dtype=float) - z
