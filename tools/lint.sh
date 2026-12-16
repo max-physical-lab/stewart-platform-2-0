@@ -20,7 +20,7 @@
 #   complexity              tools/complexity_gate.py: no new or grown function over CC 16 or 50 statements (baseline shrinks only; #162)
 #   rules, hub-imports, real-imports
 #                           the source-scanning repo-rule tests (main went red on them when a push skipped them: private_reach, handler_registry,
-#                           import cycles, the 500-line cap), ONE pytest process: test_repo_rules, the ratchets (getattr, handler_registry,
+#                           import cycles, AST module-size warning), ONE pytest process: test_repo_rules, the ratchets (getattr, handler_registry,
 #                           private_reach, session_stub, stub_conformance, import_cycles, entrypoints) and the guards (cli_machine_reads,
 #                           lazy_imports, skip_rules, wallclock_rules, one_implementation, legs_retired, jitcache_guard, plan_ids, vendor_three,
 #                           emu_child_imports). Each scan reads its per-file facts from tests/scanfacts.py (cached by the file's content, on this
@@ -142,7 +142,7 @@ else
 fi
 step tsc npx --no-install tsc -p tsconfig.json
 step knip npx --no-install knip --include exports,types,nsExports --no-progress  # no unused export under web/, tests/, tools/ (knip.json entries; knip 6.45.1, pinned in package.json)
-# web/ function-size gate (#163, ADR-0017, a ratchet: complexity 15 and 80 lines; eslint.config.mjs, eslint-suppressions.json, whose offender list may only shrink)
+# web/ function-size gate (#163, ADR-0017: complexity 15 error, 80-line warning; eslint.config.mjs, eslint-suppressions.json, whose offender list may only shrink)
 step eslint npx --no-install eslint web
 # firmware/g474 core and src function-size gate (#164, a ratchet: CCN 15 and 50 lines; firmware/g474/whitelizard.txt, whose list may only shrink)
 step lizard uvx lizard==1.26.1 -W firmware/g474/whitelizard.txt firmware/g474/core firmware/g474/src -C 15 -L 50 -w

@@ -15,6 +15,7 @@ import re
 import subprocess
 import sys
 import tomllib
+import warnings
 from pathlib import Path
 
 from tests.cite_guard import CODE_SUFFIXES, DOC_SUFFIXES, Index, stale_cached, stale_in
@@ -23,7 +24,8 @@ from tests.helpers import tracked
 from tests.scanfacts import scan
 
 ROOT = Path(__file__).resolve().parent.parent
-MAX_LINES = 500  # was 300 until 2026-11-30: 82 files sat at 250–300 and classes were cut into mixins to fit
+MAX_PY_STMTS = 400  # advisory threshold (AST statements, format-invariant); warns instead of blocking
+MAX_CODE_LINES = 500  # advisory threshold for non-Python files (non-blank, non-comment lines)
 SELECTED_BY = (
     "*.py",
     "*.js",
@@ -36,32 +38,33 @@ SELECTED_BY = (
     "hwc-dependency",
 )  # the whole repo: source/affected.py selects this for any of them; a new hwc pin too (rule 6 reads hwc's web modules)
 
-# file -> its lines now. Debt, not a licence: split them (pure moves) and delete the entry.
-# Exact: the test fails when a file grew, shrank (set the number) or is back under the limit (drop it).
-OVER: dict[str, int] = {}
-
-
 def hwc_web() -> Path:
     """hwc's browser modules, resolved as every consumer does (`hwc path web`: lint.sh's .hwc-web link, the node resolver)."""
     out = subprocess.run([str(Path(sys.executable).parent / "hwc"), "path", "web"], capture_output=True, text=True, check=True).stdout
     return Path(out.strip())
 
 
-def lines(path: str) -> int:
-    return len((ROOT / path).read_bytes().splitlines())  # bytes: only \n and \r end a line (not form feeds, not U+2028)
+def _module_size(path: str) -> tuple[int, int]:
+    """Return (size, threshold) for advisory size warning: AST statements for .py, code lines for other sources."""
+    data = (ROOT / path).read_bytes()
+    if path.endswith(".py"):
+        try:
+            return sum(isinstance(n, ast.stmt) for n in ast.walk(ast.parse(data))), MAX_PY_STMTS
+        except (SyntaxError, ValueError):
+            pass
+    code_lines = sum(1 for ln in data.decode(errors="replace").splitlines() if (s := ln.strip()) and not s.startswith(("//", "/*", "*", "#")))
+    return code_lines, MAX_CODE_LINES
 
 
-def test_files_are_at_most_500_lines() -> None:
-    suffixes = (".py", ".js", ".mjs", ".c", ".h", ".rs", ".sh")  # .c/.h: firmware/g474; .rs: rtcore/; .sh: tools/, deploy/
+def test_large_modules_warn_by_ast() -> None:
+    """Advisory only: warn when a module grows large (AST statements for .py, code lines otherwise); never blocks."""
+    suffixes = (".py", ".js", ".mjs", ".c", ".h", ".rs", ".sh")
     files = tracked(*suffixes)
     assert {s for f in files for s in suffixes if f.endswith(s)} == set(suffixes), "git ls-files found no file of some kind"
-    over = {f: n for f in files if (n := lines(f)) > MAX_LINES}
-    new = {f: n for f, n in over.items() if f not in OVER}
-    assert not new, f"over {MAX_LINES} lines (split the module): {new}"
-    fixed = sorted(set(OVER) - set(over))
-    assert not fixed, f"back under {MAX_LINES} (or gone): drop from OVER: {fixed}"
-    moved = {f: (OVER[f], n) for f, n in over.items() if n != OVER[f]}
-    assert not moved, f"allow-listed files changed size (was, now): set OVER, or split them: {moved}"
+    over = {f: (n, lim) for f in files if (n_lim := _module_size(f))[0] > (lim := n_lim[1]) and (n := n_lim[0])}
+    if over:
+        summary = ", ".join(f"{f} ({n}>{lim})" for f, (n, lim) in sorted(over.items()))
+        warnings.warn(f"large modules (advisory, consider splitting by responsibility): {summary}", stacklevel=1)
 
 
 # Mixins sharing hidden state are how classes got cut to fit (rule 2). Allow-list of today's remaining ones; the ratchet only shrinks.

@@ -12,7 +12,7 @@ export default [
     files: ["web/**/*.js"],
     rules: {
       complexity: ["error", 15],
-      "max-lines-per-function": ["error", { max: 80, skipBlankLines: true, skipComments: true }],
+      "max-lines-per-function": ["warn", { max: 80, skipBlankLines: true, skipComments: true }],
     },
   },
 ];

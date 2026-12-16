@@ -1,19 +1,6 @@
 {
-  "web/control/calibrate/panel.js": {
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "web/control/calibrate/vision.js": {
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
   "web/control/catch/pitcher.js": {
     "complexity": {
-      "count": 1
-    },
-    "max-lines-per-function": {
       "count": 1
     }
   },
@@ -22,48 +9,13 @@
       "count": 2
     }
   },
-  "web/control/chart/timechart.js": {
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "web/control/disturb/draw.js": {
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "web/control/disturb/gesture.js": {
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
   "web/control/disturb/ghud-arrow.js": {
     "complexity": {
       "count": 1
     }
   },
-  "web/control/eyeview.js": {
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "web/control/heat.js": {
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "web/control/inspect.js": {
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
   "web/control/link.js": {
     "complexity": {
-      "count": 1
-    }
-  },
-  "web/control/page.js": {
-    "max-lines-per-function": {
       "count": 1
     }
   },
@@ -75,19 +27,6 @@
   "web/control/pointer.js": {
     "complexity": {
       "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "web/control/pose.js": {
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "web/control/power.js": {
-    "max-lines-per-function": {
-      "count": 1
     }
   },
   "web/control/proto/cmd.js": {
@@ -95,31 +34,13 @@
       "count": 1
     }
   },
-  "web/control/proto/inflight.js": {
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
   "web/control/target.js": {
     "complexity": {
       "count": 2
-    },
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "web/control/win/desk.js": {
-    "max-lines-per-function": {
-      "count": 1
     }
   },
   "web/control/win/layout.js": {
     "complexity": {
-      "count": 1
-    }
-  },
-  "web/control/win/phone.js": {
-    "max-lines-per-function": {
       "count": 1
     }
   }
