@@ -4,14 +4,21 @@ a body: a trim whose memory write called no primitive was no writer at all, and 
 
 from __future__ import annotations
 
+import ast
+
 from tests import test_write_path_guard as guard
 
 
 def test_a_trim_with_its_commit_removed_is_an_unguarded_writer(tmp_path, monkeypatch):
     rel = "host/calrun/caltrim.py"
     src = (guard.ROOT / rel).read_text()
-    mutated = src.replace("live.stops.commit(epoch, s.runner.lock, write, trim=True)", "write()")
-    assert mutated != src, "the commit line moved: update this mutation"
+    tree = ast.parse(src)
+    commits = [n for n in ast.walk(tree) if isinstance(n, ast.Call) and ast.unparse(n.func) == "live.stops.commit"]
+    assert len(commits) == 1, "expected exactly one trim admission"
+    commit = commits[0]
+    assert ast.unparse(commit.args[2]) == "write"
+    commit.func, commit.args, commit.keywords = commit.args[2], [], []
+    mutated = ast.unparse(tree)
     (tmp_path / rel).parent.mkdir(parents=True)
     (tmp_path / rel).write_text(mutated)
     monkeypatch.setattr(guard, "ROOT", tmp_path)
@@ -23,3 +30,16 @@ def test_a_trim_with_its_commit_removed_is_an_unguarded_writer(tmp_path, monkeyp
 def test_the_real_caltrim_trim_is_a_guarded_writer():
     """The trim's memory write is admitted by its Stop check (the commit under the runner's lock): the guard sees that commit."""
     assert guard.writers_by_unit()[("host/calrun/caltrim.py", "trim")] is True
+
+
+def test_each_backend_requires_both_admitted_calibration_callers():
+    from tests import guard_proof
+
+    restore = {("host/calrun/calwrites.py", "restore")}
+    publish = {("host/calrun/calcurrent.py", "_publish")}
+    for backend in ("host/machine/realmachine.py", "host/rtclient/machine.py"):
+        key = (backend, "set_calib")
+        kind = guard.PROVEN[key]
+        assert guard_proof.proven(kind, *key, restore, publish)
+        assert not guard_proof.proven(kind, *key, set(), publish)
+        assert not guard_proof.proven(kind, *key, restore, set())

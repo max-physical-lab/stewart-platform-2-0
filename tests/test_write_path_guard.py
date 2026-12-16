@@ -169,6 +169,10 @@ EXEMPT = {
         "_persist",
     ): "the whole-turn fold's relabel on its worker (#255): no command admits it; the fold's Stop is the tick's, and the Enable after it is taken under the lock with the Stop count the fold started under (begin_enable(epoch)), so a Stop during the relabel refuses that Enable",
     (
+        "host/rtclient/machine.py",
+        "set_calib",
+    ): "the RPC backend is called only by guarded restore and proven current publication",
+    (
         "host/machine/realmachine.py",
         "set_calib",
     ): "the G474's calibration expectation: calcurrent._publish and calwrites.restore call it, each under its own check; it sends nothing itself (#214: a def named as a primitive is a writer)",
@@ -204,6 +208,8 @@ PROVEN = {
     ("host/calrun/calcurrent.py", "_roll_back_current"): "guarded",
     ("host/calrun/rezero.py", "_revert_published"): "guarded",
     ("host/calrun/calcurrent.py", "_publish"): "guarded",
+    ("host/machine/realmachine.py", "set_calib"): "method_callers",
+    ("host/rtclient/machine.py", "set_calib"): "method_callers",
     ("host/calrun/calcurrent.py", "end_trial"): "delegates",
     ("host/calrun/calcurrent.py", "expire"): "delegates",
     ("host/calrun/caladopt.py", "adopt"): "sections",
@@ -219,14 +225,6 @@ PROVEN = {
 PENDING = {  # key: (reason, ((path, unit, token), ...)). The test below confirms each cited unit (a def, or a module constant) exists in its file
     # and contains its token (the call or name the reason relies on); the reason itself is not proven by an AST fact. Units, not line numbers:
     # an insertion above must not turn the guard red. PENDING may only shrink.
-    ("host/machine/realmachine.py", "set_calib"): (
-        "the G474's calibration expectation (the link's CONFIG check): its callers are calcurrent._publish (proven above) and calwrites.restore (under the runner lock, #525)",
-        (
-            ("host/machine/realmachine.py", "set_calib", "def set_calib("),
-            ("host/calrun/calcurrent.py", "_publish", "m.set_calib(new)"),
-            ("host/calrun/calwrites.py", "restore", "m.set_calib(new)"),
-        ),
-    ),
     ("host/rules/applied.py", "trim"): (
         "the build-time application of the homing offsets to the host (applied.apply at construction): no verb and no Stop reaches it",
         (

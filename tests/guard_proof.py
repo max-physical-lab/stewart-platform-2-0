@@ -253,7 +253,25 @@ def _p_sections(rel: str, name: str, guarded: frozenset, done: frozenset) -> boo
     return bool(doc) and not mutators and all(ast.unparse(n.slice) in MEASURED for n in doc)
 
 
+@functools.cache
+def _method_callers(name: str) -> frozenset[tuple[str, str]]:
+    """A backend method can be called without importing the implementation. Check every reference by attribute."""
+    callers = {
+        (path, _unit_of(path, node))
+        for path in _all_files()
+        for node in ast.walk(_index(path)[0])
+        if isinstance(node, ast.Attribute) and node.attr == name and isinstance(node.ctx, ast.Load)
+    }
+    return frozenset(callers)
+
+
+def _p_method_callers(rel: str, name: str, guarded: frozenset, done: frozenset) -> bool:
+    callers = _method_callers(name)
+    return _is_method(rel, name) and bool(callers) and callers <= guarded | done
+
+
 _CHECKS = {
+    "method_callers": _p_method_callers,
     "locked": lambda rel, name, guarded, done: _held(rel, name, frozenset(), frozenset()),
     "guarded": lambda rel, name, guarded, done: _held(rel, name, frozenset(guarded), frozenset()),
     "offline": _p_offline,
