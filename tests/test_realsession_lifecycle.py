@@ -1,6 +1,8 @@
 """Session.open and Session.close (host/served/realsession.py) when a step fails: the machine is let go in every case, and close() still
 stops the machine when the steps before it raise. The machine is a stub; open() gets a stub for its link."""
 
+import errno
+import os
 from typing import Any, cast
 
 import numpy as np
@@ -87,7 +89,7 @@ class StubSafety:
 
 @pytest.fixture
 def built(monkeypatch):
-    """Open's parts, recorded: the twin's Safety (a stub), the shared clock's file and the camera pipe's read end."""
+    """Open's parts, recorded: the twin's Safety (a stub), the shared clock's file and the camera pipe's two ends and their original identities."""
     seen: dict = {"safety": StubSafety(), "clock": [], "pipe": []}
     monkeypatch.setattr(realtwin, "twin_of", lambda ball: (None, seen["safety"]))
     monkeypatch.setattr(machsel, "gate", lambda *a, **k: IDENTITY)
@@ -102,21 +104,40 @@ def built(monkeypatch):
 
     def pipe():
         r, w = real_pipe()
-        seen["pipe"].append(r)
+        seen["pipe"].append((r, os.fstat(r), w, os.fstat(w)))
         return r, w
 
     monkeypatch.setattr(realsession.os, "pipe", pipe)
     return seen
 
 
-def _fd_open(fd: int) -> bool:
-    import os
-
+def _still_open(fd: int, original: os.stat_result) -> bool:
     try:
-        os.fstat(fd)
-        return True
-    except OSError:
+        return os.path.samestat(os.fstat(fd), original)
+    except OSError as err:
+        if err.errno != errno.EBADF:
+            raise
         return False
+
+
+def _assert_pipe_closed(pipe):
+    read, read_stat, write, write_stat = pipe
+    assert not _still_open(read, read_stat), "camera pipe read end was left open"
+    assert not _still_open(write, write_stat), "camera pipe write end was left open"
+
+
+def test_the_pipe_check_distinguishes_a_reused_descriptor(tmp_path):
+    read, write = os.pipe()
+    try:
+        original = os.fstat(read)
+        assert _still_open(read, original)
+        with (tmp_path / "other").open("wb") as other:
+            os.dup2(other.fileno(), read)
+            assert os.path.samestat(os.fstat(read), os.fstat(other.fileno()))
+            assert not _still_open(read, original)
+    finally:
+        os.close(read)
+        os.close(write)
 
 
 def test_a_machine_that_fails_to_open_leaves_no_part_behind(monkeypatch, built):
@@ -128,11 +149,10 @@ def test_a_machine_that_fails_to_open_leaves_no_part_behind(monkeypatch, built):
     monkeypatch.setattr(machsel, "open_machine", port_held)
     with pytest.raises(LinkError, match="already open"):
         Session.open(machsel.MachineSpec("emu"), camera="emu")
-    import os
 
     assert built["safety"].closed == 1  # the twin's wall process
     assert built["clock"] and not os.path.exists(built["clock"][0])  # the shared clock's file
-    assert built["pipe"] and not _fd_open(built["pipe"][0])  # the camera pipe's read end
+    _assert_pipe_closed(built["pipe"][0])
 
 
 def test_a_failure_after_the_session_is_built_closes_it_once(monkeypatch, built):
@@ -145,17 +165,14 @@ def test_a_failure_after_the_session_is_built_closes_it_once(monkeypatch, built)
     monkeypatch.setattr(realsession.Applied, "load", staticmethod(calibration_unreadable))
     with pytest.raises(RuntimeError, match="calibration unreadable"):
         Session.open(machsel.MachineSpec("emu"), camera="emu")
-    import os
 
     assert m.closed and built["safety"].closed == 1  # by the session's close, once (not again by the open's own undo)
-    assert not os.path.exists(built["clock"][0]) and not _fd_open(
-        built["pipe"][0]
-    )  # the sensor never took the pipe: the open closes it
+    assert not os.path.exists(built["clock"][0])
+    _assert_pipe_closed(built["pipe"][0])  # the sensor never took the pipe: the open closes it
 
 
 @pytest.mark.parametrize("scale", [0.0, -1.0])
 def test_a_scale_the_clock_refuses_leaves_no_clock_file(built, scale):
-    import os
 
     with pytest.raises(ValueError, match="clock scale"):
         Session.open(machsel.MachineSpec("emu"), scale=scale)
@@ -164,7 +181,6 @@ def test_a_scale_the_clock_refuses_leaves_no_clock_file(built, scale):
 
 def test_a_log_that_cannot_be_created_leaves_no_clock_file(tmp_path, built):
     (tmp_path / "file").write_text("")  # (a file where the log's directory would be: the log's first part fails)
-    import os
 
     with pytest.raises(OSError):
         Session.open(machsel.MachineSpec("emu"), log_path=str(tmp_path / "file" / "log.jsonl"))
@@ -189,7 +205,8 @@ def test_an_undo_that_raises_masks_neither_the_failure_nor_the_other_undos(monke
     monkeypatch.setattr(realsession.Applied, "load", staticmethod(calibration_unreadable))
     with pytest.raises(RuntimeError, match="calibration unreadable"):  # the open's own failure, not the close's OSError
         Session.open(machsel.MachineSpec("emu"), camera="emu")
-    assert m.closed and not _fd_open(built["pipe"][0])
+    assert m.closed
+    _assert_pipe_closed(built["pipe"][0])
 
 
 def test_an_emulator_whose_machine_cannot_be_built_is_closed(monkeypatch):
