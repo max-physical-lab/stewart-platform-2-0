@@ -9,7 +9,8 @@ their REPLY is known (refused: skipped; none within REPLY_TIMEOUT: applied if th
 query) is applied the same way, answered by its MPWRST (or a refusing REPLY); with no answer in REPLY_TIMEOUT it is not applied and noted: no event
 says what the G474 did with it (the HEALTH tail is not replayed). A reboot is skipped
 (the shadow has no per-leg boot) and noted. Anchors (host/shadow/anchor.py) pull the shadow onto the real readings; the plant
-runs PULL_S + HOLD_S meanwhile and the shift grows by it. Residuals (host/shadow/metrics.py) are scored at the real read
+runs PULL_S + HOLD_S meanwhile and the shift grows by it. During the masked settling interval the command blends from
+the anchor reading back to the current recorded target. Residuals (host/shadow/metrics.py) are scored at the real read
 times against the shadow's crank truth, recorded at every host tick. A call simulates up to its newest record, however long that
 takes in wall time: the result is the log's alone (#1066). Across a gap of more than CATCH_UP s in the records it skips ahead (masked
 `behind`) and anchors again.
@@ -24,13 +25,14 @@ from collections import deque
 
 import numpy as np
 
+from core.profile import along
 from host.clock.model import ClockModel
 from host.session.host import Host
 from host.base.rate import HOST_HZ
 from host.session.runner import Runner
 
 from . import machine as shm
-from .anchor import HOLD_S, PULL_S, STILL, Anchors, Pull
+from .anchor import HOLD_S, PULL_S, SETTLE_S, STILL, Anchors, Pull
 from .events import Events, Power, Reply, Status, Supply, SupplyState, Target
 from .metrics import Windows
 from host.link import wire
@@ -55,11 +57,18 @@ class TapeHost:
         self.targets.append((tag, np.asarray(q, float)))
 
     def tick(self, t: float, status) -> np.ndarray:
-        if self.pull is not None:
+        if self.pull is not None and t < self.pull.end:
             return self.pull(t)
         due = t - self.shift - self.delay
         while self.targets and self.targets[0][0] <= due:
             self.q = self.targets.popleft()[1]
+        if self.pull is not None:
+            # The encoder and the first command can differ even at rest. A step here faults the simulated drives.
+            if self.q is None:
+                return self.pull.q_to
+            if t < self.pull.end + SETTLE_S:
+                return along(self.pull.q_to, self.q, (t - self.pull.end) / SETTLE_S)
+            self.pull = None
         return status.q if self.q is None else self.q  # nothing sent yet: hold where it reads
 
 
@@ -146,7 +155,7 @@ class Shadow:
             self.p.t, here, np.where(np.isfinite(real.q), real.q, here)
         )  # (a leg not read: stays)
         self.runner.advance(pull.end)
-        self.tape.pull, self.recording = None, True
+        self.recording = True
         self.tape.shift += PULL_S + HOLD_S
 
     def switch_cal(self, t: float, cal) -> None:
