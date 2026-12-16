@@ -38,6 +38,7 @@ SELECTED_BY = (
     "hwc-dependency",
 )  # the whole repo: source/affected.py selects this for any of them; a new hwc pin too (rule 6 reads hwc's web modules)
 
+
 def hwc_web() -> Path:
     """hwc's browser modules, resolved as every consumer does (`hwc path web`: lint.sh's .hwc-web link, the node resolver)."""
     out = subprocess.run([str(Path(sys.executable).parent / "hwc"), "path", "web"], capture_output=True, text=True, check=True).stdout
