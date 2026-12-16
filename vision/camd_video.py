@@ -6,15 +6,19 @@ frames (a gap in `index`); it never holds up the ball head."""
 from __future__ import annotations
 
 import json
+import logging
 import threading
 import time
 from pathlib import Path
 from typing import TYPE_CHECKING
 
 import cv2
+from hwc.ops.jsonlog import event
 
 if TYPE_CHECKING:
     from .camd import Camd
+
+_LOG = logging.getLogger("vision.camd_video")
 
 PLAY_FPS = 90  # the container's nominal rate only: a frame's time is its row
 
@@ -47,9 +51,16 @@ class Video:
                         continue
                     size = (g.image.shape[1] // 2, g.image.shape[0] // 2)
                     if out is None:
-                        out = cv2.VideoWriter(
-                            str(self.dir / "video.avi"), cv2.VideoWriter.fourcc(*"MJPG"), PLAY_FPS, size, False
-                        )
+                        path = self.dir / "video.avi"
+                        out = cv2.VideoWriter(str(path), cv2.VideoWriter.fourcc(*"MJPG"), PLAY_FPS, size, False)
+                        if not out.isOpened():
+                            event(
+                                _LOG,
+                                logging.ERROR,
+                                "video_open_failed",
+                                f"could not open AVI writer for {path}; check the destination and MJPG support",
+                            )
+                            return
                     out.write(cv2.resize(g.image, size, interpolation=cv2.INTER_AREA))
                     wall = time.time() - (time.monotonic() - g.t_recv)
                     fh.write(
