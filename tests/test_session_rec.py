@@ -12,7 +12,8 @@ from hwc import run as hwcrun
 
 from host import client as hc
 from host.rules import robotjson
-from host.served import realrecord, realsessionrec, runbundle
+from host.served import realrecord, realsessionrec, runbundle, runfiles
+from tests.livestub import live_stub
 from host.tapes import tape
 
 from tests.realws import emu_server, next_msg, run, until
@@ -244,6 +245,18 @@ async def _auto_rolls(cl, live) -> tuple[str, str]:
     return first, live.recs.session_rec.name
 
 
+def test_an_immediate_auto_handover_has_no_file_or_error(tmp_path, monkeypatch):
+    monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path))
+    messages = []
+    live = live_stub(_out=messages.append)
+    rec = realrecord.ServedRecording("brief", "brief", {"kind": "session", "auto": True})
+    assert not rec.writable()
+    runfiles.save_soon(live, rec, "yielded")
+    assert messages == [] and not runbundle.doc_file(rec.name).exists()
+    runfiles.save_soon(live, rec, "ended")
+    assert messages[0]["type"] == "error" and messages[0]["record"] == rec.name
+
+
 async def _auto_yields(cl, live) -> tuple[str, str]:
     """A Go records nothing of its own (the automatic recording holds it); a routine run and a session recording each take the tap, and the
     automatic one starts again after each: (the one after the run, the one after the session recording `s1`)."""
@@ -252,12 +265,13 @@ async def _auto_yields(cl, live) -> tuple[str, str]:
     assert live.recs.session_rec.name == second
     await off_loop(lambda: cl.command(routine_cmd(params={"secs": 1.5, "taper": 0.5})))
     await until(lambda: live.started_by is None and live.session.mode == "script", 120)
-    await until(lambda: _auto_name(live) is not None, 30)
+    await until(lambda: _auto_name(live) is not None and live.recs.session_rec.writable(), 30)
     third = live.recs.session_rec.name
     await off_loop(lambda: cl.command({"type": "rec", "action": "start", "name": "s1"}))
     assert live.recs.session_rec.name == "s1" and live.recs.session_rec.meta.get("auto") is None
+    await until(lambda: live.recs.session_rec.writable(), 30)
     await off_loop(lambda: cl.command({"type": "rec", "action": "end"}))
-    await until(lambda: _auto_name(live) is not None, 30)
+    await until(lambda: _auto_name(live) is not None and live.recs.session_rec.writable(), 30)
     return third, live.recs.session_rec.name
 
 
